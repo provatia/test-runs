@@ -375,7 +375,7 @@ mod tests {
             "revision": 1,
             "reason": "completion",
             "revised_at": "2026-12-05T10:00:00Z",
-            "created_at": "2026-12-05T10:00:00Z",
+            "completed_at": "2026-12-05T10:00:00Z",
             "scored_test_version": 1,
             "test_outcomes": test_outcomes,
             "awaiting_scores": ["PU_STD"],

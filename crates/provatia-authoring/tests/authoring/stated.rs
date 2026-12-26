@@ -154,24 +154,33 @@ async fn an_accepted_text_is_kept_with_one_plain_space_between_its_words() {
 }
 
 /// platform/questions#Apostrophe of a word processor
+/// platform/questions#Range of years
 #[tokio::test]
-async fn a_text_is_accepted_with_either_form_of_its_apostrophe() {
+async fn a_text_is_accepted_as_a_keyboard_types_its_apostrophes_and_dashes() {
     let stated = async |texts: &[&str]| {
         let answer = json!({ "answer": "text", "accepted": texts });
         let question = stated_question(&of_kind("typed", &answer)).await;
         question.expect("a question")
     };
-    let cases: [(&[&str], &[&str]); 7] = [
+    let cases: [(&[&str], &[&str]); 12] = [
         (&["Al-Qur’an"], &["Al-Qur’an", "Al-Qur'an"]),
         (&["Isra' Mi'raj"], &["Isra' Mi'raj", "Isra’ Mi’raj"]),
         (
             &["Isra’ Mi'raj"],
             &["Isra’ Mi'raj", "Isra' Mi'raj", "Isra’ Mi’raj"],
         ),
-        (&["‘Isya’", "Isya"], &["‘Isya’", "Isya", "'Isya'"]),
+        (&["‘Isya’", "Isya"], &["‘Isya’", "Isya", "'Isya'", "’Isya’"]),
+        (&["Ka‘bah"], &["Ka‘bah", "Ka'bah", "Ka’bah"]),
         (&["don't", "DON’T"], &["don't", "DON’T"]),
         (&["Groß's", "GROSS’S"], &["Groß's", "GROSS’S"]),
         (&["Mars", "mars bar"], &["Mars", "mars bar"]),
+        (&["1945–1949"], &["1945–1949", "1945-1949"]),
+        (&["1945-1949"], &["1945-1949"]),
+        (&["1945—1949", "1945-1949"], &["1945—1949", "1945-1949"]),
+        (
+            &["Qur’an – 1945"],
+            &["Qur’an – 1945", "Qur'an - 1945", "Qur’an - 1945"],
+        ),
     ];
     for (texts, both) in cases {
         let question = stated(texts).await;

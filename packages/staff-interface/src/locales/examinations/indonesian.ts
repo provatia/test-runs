@@ -22,6 +22,12 @@ export const INDONESIAN: typeof ENGLISH = {
     none: "Belum ada ujian.",
     noTest: "Ujian memerlukan tes. Buat dulu tesnya.",
     noTestYet: "Belum ada tes. Minta penyusun soal membuatnya.",
+    unscannedFiles:
+      "Berkas dari peserta tidak diperiksa dari virus. Perlindungan di komputer Anda yang harus melakukannya.",
+    refresh: "Muat ulang",
+    findPerson: "Cari nama atau nomor",
+    nobody: "Tidak ada orang di sini.",
+    nobodyFound: "Tidak ada yang bernama atau bernomor itu di sini.",
     makeTest: "Tes baru",
     importTest: "Impor tes",
     noCandidate: "Ujian memerlukan peserta. Tambahkan sekarang.",
@@ -91,6 +97,7 @@ export const INDONESIAN: typeof ENGLISH = {
     lasting: (length) => `selama ${length}`,
     until: (time) => `sampai ${time}`,
     lastDay: "Sampai akhir tanggal",
+    lastDayRule: "Isi tanggal yang memang ada, dan tidak sebelum pembukaan.",
     consequence: (time) =>
       `Peserta bisa mulai sampai ${time}. Yang sudah mulai mengerjakan sampai waktunya sendiri habis.`,
     hoursPassed:
@@ -218,6 +225,10 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     solutionsTold:
       "Yang sudah selesai bisa memberi tahu jawabannya kepada yang belum.",
+    noSolutions:
+      "Tes ini tidak mengizinkan kunci jawabannya ditampilkan, jadi peserta melihat skor dan jawabannya tanpa kunci itu.",
+    toShowSolutions:
+      "Untuk menampilkannya, atur “show-solution” menjadi true di program asal tes ini, lalu impor dan pilih lagi tesnya.",
     releasedByReleasers:
       "Hanya yang boleh merilis hasil yang dapat mengubah ini.",
     releasedForPractice:
@@ -235,6 +246,8 @@ export const INDONESIAN: typeof ENGLISH = {
       count === 0
         ? "Tidak ada skor yang dihitung dari semua pesertanya."
         : `${shown(count)} skor kohort dihitung dari semua pesertanya setelah ujian ditutup.`,
+    standardisedCompare:
+      "Skor terstandar hanya membandingkan peserta ujian ini. Sesi yang akan dibandingkan harus berada dalam satu ujian, masing-masing di ruang dengan jamnya sendiri.",
     changeCohortScores: "Ubah skor kohort",
     cohortLost: (count) =>
       `Dengan tes ini, ${shown(count)} skor kohort yang diatur untuk tes sebelumnya dihapus dari ujian ini. Ujian ini memakai skor kohort dari templat tes ini, jika ada.`,
@@ -250,6 +263,8 @@ export const INDONESIAN: typeof ENGLISH = {
       "Satu per baris, untuk tiap versi Safe Exam Browser yang dipakai peserta. Simpan konfigurasinya, buka di versi itu pada komputer acuan, lalu isi kunci yang dihitung browser untuknya: kunci hanya berlaku untuk ujian ini.",
     configKey: "Config Key",
     saveConfiguration: "Simpan konfigurasi",
+    configurationRule:
+      "Konfigurasi bisa disimpan sejak 30 menit sebelum ujian dibuka sampai ujian ditutup, setelah ujian diterbitkan.",
     configurationServed:
       "Simpan untuk menghitung kuncinya sebelum penerbitan. Yang hanya membaca ujian dapat menyimpannya sejak 30 menit sebelum ujian dibuka, untuk membuka Safe Exam Browser dengannya di setiap komputer di ruang. Peserta yang memasukkan kode di browser lain juga diberi konfigurasi ini.",
     scoreBoard: "Papan skor",
@@ -456,6 +471,8 @@ export const INDONESIAN: typeof ENGLISH = {
         `${shown(entered)} orang masuk, ${shown(changed)} berubah.`,
     },
     publicationPurpose: "Setelah terbit, tiap peserta mendapat kode.",
+    browserExamKeyNeeded:
+      "Ujian yang dikerjakan di Safe Exam Browser memerlukan Browser Exam Key sebelum diterbitkan. Isi di pengaturannya.",
     publicationBeforeCandidates:
       "Ujian ini juga bisa diterbitkan dulu. Peserta bisa ditambahkan sampai ujian ditutup, dan masing-masing langsung mendapat kode.",
     fixedByPublication: "Setelah terbit, ini tidak bisa diubah lagi:",
@@ -539,7 +556,7 @@ export const INDONESIAN: typeof ENGLISH = {
     mayStart: "Bisa mulai",
     candidates: (count) => `${shown(count)} peserta`,
     watchedBy: (names) => `diawasi ${names}`,
-    unwatched: "belum ada pengawas",
+    unwatched: "belum punya pengawas sendiri",
     withoutRoom: (count) => `${shown(count)} peserta belum punya ruang`,
     name: "Nama ruang",
     nameRule:
@@ -666,6 +683,12 @@ export const INDONESIAN: typeof ENGLISH = {
     heading: (name) => `Pindahkan ${name} ke ujian lain`,
     purpose:
       "Untuk peserta yang tidak bisa menyelesaikan ujian, misalnya karena sakit. Jawabannya sejauh ini tersimpan, ia keluar dari ujian ini, dan ujian lain memberinya kode baru. Untuk membatalkannya, keluarkan ia di ujian itu, lalu masukkan kembali di sini.",
+    standing: {
+      notBegun: "Ia belum mulai mengerjakan tesnya.",
+      open: "Tesnya sedang terbuka, dan berakhir di sini dengan jawaban yang tersimpan sejauh ini.",
+      ended:
+        "Ia sudah selesai mengerjakan. Hasilnya ikut keluar dari ujian ini.",
+    },
     to: "Ujian",
     choose: "Pilih ujian susulan",
     noneToMoveTo: "Buat ujian susulan lebih dulu.",
@@ -821,6 +844,8 @@ export const INDONESIAN: typeof ENGLISH = {
       toRelease:
         "Rilis token mulai 30 menit sebelum ujian dibuka. Token tampil di sini setelahnya, untuk diumumkan pengawas.",
       release: "Rilis token",
+      releaseRule:
+        "Token bisa dirilis sejak 30 menit sebelum ujian dibuka sampai ujian ditutup, setelah ujian diterbitkan.",
       changesAt: (time) => `Umumkan token ini. Token berganti pukul ${time}.`,
     },
     needYou: (count) => [`${shown(count)} orang`, "menunggu Anda"],
@@ -1039,8 +1064,6 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     yes: "Ya",
     no: "Tidak",
-    exportStandardised:
-      "Skor terstandar di dalamnya hanya membandingkan peserta ujian ini.",
     exportDocuments: (count) => `Unduh ${shown(count)} hasil sebagai QTI`,
     documentsPurpose:
       "Untuk sistem lain. Isinya jawaban setiap peserta, tanpa nama.",
@@ -1144,6 +1167,8 @@ export const INDONESIAN: typeof ENGLISH = {
         "Isi skor lain dari yang sekarang, di dalam rentangnya, dengan paling banyak 2 desimal, dan tulis seribu sebagai 1000.",
       "/reason": "Isi alasan dengan 1 sampai 2.000 karakter.",
     },
+    changedFirst: (who, score, reason) =>
+      `${who} ${score === undefined ? "meniadakan skor ini" : `mengubah skor ini menjadi ${score}`} setelah Anda membukanya${reason === undefined ? "" : `: “${reason}”`}. Isian Anda belum disimpan. Periksa, lalu tekan lagi untuk menggantikannya.`,
     engine: {
       heading: "Skor yang belum masuk",
       awaited: (names) =>
@@ -1165,7 +1190,7 @@ export const INDONESIAN: typeof ENGLISH = {
     rescore: "Hitung ulang",
     cohort: {
       explanation:
-        "Skor kohort dihitung dari percobaan setiap peserta setelah ujian ditutup dan semua jawaban dinilai, lalu ditulis ke sebuah luaran tes. Skor terstandar hanya membandingkan peserta ujian ini. Hasil menunggunya sebelum dapat dirilis.",
+        "Skor kohort dihitung dari percobaan setiap peserta setelah ujian ditutup dan semua jawaban dinilai, lalu ditulis ke sebuah luaran tes. Hasil menunggunya sebelum dapat dirilis.",
       scores: "Skor",
       none: "Ujian ini tidak menyatakan skor kohort.",
       target: "Ditulis ke",

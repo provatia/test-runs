@@ -4,10 +4,12 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use provatia_qti::{AssessmentItem, AssessmentTest, Identifier, Single, VariableValue};
+use provatia_qti::{
+    AssessmentItem, AssessmentTest, Identifier, ItemControl, Single, VariableValue,
+};
 use provatia_qti_runtime::{
-    ExternalScore, ItemControl, ItemInput, ItemInputError, ItemKey, ItemKeyError, ItemState, Move,
-    Restored, TestContent, TestInputError, TestSession, TestSetup, TestState,
+    ExternalScore, ItemInput, ItemInputError, ItemKey, ItemKeyError, ItemState, Move, Restored,
+    TestContent, TestInputError, TestSession, TestSetup, TestState,
 };
 
 use crate::support::{

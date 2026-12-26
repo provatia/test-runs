@@ -14,12 +14,25 @@ pub(crate) fn essay_package() -> Vec<(String, Vec<u8>)> {
             r#"<qti-assessment-item-ref identifier="DRAWING" href="items/drawing.xml"/>"#,
             "",
         ),
-        (
-            r#"submission-mode="individual">"#,
-            r#"submission-mode="individual">
-    <qti-item-session-control show-solution="true"/>"#,
-        ),
+        SHOW_SOLUTIONS,
     ])
+}
+
+/// What in the document of a test of one part is replaced by what for a
+/// review to show its solutions.
+const SHOW_SOLUTIONS: (&str, &str) = (
+    r#"submission-mode="individual">"#,
+    r#"submission-mode="individual">
+    <qti-item-session-control show-solution="true"/>"#,
+);
+
+/// The files of the planets package, its solutions shown in a review that
+/// shows any.
+pub(crate) fn planets_with_solutions() -> Vec<(String, Vec<u8>)> {
+    let (replaced, replacement) = SHOW_SOLUTIONS;
+    with_test(&provatia_service_testing::content::files(), |test| {
+        test.replace(replaced, replacement)
+    })
 }
 
 /// The files of the examination package, `content/examination`, with the

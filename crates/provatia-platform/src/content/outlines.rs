@@ -49,6 +49,10 @@ pub(crate) struct Outline {
     /// none, and `none` otherwise. What a portable custom interaction plays
     /// does not count, since its document does not say.
     pub(crate) device_check: DeviceCheck,
+    /// Whether the test lets a review show the solution of any of its
+    /// questions; where it does not, its candidates read none, whatever an
+    /// examination states.
+    pub(crate) shows_solutions: bool,
 }
 
 /// An outcome variable a test declares.
@@ -150,6 +154,7 @@ impl Outline {
             timed_units: timed_units(described),
             candidate_needs: CandidateNeeds::of(described, &[]),
             device_check: fitting_device_check(described),
+            shows_solutions: described.shows_solutions(),
         }
     }
 }
@@ -371,7 +376,7 @@ mod tests {
         let described: ContentDescription = serde_json::from_value(json!({
             "title": "SKD CPNS", "qti_identifier": "skd", "root": "rot_1", "path": "test.xml",
             "outcomes": outcomes,
-            "structure": { "time_limits": { "maximum_seconds": 6_000.0 }, "parts": [{
+            "structure": { "time_limits": { "maximum_seconds": 6_000.0 }, "shows_solutions": true, "parts": [{
                 "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual",
                 "time_limits": {},
                 "sections": sections,
@@ -410,6 +415,7 @@ mod tests {
                 { "identifier": "TKP", "title": "Tes Karakteristik Pribadi", "maximum_seconds": 2_550.0 },
             ])
         );
+        assert_eq!(written["shows_solutions"], json!(true));
         assert_eq!(
             serde_json::from_value::<Outline>(written).expect("the stored form reads"),
             outline

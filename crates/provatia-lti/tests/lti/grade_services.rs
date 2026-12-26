@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use provatia_lti::{
-    AccessTokenCache, AccessTokenError, ActivityProgress, GradingProgress, OAuthError, Platform,
-    Points, Score, ScoreError, SigningKey, publish_score,
+    AccessTokenCache, AccessTokenError, GradingProgress, OAuthError, Platform, Points, Score,
+    ScoreError, SigningKey, publish_score,
 };
 use provatia_service_testing::{StandIn, http_client};
 use provatia_test_learning_platform::{TestLearningPlatform, Tool};
@@ -37,7 +37,6 @@ async fn platform(server: &StandIn) -> (TestLearningPlatform, Platform) {
     let registered = Platform {
         issuer: platform.issuer(),
         client_id: CLIENT_ID.to_owned(),
-        deployment_ids: vec!["deployment-1".to_owned()],
         key_set_url: platform.key_set_url(),
         authorization_url: platform.authorization_url(),
         token_url: platform.token_url(),
@@ -51,7 +50,6 @@ fn score() -> Score {
         user_id: "learner-1".to_owned(),
         timestamp: datetime!(2026-12-05 10:00:00.250 UTC),
         points: Points::new(8.0, 10.0),
-        activity_progress: ActivityProgress::Completed,
         grading_progress: GradingProgress::FullyGraded,
     }
 }
@@ -74,6 +72,17 @@ async fn publish(
         &score(),
     )
     .await
+}
+
+/// What [`publish`] gives for three scores at once.
+async fn publish_three_at_once(
+    tokens: &AccessTokenCache,
+    platform: &Platform,
+    key: &SigningKey,
+    line_item: &Url,
+) -> [Result<(), ScoreError>; 3] {
+    let publish = || publish(tokens, platform, key, line_item);
+    tokio::join!(publish(), publish(), publish()).into()
 }
 
 #[tokio::test]
@@ -368,9 +377,31 @@ async fn an_access_token_is_used_until_a_minute_before_its_stated_expiry() {
     }
 }
 
+/// lti/score-publication#Token endpoint that fails while several scores need a token
+#[tokio::test]
+async fn scores_that_wait_for_one_access_token_share_the_failure_of_its_request() {
+    let [key, _] = &*KEYS;
+    let server = key_set_server(&[key]).await;
+    let (_test_learning_platform, mut platform) = platform(&server).await;
+    let failing = StandIn::start(StatusCode::SERVICE_UNAVAILABLE, "text/plain", "").await;
+    platform.token_url = failing.url().join("token").expect("a URL");
+    let line_item = failing.url().join("lineitems/7").expect("a URL");
+    let tokens = AccessTokenCache::new();
+    for published in publish_three_at_once(&tokens, &platform, key, &line_item).await {
+        let error = published.expect_err("no access token");
+        assert!(matches!(error, ScoreError::AccessToken(_)), "{error}");
+    }
+    assert_eq!(failing.requests(), ["/token"]);
+    // The next score asks again.
+    publish(&tokens, &platform, key, &line_item)
+        .await
+        .expect_err("no access token");
+    assert_eq!(failing.requests(), ["/token", "/token"]);
+}
+
 /// lti/score-publication#Access token expired
 #[tokio::test]
-async fn a_kept_access_token_the_score_service_refuses_is_replaced() {
+async fn a_kept_access_token_the_score_service_refuses_is_replaced_once() {
     let [key, _] = &*KEYS;
     let server = key_set_server(&[key]).await;
     let (test_learning_platform, platform) = platform(&server).await;
@@ -382,12 +413,10 @@ async fn a_kept_access_token_the_score_service_refuses_is_replaced() {
     test_learning_platform
         .clock()
         .advance(Duration::from_hours(2));
-    for _ in 0..2 {
-        publish(&tokens, &platform, key, &line_item)
-            .await
-            .expect("a score published with the new token");
+    for published in publish_three_at_once(&tokens, &platform, key, &line_item).await {
+        published.expect("a score published with the new token");
     }
-    assert_eq!(test_learning_platform.scores("link-1").len(), 3);
+    assert_eq!(test_learning_platform.scores("link-1").len(), 4);
     // Two access tokens, and the client assertion of each.
     assert_eq!(test_learning_platform.granted().len(), 4);
 }

@@ -263,12 +263,13 @@ export async function admitted() {
   return held;
 }
 
-/** A tab whose candidate takes the attempt. */
-export async function taking() {
+/** A tab whose candidate takes the attempt of `entry`. */
+export async function taking(entry = TAKING) {
   const held = tab("ent_secret");
-  held.endpoints.follow.mockResolvedValueOnce(ok(TAKING));
+  held.endpoints.follow.mockResolvedValueOnce(ok(entry));
   held.endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
-  await held.flow.start();
+  void held.flow.start();
+  await settle();
   expect(held.page()).toBe("attempt");
   return held;
 }

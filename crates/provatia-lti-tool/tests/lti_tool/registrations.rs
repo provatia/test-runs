@@ -1,6 +1,7 @@
 //! Registering learning platforms with the tool's commands, changing their
 //! registrations, and removing them.
 
+use std::collections::HashSet;
 use std::process::{Command, Output};
 
 use provatia_kernel_client::DeliveryId;
@@ -18,6 +19,7 @@ use reqwest::StatusCode;
 use reqwest::header::LOCATION;
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::support::{KERNEL, UNUSED_CREDENTIAL, command};
 
@@ -37,6 +39,15 @@ pub(crate) fn credential(digit: char) -> String {
 
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The JSON objects a command printed, each on a line.
+pub(crate) fn printed(output: &Output) -> Vec<Value> {
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a JSON object on a line"))
+        .collect()
 }
 
 /// Every scope a registration's API credential carries.
@@ -172,6 +183,14 @@ async fn stored(database: &ToolDatabase) -> Registration {
         .expect("the registration")
 }
 
+/// The deployments of the one registration on `database`, in order.
+async fn deployments(database: &ToolDatabase) -> Vec<String> {
+    sqlx::query_scalar("SELECT deployment_id FROM deployments ORDER BY deployment_id")
+        .fetch_all(&database.pool)
+        .await
+        .expect("the deployments")
+}
+
 /// The rows of `table` on `database`.
 async fn rows(database: &ToolDatabase, table: &str) -> i64 {
     // The table is one of the tool's, which the test names.
@@ -231,7 +250,10 @@ async fn a_registered_learning_platform_is_stored_and_its_logins_sent_to_its_aut
     let registration = stored(database).await;
     let platform = &registration.platform;
     assert_eq!(platform.client_id, "provatia-tool");
-    assert_eq!(platform.deployment_ids, ["deployment-1", "deployment-2"]);
+    assert_eq!(
+        deployments(database).await,
+        ["deployment-1", "deployment-2"]
+    );
     assert_eq!(
         platform.key_set_url.as_str(),
         "https://platform.example/jwks"
@@ -278,10 +300,7 @@ async fn a_deployment_named_twice_is_registered_once() {
     )
     .await;
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(
-        stored(&database).await.platform.deployment_ids,
-        ["deployment-1"]
-    );
+    assert_eq!(deployments(&database).await, ["deployment-1"]);
 }
 
 /// lti/registrations#Credential without a scope the tool uses
@@ -456,8 +475,9 @@ async fn the_registrations_are_listed_with_the_links_of_each_deployment_and_no_c
 
     let output = platform(&database, &["list"], "").await;
 
-    let registration = |client_id: &str, links: [u32; 2]| {
+    let registration = |number: u32, client_id: &str, links: [u32; 2]| {
         json!({
+            "registration": number,
             "issuer": ISSUER,
             "client_id": client_id,
             "tenant": "ten_01m92pkxq2ebc9va3d6mefk9v4",
@@ -471,18 +491,99 @@ async fn the_registrations_are_listed_with_the_links_of_each_deployment_and_no_c
             ],
         })
     };
-    let listed: Vec<Value> = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("a JSON object on a line"))
-        .collect();
     assert_eq!(
-        listed,
+        printed(&output),
         [
-            registration("provatia-tool", [1, 0]),
-            registration("provatia-tool-2", [0, 0]),
-        ],
-        "{output:?}"
+            registration(1, "provatia-tool", [1, 0]),
+            registration(2, "provatia-tool-2", [0, 0]),
+        ]
     );
+}
+
+/// The first registration has more links, and more attempts, than are read
+/// at a time. The kernel starts attempts, which this suite runs without.
+///
+/// lti/personal-data#Learning platform that leaves
+#[tokio::test]
+async fn an_export_holds_every_link_and_attempt_of_a_registration_and_none_of_another() {
+    let tool = Installation::start(KERNEL).await;
+    tool.register_platform(UNUSED_CREDENTIAL).await;
+    tool.register_platform_again(UNUSED_CREDENTIAL).await;
+    let issuer = tool.platform.issuer();
+    // Of the first, `att_0001` was launched later through the second, and
+    // `att_other` through the second alone.
+    sqlx::raw_sql(
+        "INSERT INTO deployments
+             SELECT registration_id, 'deployment-2' FROM registrations;
+         INSERT INTO links
+                 (registration_id, deployment_id, resource_link_id, delivery_id, attempt_limit, bound_at)
+             SELECT registration_id, deployment_id, 'link-' || to_char(number, 'FM0000'), 'dlv_1', 2,
+                    '2026-12-07T10:00:00Z'
+             FROM deployments, generate_series(1, 700) AS number WHERE registration_id = 1;
+         INSERT INTO links (registration_id, deployment_id, resource_link_id, delivery_id)
+             VALUES (2, 'deployment-1', 'link-other', 'dlv_1');
+         INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
+             SELECT 'att_' || to_char(number, 'FM0000'), CASE number WHEN 1 THEN 2 ELSE 1 END,
+                    'learner-' || number, '2026-12-07T10:00:00Z'
+             FROM generate_series(1, 1400) AS number
+             UNION ALL VALUES ('att_other', 2, 'learner-other', now());
+         INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
+             VALUES ('att_0001', 'https://platform.example/lineitems/1', 1, 'deployment-1'),
+                    ('att_0001', 'https://platform.example/lineitems/2', 2, 'deployment-1'),
+                    ('att_other', 'https://platform.example/lineitems/2', 2, 'deployment-1');",
+    )
+    .execute(&tool.database.pool)
+    .await
+    .expect("the links and attempts");
+    // The database does so by itself at a time of its own, and may then read
+    // the rows in another order.
+    sqlx::raw_sql("ANALYZE attempts; ANALYZE attempt_line_items")
+        .execute(&tool.database.pool)
+        .await
+        .expect("the statistics of the tables");
+
+    let of_the_first = [
+        "export",
+        "--issuer",
+        &issuer,
+        "--client-id",
+        "provatia-tool",
+    ];
+    let exported = printed(&platform(&tool.database, &of_the_first, "").await);
+
+    let candidate = Sha256::digest(format!("{issuer}\0learner-1"));
+    let (links, attempts) = exported.split_at(1400);
+    assert_eq!(
+        links[0],
+        json!({
+            "deployment_id": "deployment-1",
+            "resource_link_id": "link-0001",
+            "delivery": "dlv_1",
+            "attempt_limit": 2,
+            "bound_at": "2026-12-07T10:00:00Z",
+        })
+    );
+    assert_eq!(
+        attempts[0],
+        json!({
+            "attempt": "att_0001",
+            "candidate": base16ct::lower::encode_string(&candidate),
+            "subject": "learner-1",
+            "created_at": "2026-12-07T10:00:00Z",
+            "line_items": ["https://platform.example/lineitems/1"],
+        })
+    );
+    let named = |lines: &[Value], member: &str| -> HashSet<String> {
+        lines.iter().map(|line| line[member].to_string()).collect()
+    };
+    assert_eq!(named(links, "resource_link_id").len(), 700);
+    assert_eq!(named(links, "deployment_id").len(), 2);
+    assert_eq!(attempts.len(), 1400);
+    assert_eq!(named(attempts, "attempt").len(), 1400);
+    assert!(!named(attempts, "attempt").contains("\"att_other\""));
+
+    let of_either = platform(&tool.database, &["export", "--issuer", &issuer], "").await;
+    assert_eq!(of_either.status.code(), Some(REFUSED), "{of_either:?}");
 }
 
 /// lti/registrations#Registration changed
@@ -522,7 +623,10 @@ async fn a_change_replaces_the_values_given_and_deletes_the_links_of_a_deploymen
 
     let registration = stored(&database).await;
     let platform = &registration.platform;
-    assert_eq!(platform.deployment_ids, ["deployment-2", "deployment-3"]);
+    assert_eq!(
+        deployments(&database).await,
+        ["deployment-2", "deployment-3"]
+    );
     assert_eq!(
         platform.token_url.as_str(),
         "https://platform.example/oauth2/token"

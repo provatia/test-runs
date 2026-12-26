@@ -1,0 +1,72 @@
+{
+  "answer-locked-once-chosen": {
+    "verdict": "met",
+    "runs": [
+      "browser: answer final once chosen",
+      "browser: listening answer final once chosen"
+    ]
+  },
+  "audio-repeats-then-moves-on": {
+    "verdict": "met",
+    "runs": [
+      "listening-hold.json",
+      "browser: recording plays twice by itself",
+      "browser: question held while it plays",
+      "browser: next question by itself"
+    ]
+  },
+  "end-only-when-all-answered": {
+    "verdict": "met",
+    "runs": ["browser: end waits for every answer"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: refused at the check"]
+  },
+  "identity-confirmed-before-start": {
+    "verdict": "met",
+    "runs": ["browser: details before start"]
+  },
+  "kinds-of-question": {
+    "verdict": "met",
+    "runs": ["pass.json", "browser: four options"]
+  },
+  "no-return-to-previous-question": {
+    "verdict": "met",
+    "runs": ["listening-hold.json"]
+  },
+  "non-latin-scripts-shown": {
+    "verdict": "met",
+    "runs": ["browser: hangul in its font"]
+  },
+  "overall-from-part-scores": {
+    "verdict": "met",
+    "runs": ["pass.json", "fail.json"]
+  },
+  "part-score": { "verdict": "met", "runs": ["pass.json", "fail.json"] },
+  "quota-cut-by-rank": {
+    "verdict": "met",
+    "runs": ["browser: cut with a tie at it"]
+  },
+  "rank-among-candidates": {
+    "verdict": "met",
+    "runs": ["browser: rank of entries"]
+  },
+  "results-released-later": {
+    "verdict": "met",
+    "runs": ["browser: result comes later", "browser: result after release"]
+  },
+  "score-by-option-weight": {
+    "verdict": "met",
+    "runs": ["pass.json", "fail.json"]
+  },
+  "tablet-delivery": {
+    "verdict": "met",
+    "runs": ["browser: taken by touch on a tablet"]
+  },
+  "threshold-per-part": {
+    "verdict": "met",
+    "runs": ["pass.json", "fail.json"]
+  },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
+}

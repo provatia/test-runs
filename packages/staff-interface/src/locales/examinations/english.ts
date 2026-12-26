@@ -28,6 +28,12 @@ export const ENGLISH = {
     none: "There is no examination yet.",
     noTest: "An examination needs a test. Make one first.",
     noTestYet: "There is no test yet. Ask an author to make one.",
+    unscannedFiles:
+      "Files from candidates are not checked for viruses. Your computer's own protection has to do it.",
+    refresh: "Refresh",
+    findPerson: "Find by name or number",
+    nobody: "Nobody is here.",
+    nobodyFound: "Nobody here has this name or number.",
     makeTest: "New test",
     importTest: "Import a test",
     noCandidate: "An examination needs candidates. Add them next.",
@@ -105,6 +111,7 @@ export const ENGLISH = {
     lasting: (length: string) => `for ${length}`,
     until: (time: string) => `until ${time}`,
     lastDay: "Until the end of",
+    lastDayRule: "Enter a date that exists, and not before the opening.",
     consequence: (time: string) =>
       `Candidates can start until ${time}. Whoever has started goes on until their own time is over.`,
     hoursPassed:
@@ -233,6 +240,11 @@ export const ENGLISH = {
       at_completion: "With their result",
     },
     solutionsTold: "Whoever has finished can tell others the answers.",
+    /** In the words of `reads`. */
+    noSolutions:
+      "This test does not allow its solutions to be shown, so candidates see their score and answers without them.",
+    toShowSolutions:
+      "To show them, set “show-solution” to true in the program the test came from, then import it and choose it again.",
     releasedByReleasers: "Only who may release results changes this.",
     releasedForPractice:
       "Only who may release results changes this. You may too once candidates are let in by their code alone, if they see no solutions or you are also an author.",
@@ -249,6 +261,8 @@ export const ENGLISH = {
       count === 0
         ? "No score is computed over all its candidates."
         : `${counted(count, "cohort score")} ${count === 1 ? "is" : "are"} computed over all its candidates once it closes.`,
+    standardisedCompare:
+      "Standardised scores compare the candidates of this examination alone. Sessions to be compared belong in one examination, each in a room with hours of its own.",
     changeCohortScores: "Change the cohort scores",
     cohortLost: (count: number) =>
       `With this test, the examination loses the ${counted(count, "cohort score")} set for the test before. It takes those of this test's template, if there are any.`,
@@ -265,6 +279,8 @@ export const ENGLISH = {
       "One a line, for each version of Safe Exam Browser your candidates use. Save the configuration, open it in that version on a reference computer, and enter the key the browser computes for it: a key holds for this examination alone.",
     configKey: "Config Key",
     saveConfiguration: "Save the configuration",
+    configurationRule:
+      "The configuration can be saved from 30 minutes before the opening until the examination closes, once it is published.",
     configurationServed:
       "Save it to compute the keys before the publication. Who only reads the examination saves it from 30 minutes before the opening, to open Safe Exam Browser with it on each computer of the room. A candidate who enters their code in another browser is given it too.",
     scoreBoard: "Score board",
@@ -480,6 +496,8 @@ export const ENGLISH = {
         `${shown(entered)} entered, ${shown(changed)} changed.`,
     },
     publicationPurpose: "Publishing gives each a code.",
+    browserExamKeyNeeded:
+      "An examination taken in Safe Exam Browser needs a Browser Exam Key before it is published. Enter one in its settings.",
     publicationBeforeCandidates:
       "It can also be published first. Candidates can be added until it closes, and each then gets a code.",
     fixedByPublication: "Once published, this can no longer be changed:",
@@ -570,7 +588,7 @@ export const ENGLISH = {
     mayStart: "May start",
     candidates: (count: number) => counted(count, "candidate"),
     watchedBy: (names: string) => `watched over by ${names}`,
-    unwatched: "no invigilator yet",
+    unwatched: "no invigilator of its own yet",
     withoutRoom: (count: number) =>
       `${counted(count, "candidate")} ${count === 1 ? "has" : "have"} no room yet`,
     name: "Name of the room",
@@ -699,7 +717,7 @@ export const ENGLISH = {
   },
   leftOut: {
     title: (title: string) =>
-      `This does not go with them, as the test of ${title} has no use for it:`,
+      `Left behind, as the test of ${title} has no use for it:`,
     time: (unit: string) => `Additional time in ${unit}`,
     of: (value: string, count: number) =>
       `${value}: ${counted(count, "candidate")}`,
@@ -711,6 +729,13 @@ export const ENGLISH = {
     heading: (name: string) => `Move ${name} to another examination`,
     purpose:
       "For a candidate who could not finish, as one taken ill. Their answers so far are kept, they leave this examination, and the other gives them a new code. To take it back, withdraw them there and reinstate them here.",
+    /** Where the candidate stands, and what the move does to their attempt. */
+    standing: {
+      notBegun: "They have not begun the test.",
+      open: "They have the test open. It ends here with the answers saved so far.",
+      ended:
+        "They have ended the test. Its result leaves this examination with them.",
+    },
     to: "Examination",
     choose: "Choose the make-up examination",
     noneToMoveTo: "Create the make-up examination first.",
@@ -869,6 +894,8 @@ export const ENGLISH = {
       toRelease:
         "Release it from 30 minutes before the opening. It shows here then, for the invigilators to announce.",
       release: "Release the start code",
+      releaseRule:
+        "The start code can be released from 30 minutes before the opening until the examination closes, once it is published.",
       changesAt: (time: string) => `Announce it. It changes at ${time}.`,
     },
     /** How many need the invigilator: what is highlighted, and the rest. */
@@ -1098,8 +1125,6 @@ export const ENGLISH = {
     },
     yes: "Yes",
     no: "No",
-    exportStandardised:
-      "Its standardised scores compare the candidates of this examination alone.",
     exportDocuments: (count: number) =>
       `Download ${counted(count, "result")} as QTI`,
     documentsPurpose:
@@ -1207,6 +1232,12 @@ export const ENGLISH = {
         "Enter another score than the one now, within its range, with at most 2 decimals, and write a thousand as 1000.",
       "/reason": "Enter a reason of 1 to 2,000 characters.",
     },
+    /**
+     * Of the score of a form that `who` changed after it was opened, to
+     * `score`, or so that the result goes without it.
+     */
+    changedFirst: (who: string, score?: string, reason?: string) =>
+      `${who} ${score === undefined ? "took this score out" : `changed this score to ${score}`} after you opened it${reason === undefined ? "" : `: “${reason}”`}. Yours was not saved. Check it, and press again to put it in place of theirs.`,
     engine: {
       heading: "Score that did not arrive",
       awaited: (names: string) =>
@@ -1228,7 +1259,7 @@ export const ENGLISH = {
     rescore: "Rescore",
     cohort: {
       explanation:
-        "A cohort score is computed over every candidate's attempt once the examination is closed and every response is marked, and written to a test outcome. A standardised one compares the candidates of this examination alone. Results wait for it before they can be released.",
+        "A cohort score is computed over every candidate's attempt once the examination is closed and every response is marked, and written to a test outcome. Results wait for it before they can be released.",
       scores: "Scores",
       none: "This examination states no cohort score.",
       target: "Written to",

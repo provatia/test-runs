@@ -161,6 +161,8 @@ export const INDONESIAN: typeof ENGLISH = {
     importing:
       "Sedang diimpor. Paket besar perlu beberapa menit: biarkan halaman ini terbuka.",
     importRules: { "/file": "Pilih paket yang akan diimpor." },
+    unreadPackage:
+      "Ini bukan paket QTI 3 yang bisa dibaca, atau terlalu besar. Pilih berkas ZIP seperti yang disimpan program pembuatnya.",
     imported: (count) => `${shown(count)} isi sudah diimpor.`,
     storedHeading: "Isi paketnya",
     toCheck: (count) => `${shown(count)} perlu diperiksa`,
@@ -220,6 +222,8 @@ export const INDONESIAN: typeof ENGLISH = {
       "qti-ordering": "Urutan soal sebuah subbagian",
       "qti-selection": "Pemilihan soal sebuah subbagian",
     },
+    extensionAt: (extension, place, title) =>
+      `${extension} ${place}${title === undefined ? "" : ` dalam “${title}”`}`,
     outcomes: "Skor",
     outcome: "Skor",
     minimum: "Terkecil",
@@ -512,8 +516,6 @@ export const INDONESIAN: typeof ENGLISH = {
     submitRevision: (version) => `Simpan versi ${String(version)}`,
     sending: "Sedang disimpan.",
     saved: "Tes sudah disimpan.",
-    savedAfter: (version) =>
-      `Punya Anda menjadi versi ${String(version)}, karena versi lain disimpan sementara itu. Keduanya tetap ada.`,
     rules: {
       settings: {
         "/title": "Isi judul dengan 1 sampai 200 karakter.",
@@ -522,7 +524,7 @@ export const INDONESIAN: typeof ENGLISH = {
         "/least_time_seconds":
           "Isi menit, misalnya 10, atau menit dan detik, misalnya 0:25, tidak lebih dari batas waktunya, atau kosongkan.",
         "/instructions":
-          "Pakai kata, daftar, tabel, dan rumus saja, atau persingkat petunjuknya.",
+          "Pakai kata, daftar, tabel, dan rumus yang lengkap saja, atau persingkat petunjuknya.",
         "/pass_score":
           "Isi poin berupa angka dengan paling banyak 2 desimal, tidak lebih dari poin tes, atau kosongkan.",
         "/score_scale":
@@ -543,7 +545,7 @@ export const INDONESIAN: typeof ENGLISH = {
       sectionPassScore:
         "Isi poin berupa angka dengan paling banyak 2 desimal, tidak lebih dari poin bagian, atau kosongkan.",
       instructions:
-        "Pakai kata, daftar, tabel, dan rumus saja, atau persingkat petunjuknya.",
+        "Pakai kata, daftar, tabel, dan rumus yang lengkap saja, atau persingkat petunjuknya.",
       items: "Tambahkan setidaknya satu soal.",
       select:
         "Isi bilangan bulat dari 1 sampai jumlah soal di bagian ini, atau kosongkan.",

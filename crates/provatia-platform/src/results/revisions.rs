@@ -52,7 +52,7 @@ pub(crate) struct Revision {
     number: u32,
     /// What made it.
     kind: RevisionKind,
-    /// When it was made.
+    /// When it was made: the `completion`, when the attempt completed.
     #[serde(with = "time::serde::rfc3339")]
     revised_at: OffsetDateTime,
     /// Who gave the scores of one that is `outcome_given`: the identifier of
@@ -176,7 +176,12 @@ fn revision<Items>(
         annulled: Vec::new(),
     };
     match &result.change {
-        None => return revision,
+        None => {
+            return Revision {
+                revised_at: result.completed_at,
+                ..revision
+            };
+        }
         Some(RevisionChange::Rescoring {}) => revision.kind = RevisionKind::Rescored,
         Some(RevisionChange::ExternalScore {
             scorer,

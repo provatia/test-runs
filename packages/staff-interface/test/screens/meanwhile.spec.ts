@@ -25,6 +25,7 @@ import {
 import { signIn } from "@provatia/platform-testing/staff-screens";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
+import { ENGLISH as ACCOUNT } from "../../src/locales/account/english.ts";
 import { ENGLISH as CANDIDATES } from "../../src/locales/candidates/english.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../src/locales/examinations/english.ts";
@@ -318,8 +319,12 @@ test.describe("a colleague acts meanwhile", () => {
     await expect(save).toBeVisible();
     await asStaff("POST", `/v1/tests/${id}/versions`, assembly);
     await save.click();
-    await expect(toastOf(page)).toContainText(words.savedAfter(3));
-    await expect(page).toHaveURL(`/item-bank/${id}/versions/3`);
+    await expect(
+      page.getByText(ITEM_BANK.contentPage.savedMeanwhile(3, 2)),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: ENGLISH.content.versionNumber(2) }),
+    ).toHaveAttribute("href", `/item-bank/${id}/versions/2`);
   });
 
   /** platform/staff-interface/actions#Role taken away meanwhile */
@@ -392,7 +397,7 @@ test.describe("a colleague acts meanwhile", () => {
       .press("Enter");
     await expect(main).toContainText(words.rules.staff_member_active);
     // The words of the API, which are English in either language.
-    await expect(main.locator('p[lang="en"]')).toHaveCount(0);
+    await expect(main.locator('[lang="en"]')).toHaveCount(0);
     expect(await asStaff<StaffMember>("GET", path)).toMatchObject({
       display_name: member.display_name,
       active: true,
@@ -448,7 +453,9 @@ test.describe("the connection is slow or lost meanwhile", () => {
     const records = await registerMarked(mark, 3);
     const { id } = await markedDraft(mark);
     await page.goto(`/examinations/${id}/candidates`);
-    await page.getByRole("searchbox", { name: ENGLISH.findPerson }).fill(mark);
+    await page
+      .getByRole("searchbox", { name: EXAMINATIONS.examinations.findPerson })
+      .fill(mark);
     const answer = Promise.withResolvers<undefined>();
     await page.route(`**/v1/examinations/${id}/entries`, async (route) => {
       if (route.request().method() === "POST") {
@@ -724,7 +731,7 @@ test.describe("the screen is left half-way", () => {
   test("an examination half made is there on return, until it is thrown away, and signing out asks first", async ({
     page,
   }) => {
-    const { account } = ENGLISH;
+    const { account } = ACCOUNT;
     const { examinations: words } = EXAMINATIONS;
     const areas = page.getByRole("navigation", {
       name: ENGLISH.shell.navigation,
@@ -761,7 +768,7 @@ test.describe("the screen is left half-way", () => {
     page,
     baseURL,
   }) => {
-    const { account } = ENGLISH;
+    const { account } = ACCOUNT;
     const { examinations: words } = EXAMINATIONS;
     await signInAs(page, baseURL ?? "", await enrolledMember("invigilator"));
     await page.goto("/examinations");

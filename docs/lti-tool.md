@@ -62,9 +62,10 @@ A command on one registration names it by `--issuer`, and by `--client-id` when 
 
 | Command | Effect |
 |---|---|
-| `platform list` | Prints each registration as a JSON object on a line: the values above, its `tenant`, and its `deployments`, each with the number of `links` bound in it. It prints nothing of the API credential |
+| `platform list` | Prints each registration as a JSON object on a line: the number by which the log names it, `registration`, the values above, its `tenant`, and its `deployments`, each with the number of `links` bound in it. It prints nothing of the API credential |
+| `platform export` | Prints the links and attempts of the registration, with the learner of each attempt ([Taking data out](#taking-data-out)) |
 | `platform update` | Replaces each value given and keeps the others. A deployment left out goes with its links, and the command prints how many; `platform list` says before which there are. `--api-credential` reads a new credential, issued with `--even-if-another-starts-attempts` while the old one is valid, and checks its scopes as `register` does. It must be of the same tenant, since the links, the attempts, and the position in the event log are. It applies to the next launch, and within about a minute and a half to the scores |
-| `platform remove` | Deletes everything the tool stores of the learning platform; scores that wait are never published. The kernel keeps its deliveries, attempts, and results, and the credential until `provatia-kernel credential revoke` |
+| `platform remove` | Deletes everything the tool stores of the learning platform, so [take out](#a-learning-platform-that-leaves) first what its owner is to have; scores that wait are never published. The kernel keeps its content, deliveries, attempts, and results until `provatia-kernel tenant delete`, and the credential until then or `provatia-kernel credential revoke` |
 
 ### An organisation that has the assessment platform too
 
@@ -244,6 +245,98 @@ sequenceDiagram
 | The kernel has [deleted](kernel-api/events.md#how-long-events-are-kept) the events after the stored position, as after 90 days without a read | The tool asks for the result of each attempt it holds, and of those of launches cut off, 8 at once, publishes those revised since their score was last sent, deletes the attempts the kernel holds no more, and goes on from the log's end | `warning` |
 | The event log or the database cannot be read | The follower reads again after 5 s, then twice as long, up to a minute | `error` |
 
+## Taking data out
+
+`platform export` prints each link and each attempt of a registration as a JSON object on a line:
+
+```sh
+umask 077
+installation/installation.sh compose run --rm --no-deps --no-TTY lti-tool platform export \
+  --issuer https://platform.example --client-id provatia-tool > lti.jsonl
+```
+
+```json
+{ "deployment_id": "deployment-1", "resource_link_id": "link-1", "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "attempt_limit": 1, "bound_at": "2026-12-07T09:00:00Z" }
+{ "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "candidate": "<64 hexadecimal digits>", "subject": "1734", "created_at": "2026-12-07T10:00:00Z", "line_items": ["https://platform.example/lineitems/7"] }
+```
+
+**The file is personal data.** The `subject` of an attempt is its learner's subject claim, and the `candidate` is the same learner in the kernel. Keep the file where nobody else reads it, and delete it once it has served. No log record holds a subject claim.
+
+| Learning platform | The person of a subject claim | The subject claim of a person |
+|---|---|---|
+| Moodle ([source](https://github.com/moodle/moodle/blob/MOODLE_501_STABLE/public/mod/lti/locallib.php)) | The profile at `/user/profile.php?id=<subject>` | The `id` in the address of the profile |
+| Canvas ([Object IDs](https://developerdocs.instructure.com/services/canvas/basics/file.object_ids)) | `GET /api/v1/users/lti_1_3_id:<subject>` | `lti_1_3_id` of `GET /api/v1/accounts/self/users?user_ids[]=<user>&include[]=lti_1_3_id` ([List users in account](https://developerdocs.instructure.com/services/canvas/resources/users#method.users.api_index)) |
+
+The tests that instructors chose in the picker and no one has launched are left out.
+
+### The learner of a refused score
+
+A score that the learning platform refuses, or does not take for 7 days, is entered in the gradebook by hand:
+
+1. The log says which `attempt` it is of, and of which `registration`:
+
+   ```sh
+   installation/installation.sh compose logs --no-log-prefix lti-tool | grep -E 'a score is (refused and )?not published'
+   ```
+
+2. `platform list` gives the `issuer`, `client_id`, and `tenant` of that `registration`. Its export gives the `subject` of the attempt, and the `line_items`, which are the columns of the gradebook:
+
+   ```sh
+   jq --arg attempt "$attempt" 'select(.attempt == $attempt)' lti.jsonl
+   ```
+
+3. The kernel gives the score to a credential of the `tenant`. It is `SCORE`, or 0 when that is negative, out of the maximum that the test declares:
+
+   ```sh
+   installation/installation.sh compose run --rm --no-deps kernel credential issue --tenant "$tenant" \
+     --scope results:read --expires-at "$(date -u +%Y-%m-%dT23:59:59Z)" > results.txt
+   curl --fail-with-body "$PROVATIA_KERNEL_PUBLIC_URL/v1/attempts/$attempt/result" \
+     --header "Authorization: Bearer $(cat results.txt)" | jq .test_outcomes.SCORE
+   ```
+
+### Erasing a learner
+
+The kernel erases a candidate, and the tool then deletes the learner's attempts by itself, within a minute. Every attempt of a `subject` has the same `candidate`:
+
+```sh
+candidate=$(jq --raw-output --arg subject "$subject" 'select(.subject == $subject) | .candidate' lti.jsonl | sort -u)
+installation/installation.sh compose run --rm --no-deps kernel credential issue --tenant "$tenant" \
+  --scope attempts:write --even-if-another-starts-attempts --expires-at "$(date -u +%Y-%m-%dT23:59:59Z)" > erasure.txt
+curl --fail-with-body "$PROVATIA_KERNEL_PUBLIC_URL/v1/erasures" --header "Authorization: Bearer $(cat erasure.txt)" \
+  --json "{\"candidate\": \"$candidate\"}"
+```
+
+[Erasing a candidate](kernel-api/attempts.md#erasing-a-candidate) says when the kernel's data is gone. Keep the `candidate` as long as there is a backup from before, which [brings the learner back](operating.md#what-was-ended-since-a-backup).
+
+### A learning platform that leaves
+
+Its owner is given the export, the results with the files that learners uploaded, and the tests as QTI packages. A credential of the `tenant` with `--scope results:read --scope content:read`, issued [as that for one result](#the-learner-of-a-refused-score) and kept in `leaving.txt`, reads them. An attempt still open has no result:
+
+```sh
+of_kernel() {
+  curl --fail --silent --show-error --header "Authorization: Bearer $(cat leaving.txt)" "$PROVATIA_KERNEL_PUBLIC_URL$@"
+}
+mkdir results tests
+for attempt in $(jq --raw-output '.attempt // empty' lti.jsonl); do
+  of_kernel "/v1/attempts/$attempt/result" --output "results/$attempt.json" || echo "$attempt has no result here"
+done
+for file in $(jq --raw-output '.items[].responses | .. | .file? // empty | .id' results/*.json); do
+  of_kernel "/v1/files/$file" --output "results/$file"
+done
+cursor=
+while [ "$cursor" != null ]; do
+  page=$(of_kernel "/v1/content?kind=test&limit=100${cursor:+&cursor=$cursor}") || break
+  jq --raw-output '.data[] | "\(.id) \(.version)"' <<<"$page" | while read -r test version; do
+    of_kernel /v1/exports --json "{\"test\": \"$test\", \"test_version\": $version}" --output "tests/$test-$version.zip"
+  done
+  cursor=$(jq --raw-output '.next_cursor' <<<"$page")
+done
+```
+
+Then `platform remove` deletes what the tool holds, and [`tenant delete`](kernel.md#deleting-a-tenant) what the kernel does, where no other client uses the tenant.
+
+A learner who asks what is held about them is given the export, the results, and the files of the lines with their `subject`.
+
 ## Registration isolation
 
 Every row of a learning platform's data carries its registration, and every transaction takes one of two roles, so that a statement that forgets its registration reads nothing of another:
@@ -287,12 +380,13 @@ A learning platform may keep the key set for 30 s, so it has the new key before 
 | Work | Statements | Requests |
 |---|---|---|
 | A login | Constant. One counts the logins that wait for the learning platform, at most 100,000 entries of an index, so that a flood fills no table: they take at most 60 MB, with the name of a storage frame of 255 bytes each | None |
-| A launch | Constant | The learner's attempts in the delivery, 100 a page, and at most 4 more |
+| A launch | Constant, however many deployments the registration has: the one of the launch is looked up by its key | The learner's attempts in the delivery, 100 a page, and at most 4 more |
 | A read of up to 100 events | Constant | 1; while a launch is under way, or for an hour after one was cut off, 1 for each attempt not recorded, and the attempts of each learner found |
 | A score | Constant | The result and the score, and for each delivery 2 more |
 | A learning platform with nothing to do | 5 each 55 seconds, on each instance, since each tenant has a log of its own | 1 waiting read |
 | A learning platform that does not answer | Constant for each wait, of which the first marks every score that waits | Those of one score for each wait |
 | A round of publication | Constant, but for the statement after it that reads when the next score may be tried: it reads every score of the learning platform that waits, 129 buffers for 10,000, since an index of that time would be written again at each claim | None |
+| An export | 1 for each 1,000 links, and 1 for each 1,000 attempts, whose identifiers it holds | None |
 | The gauges, where a collector is set | 1 each 5 seconds, which reads the scores that wait | None |
 
 ## Sources

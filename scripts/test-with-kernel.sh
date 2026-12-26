@@ -29,7 +29,7 @@ crates/provatia-platform 11
 tools/end-to-end/launch 1
 tools/end-to-end/attempts 1
 tools/end-to-end/examination 5
-tools/end-to-end/simulations 10
+tools/end-to-end/simulations 12
 tools/end-to-end/access 9
 "
 

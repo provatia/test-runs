@@ -5,6 +5,7 @@
 use provatia_kernel_client::RoleView;
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
+use reqwest::header::LOCATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -59,13 +60,10 @@ impl Marked {
     /// The answer to the administrator's correction of `SCORE` to `value`
     /// for `reason`.
     async fn correct(&self, value: &Value, reason: &str) -> Answer {
+        let correction = json!({ "outcome": "SCORE", "value": value, "reason": reason });
         self.published
             .instance
-            .post(
-                &format!("/v1/responses/{}/corrections", self.response),
-                &self.administrator,
-                &json!({ "outcome": "SCORE", "value": value, "reason": reason }),
-            )
+            .correct(&self.response, &self.administrator, &correction)
             .await
     }
 
@@ -158,14 +156,15 @@ async fn a_result_names_the_response_whose_marks_name_their_markers() {
     let given: Vec<&Value> = marks["marks"].as_array().expect("marks").iter().collect();
     assert_eq!(given.len(), 2);
     for mark in &given {
-        assert!(text(&mark["marker"]).starts_with("stf_"), "{mark}");
-        assert!(mark["recorded_at"].is_string(), "{mark}");
+        assert!(text(&mark["marked_by"]).starts_with("stf_"), "{mark}");
+        assert!(mark["marked_at"].is_string(), "{mark}");
         assert_eq!(mark["values"], json!({ "SCORE": 3.0 }));
     }
-    assert_ne!(given[0]["marker"], given[1]["marker"]);
+    assert_ne!(given[0]["marked_by"], given[1]["marked_by"]);
 }
 
 /// platform/marking#Appeal upheld
+/// services/api-conventions#Location of what a request created
 #[tokio::test]
 async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
     let marked = Marked::new(2).await;
@@ -184,6 +183,8 @@ async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
         "{}",
         corrected.text()
     );
+    let marks_at = format!("/v1/responses/{}/marks", marked.response);
+    assert_eq!(corrected.headers()[LOCATION], marks_at);
     let corrected: Value = corrected.json();
     assert_eq!(corrected["outcome"], "SCORE");
     assert_eq!(corrected["value"], json!(4.0));
@@ -200,6 +201,52 @@ async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
     assert_eq!(given, [&json!(3.0), &json!(3.0)]);
     assert_eq!(marks["corrections"], json!([corrected]));
     assert_eq!(marked.recorded().await, one_by_dewi());
+}
+
+/// platform/results#Two people correct one score
+#[tokio::test]
+async fn a_correction_made_on_marks_that_a_colleague_corrected_since_is_refused() {
+    let marked = Marked::new(2).await;
+    let instance = &marked.published.instance;
+    let colleague = marked
+        .published
+        .staff_session("citra@example.org", &[Role::Administrator])
+        .await;
+    let me = instance.read("/v1/me", &colleague).await;
+    let marks = format!("/v1/responses/{}/marks", marked.response);
+    let read = instance.tag_of(&marks, &marked.administrator).await;
+    assert_eq!(read, instance.tag_of(&marks, &colleague).await);
+    let corrections = format!("/v1/responses/{}/corrections", marked.response);
+    let correct = async |session: &str, tag: Option<&str>, value: u8, reason: &str| {
+        let correction = json!({ "outcome": "SCORE", "value": value, "reason": reason });
+        let request = (Method::POST, corrections.as_str());
+        instance
+            .replace_score(request, session, tag, &correction)
+            .await
+    };
+
+    let first = correct(&colleague, read.as_deref(), 4, UPHELD).await;
+    let second = correct(&marked.administrator, read.as_deref(), 5, "Added up").await;
+    let without = correct(&marked.administrator, None, 5, "Added up").await;
+
+    assert_eq!(first.status(), StatusCode::CREATED, "{}", first.text());
+    assert_eq!(second.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(second.json::<Value>()["code"], "precondition_failed");
+    assert_eq!(without.status(), StatusCode::PRECONDITION_REQUIRED);
+    assert_eq!(without.json::<Value>()["code"], "precondition_required");
+    assert_eq!(marked.result().await, (3, Some(4.0)));
+    let given = marked.marks().await["corrections"].clone();
+    assert_eq!(given.as_array().map(Vec::len), Some(1), "{given}");
+    assert_eq!(given[0]["corrected_by"], me["id"]);
+    assert_eq!(given[0]["reason"], UPHELD);
+    let once_read = marked.correct(&json!(5), "Added up").await;
+    assert_eq!(
+        once_read.status(),
+        StatusCode::CREATED,
+        "{}",
+        once_read.text()
+    );
+    assert_eq!(marked.result().await, (4, Some(5.0)));
 }
 
 /// platform/marking#Kernel gone once a correction is recorded
@@ -326,14 +373,11 @@ async fn a_correction_is_refused_naming_what_is_wrong_and_changes_nothing() {
         ("SCORE", json!(3), UPHELD, "/value"),
         ("SCORE", json!(4), "", "/reason"),
     ] {
+        let correction = json!({ "outcome": outcome, "value": value, "reason": reason });
         let refused = marked
             .published
             .instance
-            .post(
-                &format!("/v1/responses/{}/corrections", marked.response),
-                &marked.administrator,
-                &json!({ "outcome": outcome, "value": value, "reason": reason }),
-            )
+            .correct(&marked.response, &marked.administrator, &correction)
             .await;
 
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);

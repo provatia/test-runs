@@ -4,27 +4,6 @@ use super::element::{Element, element, empty};
 use super::processing::{float, is_null, set, sum, variable};
 use super::question::{RESPONSE, Response};
 
-/// The rule of the `branches` of a condition.
-fn condition(branches: impl IntoIterator<Item = Element>) -> Element {
-    element("qti-response-condition", branches)
-}
-
-/// The rule that adds `value` to the score.
-fn add(value: Element) -> Element {
-    set("SCORE", sum([variable("SCORE"), value]))
-}
-
-/// Whether the response `identifier` is its correct value.
-fn is_correct(identifier: &str) -> Element {
-    let correct = empty(format!(r#"qti-correct identifier="{identifier}""#));
-    element("qti-match", [variable(identifier), correct])
-}
-
-/// What the mapping of the response `identifier` gives for it.
-fn mapped(identifier: &str) -> Element {
-    empty(format!(r#"qti-map-response identifier="{identifier}""#))
-}
-
 /// The rules that add `points` for each of `expressions` that is true.
 pub(super) fn add_where(
     expressions: impl IntoIterator<Item = Element>,
@@ -78,4 +57,25 @@ pub(super) fn match_correct(correct: f64, incorrect: f64) -> Vec<Element> {
         ),
         element("qti-response-else", [score(incorrect)]),
     ])]
+}
+
+/// The rule of the `branches` of a condition.
+fn condition(branches: impl IntoIterator<Item = Element>) -> Element {
+    element("qti-response-condition", branches)
+}
+
+/// The rule that adds `value` to the score.
+fn add(value: Element) -> Element {
+    set("SCORE", sum([variable("SCORE"), value]))
+}
+
+/// Whether the response `identifier` is its correct value.
+fn is_correct(identifier: &str) -> Element {
+    let correct = empty(format!(r#"qti-correct identifier="{identifier}""#));
+    element("qti-match", [variable(identifier), correct])
+}
+
+/// What the mapping of the response `identifier` gives for it.
+fn mapped(identifier: &str) -> Element {
+    empty(format!(r#"qti-map-response identifier="{identifier}""#))
 }

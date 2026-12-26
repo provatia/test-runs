@@ -58,7 +58,10 @@ export function StartCodePanel({
                 {words.release}
               </Button>
             ) : null}
-            <RefusalNotice refusal={release.refusal} isAlone />
+            <RefusalNotice
+              refusal={release.refusal}
+              rules={{ start_code_closed: words.releaseRule }}
+            />
           </>
         )
       ) : (

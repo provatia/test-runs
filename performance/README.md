@@ -14,12 +14,14 @@ flowchart LR
 
 ## Measuring
 
-| Step | With OrbStack on a Mac |
-|---|---|
-| 1. Give the container runtime 4 CPUs of one core type and 4 GiB | `orbctl config set cpu 4`, `orbctl config set memory_mib 4096`, and `orbctl stop` |
-| 2. Stop every container and build, close the applications, and connect the power | `docker stop $(docker ps --quiet)` |
-| 3. Build what is measured | `pnpm install`, `pnpm build`, and `pnpm exec playwright install chromium` |
-| 4. Measure, in about two hours | `node performance/measure.ts` |
+| Step | With OrbStack on a Mac | With Docker Engine on Linux |
+|---|---|---|
+| 1. Give the container runtime 4 CPUs of one core type and at least 4 GiB | `orbctl config set cpu 4`, `orbctl config set memory_mib 4096`, and `orbctl stop` | Its CPUs are the computer's. Where those are 16, `sudo chcpu --disable 4-15 && sudo systemctl restart docker` leaves it the first 4 until the next start |
+| 2. Stop every container and build, close the applications, and connect the power | `docker stop $(docker ps --quiet)` | As on a Mac |
+| 3. Build what is measured | `pnpm install`, `pnpm build`, and `pnpm exec playwright install chromium` | As on a Mac, but `pnpm exec playwright install --with-deps chromium`, which brings the libraries that Chromium needs |
+| 4. Measure, in about two hours | `node performance/measure.ts` | As on a Mac |
+
+[Docker Engine](https://docs.docker.com/engine/install/) is open source. OrbStack is free for personal use alone ([Licensing](https://docs.orbstack.dev/licensing)).
 
 | Command | Does |
 |---|---|
@@ -40,7 +42,7 @@ The computer is idle when its programs together use at most 1 CPU for 10 seconds
 | `examination-ends`, `time-limits-elapse` | 3,000 and 9,000 attempts that end at once, while another delivery saves | 5, 8 |
 | `prompt-answers` | How soon a waiting request on one instance reports a change made through the other | 5 |
 | `waiting-requests` | 10,000 candidates and 1,000 clients waiting: the connections and the memory of the instance | 6 |
-| `package-imports` | Four packages of 120 MB imported at once, and the memory of the instance | 2 |
+| `package-imports` | Four packages of 120 MB imported at once, and the memory of the instance; how long the largest documents of a package take | 2 |
 | `entry`, `admission`, `finish`, `platform-waits` | 4,500 candidates who enter, 1,000 admitted at once, 1,000 whose examination ends, or is closed, while they follow their attempts, and 1,000 who wait while 12 are admitted or refused, waiting on either instance | 5, 3, 5, 5 |
 | `reading` | Saves of one organisation's candidates, and the lists that another reads of its results, while one address keeps 2,000 lists and exports of a third's open | 8 |
 | `cohort-scores` | The cohort scores of 1,000 completed attempts, from the close of their examination until the last is written | 2 |

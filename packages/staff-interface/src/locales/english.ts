@@ -22,12 +22,6 @@ export const ENGLISH = {
   saved: "Saved.",
   undo: "Undo",
   whoChanged: "Who changed this",
-  unscannedFiles:
-    "Files from candidates are not checked for viruses. Your computer's own protection has to do it.",
-  refresh: "Refresh",
-  findPerson: "Find by name or number",
-  nobody: "Nobody is here.",
-  nobodyFound: "Nobody here has this name or number.",
   restored: "This is what you had, and did not save.",
   startOver: "Throw it away and start over",
   /** The names of the areas. */
@@ -104,6 +98,11 @@ export const ENGLISH = {
       hour: "Hour",
       minute: "Minute",
     },
+    /** What a date, and a time of the day, must be. */
+    rules: {
+      date: "Enter a day, a month, and a year of 4 digits that exist.",
+      time: "Enter an hour from 0 to 23, and a minute from 0 to 59.",
+    },
   },
   refused: "This was refused.",
   tooManyRequests:
@@ -121,6 +120,8 @@ export const ENGLISH = {
       "Only an administrator does this. Your roles may have changed: reload the page.",
     admission_closed:
       "Its time has passed, so nobody could start. Choose a later time first.",
+    attempt_changed:
+      "The candidate has begun or ended the test since this page was read. See where they stand now, and press again if they are still to go.",
     attempt_not_suspended: "They are not paused.",
     attempt_open: "They are writing, or were on another computer.",
     attempt_started: "Someone has started already, so this stays as it is.",
@@ -133,7 +134,9 @@ export const ENGLISH = {
     cohort_scoring_in_progress:
       "The cohort scores are being computed now. Look again in a minute.",
     content_in_use: "This is in use, so it was not deleted.",
-    content_not_deliverable: "This test cannot be shown to candidates:",
+    content_not_deliverable: "This test cannot be shown to candidates.",
+    cross_origin_request:
+      "This is not the address of this installation. Open the one you were given, and sign in there.",
     email_address_in_use: "Someone else has this email address.",
     entry_exists:
       "The candidate is in that examination already. Choose another.",
@@ -159,7 +162,7 @@ export const ENGLISH = {
     invalid_content: "This was not accepted, and nothing was stored.",
     invalid_request: "Something is to be corrected.",
     item_pool_mismatch:
-      "A CAT engine holds other questions than its section of the test:",
+      "A CAT engine holds other questions than its section of the test.",
     kernel_unavailable:
       "The service that holds the tests and the answers did not respond. Try again.",
     last_administrator:
@@ -211,6 +214,18 @@ export const ENGLISH = {
       "The list has more than 10,000 lines. Divide it, and enter each part.",
     unauthenticated: "You were signed out, so this was not done. Do it again.",
   },
+  /**
+   * What is wrong with a field that the screen does not show, by its pointer,
+   * the place in a list as `*`.
+   */
+  fields: {
+    "/candidate_records/*":
+      "A candidate chosen has been deleted. Reload the page, and choose again.",
+    "/group": "This group has been deleted. Choose another.",
+  },
+  /** What to do with what the API says in English alone, which follows. */
+  technicalDetails:
+    "If these details do not help you, send them to whoever runs this installation:",
   /** Those who act and have no name of a person. */
   actors: {
     operator: "The operator",
@@ -235,51 +250,11 @@ export const ENGLISH = {
       "Your browser did not copy it. It is selected: copy it from here.",
     shownOnce: "It is not shown again once you leave this page.",
   },
-  account: {
-    title: "Your account",
-    purpose: "Your language, your password, and where you are signed in.",
-    signOut: "Sign out",
-    signOutTitle: "Sign out, and lose what you have not saved?",
-    signOutConsequences:
-      "Something you entered on another page is not saved yet. It is still there if you go back to it now.",
-    language: "Language",
-    browserLanguage: "Your browser's language",
-    keys: "Keys do what buttons do",
-    keysDescription:
-      "Such as a digit that gives a mark. Turn them off if you speak to your computer, or if keys are pressed by accident. This browser keeps your choice.",
-    passwordHeading: "Change your password",
-    currentPassword: "Current password",
-    newPassword: "New password",
-    change: "Change the password",
-    changed: "Your password is changed. Every other browser is signed out.",
-    rules: {
-      "/current_password": "Enter your current password.",
-      "/password": "Enter a password of 15 to 128 characters.",
-      "/code": "Enter the 6 digits your authenticator app shows.",
-    },
-  },
   identity: {
     title: "Confirm that it is you",
     purpose:
       "To do this, enter your password and a new code. For the next 10 minutes you are not asked again.",
     confirm: "Confirm",
-  },
-  ownSessions: {
-    heading: "Where you are signed in",
-    purpose:
-      "Sign out one that you do not know, or that you left open somewhere else.",
-    browserOn: (browser: string, system: string) => `${browser} on ${system}`,
-    unknown: "Unknown browser",
-    current: "This one",
-    times: (start: string, last: string) =>
-      `Signed in: ${start}. Last used: ${last}.`,
-    end: "Sign out",
-    endOf: (name: string) => `Sign out ${name}`,
-    endTitle: (name: string) => `Sign out ${name}?`,
-    endOthers: "Sign out all others",
-    endOthersTitle: "Sign out all others?",
-    ended: (count: number) =>
-      `Signed out in ${counted(count, "other browser")}.`,
   },
   /** What a staff member works as. */
   roleNames: {
@@ -373,6 +348,8 @@ export const ENGLISH = {
   },
   diagnostics: {
     heading: "What to correct in the package",
+    purpose:
+      "Correct these where the file was made, or send this list to whoever made it.",
     file: "File",
     line: "Line",
     column: "Column",

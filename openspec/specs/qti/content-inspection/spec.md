@@ -47,6 +47,13 @@ The `candidate` view SHALL omit correct responses, mappings, response processing
 - **WHEN** the `candidate` view is produced of an item whose catalog card holds inline feedback
 - **THEN** it holds the card without the feedback
 
+### Requirement: Titles the candidate view omits
+The `candidate` view SHALL give the item an empty title, since the XSD requires one, and its stimulus references none: authors give titles for themselves, and one may tell the answer.
+
+#### Scenario: Title that tells the answer
+- **WHEN** the `candidate` view is produced of an item titled "Answer: Phobos" that refers to a stimulus with the title "Text on Phobos"
+- **THEN** it holds neither title
+
 ### Requirement: Catalogs of omitted content
 A view SHALL hold, of an item's catalogs, wherever they stand, only those that content it holds, or a card of another catalog it holds, refers to: the cards of another would give content it omits in another form.
 
@@ -237,3 +244,14 @@ The description of a test SHALL give its own time limits, and its test parts in 
 #### Scenario: Section that selects
 - **WHEN** a section holding 40 item references selects 20 of them, with a `max-time` of 2550 seconds, is described
 - **THEN** the description gives the section with 40 item references, 20 presented, and a maximum of 2,550 seconds
+
+### Requirement: Solutions that a test shows
+The description of a test SHALL say whether a review can show the solution of any of its questions: whether the item session control in force for an item reference of it, or of a section document it refers to, has both `allow-review` and `show-solution` true, as `specs/qti/test-processing` "Item session control" inherits them.
+
+#### Scenario: Solutions of one section
+- **WHEN** a test is described that declares `show-solution="true"` at one section alone, and one that declares it at its part and `show-solution="false"` at the one section of that part
+- **THEN** the first shows solutions, and the second none
+
+#### Scenario: Solutions that no review shows
+- **WHEN** a test is described whose part declares `show-solution="true"` and `allow-review="false"`
+- **THEN** it shows no solutions

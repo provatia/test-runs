@@ -19,11 +19,8 @@ interface TextFieldProps {
   readonly description?: string;
   /** Why the value is refused; the field is shown invalid while it is given. */
   readonly errorMessage?: string;
-  /**
-   * The kind of text, which the browser offers its input for; `date` for a
-   * day, as `2027-01-11`, that the browser's own field takes.
-   */
-  readonly type?: "text" | "email" | "password" | "search" | "date";
+  /** The kind of text, which the browser offers its input for. */
+  readonly type?: "text" | "email" | "password" | "search";
   /**
    * The lines shown of a field whose text may have several, in which Enter
    * breaks the line; a field without them has one.

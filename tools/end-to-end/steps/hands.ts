@@ -226,8 +226,8 @@ function isNewScreen(page: Page, checked: Set<string>): Promise<boolean> {
 
 /**
  * What axe-core leaves undecided that the runs accept: the contrast of
- * text that something lies over as the screen is checked, and a recording
- * that starts by itself.
+ * text that something lies over as the screen is checked, and of an empty
+ * field that shows dashes, and a recording that starts by itself.
  */
 const ACCEPTED: readonly AcceptedIncomplete[] = [
   {
@@ -240,6 +240,14 @@ const ACCEPTED: readonly AcceptedIncomplete[] = [
     messageKey: "bgOverlap",
     holds:
       "A notice, a bar, or the list of questions lies over the text at the moment of the check, and the text is read once it is scrolled clear or the list closes: the hands bring every control clear of them, and the player's tests hold that the question scrolls clear of the notices and the moves.",
+  },
+  {
+    rule: "color-contrast",
+    messageKey: "emptyValue",
+    elements: ["input"],
+    part: "dashes",
+    holds:
+      "An empty field beneath dashes shows no text of its own; the tests of @provatia/tokens hold its dashes to the contrast of text on the field.",
   },
 ];
 

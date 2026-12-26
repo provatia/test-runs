@@ -303,6 +303,10 @@ The candidate interface SHALL keep its entry token for the browser tab only, so 
 - **WHEN** the kernel refuses the candidate session token of a tab the candidate does not see, as its duplicate has taken the attempt
 - **THEN** the hidden tab asks for no other token until it is shown, and the attempt goes on undisturbed in the one the candidate sees
 
+#### Scenario: Duplicate loaded behind the tab
+- **WHEN** a candidate duplicates the tab of their attempt, writes on in the first, and later goes to the duplicate, which had loaded behind it
+- **THEN** the attempt goes on undisturbed in the first until the duplicate is shown, which then takes it
+
 #### Scenario: Attempt begun in a duplicate of the tab
 - **WHEN** a candidate duplicates the tab of the start page, and presses Start in one of the two
 - **THEN** the attempt goes on undisturbed there, and the other still offers Start
@@ -501,6 +505,10 @@ Every candidate page, the score board, and the lookup page of score reports SHAL
 #### Scenario: Language chosen before the access code
 - **WHEN** a candidate in a browser that prefers English types 4 symbols of their code, and chooses Bahasa Indonesia on the entry page
 - **THEN** the entry page is in Indonesian with the 4 symbols in the field, and so are the pages, the score board, and the lookup page opened after it in the tab
+
+#### Scenario: Language named with enlarged text
+- **WHEN** a candidate opens the entry page in Indonesian in a viewport 360 CSS pixels wide with the text of their browser at 200%
+- **THEN** the choice names Bahasa Indonesia whole
 
 #### Scenario: Language chosen on a closed examination
 - **WHEN** a candidate enters the access code of a closed examination whose results are not released

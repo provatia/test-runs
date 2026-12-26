@@ -140,13 +140,16 @@ function DocumentForm({
       {held === null ? null : <pre className="staff-document">{held}</pre>}
       <Form operation={saving} rules={rules} onSubmit={save}>
         {violations.length === 0 ? null : (
-          <ul className="staff-notes">
-            {violations.map(({ detail, place }) => (
-              <li key={`${place} ${detail}`}>
-                <span lang="en">{detail}</span> <span>{place}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p>{strings.diagnostics.purpose}</p>
+            <ul className="staff-notes">
+              {violations.map(({ detail, place }) => (
+                <li key={`${place} ${detail}`}>
+                  <span lang="en">{detail}</span> <span>{place}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         <FileField
           label={strings.files.choose}

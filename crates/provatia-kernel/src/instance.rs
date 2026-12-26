@@ -13,9 +13,9 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::asset_urls::AssetUrls;
-use crate::attempts::bulk_jobs::BulkJobs;
-use crate::attempts::deadlines::Deadlines;
-use crate::attempts::engine_calls::CatEngineCalls;
+use crate::attempts::background::bulk_jobs::BulkJobs;
+use crate::attempts::background::deadlines::Deadlines;
+use crate::attempts::background::engine_calls::CatEngineCalls;
 use crate::cat_engines::{CatEngines, CredentialKeys};
 use crate::configuration::{Configuration, OperatorCredential};
 use crate::content::cache::ContentCache;
@@ -42,7 +42,6 @@ pub struct Instance {
     asset_urls: AssetUrls,
     /// The instance's cache of the content attempts read.
     content_cache: Arc<ContentCache>,
-    /// The client of CAT engines.
     cat_engines: Arc<CatEngines>,
     /// The keys CAT engine credentials are sealed with, when one is
     /// configured.

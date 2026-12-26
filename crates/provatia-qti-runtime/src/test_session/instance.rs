@@ -53,22 +53,17 @@ impl ItemInstance {
     }
 
     /// The initial session of the instance's item, which `place` of
-    /// `content` holds, derived from the seed and those of
-    /// `template_defaults` that the item declares alike, which a version put
-    /// in its place since may not, with the attempts its item session control
-    /// allows, validating responses as it asks in a part that submits its
-    /// items individually, and with the session's context `context`.
+    /// `content` holds, derived from the seed and `template_defaults`, with
+    /// the attempts its item session control allows, validating responses as
+    /// it asks in a part that submits its items individually, and with the
+    /// session's context `context`.
     pub(super) fn initial_session(
         &self,
         content: &TestContent,
         place: &Place,
         session_context: Option<&SessionContext>,
     ) -> ItemSession {
-        let mut template_defaults = self.template_defaults.clone();
-        template_defaults.retain(|template, value| {
-            let declared = place.item.template_declaration(template);
-            declared.is_some_and(|declared| value.fits(declared.cardinality, declared.base_type))
-        });
+        let template_defaults = self.template_defaults.clone();
         self.session_with(content, place, session_context, template_defaults)
     }
 

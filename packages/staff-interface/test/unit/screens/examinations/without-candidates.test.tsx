@@ -7,6 +7,7 @@ import {
   answerRequests,
   buttonOf,
   press,
+  shownButton,
   showScreen,
 } from "../../../support.tsx";
 import { DRAFT } from "./support.ts";
@@ -48,12 +49,13 @@ const ADDING = [
 /** platform/staff-interface/examinations#Draft without a candidate */
 test("a draft that nobody takes leads to adding candidates, and is published without them", async () => {
   const { host, asked, filled } = pageOf(DRAFT);
-  await expect.poll(filled).toEqual([ADDING]);
+  const publish = await shownButton(host, WORDS.publish(0));
+  expect(filled()).toEqual([ADDING]);
   expect(host.textContent).toContain(WORDS.nobodyEntered);
   expect(host.textContent).toContain(WORDS.publicationBeforeCandidates);
   expect(host.textContent).not.toContain(WORDS.publicationPurpose);
 
-  press(buttonOf(host, WORDS.publish(0)));
+  press(publish);
 
   await expect
     .poll(asked)

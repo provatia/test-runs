@@ -4,7 +4,7 @@
 use crate::authoring::{self, Authoring};
 use crate::format_sheet::Reported;
 use crate::sheets::{Demand, Demands, Programme};
-use crate::verdicts::{PRACTICE_PROGRAMME, Recorded};
+use crate::verdicts::{Recorded, SHARED_PROGRAMME};
 
 /// The file of the coverage matrix, from the repository root.
 pub(crate) const MATRIX: &str = "programmes/coverage-matrix.md";
@@ -26,7 +26,7 @@ pub(crate) fn matrix(
         demands,
         practice: programmes
             .iter()
-            .find(|programme| programme.name == PRACTICE_PROGRAMME),
+            .find(|programme| programme.name == SHARED_PROGRAMME),
     };
     let mut lines = vec![
         "# Coverage matrix".to_owned(),

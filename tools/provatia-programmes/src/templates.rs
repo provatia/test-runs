@@ -32,56 +32,6 @@ pub(crate) const WRITTEN: &str = "crates/provatia-authoring/src/templates/writte
 /// The file of the page of instructions, in [`WRITTEN`].
 const INSTRUCTIONS: &str = "instructions.xml";
 
-/// What `programmes/templates.json` holds.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct List {
-    /// The names that no text of a template holds.
-    marks: Vec<String>,
-    /// The testing programmes that have no template of their own.
-    without_template: Vec<WithoutTemplate>,
-    /// The templates, in the order they are offered.
-    templates: Vec<Listed>,
-}
-
-/// A testing programme that has no template of its own.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct WithoutTemplate {
-    /// Its directory.
-    programme: String,
-    /// The templates of other testing programmes that serve its candidates.
-    served_by: Vec<ServedBy>,
-    reason: String,
-}
-
-/// A template that serves the candidates of another testing programme.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ServedBy {
-    /// Its identifier.
-    template: TemplateId,
-    /// The test parts of that testing programme for which its own stand, in
-    /// their order.
-    parts: Vec<String>,
-}
-
-/// A template of the list.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Listed {
-    /// The directory of its testing programme.
-    programme: String,
-    id: TemplateId,
-    group: TemplateGroup,
-    name: TemplateText,
-    description: TemplateText,
-    search_words: Vec<String>,
-    /// The test parts it keeps, where a candidate chooses among those of the
-    /// testing programme; otherwise it keeps each that no candidate chooses.
-    parts: Option<Vec<String>>,
-}
-
 /// The templates, with what the list says beside them.
 #[derive(Debug)]
 pub(crate) struct Templates {
@@ -170,6 +120,56 @@ pub(crate) fn written(list: &Value, programmes: &[Programme]) -> Result<Template
     })
 }
 
+/// What `programmes/templates.json` holds.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct List {
+    /// The names that no text of a template holds.
+    marks: Vec<String>,
+    /// The testing programmes that have no template of their own.
+    without_template: Vec<WithoutTemplate>,
+    /// The templates, in the order they are offered.
+    templates: Vec<Listed>,
+}
+
+/// A testing programme that has no template of its own.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WithoutTemplate {
+    /// Its directory.
+    programme: String,
+    /// The templates of other testing programmes that serve its candidates.
+    served_by: Vec<ServedBy>,
+    reason: String,
+}
+
+/// A template that serves the candidates of another testing programme.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ServedBy {
+    /// Its identifier.
+    template: TemplateId,
+    /// The test parts of that testing programme for which its own stand, in
+    /// their order.
+    parts: Vec<String>,
+}
+
+/// A template of the list.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Listed {
+    /// The directory of its testing programme.
+    programme: String,
+    id: TemplateId,
+    group: TemplateGroup,
+    name: TemplateText,
+    description: TemplateText,
+    search_words: Vec<String>,
+    /// The test parts it keeps, where a candidate chooses among those of the
+    /// testing programme; otherwise it keeps each that no candidate chooses.
+    parts: Option<Vec<String>>,
+}
+
 /// The template `listed` of the testing programme whose format sheet is
 /// `whole`.
 fn template(listed: Listed, whole: &FormatSheet) -> Result<Template> {
@@ -233,13 +233,15 @@ fn seconds(limit: Option<&Cited<Seconds>>) -> Option<u32> {
 
 /// The format sheet `whole` with the test `parts` named, or with each that
 /// no candidate chooses where none is: without the sections that neither
-/// count nor hold instructions and the versions of a question, with one
-/// score for a response that has several traits, with the scores of the
-/// sections kept alone, and with cohort scores that need no parameters of an
-/// item, since an author's questions carry none.
+/// count nor hold instructions, the versions of a question, and the times
+/// that its recording sets, with one score for a response that has several
+/// traits, with the scores of the sections kept alone, and with cohort
+/// scores that need no parameters of an item, since an author's questions
+/// carry none.
 pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<FormatSheet> {
     let mut sheet = whole.clone();
     sheet.join_traits();
+    sheet.leave_out_recording_times();
     let known = |named: &&String| sheet.parts.iter().any(|part| part.identifier == **named);
     if let Some(unknown) = parts.into_iter().flatten().find(|named| !known(named)) {
         return Err(format!("no part {unknown}").into());
@@ -354,9 +356,7 @@ fn section(section: &Section) -> Result<TemplateSection> {
 
 /// Whether each question of `section` has a weight or a time of its own.
 fn has_places(section: &Section) -> bool {
-    section.question_weights.is_some()
-        || section.question_time_limit.is_some()
-        || section.question_minimum_time.is_some()
+    section.question_weights.is_some() || section.question_time_limit.is_some()
 }
 
 /// The places of the items of `section`, in order.
@@ -554,6 +554,51 @@ fn unserved(programmes: &[Programme], templates: &Templates) -> Vec<String> {
     problems
 }
 
+/// Whether the total of `sheet` is of every section that counts, of the test
+/// parts that a candidate chose among them.
+pub(crate) fn total_of_choices(sheet: &FormatSheet) -> bool {
+    let of_every_section = sheet.total.as_ref().is_some_and(|total| total.of.is_none());
+    of_every_section && sheet.parts.iter().any(|part| part.chosen.is_some())
+}
+
+/// Whether the test of `sheet` has the elements or the attributes `name` for
+/// something that the templates leave out.
+pub(crate) fn is_left_out(sheet: &FormatSheet, name: &str) -> bool {
+    let mut having = LEFT_OUT.iter().filter(|left_out| (left_out.of)(sheet));
+    having.any(|left_out| left_out.names.contains(&name))
+}
+
+/// The section of the coverage matrix on what `templates` leave out of
+/// `programmes`.
+pub(crate) fn section_of_matrix(programmes: &[Programme], templates: &Templates) -> Vec<String> {
+    let mut rows = Vec::new();
+    let mut served = Vec::new();
+    for programme in programmes {
+        let mut without = templates.without.iter();
+        match without.find(|of| of.programme == programme.name) {
+            Some(without) => rows.push(row(&[
+                "The whole test".to_owned(),
+                programme.title().to_owned(),
+                without.reason.clone(),
+            ])),
+            None => served.push(programme),
+        }
+    }
+    for LeftOut { what, why, of, .. } in LEFT_OUT {
+        let having = served.iter().filter(|programme| of(&programme.sheet));
+        let titles: Vec<&str> = having.map(|programme| programme.title()).collect();
+        if !titles.is_empty() {
+            rows.push(row(&[what.to_owned(), titles.join(", "), why.to_owned()]));
+        }
+    }
+    table(
+        "Left out of the templates",
+        "| Left out | Testing programmes | Why |",
+        rows,
+        "The templates leave nothing out.",
+    )
+}
+
 /// Something that a template leaves out of its format sheet.
 struct LeftOut {
     what: &'static str,
@@ -564,15 +609,8 @@ struct LeftOut {
     names: &'static [&'static str],
 }
 
-/// Whether the total of `sheet` is of every section that counts, of the test
-/// parts that a candidate chose among them.
-pub(crate) fn total_of_choices(sheet: &FormatSheet) -> bool {
-    let of_every_section = sheet.total.as_ref().is_some_and(|total| total.of.is_none());
-    of_every_section && sheet.parts.iter().any(|part| part.chosen.is_some())
-}
-
 /// What the templates leave out.
-const LEFT_OUT: [LeftOut; 6] = [
+const LEFT_OUT: [LeftOut; 7] = [
     LeftOut {
         what: "Sections that count for nothing, such as practice and surveys",
         why: "An author fills what gives points.",
@@ -616,6 +654,16 @@ const LEFT_OUT: [LeftOut; 6] = [
         names: &["qti-selection"],
     },
     LeftOut {
+        what: "The times of a question that its recording sets",
+        why: "An author's recordings have lengths of their own, and the time of the test part stays.",
+        of: |sheet| {
+            sheet
+                .sections()
+                .any(|section| section.question_minimum_time.is_some())
+        },
+        names: &["min-time"],
+    },
+    LeftOut {
         what: "A score for each trait of a response",
         why: "A question of the editor has one score, which its marker gives for the traits together.",
         of: |sheet| {
@@ -640,44 +688,6 @@ const LEFT_OUT: [LeftOut; 6] = [
         names: &["normal-minimum"],
     },
 ];
-
-/// Whether the test of `sheet` has the elements or the attributes `name` for
-/// something that the templates leave out.
-pub(crate) fn is_left_out(sheet: &FormatSheet, name: &str) -> bool {
-    let mut having = LEFT_OUT.iter().filter(|left_out| (left_out.of)(sheet));
-    having.any(|left_out| left_out.names.contains(&name))
-}
-
-/// The section of the coverage matrix on what `templates` leave out of
-/// `programmes`.
-pub(crate) fn section_of_matrix(programmes: &[Programme], templates: &Templates) -> Vec<String> {
-    let mut rows = Vec::new();
-    let mut served = Vec::new();
-    for programme in programmes {
-        let mut without = templates.without.iter();
-        match without.find(|of| of.programme == programme.name) {
-            Some(without) => rows.push(row(&[
-                "The whole test".to_owned(),
-                programme.title().to_owned(),
-                without.reason.clone(),
-            ])),
-            None => served.push(programme),
-        }
-    }
-    for LeftOut { what, why, of, .. } in LEFT_OUT {
-        let having = served.iter().filter(|programme| of(&programme.sheet));
-        let titles: Vec<&str> = having.map(|programme| programme.title()).collect();
-        if !titles.is_empty() {
-            rows.push(row(&[what.to_owned(), titles.join(", "), why.to_owned()]));
-        }
-    }
-    table(
-        "Left out of the templates",
-        "| Left out | Testing programmes | Why |",
-        rows,
-        "The templates leave nothing out.",
-    )
-}
 
 #[cfg(test)]
 mod tests {
@@ -802,6 +812,18 @@ mod tests {
     }
 
     #[test]
+    fn two_templates_of_one_identifier_are_refused() {
+        let mut listed = template_list(&[Value::Null, Value::Null]);
+        listed["templates"][1]["id"] = listed["templates"][0]["id"].clone();
+        let templates = written(&listed, &[programme().read()]).expect("written");
+        let refused = files(&templates.written).expect_err("one file for two");
+        assert_eq!(
+            refused.to_string(),
+            "programmes/templates.json: two templates template-0"
+        );
+    }
+
+    #[test]
     fn a_mark_in_a_text_of_a_template_is_named_with_the_template() {
         // platform/test-templates#Mark in a description
         let mut listed = template_list(&[Value::Null]);
@@ -863,6 +885,7 @@ mod tests {
         let parts = programme.format["parts"].as_array_mut().expect("the parts");
         parts.push(practice);
         parts[0]["sections"][0]["parallelForms"] = cited(json!({ "count": 2 }));
+        parts[0]["sections"][0]["questionMinimumTime"] = cited(json!({ "seconds": 20 }));
         parts[1]["chosen"] = cited(json!({}));
         parts[1]["sections"][0]["scoring"] =
             cited(json!({ "traits": [{ "outcome": "CONTENT", "maximum": 1 }] }));
@@ -1012,6 +1035,29 @@ mod tests {
         assert!((section.points - 27.0).abs() < f64::EPSILON);
         assert_eq!(document.matches("<qti-assessment-item-ref").count(), 2);
         assert!(document.contains(r#"<qti-weight identifier="WEIGHT" value="2"/>"#));
+    }
+
+    #[test]
+    fn a_question_has_no_time_that_rests_on_the_recording_of_the_simulation() {
+        // programmes/coverage#Times that a recording sets
+        let mut format = programme().format;
+        for part in [0, 1] {
+            format["parts"][part]["sections"][0]["questionTimeLimit"] =
+                cited(json!({ "seconds": 27 }));
+        }
+        format["parts"][0]["sections"][0]["questionMinimumTime"] = cited(json!({ "seconds": 20 }));
+
+        let Template {
+            stated, document, ..
+        } = whole(&format);
+
+        let [heard, read] = [0, 1].map(|part| &stated.parts[part].sections[0].places);
+        assert_eq!((heard.len(), read.len()), (0, 50));
+        assert!(!document.contains("min-time"), "{document}");
+        assert!(
+            document.contains(r#"<qti-time-limits max-time="2550"/>"#),
+            "{document}"
+        );
     }
 
     #[test]

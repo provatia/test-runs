@@ -165,7 +165,10 @@ mod tests {
             "adaptive_sections": [],
             "features": [],
             "items": [], "vendor_extensions": [], "plays_sound": false,
-            "structure": { "time_limits": {}, "parts": [part("math"), part("english")] },
+            "structure": {
+                "time_limits": {}, "shows_solutions": false,
+                "parts": [part("math"), part("english")],
+            },
         }))
         .expect("a description")
     }

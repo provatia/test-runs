@@ -281,6 +281,7 @@ pub(crate) struct ComponentScore<'a> {
     pub(crate) scale: Option<&'a Cited<Scale>>,
     pub(crate) conversion: Option<&'a Cited<Conversion>>,
     pub(crate) threshold: Option<&'a Cited<Threshold>>,
+    has_whole_points: bool,
 }
 
 /// The final score across stages, the outcome `identifier`: the scores of
@@ -412,7 +413,8 @@ pub(crate) struct Section {
     pub(crate) time_limit: Option<Cited<Seconds>>,
     /// The time limit of each question.
     pub(crate) question_time_limit: Option<Cited<Seconds>>,
-    /// The time before which none of its questions is left.
+    /// The time before which none of its questions is left: that of the
+    /// recording it plays, on whose length the time limit then rests too.
     pub(crate) question_minimum_time: Option<Cited<Seconds>>,
     /// Present where each candidate is given its questions in another order.
     pub(crate) shuffled: Option<Cited<Mark>>,
@@ -439,6 +441,20 @@ impl Section {
     /// Whether its answers count towards the test's scores.
     pub(crate) fn counted(&self) -> bool {
         !matches!(*self.scoring, Scoring::Uncounted { .. })
+    }
+
+    /// Whether each answer to its questions gives whole points.
+    fn has_whole_points(&self) -> bool {
+        let Scoring::Answers {
+            correct,
+            incorrect,
+            unanswered,
+        } = &*self.scoring
+        else {
+            return false;
+        };
+        let mut points = [correct, incorrect, unanswered].into_iter();
+        self.question_weights.is_none() && points.all(|points| points.fract() == 0.0)
     }
 
     /// Whether it holds pages of instructions, and so no question.
@@ -904,34 +920,58 @@ pub(crate) struct Scale {
 }
 
 /// How points become a score on its scale, which is an outcome, the
-/// identifier of the score or section followed by `_SCALED`.
+/// identifier of the score or section followed by `_SCALED`: in the place of
+/// a table that the owner keeps to itself, by a line from the least of the
+/// scale, at no points, to its greatest, at the most.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum Conversion {
-    /// Rows of the least points and the score they give, falling to 0 points.
-    Table(Vec<(f64, f64)>),
-    /// In the place of a table that the owner keeps to itself, the step
-    /// between the scores of a straight line over the scale.
-    RoundTo(Positive),
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Conversion {
+    /// The step between the scores that the line is rounded to.
+    pub(crate) round_to: Positive,
+    /// The points, and the score they give, of each place between the ends
+    /// that the owner publishes, rising. The line is straight between two.
+    #[serde(default)]
+    through: Vec<(f64, f64)>,
 }
 
-impl Conversion {
-    /// The rows of its table for a score of `most` points at most on
-    /// `scale`. A straight line gives the least of the scale for no points
-    /// and its greatest for `most`, and each score begins at the points, in
-    /// hundredths, that round to it, the half up.
-    pub(crate) fn rows(&self, most: f64, scale: &Scale) -> Vec<(f64, f64)> {
-        let step = match self {
-            Self::Table(table) => return table.clone(),
-            Self::RoundTo(step) => step.get(),
+impl ComponentScore<'_> {
+    /// The places that the line of its conversion joins, from one end of its
+    /// scale to the other.
+    pub(crate) fn line(&self) -> Option<Vec<(f64, f64)>> {
+        let (conversion, scale) = self.conversion.zip(self.scale)?;
+        let ends = [(0.0, scale.minimum), (self.maximum, scale.maximum)];
+        let mut line = ends.to_vec();
+        line.splice(1..1, conversion.through.iter().copied());
+        Some(line)
+    }
+
+    /// The table that its conversion makes: the least points of each score,
+    /// falling to none, whole where its answers give whole points, and
+    /// otherwise in hundredths. The half is rounded up.
+    pub(crate) fn rows(&self) -> Option<Vec<(f64, f64)>> {
+        let line = self.line()?;
+        let (_, minimum) = line[0];
+        let step = self.conversion?.round_to.get();
+        let steps = |score: f64| decimal::quotient(decimal::difference(score, minimum), step);
+        let parts = if self.has_whole_points { 1.0 } else { 100.0 };
+        let least = |at: f64| {
+            let half = at - 0.5;
+            let below = |two: &&[(f64, f64)]| steps(two[0].1) < half;
+            let two = line.windows(2).rfind(below)?;
+            let (points, score) = two[0];
+            let share = (half - steps(score)) * (two[1].0 - points) * parts;
+            let points = points * parts + share / (steps(two[1].1) - steps(score));
+            Some(points.ceil() / parts)
         };
-        let steps = ((scale.maximum - scale.minimum) / step).ceil();
-        let least = |at: f64| ((at - 0.5) * most * 100.0 / steps).ceil() / 100.0;
-        iter::successors(Some(steps), |at| Some(at - 1.0))
-            .take_while(|at| *at > 0.0)
-            .map(|at| (least(at), scale.minimum + at * step))
-            .chain([(0.0, scale.minimum)])
-            .collect()
+        let score = |at| decimal::sum(&[minimum, decimal::product(&[at, step])]);
+        let most = steps(line[line.len() - 1].1);
+        let mut rows: Vec<_> = iter::successors(Some(most), |at| Some(at - 1.0))
+            .map_while(|at| Some((least(at)?, score(at))))
+            .chain([(0.0, minimum)])
+            .collect();
+        // Of scores nearer together than its points, one is the greatest.
+        rows.dedup_by_key(|(points, _)| *points);
+        Some(rows)
     }
 }
 
@@ -952,6 +992,7 @@ impl FormatSheet {
                 scale: of.scale.as_ref(),
                 conversion: of.conversion.as_ref(),
                 threshold: of.threshold.as_ref(),
+                has_whole_points: of.has_whole_points(),
             })
         });
         let several = self.scores.iter().map(|of| ComponentScore {
@@ -961,6 +1002,10 @@ impl FormatSheet {
             scale: of.scale.as_ref(),
             conversion: of.conversion.as_ref(),
             threshold: of.threshold.as_ref(),
+            has_whole_points: self
+                .sections()
+                .filter(|section| of.sections.contains(&section.identifier))
+                .all(Section::has_whole_points),
         });
         sections.chain(several).collect()
     }
@@ -1010,24 +1055,94 @@ impl FormatSheet {
             }
         }
     }
+
+    /// Leaves out both times of each question that has a least time, since
+    /// they rest on the length of the recording that the reference simulation
+    /// plays in it.
+    pub(crate) fn leave_out_recording_times(&mut self) {
+        for section in self.parts.iter_mut().flat_map(|part| &mut part.sections) {
+            if section.question_minimum_time.take().is_some() {
+                section.question_time_limit = None;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use serde_json::{Value, json};
+
+    use crate::test_material::{changed, cited, sheet};
+
+    /// The table of the first section, of `most` points in answers of
+    /// `correct` each, which `conversion` places on a scale from `least` to
+    /// `greatest`.
+    fn rows(
+        (most, correct): (u32, f64),
+        (least, greatest): (u32, u32),
+        conversion: Value,
+    ) -> Vec<(f64, f64)> {
+        let section = json!({
+            "/parts/0/sections/0/scoring/correct": correct,
+            "/parts/0/sections/0/maximum/points": most,
+            "/parts/0/sections/0/scale": cited(json!({ "minimum": least, "maximum": greatest })),
+            "/parts/0/sections/0/conversion": cited(conversion),
+        });
+        let rows = sheet(&changed(section)).component_scores()[0].rows();
+        rows.expect("the rows")
+    }
+
+    /// What `table` gives for `points`.
+    fn score(table: &[(f64, f64)], points: f64) -> f64 {
+        let row = table.iter().find(|(least, _)| *least <= points);
+        row.expect("a row").1
+    }
 
     #[test]
-    fn a_straight_line_gives_each_number_of_points_the_score_nearest_to_its_share() {
+    fn a_line_gives_each_number_of_points_the_score_nearest_to_its_share() {
         // programmes/coverage#Neighbouring numbers of right answers
-        let scale = Scale {
-            minimum: 5.0,
-            maximum: 495.0,
-        };
-        let table = Conversion::RoundTo(Positive(5.0)).rows(100.0, &scale);
+        let table = rows((100, 1.0), (5, 495), json!({ "roundTo": 5 }));
         for points in 0..=100_u32 {
-            let row = table.iter().find(|(least, _)| *least <= f64::from(points));
             let nearest = 5 + 5 * ((98 * points + 50) / 100);
-            assert_eq!(row.expect("a row").1, f64::from(nearest), "{points} points");
+            let given = score(&table, f64::from(points));
+            assert_eq!(given, f64::from(nearest), "{points} points");
+        }
+        let table = rows((100, 0.5), (5, 495), json!({ "roundTo": 5 }));
+        for halves in 0..=200_u32 {
+            let nearest = 5 + 5 * ((98 * halves + 100) / 200);
+            let given = score(&table, f64::from(halves) / 2.0);
+            assert_eq!(given, f64::from(nearest), "{halves} halves");
+        }
+    }
+
+    #[test]
+    fn a_line_of_small_steps_has_a_row_for_each_number_of_points() {
+        let table = rows((30, 1.0), (0, 100), json!({ "roundTo": 0.01 }));
+        let shares = (0..=30_u32).rev().map(|points| {
+            let hundredths = (10_000 * points + 15) / 30;
+            (f64::from(points), f64::from(hundredths) / 100.0)
+        });
+        assert_eq!(table, shares.collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_line_goes_through_the_scores_that_the_owner_publishes() {
+        // programmes/coverage#Scores published for some numbers of points
+        let through = json!([[16, 5], [23, 6], [30, 7], [35, 8]]);
+        let line = json!({ "roundTo": 0.5, "through": through });
+        let table = rows((40, 1.0), (0, 9), line);
+        for (points, band) in [
+            (0.0, 0.0),
+            (16.0, 5.0),
+            (17.0, 5.0),
+            (18.0, 5.5),
+            (23.0, 6.0),
+            (30.0, 7.0),
+            (35.0, 8.0),
+            (38.0, 8.5),
+            (39.0, 9.0),
+        ] {
+            assert_eq!(score(&table, points), band, "{points} points");
         }
     }
 }

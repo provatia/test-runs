@@ -6,9 +6,11 @@ use std::str::FromStr;
 use provatia_api::text::{TextError, bounded};
 use provatia_api::{InvalidField, member};
 use provatia_authoring::{CohortScore, Method};
+use provatia_kernel_client::ContentDescription;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::ExaminationState;
 use super::context::ContextValues;
 use super::part_schedule::ScheduledPart;
 use super::rank::Rank;
@@ -93,6 +95,16 @@ impl CandidatesRead {
             self,
             Self::ScoreAndResponses | Self::ScoreResponsesAndSolutions
         )
+    }
+
+    /// What candidates read of a result of the test that `described`
+    /// describes: no solutions where it shows none.
+    pub(crate) fn of_test(self, described: &ContentDescription) -> Self {
+        if self == Self::ScoreResponsesAndSolutions && !described.shows_solutions() {
+            Self::ScoreAndResponses
+        } else {
+            self
+        }
     }
 }
 
@@ -337,8 +349,12 @@ impl ExaminationSettings {
     /// examination", and `specs/platform/safe-exam-browser` under "Safe Exam
     /// Browser with an invigilator" and "Browser Exam Keys of an examination".
     /// A draft lists its Browser Exam Keys once staff have computed them with
-    /// its configuration, so only one that is `published` needs them.
-    pub(super) fn faults(&self, members: FaultMembers, published: bool) -> Vec<InvalidField> {
+    /// its configuration, so they are missing only in a later `state`.
+    pub(super) fn faults(
+        &self,
+        members: FaultMembers,
+        state: ExaminationState,
+    ) -> Vec<InvalidField> {
         let read_nothing = self.candidates_read == CandidatesRead::Nothing;
         let at_completion = self.results_released == ResultsReleased::AtCompletion;
         let standardised =
@@ -397,7 +413,7 @@ impl ExaminationSettings {
                 "must be empty in an examination not taken in Safe Exam Browser",
             ),
             (
-                published && in_browser && !has_keys,
+                state != ExaminationState::Draft && in_browser && !has_keys,
                 "browser_exam_keys",
                 "must list at least one key of an examination taken in Safe Exam Browser",
             ),

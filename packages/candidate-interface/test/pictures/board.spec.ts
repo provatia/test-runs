@@ -1,24 +1,10 @@
 /** When the score board asks for its results, and what it then shows. */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { refusal } from "@provatia/platform-testing/stand-in";
 
 import { BOARD_STRINGS } from "../../src/locales/board.ts";
-import { expectPage, PAGES } from "../page.ts";
+import { expectPage, PAGES, tellHidden } from "../page.ts";
 import { answerWith, board } from "./stand-in.ts";
-
-/** Has `page` tell its document that its tab is hidden, or shown again. */
-async function setHidden(page: Page, isHidden: boolean): Promise<void> {
-  await page.evaluate(
-    (state) => {
-      Object.defineProperty(document, "visibilityState", {
-        configurable: true,
-        get: () => state,
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    },
-    isHidden ? "hidden" : "visible",
-  );
-}
 
 /**
  * platform/score-board#Board left open in a hidden tab
@@ -42,11 +28,11 @@ test("a board asks for nothing while hidden and again once shown, and says when 
   await page.clock.runFor(10_000);
   await expect.poll(() => readings).toBe(2);
 
-  await setHidden(page, true);
+  await page.evaluate(tellHidden, true);
   await page.clock.runFor(600_000);
   expect(readings).toBe(2);
   isOff = true;
-  await setHidden(page, false);
+  await page.evaluate(tellHidden, false);
 
   await expectPage(page, BOARD_STRINGS.en.gone.title);
   expect(readings).toBe(3);

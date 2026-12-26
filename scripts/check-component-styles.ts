@@ -6,7 +6,8 @@
  *
  * - a value holds a literal of one, a size of text in per cent, or a custom
  *   property that is no semantic or component token;
- * - a custom property is declared, which `@provatia/tokens` alone does;
+ * - a custom property is declared, which `@provatia/tokens` alone does, but one
+ *   of its tokens that takes the value of another;
  * - an outline is drawn, the ring of the focus, which its parts `focus` and
  *   `frame` alone draw, but around the words of a highlight being chosen;
  * - an element is given a style anywhere else;
@@ -39,7 +40,7 @@ const COMMENT = /\/\*[\s\S]*?\*\//g;
  * asks for.
  */
 const DOCUMENT_STYLES =
-  /\/(?:shared-css|drawn-mathml|accessibility\/pnp-presentation)\.ts$/;
+  /\/(?:(?:later-)?shared-css|drawn-mathml|accessibility\/pnp-presentation)\.ts$/;
 
 /** A reference to a semantic or component token; its name is the group. */
 const TOKEN = /var\(\s*(--provatia-(?:semantic|component)-[a-z0-9-]+)\s*\)/g;
@@ -144,8 +145,9 @@ export function styleFindings(
         LITERAL.exec(rest)?.[0] ??
         (/^(?:font|font-size|line-height)$/.exec(property) &&
           /(?!0(?:\s|$))[\d.]+%?/.exec(rest)?.[0]);
+      const isToken = tokens.has(property) && rest.trim() === "";
       const message = property.startsWith("--")
-        ? `${property} is declared outside @provatia/tokens`
+        ? !isToken && `${property} is declared outside @provatia/tokens`
         : property === "outline" &&
             value.trim() !== "none" &&
             !RINGS.test(file.path)

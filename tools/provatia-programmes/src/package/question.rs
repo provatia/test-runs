@@ -4,6 +4,7 @@
 use std::fmt::Display;
 use std::iter;
 
+use provatia_authoring::questions::spoken::RECORDING;
 use quick_xml::escape::escape;
 use serde_json::{Map, Value, json};
 
@@ -321,15 +322,6 @@ pub(super) fn translated_directions() -> Element {
 const STATEMENTS: usize = 3;
 const COLUMNS: [&str; 2] = ["Benar", "Salah"];
 
-/// Which of `count` keys `item` has, whose first question is the `number`-th
-/// of the test: each in turn from one item of its kind to the next, and one
-/// further each time all have come, so that the items of a section have as
-/// many of them as they can.
-fn in_turn(number: usize, item: &Item<'_>, count: usize) -> usize {
-    let before = (number - 1) / item.round;
-    (before + before / count) % count
-}
-
 /// A question of several answers: as many of the options as the kind has
 /// right answers are correct, or two, each set of them in turn from one item
 /// to the next, so that one correct option tells nothing of the other. It is
@@ -384,6 +376,15 @@ pub(super) fn multiple_choice(
         responses: vec![response],
         body: vec![interaction(tag, prompt, options)],
     })
+}
+
+/// Which of `count` keys `item` has, whose first question is the `number`-th
+/// of the test: each in turn from one item of its kind to the next, and one
+/// further each time all have come, so that the items of a section have as
+/// many of them as they can.
+fn in_turn(number: usize, item: &Item<'_>, count: usize) -> usize {
+    let before = (number - 1) / item.round;
+    (before + before / count) % count
 }
 
 /// A table of [`STATEMENTS`] statements, each answered with one of the
@@ -528,8 +529,7 @@ pub(super) fn complete_words(
         let begun = before.rsplit(' ').next().unwrap_or_default();
         let letters = missing.len();
         let attributes = format!(
-            r#" placeholder-text="{}" aria-label="{}, kata {} dari {}, kurang {letters} huruf""#,
-            "-".repeat(letters),
+            r#" data-length-hint="dashes" aria-label="{}, kata {} dari {}""#,
             begun,
             place + 1,
             words.len(),
@@ -594,15 +594,6 @@ pub(super) fn complete_text(
     })
 }
 
-/// The pairs of the questions of `item` with entries of a list of `list`,
-/// the first of them the entry at the place of the item, and each next one
-/// the entry after it, each pair in the order `pair` gives.
-fn matched(item: &Item<'_>, list: usize, pair: impl Fn(usize, char) -> String) -> Vec<String> {
-    (0..item.questions)
-        .map(|place| pair(place + 1, LABELS[(item.first + place) % list]))
-        .collect()
-}
-
 /// A table with a row for each question of `item`, each given an entry of
 /// one list, whose entries are its columns.
 pub(super) fn matching(identifier: &str, item: &Item<'_>, scoring: &Scoring) -> Result<Question> {
@@ -620,6 +611,15 @@ pub(super) fn matching(identifier: &str, item: &Item<'_>, scoring: &Scoring) -> 
         body: figure.into_iter().chain([table]).collect(),
         processing: Some(map_response()),
     })
+}
+
+/// The pairs of the questions of `item` with entries of a list of `list`,
+/// the first of them the entry at the place of the item, and each next one
+/// the entry after it, each pair in the order `pair` gives.
+fn matched(item: &Item<'_>, list: usize, pair: impl Fn(usize, char) -> String) -> Vec<String> {
+    (0..item.questions)
+        .map(|place| pair(place + 1, LABELS[(item.first + place) % list]))
+        .collect()
 }
 
 /// The interaction with `prompt` in which `words`, each by its identifier
@@ -723,9 +723,6 @@ pub(super) fn hottext(most: usize, prompt: &str, text: String) -> Element {
     interaction(tag, prompt, [english(text)])
 }
 
-/// The type identifier of the recording interaction the player ships.
-const RECORDING_INTERACTION: &str = "urn:provatia:interaction:recording";
-
 /// An answer spoken into the microphone, prepared and recorded for the kind's
 /// seconds, which a marker scores. The player starts the preparation once the
 /// recording that asks for the answer has been heard.
@@ -737,7 +734,7 @@ pub(super) fn spoken_answer(identifier: &str, kind: &QuestionKind) -> Result<Que
     // interpretation INT-026 of the conformance suite reads it.
     let module = r#"qti-interaction-module id="recording" primary-path="modules/recording""#;
     let tag = format!(
-        r#"qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="{RECORDING_INTERACTION}" data-preparation-seconds="{}" data-response-seconds="{seconds}""#,
+        r#"qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="{RECORDING}" data-preparation-seconds="{}" data-response-seconds="{seconds}""#,
         kind.preparation_seconds
     );
     let held = [
@@ -894,7 +891,7 @@ mod tests {
                 "11",
                 vec![
                     r#"title="Soal nomor 11 sampai 20""#,
-                    r#"give bi<qti-text-entry-interaction response-identifier="G5" expected-length="3" placeholder-text="---" aria-label="bi, kata 5 dari 10, kurang 3 huruf"/> a sa<"#,
+                    r#"give bi<qti-text-entry-interaction response-identifier="G5" expected-length="3" data-length-hint="dashes" aria-label="bi, kata 5 dari 10"/> a sa<"#,
                 ],
             ),
             (

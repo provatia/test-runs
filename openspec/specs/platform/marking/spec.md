@@ -91,6 +91,17 @@ A taken response SHALL hold the item in the kernel's `scorer` view, with its tit
 - **WHEN** the second marker takes a response whose first mark was 4
 - **THEN** the response holds no mark and no sign that it was marked before
 
+### Requirement: Name of a file a marker is given
+Of the name that the candidate gave a file, which may be their own, a taken response SHALL hold the extension alone, and the staff interface SHALL give it to the file a marker saves, so that the marker's device finds the program that opens it. The button that saves the file SHALL name the extension, since the file may be a program itself.
+
+#### Scenario: File that no browser knows
+- **WHEN** a marker takes a response whose file, of the media type `application/octet-stream`, the candidate named `Budi Santoso.IPYNB`, and saves the file
+- **THEN** the response holds `ipynb` and nothing else of that name, and the name of the saved file ends in `.ipynb`
+
+#### Scenario: Program handed in as a document
+- **WHEN** a marker takes a response whose file, of the media type `application/pdf`, the candidate named `essay.exe`
+- **THEN** the button that saves the file names `.exe`, and not the media type
+
 ### Requirement: Reading a taken response
 A marker SHALL read again, by its identifier, a response reserved to them, as it was given when they took it.
 

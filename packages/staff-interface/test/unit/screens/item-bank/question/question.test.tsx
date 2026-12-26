@@ -26,6 +26,7 @@ import {
   UNDO,
   write,
 } from "./support.tsx";
+import { beginFormula, formulaField } from "./text/support.tsx";
 
 /** platform/staff-interface/questions#Question with nothing opened */
 test("a new question asks for its text, four options, and the right one, and says what the rest is", async () => {
@@ -233,6 +234,126 @@ test("a question that is refused stays as it was typed", async () => {
 });
 
 /** platform/staff-interface/actions#Question half written */
+/** platform/staff-interface/questions#Question saved within a formula */
+test.for(["question", "passage"])(
+  "a %s that is saved while a formula is written in its text holds the formula",
+  async (kind) => {
+    let sent: { readonly text?: string } | undefined;
+    const saved = heldAnswer();
+    answerRequests((path, body) => {
+      if (path === `/v1/${kind}s`) {
+        sent = JSON.parse(body ?? "") as { text: string };
+        return saved.answer;
+      }
+      return { data: [] };
+    });
+    const shown = await open(`/item-bank/${kind}s/new`);
+    const { host, labelled, textOf } = shown;
+    const isQuestion = kind === "question";
+    if (isQuestion) {
+      await write(shown);
+    } else {
+      await userEvent.fill(labelled(ENGLISH.passage.title), "Fractions");
+    }
+    await userEvent.fill(
+      textOf(isQuestion ? ENGLISH.text : ENGLISH.passage.one),
+      "Half is ",
+    );
+    const text = document.activeElement?.closest<HTMLElement>(".staff-text");
+    await beginFormula(text ?? host);
+    await userEvent.keyboard("x+1");
+    await userEvent.click(
+      buttonOf(host, isQuestion ? ENGLISH.save : ENGLISH.passage.save),
+    );
+    await expect
+      .poll(() => sent?.text)
+      .toMatch(
+        /^<p>Half is ?<math .*<mi>x<\/mi><mo>\+<\/mo><mn>1<\/mn>.*<\/math><\/p>$/,
+      );
+  },
+);
+
+/** platform/staff-interface/questions#Formula with a part that is not known */
+test("a question with a formula that cannot be read is neither saved nor previewed, and leads to the formula, open or not", async () => {
+  const sent: string[] = [];
+  answerRequests((path) => {
+    sent.push(path);
+    return { data: [] };
+  });
+  const shown = await open();
+  const { host } = shown;
+  await write(shown);
+  await beginFormula(host);
+  await userEvent.keyboard(String.raw`\unknown`);
+  for (const press of [ENGLISH.save, ENGLISH.preview]) {
+    await userEvent.click(buttonOf(host, press));
+    await userEvent.click(
+      page.getByRole("link", { name: ENGLISH.missing.formula, exact: true }),
+    );
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(host.querySelector("math-field"));
+  }
+
+  shown.close();
+  // Another page of the browser, which holds nothing but what was stored.
+  const again = await open();
+  await userEvent.click(buttonOf(again.host, ENGLISH.save));
+  await userEvent.click(
+    page.getByRole("link", { name: ENGLISH.missing.formula, exact: true }),
+  );
+  const text = again.textOf(ENGLISH.text);
+  await expect.poll(() => document.activeElement).toBe(text);
+  expect(text.ariaInvalid).toBe("true");
+  expect(sent).not.toContain("/v1/questions");
+  expect(window.location.pathname).toBe("/item-bank/questions/new");
+});
+
+/** platform/staff-interface/questions#Browser closed within a formula */
+test("a formula half written is there after the browser was killed, and opens as it was written", async () => {
+  const first = await open();
+  await userEvent.click(first.textOf(ENGLISH.text));
+  await beginFormula(first.host);
+  await userEvent.keyboard("1/2");
+  await drawn();
+  // Another page of the browser, which holds nothing but what was stored.
+  const second = await open();
+  const text = second.textOf(ENGLISH.text);
+  await userEvent.click(text.querySelector("mn") ?? text);
+  await expect
+    .poll(
+      () => second.host.querySelector<HTMLInputElement>("math-field")?.value,
+    )
+    .toBe(String.raw`\frac12`);
+});
+
+/** platform/staff-interface/questions#Picture stored within a formula */
+test("a picture that is stored while a formula of an option is changed stands behind it, and leaves its author to write", async () => {
+  const picture = heldAnswer();
+  answerRequests((path) =>
+    path === "/v1/question-files" ? picture.answer : { data: [] },
+  );
+  const { host, option, more } = await open();
+  const text = option(1);
+  text.focus();
+  await more(1, TEXT_EDITOR.formula);
+  await formulaField(host);
+  await userEvent.keyboard("x{Enter}");
+  chooseFile(text.closest("[id^=question-option]"), "mars.png");
+  await userEvent.click(text.querySelector("mi") ?? text);
+  await formulaField(host);
+  await userEvent.keyboard("{End}+");
+  await picture.give({ root: "root_1", path: "file-1.png" }, { status: 201 });
+  const pieces = () =>
+    [...text.querySelectorAll("math, img:not(.ProseMirror-separator)")].map(
+      ({ localName }) => localName,
+    );
+  await expect.poll(pieces).toEqual(["math", "img"]);
+  await userEvent.keyboard("1{Enter}");
+  await expect.poll(() => text.querySelector("mn")).not.toBeNull();
+  expect(pieces()).toEqual(["math", "img"]);
+});
+
 test("a question half written is there after the browser was killed, with a way to begin anew", async () => {
   const first = await open();
   await write(first);

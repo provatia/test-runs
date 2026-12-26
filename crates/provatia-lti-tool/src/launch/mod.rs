@@ -2,14 +2,12 @@
 //! in, and the attempt a learner's launch shows. `pending_logins` keeps a
 //! login until its launch, `admission` chooses the attempt, or that the
 //! learner is asked, `choices` keeps what they are asked until they choose,
-//! `starts` keeps the launch until its attempt is recorded, and `attempts`
-//! records the attempts launched.
+//! and `recording` records the attempt launched.
 
 pub(crate) mod admission;
-pub(crate) mod attempts;
 pub(crate) mod choices;
 pub(crate) mod pending_logins;
-pub(crate) mod starts;
+mod recording;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -35,7 +33,8 @@ use sqlx::PgPool;
 use thiserror::Error;
 
 use self::admission::{Admitted, Shown};
-use self::attempts::{Insertion, LaunchedAttempt};
+use self::recording::Recording;
+use crate::attempts::LaunchedAttempt;
 use crate::binding::Binding;
 use crate::configuration::PublicUrls;
 use crate::database::registration_transaction;
@@ -48,6 +47,7 @@ use crate::pages::{Pages, PlatformStorage, Step};
 use crate::published_score;
 use crate::registrations::{self, IssuerRegistration, Registration};
 use crate::score_publication::results::ResultRevision;
+use crate::starts;
 use crate::state::ToolState;
 
 /// What the name of the cookie that binds a login's state to the browser that
@@ -321,9 +321,21 @@ async fn accept(
                 Text::PlatformNoLongerRegistered,
             )
         })?;
-    let validated = login
+    let validated = match login
         .complete(&registration.platform, response, &state.key_sets)
-        .await;
+        .await
+    {
+        Ok(pending) => {
+            let deployment_id = pending.deployment_id();
+            registrations::has_deployment(&state.pool, registration_id, deployment_id)
+                .await
+                .map(|is_registered| pending.complete(is_registered))
+                .map_err(|error| {
+                    pages.failure(Step::Launch, "a deployment cannot be read", &error)
+                })?
+        }
+        Err(error) => Err(error),
+    };
     metrics::record_launch(&validated);
     let launch =
         validated.map_err(|error| reject(pages, registration_id, &registration, &error))?;
@@ -640,7 +652,7 @@ async fn start(
         let choice = choice
             .as_deref()
             .filter(|_| matches!(admitted.shown, Shown::Player(_)));
-        let insertion = attempts::insert(
+        let recording = recording::record(
             &pool,
             registration_id,
             attempt,
@@ -649,15 +661,15 @@ async fn start(
             choice,
         )
         .await?;
-        match insertion {
-            Insertion::Recorded => return Ok(admitted),
-            Insertion::LineItemAdded => {
+        match recording {
+            Recording::Recorded => return Ok(admitted),
+            Recording::LineItemAdded => {
                 let result = ResultRevision::load(&kernel, &attempt.id).await?;
-                attempts::end_with_result(&pool, registration_id, launching, result).await?;
+                recording::end_with_result(&pool, registration_id, launching, result).await?;
                 return Ok(admitted);
             }
-            Insertion::ErasureRead(erasures) => launching.erasures = erasures,
-            Insertion::Settled => {
+            Recording::ErasureRead(erasures) => launching.erasures = erasures,
+            Recording::Settled => {
                 launching = starts::insert(&pool, registration_id, learner, &launched).await?;
             }
         }
@@ -719,7 +731,7 @@ fn score_line_item(grade_services: Option<&GradeServices>) -> Option<Url> {
 /// NUL occurs in neither value, so the pair is unambiguous. The digest is
 /// the same at every launch of the user, 64 characters long where the
 /// kernel allows 255, and holds neither value.
-fn candidate_identifier(issuer: &str, subject: &str) -> CandidateId {
+pub(crate) fn candidate_identifier(issuer: &str, subject: &str) -> CandidateId {
     let digest = Sha256::new()
         .chain_update(issuer)
         .chain_update([0])

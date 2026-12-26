@@ -27,7 +27,7 @@ flowchart LR
 | Needs | Because |
 |---|---|
 | Linux with Docker and Compose, pnpm, curl, OpenSSL, and a checkout of the release | The images are built from it |
-| 1,894 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
+| 2,022 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
 | Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, and for the last 2 GB of each service's | A full disk stops PostgreSQL, and with it every save |
 | The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine, and a certificate for them | Browsers reach it over HTTPS alone |
 

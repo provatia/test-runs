@@ -77,15 +77,23 @@ test("an attempt that the move of its entry completed is over, and does not cont
   expect(held.token()).toBeUndefined();
 });
 
-/** platform/candidate-interface#Tab duplicated */
-test("a tab the candidate does not see leaves the attempt to the one they see, which may be its duplicate", async () => {
-  const { flow, page, endpoints, schedule } = await taking();
+/** Hides the tab `held`; returns what shows it. */
+function hide({ schedule }: ReturnType<typeof tab>): () => void {
   let show: () => void = () => undefined;
-  // That of a page which is hidden, until it is shown.
   schedule.mockImplementationOnce((_, due) => {
     show = due;
     return () => undefined;
   });
+  return () => {
+    show();
+  };
+}
+
+/** platform/candidate-interface#Tab duplicated */
+test("a tab the candidate does not see leaves the attempt to the one they see, which may be its duplicate", async () => {
+  const held = await taking();
+  const { flow, page, endpoints } = held;
+  const show = hide(held);
   endpoints.attemptAccess.mockClear();
   endpoints.attemptAccess.mockResolvedValueOnce(
     refused(401, "unauthenticated"),
@@ -97,6 +105,22 @@ test("a tab the candidate does not see leaves the attempt to the one they see, w
   show();
   await settle();
   expect(page()).toBe("elsewhere");
+});
+
+/** platform/candidate-interface#Duplicate loaded behind the tab */
+test("a tab that loads behind the one the candidate sees takes the open attempt once it is shown, and not before", async () => {
+  const held = tab("ent_secret");
+  const { flow, page, endpoints } = held;
+  const show = hide(held);
+  endpoints.follow.mockResolvedValueOnce(ok(TAKING));
+  endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
+  void flow.start();
+  await settle();
+  expect(endpoints.follow).toHaveBeenCalledTimes(1);
+  expect(endpoints.attemptAccess).not.toHaveBeenCalled();
+  show();
+  await settle();
+  expect(page()).toBe("attempt");
 });
 
 test("an attempt that is not answered for keeps its entry token", async () => {
@@ -134,10 +158,12 @@ test("an attempt opened again while the organisation is suspended says so, keeps
   endpoints.attemptAccess
     .mockResolvedValueOnce(refused(403, "organization_suspended"))
     .mockResolvedValueOnce(ok(ACCESS));
-  await flow.start();
+  void flow.start();
+  await settle();
   expect(page()).toBe("serviceSuspended");
   expect(token()).toBe("ent_secret");
-  await flow.retry();
+  void flow.retry();
+  await settle();
   expect(page()).toBe("attempt");
 });
 
@@ -163,10 +189,12 @@ test("a player that does not load for an open attempt keeps the entry token, and
   endpoints.follow.mockResolvedValue(ok(TAKING));
   endpoints.attemptAccess.mockResolvedValue(ok(ACCESS));
   loadPlayer.mockResolvedValueOnce(false);
-  await flow.start();
+  void flow.start();
+  await settle();
   expect(page()).toBe("unanswered");
   expect(token()).toBe("ent_secret");
-  await flow.retry();
+  void flow.retry();
+  await settle();
   expect(page()).toBe("attempt");
 });
 

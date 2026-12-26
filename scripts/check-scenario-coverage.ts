@@ -1,9 +1,10 @@
 /**
  * Fails when no test or fixture names a scenario of `openspec/specs/` or of
- * an active change, when a reference names neither a scenario nor a
- * requirement, when a document or a comment quotes a title that its spec
- * lacks or cites a decision that no design has, and when two scenarios of a
- * spec share a title. A scenario that only unticked tasks of its change quote
+ * an active change, when no task of a change verifies a requirement whole,
+ * when a reference names neither a scenario nor a requirement, when a
+ * document or a comment quotes a title that its spec lacks or cites a
+ * decision that no design has, when two scenarios of a spec share a title,
+ * and when two tasks of a change share a number. A scenario that only unticked tasks of its change quote
  * is not asked for yet. A test names one as `<spec>#<title>`, with the spec's
  * directory under `specs/`, at the end of a line or a comment, or before a
  * quote, a backslash, a backtick, a colon, or a period that ends a line, so
@@ -14,11 +15,9 @@
 import {
   type Finding,
   placeOf,
-  read,
   report,
   type RepositoryFile,
   repositoryFiles,
-  repositoryPaths,
 } from "./lib/workspace.ts";
 
 /** A spec of the main specs or of an active change; its name is the group. */
@@ -27,6 +26,9 @@ const SPEC_FILE =
 
 /** The tasks of an active change; its name is the group. */
 const TASKS_FILE = /^openspec\/changes\/(?!archive\/)([^/]+)\/tasks\.md$/;
+
+/** The tasks of a change, an archived one too. */
+const TASKS_OF_ANY_CHANGE = /^openspec\/changes\/.+\/tasks\.md$/;
 
 /** What ends a title a reference names. */
 const TITLE_END = String.raw`(?=$|[\\\`":]| \*/|\.$)`;
@@ -177,6 +179,17 @@ export function unnamed(
 }
 
 /**
+ * The directories of `specs`, as an alternation: a spec that is gone is named
+ * like the others of its directory.
+ */
+function directoriesOf(specs: readonly RepositoryFile[]): string {
+  const directories = new Set(
+    specs.map(({ path }) => SPEC_FILE.exec(path)?.[1]?.split("/")[0] ?? ""),
+  );
+  return [...directories].map((name) => RegExp.escape(name)).join("|");
+}
+
+/**
  * The references in `files` to a spec of `specs` whose title is in none of
  * `titles`.
  */
@@ -185,12 +198,8 @@ export function unknownReferences(
   titles: ReadonlySet<string>,
   files: readonly RepositoryFile[],
 ): Finding[] {
-  // A spec that is gone is named like the others of its directory.
-  const directories = new Set(
-    specs.map(({ path }) => SPEC_FILE.exec(path)?.[1]?.split("/")[0] ?? ""),
-  );
   const reference = new RegExp(
-    `(?<![\\w/-])(?:${[...directories].map((name) => RegExp.escape(name)).join("|")})(?:/[a-z-]+)+#[^\\n\\\\\`":]+?${TITLE_END}`,
+    `(?<![\\w/-])(?:${directoriesOf(specs)})(?:/[a-z-]+)+#[^\\n\\\\\`":]+?${TITLE_END}`,
     "gm",
   );
   return files.flatMap((file) =>
@@ -226,17 +235,26 @@ export function repeatedReferences(
 /** What stands between two words of a comment or a document: a line's end too. */
 const GAP = String.raw`(?:\s*\n\s*(?:(?://[/!]?|--|[*#]) *)?|\s+)`;
 
+/** A title that a file quotes after the path of its spec. */
+interface Quotation {
+  readonly file: RepositoryFile;
+  /** Where in the text of `file` the path stands. */
+  readonly index: number;
+  /** `<spec>#<title>`. */
+  readonly named: string;
+}
+
 /**
- * The titles that `files` quote after the path of a spec, as in
- * `specs/<spec>` "<title>", "<title>", and "<title>", and that are in none
- * of `titles`.
+ * The titles that `files` quote after the path of a spec of `specs`, as in
+ * `specs/<spec>` "<title>", "<title>", and "<title>". A path in backticks may
+ * leave out `specs/`.
  */
-export function unknownQuotations(
-  titles: ReadonlySet<string>,
+function quotations(
+  specs: readonly RepositoryFile[],
   files: readonly RepositoryFile[],
-): Finding[] {
+): Quotation[] {
   const quotation = new RegExp(
-    `\\bspecs/([a-z-]+(?:/[a-z-]+)+)\`?,?${GAP}("[^"]+"(?:,?${GAP}(?:(?:and|or)${GAP})?"[^"]+")*)`,
+    `(?:\\bspecs/|\`(?=(?:${directoriesOf(specs)})/))([a-z-]+(?:/[a-z-]+)+)\`?,?${GAP}("[^"]+"(?:,?${GAP}(?:(?:and|or)${GAP})?"[^"]+")*)`,
     "g",
   );
   const gaps = new RegExp(GAP, "g");
@@ -245,15 +263,55 @@ export function unknownQuotations(
       ({ 1: spec = "", 2: quoted = "", index }) =>
         Array.from(
           quoted.matchAll(/"([^"]+)"/g),
-          ([, title = ""]) => `${spec}#${title.replaceAll(gaps, " ")}`,
-        )
-          .filter((named) => !titles.has(named))
-          .map((named): Finding => ({
-            place: placeOf(file, index),
-            message: `${named} names no scenario or requirement`,
-          })),
+          ([, title = ""]): Quotation => ({
+            file,
+            index,
+            named: `${spec}#${title.replaceAll(gaps, " ")}`,
+          }),
+        ),
     ),
   );
+}
+
+/** The {@link quotations} of `files` whose title is in none of `titles`. */
+export function unknownQuotations(
+  specs: readonly RepositoryFile[],
+  titles: ReadonlySet<string>,
+  files: readonly RepositoryFile[],
+): Finding[] {
+  return quotations(specs, files)
+    .filter(({ named }) => !titles.has(named))
+    .map(({ file, index, named }) => ({
+      place: placeOf(file, index),
+      message: `${named} names no scenario or requirement`,
+    }));
+}
+
+/**
+ * The requirements of the main `specs` that no task of `tasks` verifies
+ * whole. What a task quotes after "part of" it builds in part, and a
+ * requirement directly before one of its scenarios stands for that one alone.
+ */
+export function withoutTask(
+  specs: readonly RepositoryFile[],
+  tasks: readonly RepositoryFile[],
+): Finding[] {
+  const whole = tasks.map(({ path, text }) => ({
+    path,
+    text: text.replaceAll(/; part of `.*$|"[^"]+" (?=")/gm, ""),
+  }));
+  const verified = new Set(quotations(specs, whole).map(({ named }) => named));
+  return specs
+    .filter(({ path }) => path.startsWith("openspec/specs/"))
+    .flatMap((file) => {
+      const spec = SPEC_FILE.exec(file.path)?.[1] ?? "";
+      return Array.from(file.text.matchAll(/^### Requirement: (.+?)\s*$/gm))
+        .filter(([, title = ""]) => !verified.has(`${spec}#${title}`))
+        .map(({ 1: title = "", index }) => ({
+          place: placeOf(file, index),
+          message: `no task verifies ${title}: quote it in the task that builds it, as \`${spec}\` "${title}"`,
+        }));
+    });
 }
 
 /**
@@ -266,7 +324,7 @@ export function unknownDecisions(
 ): Finding[] {
   const quoted = String.raw`\\?"[^"]+"`;
   const citation = new RegExp(
-    String.raw`\bdecisions?(?:\]\([^)]*\))?${GAP}(${quoted}(?:,?${GAP}(?:(?:and|or)${GAP})?${quoted})*)`,
+    String.raw`\b[Dd]ecisions?(?:\]\([^)]*\))?${GAP}(${quoted}(?:,?${GAP}(?:(?:and|or)${GAP})?${quoted})*)`,
     "g",
   );
   const gaps = new RegExp(GAP, "g");
@@ -306,15 +364,28 @@ export function repeatedScenarios(specs: readonly RepositoryFile[]): Finding[] {
   });
 }
 
-if (import.meta.main) {
-  const specs = repositoryFiles(SPEC_FILE);
-  // Between two changes none is open.
-  const tasks = repositoryPaths().filter((path) => TASKS_FILE.test(path));
-  const scenarios = scenariosOf(
-    specs,
-    tasks.map((path) => ({ path, text: read(path) })),
-  );
-  const files = repositoryFiles(/^(?!openspec\/).*(?<!\.md)$/);
+/** The tasks of `files` whose number an earlier one of its change has. */
+export function repeatedTasks(files: readonly RepositoryFile[]): Finding[] {
+  return files.flatMap((file) => {
+    const seen = new Set<string>();
+    return Array.from(file.text.matchAll(/^- \[[ x]\] ([\d.]+)/gm))
+      .filter(({ 1: number = "" }) => {
+        const repeated = seen.has(number);
+        seen.add(number);
+        return repeated;
+      })
+      .map(({ 1: number = "", index }) => ({
+        place: placeOf(file, index),
+        message: `another task has the number ${number}`,
+      }));
+  });
+}
+
+/** What is wrong in `repository`, the files of it that git knows. */
+export function findingsIn(repository: readonly RepositoryFile[]): Finding[] {
+  const at = (pattern: RegExp) =>
+    repository.filter(({ path }) => pattern.test(path));
+  const specs = at(SPEC_FILE);
   const titles = new Set(
     specs.flatMap(({ path, text }) =>
       titled(text).map(
@@ -322,23 +393,32 @@ if (import.meta.main) {
       ),
     ),
   );
-  const documents = repositoryFiles(/\.md$/);
   const decisions = new Set(
-    repositoryFiles(/^openspec\/changes\/.+\/design\.md$/).flatMap(({ text }) =>
+    at(/^openspec\/changes\/.+\/design\.md$/).flatMap(({ text }) =>
       Array.from(text.matchAll(/^#### (.+)$/gm), ([, title = ""]) => title),
     ),
   );
-  report([
-    ...unnamed(scenarios, files.map((file) => file.text).join("\n")).map(
-      (place): Finding => ({
-        place,
-        message: "no test or fixture names the scenario",
-      }),
-    ),
+  const files = at(/^(?!openspec\/).*(?<!\.md)$/);
+  const citing = [...files, ...at(/\.md$/)];
+  const tasks = at(TASKS_OF_ANY_CHANGE);
+  return [
+    ...unnamed(
+      scenariosOf(specs, at(TASKS_FILE)),
+      files.map(({ text }) => text).join("\n"),
+    ).map((place) => ({
+      place,
+      message: "no test or fixture names the scenario",
+    })),
     ...unknownReferences(specs, titles, files),
     ...repeatedReferences(files),
-    ...unknownQuotations(titles, [...files, ...documents]),
-    ...unknownDecisions(decisions, [...files, ...documents]),
+    ...withoutTask(specs, tasks),
+    ...unknownQuotations(specs, titles, citing),
+    ...unknownDecisions(decisions, citing),
     ...repeatedScenarios(specs),
-  ]);
+    ...repeatedTasks(tasks),
+  ];
+}
+
+if (import.meta.main) {
+  report(findingsIn(repositoryFiles(/./)));
 }

@@ -43,8 +43,9 @@ services:
     # the free disk space holds volumes of 128 MB, so that a write to a new
     # bucket past them answers 500; the kernel's tests create a bucket for
     # each test. A volume takes disk space only as it is written, since
-    # -master.volumePreallocate is off.
-    command: mini -dir=/data -volume.max=1000
+    # -master.volumePreallocate is off. Without -master.telemetry=false, a
+    # store of 10 GiB reports its statistics to the maker of SeaweedFS.
+    command: mini -dir=/data -volume.max=1000 -master.telemetry=false
     ports:
       - 127.0.0.1:8334:8333
     healthcheck:

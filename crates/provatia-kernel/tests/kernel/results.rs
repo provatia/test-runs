@@ -274,10 +274,6 @@ async fn a_results_first_revision_records_the_completion_and_is_retrieved_by_num
         (&result["revision"], &result["reason"]),
         (&json!(1), &json!("completion"))
     );
-    assert_eq!(
-        result["revised_at"], result["created_at"],
-        "the first revision is made as the attempt completes"
-    );
     let first = client
         .get(&format!("/v1/attempts/{}/result/revisions/1", attempt.id))
         .await;
@@ -823,6 +819,40 @@ async fn an_answer_that_earns_every_point_is_right_in_another_spelling() {
 
     assert_eq!(answers[0]["correct"], true, "{answers}");
     assert_eq!(answers[0].get("chosen_labels"), None);
+}
+
+/// kernel/results#Trial question that counts for nothing
+#[tokio::test]
+async fn an_answer_to_a_question_worth_no_points_is_right_only_when_it_matches() {
+    let keys = ["right", "wrong", "unopened"];
+    let members = keys.map(|key| item_ref(key, &format!("{key}.xml")));
+    let mut resources = vec![(
+        TEST_TYPE,
+        "test.xml".to_owned(),
+        test("trial", &members.concat()),
+    )];
+    resources.extend(keys.map(|key| (ITEM_TYPE, format!("{key}.xml"), labelled_choice(key, 0))));
+    let attempt = CandidateAttempt::start_of_package(&package(&resources)).await;
+    attempt.item().await;
+    attempt.save("right", "save-1", 0, "Mars").await;
+    attempt.move_from("right", "next").await;
+    attempt.save("wrong", "save-2", 0, "Venus").await;
+    attempt.end().await;
+
+    let answers = answers(&attempt).await;
+
+    let told = |answer: &Value| {
+        ["key", "opened", "maximum_score", "correct"].map(|member| answer[member].clone())
+    };
+    let answers = answers.as_array().expect("the answers");
+    assert_eq!(
+        json!(answers.iter().map(told).collect::<Vec<_>>()),
+        json!([
+            ["right", true, 0.0, true],
+            ["wrong", true, 0.0, false],
+            ["unopened", false, 0.0, false],
+        ])
+    );
 }
 
 /// kernel/results#Answer that a person marks

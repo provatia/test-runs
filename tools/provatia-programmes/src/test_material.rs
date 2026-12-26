@@ -66,6 +66,7 @@ pub(crate) fn part(identifier: &str, seconds: u32) -> Value {
         "timeLimit": {
             "seconds": seconds,
             "cites": citation("HB"),
+            "note": format!("{seconds} seconds"),
             "demands": ["time-limit-of-a-part"],
         },
         "sections": [{

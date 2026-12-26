@@ -236,6 +236,7 @@ mod tests {
             "items": [], "vendor_extensions": [], "plays_sound": false,
             "structure": {
                 "time_limits": { "maximum_seconds": 3_600.0 },
+                "shows_solutions": false,
                 "parts": [{
                     "identifier": "P1",
                     "navigation_mode": "nonlinear",

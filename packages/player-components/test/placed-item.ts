@@ -93,7 +93,12 @@ export function directionOf(
     component.shadowRoot ?? component,
     "*",
   ).findLast(
-    ({ textContent }) => textContent.trim().replaceAll(/\s+/g, " ") === text,
+    ({ textContent }) =>
+      textContent
+        // The marks of direction that the lists of WebKit on a Mac hold.
+        .replaceAll(/[\u2066-\u2069]/g, "")
+        .trim()
+        .replaceAll(/\s+/g, " ") === text,
   );
   return holder && getComputedStyle(holder).direction;
 }

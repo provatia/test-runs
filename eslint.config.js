@@ -156,6 +156,21 @@ export default defineConfig(
     },
   },
   {
+    // The browser writes a date in its own language, which may be another
+    // than the page's, and 01/11 is two dates.
+    files: ["packages/*/src/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXAttribute[name.name='type'] Literal[value=/^(date|datetime-local|month|time|week)$/]",
+          message: "Ask for a date or a time by DateTimeField.",
+        },
+      ],
+    },
+  },
+  {
     // The device's store answers in real time beside the fake clock of these
     // tests: a clock moved past the wait for it told of a silent store.
     files: ["packages/attempt-controller/test/*.test.ts"],
@@ -181,21 +196,27 @@ export default defineConfig(
     files: [
       "conformance/fixtures/rendering/**/modules/*.js",
       "content/*/modules/*.js",
+      "crates/provatia-authoring/src/questions/recording.js",
       "packages/player-components/gallery/modules/*.js",
-      "tools/provatia-programmes/src/package/*.js",
     ],
     languageOptions: {
       sourceType: "script",
       globals: {
+        Blob: "readonly",
+        clearInterval: "readonly",
         console: "readonly",
         CustomEvent: "readonly",
         define: "readonly",
         document: "readonly",
         Event: "readonly",
         fetch: "readonly",
+        FileReader: "readonly",
         localStorage: "readonly",
+        MediaRecorder: "readonly",
         navigator: "readonly",
+        performance: "readonly",
         sessionStorage: "readonly",
+        setInterval: "readonly",
         URL: "readonly",
         window: "readonly",
       },

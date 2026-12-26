@@ -7,11 +7,15 @@ Defines who may act on what: tenants and their isolation, the operator, API cred
 ## Requirements
 
 ### Requirement: Tenant isolation
-Every resource SHALL belong to exactly one tenant, and no request SHALL read, change, or learn of the existence of a resource belonging to another tenant.
+Every resource SHALL belong to exactly one tenant, and no request SHALL read, change, or learn of the existence of a resource belonging to another tenant. Row-level security forced on every table of tenants' data SHALL show a transaction only the rows of the tenant it names, and the role that reads the tenant directory no resource of a tenant.
 
 #### Scenario: Identifier from another tenant
 - **WHEN** a client of tenant A requests a delivery that belongs to tenant B
 - **THEN** the kernel responds exactly as it does for a delivery that does not exist
+
+#### Scenario: Transaction that names no tenant
+- **WHEN** a transaction of the role that serves a tenant names no tenant, and one of the role that reads the tenant directory reads the API credentials of tenants
+- **THEN** the first finds no row, and the database refuses the second
 
 ### Requirement: API credentials
 Each API credential SHALL belong to one tenant, and its secret SHALL be disclosed only in the response that issues it.

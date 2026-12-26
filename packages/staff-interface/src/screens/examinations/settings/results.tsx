@@ -4,6 +4,7 @@ import type {
   ResultsReleased,
   Scope,
   SolutionsShown,
+  Test,
 } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
@@ -18,7 +19,7 @@ import {
 import { useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { type FieldsProps, Fixed, SettingsGroup, useLast } from "./group.tsx";
-import { READS } from "./settings.ts";
+import { READS, type Settings } from "./settings.ts";
 
 /**
  * What candidates see once their results are released; `fixedBy` gives why
@@ -59,6 +60,31 @@ export function ReadsField({
       {...errorAt(refusal, rules, "/candidates_read")}
     />
   );
+}
+
+/**
+ * That candidates who are to see the solutions see none, where the test
+ * `offered` does not allow it, and how they would, while `isDraft`: a
+ * publication fixes the test.
+ */
+export function NoSolutions({
+  settings,
+  offered,
+  isDraft,
+}: {
+  readonly settings: Settings;
+  readonly offered: Test | undefined;
+  readonly isDraft: boolean;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  return settings.reads === "score_responses_and_solutions" &&
+    offered?.shows_solutions === false ? (
+    <Notice>
+      {isDraft
+        ? `${words.noSolutions} ${words.toShowSolutions}`
+        : words.noSolutions}
+    </Notice>
+  ) : null;
 }
 
 /** When candidates see their results; `fixedBy` gives why it is fixed. */

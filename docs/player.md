@@ -214,7 +214,7 @@ Each region is a slot, whose content an element of yours replaces, and a part of
 | `timers` | The time left |
 | `toolbar` | "Highlight", "Display" for size and colours, a toggle for each other support, "Take a break" for a candidate who is granted breaks, and your controls of the slot `tools`, while each can act: the page before the end has nothing to highlight. An element in `toolbar` replaces them all |
 | `tool-<name>`, a slot alone | An announced tool, under the bar |
-| `item` | The question, its test feedback, and its comment; a break, or the test part not yet open, in its place; the review at the end |
+| `item` | The question, its test feedback, and its comment; in its place a break, the test part not yet open, or that the question is handed in and may not be reviewed; the review at the end |
 | `check` | The page before the end, in place of the question. The page that asks before a question of a linear part is passed over is the player's own |
 | `notices` | What the candidate has to know besides |
 | `navigation` | The moves, and between them the list of questions and the flag |
@@ -398,6 +398,7 @@ Choices the specs leave open:
 | A highlight is a `mark` with the highlighter and an underline, whose words are a control that opens its note below the question, with a sign where it has a note | `mark` is exposed as highlighted (HTML-AAM, `mark`), and the underline stays in forced colours; words in a sentence are a target of any size (WCAG 2.2, 2.5.8), where a button would break the line; below the question, the note scrolls into sight above the moves on any screen |
 | Text already highlighted is left out of a new highlight | Two highlights of one word would hold two notes |
 | Text in a control, as a choice or a field, is not highlighted | A mark would change what the control shows |
+| Text hidden from a screen reader, as by `data-qti-suppress-tts`, and the annotation of a `ruby`, is not highlighted | The words of a highlight are a control, which would take the focus there without a name (WCAG 2.2, 4.1.2) |
 | A highlight is shown again only where its region holds the same text at the same place | A highlight of another version of the text would mark other words |
 | Two pages of one attempt each show what they make, and the other's once opened again | Each holds what it makes, and neither overwrites the other's |
 | A note is kept as it is typed, and the place where it is written says that it stays on this device | A candidate who moves to another computer finds no note there |
@@ -469,12 +470,12 @@ An author's stylesheet, id, or ARIA reference therefore works across an item's c
 | A stylesheet's `title` | Nothing | HTML would make the sheet one of a set of alternatives |
 | Text whose `xml:lang` is `ja`, `ko`, or `ar` | In the font family the tokens name for that language, from the fonts the system installs; its `lang` and `dir` kept on the element | Kanji take their Japanese forms; a screen reader reads the text in a voice of its language; and right-to-left text is isolated from the text around it, so that the words before it keep their order |
 | A body without a `dir`, and an element that states its `xml:lang` alone | In the direction of its language, from left to right where the browser knows no script of it | `auto`, the default of `dir`, is in HTML the direction of the first letter that has one, by which an Arabic question that begins with "DNA" would run from left to right (INT-139) |
-| `ruby` | Its annotations over its base, and, to assistive technology alone, their text in brackets after the base | A candidate with a screen reader is given the reading a sighted one reads (WCAG 2.2, 1.3.1 Info and Relationships), once: Chromium exposes an annotation as a description, which VoiceOver does not read with the text. An item that tests the reading of a kanji gives it no furigana |
+| `ruby` | Its annotations over its base, and, to assistive technology alone, their text in brackets after the base; so too for everyone where text alone can stand, as in the list of an inline choice | A candidate with a screen reader is given the reading a sighted one reads (WCAG 2.2, 1.3.1 Info and Relationships), once: Chromium exposes an annotation as a description, which VoiceOver does not read with the text. An item that tests the reading of a kanji gives it no furigana |
 | A shared stimulus that the next item references too | Stays as it is, its recording playing, and comes back as it was left where a later item references it again | A recording of IELTS Listening plays across the questions that follow it; the stimulus is shown anew where the language or the PNP document changed |
 
 ### Shared vocabulary
 
-The player applies the QTI 3 Standardized Shared Vocabulary and CSS Classes. [`shared-css.ts`](../packages/player-components/src/content/shared-css.ts) holds the classes of its section 2 and says where it departs from them, and INT-062 and INT-064 record the readings of the rest. These present nothing:
+The player applies the QTI 3 Standardized Shared Vocabulary and CSS Classes. [`later-shared-css.ts`](../packages/player-components/src/content/later-shared-css.ts) holds the classes of its section 2, but for the four in [`shared-css.ts`](../packages/player-components/src/content/shared-css.ts) that hide a text or mark a word, and says where it departs from them, and INT-062 and INT-064 record the readings of the rest. These present nothing:
 
 | Class or attribute | Because |
 |---|---|
@@ -572,6 +573,16 @@ stateDiagram-v2
 ## The example page
 
 `packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. The [local start](../README.md#run-the-whole-system-locally), `pnpm serve-local`, serves it with the sample test, and prints its address.
+
+## Growth
+
+A question is loaded as the candidate comes to it, and takes the place of the one before. An answer, a play, and a move send as many requests in a test of a hundred questions as in one of ten. What does grow:
+
+| Grows | With |
+|---|---|
+| What the kernel answers to the opening and to each move, and the list of questions once it is open | The questions the candidate may go to, each named by its key, with whether it is answered and the label of the option chosen |
+| The review, which one request brings whole | The questions it shows, each with its text and its answer |
+| What the device holds | The answers the kernel has not acknowledged, and the candidate's highlights, 500 at most, which take about 2 MB when each has a full note |
 
 ## Sources
 

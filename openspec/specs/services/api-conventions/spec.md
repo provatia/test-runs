@@ -225,7 +225,7 @@ Every `PATCH` SHALL be a conditional request (RFC 9110, section 13.1.1): the ans
 - **THEN** the change is refused with 428 and `precondition_required`, and the title is unchanged
 
 ### Requirement: What an entity tag covers
-The entity tag of a resource SHALL change when a member that a `PATCH` of it changes does, and for nothing else, such as a delivery's `state` at its close, an examination's number of entries, or an entry's state, so that a change is refused for another change of the same members and not for a candidate's progress. The tag serves no cache, since no answer is stored ("Answers a browser does not keep" in `specs/services/operations`).
+The entity tag of a resource SHALL change when a member that a conditional request changes does, and for nothing else, such as a delivery's `state` at its close, an examination's number of entries, or an entry's state, so that a change is refused for another change of the same members and not for a candidate's progress. The tag serves no cache, since no answer is stored ("Answers a browser does not keep" in `specs/services/operations`).
 
 #### Scenario: Delivery closed meanwhile
 - **WHEN** a client reads a delivery, the delivery is closed, and the client changes its title with the `If-Match` of the `ETag` read

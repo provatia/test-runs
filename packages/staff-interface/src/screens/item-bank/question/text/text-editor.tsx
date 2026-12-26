@@ -8,7 +8,12 @@ import "./text-editor.css";
 import { directionOf } from "@provatia/player-components/direction";
 import { BOLD, ITALIC, SUBSCRIPT, SUPERSCRIPT } from "@provatia/tokens/icons";
 import type { Node, Slice } from "prosemirror-model";
-import { type Command, EditorState, Selection } from "prosemirror-state";
+import {
+  type Command,
+  EditorState,
+  Selection,
+  type SelectionBookmark,
+} from "prosemirror-state";
 import {
   addColumnAfter,
   addRowAfter,
@@ -42,14 +47,15 @@ import { textEditorStrings } from "../../../../locales/part-strings.ts";
 import { Parts } from "../../../../navigation/parts.tsx";
 import { useAddressOf, useStoring } from "../files.tsx";
 import { FormulaEditor } from "../formula/index.ts";
-import { type PlaceKind, XHTML } from "../words.ts";
+import { hasUnreadFormula, type PlaceKind, XHTML } from "../words.ts";
 import {
   type CharacterStyle,
   describePicture,
+  formulaPut,
   formulaSelected,
   insertTable,
+  leaveFormula,
   LINE_PLUGINS,
-  putFormula,
   putMedia,
   putPicture,
   TEXT_PLUGINS,
@@ -228,8 +234,18 @@ export function TextEditor({
   const read = useRef("");
   const [writing, setWriting] = useState<Writing>();
   const [leftOut, setLeftOut] = useState<readonly LeftOut[]>([]);
-  // The formula being written, which is new where it has no markup yet.
-  const [formula, setFormula] = useState<{ readonly markup?: string }>();
+  // The formula being written, which is new where it has no markup yet, and
+  // the number of times one was opened over another.
+  const [formula, setFormula] = useState<{
+    readonly markup: string | undefined;
+    readonly times: number;
+  }>();
+  // Its place, and what is written of it: the value has it at once, and the
+  // text once its author goes on there, so that one undo takes it away whole.
+  const open = useRef<{
+    readonly place: SelectionBookmark;
+    readonly written: string | undefined;
+  }>(undefined);
   const [pictures, setPictures] = useState<readonly Picture[]>([]);
   const addressOf = useAddressOf();
   const storing = useStoring();
@@ -238,7 +254,6 @@ export function TextEditor({
   // The picture just inserted, whose description is asked for next.
   const inserted = useRef<number>(undefined);
   const field = useRef<HTMLDivElement>(null);
-  const change = useStableCallback(onChange);
   const files = useRef(addressOf);
   const asked = useRef(language);
   const wordsOf = (id: string) =>
@@ -267,6 +282,57 @@ export function TextEditor({
       }
     }
   }, []);
+
+  /** Has the form hold the text of `state` with what is written of a formula. */
+  const tell = useStableCallback((state: EditorState) => {
+    const { doc } =
+      open.current === undefined
+        ? state
+        : state.apply(
+            formulaPut(state, open.current.place, open.current.written),
+          );
+    const markup = writeMarkup(doc);
+    if (markup !== held.current) {
+      held.current = markup;
+      onChange(markup);
+    }
+  });
+  const writeFormula = (written: string | undefined) => {
+    if (
+      editor.current !== null &&
+      open.current !== undefined &&
+      open.current.written !== written
+    ) {
+      open.current = { ...open.current, written };
+      tell(editor.current.state);
+    }
+  };
+  /** Closes the formula being written, and puts it in the text. */
+  const takeFormula = useStableCallback(() => {
+    const view = editor.current;
+    if (view !== null && open.current !== undefined) {
+      const { place, written } = open.current;
+      open.current = undefined;
+      setFormula(undefined);
+      view.dispatch(formulaPut(view.state, place, written));
+    }
+  });
+  /** Opens the formula that is selected, or begins one at the cursor. */
+  const openFormula = useStableCallback(() => {
+    takeFormula();
+    const view = editor.current;
+    if (view !== null) {
+      const { state } = view;
+      open.current = {
+        place: state.selection.getBookmark(),
+        written: undefined,
+      };
+      setFormula({
+        markup: formulaSelected(state),
+        times: (formula?.times ?? 0) + 1,
+      });
+    }
+  });
 
   useLayoutEffect(() => {
     /**
@@ -313,25 +379,46 @@ export function TextEditor({
         passOver(slice, clipboardData),
       handleDrop: (_view, { dataTransfer }, slice) =>
         passOver(slice, dataTransfer),
-      // ProseMirror would keep the key from a menu or a dialog over the text.
-      handleDOMEvents: { keydown: (_view, { key }) => key === "Escape" },
+      handleDOMEvents: {
+        // By now the press has put the cursor where the text was pressed.
+        click: ({ dom }, { target }) => {
+          takeFormula();
+          if (
+            target instanceof Element &&
+            target !== dom &&
+            formulaSelected(view.state) !== undefined
+          ) {
+            openFormula();
+          }
+        },
+        drop: takeFormula,
+        keydown: (_view, { key }) => {
+          takeFormula();
+          // ProseMirror would keep it from a menu or a dialog over the text.
+          return key === "Escape";
+        },
+      },
       handleKeyDown: ({ state }, { key }) => {
-        const markup = formulaSelected(state);
-        if (key !== "Enter" || markup === undefined) {
+        if (key !== "Enter" || formulaSelected(state) === undefined) {
           return false;
         }
-        setFormula({ markup });
+        openFormula();
         return true;
       },
-      handleClickOn: (_view, _position, { type, attrs }) => {
-        if (type.name === "formula") {
-          setFormula({ markup: attrs["markup"] as string });
-        }
-        // The press selects it as well, which its change replaces.
-        return false;
-      },
       dispatchTransaction: (transaction) => {
-        view.updateState(view.state.apply(transaction));
+        const { state, transactions } =
+          view.state.applyTransaction(transaction);
+        view.updateState(state);
+        if (open.current !== undefined) {
+          const { place, written } = open.current;
+          open.current = {
+            place: transactions.reduce(
+              (at, { mapping }) => at.map(mapping),
+              place,
+            ),
+            written,
+          };
+        }
         setIsUnmarked(false);
         const now = writingOf(view.state);
         setWriting((before) =>
@@ -339,8 +426,7 @@ export function TextEditor({
         );
         if (transaction.docChanged) {
           follow(view.state.doc);
-          held.current = writeMarkup(view.state.doc);
-          change(held.current);
+          tell(view.state);
         }
       },
     });
@@ -351,11 +437,14 @@ export function TextEditor({
       view.destroy();
       editor.current = null;
     };
-  }, [schema, isLine, change, words, shown, follow]);
+  }, [schema, isLine, tell, takeFormula, openFormula, words, shown, follow]);
 
   useLayoutEffect(() => {
     const view = editor.current;
     if (view !== null && (value !== held.current || kinds !== read.current)) {
+      // It holds a formula that is being written, in its place.
+      open.current = undefined;
+      setFormula(undefined);
       held.current = value;
       read.current = kinds;
       const doc = readMarkup(schema, value, placeKindsIn(kinds));
@@ -372,10 +461,14 @@ export function TextEditor({
       follow(view.state.doc);
       setWriting(writingOf(view.state));
     }
-  }, [schema, isLine, change, words, follow, value, kinds]);
+  }, [schema, isLine, tell, words, follow, value, kinds]);
 
-  const describing = describedBy(ids, description, errorMessage);
-  const isRefused = errorMessage !== undefined;
+  const isUnread = hasUnreadFormula(value);
+  // While a formula is written, its own field says what it lacks.
+  const unread = formula === undefined ? words.unreadFormula : undefined;
+  const rule = isUnread ? unread : errorMessage;
+  const describing = describedBy(ids, description, rule);
+  const isRefused = isUnread || rule !== undefined;
   useLayoutEffect(() => {
     editor.current?.setProps({
       attributes: {
@@ -393,7 +486,7 @@ export function TextEditor({
   }, [
     schema,
     isLine,
-    change,
+    tell,
     words,
     follow,
     ids.control,
@@ -430,10 +523,11 @@ export function TextEditor({
   });
 
   /** Carries `command` out, and goes on in the text. */
-  const run = (command: Command) => () => {
+  const run = (command?: Command) => () => {
+    takeFormula();
     const view = editor.current;
     if (view !== null) {
-      command(view.state, view.dispatch);
+      command?.(view.state, view.dispatch);
       view.focus();
     }
   };
@@ -445,6 +539,7 @@ export function TextEditor({
   const mark =
     ({ kind, onMade, onShow, ...naming }: TextPlaces) =>
     () => {
+      takeFormula();
       const view = editor.current;
       if (view === null) {
         return;
@@ -480,6 +575,10 @@ export function TextEditor({
     const view = editor.current;
     if (view === null) {
       return;
+    }
+    if (open.current !== undefined) {
+      // The file would take the place of the formula that is open.
+      leaveFormula(view.state, view.dispatch);
     }
     if (kind !== "picture") {
       const element = kind === "sound" ? "audio" : "video";
@@ -528,7 +627,7 @@ export function TextEditor({
           </Button>
         </>
       ) : null}
-      <Button variant="text" onPress={() => setFormula({})}>
+      <Button variant="text" onPress={openFormula}>
         {words.formula}
       </Button>
     </>
@@ -645,14 +744,13 @@ export function TextEditor({
               {/* The text stays in its place while the formula editor loads. */}
               <Suspense fallback={null}>
                 <FormulaEditor
+                  key={formula.times}
                   markup={formula.markup}
-                  onDone={(markup) => {
-                    setFormula(undefined);
-                    run(putFormula(markup))();
-                  }}
+                  onWrite={writeFormula}
+                  onDone={run()}
                   onCancel={() => {
-                    setFormula(undefined);
-                    editor.current?.focus();
+                    writeFormula(undefined);
+                    run()();
                   }}
                 />
               </Suspense>
@@ -703,11 +801,7 @@ export function TextEditor({
           ? words.unmarked
           : leftOut.map((each) => words.leftOut[each]).join(" ")}
       </span>
-      <FieldNotes
-        ids={ids}
-        description={description}
-        errorMessage={errorMessage}
-      />
+      <FieldNotes ids={ids} description={description} errorMessage={rule} />
     </div>
   );
 }

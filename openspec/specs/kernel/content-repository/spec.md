@@ -153,6 +153,13 @@ The kernel SHALL return, for any content version, the root and path that hold it
 - **WHEN** a client requests the description of an item that declares a scientific calculator and the digital material "Orbital periods"
 - **THEN** the description lists the calculator with its description, and the digital material with its label
 
+### Requirement: Extensions in the documents of a test
+Beside the vendor-defined extensions of the version itself, the description of a test version SHALL list the first one of each item and section document that the version pins, and the description of a section document the first one of each that its references name, with the path and the title of the document that holds it. One is enough to keep the test from a delivery.
+
+#### Scenario: Extension in an item of a test
+- **WHEN** a client requests the description of a test version whose item at `items/q2.xml`, titled "Map", holds two uses of `qti-custom-interaction`
+- **THEN** the description lists the first of them, with the path `items/q2.xml`, the title "Map", and its line and column
+
 ### Requirement: Questions in a test's description
 The description of a test version SHALL give, for each item reference whose item stands for several questions (`specs/kernel/candidate-session` "Questions an item stands for") or for none ("Items that stand for no question" there), how many.
 
@@ -493,6 +500,17 @@ A test version, read with the section documents, items, and shared stimuli that 
 #### Scenario: Test of items that take too much memory
 - **WHEN** a client imports a package of a test and three items of 50,000 empty paragraphs each that it refers to, or creates the test beside those items
 - **THEN** the kernel responds with 422 and the code `invalid_content`, naming the test, what it takes, and the limit, and stores nothing of what was sent
+
+### Requirement: Memory of the tests of attempts
+An instance SHALL keep the test versions and shared stimuli that it has read for attempts in the memory that `docs/kernel.md` states, whatever their documents hold. It SHALL read at once those that take at most 128 MiB of memory together, each counted as "Memory of a test" counts it until it is built, and SHALL read one that takes more, as a test with its corrections may, alone. A request for which there is no room SHALL wait, and be refused, as "Waiting for content's turn" says.
+
+#### Scenario: Large tests kept
+- **WHEN** a client creates a delivery of each of three tests that take nearly the 128 MiB that one may
+- **THEN** the instance keeps no more than 128 MiB of them
+
+#### Scenario: Large tests asked for at once
+- **WHEN** clients start at once an attempt of each of those three deliveries
+- **THEN** the kernel starts each, and takes at most 128 MiB more to read their tests
 
 ### Requirement: Content that takes too much memory
 The kernel SHALL refuse with 422 and the code `invalid_content` a test, a section document, or an item that takes more than "Memory of a test" allows, when it is sent, alone or in a package, naming the document, what it takes, and the limit, and SHALL store nothing. It SHALL refuse so to describe a section document whose items have grown past the limit since.

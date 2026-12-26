@@ -19,7 +19,8 @@ import {
 } from "../../api/actor-names.tsx";
 import { usePages } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
-import { Row, Select, TextField } from "../../components/index.ts";
+import { Row, Select } from "../../components/index.ts";
+import { CommittedField } from "../../forms/committed-field.tsx";
 import { isNamed } from "../../language/named.ts";
 import { Listing } from "../../lists/listing.tsx";
 import type { Strings } from "../../locales/locale.ts";
@@ -64,7 +65,7 @@ interface Filter {
   readonly until: string;
 }
 
-/** `day` as the browser's date field holds it. */
+/** `day` as a date field holds it. */
 function written(day: Date): string {
   const two = (part: number) => String(part).padStart(2, "0");
   return [
@@ -89,7 +90,11 @@ function startOf(day: string, later = 0): string {
 function filterOf(query: URLSearchParams): Filter {
   const day = (name: string) => {
     const given = query.get(name) ?? "";
-    return /^\d{4}-\d{2}-\d{2}$/.test(given) ? given : "";
+    // A day the calendar lacks runs on, as 30 February into March.
+    return /^\d{4}-\d{2}-\d{2}$/.test(given) &&
+      written(new Date(startOf(given))) === given
+      ? given
+      : "";
   };
   return {
     resource: query.get("resource") ?? "",
@@ -206,17 +211,17 @@ function FilterRow({
         ]}
         onChange={(chosen) => onFilter({ ...filter, action: chosen })}
       />
-      <TextField
+      <CommittedField
+        alone="date"
         label={words.from}
-        type="date"
         value={from}
-        onChange={(day) => onFilter({ ...filter, from: day })}
+        onCommit={(day) => onFilter({ ...filter, from: day })}
       />
-      <TextField
+      <CommittedField
+        alone="date"
         label={words.until}
-        type="date"
         value={until}
-        onChange={(day) => onFilter({ ...filter, until: day })}
+        onCommit={(day) => onFilter({ ...filter, until: day })}
       />
     </div>
   );

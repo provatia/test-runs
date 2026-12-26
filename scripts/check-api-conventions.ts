@@ -5,8 +5,8 @@
  * `suspension`, or that creates a resource at the singular of its
  * collection ("Names in paths"); a path parameter whose name holds two
  * kinds of value ("Names of path parameters"); a member holding a time
- * whose name does not end in `_at` ("Names of times"); a `201` of a `POST`
- * to a collection without the `Location` of what it created ("Location of a
+ * whose name does not end in `_at` ("Names of times"); a `201` without the
+ * `Location` of what it created, which a `GET` reads ("Location of a
  * creation"); or a `PATCH` without a required `If-Match`, its `412` and
  * `428`, and an `ETag` on its `200` and on that of the `GET` of its path
  * ("Changes made on what was read").
@@ -21,13 +21,15 @@ interface Operation {
     readonly required?: boolean;
     readonly schema?: unknown;
   }[];
-  readonly responses?: Readonly<Record<string, { readonly headers?: object }>>;
+  readonly responses?: Readonly<
+    Record<string, { readonly headers?: object; readonly content?: object }>
+  >;
 }
 
 /** An API description, as far as the rules read it. */
 interface Description {
   readonly paths: Readonly<Record<string, Readonly<Record<string, Operation>>>>;
-  readonly components?: object;
+  readonly components?: { readonly schemas?: Readonly<Record<string, object>> };
 }
 
 /** The verbs whose noun names an act of either API, and is another word. */
@@ -129,20 +131,55 @@ function answersWith(
   return Object.hasOwn(operation?.responses?.[status]?.headers ?? {}, name);
 }
 
-/** The `POST`s to a collection whose members a `GET` reads. */
-function creationsWithoutALocation({ paths }: Description): Finding[] {
+/** The names of the schemas that `value` refers to itself. */
+function namedIn(value: unknown): readonly string[] {
+  return [
+    ...JSON.stringify(value ?? {}).matchAll(/#\/components\/schemas\/(\w+)/g),
+  ].flatMap(([, name]) => name ?? []);
+}
+
+/** The names of the schemas that `value` holds, those within them too. */
+function schemasOf(
+  value: unknown,
+  { components }: Description,
+): ReadonlySet<string> {
+  const held = new Set(namedIn(value));
+  // A set gives what is added to it meanwhile too.
+  for (const name of held) {
+    for (const within of namedIn(components?.schemas?.[name])) held.add(within);
+  }
+  return held;
+}
+
+/**
+ * The `POST`s whose `201` names no path at which a `GET` reads what it
+ * created: a member of the collection, or what holds it, as the marks of a
+ * response hold a correction. What a `GET` of the same path reads is named by
+ * that path already.
+ */
+function creationsWithoutALocation(description: Description): Finding[] {
+  const { paths } = description;
+  const readings = Object.entries(paths).filter(
+    ([, { get }]) => get !== undefined,
+  );
   const readMembers = new Set(
-    Object.entries(paths)
-      .filter(([, operations]) => operations["get"] !== undefined)
-      .map(([route]) => route.replace(/\/\{[^/}]+\}$/, "/{}")),
+    readings.map(([route]) => route.replace(/\/\{[^/}]+\}$/, "/{}")),
+  );
+  const read = schemasOf(
+    readings.map(([, { get }]) => get?.responses?.["200"]?.content),
+    description,
   );
   return Object.entries(paths)
-    .filter(
-      ([route, { post }]) =>
-        readMembers.has(`${route}/{}`) &&
-        post?.responses?.["201"] !== undefined &&
-        !answersWith(post, "201", "Location"),
-    )
+    .filter(([route, { get, post }]) => {
+      const created = post?.responses?.["201"];
+      return (
+        created !== undefined &&
+        !answersWith(post, "201", "Location") &&
+        (readMembers.has(`${route}/{}`) ||
+          (get === undefined &&
+            namedIn(created.content).some((name) => read.has(name))))
+      );
+    })
     .map(([route]) => ({
       place: route,
       message: "the 201 of a creation names what it created in Location",

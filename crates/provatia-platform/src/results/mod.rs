@@ -9,6 +9,7 @@ pub(crate) mod corrected_content;
 pub(crate) mod documents;
 pub(crate) mod endpoints;
 pub(crate) mod export;
+pub(crate) mod of_attempt;
 pub(crate) mod outcomes;
 pub mod ranks;
 pub mod releases;
@@ -22,8 +23,8 @@ use std::sync::Arc;
 
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
-    AttemptId, AttemptResult, Client, ContentDescription, DeliveryId, ProblemCode, QtiIdentifier,
-    QtiValue, RequestError, ResultQuery, ResultStatus,
+    AttemptId, AttemptResult, Client, ContentDescription, DeliveryId, QtiIdentifier, QtiValue,
+    RequestError, ResultQuery, ResultStatus,
 };
 use time::OffsetDateTime;
 
@@ -32,7 +33,7 @@ use crate::api::problem::ApiError;
 use crate::examinations::Examination;
 use crate::examinations::entries::AdmittedAttempt;
 use crate::id::OrganizationId;
-use crate::kernel::ATTEMPTS_A_REQUEST;
+use crate::kernel::{ATTEMPTS_A_REQUEST, if_held};
 use crate::state::ApiState;
 use crate::turns::{SharedTurn, SharedTurns, TURN_WAIT};
 
@@ -76,16 +77,16 @@ impl Standing {
     /// Where the result of `attempt`, of `examination`, stands, which the
     /// kernel holds at `self`: one that awaits a score in an examination
     /// with cohort scores awaits those alone when `attempt` is none of
-    /// `marked`, the attempts with a response to mark that is not settled.
-    pub(crate) fn with_cohort_scores(
+    /// `awaiting_marks`, those with a response to mark that is not settled.
+    fn with_cohort_scores(
         self,
         examination: &Examination,
         attempt: &AttemptId,
-        marked: &BTreeSet<AttemptId>,
+        awaiting_marks: &BTreeSet<AttemptId>,
     ) -> Self {
         if self == Self::AwaitingMarking
             && !examination.settings.cohort_scores.is_empty()
-            && !marked.contains(attempt)
+            && !awaiting_marks.contains(attempt)
         {
             Self::AwaitingCohortScores
         } else {
@@ -120,20 +121,20 @@ pub(crate) fn is_target(outcome: &str, scores: &[CohortScore]) -> bool {
 
 /// Gives each of `results`, of `examination`, where it stands with the
 /// examination's cohort scores, as [`Standing::with_cohort_scores`] does.
-pub(crate) fn restate<Outcomes>(
+fn restate<Outcomes>(
     results: &mut Results<Outcomes>,
     examination: &Examination,
-    marked: &BTreeSet<AttemptId>,
+    awaiting_marks: &BTreeSet<AttemptId>,
 ) {
     for (attempt, result) in results {
         result.standing = result
             .standing
-            .with_cohort_scores(examination, attempt, marked);
+            .with_cohort_scores(examination, attempt, awaiting_marks);
     }
 }
 
 /// The values of a test's outcomes, by identifier.
-pub(crate) type Values = BTreeMap<QtiIdentifier, QtiValue>;
+type Values = BTreeMap<QtiIdentifier, QtiValue>;
 
 /// What a list of results shows of one, or an export of it, which holds the
 /// outcomes as `Outcomes`.
@@ -260,11 +261,13 @@ pub(crate) async fn read(
     examination: &Examination,
     admitted: impl Iterator<Item = &AdmittedAttempt>,
 ) -> Result<Results, RequestError> {
-    let completed: Vec<AttemptId> = admitted
-        .filter(|attempt| attempt.completed)
-        .map(|attempt| attempt.id.clone())
-        .collect();
-    read_named(client, examination, &completed, |values| values).await
+    read_named(client, examination, &with_result(admitted), |values| values).await
+}
+
+/// Those of `admitted` that have a result, the completed ones.
+fn with_result<'a>(admitted: impl IntoIterator<Item = &'a AdmittedAttempt>) -> Vec<AttemptId> {
+    let completed = admitted.into_iter().filter(|attempt| attempt.completed);
+    completed.map(|attempt| attempt.id.clone()).collect()
 }
 
 /// The versions of a test that scored results, each as the kernel describes
@@ -278,18 +281,24 @@ impl ScoringVersions {
     pub(crate) fn of<Outcomes>(&self, result: &TestResult<Outcomes>) -> &ContentDescription {
         &self.0[&result.scored_test_version]
     }
+
+    /// Whether any of them lets a review show a solution.
+    pub(crate) fn show_solutions(&self) -> bool {
+        (self.0.values()).any(|version| version.shows_solutions())
+    }
 }
 
-/// The results of `admitted`, as [`read`] gives them, with the versions of the
-/// test that scored them.
+/// The result of each of `named`, as [`read_named`] gives it, with the versions
+/// of the test that scored them.
 pub(crate) async fn read_described(
     (state, client): (&ApiState, &Client),
     organization: OrganizationId,
     examination: &Examination,
-    admitted: impl Iterator<Item = &AdmittedAttempt>,
+    named: &[AttemptId],
 ) -> Result<(Results, ScoringVersions), ApiError> {
     let failed = |error| kernel::failure(&error);
-    let results = read(client, examination, admitted).await.map_err(failed)?;
+    let read = read_named(client, examination, named, |values| values).await;
+    let results = read.map_err(failed)?;
     let (test, _) = examination.settings.tested();
     let scored_by: BTreeSet<u32> = results
         .values()
@@ -318,20 +327,16 @@ async fn read_named<Outcomes>(
     };
     for attempts in named.chunks(ATTEMPTS_A_REQUEST) {
         let scores = &examination.settings.cohort_scores;
-        match read_pages(client, delivery, (attempts, scores), &keep).await {
-            Ok(read) => results.extend(read),
-            // The examination is being deleted, and its delivery is gone.
-            Err(error) if error.is_refused_with(&ProblemCode::NotFound) => {}
-            Err(error) => return Err(error),
-        }
+        let read = read_pages(client, delivery, (attempts, scores), &keep).await;
+        // The delivery is gone where the examination is being deleted.
+        results.extend(if_held(read)?.into_iter().flatten());
     }
     Ok(results)
 }
 
 /// The results of `attempts`, of `delivery`, read a page at a time: a page
-/// may end early; its examination states `scores`.
-/// `keep` gives what is kept of the
-/// outcomes of each.
+/// may end early; its examination states `scores`. `keep` gives what is kept of
+/// the outcomes of each.
 async fn read_pages<Outcomes>(
     client: &Client,
     delivery: &DeliveryId,
@@ -353,7 +358,7 @@ async fn read_pages<Outcomes>(
         results.extend(page.data.into_iter().map(|result| {
             let kept = TestResult {
                 standing: Standing::of(&result, scores),
-                completed_at: result.created_at,
+                completed_at: result.completed_at,
                 scored_test_version: result.scored_test_version,
                 outcomes: keep(result.test_outcomes),
                 unsettled: result.unsettled_outcomes,
@@ -400,7 +405,7 @@ mod tests {
                     "revision": 1,
                     "reason": "completion",
                     "revised_at": "2026-12-05T10:00:00Z",
-                    "created_at": "2026-12-05T10:00:00Z",
+                    "completed_at": "2026-12-05T10:00:00Z",
                     "scored_test_version": 1,
                     "test_outcomes": {},
                 }],

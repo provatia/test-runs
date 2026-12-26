@@ -8,25 +8,29 @@ use provatia_conformance::Verdict;
 use serde::Deserialize;
 
 use crate::cited::listed;
+use crate::scripts::RUNS;
 use crate::sheets::{Demand, Demands, Programme, VERDICTS};
 
 /// The testing programme on whose reference simulation the practice demands
-/// are run.
-pub(crate) const PRACTICE_PROGRAMME: &str = "skd-cpns";
-
-/// The directory of the scripts and the verdicts, in that of a programme.
-pub(crate) const RUNS: &str = "runs";
+/// are run, and the demands on admission for every other.
+pub(crate) const SHARED_PROGRAMME: &str = "skd-cpns";
 
 /// What begins the name of a run in a browser, which the suite `simulations`
 /// of `tools/end-to-end` performs.
 const BROWSER: &str = "browser: ";
+
+/// What begins the name of such a run of [`SHARED_PROGRAMME`] in the verdicts
+/// of another testing programme.
+const SHARED_BROWSER: &str = "skd-cpns/browser: ";
 
 /// The verdict recorded on each demand of a testing programme, by the
 /// demand's identifier.
 pub(crate) type Verdicts = BTreeMap<String, Recorded>;
 
 /// A verdict, with the runs that show it: a script of the directory `runs`,
-/// by its file, or a run in a browser, as `browser: ` and its name.
+/// by its file; a run in a browser, as `browser: ` and its name; or, on a
+/// demand on admission, such a run of [`SHARED_PROGRAMME`], as
+/// `skd-cpns/browser: ` and its name.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "verdict", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum Recorded {
@@ -52,11 +56,12 @@ impl Recorded {
 }
 
 /// Each problem of the verdicts of `programme`: a demand its sheets name, or
-/// a practice demand on [`PRACTICE_PROGRAMME`], with no verdict; a verdict on
+/// a practice demand on [`SHARED_PROGRAMME`], with no verdict; a verdict on
 /// a demand its sheets do not name, unless a practice demand on
-/// [`PRACTICE_PROGRAMME`], or on one outside a simulation; a run of a script
-/// that `scripts`, the scripts of its directory `runs`, does not hold; and a
-/// script that no verdict names.
+/// [`SHARED_PROGRAMME`], or on one outside a simulation; a run of a script
+/// that `scripts`, the scripts of its directory `runs`, does not hold; a run
+/// of [`SHARED_PROGRAMME`] on a demand that is not on admission, or one of
+/// its own on a demand that is; and a script that no verdict names.
 pub(crate) fn problems(
     programme: &Programme,
     demands: &Demands,
@@ -69,8 +74,7 @@ pub(crate) fn problems(
         let demand = demands.get(id);
         demand.is_none_or(|demand| demand.outside.is_none())
             && (named.contains(id)
-                || (programme.name == PRACTICE_PROGRAMME
-                    && demand.is_some_and(Demand::is_practice)))
+                || (programme.name == SHARED_PROGRAMME && demand.is_some_and(Demand::is_practice)))
     };
     let mut problems = Vec::new();
     for id in demands.keys() {
@@ -87,11 +91,19 @@ pub(crate) fn problems(
                 "{place}: a verdict on a demand that no sheet of the programme names, or that is outside a simulation"
             ));
         }
-        let runs = verdict.runs().iter();
-        let missing = runs.filter(|run| !run.starts_with(BROWSER) && !scripts.contains(run));
-        problems.extend(
-            missing.map(|run| format!("{place}: names the run {run}, which {RUNS}/ does not hold")),
-        );
+        let is_shared = programme.name != SHARED_PROGRAMME
+            && demands.get(id).is_some_and(|demand| demand.admission);
+        for run in verdict.runs() {
+            if is_shared && !run.starts_with(SHARED_BROWSER) {
+                problems.push(format!(
+                    "{place}: names the run {run}, and a demand on admission takes those of {SHARED_PROGRAMME} alone"
+                ));
+            } else if !is_shared && !run.starts_with(BROWSER) && !scripts.contains(run) {
+                problems.push(format!(
+                    "{place}: names the run {run}, which {RUNS}/ does not hold"
+                ));
+            }
+        }
     }
     let is_named = |script: &String| verdicts.values().any(|of| of.runs().contains(script));
     let spare = scripts.iter().filter(|script| !is_named(script));
@@ -121,7 +133,7 @@ pub(crate) fn disagreements(
         let mut passed = 0;
         for run in verdict.runs() {
             // A run left unjudged may be the one that shows a demand unmet.
-            if run.starts_with(BROWSER) && !browser {
+            if run.contains(BROWSER) && !browser {
                 continue;
             }
             let problem = match (results.get(run), verdict) {
@@ -156,7 +168,7 @@ mod tests {
     use super::*;
     use crate::test_material::{demand, demands, programme};
 
-    const PATH: &str = "programmes/toefl-itp/runs/verdicts.json";
+    const PATH: &str = "programmes/toefl-itp/verdicts.json";
 
     fn scripts() -> Vec<String> {
         vec!["time-limit.json".to_owned(), "recording.json".to_owned()]
@@ -328,12 +340,39 @@ mod tests {
             Vec::<String>::new()
         );
         let mut programme = programme();
-        programme.name = PRACTICE_PROGRAMME.to_owned();
+        programme.name = SHARED_PROGRAMME.to_owned();
         assert_eq!(
             problems(&programme.read(), &demands, &scripts()),
             [
-                "programmes/skd-cpns/runs/verdicts.json: /start-without-invigilator: no verdict, and no run, judges the demand"
+                "programmes/skd-cpns/verdicts.json: /start-without-invigilator: no verdict, and no run, judges the demand"
             ]
+        );
+    }
+
+    #[test]
+    fn a_demand_on_admission_is_shown_by_a_run_of_skd_cpns_and_no_other_is() {
+        // programmes/coverage#Run of SKD CPNS on another demand
+        let judged = "time-limit-of-a-part";
+        let shared = "skd-cpns/browser: refused at the check";
+        let mut programme = programme();
+        programme.verdicts[judged]["runs"] = json!(["time-limit.json", shared]);
+        let mut demands = demands();
+        assert_eq!(
+            problems(&programme.read(), &demands, &scripts()),
+            [format!(
+                "{PATH}: /{judged}: names the run {shared}, which runs/ does not hold"
+            )]
+        );
+        demands.get_mut(judged).expect("the demand").admission = true;
+        assert_eq!(
+            problems(&programme.read(), &demands, &scripts()),
+            [format!(
+                "{PATH}: /{judged}: names the run time-limit.json, and a demand on admission takes those of skd-cpns alone"
+            )]
+        );
+        assert_eq!(
+            disagreements(&programme.read(), &results(), false),
+            Vec::<String>::new()
         );
     }
 

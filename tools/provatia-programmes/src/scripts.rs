@@ -10,15 +10,17 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::format_sheet::{FormatSheet, Section};
-use crate::sheets::{self, Programme, VERDICTS};
-use crate::verdicts::RUNS;
+use crate::sheets::{self, Programme};
 use crate::{Result, package};
+
+/// The directory of the scripts, in that of a programme.
+pub(crate) const RUNS: &str = "runs";
 
 /// What stands in the place of a letter for a question left unanswered.
 const UNANSWERED: char = '.';
 
 /// The names of the scripts of `programme`, below `root`: the JSON files of
-/// its directory `runs` but its verdicts, in order.
+/// its directory `runs`, in order.
 pub(crate) fn names(root: &Path, programme: &Programme) -> Result<Vec<String>> {
     let directory = root.join(&programme.name).join(RUNS);
     if !directory.exists() {
@@ -30,7 +32,6 @@ pub(crate) fn names(root: &Path, programme: &Programme) -> Result<Vec<String>> {
         if Path::new(&name)
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
-            && Path::new(VERDICTS).file_name() != Some(name.as_ref())
         {
             names.push(name);
         }

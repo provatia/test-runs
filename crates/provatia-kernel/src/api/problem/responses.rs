@@ -14,8 +14,9 @@ const INTERNAL_ERROR: &str = "The kernel failed; the request may be repeated: `i
 /// The description of the 503 response of every endpoint that takes a
 /// tenant's secret.
 const TEMPORARILY_UNAVAILABLE: &str = "The kernel did not record within 15 minutes what the \
-    request stored, or the database or the object store did not answer in time; the request may \
-    be repeated: `temporarily_unavailable`";
+    request stored, the database or the object store did not answer in time, or the instance was \
+    at work on other content for 10 seconds; the request may be repeated: \
+    `temporarily_unavailable`";
 /// The description of the 503 response of every endpoint that takes the
 /// operator credential.
 const DATABASE_UNAVAILABLE: &str =
@@ -39,23 +40,6 @@ impl IntoResponses for ApiCredentialProblems {
             described(StatusCode::INTERNAL_SERVER_ERROR, INTERNAL_ERROR),
             unavailable(TEMPORARILY_UNAVAILABLE),
         ])
-    }
-}
-
-/// The problem responses of the endpoints whose requests wait for a turn of
-/// [`Turns`](crate::turns::Turns): those of
-/// [`ApiCredentialProblems`], and for a 503 that the turn did not come.
-#[derive(Debug)]
-pub(crate) struct ContentTurnProblems;
-
-impl IntoResponses for ContentTurnProblems {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        let mut responses = ApiCredentialProblems::responses();
-        responses.extend([unavailable(
-            "As for every endpoint; or the kernel instance was at work on other content for 10 seconds: \
-             `temporarily_unavailable`",
-        )]);
-        responses
     }
 }
 

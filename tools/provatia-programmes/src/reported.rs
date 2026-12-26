@@ -121,7 +121,7 @@ mod tests {
         let mut format = programme().format;
         let section = &mut format["parts"][1]["sections"][0];
         section["scale"] = cited(json!({ "minimum": 31, "maximum": 67 }));
-        section["conversion"] = cited(json!({ "table": [[25, 67], [0, 31]] }));
+        section["conversion"] = cited(json!({ "roundTo": 1 }));
         assert_eq!(
             problems_of(&format),
             [

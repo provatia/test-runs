@@ -21,6 +21,13 @@ When an attempt is completed, the kernel SHALL produce a result containing the t
 - **WHEN** an attempt containing a candidate file is completed
 - **THEN** the item's result references the file, and a client can retrieve it
 
+### Requirement: Moment an attempt completed
+The result of an attempt and its `attempt.completed` event SHALL give the moment the attempt completed: that of the request that ended it, or, where the end of its time or of its delivery did, that end, however late the kernel comes to it.
+
+#### Scenario: Time and end that passed while the kernel did not run
+- **WHEN** a delivery ends 15 minutes after an attempt of a test of 10 minutes started, a second attempt started 8 minutes after the first, and the kernel does not run from then until 30 minutes after the first started
+- **THEN** the result and the event of the first say that it completed 10 minutes after it started, and those of the second at the delivery's end
+
 ### Requirement: Items never opened
 Beside the items presented, the result SHALL hold, by its key, the outcome variables of each item the attempt was given ("Answers of an attempt") and its candidate never opened, as its processing leaves them without a response, so that a client counts every item given from one result. They SHALL be left out where a client lists results without their items.
 
@@ -103,11 +110,15 @@ Where the template or response processing of an item presented, or the test's ou
 - **THEN** the result has the status `pending_external_scoring`, says that outcome processing stopped, names every test outcome as not settled, and holds the score of each item
 
 ### Requirement: Result revisions
-Every change to a result SHALL create a new revision recording what changed, when, and its reason: `external_score` for scores a client supplies, `external_score_corrected` where one of them replaces a score already supplied, or `rescored` for rescoring. Earlier revisions SHALL remain retrievable and unchanged.
+Every change to a result SHALL create a new revision recording what changed, when, and its reason: `external_score` for scores a client supplies, `external_score_corrected` where one of them replaces a score already supplied, or `rescored` for rescoring. Earlier revisions SHALL remain retrievable and unchanged. The time of a revision SHALL be that at which the kernel recorded it, the same as its event's, so that a client that reads both knows them for one revision.
 
 #### Scenario: External score corrected
 - **WHEN** a client replaces an external score of 3 already supplied with 4
 - **THEN** the result gains a new revision with the score 4 and the reason `external_score_corrected`, and the earlier revision still shows the score 3
+
+#### Scenario: Revision of an attempt whose end the kernel came to late
+- **WHEN** the kernel completes an attempt 20 minutes after its time ran out
+- **THEN** the first revision of its result and the `result.created` event give the same time, 20 minutes after the moment at which the attempt completed ("Moment an attempt completed")
 
 ### Requirement: Retrieving and listing results
 The kernel SHALL return the current revision of an attempt's result, and SHALL list the results of a delivery, filterable by candidate identifier, by up to 100 attempts, and by status, leaving out the results of preview attempts, and each result's items where the client asks for none. A page of results SHALL end, with a cursor for the next, before its results take more than 8 MiB, or with one result that takes more.
@@ -163,11 +174,15 @@ The kernel SHALL return to a client each item a completed attempt was given, in 
 - **THEN** the answers name B as chosen and A as right
 
 ### Requirement: Right answers
-An answer to an item with a declared correct response SHALL be right when its score is the greatest the item declares or, where it declares none, when it matches that response. While its score is awaited, or once the item is annulled, the kernel SHALL say neither that it is right nor that it is not.
+An answer to an item with a declared correct response SHALL be right when its score is the greatest the item declares or, where it declares none above 0, when it matches that response. While its score is awaited, or once the item is annulled, the kernel SHALL say neither that it is right nor that it is not.
 
 #### Scenario: Another spelling that earns every point
 - **WHEN** a candidate answers `mars` to a question whose correct response is `Mars` and whose scoring gives `mars` its greatest score
 - **THEN** the answer is right
+
+#### Scenario: Trial question that counts for nothing
+- **WHEN** a candidate answers the first of three questions worth 0 points right and the second wrong, and the attempt ends before they open the third
+- **THEN** the first answer is right, and the other two are not
 
 #### Scenario: Answer that a person marks
 - **WHEN** a candidate gives the correct response to a question that a person marks out of 5 points, and completes the attempt
@@ -453,6 +468,10 @@ Rescoring SHALL change outcomes only, and SHALL NOT change which items an attemp
 #### Scenario: Route of a corrected test
 - **WHEN** an attempt took the easier second stage by a weight that a version of the test corrects, and the delivery is rescored with that version
 - **THEN** its result has the corrected score and the items of the easier stage
+
+#### Scenario: Question of a CAT engine rescored
+- **WHEN** a CAT engine gave a candidate three questions in two stages, with an exposure rate of the first and an ability, and the delivery is rescored with another key of the first
+- **THEN** the result has the corrected score of that question beside the same three questions, the exposure rate, and the ability, the engine is sent nothing, and it is told the corrected score of whoever starts afterwards
 
 #### Scenario: Rescored item viewed
 - **WHEN** a scorer retrieves, or the candidate reviews, an item of an attempt rescored with a reworded replacement stored at another path

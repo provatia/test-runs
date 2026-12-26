@@ -347,6 +347,8 @@ export const ENGLISH_STRINGS = {
     /** The attempt awaits a stage of an adaptive section. */
     awaitingStage:
       "The next question is being chosen. It appears here by itself.",
+    /** The question may not be reviewed, and its last attempt is over. */
+    handedIn: "This question is handed in, and is not shown again.",
     opening:
       "Your test is opening. If this lasts, check your network: it opens by itself once the network is back.",
     /** By the kernel's name of what ended the attempt. */

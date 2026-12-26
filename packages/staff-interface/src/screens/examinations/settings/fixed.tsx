@@ -4,7 +4,7 @@
  * "Changing an examination"), named before it for a last look, and beside the
  * fields of the others from then on, with those that its close fixes.
  */
-import type { ExaminationInFull } from "@provatia/platform-client";
+import type { ExaminationInFull, Test } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { saidSupports } from "../../../forms/access-needs/needs.ts";
@@ -16,8 +16,8 @@ import {
 } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import { shownTime, shownWindow } from "../../../time/shown.ts";
+import { NoSolutions } from "./results.tsx";
 import { NEW_SETTINGS, type Settings, settingsOf } from "./settings.ts";
-import type { OutlinedPart } from "./times.tsx";
 
 /** What is said of a setting, or that nothing is. */
 type Said = string | false;
@@ -29,10 +29,12 @@ function line(label: string, value: string): string {
 
 /**
  * What `settings` hold that a publication fixes, but for the test and the score
- * board: what is as usual only where `isWhole`.
+ * board: what is as usual only where `isWhole`, and when candidates see the
+ * solutions unless `test` shows none.
  */
 function fixedByPublication(
   settings: Settings,
+  test: Test | undefined,
   words: ExaminationsStrings["examinations"],
   isWhole = false,
 ): readonly Said[] {
@@ -46,6 +48,7 @@ function fixedByPublication(
     line(words.admission, words.admissions[settings.admittedBy]),
     isRead && line(words.released, words.releasedWhen[settings.released]),
     reads === "score_responses_and_solutions" &&
+      test?.shows_solutions !== false &&
       line(words.solutionsShown, words.solutionsWhen[settings.solutions]),
     isRead &&
       either(
@@ -99,11 +102,13 @@ function Values({
   );
 }
 
-/** The settings of the draft `examination` that its publication fixes. */
+/** The settings of the draft `examination`, of `test`, that its publication fixes. */
 export function FixedByPublication({
   examination,
+  test,
 }: {
   readonly examination: ExaminationInFull;
+  readonly test: Test | undefined;
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
@@ -123,10 +128,11 @@ export function FixedByPublication({
                 ? title
                 : `${title}, ${strings.content.versionNumber(version)}`,
             ),
-          ...fixedByPublication(settings, words),
+          ...fixedByPublication(settings, test, words),
           scoreBoard && words.boardOn,
         ]}
       />
+      <NoSolutions settings={settings} offered={test} isDraft />
       <p>
         {words.usualOtherwise}{" "}
         <Link to={`/examinations/${examination.id}/settings`}>
@@ -138,15 +144,15 @@ export function FixedByPublication({
 }
 
 /**
- * The settings of `examination`, whose test has `parts`, that no longer change
- * once it is published, and once it is closed.
+ * The settings of `examination`, of `test`, that no longer change once it is
+ * published, and once it is closed.
  */
 export function FixedSettings({
   examination,
-  parts,
+  test,
 }: {
   readonly examination: ExaminationInFull;
-  readonly parts: readonly OutlinedPart[];
+  readonly test: Test | undefined;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const needs = accessNeedsStrings.useStrings();
@@ -157,7 +163,7 @@ export function FixedSettings({
   }
   const { part_schedule: schedule, browser_exam_keys: keys } = examination;
   const titleOf = (part: string) =>
-    parts.find(({ identifier }) => identifier === part)?.title ?? part;
+    test?.parts.find(({ identifier }) => identifier === part)?.title ?? part;
   const label = words.fixedSince[state];
   return (
     <section className="staff-section">
@@ -187,7 +193,7 @@ export function FixedSettings({
                 keys !== undefined &&
                   line(words.browserExamKeys, keys.join(", ")),
               ]),
-          ...fixedByPublication(settingsOf(examination), words, true),
+          ...fixedByPublication(settingsOf(examination), test, words, true),
           // One that is on may still be turned off, by its own box.
           !examination.score_board && words.boardOff,
         ]}

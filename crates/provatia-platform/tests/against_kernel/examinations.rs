@@ -2,7 +2,7 @@
 //! entries' access codes stored sealed and disclosed to an invigilator, and
 //! a publication repeated after a failure.
 
-use provatia_kernel_client::{AttemptState, DeliveryId, DeliveryQuery};
+use provatia_kernel_client::{DeliveryId, DeliveryQuery};
 use provatia_platform::access::Role;
 use provatia_platform::id::{OrganizationId, StaffMemberId};
 use provatia_platform::staff::totp::{self, TotpSecret};
@@ -143,19 +143,17 @@ async fn a_publication_repeated_after_a_failed_commit_creates_one_delivery() {
     assert_eq!((records, events), (1, 1));
 }
 
-/// An examination of the planets test with one entry, whose end waits for
-/// every answer and which warns 1 minute before the end, published.
-async fn waiting_for_every_answer() -> Published {
+/// That the end then waits is the kernel's, and held by its tests.
+///
+/// platform/examinations#Settings of the question screen given to the delivery
+/// platform/attempt-settings#End that waits for every answer
+#[tokio::test]
+async fn an_examination_gives_its_delivery_the_settings_of_the_question_screen() {
     let mut members = open_window();
     members["end_waits_for_answers"] = json!(true);
     members["time_warning_minutes"] = json!(1);
-    Published::of_members((&provatia_service_testing::content::files(), 1), &members).await
-}
-
-/// platform/examinations#Settings of the question screen given to the delivery
-#[tokio::test]
-async fn an_examination_gives_its_delivery_the_settings_of_the_question_screen() {
-    let published = waiting_for_every_answer().await;
+    let published =
+        Published::of_members((&provatia_service_testing::content::files(), 1), &members).await;
     let examination = published.read().await;
     assert_eq!(
         (
@@ -231,47 +229,6 @@ async fn an_answer_chosen_in_an_examination_whose_answers_are_final_when_chosen_
     assert_eq!(
         view["responses"],
         json!({ "RESPONSE": { "base": { "identifier": "ChoiceB" } } })
-    );
-}
-
-/// platform/attempt-settings#End that waits for every answer
-#[tokio::test]
-async fn a_candidate_ends_an_examination_whose_end_waits_once_every_question_is_answered() {
-    let published = waiting_for_every_answer().await;
-    let entry_token = published.started(published.entry()).await;
-    let (token, attempt) = taken_attempt(&published, &entry_token).await;
-    let answer = async |item: &str| {
-        let view = provatia_kernel_testing::move_to_item(&token, &attempt, item).await;
-        provatia_kernel_testing::send_as_candidate(
-            &token,
-            Method::POST,
-            &["v1", "attempts", &attempt, "items", item, "responses"],
-            Some(json!({
-                "save": format!("{item}-1"),
-                "revision": view["revision"],
-                "responses": { "RESPONSE": { "base": { "identifier": "ChoiceA" } } },
-            })),
-        )
-        .await;
-    };
-    answer("I1").await;
-    let end = ["v1", "attempts", attempt.as_str(), "end"];
-    let (status, refused) = provatia_kernel_testing::post_as_candidate(&token, &end, None).await;
-    assert_eq!(
-        (status, &refused["code"], &refused["unanswered_items"]),
-        (
-            StatusCode::CONFLICT,
-            &json!("items_unanswered"),
-            &json!([2, 3])
-        )
-    );
-    assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
-    answer("I2").await;
-    answer("I3").await;
-    let (status, ended) = provatia_kernel_testing::post_as_candidate(&token, &end, None).await;
-    assert_eq!(
-        (status, &ended["state"]),
-        (StatusCode::OK, &json!("completed"))
     );
 }
 

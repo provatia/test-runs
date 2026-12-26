@@ -171,7 +171,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -507,7 +507,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -683,7 +683,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -855,7 +855,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -982,7 +982,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1128,7 +1128,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1297,7 +1297,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1441,7 +1441,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1624,7 +1624,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1851,7 +1851,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2034,7 +2034,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2217,7 +2217,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2400,7 +2400,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2574,7 +2574,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2708,7 +2708,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2844,7 +2844,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2998,7 +2998,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3145,7 +3145,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3320,7 +3320,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3475,7 +3475,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3651,7 +3651,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3795,7 +3795,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3962,7 +3962,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4121,7 +4121,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4303,7 +4303,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4458,7 +4458,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4643,7 +4643,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4800,7 +4800,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4905,7 +4905,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5118,7 +5118,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5319,7 +5319,7 @@
             }
           },
           "503": {
-            "description": "As for every endpoint; or the kernel instance was at work on other content for 10 seconds: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5474,7 +5474,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5611,7 +5611,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5823,7 +5823,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5980,7 +5980,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6203,7 +6203,7 @@
             }
           },
           "503": {
-            "description": "As for every endpoint; or the kernel instance was at work on other content for 10 seconds: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6350,7 +6350,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6385,7 +6385,7 @@
           "content"
         ],
         "summary": "Describe a version of a content object",
-        "description": "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, the features of the QTI 3 Conformance Certification Guide it uses, and its uses of elements whose behaviour QTI leaves to a vendor.",
+        "description": "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, the features of the QTI 3 Conformance Certification Guide it uses, and its uses of elements whose behaviour QTI leaves to a vendor, with the first of each document that a test pins or a section document refers to.",
         "operationId": "describe_content_version",
         "parameters": [
           {
@@ -6497,7 +6497,7 @@
             }
           },
           "503": {
-            "description": "As for every endpoint; or the kernel instance was at work on other content for 10 seconds: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6654,7 +6654,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6759,7 +6759,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6936,7 +6936,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7108,7 +7108,7 @@
             }
           },
           "503": {
-            "description": "As for every endpoint; or the kernel instance was at work on other content for 10 seconds: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7252,7 +7252,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7389,7 +7389,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7611,7 +7611,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7756,7 +7756,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7933,7 +7933,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8134,7 +8134,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8279,7 +8279,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8436,7 +8436,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8611,7 +8611,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8806,7 +8806,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8962,7 +8962,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8997,7 +8997,7 @@
           "events"
         ],
         "summary": "Read the event log",
-        "description": "The tenant's events after a position, in the order they were recorded, none omitted. An event is kept for 90 days. With `wait`, a read that finds no later event stays open until one is recorded or the wait elapses.",
+        "description": "The tenant's events after a position, in the order they were recorded, none omitted. An event is kept for 90 days. With `types`, a read examines at most 10,000 events, and may return none while events of those types follow further on: only the position given, answered again, says that the log ends there. With `wait`, a read that finds no later event goes on to the log's end, and stays open until one is recorded or the wait elapses.",
         "operationId": "list_events",
         "parameters": [
           {
@@ -9131,7 +9131,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9281,7 +9281,7 @@
             }
           },
           "503": {
-            "description": "As for every endpoint; or the kernel instance was at work on other content for 10 seconds: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9433,7 +9433,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9615,7 +9615,7 @@
             }
           },
           "503": {
-            "description": "As for every endpoint; or the kernel instance was at work on other content for 10 seconds: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9770,7 +9770,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9930,7 +9930,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -11417,7 +11417,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, the database or the object store did not answer in time, or the instance was at work on other content for 10 seconds; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -11544,7 +11544,7 @@
           },
           "correct": {
             "type": "boolean",
-            "description": "Whether the answer is right: the item's `SCORE` is `maximum_score` or,\nwhere the item declares none, its responses match the correct ones.\nAbsent for an item without a correct response, for one annulled, and\nwhile its `SCORE` is awaited."
+            "description": "Whether the answer is right: the item's `SCORE` is `maximum_score` or,\nwhere that is absent or 0, its responses match the correct ones.\nAbsent for an item without a correct response, for one annulled, and\nwhile its `SCORE` is awaited."
           },
           "correct_labels": {
             "type": "array",
@@ -11748,7 +11748,7 @@
           "outcome_processing_stopped",
           "sections_cut_short",
           "annulled_items",
-          "created_at"
+          "completed_at"
         ],
         "properties": {
           "annulled_items": {
@@ -11783,10 +11783,10 @@
               }
             ]
           },
-          "created_at": {
+          "completed_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the attempt completed."
+            "description": "When the attempt completed: at the request that ended it, or, where\nits time or the end of its delivery did, at that moment, however late\nthe kernel came to it."
           },
           "delivery": {
             "$ref": "#/components/schemas/DeliveryId"
@@ -11820,7 +11820,7 @@
           "revised_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the revision was made."
+            "description": "When the kernel recorded the revision, as the `occurred_at` of its event\nsays."
           },
           "revision": {
             "type": "integer",
@@ -12115,7 +12115,7 @@
             "items": {
               "$ref": "#/components/schemas/RemainingTime"
             },
-            "description": "The time left in each active timed unit, in the order and with the\ntitles the candidate is told them, a section whose `visible` is false\nincluded, since time is granted to any unit."
+            "description": "The time left in each active timed unit, in the order the candidate is\ntold them, with the title of an item and a section whose `visible` is\nfalse, of which the candidate is not told, since time is granted to any\nunit."
           },
           "state": {
             "$ref": "#/components/schemas/AttemptState"
@@ -12153,7 +12153,7 @@
           },
           "chosen_labels": {
             "type": "object",
-            "description": "The labels of the choices the candidate chose, in the order the item\npresents its choices, of each of the `answered` items whose only\ninteraction is a choice interaction of the class\n`qti-labels-decimal`, `qti-labels-lower-alpha`, or\n`qti-labels-upper-alpha`, by key: each label as the item shows it,\nwithout its suffix.",
+            "description": "The labels of the choices the candidate chose, in the order the item\npresents its choices, of each of the `answered` items whose only\ninteraction is a choice interaction of the class\n`qti-labels-decimal`, `qti-labels-lower-alpha`, or\n`qti-labels-upper-alpha`, by key: each label as the item shows it,\nwithout its suffix. An item that comes without its `markup` has none.",
             "additionalProperties": {
               "type": "array",
               "items": {
@@ -12693,7 +12693,7 @@
             "items": {
               "$ref": "#/components/schemas/VendorExtensionDescription"
             },
-            "description": "Each use in its document of an element whose behaviour QTI leaves to\na vendor, in document order."
+            "description": "Each use in its document of an element whose behaviour QTI leaves to\na vendor, in document order, and then the first in each item and\nsection document that a test version pins, or that a section\ndocument's references name, in the order of their paths. No test that\nleads to one is delivered."
           }
         }
       },
@@ -13480,7 +13480,7 @@
           "occurred_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When it was recorded."
+            "description": "When it was recorded. The `state` of `attempt.completed` gives when the\nattempt completed, as `completed_at`."
           },
           "position": {
             "type": "string",
@@ -13576,7 +13576,7 @@
           },
           "position": {
             "type": "string",
-            "description": "The position to read after next, that of the last event the read\nexamined: the last returned when the read returns its `limit`, and\notherwise the last visible event, whether or not its type was asked\nfor."
+            "description": "The position to read after next, that of the last event the read\nexamined: the last returned when the read returns its `limit`, and\notherwise the last visible event, or, with `types`, the 10,000th after\n`after` when more follow, whether or not its type was asked for. It is\n`after` itself when no visible event follows that."
           }
         }
       },
@@ -14259,7 +14259,6 @@
             "type": "object",
             "required": [
               "item",
-              "markup",
               "stimuli",
               "rubric_blocks",
               "revision",
@@ -14320,7 +14319,7 @@
               },
               "markup": {
                 "type": "string",
-                "description": "The item as presented to the candidate, as QTI XML: its candidate\nview, with the choices in the order of the candidate's session, the\nfeedback the candidate may see now, no catalog, and each asset\nreference replaced by a path-absolute asset URL, which the player\nresolves against the kernel's origin."
+                "description": "The item as presented to the candidate, as QTI XML: its candidate\nview, with the choices in the order of the candidate's session, the\nfeedback the candidate may see now, no catalog, and each asset\nreference replaced by a path-absolute asset URL, which the player\nresolves against the kernel's origin. Absent once its last attempt has\nended where its effective `allow-review` is false: `stimuli`,\n`responses`, and `portable_custom_interactions` are then empty."
               },
               "moves": {
                 "$ref": "#/components/schemas/AvailableMoves",
@@ -15101,7 +15100,7 @@
           },
           "markup": {
             "type": "string",
-            "description": "The stimulus as QTI XML, without its catalogs, each asset reference\nreplaced by a path-absolute asset URL, which the player resolves\nagainst the kernel's origin."
+            "description": "The stimulus as QTI XML, its title, which may tell the answer, left\nempty, without its catalogs, and each asset reference replaced by a\npath-absolute asset URL, which the player resolves against the\nkernel's origin."
           }
         }
       },
@@ -15394,7 +15393,7 @@
           },
           "title": {
             "type": "string",
-            "description": "The unit's title: the test's, the test part's where it declares one,\nthe section's, and for an item reference that of the item it\nreferences."
+            "description": "The unit's title: the test's, the test part's where it declares one,\nthe section's, and for an item reference that of the item it\nreferences, which the candidate is not told, since it may tell the\nanswer."
           },
           "unit": {
             "$ref": "#/components/schemas/TimedUnitKind",
@@ -15958,7 +15957,7 @@
               },
               "responses": {
                 "type": "object",
-                "description": "The responses recorded, by response identifier, each in the JSON\nbinding of QTI values.",
+                "description": "The responses recorded, by response identifier, each in the JSON\nbinding of QTI values: none where the item view comes without its\n`markup`.",
                 "additionalProperties": {
                   "$ref": "#/components/schemas/QtiValue"
                 },
@@ -16215,7 +16214,6 @@
               "revision",
               "item_state",
               "responses",
-              "markup",
               "test_feedback",
               "asset_urls_valid_seconds"
             ],
@@ -16236,11 +16234,11 @@
               },
               "markup": {
                 "type": "string",
-                "description": "The item as presented to the candidate after the submission, as the\nitem view's `markup` is: with the feedback the item's outcomes make\nvisible while a further attempt at it is allowed, and after the last\nonly where the effective `show-feedback` is true or the item is\nadaptive and its effective `allow-review` true."
+                "description": "The item as presented to the candidate after the submission, as the\nitem view's `markup` is: with the feedback the item's outcomes make\nvisible while a further attempt at it is allowed, and after the last\nonly where the effective `show-feedback` is true or the item is\nadaptive. Absent once its last attempt has ended where its effective\n`allow-review` is false."
               },
               "responses": {
                 "type": "object",
-                "description": "The responses submitted, by response identifier, each in the JSON\nbinding of QTI values.",
+                "description": "The responses submitted, by response identifier, each in the JSON\nbinding of QTI values: none where `markup` is absent.",
                 "additionalProperties": {
                   "$ref": "#/components/schemas/QtiValue"
                 },
@@ -16473,6 +16471,7 @@
         "description": "The test parts and sections of a test, in order.",
         "required": [
           "time_limits",
+          "shows_solutions",
           "parts"
         ],
         "properties": {
@@ -16482,6 +16481,10 @@
               "$ref": "#/components/schemas/PartStructureDescription"
             },
             "description": "Its test parts."
+          },
+          "shows_solutions": {
+            "type": "boolean",
+            "description": "Whether a review can show the solution of any of its questions: the\nitem session control in force for it has `allow-review` and\n`show-solution` true."
           },
           "time_limits": {
             "$ref": "#/components/schemas/TimeLimitsSeconds",
@@ -16722,6 +16725,8 @@
         "description": "A use of an element whose behaviour QTI leaves to a vendor.",
         "required": [
           "kind",
+          "path",
+          "title",
           "line",
           "column"
         ],
@@ -16737,8 +16742,16 @@
           },
           "line": {
             "type": "integer",
-            "description": "The line it is at, counted from 1.",
+            "description": "The line it is at in that document, counted from 1.",
             "minimum": 0
+          },
+          "path": {
+            "type": "string",
+            "description": "The path within the root of the document that holds it."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of that document."
           }
         }
       },

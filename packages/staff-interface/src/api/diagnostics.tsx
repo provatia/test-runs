@@ -26,6 +26,7 @@ export function Diagnostics({
   return diagnostics.length === 0 ? null : (
     <section className="staff-section">
       <h2>{strings.diagnostics.heading}</h2>
+      <p>{strings.diagnostics.purpose}</p>
       <Table<Diagnostic>
         label={strings.diagnostics.heading}
         columns={[

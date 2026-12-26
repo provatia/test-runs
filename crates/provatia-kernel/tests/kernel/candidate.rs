@@ -14,8 +14,8 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::support::documents::{
-    ITEM_TYPE, TEST_TYPE, first_asking_nothing, gaps_filled, item, item_ref, notes, package,
-    section, section_ref, stimulus, templated_item, test, timed_planets,
+    ITEM_TYPE, STIMULUS_TYPE, TEST_TYPE, first_asking_nothing, gaps_filled, item, item_ref, notes,
+    package, section, section_ref, stimulus, templated_item, test, timed_planets,
 };
 use crate::support::{
     CandidateAttempt, ORIGIN, ObservedKernel, SCOPES, Tenant, attempt_uuid, choice, image_source,
@@ -531,6 +531,70 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
         rubric.contains("<p>Read the passage first.</p>Points so far: 0</qti-content-body>"),
         "{rubric}"
     );
+}
+
+/// The client that observes the attempt is told the title of the question.
+///
+/// kernel/candidate-session#Titles that tell the answer
+#[tokio::test]
+async fn no_answer_to_a_candidate_holds_the_title_of_a_question_or_of_its_passage() {
+    let timed = item_ref("I1", "items/moon.xml").replace(
+        "/>",
+        r#"><qti-time-limits max-time="600"/></qti-assessment-item-ref>"#,
+    );
+    let question = item("moon", "Answer: Phobos", Some("../stimuli/passage.xml"))
+        .replace("The red planet", "Text on Phobos");
+    let files = package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test("planets", &timed)),
+        (ITEM_TYPE, "items/moon.xml".to_owned(), question),
+        (
+            STIMULUS_TYPE,
+            "stimuli/passage.xml".to_owned(),
+            stimulus("passage", "Text on Phobos"),
+        ),
+    ]);
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &files,
+        &json!({ "review_policy": "responses" }),
+    )
+    .await;
+    let view = attempt.view().await;
+    let stimulus = view["stimuli"][0]["markup"].as_str();
+    assert!(
+        stimulus.is_some_and(|markup| markup.contains("Mars has two moons")),
+        "{view}"
+    );
+    assert_eq!(view["remaining_times"][0]["unit"], "item", "{view}");
+    let observed = attempt
+        .tenant
+        .client
+        .get(&format!("/v1/attempts/{}", attempt.id))
+        .await;
+    assert_eq!(
+        observed.json()["remaining_times"][0]["title"],
+        "Answer: Phobos",
+        "{}",
+        observed.text()
+    );
+    let followed = attempt.follow(None, 0).await;
+    let submitted = attempt.submit("I1", 0).await;
+    let ended = attempt.end().await;
+    for answer in [&submitted, &ended] {
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.text());
+    }
+    let answers = [
+        view.to_string(),
+        followed.to_string(),
+        submitted.text().to_owned(),
+        ended.text().to_owned(),
+        attempt.review().await.to_string(),
+    ];
+    assert!(answers[4].contains("qti-prompt"), "{}", answers[4]);
+    for answer in answers {
+        for title in ["Answer: Phobos", "Text on Phobos"] {
+            assert!(!answer.contains(title), "{title} is in {answer}");
+        }
+    }
 }
 
 /// kernel/candidate-session#Rubric blocks of a section document

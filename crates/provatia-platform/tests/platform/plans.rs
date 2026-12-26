@@ -92,7 +92,7 @@ const LARGE_INSTALLATION: [&str; 15] = [
             CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END
      FROM organizations, generate_series(1, 100000) AS n",
     "INSERT INTO marks
-         (organization_id, mark_id, response_id, marker, marker_id, outcome_values, recorded_at)
+         (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values, marked_at)
      SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
             '{}', now()
      FROM responses WHERE state = 'settled'",
@@ -421,7 +421,8 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
         r#"INSERT INTO test_outlines (organization_id, test_id, version, outline)
          SELECT organization_id, 'tst_' || lpad(n::text, 26, '0'), 1,
                 '{ "title": "Planets", "outcomes": [], "parts": [], "timed_units": [],
-                   "candidate_needs": { "scores": [], "parts": [] }, "device_check": "none" }'
+                   "candidate_needs": { "scores": [], "parts": [] }, "device_check": "none",
+                   "shows_solutions": false }'
          FROM organizations, generate_series(1, 100000) AS n"#,
         r#"INSERT INTO question_sets (organization_id, section_id, version, qti_identifier,
                                       question_set, item_versions, points)

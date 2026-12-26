@@ -7,7 +7,10 @@ import { type ReactNode, useState } from "react";
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { INDONESIAN as ACCOUNT_IN_INDONESIAN } from "../../../src/locales/account/indonesian.ts";
 import { ENGLISH } from "../../../src/locales/english.ts";
+import { INDONESIAN } from "../../../src/locales/indonesian.ts";
+import { LocaleContext } from "../../../src/locales/localization.tsx";
 import { preloadFirstScreen, Shell } from "../../../src/screens/shell.tsx";
 import {
   answerRequests,
@@ -204,4 +207,48 @@ test("an administrator who changes their own name is shown by it at once", async
   await expect
     .poll(() => host.querySelector("header a[href='/account']")?.textContent)
     .toBe(name);
+});
+
+test("another language is chosen without the page leaving, or the choice losing the focus", async () => {
+  window.history.replaceState(null, "", "/account");
+  let isLeft = false;
+  answerRequests((path, body) =>
+    path === "/v1/me"
+      ? Response.json(
+          { ...member([], []), locale: body === undefined ? "en" : "id" },
+          { headers: { etag: '"1"' } },
+        )
+      : { data: [] },
+  );
+  function Interface(): ReactNode {
+    const [me, setMe] = useState<Me>({ ...member([], []), locale: "en" });
+    const isIndonesian = me.locale === "id";
+    return (
+      <LocaleContext
+        value={{
+          language: isIndonesian ? "id" : "en",
+          strings: isIndonesian ? INDONESIAN : ENGLISH,
+        }}
+      >
+        <Shell me={me} onChanged={setMe} onSignedOut={() => undefined} />
+      </LocaleContext>
+    );
+  }
+  const { host } = showScreen(<Interface />);
+  const language = page.getByRole("combobox", { name: "Language" });
+  await expect.element(language).toBeVisible();
+  const select = language.element() as HTMLSelectElement;
+  select.addEventListener("blur", () => {
+    isLeft = true;
+  });
+  select.focus();
+  await userEvent.selectOptions(select, "id");
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ACCOUNT_IN_INDONESIAN.account.passwordHeading);
+  expect({ isLeft, focused: document.activeElement }).toEqual({
+    isLeft: false,
+    focused: select,
+  });
 });

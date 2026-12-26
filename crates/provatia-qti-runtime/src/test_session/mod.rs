@@ -3,7 +3,6 @@
 
 mod adaptive;
 mod content;
-mod control;
 mod error;
 mod input;
 mod instance;
@@ -32,12 +31,11 @@ use std::ops::Range;
 use std::time::Duration;
 
 use provatia_qti::pnp::AdditionalTime;
-use provatia_qti::{AssessmentItem, Identifier, VariableValue, enumeration};
+use provatia_qti::{AssessmentItem, Identifier, ItemControl, VariableValue, enumeration};
 
 pub use adaptive::{StageOutcomes, StageRequest};
 pub(crate) use content::Place;
 pub use content::{ItemVersionError, TestContent, TestContentError};
-pub use control::ItemControl;
 pub use error::TestInputError;
 pub use input::ExternalScore;
 pub use key::{ItemKey, ItemKeyError};
@@ -415,49 +413,6 @@ impl TestSession {
             .filter_map(|key| Some((key, content.item(&key.reference)?)))
     }
 
-    /// The item session control in force for an item, or `None` for an item
-    /// the session does not present.
-    #[must_use]
-    pub fn item_control(&self, content: &TestContent, key: &ItemKey) -> Option<ItemControl> {
-        let position = self.position_of(key)?;
-        self.place_at(content, position).map(|place| place.control)
-    }
-
-    /// The feedback the item of `key` is presented with, as its item
-    /// session control allows: shown while an attempt is open, or after an
-    /// attempt that allows another, and after the last only where
-    /// `show-feedback` is true or the item is adaptive, withheld otherwise;
-    /// and `None` once its last attempt has ended where `allow-review` is
-    /// false (QTI 3.0.1 information model, sections 7.19.2 and 7.19.3:
-    /// "the setting of show-feedback should be ignored for adaptive items
-    /// when allow-review is 'true'"), and for an item the session does not
-    /// present or did not restore.
-    ///
-    /// ```
-    /// # use provatia_qti_runtime::{Feedback, TestSession, Timestamp};
-    /// # let (content, start, i1, i2, mars) =
-    /// #     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/doc/scored_planets.rs"));
-    /// let mut session = TestSession::new(&content, start, 7);
-    /// session.begin(&content, Timestamp::from_unix_milliseconds(0))?;
-    /// assert_eq!(session.item_feedback(&content, &i1), Some(Feedback::Shown));
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    #[must_use]
-    pub fn item_feedback(&self, content: &TestContent, key: &ItemKey) -> Option<Feedback> {
-        let control = self.item_control(content, key)?;
-        let item = content.item(&key.reference)?;
-        let session = self.item_session(content, key)?;
-        if session.state() != ItemState::Closed {
-            Some(Feedback::Shown)
-        } else if !control.allow_review {
-            None
-        } else if control.show_feedback || item.item().is_adaptive() {
-            Some(Feedback::Shown)
-        } else {
-            Some(Feedback::Withheld)
-        }
-    }
-
     /// The item as presented to the candidate with the feedback
     /// [`TestSession::item_feedback`] gives, which presents a closed item whose
     /// feedback is withheld as it was at the start of an attempt; `None`
@@ -657,6 +612,49 @@ impl<P: Plan> TestSession<P> {
             Some(session) => Cow::Borrowed(session),
             None => Cow::Owned(self.derived_session(content, place, (position, instance))),
         })
+    }
+
+    /// The item session control in force for an item, or `None` for an item
+    /// the session does not present.
+    #[must_use]
+    pub fn item_control(&self, content: &TestContent, key: &ItemKey) -> Option<ItemControl> {
+        let position = self.position_of(key)?;
+        self.place_at(content, position).map(|place| place.control)
+    }
+
+    /// The feedback the item of `key` is presented with, as its item
+    /// session control allows: shown while an attempt is open, or after an
+    /// attempt that allows another, and after the last only where
+    /// `show-feedback` is true or the item is adaptive, withheld otherwise;
+    /// and `None` once its last attempt has ended where `allow-review` is
+    /// false (QTI 3.0.1 information model, sections 7.19.2 and 7.19.3:
+    /// "the setting of show-feedback should be ignored for adaptive items
+    /// when allow-review is 'true'"), and for an item the session does not
+    /// present or did not restore.
+    ///
+    /// ```
+    /// # use provatia_qti_runtime::{Feedback, TestSession, Timestamp};
+    /// # let (content, start, i1, i2, mars) =
+    /// #     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/doc/scored_planets.rs"));
+    /// let mut session = TestSession::new(&content, start, 7);
+    /// session.begin(&content, Timestamp::from_unix_milliseconds(0))?;
+    /// assert_eq!(session.item_feedback(&content, &i1), Some(Feedback::Shown));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn item_feedback(&self, content: &TestContent, key: &ItemKey) -> Option<Feedback> {
+        let control = self.item_control(content, key)?;
+        let item = content.item(&key.reference)?;
+        let session = self.item_session(content, key)?;
+        if session.state() != ItemState::Closed {
+            Some(Feedback::Shown)
+        } else if !control.allow_review {
+            None
+        } else if control.show_feedback || item.item().is_adaptive() {
+            Some(Feedback::Shown)
+        } else {
+            Some(Feedback::Withheld)
+        }
     }
 
     /// The key of the item at `position`.

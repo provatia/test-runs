@@ -1,6 +1,9 @@
 //! Marks of one response given at once, or beside the queue, while the kernel
-//! does not get their scores, or its answer is late or lost: each is recorded
-//! once, for who gave it, and the kernel comes to hold the score they give.
+//! does not get their scores, has lost them, or its answer is late or lost:
+//! each is recorded once, for who gave it, and the kernel comes to hold the
+//! score they give.
+
+use std::time::Duration;
 
 use provatia_kernel_client::{RecordedItem, ResultStatus};
 use provatia_kernel_testing::recording::RecordingProxy;
@@ -11,7 +14,9 @@ use serde_json::{Value, json};
 use crate::instance::Answer;
 use crate::marking::essay_scored_for;
 use crate::rescoring::rescore_essay;
-use crate::support::{Published, essay_package, essays_written_through, the_attempt};
+use crate::support::{
+    Published, essay_package, essays_written_through, send_lacking_scores, the_attempt, within,
+};
 use crate::two_markers::{
     marks_held, recorded, result, send_due, state, take_adjudication, take_and_mark,
 };
@@ -82,7 +87,7 @@ async fn a_mark_whose_answer_is_lost_stands_against_another_value_sent_meanwhile
     send_due(&published).await;
 
     assert_eq!(first.status(), StatusCode::CREATED, "{}", first.text());
-    assert_eq!(first.json::<Value>()["settled"], true);
+    assert_eq!(first.json::<Value>()["state"], "settling");
     assert_eq!(meanwhile.status(), StatusCode::CONFLICT);
     assert_eq!(meanwhile.json::<Value>()["code"], "response_not_reserved");
     assert_eq!(before, "settling");
@@ -153,7 +158,7 @@ async fn an_adjudication_the_kernel_does_not_get_is_sent_by_the_queue_and_releas
     let late: Value = published.release(&dewi, None).await.json();
 
     assert_eq!(decided.status(), StatusCode::CREATED, "{}", decided.text());
-    assert_eq!(decided.json::<Value>()["settled"], true);
+    assert_eq!(decided.json::<Value>()["state"], "settling");
     assert_eq!(
         before,
         (
@@ -203,7 +208,12 @@ async fn a_mark_the_kernel_refuses_is_kept_with_why_and_its_response_awaits_anot
         "5 exceeds the declared maximum 4"
     );
     let again = take_and_mark(&published, &ani, &json!(4)).await;
-    assert_eq!(again.json::<Value>()["settled"], true, "{}", again.text());
+    assert_eq!(
+        again.json::<Value>()["state"],
+        "settled",
+        "{}",
+        again.text()
+    );
     assert_eq!(marks_held(&published).await, (1, 1));
     let (status, _, score) = result(&published).await;
     assert_eq!((status, score), (ResultStatus::Final, Some(4.0)));
@@ -257,6 +267,49 @@ async fn a_mark_cut_off_between_its_two_requests_is_completed_by_the_queue() {
     assert_eq!(marks_held(&published).await, (1, 0));
 }
 
+/// A kernel restored alone to before it took the 4 awaits it, while the platform
+/// takes it for sent and keeps a later revision than the kernel has. Both are
+/// written into its database here, since the tests share one kernel.
+#[tokio::test]
+async fn a_score_that_a_kernel_restored_alone_lacks_is_sent_again() {
+    let proxy = RecordingProxy::start().await;
+    let published = essay_through(&proxy, &json!({ "markers": 1 })).await;
+    let ani = marker(&published, "ani@example.org").await;
+    let response = taken(&published, &ani).await;
+    let four = json!({ "SCORE": 4 });
+    let marked = unheard(&proxy, published.mark(&ani, &response, &four)).await;
+    assert_eq!(marked.status(), StatusCode::CREATED, "{}", marked.text());
+    let pool = &published.instance.database.pool;
+    sqlx::raw_sql(
+        "UPDATE responses SET state = 'settled', scores_due_at = NULL;
+         UPDATE entry_attempts SET result_revision = 7 WHERE result_revision IS NOT NULL",
+    )
+    .execute(pool)
+    .await
+    .expect("the platform takes the score for sent");
+    send_due(&published).await;
+    let lacking = result(&published).await;
+
+    send_lacking_scores(&published.instance).await;
+
+    within(Duration::from_secs(60), async || {
+        result(&published).await == (ResultStatus::Final, 2, Some(4.0))
+    })
+    .await;
+    within(Duration::from_secs(60), async || {
+        let kept: (i32, f64) = sqlx::query_as(
+            "SELECT result_revision, (numeric_outcomes ->> 'SCORE')::float8 FROM entry_attempts",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("the result kept");
+        kept == (2, 4.0)
+    })
+    .await;
+    assert_eq!(lacking, (ResultStatus::PendingExternalScoring, 1, None));
+    assert_eq!(marks_held(&published).await, (1, 0));
+}
+
 /// The essay as the kernel holds it scored.
 async fn essay(published: &Published) -> RecordedItem {
     let attempt = the_attempt(published).await;
@@ -293,7 +346,7 @@ async fn a_first_mark_overtaken_by_another_is_not_recorded_as_the_second() {
 
     assert_eq!(overtaken.status(), StatusCode::CONFLICT);
     assert_eq!(overtaken.json::<Value>()["code"], "response_not_reserved");
-    assert_eq!(second.json::<Value>()["settled"], true);
+    assert_eq!(second.json::<Value>()["state"], "settled");
     assert_eq!(marks_held(&published).await, (2, 0));
     assert_eq!(
         result(&published).await,

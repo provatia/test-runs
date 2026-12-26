@@ -8,6 +8,7 @@
 
 pub mod corrections;
 pub mod marks;
+pub mod outcome_values;
 pub(crate) mod progress;
 pub(crate) mod settings;
 pub mod settlements;
@@ -172,11 +173,6 @@ impl HeldResponse {
         self.reservation.is_some_and(|(by, _)| by == marker)
     }
 
-    /// Whether the response awaits a mark or an adjudication.
-    pub(crate) fn awaits_mark(&self) -> bool {
-        !matches!(self.state, ResponseState::Settling | ResponseState::Settled)
-    }
-
     /// The event of the type `kind` that the response records when it
     /// becomes `state`.
     pub(crate) fn event(&self, kind: EventType, state: ResponseState) -> Event {
@@ -240,7 +236,7 @@ pub async fn update_reservation(
                     OR response.reserved_at <= now() - make_interval(secs => $5))
                AND NOT EXISTS (SELECT FROM marks AS mark
                                WHERE mark.response_id = response.response_id
-                                 AND mark.marker = $3 AND mark.marker_id = $4
+                                 AND mark.marked_by = $3 AND mark.marked_by_id = $4
                                  AND mark.refusal IS NULL)
              ORDER BY (response.reserved_by = $3 AND response.reserved_by_id = $4)
                         IS TRUE DESC,
@@ -448,7 +444,7 @@ macro_rules! awaits_another {
             awaits_mark!(),
             " AND (SELECT true FROM marks AS mark
                    WHERE mark.response_id = response.response_id AND mark.refusal IS NULL
-                     AND mark.marker = $1 AND mark.marker_id = $2) IS NOT NULL)"
+                     AND mark.marked_by = $1 AND mark.marked_by_id = $2) IS NOT NULL)"
         )
     };
 }

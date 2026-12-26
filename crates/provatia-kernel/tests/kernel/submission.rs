@@ -5,8 +5,10 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::documents::{ITEM_TYPE, QTI, TEST_TYPE, item_of, item_ref, package, test};
-use crate::support::{CandidateAttempt, Checked, attempt_uuid, float, intervene, poll};
+use crate::support::documents::{
+    ITEM_TYPE, QTI, STIMULUS_TYPE, TEST_TYPE, item, item_of, item_ref, package, stimulus, test,
+};
+use crate::support::{CandidateAttempt, Checked, attempt_uuid, choice, float, intervene, poll};
 
 /// The declarations of [`planets`]: a choice of planets, whose correct
 /// response is Mars, the hint, and the outcomes response processing sets.
@@ -439,18 +441,142 @@ async fn the_last_attempt_returns_feedback_where_show_feedback_is_true() {
 /// kernel/candidate-session#Last attempt with feedback not declared
 #[tokio::test]
 async fn the_last_attempt_returns_no_feedback_where_show_feedback_is_not_declared() {
-    for control in [r#"max-attempts="1""#, r#"allow-review="false""#] {
-        let attempt = presented(controlled(control), planets(1)).await;
-        choose(&attempt, 0, &["Jupiter"]).await;
-        let submitted = attempt.submit("I1", 1).await;
-        assert_eq!(submitted.json()["item_state"], "closed");
-        assert!(
-            !markup(&submitted).contains(WRONG),
-            "{control}: {}",
-            markup(&submitted)
+    let attempt = presented(controlled(r#"max-attempts="1""#), planets(1)).await;
+    choose(&attempt, 0, &["Jupiter"]).await;
+    let submitted = attempt.submit("I1", 1).await;
+    assert_eq!(submitted.json()["item_state"], "closed");
+    assert!(
+        !markup(&submitted).contains(WRONG),
+        "{}",
+        markup(&submitted)
+    );
+    let view = attempt.item().await.json();
+    assert!(!view["markup"].as_str().expect("markup").contains(WRONG));
+}
+
+/// The PNP document of a candidate who is given the signed cards.
+const SIGNED: &str = r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">
+  <activate-at-initialization-set><sign-language/></activate-at-initialization-set>
+</access-for-all-pnp>"#;
+
+/// A test of two items that may not be reviewed: `I1`, a choice item of
+/// labelled choices, which presents a stimulus, each with a signed card; and
+/// `I2`, a portable custom interaction.
+fn not_reviewable() -> Vec<(String, Vec<u8>)> {
+    let signed = |content: String, body: &str| {
+        content
+            .replacen("<p>", r#"<p data-catalog-idref="signed">"#, 1)
+            .replace(
+                body,
+                &format!(
+                    r#"{body}<qti-catalog-info><qti-catalog id="signed"><qti-card support="sign-language"><qti-html-content>Signed.</qti-html-content></qti-card></qti-catalog></qti-catalog-info>"#
+                ),
+            )
+    };
+    let labelled = item("planets", "Planets", Some("../stimuli/passage.xml")).replace(
+        "<qti-choice-interaction ",
+        r#"<p>Read the passage.</p><qti-choice-interaction class="qti-labels-upper-alpha" "#,
+    );
+    let note = item_of(
+        "note",
+        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>"#,
+        r#"<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:fdc:example.org:pci:note" module="note">
+    <qti-interaction-modules><qti-interaction-module id="note" primary-path="modules/note"/></qti-interaction-modules>
+    <qti-interaction-markup><div/></qti-interaction-markup>
+  </qti-portable-custom-interaction>"#,
+    );
+    package(&[
+        (
+            TEST_TYPE,
+            "test.xml".to_owned(),
+            test(
+                "planets",
+                &format!(
+                    r#"<qti-item-session-control allow-review="false" show-feedback="true"/>{}{}"#,
+                    item_ref("I1", "items/planets.xml"),
+                    item_ref("I2", "items/note.xml")
+                ),
+            ),
+        ),
+        (
+            ITEM_TYPE,
+            "items/planets.xml".to_owned(),
+            signed(labelled, "</qti-item-body>"),
+        ),
+        (ITEM_TYPE, "items/note.xml".to_owned(), note),
+        (
+            STIMULUS_TYPE,
+            "stimuli/passage.xml".to_owned(),
+            signed(stimulus("passage", "Mars"), "</qti-stimulus-body>"),
+        ),
+        (
+            "webcontent",
+            "modules/note.js".to_owned(),
+            "define([], function () { return {}; });".to_owned(),
+        ),
+    ])
+}
+
+/// kernel/candidate-session#Last attempt at an item that may not be reviewed
+#[tokio::test]
+async fn an_item_that_may_not_be_reviewed_comes_without_its_content_and_responses_once_submitted() {
+    let attempt =
+        CandidateAttempt::start_of_package_with_pnp_document(&not_reviewable(), SIGNED).await;
+    let count = |view: &Value, member: &str| view[member].as_array().map(Vec::len);
+    let view = attempt.item().await.json();
+    assert!(view["markup"].is_string(), "{view}");
+    assert_eq!(
+        (count(&view, "stimuli"), count(&view, "catalog_cards")),
+        (Some(1), Some(2)),
+        "{view}"
+    );
+    let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await.json();
+    assert_eq!(
+        (&saved["responses"], &saved["chosen_labels"]),
+        (&choice("ChoiceB"), &json!(["B"]))
+    );
+
+    let submitted = attempt.submit_as("submit-1", "I1", 1).await;
+    assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+    let again = attempt.submit_as("submit-1", "I1", 1).await;
+    let saved_again = attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    for answer in [&submitted, &again, &saved_again] {
+        let answer = answer.json();
+        assert_eq!(answer["responses"], json!({}), "{answer}");
+        assert_eq!(answer.get("markup"), None, "{answer}");
+        assert_eq!(answer.get("chosen_labels"), None, "{answer}");
+    }
+
+    let note = attempt.move_from("I1", "next").await.json();
+    assert_eq!(
+        count(&note, "portable_custom_interactions"),
+        Some(1),
+        "{note}"
+    );
+    let state = json!({ "RESPONSE": "typed" });
+    let response = json!({ "RESPONSE": { "base": { "string": "Mars" } } });
+    let saved = attempt
+        .save_with_states("I2", ("save-2", 0), &response, &state)
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    let submitted = attempt.submit("I2", 1).await;
+    assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+
+    let note = attempt.item().await.json();
+    let first = attempt.move_from("I2", "previous").await.json();
+    for (view, item) in [(note, "I2"), (first, "I1")] {
+        assert_eq!(
+            (&view["item"], &view["item_state"]),
+            (&json!(item), &json!("closed")),
+            "{view}"
         );
-        let view = attempt.item().await.json();
-        assert!(!view["markup"].as_str().expect("markup").contains(WRONG));
+        assert_eq!(view["moves"]["answered"], json!(["I1", "I2"]), "{view}");
+        assert_eq!(view["moves"]["chosen_labels"], json!({}), "{view}");
+        assert_eq!(view["responses"], json!({}), "{view}");
+        assert_eq!(view.get("markup"), None, "{view}");
+        for member in ["stimuli", "catalog_cards", "portable_custom_interactions"] {
+            assert_eq!(view[member], json!([]), "{view}");
+        }
     }
 }
 

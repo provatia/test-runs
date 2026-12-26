@@ -150,7 +150,7 @@ test("a field of a date alone gives the date entered in it, and what is none as 
     "2027-01-11",
     (value, onChange) => (
       <DateTimeField
-        isDateAlone
+        alone="date"
         label="From"
         partLabels={PART_LABELS}
         value={value}
@@ -168,10 +168,10 @@ test("a field of a date alone gives the date entered in it, and what is none as 
   expect(shown(host)).toEqual(["30", "2", "2027"]);
 });
 
-test("a field whose screen takes only whole dates keeps what is typed", async () => {
+test("a field whose screen takes only whole dates keeps what is typed, a year by its 4 digits", async () => {
   const { host } = showForm("2027-01-11", (value, onChange) => (
     <DateTimeField
-      isDateAlone
+      alone="date"
       label="From"
       partLabels={PART_LABELS}
       value={value}

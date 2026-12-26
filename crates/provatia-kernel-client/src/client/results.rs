@@ -12,7 +12,8 @@ use time::OffsetDateTime;
 
 use super::{Client, Download, joined};
 use crate::error::RequestError;
-use crate::identifiers::{AttemptId, Cursor, DeliveryId, FileId, ItemId, Page, QtiIdentifier};
+use crate::identifiers::{AttemptId, Cursor, DeliveryId, FileId, ItemId, QtiIdentifier};
+use crate::lists::Page;
 
 /// Maximum result the client reads with its responses, in bytes. A larger one
 /// is refused as [`RequestError::OversizedBody`]. Chosen, not measured.
@@ -43,17 +44,30 @@ impl QtiValue {
             .is_none_or(|members| members.values().all(Json::is_null))
     }
 
-    /// The files the value holds, a single one, those of a list, or those
-    /// of a record's fields, by the identifiers the kernel gave them.
-    pub fn files(&self) -> impl Iterator<Item = FileId> {
+    /// The files the value holds: a single one, those of a list, or those
+    /// of a record's fields.
+    pub fn files(&self) -> impl Iterator<Item = HeldFile> {
         let listed = self.0["list"]["file"].as_array().into_iter().flatten();
         let fields = self.0["record"].as_array().into_iter().flatten();
         iter::once(&self.0["base"]["file"])
             .chain(listed)
             .chain(fields.map(|field| &field["base"]["file"]))
-            .filter_map(|file| file["id"].as_str())
-            .map(|id| FileId::from(id.to_owned()))
+            .filter_map(|file| {
+                Some(HeldFile {
+                    id: FileId::from(file["id"].as_str()?.to_owned()),
+                    name: file["name"].as_str().map(str::to_owned),
+                })
+            })
     }
+}
+
+/// A file that a value holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldFile {
+    /// The identifier the kernel gave it.
+    pub id: FileId,
+    /// The name the candidate gave it, if any.
+    pub name: Option<String>,
 }
 
 /// Whether a result is final.
@@ -132,12 +146,12 @@ pub struct AttemptResult<Items = Vec<RecordedItem>> {
     pub reason: RevisionReason,
     /// What the revision changed, `None` for the first.
     pub change: Option<RevisionChange>,
-    /// When the revision was made.
+    /// When the kernel recorded the revision, as the time of its event says.
     #[serde(with = "time::serde::rfc3339")]
     pub revised_at: OffsetDateTime,
-    /// When the attempt completed.
+    /// When the attempt completed, however late the kernel came to it.
     #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub completed_at: OffsetDateTime,
     /// The test's outcome variables.
     pub test_outcomes: BTreeMap<QtiIdentifier, QtiValue>,
     /// The test's outcomes declared externally scored that await their
@@ -301,18 +315,6 @@ pub struct ChosenItem {
 #[serde(from = "SingleValue")]
 pub struct Choice(pub Option<String>);
 
-/// What [`Choice`] reads of a value.
-#[derive(Deserialize)]
-struct SingleValue {
-    base: Option<SingleIdentifier>,
-}
-
-/// What [`Choice`] reads of a single value.
-#[derive(Deserialize)]
-struct SingleIdentifier {
-    identifier: Option<String>,
-}
-
 impl From<SingleValue> for Choice {
     fn from(value: SingleValue) -> Self {
         Self(value.base.and_then(|base| base.identifier))
@@ -455,12 +457,6 @@ impl Client {
         self.send_passing_over(self.results(delivery, query)).await
     }
 
-    /// The request for a page of the results of `delivery`.
-    fn results(&self, delivery: &DeliveryId, query: &ResultQuery<'_>) -> RequestBuilder {
-        self.get(&["deliveries", delivery.as_str(), "results"])
-            .query(query)
-    }
-
     /// The result of the completed attempt `attempt`, with the scores of its
     /// items and without their responses. Needs the scope `results:read`.
     ///
@@ -570,6 +566,24 @@ impl Client {
         let url = self.url(&["files", file.as_str()]);
         self.download(self.http.downloads.get(url)).await
     }
+
+    /// The request for a page of the results of `delivery`.
+    fn results(&self, delivery: &DeliveryId, query: &ResultQuery<'_>) -> RequestBuilder {
+        self.get(&["deliveries", delivery.as_str(), "results"])
+            .query(query)
+    }
+}
+
+/// What [`Choice`] reads of a value.
+#[derive(Deserialize)]
+struct SingleValue {
+    base: Option<SingleIdentifier>,
+}
+
+/// What [`Choice`] reads of a single value.
+#[derive(Deserialize)]
+struct SingleIdentifier {
+    identifier: Option<String>,
 }
 
 #[cfg(test)]
@@ -598,12 +612,16 @@ mod tests {
     #[test]
     fn the_files_of_a_value_are_those_of_its_one_its_list_or_its_fields() {
         for json in [
-            r#"{ "base": { "file": { "id": "fil_1" } } }"#,
-            r#"{ "list": { "file": [{ "id": "fil_1" }] } }"#,
-            r#"{ "record": [{ "name": "scan", "base": { "file": { "id": "fil_1" } } }, { "name": "n", "base": null }] }"#,
+            r#"{ "base": { "file": { "id": "fil_1", "name": "scan.pdf" } } }"#,
+            r#"{ "list": { "file": [{ "id": "fil_1", "name": "scan.pdf" }] } }"#,
+            r#"{ "record": [{ "name": "scan", "base": { "file": { "id": "fil_1", "name": "scan.pdf" } } }, { "name": "n", "base": null }] }"#,
         ] {
-            let files: Vec<FileId> = value(json).files().collect();
-            assert_eq!(files, [FileId::from("fil_1".to_owned())], "{json}");
+            let files: Vec<HeldFile> = value(json).files().collect();
+            let held = HeldFile {
+                id: FileId::from("fil_1".to_owned()),
+                name: Some("scan.pdf".to_owned()),
+            };
+            assert_eq!(files, [held], "{json}");
         }
     }
 }

@@ -184,7 +184,9 @@ export function chooseFile(holder: Element | null, name: string): void {
 export async function insertPicture(host: HTMLElement): Promise<void> {
   const text = host.querySelector("#question-text");
   chooseFile(text, "mars.png");
-  await expect.poll(() => text?.querySelector("img")).not.toBeNull();
+  await expect
+    .poll(() => text?.querySelector("img:not(.ProseMirror-separator)"))
+    .not.toBeNull();
 }
 
 /** A question as the API reads it, of version `version`. */

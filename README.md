@@ -30,7 +30,7 @@ It needs [rustup](https://rustup.rs/), [pnpm](https://pnpm.io/installation), [Do
 | `http://127.0.0.1:8081/` | The player in a school's page ([The example page](docs/player.md#the-example-page)) |
 | `http://127.0.0.1:8082/` | The assessment platform, whose log is `target/provatia-platform.log` |
 
-It prints what to open: the address at which that page runs the sample test, for 12 hours, and the invitation link with which an administrator sets a password and opens the staff interface. It prints an API credential of the kernel with every scope too. Each run creates another tenant, organisation, and administrator. The variables at the head of `scripts/serve-local.sh` name other ports, databases, and stores.
+It prints what to open: the address at which that page runs the sample test, for 12 hours, and the invitation link with which an administrator sets a password and opens the staff interface. Open that link in Chrome, Edge, or Firefox: over plain HTTP, Safari does not keep the `Secure` cookie of a sign-in ([WebKit bug 232088](https://bugs.webkit.org/show_bug.cgi?id=232088)). It prints an API credential of the kernel with every scope too. Each run creates another tenant, organisation, and administrator. The variables at the head of `scripts/serve-local.sh` name other ports, databases, and stores.
 
 The guides for [staff](docs/staff-guide.md) and [candidates](docs/candidate-guide.md) go on from there, and [Installing](docs/installing.md) puts it on a server.
 
@@ -109,7 +109,7 @@ Each crate, package, and directory with a README describes itself there.
 | Build on it | The HTTP APIs of the [kernel](docs/kernel-api/README.md) and of the [assessment platform](docs/platform-api/README.md), and the [player](docs/player.md) |
 | Judge how it protects an examination and its people | The [threat model](docs/threat-model.md), [Data protection](docs/data-protection.md), and [how to report a vulnerability](SECURITY.md) |
 | Know what a release holds and may change | [Releasing](docs/releasing.md), and [Dependencies](docs/dependencies.md) |
-| Change it | [Contributing](CONTRIBUTING.md), the [glossary](docs/glossary.md), [Testing](docs/testing.md), and how the [kernel](docs/kernel.md), the [assessment platform](docs/platform.md), and the [LTI tool](docs/lti-tool.md) work; an AI agent reads [AGENTS.md](AGENTS.md) besides |
+| Change it | [Contributing](CONTRIBUTING.md), the [glossary](docs/glossary.md), [Testing](docs/testing.md), and how the [kernel](docs/kernel.md), the [assessment platform](docs/platform.md), and the [LTI tool](docs/lti-tool.md) work, and the [interfaces](docs/interface-design.md) look; an AI agent reads [AGENTS.md](AGENTS.md) besides |
 
 ## Licence
 

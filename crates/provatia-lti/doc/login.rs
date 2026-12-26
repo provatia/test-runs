@@ -6,7 +6,6 @@
     provatia_lti::Platform {
         issuer: "https://platform.example".to_owned(),
         client_id: "tool".to_owned(),
-        deployment_ids: vec!["1".to_owned()],
         key_set_url: reqwest::Url::parse("https://platform.example/jwks")?,
         authorization_url: reqwest::Url::parse("https://platform.example/authorize")?,
         token_url: reqwest::Url::parse("https://platform.example/token")?,

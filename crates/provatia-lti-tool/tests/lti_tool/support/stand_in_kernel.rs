@@ -197,7 +197,7 @@ pub(crate) async fn kernel_answering(
 }
 
 /// The result of `attempt` in the status `status`, whose score is `given`, as
-/// the kernel serves it.
+/// the kernel serves it that came to the attempt's end 20 minutes late.
 pub(crate) fn served_result(attempt: &str, status: &str, given: f64) -> Value {
     json!({
         "attempt": attempt,
@@ -208,7 +208,7 @@ pub(crate) fn served_result(attempt: &str, status: &str, given: f64) -> Value {
         "revision": 1,
         "reason": "completion",
         "revised_at": "2026-12-07T10:00:00Z",
-        "created_at": "2026-12-07T10:00:00Z",
+        "completed_at": "2026-12-07T09:40:00Z",
         "test_outcomes": { "SCORE": { "base": { "float": given } } },
         "items": [],
     })

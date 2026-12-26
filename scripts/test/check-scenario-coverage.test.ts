@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  findingsIn,
   repeatedReferences,
   repeatedScenarios,
   scenariosOf,
@@ -8,6 +9,7 @@ import {
   unknownQuotations,
   unknownReferences,
   unnamed,
+  withoutTask,
 } from "../check-scenario-coverage.ts";
 
 test("a requirement of the main specs that an active change modifies or removes has the change's scenarios alone", () => {
@@ -137,7 +139,11 @@ test("a quoted title that its spec lacks is found, wherever a line ends", () => 
   // Not written out, since the check reads this file too.
   const spec = ["specs", "a", "b"].join("/");
   const quotations = (text: string) =>
-    unknownQuotations(titles, [{ path: "c.rs", text }]);
+    unknownQuotations(
+      [{ path: "openspec/specs/a/b/spec.md", text: "" }],
+      titles,
+      [{ path: "c.rs", text }],
+    );
   expect(quotations(`// ${spec} "Late\n// save", and "Saving"`)).toEqual([]);
   expect(quotations(`${spec} says "Late saves"`)).toEqual([]);
   expect(quotations(`${spec}/c "Deep save"`)).toEqual([]);
@@ -147,6 +153,45 @@ test("a quoted title that its spec lacks is found, wherever a line ends", () => 
       place: "c.rs:2",
       message: "a/b#Late saves names no scenario or requirement",
     },
+  ]);
+});
+
+test("a title quoted after the path of a spec in backticks is looked for in that spec", () => {
+  const quotations = (text: string) =>
+    unknownQuotations(
+      [{ path: "openspec/specs/a/b/spec.md", text: "" }],
+      new Set(["a/b#Late save"]),
+      [{ path: "c.md", text }],
+    ).map(({ message }) => message);
+  expect(quotations('`a/b` "Late save"')).toEqual([]);
+  expect(quotations('`a/b` "Late save" and "Early save"')).toEqual([
+    "a/b#Early save names no scenario or requirement",
+  ]);
+  expect(quotations('`a/gone` "Late save"')).toHaveLength(1);
+  expect(quotations('`docs/a` "Late saves", a/b "Late saves"')).toEqual([]);
+});
+
+test("a requirement that no task verifies whole is found", () => {
+  const text = [
+    "# Saving",
+    "### Requirement: Save",
+    "#### Scenario: Saved",
+    "### Requirement: Late save",
+  ].join("\n");
+  const found = (...tasks: string[]) =>
+    withoutTask(
+      [{ path: "openspec/specs/a/b/spec.md", text }],
+      [{ path: "openspec/changes/c/tasks.md", text: tasks.join("\n") }],
+    ).map(({ place }) => place);
+  const save = '- [x] 1.1 Save; verify `a/b` "Save"';
+  const late = "- [x] 1.2 Save late; verify the time";
+  expect(found(save, `${late}, and \`a/b\` "Late save"`)).toEqual([]);
+  // What a part builds ends with its own task.
+  expect(found(`${late}; part of \`a/b\` "Late save"`, save)).toEqual([
+    "openspec/specs/a/b/spec.md:4",
+  ]);
+  expect(found(`${save} "Saved" and "Late save"`)).toEqual([
+    "openspec/specs/a/b/spec.md:2",
   ]);
 });
 
@@ -172,6 +217,9 @@ test("a design decision cited by a title no design has is found, also in a list"
   expect(decisions(`(${cited}s "Layout" and "Names")`)).toEqual([
     '"Names" is the title of no decision',
   ]);
+  expect(
+    decisions(`${cited.replace("design d", "D")} "Names" says why.`),
+  ).toEqual(['"Names" is the title of no decision']);
 });
 
 test("a scenario titled as an earlier one of its spec is found", () => {
@@ -189,5 +237,43 @@ test("a scenario titled as an earlier one of its spec is found", () => {
       place: "openspec/specs/a/b/spec.md:5",
       message: "another scenario of the spec is titled Late save",
     },
+  ]);
+});
+
+test("one fault of each kind in a repository is found, and nothing else", () => {
+  const spec = [
+    "### Requirement: Save",
+    "#### Scenario: Saved",
+    "#### Scenario: Saved twice",
+    "### Requirement: End",
+    "#### Scenario: Ended",
+    "#### Scenario: Ended",
+  ].join("\n");
+  const tasks = [
+    '- [x] 1.1 Save; verify `a/b` "Save"',
+    '- [x] 1.1 End; part of `a/b` "End"',
+  ].join("\n");
+  // Apart, so that the check does not read these texts as references.
+  const scenario = (title: string) => `// ${["a/b", title].join("#")}`;
+  const decision = ["design", "decision"].join(" ");
+  const files = [
+    { path: "openspec/specs/a/b/spec.md", text: spec },
+    { path: "openspec/changes/archive/c/tasks.md", text: tasks },
+    { path: "openspec/changes/archive/c/design.md", text: "#### Layout" },
+    { path: "a.rs", text: `${scenario("Saved")}\n${scenario("Ended")}` },
+    { path: "b.rs", text: scenario("Gone") },
+    { path: "c.rs", text: `${scenario("Saved")}\n${scenario("Saved")}` },
+    { path: "d.md", text: ["`specs/a/b`", '"Lost"'].join(" ") },
+    { path: "e.md", text: `${decision} "Layout", ${decision} "Colour"` },
+  ];
+  expect(findingsIn(files).map(({ place }) => place)).toEqual([
+    "a/b#Saved twice",
+    "b.rs:1",
+    "c.rs:1",
+    "openspec/specs/a/b/spec.md:4",
+    "d.md:1",
+    "e.md:1",
+    "openspec/specs/a/b/spec.md:6",
+    "openspec/changes/archive/c/tasks.md:2",
   ]);
 });

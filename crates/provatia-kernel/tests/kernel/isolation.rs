@@ -125,10 +125,9 @@ impl Call {
 /// choose and may share, so the test
 /// `erasing_a_candidate_leaves_another_tenant_s_candidate_of_that_identifier`
 /// calls it.
-const WITHOUT_IDENTIFIERS: [&str; 8] = [
+const WITHOUT_IDENTIFIERS: [&str; 7] = [
     "get_openapi_description",
     "get_request_credential",
-    "create_root",
     "import_package",
     "list_topics",
     "list_events",
@@ -192,6 +191,8 @@ fn content_call(operation: &str, ids: &Identifiers) -> Option<Call> {
         "describe_content_version" => content(Method::GET, "/versions/1/description"),
         "list_content_references" => content(Method::GET, "/references"),
         "list_item_deliveries" => content(Method::GET, "/deliveries"),
+        "create_root" => Call::new(Method::POST, "/v1/roots".to_owned(), Sender::Credential)
+            .json(&json!({ "items": [{ "item": ids.item, "version": 1 }] })),
         "get_root_file" => Call::new(
             Method::GET,
             format!("/v1/roots/{}/file", ids.root),
@@ -383,7 +384,7 @@ fn assert_unknown(operation: &str, answer: &Checked) {
             return;
         }
         "create_asset" | "create_content" => "root",
-        "export_content" => "/items/0",
+        "create_root" | "export_content" => "/items/0",
         "create_delivery" => "/test",
         _ => {
             assert_eq!(

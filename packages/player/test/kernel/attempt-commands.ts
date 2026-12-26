@@ -211,6 +211,42 @@ function startToldQuestion(): Promise<StartedAttempt> {
   );
 }
 
+/** A question of two choices that its candidate hands in with a button. */
+const HANDED_IN = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="handed-in" title="Morning star" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="DONE" cardinality="single" base-type="boolean"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1" class="qti-labels-upper-alpha">
+      <qti-prompt>Which planet is called the evening star?</qti-prompt>
+      <qti-simple-choice identifier="ChoiceA">Venus</qti-simple-choice>
+      <qti-simple-choice identifier="ChoiceB">Neptune</qti-simple-choice>
+    </qti-choice-interaction>
+    <p><qti-end-attempt-interaction response-identifier="DONE" title="Hand in"/></p>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/**
+ * Starts an attempt of {@link HANDED_IN}, which may be answered once and not
+ * be reviewed, and of the planets items `I2` and `I3`, in a nonlinear part.
+ */
+function startUnreviewableQuestion(): Promise<StartedAttempt> {
+  return startAttemptOf(
+    planetsWith(
+      "planets-handed-in",
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-handed-in" title="Planets handed in">
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/handed-in.xml"><qti-item-session-control allow-review="false"/></qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`,
+      { "handed-in": HANDED_IN },
+    ),
+  );
+}
+
 /** An item that plays a tone twice beside a question about it. */
 const LISTENING = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="listening" title="Listening" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
@@ -354,6 +390,7 @@ export const ATTEMPT_COMMANDS = asCommands({
   startScheduledAttempt,
   startTimedQuestion,
   startToldQuestion,
+  startUnreviewableQuestion,
 });
 
 declare module "vitest/browser" {
@@ -364,5 +401,6 @@ declare module "vitest/browser" {
     startScheduledAttempt: typeof startScheduledAttempt;
     startTimedQuestion: typeof startTimedQuestion;
     startToldQuestion: typeof startToldQuestion;
+    startUnreviewableQuestion: typeof startUnreviewableQuestion;
   }
 }

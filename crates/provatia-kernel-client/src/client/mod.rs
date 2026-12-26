@@ -42,7 +42,7 @@ pub use self::content::{
     AdaptiveSectionDescription, BaseType, Cardinality, CompanionMaterialDescription,
     CompanionMaterialKind, ContentDescription, ContentKind, ContentObject, ContentQuery,
     ContentSummary, ContextVariableDescription, DeliveryOfItem, DescribedItem, ExportContent,
-    ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, ListQuery, NavigationMode,
+    ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, NavigationMode,
     OutcomeDescription, PartStructure, PinnedItem, PlacedItem, PlacedSection, ReferringContent,
     ReferringSection, Root, SectionStructure, SectionToPlace, SubmissionMode, TestQuery,
     TestStructure, TestSummary, TimeLimits, Topic, UnmatchedKeyDescription,
@@ -60,9 +60,10 @@ pub use self::events::{
 };
 use self::repeats::Repeats;
 pub use self::results::{
-    AttemptResult, Choice, ChosenItem, ItemAnswer, ItemProcessing, LeftOut, LeftOutReason,
-    OutcomeScore, PresentedStimulus, QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus,
-    RevisionChange, RevisionReason, RoleView, ScoredItem, ScoredOutcome, SupplyScores,
+    AttemptResult, Choice, ChosenItem, HeldFile, ItemAnswer, ItemProcessing, LeftOut,
+    LeftOutReason, OutcomeScore, PresentedStimulus, QtiValue, RecordedItem, ResultItem,
+    ResultQuery, ResultStatus, RevisionChange, RevisionReason, RoleView, ScoredItem, ScoredOutcome,
+    SupplyScores,
 };
 use crate::connection::{ApiCredential, KernelUrl};
 use crate::error::{Problem, RequestError};
@@ -165,12 +166,11 @@ impl HttpClient {
     /// Unavailable, as when it is overloaded: one whose repeat has the effect
     /// of one request, that is a read, a request with an `Idempotency-Key`,
     /// the start of an attempt, or the issue of a candidate session token
-    /// that revokes the earlier ones. It waits the time of the answer's
-    /// `Retry-After`, in seconds or until its date, and then a pause drawn
-    /// from above half a ceiling up to it, from 1 s doubling to 8 s, so that
-    /// clients told the same time send apart; and it sends the request again
-    /// only while that begins within [`HttpClient::REQUEST_TIMEOUT`] of the
-    /// first send.
+    /// that revokes the earlier ones. It waits the seconds of the answer's
+    /// `Retry-After`, and then a pause drawn from above half a ceiling up to
+    /// it, from 1 s doubling to 8 s, so that clients told the same time send
+    /// apart; and it sends the request again only while that begins within
+    /// [`HttpClient::REQUEST_TIMEOUT`] of the first send.
     #[must_use]
     pub fn repeating(mut self) -> Self {
         self.repeats = true;
@@ -475,28 +475,6 @@ impl Client {
     }
 }
 
-/// The body of an answer, read on a blocking thread as its chunks arrive. It
-/// ends with them, or once whoever sends them has gone.
-struct Arriving {
-    chunks: mpsc::Receiver<Bytes>,
-    /// What is left of the chunk that came last.
-    chunk: Bytes,
-}
-
-impl Read for Arriving {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        while self.chunk.is_empty() {
-            match self.chunks.blocking_recv() {
-                Some(chunk) => self.chunk = chunk,
-                None => return Ok(0),
-            }
-        }
-        let length = buffer.len().min(self.chunk.len());
-        self.chunk.copy_to_slice(&mut buffer[..length]);
-        Ok(length)
-    }
-}
-
 /// A file or a package as the kernel sends it, to pass on as it arrives.
 #[derive(Debug)]
 pub struct Download {
@@ -522,6 +500,28 @@ pub struct Tagged<T> {
     pub value: T,
     /// Its `ETag`, quoted, as the header holds it.
     pub tag: String,
+}
+
+/// The body of an answer, read on a blocking thread as its chunks arrive. It
+/// ends with them, or once whoever sends them has gone.
+struct Arriving {
+    chunks: mpsc::Receiver<Bytes>,
+    /// What is left of the chunk that came last.
+    chunk: Bytes,
+}
+
+impl Read for Arriving {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        while self.chunk.is_empty() {
+            match self.chunks.blocking_recv() {
+                Some(chunk) => self.chunk = chunk,
+                None => return Ok(0),
+            }
+        }
+        let length = buffer.len().min(self.chunk.len());
+        self.chunk.copy_to_slice(&mut buffer[..length]);
+        Ok(length)
+    }
 }
 
 /// The media type of a JSON merge patch (RFC 7396), the body of a change.

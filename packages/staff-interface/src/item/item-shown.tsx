@@ -26,11 +26,12 @@ export interface Answered {
   readonly responses: Readonly<Record<string, unknown>>;
 }
 
-/** A file of a response; a marker is given none's name. */
+/** A file of a response; a marker is given the extension of its name alone. */
 export interface AnswerFile {
   readonly id: string;
   readonly mime: string;
   readonly name?: string;
+  readonly extension?: string;
 }
 
 /** What may hold files in the JSON binding of a QTI value. */

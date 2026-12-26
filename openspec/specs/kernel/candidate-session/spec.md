@@ -32,6 +32,13 @@ The kernel SHALL return an item to a candidate as a JSON document with the membe
 - **WHEN** a candidate retrieves an item held in a section document that a test's section references, the test's section and the section document each having a rubric block for candidates, the latter showing an image by a path relative to the section document
 - **THEN** the response carries both rubric blocks, the test's first, and the image's asset URL names the path the image has from the section document
 
+### Requirement: Titles kept from the candidate
+No response to a candidate SHALL hold the title of an item that asks a question, or that of a stimulus: authors give titles for themselves, and one may tell the answer.
+
+#### Scenario: Titles that tell the answer
+- **WHEN** a candidate retrieves, submits, and reviews an item titled "Answer: Phobos" with a time limit of its own, whose reference to a passage and whose passage are titled "Text on Phobos"
+- **THEN** no response to the candidate holds either title
+
 ### Requirement: Further item view members
 The item view SHALL also carry: the catalog cards of `specs/kernel/accommodations` "Supports reach the candidate"; for each portable custom interaction, what "Portable custom interactions" lists; whether a comment is allowed and the comment saved ("Candidate comments"); and the feedback visible now ("Feedback during an attempt").
 
@@ -133,7 +140,7 @@ Whatever the kernel has presented to a candidate SHALL be presented identically 
 - **THEN** the choices appear in the same order both times
 
 ### Requirement: Asset access for candidates
-The candidate view SHALL refer to each asset by an expiring URL that a browser can load without credentials from a page on any origin, that grants access only to the assets of the attempt's delivery, those of the item versions its rescorings put in place included, and under which a relative reference from one asset to another resolves to that asset.
+The candidate view SHALL refer to each asset by an expiring URL that a browser can load without credentials from a page on any origin, that grants access only to the assets of the attempt's delivery, those of the item versions its rescorings put in place included, and under which a relative reference from one asset to another resolves to that asset. The URL SHALL keep the fragment of the reference it stands for.
 
 #### Scenario: Image in an item
 - **WHEN** a candidate's browser loads the image URL from a candidate view
@@ -146,6 +153,14 @@ The candidate view SHALL refer to each asset by an expiring URL that a browser c
 #### Scenario: Reference that spells an accent as a character of its own
 - **WHEN** a content stylesheet refers to the image `độ.svg` with each accent as a combining character, and the package's entry or the stored path has the composed letters
 - **THEN** the image is served, as `specs/qti/content-packages` "Entry names compared in Normalization Form C" finds it in the package
+
+#### Scenario: File name that a URL would read otherwise
+- **WHEN** an imported package holds `images/mars #1, 100%?.png`, and an item shows it by `src` and by `srcset`, with the reference percent-encoded
+- **THEN** each URL of the candidate view loads the image
+
+#### Scenario: Part of a recording
+- **WHEN** an item plays the seconds 10 to 20 of a recording, by the reference `talk.mp3#t=10,20` (W3C Media Fragments URI 1.0, section 4.2.1)
+- **THEN** the URL of the candidate view ends with `#t=10,20`
 
 #### Scenario: Asset read by script from another origin
 - **WHEN** a page whose origin differs from the kernel's fetches an asset URL from script
@@ -318,7 +333,7 @@ The kernel SHALL offer the end of the test part only where another part follows,
 - **THEN** the kernel says that the next move ends the test, which it said of neither item before
 
 ### Requirement: Recording responses
-The kernel SHALL validate a candidate's responses against the item, record them durably before acknowledging them, and return them whenever the candidate retrieves the item again.
+The kernel SHALL validate a candidate's responses against the item, record them durably before acknowledging them, and return them whenever the candidate retrieves the item again, but where "Item that may not be reviewed" leaves them out.
 
 #### Scenario: Response survives a reload
 - **WHEN** a candidate saves a response, closes the browser, and resumes the attempt
@@ -329,7 +344,7 @@ The kernel SHALL validate a candidate's responses against the item, record them 
 - **THEN** the kernel refuses it and the previously recorded response is unchanged
 
 ### Requirement: Repeated saves are applied once
-A save SHALL carry an identifier its sender chooses, and a save sent again with the same identifier SHALL be acknowledged without being applied again, whatever changed the item since, and whichever revision and responses it states: the acknowledgement SHALL carry the item session's current revision and responses.
+A save SHALL carry an identifier its sender chooses, and a save sent again with the same identifier SHALL be acknowledged without being applied again, whatever changed the item since, and whichever revision and responses it states: the acknowledgement SHALL carry the item session's current revision, and its responses but where "Item that may not be reviewed" leaves them out.
 
 #### Scenario: Acknowledgement lost
 - **WHEN** a save is acknowledged, the acknowledgement does not reach the sender, and the sender sends the same save again
@@ -536,6 +551,13 @@ After the last attempt at an adaptive item whose effective `allow-review` is tru
 - **WHEN** a candidate's attempt at an adaptive item whose effective `show-feedback` is false and `allow-review` is true sets its `completionStatus` to `completed`
 - **THEN** the kernel returns the integrated feedback the item's final outcome values make visible
 
+### Requirement: Item that may not be reviewed
+After the last attempt at an item whose effective `allow-review` is false, the item view and the answers to its saves and submission SHALL carry no markup, shared stimulus, portable custom interaction, or catalog card of the item, nor its responses and the labels of its chosen choices: the candidate "can not review the qti-item-body or their responses once they have submitted their last attempt" (QTI 3.0.1 information model, section 7.19.3).
+
+#### Scenario: Last attempt at an item that may not be reviewed
+- **WHEN** a candidate submits their last attempt at an item with `allow-review="false"`, sends its save and its submission again, goes on to the next item, and comes back
+- **THEN** each answer and item view leaves out the item's content and responses, and the item view states it `closed` and answered
+
 ### Requirement: Test feedback during an attempt
 The view of an item, and the answer to its submission, SHALL carry the test feedback that the test outcomes make visible: that with access `during`; and, until the attempt has been at another item of the item's test part, that with access `atEnd` of the test part that ended last.
 
@@ -574,7 +596,7 @@ The kernel's clock SHALL be that of its database, which every instance reads, so
 - **THEN** the attempt has the 20 minutes, and its activity trail gives the time of the database
 
 ### Requirement: Timed units named by title
-The kernel SHALL report each timed unit with its kind, the test, a test part, a section, or an item, its QTI identifier, and its title: that of the test, of a test part that declares one, of a section, and, for an item reference, of its item. What the candidate is told SHALL leave out a section whose `visible` is false, whose time limits still apply.
+The kernel SHALL report each timed unit with its kind, the test, a test part, a section, or an item, its QTI identifier, and its title: that of the test, of a test part that declares one, of a section, and, for an item reference, of its item. What the candidate is told SHALL leave out the title of an item, which may tell the answer, and a section whose `visible` is false, whose time limits still apply.
 
 #### Scenario: Timed unit named by its title
 - **WHEN** a candidate is in the section `S1`, titled "Warm-up", whose maximum time applies
@@ -675,7 +697,7 @@ The kernel SHALL refuse with 422 and the code `invalid_response` a change by whi
 - **THEN** the instance takes no more memory for it than `docs/kernel.md` states
 
 ### Requirement: Chosen choices of answered items
-Of each item the kernel names as answered ("Items the candidate may move to") whose only interaction is a choice interaction of the class `qti-labels-decimal`, `qti-labels-lower-alpha`, or `qti-labels-upper-alpha`, the kernel SHALL give the labels of the choices the candidate chose, as the item shows them without their suffix, in the order the item presents its choices.
+Of each item the kernel names as answered ("Items the candidate may move to") whose only interaction is a choice interaction of the class `qti-labels-decimal`, `qti-labels-lower-alpha`, or `qti-labels-upper-alpha`, the kernel SHALL give the labels of the choices the candidate chose, as the item shows them without their suffix, in the order the item presents its choices, but where "Item that may not be reviewed" leaves them out.
 
 #### Scenario: Chosen choice by its label
 - **WHEN** a candidate saves the choice `C3` of an item whose choice interaction of the class `qti-labels-upper-alpha` presents its choices in the order `C2`, `C3`, `C1`, `C4`, and moves to another item

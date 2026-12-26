@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The learning platform's answer completes the login: `login.complete(&platform, &response, &key_sets)` validates its ID token into a `Launch`, whose `Message` is a resource link launch or a deep linking request.
+The learning platform's answer completes the login: `login.complete(&platform, &response, &key_sets)` validates its ID token into a `PendingLaunch`. The tool looks its deployment up, and `complete` then gives the `Launch`, whose `Message` is a resource link launch or a deep linking request.
 
 ## How it works
 
@@ -31,7 +31,7 @@ sequenceDiagram
   tool-->>platform: PendingLogin::begin: the authorisation request, with a state and a nonce
   platform->>tool: AuthenticationResponse, an ID token
   tool->>platform: KeySetCache: the key set, when it lacks the key
-  tool->>tool: PendingLogin::complete: a Launch, or a LaunchError
+  tool->>tool: PendingLogin::complete: a PendingLaunch, or a LaunchError
   tool-->>platform: DeepLinkingResponse, to a deep linking request
   tool->>platform: publish_score, with an access token of AccessTokenCache
 ```

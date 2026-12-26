@@ -1,13 +1,18 @@
 //! Rescoring a delivery with another version of one of its items.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use provatia_test_cat_engine::{Operation, SectionSettings, TestCatEngine};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
 use crate::results::supply;
+use crate::support::adaptive::{
+    adaptive_attempt, adaptive_section, answer_and_move, presented, two_stages,
+};
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, QTI, TEST_TYPE, item, item_of, item_ref, package, processed_item_of,
     templated_item, test,
@@ -956,6 +961,94 @@ async fn an_attempt_that_cannot_be_re_evaluated_is_skipped_and_the_rescoring_end
         ),
         (&json!(1), &float(0.0)),
         "the attempt skipped keeps its result, and the other is rescored"
+    );
+}
+
+/// kernel/results#Question of a CAT engine rescored
+#[tokio::test]
+async fn a_rescored_item_of_an_adaptive_section_leaves_what_the_engine_chose_and_gave() {
+    let engine = TestCatEngine::start().await;
+    let pool = ["Q1", "Q2", "Q3"];
+    let mut section = adaptive_section("S1", engine.url().as_str(), &pool);
+    let exposure = json!({
+        "identifier": "EXPOSURE",
+        "cardinality": "single",
+        "baseType": "float",
+        "value": [{ "value": "0.2" }],
+    });
+    section.settings = Some(SectionSettings {
+        item_outcomes: BTreeMap::from([("Q1".to_owned(), vec![exposure])]),
+        ..two_stages(&pool)
+    });
+    let attempt = adaptive_attempt(&[&engine], &[section], None).await;
+    let reader = reader(&attempt).await;
+    let take = async |attempt: &CandidateAttempt| {
+        let mut left = None;
+        for item in pool {
+            assert_eq!(presented(attempt, left).await["position"], item);
+            answer_and_move(attempt, item).await;
+            left = Some(item);
+        }
+        let ended = poll(
+            async || attempt.follow(None, 0).await,
+            |state| state["state"] == "completed",
+        )
+        .await;
+        assert_eq!(ended["state"], "completed", "the engine ended the test");
+    };
+    let read = async |attempt: &CandidateAttempt| {
+        let result = result(&reader, attempt).await;
+        let items = result["items"].as_array().expect("the items").iter();
+        let scores: Vec<_> = items
+            .map(|item| json!([item["key"], item["outcomes"]["SCORE"]["base"]["float"]]))
+            .collect();
+        json!([
+            scores,
+            result["items"][0]["outcomes"]["EXPOSURE"]["base"]["float"],
+            result["test_outcomes"]["THETA"]["base"]["float"],
+        ])
+    };
+    take(&attempt).await;
+    assert_eq!(
+        read(&attempt).await,
+        json!([[["Q1", 1.0], ["Q2", 1.0], ["Q3", 1.0]], 0.2, 0.4])
+    );
+    let reported = engine.received_for(Operation::SubmitResults).len();
+
+    let other_key = item("Q1", "Red planet", None).replace(
+        "<qti-value>ChoiceB</qti-value>",
+        "<qti-value>ChoiceA</qti-value>",
+    );
+    let (item, version) = revise_item_of("Q1", &attempt, &reader, "items/Q1.xml", &other_key).await;
+    rescore_accepted(&attempt, &item, version).await;
+    let events = rescored(&reader, 1).await;
+    assert_eq!(
+        events[0]["state"],
+        json!({ "attempts_skipped": 0, "skipped": [] })
+    );
+    let corrected = json!([[["Q1", 0.0], ["Q2", 1.0], ["Q3", 1.0]], 0.2, 0.4]);
+    assert_eq!(read(&attempt).await, corrected);
+    assert_eq!(
+        engine.received_for(Operation::SubmitResults).len(),
+        reported,
+        "the engine is told of no attempt that has ended"
+    );
+
+    let later = attempt.start_for(CANDIDATES[1]).await;
+    take(&later).await;
+    assert_eq!(read(&later).await, corrected, "with the same answers");
+    let told = &engine.received_for(Operation::SubmitResults)[reported].body["assessmentResult"]["itemResult"]
+        [0]["outcomeVariables"];
+    let score = told
+        .as_array()
+        .expect("the outcomes the engine is told")
+        .iter()
+        .find(|outcome| outcome["identifier"] == "SCORE")
+        .map(|outcome| &outcome["value"]);
+    assert_eq!(
+        score,
+        Some(&json!([{ "value": "0" }])),
+        "the engine chooses for who starts afterwards by the corrected key"
     );
 }
 

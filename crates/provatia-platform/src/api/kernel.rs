@@ -3,6 +3,8 @@
 //! the kernel sends it, and the answer to a request the kernel did not serve
 //! or refused.
 
+use std::path::Path;
+
 use axum::body::Body;
 use axum::http::header;
 use axum::response::IntoResponse;
@@ -23,7 +25,7 @@ use super::problem::{ApiError, Code, ProblemEntry};
 use crate::access::Scope;
 use crate::database::organization_transaction;
 use crate::id::OrganizationId;
-use crate::kernel::TenantError;
+use crate::kernel::{self, TenantError};
 use crate::organizations::CredentialError;
 use crate::records::Actor;
 use crate::state::ApiState;
@@ -135,6 +137,16 @@ pub(crate) async fn download(
     ))
 }
 
+/// The extension of the file name `name`, by which a device finds the program
+/// that opens the file, in lower case, when it is of 1 to 10 ASCII letters
+/// and digits.
+pub(crate) fn extension(name: &str) -> Option<String> {
+    let extension = Path::new(name).extension()?.to_str()?;
+    let is_plain = (1..=10).contains(&extension.len())
+        && extension.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    is_plain.then(|| extension.to_ascii_lowercase())
+}
+
 /// The answer to a request the kernel did not serve: the suspension of the
 /// organisation, for the operator to end, is `organization_suspended`; a
 /// refusal of what the assessment platform sent is its own failure, reported
@@ -162,6 +174,16 @@ pub(crate) fn failure(error: &RequestError) -> ApiError {
             )
         }
     }
+}
+
+/// What the kernel answered, or `None` when it does not hold what it was asked
+/// for, as [`kernel::if_held`] tells.
+///
+/// # Errors
+///
+/// As [`failure`] answers.
+pub(crate) fn if_held<T>(answered: Result<T, RequestError>) -> Result<Option<T>, ApiError> {
+    kernel::if_held(answered).map_err(|error| failure(&error))
 }
 
 /// The answer to work on the organisation and its tenant that failed: the
@@ -267,6 +289,28 @@ impl From<CredentialError> for ApiError {
             CredentialError::Sealed(_) | CredentialError::Unreadable => {
                 Self::internal(&error.to_string(), [("error", json!(log::chain(&error)))])
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::extension;
+
+    #[test]
+    fn an_extension_is_the_short_plain_end_of_a_name() {
+        for (name, expected) in [
+            ("Budi Santoso.IPYNB", Some("ipynb")),
+            ("proof.tar.gz", Some("gz")),
+            ("take.mp4", Some("mp4")),
+            ("essay", None),
+            ("essay.", None),
+            (".docx", None),
+            ("Dr. Budi Santoso", None),
+            ("essay.doc\u{fc}ment", None),
+            ("essay.abcdefghijk", None),
+        ] {
+            assert_eq!(extension(name).as_deref(), expected, "{name}");
         }
     }
 }

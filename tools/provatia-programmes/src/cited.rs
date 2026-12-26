@@ -32,8 +32,11 @@ pub(crate) struct Grounds {
     pub(crate) demands: Vec<String>,
     /// What a reader needs beside it, such as another document of the owner
     /// that disagrees with it.
-    #[expect(dead_code, reason = "people read it")]
     note: Option<String>,
+    /// The numbers of the value that a candidate is told, and that neither a
+    /// quote nor the note holds.
+    #[serde(skip)]
+    pub(crate) unquoted: Vec<f64>,
 }
 
 /// A place in a document of the owner.
@@ -46,7 +49,6 @@ pub(crate) struct Citation {
     #[expect(dead_code, reason = "people read it")]
     at: String,
     /// A few of its words, where they help.
-    #[expect(dead_code, reason = "people read it")]
     quote: Option<String>,
 }
 
@@ -55,13 +57,61 @@ impl Grounds {
     fn take(members: &mut Map<String, Value>) -> Result<Self, String> {
         let names = ["cites", "placeholder", "demands", "note"];
         let taken = names.iter().filter_map(|name| members.remove_entry(*name));
-        let grounds: Self = read(taken.collect())?;
+        let mut grounds: Self = read(taken.collect())?;
+        if grounds.placeholder.is_none() {
+            let held = grounds.numbers();
+            let told = told(members).into_iter();
+            let unquoted = told.filter(|(_, forms)| !forms.iter().any(|of| held.contains(of)));
+            grounds.unquoted = unquoted.map(|(number, _)| number).collect();
+        }
         match (&grounds.placeholder, grounds.cites.is_empty()) {
             (None, true) => Err("cites no document, and is no placeholder".to_owned()),
             (Some(_), false) => Err("is a placeholder, and cites a document".to_owned()),
             (None, false) | (Some(_), true) => Ok(grounds),
         }
     }
+
+    /// The numbers that its quotes and its note write in digits, each with a
+    /// comma, and with a point, as what parts thousands.
+    fn numbers(&self) -> Vec<f64> {
+        let quotes = self.cites.iter().filter_map(|of| of.quote.as_ref());
+        let is_other = |of: char| !of.is_ascii_digit() && of != '.' && of != ',';
+        let numbers = quotes
+            .chain(&self.note)
+            .flat_map(|text| text.split(is_other));
+        let numbers = numbers.map(|digits| digits.trim_matches(['.', ',']));
+        let read = numbers.flat_map(|digits| {
+            let continental = digits.replace('.', "").replace(',', ".");
+            [digits.replace(',', ""), continental]
+        });
+        read.filter_map(|digits| digits.parse().ok()).collect()
+    }
+}
+
+/// The numbers of a value of `members` that a candidate is told as they
+/// stand, but for 0: its seconds, the ends of a scale, and the least score of
+/// a pass and of each level. Each has the forms in which its owner may write
+/// it, a time in minutes and hours too.
+fn told(members: &Map<String, Value>) -> Vec<(f64, Vec<f64>)> {
+    let is_range = members
+        .keys()
+        .all(|name| name == "minimum" || name == "maximum");
+    let told = members
+        .iter()
+        .flat_map(|(name, value)| match name.as_str() {
+            "minimum" | "maximum" if is_range => vec![(value.as_f64(), 1.0)],
+            "seconds" | "preparationSeconds" | "responseSeconds" | "silentSeconds" => {
+                vec![(value.as_f64(), 60.0)]
+            }
+            "table" => {
+                let rows = value.as_array().into_iter().flatten();
+                rows.map(|row| (row[0].as_f64(), 1.0)).collect()
+            }
+            _ => Vec::new(),
+        });
+    let told = told.filter_map(|(number, part)| Some((number.filter(|of| *of != 0.0)?, part)));
+    told.map(|(number, part)| (number, vec![number, number / part, number / part / part]))
+        .collect()
 }
 
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Cited<T> {

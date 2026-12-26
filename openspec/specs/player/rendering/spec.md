@@ -1098,8 +1098,20 @@ Of an extended text interaction whose `data-clipboard` is `interaction`, Paste S
 - **THEN** the screen reader announces Paste as unavailable, and the box is unchanged
 
 ### Requirement: Reading of ruby
-The player SHALL give assistive technology the text of the annotations of a `ruby` element after its base, once, so that a candidate with a screen reader hears the reading, such as the furigana over a kanji, that a sighted candidate reads.
+The player SHALL give assistive technology the text of the annotations of a `ruby` element after its base, once, so that a candidate with a screen reader hears the reading, such as the furigana over a kanji, that a sighted candidate reads. Where text alone can stand for content, as in an option of an inline choice, the player SHALL give each annotation in brackets after its base, in those of the `rp` of the ruby where it has any.
 
 #### Scenario: Furigana read after the kanji
 - **WHEN** a paragraph in Japanese holds `<ruby>本<rt>ほん</rt></ruby>`, and a screen reader reads it
 - **THEN** the screen reader says 本 and then ほん, and says ほん once
+
+#### Scenario: Options that are kanji with furigana
+- **WHEN** the options of an inline choice are `<ruby>本<rt>ほん</rt></ruby>` and `<ruby>月<rp>【</rp><rt>つき</rt><rp>】</rp></ruby>`
+- **THEN** the list offers "本(ほん)" and "月【つき】"
+
+#### Scenario: Picture whose fallback text has furigana
+- **WHEN** an `object` of the type `image/png` holds `<ruby>本<rt>ほん</rt></ruby>`
+- **THEN** the alternative text of the picture is "本(ほん)"
+
+#### Scenario: Term with furigana
+- **WHEN** `glossary-on-screen` is active, and a term that references a catalog glossary entry is 本 with the furigana ほん
+- **THEN** the control that shows the definition names the term "本(ほん)"

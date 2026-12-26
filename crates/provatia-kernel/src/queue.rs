@@ -12,8 +12,8 @@
 //! more rows, and releases each row it holds when the instance cannot wait
 //! for it any longer, so that another instance claims it at once. A row whose
 //! processing fails is held back for a wait that doubles with each failure in
-//! a row, from [`FIRST_WAIT`] up to [`MAX_WAIT`], and then processed beside
-//! the rows that did not fail, so that it holds up none of them.
+//! a row, from [`FIRST_WAIT`] up to [`LONGEST_RETRY_WAIT`], and then processed
+//! beside the rows that did not fail, so that it holds up none of them.
 
 use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
@@ -23,6 +23,7 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use opentelemetry::metrics::Counter;
 use opentelemetry::{KeyValue, global};
+use provatia_service::LONGEST_RETRY_WAIT;
 use provatia_service::log;
 use provatia_service::telemetry::SCOPE;
 use provatia_service::transactions::unless_server_gone;
@@ -50,13 +51,6 @@ pub(crate) const LEASE: time::Duration = time::Duration::seconds(60);
 /// The wait before a row whose processing failed once is claimed again.
 const FIRST_WAIT: time::Duration = time::Duration::seconds(1);
 
-/// The longest wait before a row whose processing keeps failing is claimed
-/// again, as long as that of the assessment platform's queue, so that one
-/// alarm serves both. Work goes on at most this long after the cause of its
-/// failures ends, and at most as long as it lasted, while a row that always
-/// fails is processed 15 times an hour.
-const MAX_WAIT: time::Duration = time::Duration::minutes(4);
-
 /// The failures of background work, by queue: of the processing of a row, and
 /// of a claim, without which no row is processed.
 static FAILURES: LazyLock<Counter<u64>> = LazyLock::new(|| {
@@ -79,7 +73,6 @@ pub(crate) struct QueueTable {
 }
 
 impl QueueTable {
-    /// Counts a failure of the queue.
     fn count_failure(self) {
         FAILURES.add(1, &[KeyValue::new("provatia.queue", self.name)]);
     }
@@ -116,10 +109,6 @@ pub(crate) struct Lease {
     /// When the lease ends, as stored.
     held: OffsetDateTime,
 }
-
-/// A statement that changes a row and returns its `claimed_until` and
-/// `processing_failures`.
-type Change = QueryAs<'static, Postgres, (Option<OffsetDateTime>, i32), PgArguments>;
 
 impl Lease {
     /// The lease on the row `row` of `tenant` in `table`, claimed until
@@ -168,10 +157,16 @@ impl Lease {
         Ok(delete.fetch_optional(&mut **transaction).await?.is_some())
     }
 
+    /// An update of the row that sets `set`, whose parameters begin with
+    /// `$3`, while the lease holds it.
+    pub(crate) fn update(&self, set: &'static str) -> Change {
+        self.while_held(&format!("UPDATE {} SET {set}", self.table.name))
+    }
+
     /// Holds back the row, whose processing failed, for [`FIRST_WAIT`]
-    /// doubled for each earlier failure in a row, at most [`MAX_WAIT`], in a
-    /// transaction of its tenant on `database`; returns its failures in a
-    /// row, or `None` when another claim holds it.
+    /// doubled for each earlier failure in a row, at most
+    /// [`LONGEST_RETRY_WAIT`], in a transaction of its tenant on `database`;
+    /// returns its failures in a row, or `None` when another claim holds it.
     async fn hold_back(&self, database: &Database) -> Result<Option<i32>, sqlx::Error> {
         let mut transaction = tenant_transaction(database, self.tenant).await?;
         let held_back = self
@@ -180,17 +175,11 @@ impl Lease {
                  claimed_until = now() + least($3 * power(2, least(processing_failures, 30)), $4)",
             )
             .bind(FIRST_WAIT)
-            .bind(MAX_WAIT)
+            .bind(LONGEST_RETRY_WAIT)
             .fetch_optional(&mut *transaction)
             .await?;
         transaction.commit().await?;
         Ok(held_back.map(|(_, failures)| failures))
-    }
-
-    /// An update of the row that sets `set`, whose parameters begin with
-    /// `$3`, while the lease holds it.
-    pub(crate) fn update(&self, set: &'static str) -> Change {
-        self.while_held(&format!("UPDATE {} SET {set}", self.table.name))
     }
 
     /// `change` of the row, which changes and returns nothing once another
@@ -314,30 +303,10 @@ impl Drop for Worker {
     }
 }
 
-/// The rows a worker processes, each in a task of its own.
-#[derive(Default)]
-struct Running {
-    tasks: JoinSet<()>,
-    /// The key of each task's row.
-    keys: HashMap<Id, String>,
-}
-
-impl Running {
-    /// Waits until a task ends, and lets go of its key.
-    async fn join_next(&mut self) {
-        if let Some(joined) = self.tasks.join_next_with_id().await {
-            self.keys
-                .remove(&joined.map_or_else(|error| error.id(), |(id, ())| id));
-        }
-    }
-}
-
 /// Why processing a queued row failed.
 #[derive(Debug)]
 pub(crate) enum ProcessingFailure {
-    /// The database failed.
     Database(sqlx::Error),
-    /// The object store failed.
     ObjectStore(object_store::Error),
     /// Restoring or changing an attempt failed; its problem was logged,
     /// with its cause, when it was made.
@@ -370,6 +339,28 @@ impl From<sqlx::Error> for ProcessingFailure {
 impl From<object_store::Error> for ProcessingFailure {
     fn from(error: object_store::Error) -> Self {
         ProcessingFailure::ObjectStore(error)
+    }
+}
+
+/// A statement that changes a row and returns its `claimed_until` and
+/// `processing_failures`.
+type Change = QueryAs<'static, Postgres, (Option<OffsetDateTime>, i32), PgArguments>;
+
+/// The rows a worker processes, each in a task of its own.
+#[derive(Default)]
+struct Running {
+    tasks: JoinSet<()>,
+    /// The key of each task's row.
+    keys: HashMap<Id, String>,
+}
+
+impl Running {
+    /// Waits until a task ends, and lets go of its key.
+    async fn join_next(&mut self) {
+        if let Some(joined) = self.tasks.join_next_with_id().await {
+            self.keys
+                .remove(&joined.map_or_else(|error| error.id(), |(id, ())| id));
+        }
     }
 }
 

@@ -58,36 +58,6 @@ pub(crate) fn pages_read(statements: &[LoggedStatement]) -> i64 {
         .sum()
 }
 
-/// The pages that `node` of a plan and those below it read to find rows. The
-/// pages of a node include those of the nodes below it ("Using EXPLAIN" in
-/// the PostgreSQL documentation). Only a node that reads a table or an index,
-/// or locks the rows found, finds rows: one that computes values, such as the
-/// defaults of a row inserted, reads the system catalogs, some 50 pages, once
-/// the server has told its session to forget what it knew of them, as it does
-/// to every session when tests beside this one create and drop many tables.
-fn read_by(node: &Value) -> i64 {
-    let pages = |node: &Value| -> i64 {
-        ["Shared Hit Blocks", "Shared Read Blocks"]
-            .iter()
-            .filter_map(|pages| node[pages].as_i64())
-            .sum()
-    };
-    let below = node["Plans"].as_array().map_or(&[][..], Vec::as_slice);
-    let finds = match node["Node Type"].as_str() {
-        Some("ModifyTable") => false,
-        Some("LockRows") => true,
-        _ => ["Relation Name", "Index Name"]
-            .iter()
-            .any(|name| node[name].is_string()),
-    };
-    let own = if finds {
-        pages(node) - below.iter().map(pages).sum::<i64>()
-    } else {
-        0
-    };
-    own + below.iter().map(read_by).sum::<i64>()
-}
-
 /// Each statement of `statements`, logged with its plan, that read more than
 /// `most` rows of a table, those it passed over included, with each such
 /// read.
@@ -193,4 +163,34 @@ pub(crate) fn assert_acting_for(
             }
         }
     }
+}
+
+/// The pages that `node` of a plan and those below it read to find rows. The
+/// pages of a node include those of the nodes below it ("Using EXPLAIN" in
+/// the PostgreSQL documentation). Only a node that reads a table or an index,
+/// or locks the rows found, finds rows: one that computes values, such as the
+/// defaults of a row inserted, reads the system catalogs, some 50 pages, once
+/// the server has told its session to forget what it knew of them, as it does
+/// to every session when tests beside this one create and drop many tables.
+fn read_by(node: &Value) -> i64 {
+    let pages = |node: &Value| -> i64 {
+        ["Shared Hit Blocks", "Shared Read Blocks"]
+            .iter()
+            .filter_map(|pages| node[pages].as_i64())
+            .sum()
+    };
+    let below = node["Plans"].as_array().map_or(&[][..], Vec::as_slice);
+    let finds = match node["Node Type"].as_str() {
+        Some("ModifyTable") => false,
+        Some("LockRows") => true,
+        _ => ["Relation Name", "Index Name"]
+            .iter()
+            .any(|name| node[name].is_string()),
+    };
+    let own = if finds {
+        pages(node) - below.iter().map(pages).sum::<i64>()
+    } else {
+        0
+    };
+    own + below.iter().map(read_by).sum::<i64>()
 }

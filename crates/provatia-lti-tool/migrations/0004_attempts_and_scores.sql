@@ -119,7 +119,7 @@ GRANT SELECT, INSERT, DELETE,
 -- see the answers of attempt_id, the latest they completed, whose row holds
 -- their subject claim; with what the start of another attempt needs, as
 -- launch_starts holds it, and the language of the page. The tool deletes the
--- expired rows as it looks for new registrations.
+-- expired rows once a minute.
 --
 -- started_attempt_id: the attempt that the choice started, which it shows
 -- when it is posted again.

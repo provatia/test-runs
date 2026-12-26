@@ -19,7 +19,7 @@ stateDiagram-v2
 `GET /v1/attempts/<attempt>/result` returns the result as of its current revision:
 
 ```json
-{ "id": "res_01m92qmjeefkqam8aff9fwv862", "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "candidate": "candidate-7f3a", "preview": false, "status": "final", "revision": 1, "reason": "completion", "change": null, "revised_at": "2026-12-05T09:12:51.918Z", "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "outcome_processing_stopped": false, "items": [ { "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "delivered_version": 1, "scored_version": 1, "outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }, "template_values": {}, "comment": null, "num_attempts": 1, "duration": 42.5 } ], "unopened_items": { "I2": { "SCORE": { "base": { "float": 0.0 } } }, "I3": { "SCORE": { "base": { "float": 0.0 } } } }, "sections_cut_short": [], "annulled_items": [], "created_at": "2026-12-05T09:12:51.918Z" }
+{ "id": "res_01m92qmjeefkqam8aff9fwv862", "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "candidate": "candidate-7f3a", "preview": false, "status": "final", "revision": 1, "reason": "completion", "change": null, "revised_at": "2026-12-05T09:12:51.918Z", "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "outcome_processing_stopped": false, "items": [ { "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "delivered_version": 1, "scored_version": 1, "outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }, "template_values": {}, "comment": null, "num_attempts": 1, "duration": 42.5 } ], "unopened_items": { "I2": { "SCORE": { "base": { "float": 0.0 } } }, "I3": { "SCORE": { "base": { "float": 0.0 } } } }, "sections_cut_short": [], "annulled_items": [], "completed_at": "2026-12-05T09:12:51.918Z" }
 ```
 
 | Member | Holds |
@@ -39,6 +39,7 @@ stateDiagram-v2
 | `unopened_items` | The outcome variables of each item the attempt was given and its candidate never opened, by its `key`, as its processing leaves them without a response, so that a client can count every item given. An item that a pre-condition or a branch rule passed over is in neither, nor is one without a question that was never opened |
 | `sections_cut_short` | The QTI identifier of each adaptive section a CAT engine failure cut short, in the order cut: the engine failed for the whole retry period, and the section ended with the items it had presented |
 | `annulled_items` | The items [annulled](deliveries.md#annulling-an-item) whose highest score the candidate has, opened or not |
+| `completed_at` | When the attempt completed: at the request that ended it, or at the end of its time or of its [delivery](deliveries.md#the-end-of-a-delivery) where that did, however late the kernel came to it |
 
 An attempt that is not completed has no result, and the request is answered as not found.
 
@@ -98,7 +99,7 @@ api "$PROVATIA_URL/v1/attempts/$answered/result/answers" \
 | `version` | The number of the item version that scored it or, of one not opened, would have |
 | `opened` | Whether the candidate opened it: the result lists an item opened among its `items`, and any other among its `unopened_items` |
 | `maximum_score` | The greatest value that version declares its `SCORE` normally takes, where it does |
-| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none is declared, its responses match the correct ones; absent for an item without a correct response, for one annulled, and while its `SCORE` is awaited |
+| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none above 0 is declared, its responses match the correct ones; absent for an item without a correct response, for one annulled, and while its `SCORE` is awaited |
 | `chosen_labels`, `correct_labels` | The labels of the choices chosen and of the right ones, as the candidate saw them, of an item opened whose only interaction is a choice with labels |
 | `correct_responses` | The correct response of each response variable of an item opened, NULL where it has none |
 

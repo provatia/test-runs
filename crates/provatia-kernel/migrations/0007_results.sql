@@ -13,7 +13,9 @@ CREATE TABLE results (
     preview     boolean     NOT NULL,
     status      text        NOT NULL CHECK (status IN ('pending_external_scoring', 'final')),
     revision    integer     NOT NULL CHECK (revision > 0),
-    created_at  timestamptz NOT NULL DEFAULT now(),
+    -- When the attempt completed: the end of its time, or of its delivery's,
+    -- where that completed it, however late the kernel came to it.
+    completed_at timestamptz NOT NULL,
     PRIMARY KEY (tenant_id, result_id),
     UNIQUE (tenant_id, attempt_id),
     FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id),
@@ -34,7 +36,8 @@ CREATE TABLE result_revisions (
     revision   integer     NOT NULL CHECK (revision > 0),
     -- Why the revision was made.
     reason     text        NOT NULL
-               CHECK (reason IN ('completion', 'external_score', 'external_score_corrected', 'rescored')),
+               CHECK (reason IN
+                      ('completion', 'external_score', 'external_score_corrected', 'rescored')),
     -- The result's status as of the revision.
     status     text        NOT NULL CHECK (status IN ('pending_external_scoring', 'final')),
     -- The content in its stored form, `src/attempts/result/stored.rs`, which
@@ -43,6 +46,8 @@ CREATE TABLE result_revisions (
     -- The items it records, in the same form: nearly all of a result, so in
     -- a column of their own, which a list without items does not read.
     items      jsonb       NOT NULL,
+    -- When it was recorded, the time of its event too, by which a client knows
+    -- the two for one revision.
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, result_id, revision),
     FOREIGN KEY (tenant_id, result_id) REFERENCES results (tenant_id, result_id)

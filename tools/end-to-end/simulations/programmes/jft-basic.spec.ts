@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { checkAnswers, endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage } from "../../steps/candidate.ts";
@@ -14,7 +14,6 @@ import {
   publishExamination,
   question,
   through,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import {
   expectOptions,
@@ -22,9 +21,7 @@ import {
   timeLeftRun,
 } from "../steps/question-screen.ts";
 import { scoresReadRun } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -33,8 +30,8 @@ const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 
 test("a candidate of JFT-Basic reads the directions in the candidate language, takes the four sections under one hour, plays a recording twice, and reads the score, the level, and the right answers of each section at the end, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("jft-basic");
   const { administrator, codeOf } = await publishExamination(browser, {
     programme: "jft-basic",
     test: "JFT-Basic",
@@ -140,5 +137,4 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
       [estimate("Reading Comprehension, correct answers"), "0 of 12"],
     ],
   );
-  runs.write();
 });

@@ -58,11 +58,11 @@ The commands that register a learning platform and that change a registration's 
 - **THEN** the command fails naming these two, says that the credential is another client's and that the tool needs one of a tenant that holds no examinations, and the learning platform is not registered
 
 ### Requirement: Registrations listed
-A command of the tool's executable SHALL print each registration, as a JSON object on a line, with its issuer, client identifier, tenant, endpoints, audience of client assertions, and deployments, each with the number of links bound in it, and nothing of its API credential.
+A command of the tool's executable SHALL print each registration, as a JSON object on a line, with the number by which the log names it, its issuer, client identifier, tenant, endpoints, audience of client assertions, and deployments, each with the number of links bound in it, and nothing of its API credential.
 
 #### Scenario: Registrations listed
 - **WHEN** an operator lists two registrations with the deployments `deployment-1` and `deployment-2` each, and a link is bound in `deployment-1` of the first
-- **THEN** the command prints both with their endpoints, 1 link for that deployment, and 0 for the three others
+- **THEN** the command prints both with their numbers and endpoints, 1 link for that deployment, and 0 for the three others
 
 ### Requirement: Changing and removing a registration
 Commands of the tool's executable SHALL change a registration's deployment identifiers, key set URL, authorisation and token endpoints, audience of client assertions, and API credential, refusing one of another tenant than the registration's, and SHALL remove a registration with everything the tool stores about the learning platform, refusing its messages afterwards. A deployment that a change leaves out SHALL be deleted with the links bound in it, and printed with their number.

@@ -103,17 +103,18 @@ The first item is worth 1, and an essay up to 5, with a tolerance of 1 between i
 
 ## Simulations
 
-Each reference simulation of [`programmes/`](../../programmes/README.md) taken as its candidates take it, through both interfaces, and then the judgement of every verdict. A run in a browser shows one demand held or not, and is recorded by its name, `browser: <name>`, passed or failed with what it saw, in a directory the configuration chooses for the run; a run that fails does not fail its test, since the verdict says whether it should.
+Each reference simulation of [`programmes/`](../../programmes/README.md) taken as its candidates take it, through both interfaces, and then the judgement of every verdict. A run in a browser shows one demand held or not, and is recorded by its name, `browser: <name>`, passed or failed with what it saw, in a directory made for the suite. A run that fails fails its test too, which first goes on to the others, unless a verdict `unmet` names it. A run that no verdict names is refused. Where a test failed, no verdict is judged: Playwright counts `verdicts.spec.ts` as the one that `did not run`.
 
 | File | Holds |
 |---|---|
-| `simulations/programmes/<programme>.spec.ts` | One or more candidates taking the reference simulation as its journey sheet says, whose results the test's name states, and a run for each demand its verdicts judge in a browser; the three of IELTS share `ielts.ts`, and the two of TKA `tka.ts` |
-| `simulations/verdicts.spec.ts` | `provatia-programmes run` with the results of the runs in the browser, which runs every script and fails where a verdict disagrees with its runs, either way. Its project depends on that of the candidates, so it comes last |
+| `simulations/programmes/<programme>.spec.ts` | One or more candidates taking the reference simulation as its journey sheet says, whose results the test's name states, and each of its runs in a browser that a verdict names; the three of IELTS share `ielts.ts`, and the two of TKA `tka.ts` |
+| `simulations/verdicts.spec.ts` | `provatia-programmes run` with the results of the runs in the browser, which runs every script and fails where a verdict disagrees with its runs, either way. Its project depends on that of the candidates, so it comes last, once each of their tests has passed |
 | `simulations/steps/question-screen.ts` | The runs on the start page and the question screen that the journeys of several programmes share |
 | `simulations/steps/skd.ts` | SKD, which two programmes hold: its options, its question screen, and its scores |
-| `simulations/steps/delivery.ts` | The runs of the demands of delivering a real examination, which several programmes make alike: the signed report, the questions two examinations share, the cut of a rank, a coordinator apart from an invigilator, a candidate moved to another examination, a candidate refused at the check and one who comes after the close, the start page before Start, a start code, and a candidate's photo beside their waiting entry and on their slip |
+| `simulations/steps/delivery.ts` | The runs of the demands of delivering a real examination, which several programmes make alike: the signed report, the questions two examinations share, the cut of a rank, and the start page before Start |
+| `simulations/steps/room.ts` | The day of a room, which SKD CPNS shows for every programme, since none of it differs with the test: a slip with a photo and a room, the photo beside a waiting candidate, one refused at the check, the start code that a coordinator releases and an invigilator announces, a candidate moved to another examination, and one who comes after the close |
 | `simulations/steps/results.ts` | The runs of the demands on results that several programmes make alike: the rank of each entry, the score board read while an attempt is in progress and after the close, a score report downloaded by its candidate, verified by the signature of its QR code and looked up by its number, and none for an attempt an invigilator ended |
-| `simulations/steps/runs.ts` | The results of the runs in a browser, written for the judgement of `verdicts.spec.ts` |
+| `simulations/steps/runs.ts` | A test of a testing programme with its runs, whose results it writes for the judgement of `verdicts.spec.ts` |
 
 ## Access
 

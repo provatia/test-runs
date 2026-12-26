@@ -1,15 +1,16 @@
 //! What a test session shows beside its items: the test feedback its
 //! outcomes make visible (QTI 3.0.1 information model, section 2.10), and
-//! the outcomes that its rubric blocks print (section 5.160).
+//! its rubric blocks (section 5.160), each with the outcomes it prints and
+//! without the feedback inside it that they hide.
 
 use std::borrow::Cow;
 use std::cell::Cell;
 
-use provatia_qti::content::{FlowStatic, Inline, TestRubricBlock};
+use provatia_qti::content::{BodyPart, FlowStatic, Inline, TestRubricBlock};
 use provatia_qti::{Identifier, TestFeedback, TestFeedbackAccess, VariableValue};
 
 use super::{Phase, TestContent, TestSession};
-use crate::item_session::{Printer, Visibility};
+use crate::item_session::{Printer, Visibility, rests_on};
 
 impl TestSession {
     /// The test feedback visible now, of the test and then of each test
@@ -22,8 +23,9 @@ impl TestSession {
     /// holds its identifier, alone or in a container, unless its `show-hide`
     /// is `hide`, which inverts that. Its printed variables print the test's
     /// outcomes as they are now, as an item's print its session's (section
-    /// 7.30). One is left out while that variable, or one it prints, rests on
-    /// a score still awaited.
+    /// 7.30), and it holds of the feedback inside it what they show. One is
+    /// left out while that variable, or one it prints outside such feedback,
+    /// rests on a score still awaited.
     #[must_use]
     pub fn feedback(&self, content: &TestContent) -> Vec<TestFeedback> {
         let test = content.test();
@@ -62,27 +64,42 @@ impl TestSession {
                 )
                 .shown(value);
                 let mut reported = feedback.clone();
+                reported.retain(|part| self.shows(part));
                 reported.visit_inline_mut(|inline| printer.print_in(inline));
                 (is_shown && is_settled.get()).then_some(reported)
             })
             .collect()
     }
 
-    /// Prints in `block`, a rubric block of the test, a test part, or a
-    /// section, the outcome that its `qti-printed-variable` names, after its
-    /// content and as the outcome is now: nothing while it rests on a score
-    /// still awaited.
-    pub fn print_in_rubric_block(&self, block: &mut TestRubricBlock) {
-        let Some(printed) = block.printed_variable.take() else {
-            return;
-        };
+    /// Makes of `block`, a rubric block of the test, a test part, or a
+    /// section, what is shown of it with the outcomes as they are now: without
+    /// the feedback inside it that they hide, and with its printed variables
+    /// printed, the one after its content at the end of that. One that rests
+    /// on a score still awaited prints nothing.
+    pub fn present_rubric_block(&self, block: &mut TestRubricBlock) {
+        let last = block.printed_variable.take().map(Box::new);
+        let last = last.map(|printed| FlowStatic::Inline(Inline::PrintedVariable(printed)));
+        block.content_body.extend(last);
+        block.retain(|part| self.shows(part));
         let is_settled = Cell::new(true);
         let value = |identifier: &Identifier| self.outcome_shown(identifier, &is_settled);
-        let mut text = Inline::PrintedVariable(Box::new(printed));
-        Printer::new(&value).print_in(&mut text);
-        if is_settled.get() {
-            block.content_body.push(FlowStatic::Inline(text));
-        }
+        let mut printer = Printer::new(&value);
+        block.visit_inline_mut(|inline| {
+            is_settled.set(true);
+            printer.print_in(inline);
+            if !is_settled.get() {
+                *inline = Inline::Text(String::new());
+            }
+        });
+    }
+
+    /// Whether `part`, inside test feedback or a rubric block, is shown: the
+    /// outcomes do not hide it, and it is no feedback that rests on a score
+    /// still awaited.
+    fn shows(&self, part: BodyPart<'_>) -> bool {
+        let value = |outcome: &Identifier| self.outcomes.get(outcome).map(Cow::Borrowed);
+        Visibility::of(part).is_none_or(|visibility| visibility.shown(value))
+            && !rests_on(part, |outcome| self.is_unsettled(outcome))
     }
 
     /// The value of the test's outcome `outcome` for content that shows it,

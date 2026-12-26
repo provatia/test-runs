@@ -4,6 +4,7 @@ import {
   type ScriptKind,
   scriptOnOneLine,
 } from "../content/formula-on-one-line.js";
+import { withBracketedAnnotations } from "../content/html-subset.js";
 
 /** How text gives a formula, and a script of the kind `kind` after `before`. */
 export interface Writing {
@@ -46,14 +47,17 @@ function textOf(node: Node, writing: Writing, before = ""): string {
  * The text that stands for `element`, a QTI element of content, where only
  * text can show it, as in an option of a list: its text, with each image
  * given by its alternative text, an `img` by its `alt` and an `object` by
- * its fallback content, each formula and each script in `writing`, and each run
- * of whitespace read as one space.
+ * its fallback content, each formula and each script in `writing`, each
+ * annotation of a ruby in brackets, those of its `rp` where it has any, and
+ * each run of whitespace read as one space.
  */
 export function textAlternativeOf(
   element: Element,
   writing = ON_ONE_LINE,
 ): string {
-  return textOf(element, writing).replaceAll(/\s+/g, " ").trim();
+  return textOf(withBracketedAnnotations(element), writing)
+    .replaceAll(/\s+/g, " ")
+    .trim();
 }
 
 /**

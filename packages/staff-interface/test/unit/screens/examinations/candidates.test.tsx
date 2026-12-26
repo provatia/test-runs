@@ -133,7 +133,9 @@ test("a closed examination says that nobody has the name sought, beside its fiel
   const { host } = showScreen(
     <ExaminationCandidates id="exm_1" me={COORDINATOR} />,
   );
-  await expect.poll(() => host.textContent).toContain(ENGLISH.nobodyFound);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(EXAMINATIONS.examinations.nobodyFound);
   expect(host.querySelector("input")?.value).toBe("Zul");
 });
 
@@ -292,14 +294,19 @@ test.for([
     onTestFinished(() => window.history.replaceState(null, "", "/"));
     const { host } = showScreen(
       <Toasts>
-        <NewExamination scopes={["examinations:write"]} />
+        <NewExamination
+          onMeChanged={() => undefined}
+          scopes={["examinations:write"]}
+        />
       </Toasts>,
     );
     press(await shownButton(host, WORDS.whom));
     await userEvent.click(page.getByRole("checkbox", { name: YEAR_12.name }));
     press(buttonOf(host, WORDS.submitCreate));
     await expect.poll(() => host.textContent).toContain(said);
-    expect(window.location.pathname).toBe("/examinations/exm_1");
+    await expect
+      .poll(() => window.location.pathname)
+      .toBe("/examinations/exm_1");
   },
 );
 
@@ -332,7 +339,10 @@ test("the test chosen for a new examination says what it needs of each candidate
   window.history.replaceState(null, "", "/examinations/new?test=tst_3");
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   await expect
     .poll(() => host.textContent)

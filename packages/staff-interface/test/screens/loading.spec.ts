@@ -53,8 +53,8 @@ test("the first screen downloads the strings of one language and no code of the 
   const first = await Promise.all(scripts);
   const holding = (text: string) =>
     first.filter((script) => script.includes(text)).length;
-  expect(holding(ENGLISH.account.keysDescription)).toBe(1);
-  expect(holding(INDONESIAN.account.keysDescription)).toBe(0);
+  expect(holding(ENGLISH.signIn.notAccepted)).toBe(1);
+  expect(holding(INDONESIAN.signIn.notAccepted)).toBe(0);
   expect(holding(PLAYER_CODE)).toBe(0);
   expect(holding("/v1/content")).toBe(0);
 

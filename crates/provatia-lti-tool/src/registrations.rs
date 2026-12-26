@@ -40,9 +40,10 @@ pub(crate) fn api_credential_context(id: RegistrationId, tenant: &str) -> Vec<u8
     format!("api_credential {} {tenant}", id.0).into_bytes()
 }
 
-/// Stores `registration`, with its API credential sealed under `keys`,
-/// returning its identifier: the directory adds its row, and the
-/// transaction, acting for it then, its deployments.
+/// Stores `registration`, with its API credential sealed under `keys` and the
+/// deployments that the tool accepts messages for, returning its identifier:
+/// the directory adds its row, and the transaction, acting for it then, its
+/// deployments.
 ///
 /// # Errors
 ///
@@ -52,6 +53,7 @@ pub async fn insert(
     pool: &PgPool,
     keys: &SealingKeys,
     registration: &Registration,
+    deployment_ids: &[String],
 ) -> Result<RegistrationId, RegistrationError> {
     let platform = &registration.platform;
     let credential = &registration.api_credential;
@@ -82,7 +84,7 @@ pub async fn insert(
         return Err(RegistrationError::AlreadyRegistered);
     }
     act_for(&mut transaction, RegistrationId(id)).await?;
-    insert_deployments(&mut transaction, id, &platform.deployment_ids).await?;
+    insert_deployments(&mut transaction, id, deployment_ids).await?;
     transaction.commit().await?;
     Ok(RegistrationId(id))
 }
@@ -260,7 +262,7 @@ pub async fn find_by_issuer(
 }
 
 /// The registration `id`, if it is stored, with its API credential opened
-/// with `keys`.
+/// with `keys`. Its deployments are not read, which may be thousands.
 ///
 /// # Errors
 ///
@@ -273,12 +275,9 @@ pub async fn load(
 ) -> Result<Option<Registration>, sqlx::Error> {
     let mut transaction = registration_transaction(pool, id).await?;
     let row: Option<RegistrationRow> = sqlx::query_as(
-        "SELECT p.issuer, p.client_id, p.tenant_id, p.key_set_url, p.authorization_url,
-             p.token_url, p.token_audience, p.api_credential,
-             coalesce(array_agg(d.deployment_id ORDER BY d.deployment_id)
-                      FILTER (WHERE d.deployment_id IS NOT NULL), '{}') AS deployment_ids
-         FROM registrations p LEFT JOIN deployments d USING (registration_id)
-         WHERE p.registration_id = $1 GROUP BY p.registration_id",
+        "SELECT issuer, client_id, tenant_id, key_set_url, authorization_url, token_url,
+             token_audience, api_credential
+         FROM registrations WHERE registration_id = $1",
     )
     .bind(id.0)
     .fetch_optional(&mut *transaction)
@@ -287,10 +286,34 @@ pub async fn load(
     row.map(|row| row.into_registration(keys, id)).transpose()
 }
 
-/// Each registration as an operator reads it: a JSON object with its issuer,
-/// client identifier, tenant, endpoints, and audience of client assertions,
-/// and its deployments, each with the number of links bound in it. It holds
-/// nothing of the API credential.
+/// Whether the tool accepts messages for the deployment `deployment_id` of the
+/// registration `id`.
+///
+/// # Errors
+///
+/// Returns a failure of the database.
+pub(crate) async fn has_deployment(
+    pool: &PgPool,
+    id: RegistrationId,
+    deployment_id: &str,
+) -> Result<bool, sqlx::Error> {
+    let mut transaction = registration_transaction(pool, id).await?;
+    let has_deployment = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM deployments WHERE registration_id = $1 AND deployment_id = $2)",
+    )
+    .bind(id.0)
+    .bind(deployment_id)
+    .fetch_one(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    Ok(has_deployment)
+}
+
+/// Each registration as an operator reads it: a JSON object with the number
+/// by which the log names it, its issuer, client identifier, tenant,
+/// endpoints, and audience of client assertions, and its deployments, each
+/// with the number of links bound in it. It holds nothing of the API
+/// credential.
 ///
 /// # Errors
 ///
@@ -300,9 +323,9 @@ pub async fn describe(pool: &PgPool) -> Result<Vec<String>, sqlx::Error> {
     for id in list(pool).await? {
         let mut transaction = registration_transaction(pool, id).await?;
         let description: Option<String> = sqlx::query_scalar(
-            "SELECT row_to_json(registration)::text FROM (
-                 SELECT issuer, client_id, tenant_id AS tenant, key_set_url, authorization_url,
-                     token_url, token_audience,
+            "SELECT row_to_json(described)::text FROM (
+                 SELECT registration_id AS registration, issuer, client_id, tenant_id AS tenant,
+                     key_set_url, authorization_url, token_url, token_audience,
                      ARRAY(SELECT row_to_json(deployment) FROM (
                          SELECT deployment_id, count(resource_link_id) AS links
                          FROM deployments LEFT JOIN links USING (registration_id, deployment_id)
@@ -310,7 +333,7 @@ pub async fn describe(pool: &PgPool) -> Result<Vec<String>, sqlx::Error> {
                          GROUP BY deployment_id ORDER BY deployment_id
                      ) AS deployment) AS deployments
                  FROM registrations WHERE registration_id = $1
-             ) AS registration",
+             ) AS described",
         )
         .bind(id.0)
         .fetch_optional(&mut *transaction)
@@ -367,7 +390,7 @@ impl RegistrationError {
     }
 }
 
-/// A registration as its row and its deployments read.
+/// A registration as its row reads.
 #[derive(sqlx::FromRow)]
 struct RegistrationRow {
     issuer: String,
@@ -378,7 +401,6 @@ struct RegistrationRow {
     token_url: String,
     token_audience: Option<String>,
     api_credential: Vec<u8>,
-    deployment_ids: Vec<String>,
 }
 
 impl RegistrationRow {
@@ -401,7 +423,6 @@ impl RegistrationRow {
             platform: Platform {
                 issuer: self.issuer,
                 client_id: self.client_id,
-                deployment_ids: self.deployment_ids,
                 key_set_url: url(&self.key_set_url)?,
                 authorization_url: url(&self.authorization_url)?,
                 token_url: url(&self.token_url)?,
@@ -411,5 +432,37 @@ impl RegistrationRow {
                 .map_err(|error| sqlx::Error::Decode(Box::new(error)))?,
         };
         Ok(registration)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    use provatia_lti_tool_testing::secret_keys;
+
+    /// Registers the issuer `https://platform.example` with the client
+    /// identifier `client_id`.
+    pub(crate) async fn register(pool: &PgPool, client_id: &str) -> RegistrationId {
+        let url =
+            |path: &str| Url::parse(&format!("https://platform.example/{path}")).expect("a URL");
+        let registration = Registration {
+            platform: Platform {
+                issuer: "https://platform.example".to_owned(),
+                client_id: client_id.to_owned(),
+                key_set_url: url("jwks"),
+                authorization_url: url("authorize"),
+                token_url: url("token"),
+                token_audience: None,
+            },
+            api_credential: ApiCredential::new(
+                "pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_0000000000000000000000000000000000000000000000000000000000000000".to_owned(),
+            )
+            .expect("an API credential"),
+        };
+        let deployment_ids = ["deployment-1".to_owned()];
+        insert(pool, &secret_keys(), &registration, &deployment_ids)
+            .await
+            .expect("a registration")
     }
 }

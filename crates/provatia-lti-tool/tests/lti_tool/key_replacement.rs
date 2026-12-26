@@ -250,7 +250,7 @@ async fn a_key_is_replaced_while_an_instance_that_seals_under_the_old_one_serves
         .expect("the database answers")
         .expect("the registration");
     SECOND_CLIENT_ID.clone_into(&mut second.platform.client_id);
-    registrations::insert(pool, &new_key().into(), &second)
+    registrations::insert(pool, &new_key().into(), &second, &[])
         .await
         .expect("a second registration");
     printed(&run(replacing(tool.database.url(), &["key", "rotate"])));

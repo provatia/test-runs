@@ -66,7 +66,7 @@ test("a new test starts with the question its address names, and one half assemb
   press(buttonOf(again, words.submitNew));
   await expect
     .poll(() => window.location.pathname)
-    .toBe("/item-bank/tst_planets/versions/2");
+    .toBe("/item-bank/tst_planets");
   expect(sent).toMatchObject({
     title: "Planets",
     parts: [{ sections: [{ items: [{ item: MARS.id }] }] }],
@@ -79,7 +79,10 @@ test("a new examination offers the test its address names", async () => {
   );
   navigate(`/examinations/new?test=${PLANETS.id}`);
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write", "content:read"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write", "content:read"]}
+    />,
   );
   await expect
     .poll(() => host.querySelector(".staff-sentence button")?.textContent)
@@ -97,7 +100,10 @@ test("whom I choose later stays what is pressed as the groups come before it", a
   );
   navigate("/examinations/new");
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write", "content:read"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write", "content:read"]}
+    />,
   );
   const words = EXAMINATIONS.examinations;
   const blank = buttonOf(host, words.whom);
@@ -135,7 +141,10 @@ async function searchTests(found: Promise<Found>): Promise<{
   );
   navigate("/examinations/new");
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write", "content:read"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write", "content:read"]}
+    />,
   );
   const blank = buttonOf(host, EXAMINATIONS.examinations.whichTest);
   await userEvent.click(blank);

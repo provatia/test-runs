@@ -59,7 +59,6 @@ import {
   twinsOf,
 } from "./found.tsx";
 import {
-  isEssay,
   numbersOfPictures,
   type PastedPicture,
   type PastedPictures,
@@ -417,8 +416,9 @@ function PasteForm({
         ...questionOf(each.question, pictures, language),
         ...(each.points !== undefined && {
           points: pointsOf(each.points),
+          // The API takes a cost of no other kind that is pasted.
           ...(wrongCosts !== undefined &&
-            !isEssay(each.question) && {
+            each.question.right.length === 1 && {
               wrong_costs: pointsOf(wrongCosts.trim() || "0"),
             }),
         }),
@@ -548,6 +548,7 @@ function PasteForm({
           <h2>{words.exampleTitle}</h2>
           <p className="staff-question-written">{words.example}</p>
           <p>{words.fromSpreadsheet}</p>
+          <p>{words.exampleOfSeveral}</p>
           <p>{words.exampleOfExplanation}</p>
           <p>{words.exampleOfKeys}</p>
           <p>{words.exampleOfPoints}</p>

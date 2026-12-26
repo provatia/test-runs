@@ -224,7 +224,7 @@ At a request with the scopes that read each part of it, the assessment platform 
 
 #### Scenario: Candidate who asks for their data
 - **WHEN** an administrator exports a candidate record of the group "Year 12" that has an attempt with an essay and the drawing `orbits.png` in a closed examination, and an entry in a draft
-- **THEN** the archive holds the drawing and a document, which holds the name, the group, both entries, and of the first the attempt with the essay and its comment
+- **THEN** the archive holds the drawing, under a name that ends in `.png`, and a document, which holds the name, the group, both entries, and of the first the attempt with the essay and its comment
 
 #### Scenario: Candidate whose rank a rescoring changed
 - **WHEN** a rescoring took a candidate from rank 1 to rank 2, and an administrator exports their candidate record once the results are released

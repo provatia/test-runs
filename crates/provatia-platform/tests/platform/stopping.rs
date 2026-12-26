@@ -2,17 +2,23 @@
 //! waiting requests answered once it accepts no connection, the changes it
 //! makes last notified to the others, and its exit.
 
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use axum::body::Body;
+use axum::http::Request;
 use provatia_platform::configuration;
+use provatia_service::Service as _;
 use provatia_service_testing::{http_client, stops_while_it_starts};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
+use sqlx::postgres::PgListener;
+use tokio::runtime::{Builder, Runtime};
+use tower::ServiceExt as _;
 
-use crate::instance::{SendChecked, Served, command};
+use crate::instance::{SendChecked, Served, command, open};
+use crate::kernel::enter;
 use crate::support::{KERNEL, published_entries};
 
 /// The candidates whose waiting requests are open at the signal.
@@ -90,64 +96,56 @@ async fn a_terminated_instance_answers_each_waiting_request_and_exits_within_25_
     );
 }
 
-/// The body of the last request ends once the instance accepts no
-/// connection, so that the instance exits as soon as it has answered. The
-/// code entered again ends the entry token with which the request on the
-/// other instance waits.
-#[tokio::test]
-async fn the_last_change_of_a_stopping_instance_wakes_the_requests_of_another() {
-    let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
-    let (_, access_code) = &entries[0];
-    let mut served = Served::start(
-        &instance.database,
-        env!("CARGO_BIN_EXE_provatia-platform"),
-        KERNEL,
-        &[],
-    )
-    .await;
-    let body = json!({ "access_code": access_code }).to_string();
-    let entered: Value = instance
-        .request(Method::POST, "/v1/entry")
-        .header(CONTENT_TYPE, "application/json")
-        .body(body.clone())
-        .send_checked()
-        .await
-        .json();
-    let token = entered["entry_token"].as_str().expect("a token").to_owned();
-    let waiting = tokio::spawn(
-        instance
-            .request(Method::GET, "/v1/entry?seen=waiting&wait=55")
-            .header(AUTHORIZATION, format!("Bearer {token}"))
-            .send_checked(),
-    );
-    let address = served.url().authority().to_owned();
-    let mut last = TcpStream::connect(&address).await.expect("a connection");
-    let head = format!(
-        "POST /v1/entry HTTP/1.1\r\nHost: {address}\r\nContent-Type: application/json\r\n\
-         Content-Length: {}\r\n\r\n",
-        body.len()
-    );
-    last.write_all(head.as_bytes())
-        .await
-        .expect("the head is sent");
+/// The runtime of the instance ends once it has stopped, as its process does,
+/// and runs nothing meanwhile, so that a change it still gathers is lost. By
+/// what it sends a request that waits on another instance wakes.
+#[test]
+fn an_instance_that_has_stopped_has_notified_its_last_change() {
+    let others = Runtime::new().expect("a runtime");
+    // What is dropped as an assertion fails needs a runtime too.
+    let _entered = others.enter();
+    let (other, (entry, access_code), mut notifications) = others.block_on(async {
+        let (other, _, _, mut entries) = published_entries(KERNEL, 1).await;
+        let entered = entries.remove(0);
+        enter(&other, &entered.1).await;
+        let mut notifications = PgListener::connect(other.database.url())
+            .await
+            .expect("a connection");
+        let listening = notifications.listen("provatia_entry").await;
+        listening.expect("the connection listens");
+        (other, entered, notifications)
+    });
+    let own = Builder::new_current_thread().enable_all().build();
+    let own = own.expect("a runtime");
 
-    served.terminate();
-    while TcpStream::connect(&address).await.is_ok() {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    last.write_all(body.as_bytes())
-        .await
-        .expect("the body is sent");
-    let mut answer = String::new();
-    last.read_to_string(&mut answer).await.expect("an answer");
+    own.block_on(async {
+        let stopping = open(other.database.url(), &other.configuration).await;
+        let body = json!({ "access_code": access_code }).to_string();
+        let request = Request::post("/v1/entry")
+            .header(CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .expect("a request");
+        // The clock stands until the answer is there, however long it takes, so
+        // that an outbox still gathers the change. A blocking task keeps a
+        // paused clock from advancing by itself.
+        let (release, released) = mpsc::channel::<()>();
+        tokio::task::spawn_blocking(move || released.recv());
+        tokio::time::pause();
+        let entered = provatia_service::app(&stopping).oneshot(request).await;
+        assert_eq!(entered.expect("an answer").status(), StatusCode::CREATED);
+        tokio::time::resume();
+        drop(release);
+        let now = tokio::time::Instant::now();
+        stopping
+            .stop_working(now, now + Duration::from_secs(10))
+            .await;
+    });
+    drop(own);
 
-    assert!(answer.starts_with("HTTP/1.1 201 "), "{answer}");
-    let woken = tokio::time::timeout(Duration::from_secs(10), waiting)
-        .await
-        .expect("the waiting request is woken")
-        .expect("the request runs");
-    assert_eq!(woken.status(), StatusCode::OK, "{}", woken.text());
-    assert_eq!(woken.json::<Value>()["ended"], "replaced");
-    let (status, _) = served.exited().await.expect("the instance exits");
-    assert!(status.success(), "{status:?}");
+    let notified = others.block_on(async {
+        tokio::time::timeout(Duration::from_secs(5), notifications.recv()).await
+    });
+    let notified = notified.expect("the change is notified in time");
+    let notified = notified.expect("the connection listens");
+    assert_eq!(notified.payload(), entry.uuid().to_string());
 }

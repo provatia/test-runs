@@ -74,8 +74,8 @@ pub(super) struct Completion {
     pub(super) attempt: AttemptId,
     /// Who completed it, where the event still said so.
     pub(super) actor: Option<EventActor>,
-    /// When the kernel completed it.
-    pub(super) occurred_at: OffsetDateTime,
+    /// When it completed, as the kernel says.
+    pub(super) completed_at: Option<OffsetDateTime>,
     /// Whether its entry is released with it, in an examination whose
     /// results are released as each attempt is completed and whose
     /// candidates may not cancel a result, which they keep first.
@@ -118,7 +118,7 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
         Self {
             revision: result.revision,
             is_final: result.status == ResultStatus::Final,
-            numeric: ranks::numeric(&result.test_outcomes),
+            numeric: ranks::numeric_outcomes(&result.test_outcomes),
             awaiting: names(&result.awaiting_scores),
             processing_stopped: result.outcome_processing_stopped
                 || (result.items.iter()).any(|item| item.stopped_processing.is_some()),
@@ -375,7 +375,7 @@ async fn completion(
         entry,
         attempt,
         actor: event.actor,
-        occurred_at: event.occurred_at,
+        completed_at: event.state.completed_at,
         releases: releasing.is_some(),
         opened: None,
         awaiting: Vec::new(),
@@ -482,7 +482,7 @@ async fn rescoring(
         .unwrap_or(delivered.test_version);
     let of = (&delivered.test, scored_by);
     let described = descriptions.of_test(client, organization, of).await?;
-    let scores = rescoring_changes::compared(&described);
+    let scores = rescoring_changes::score_identifiers(&described);
     Ok(Effect::Rescoring(Rescoring {
         delivery,
         rescored,

@@ -104,7 +104,7 @@
   "unreported": [
     {
       "outcomes": ["SCORE"],
-      "reason": "The ministry reports no score for the whole test; staff read the sum of the points."
+      "reason": { "$ref": "../tka/format.json#/unreported/0/reason" }
     }
   ],
   "levels": [
@@ -250,7 +250,9 @@
           },
           "maximum": {
             "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring."
+            "placeholder": {
+              "$ref": "../tka/format.json#/parts/1/sections/0/maximum/placeholder"
+            }
           },
           "scale": {
             "minimum": 0,
@@ -265,39 +267,7 @@
             "demands": ["part-scores-shown-to-candidate"]
           },
           "conversion": {
-            "table": [
-              [30, 100],
-              [29, 96.67],
-              [28, 93.33],
-              [27, 90],
-              [26, 86.67],
-              [25, 83.33],
-              [24, 80],
-              [23, 76.67],
-              [22, 73.33],
-              [21, 70],
-              [20, 66.67],
-              [19, 63.33],
-              [18, 60],
-              [17, 56.67],
-              [16, 53.33],
-              [15, 50],
-              [14, 46.67],
-              [13, 43.33],
-              [12, 40],
-              [11, 36.67],
-              [10, 33.33],
-              [9, 30],
-              [8, 26.67],
-              [7, 23.33],
-              [6, 20],
-              [5, 16.67],
-              [4, 13.33],
-              [3, 10],
-              [2, 6.67],
-              [1, 3.33],
-              [0, 0]
-            ],
+            "roundTo": 0.01,
             "placeholder": "SP428 names the scoring of SD/MI and SMP/MTs of 2026 classical, on a scale of 0 to 100, and gives no formula; the reference simulation reports the share of the 30 points earned, times 100, to two decimals.",
             "demands": ["scaled-score-from-a-table"]
           }
@@ -321,7 +291,7 @@
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "A survey of the Asesmen Nasional, which follows the subject in the same session and is no part of its score."
+        "note": { "$ref": "../tka/format.json#/parts/2/timeLimit/note" }
       },
       "sections": [
         {
@@ -390,7 +360,9 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
+              "note": {
+                "$ref": "../tka/format.json#/parts/1/sections/0/sharing/0/note"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },

@@ -17,7 +17,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::marks::endpoints::{described_item, markable, not_reserved, numbers};
+use super::outcome_values::{described_item, markable, numbers};
 use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, marks};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -76,7 +76,9 @@ pub(crate) struct TakenResponse {
     stimuli: Vec<ShownStimulus>,
     /// The candidate's responses, by response identifier, each in the JSON
     /// binding of QTI values; a file is named by its `id`, and not by the
-    /// name the candidate gave it, which may be their own.
+    /// name the candidate gave it, which may be their own. `extension` holds
+    /// that name's extension in lower case, when it has one of at most 10
+    /// ASCII letters and digits.
     #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>)]
     responses: Map<String, Value>,
     /// The outcomes to mark.
@@ -138,12 +140,17 @@ fn outcomes_to_mark(
         .collect()
 }
 
-/// `response`, in the JSON binding of QTI values, without the name of each
-/// file it holds, which the candidate chose.
+/// `response`, in the JSON binding of QTI values, with the extension of each
+/// file it holds in place of its name, which the candidate chose.
 fn without_file_names(mut response: Value) -> Value {
     fn unname(file: Option<&mut Value>) {
-        if let Some(file) = file.and_then(Value::as_object_mut) {
-            file.remove("name");
+        let Some(file) = file.and_then(Value::as_object_mut) else {
+            return;
+        };
+        let name = file.remove("name");
+        let name = name.as_ref().and_then(Value::as_str);
+        if let Some(extension) = name.and_then(kernel::extension) {
+            file.insert("extension".to_owned(), json!(extension));
         }
     }
     unname(response.pointer_mut("/base/file"));
@@ -456,7 +463,7 @@ pub(crate) async fn get_file(
         .responses
         .values()
         .flat_map(QtiValue::files)
-        .any(|held| held == named)
+        .any(|held| held.id == named)
     {
         return Err(ApiError::not_found(format!(
             "no file of the response {response} is {file}"
@@ -505,4 +512,33 @@ pub(crate) async fn return_taken(
         },
     )
     .await
+}
+
+/// The refusal of a marker's request on a response not reserved to them.
+pub(crate) fn not_reserved(response: ResponseToMarkId) -> ApiError {
+    ApiError::new(
+        Code::ResponseNotReserved,
+        format!("the response {response} is not reserved to the marker"),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// platform/marking#File that no browser knows
+    #[test]
+    fn a_file_is_shown_by_the_extension_of_its_name_alone() {
+        const MIME: &str = "application/octet-stream";
+        let named = json!({ "id": "fil_1", "mime": MIME, "name": "Budi Santoso.IPYNB" });
+        let shown = json!({ "id": "fil_1", "mime": MIME, "extension": "ipynb" });
+        let values = |file: &Value| {
+            [
+                json!({ "base": { "file": file } }),
+                json!({ "list": { "file": [file] } }),
+                json!({ "record": [{ "name": "scan", "base": { "file": file } }] }),
+            ]
+        };
+        assert_eq!(values(&named).map(without_file_names), values(&shown));
+    }
 }

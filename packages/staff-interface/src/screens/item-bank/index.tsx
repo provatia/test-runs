@@ -121,49 +121,36 @@ function versionOf(segment: string): number | undefined {
   return /^[1-9]\d{0,8}$/.test(segment) ? Number(segment) : undefined;
 }
 
-/** The screens of the area. */
+/** The screens of the area. Every role that reads content also writes it. */
 export const itemBankScreens: Screens<PathsOf<"/item-bank">> = {
-  "/item-bank": (_, { scopes }) => <ItemBank scopes={scopes} />,
-  "/item-bank/import": (_, { scopes }) =>
-    scopes.includes("content:write") ? <ImportPackage /> : undefined,
-  "/item-bank/new-test": (_, { scopes }) =>
-    scopes.includes("content:write") ? <NewTest /> : undefined,
-  "/item-bank/templates": (_, { scopes }) =>
-    scopes.includes("content:write") ? <Templates /> : undefined,
-  "/item-bank/templates/:template": ({ template }, { scopes }) =>
-    scopes.includes("content:write") ? (
-      <Template key={template} id={template} />
-    ) : undefined,
-  "/item-bank/templates/:template/sections/:section": (
-    { template, section },
-    { scopes },
-  ) =>
-    scopes.includes("content:write") ? (
-      <SectionScreen
-        key={`${template} ${section}`}
-        template={template}
-        section={section}
-      />
-    ) : undefined,
-  "/item-bank/assembly": (_, { scopes }) =>
-    scopes.includes("content:write") ? <NewAssembly /> : undefined,
-  "/item-bank/questions/new": (_, { scopes }) =>
-    scopes.includes("content:write") ? <NewQuestion /> : undefined,
-  "/item-bank/questions/paste": (_, { scopes }) =>
-    scopes.includes("content:write") ? <PasteQuestions /> : undefined,
-  "/item-bank/questions/new/preview": (_, { scopes }) =>
-    scopes.includes("content:write") ? <QuestionPreviewScreen /> : undefined,
-  "/item-bank/passages/new": (_, { scopes }) =>
-    scopes.includes("content:write") ? <NewPassage /> : undefined,
-  "/item-bank/question-sets/new": (_, { scopes }) =>
-    scopes.includes("content:write") ? <NewQuestionSet /> : undefined,
+  "/item-bank": () => <ItemBank />,
+  "/item-bank/import": () => <ImportPackage />,
+  "/item-bank/new-test": () => <NewTest />,
+  "/item-bank/templates": () => <Templates />,
+  "/item-bank/templates/:template": ({ template }) => (
+    <Template key={template} id={template} />
+  ),
+  "/item-bank/templates/:template/sections/:section": ({
+    template,
+    section,
+  }) => (
+    <SectionScreen
+      key={`${template} ${section}`}
+      template={template}
+      section={section}
+    />
+  ),
+  "/item-bank/assembly": () => <NewAssembly />,
+  "/item-bank/questions/new": () => <NewQuestion />,
+  "/item-bank/questions/paste": () => <PasteQuestions />,
+  "/item-bank/questions/new/preview": () => <QuestionPreviewScreen />,
+  "/item-bank/passages/new": () => <NewPassage />,
+  "/item-bank/question-sets/new": () => <NewQuestionSet />,
   "/item-bank/:content": ({ content }, { scopes }) => (
     <ContentScreen id={content} scopes={scopes} />
   ),
-  "/item-bank/:content/revision": ({ content }, { scopes }) =>
-    !scopes.includes("content:write") ? undefined : content.startsWith(
-        "itm_",
-      ) ? (
+  "/item-bank/:content/revision": ({ content }) =>
+    content.startsWith("itm_") ? (
       <ChangedQuestion id={content} />
     ) : content.startsWith("stm_") ? (
       <ChangedPassage id={content} />
@@ -172,10 +159,9 @@ export const itemBankScreens: Screens<PathsOf<"/item-bank">> = {
     ) : (
       <ChangedTest id={content} />
     ),
-  "/item-bank/:content/revision/preview": ({ content }, { scopes }) =>
-    scopes.includes("content:write") ? (
-      <ChangePreviewScreen id={content} />
-    ) : undefined,
+  "/item-bank/:content/revision/preview": ({ content }) => (
+    <ChangePreviewScreen id={content} />
+  ),
   "/item-bank/:content/versions/:version": (
     { content, version },
     { scopes },

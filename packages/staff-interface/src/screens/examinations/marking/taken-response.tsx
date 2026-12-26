@@ -148,11 +148,17 @@ export function TakenResponseScreen({
               />
             ) : null}
             <FileButton
-              label={words.saveFile(String(index + 1), file.mime)}
+              label={words.saveFile(
+                String(index + 1),
+                file.extension === undefined ? file.mime : `.${file.extension}`,
+              )}
               path={`/v1/responses/${taken.id}/files/${file.id}`}
-              // The marker is not given the name the candidate gave it, and
-              // the browser adds the extension of its media type.
-              name={`${taken.id}-${String(index + 1)}`}
+              // Without an extension, the browser adds that of the media type,
+              // if it knows one.
+              name={[
+                `${taken.id}-${String(index + 1)}`,
+                ...(file.extension === undefined ? [] : [file.extension]),
+              ].join(".")}
             />
           </Fragment>
         ))}

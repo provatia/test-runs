@@ -1,6 +1,7 @@
 //! Following the event log of a kernel that the test stands in for: a log
 //! that holds an event twice, one of a resource that is gone, or one of a
-//! change still under way, and a log whose next events are deleted.
+//! change still under way, a log whose next events are deleted, and one that
+//! the kernel refuses.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -16,6 +17,7 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::closing;
 use provatia_platform::examinations::kernel_requests::{self, Asked};
 use provatia_platform::id::{ExaminationId, OrganizationId, StaffMemberId};
+use provatia_platform::organizations;
 use provatia_platform::records::Actor;
 use provatia_service_testing::LocalServer;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
@@ -24,10 +26,15 @@ use serde_json::{Value, json};
 use sqlx::AssertSqlSafe;
 use time::OffsetDateTime;
 
+use crate::instance::exports::{EXPORT_DEADLINE, collector, latest};
 use crate::instance::results::{description, final_results};
-use crate::instance::{Instance, PlatformDatabase, SendChecked};
+use crate::instance::{Instance, PlatformDatabase, SendChecked, Served};
 use crate::kernel::{ATTEMPT, DELIVERY, admit, enter, refusal};
 use crate::support::published_entries;
+
+/// When an attempt completed that an event of the stand-in completes, 20
+/// minutes before the event was recorded.
+const COMPLETED_AT: &str = "2999-01-11T08:40:00Z";
 
 /// An instance whose one entry is admitted to [`ATTEMPT`], and that follows
 /// the event log of a stand-in kernel.
@@ -67,9 +74,15 @@ impl Followed {
                     json!({
                         "position": (index + 1).to_string(),
                         "type": kind,
-                        "occurred_at": "2027-01-11T09:00:00Z",
+                        "occurred_at": "2999-01-11T09:00:00Z",
+                        "actor": { "kind": "kernel" },
                         "resource": { "id": resource },
-                        "state": { "delivery": DELIVERY, "attempt": ATTEMPT, "skipped": skipped },
+                        "state": {
+                            "delivery": DELIVERY,
+                            "completed_at": COMPLETED_AT,
+                            "attempt": ATTEMPT,
+                            "skipped": skipped,
+                        },
                     })
                 })
                 .collect();
@@ -166,6 +179,58 @@ async fn applied(instance: &Instance, position: &str) {
     .unwrap_or_else(|_| panic!("the events up to {position} are applied"));
 }
 
+/// platform/operations#Event log unread since the start
+#[tokio::test]
+async fn a_log_that_the_kernel_refuses_from_the_start_on_lags_until_its_organisation_is_removed() {
+    let revoked =
+        Router::new().fallback(async || refusal(StatusCode::UNAUTHORIZED, "unauthenticated"));
+    let kernel = LocalServer::start(std::future::ready(revoked)).await;
+    let database = PlatformDatabase::create().await;
+    let organization = database.store_organization("Northfield").await;
+    let collector = collector().await;
+
+    let _served = Served::exporting(
+        &database,
+        env!("CARGO_BIN_EXE_provatia-platform"),
+        kernel.url().as_str(),
+        &collector,
+    )
+    .await;
+
+    let name = organization.to_string();
+    let of_the_organization = Some(("organization", name.as_str()));
+    let lag = || {
+        latest(
+            &collector,
+            "provatia.platform.event_log.lag",
+            of_the_organization,
+        )
+    };
+    let mut first = None;
+    tokio::time::timeout(EXPORT_DEADLINE, async {
+        while first.is_none() || lag() <= first {
+            first = first.or_else(lag);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("the lag grows: {first:?}, and then {:?}", lag()));
+
+    organizations::delete(&database.pool, organization, false)
+        .await
+        .expect("the organisation is removed");
+    tokio::time::timeout(EXPORT_DEADLINE, async {
+        let mut last = None;
+        while last != lag() {
+            last = lag();
+            // Meanwhile each value exported is greater than the one before.
+            tokio::time::sleep(Duration::from_secs(3)).await;
+        }
+    })
+    .await
+    .expect("the lag of a removed organisation is exported no longer");
+}
+
 /// One that released a result as it was completed shows solutions from its
 /// close on, for which the kernel is asked.
 ///
@@ -222,6 +287,37 @@ async fn an_examination_whose_delivery_is_gone_is_closed_by_a_request_and_when_i
         }
         assert_eq!(followed.state_of("examinations").await, "closed");
     }
+}
+
+/// The workers of two instances find one close due at once, and the event of
+/// it is read once it is recorded, as by an instance that is behind.
+///
+/// platform/operations#Close with two instances
+#[tokio::test]
+async fn a_close_that_two_instances_find_due_and_the_log_tells_of_is_recorded_once() {
+    let events = &[
+        ("attempt.completed", ATTEMPT),
+        ("delivery.closed", DELIVERY),
+    ];
+    let followed = Followed::new(Router::new(), events).await;
+    followed.complete(1).await;
+    let database = &followed.instance.database;
+    sqlx::query("UPDATE examinations SET closes_at = now() - interval '1 minute'")
+        .execute(&database.pool)
+        .await
+        .expect("its admission has ended");
+    let kernel = followed.kernel.url();
+    let tenant = database
+        .tenant(followed.organization, kernel.as_str())
+        .await;
+
+    let (first, second) = tokio::join!(closing::close_due(&tenant), closing::close_due(&tenant));
+    followed.happened.store(2, Ordering::Relaxed);
+    applied(&followed.instance, "2").await;
+
+    first.and(second).expect("it is closed");
+    let recorded = followed.recorded().await;
+    assert_eq!(recorded, ["entry.completed", "examination.closed"]);
 }
 
 /// The log of a tenant tells of its other clients' deliveries too. The kernel
@@ -298,6 +394,67 @@ async fn a_result_that_a_rescoring_skipped_is_counted_and_found_until_a_later_on
 async fn the_completion_of_an_attempt_the_kernel_no_longer_holds_completes_its_entry() {
     let followed = Followed::new(Router::new(), &[("attempt.completed", ATTEMPT)]).await;
     followed.complete(1).await;
+}
+
+/// platform/results#Time that ran out before an end the kernel missed
+#[tokio::test]
+async fn an_attempt_whose_time_ran_out_before_an_end_that_the_kernel_missed_is_dated_and_told_so() {
+    let results = async |query| {
+        let Json(mut page) = final_results(query, |_| 1.0);
+        page["data"][0]["completed_at"] = json!(COMPLETED_AT);
+        Json(page)
+    };
+    let kernel = Router::new()
+        .route("/v1/deliveries/{delivery}/results", get(results))
+        .route(
+            "/v1/content/{content}/versions/{version}/description",
+            get(async || Json(description())),
+        );
+    let events = &[
+        ("attempt.completed", ATTEMPT),
+        ("delivery.closed", DELIVERY),
+    ];
+    let followed = Followed::new(kernel, events).await;
+    // An end that passes takes longer than a test may.
+    sqlx::query("UPDATE examinations SET ends_at = '2999-01-11T08:50:00Z'")
+        .execute(&followed.instance.database.pool)
+        .await
+        .expect("the examination has an end");
+
+    followed.complete(2).await;
+    // A report is of a closed examination.
+    applied(&followed.instance, "2").await;
+
+    let told = followed
+        .instance
+        .request(Method::GET, "/v1/entry")
+        .header(AUTHORIZATION, format!("Bearer {}", followed.token))
+        .send_checked()
+        .await;
+    let told: Value = told.json();
+    assert_eq!(told["attempt_end"], "time_limit_elapsed", "{told}");
+    let session = followed
+        .instance
+        .staff_session(
+            followed.organization,
+            "rina@example.org",
+            &[Role::Administrator],
+        )
+        .await;
+    let read = async |path: &str| {
+        let path = format!("/v1/examinations/{}/{path}", followed.examination);
+        followed.instance.read(&path, &session).await
+    };
+    let report = read("report").await;
+    assert_eq!(
+        report["attendance"][0]["attempts"][0]["completed_at"],
+        COMPLETED_AT
+    );
+    let results = read("results").await;
+    assert_eq!(
+        results["data"][0]["attempts"][0]["completed_at"],
+        COMPLETED_AT
+    );
 }
 
 /// What is read from the kernel's resources, once its events are deleted, may
@@ -416,7 +573,7 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
             "attempt": attempt, "delivery": DELIVERY, "scored_test_version": 1,
             "status": "final", "revision": 1,
             "reason": "completion", "revised_at": "2027-01-11T09:41:07Z",
-            "created_at": "2027-01-11T09:41:07Z", "test_outcomes": {}, "items": [],
+            "completed_at": "2027-01-11T09:41:07Z", "test_outcomes": {}, "items": [],
         }))
     };
     let none = async || Json(json!({ "data": [], "next_cursor": null }));
@@ -447,6 +604,16 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
     .execute(pool)
     .await
     .expect("the entries admitted");
+    sqlx::query(
+        "INSERT INTO erasures (organization_id, erasure_id, candidate_record_id, candidate,
+                               accepted_at, asked_at, kernel_erasure_id, settled)
+         SELECT organization_id, organization_id, organization_id, 'candidate-7f3a',
+                now(), now(), 'ers_1', true
+         FROM organizations",
+    )
+    .execute(pool)
+    .await
+    .expect("an erasure that the kernel was asked for");
     applied(&instance, "1").await;
 
     are_deleted.store(true, Ordering::Relaxed);
@@ -467,4 +634,11 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
         .await
         .expect("the entries");
     assert_eq!((open, ended().await), (0, 102));
+    // The event that it is complete may be among those deleted.
+    let to_ask_again: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM erasures WHERE asked_at IS NULL")
+            .fetch_one(pool)
+            .await
+            .expect("the erasures");
+    assert_eq!(to_ask_again, 1);
 }

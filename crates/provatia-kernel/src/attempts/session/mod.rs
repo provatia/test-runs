@@ -14,7 +14,7 @@ use provatia_qti_runtime::{
     TestSession, TestState, WholePlan,
 };
 use provatia_service::log;
-use serde_json::json;
+use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -24,18 +24,19 @@ mod writes;
 use stored::{RecordLock, RestoredItems, StoredAttempt, stored_sections};
 pub(super) use stored::{Restore, begin_reading};
 use writes::FollowedState;
-pub(super) use writes::ItemWrite;
+pub(super) use writes::{Before, ItemWrite};
 
 use super::AttemptState;
 use super::breaks::Breaks;
 use super::completion;
-use super::following::{AttemptStatus, NamedTestPart, PositionChange};
+use super::effects::{self, Effect};
 use super::interaction_states::InteractionStates;
-use super::interventions::{self, Effect};
 use super::plan::DeliveredItem;
+use super::recorded;
+use super::reevaluation::{LeftOut, Refused};
 use super::rejections::{awaiting_opening, awaiting_stage, completed, suspended};
-use super::rescoring::{LeftOut, Refused};
 use super::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
+use super::status::{AttemptStatus, NamedTestPart, PositionChange};
 use super::timers::Timers;
 use super::trail::{Action, SuspensionReason, TrailKind};
 use crate::api::problem::ApiError;
@@ -346,15 +347,14 @@ impl AttemptSession {
     /// Ends the candidate's break as the kernel, in the attempt restored as
     /// of the moment the break reached its limit.
     async fn end_break_at_limit(&mut self, transaction: &mut Transaction) -> Result<(), ApiError> {
-        let presented = self.presented();
-        let before = self.item_sessions();
+        let before = self.before_change();
         self.resume()?;
-        interventions::write(
+        effects::write(
             transaction,
             (self.record.tenant, EventActor::Kernel),
             self,
             Effect::Resumed(Some(SuspensionReason::Break)),
-            (&presented, &before),
+            &before,
         )
         .await
     }
@@ -383,8 +383,7 @@ impl AttemptSession {
     /// kernel when the test has ended, as of the moment it did, and
     /// otherwise the record and the item sessions closed.
     async fn end_elapsed(&mut self, transaction: &mut Transaction) -> Result<(), ApiError> {
-        let presented = self.presented();
-        let before = self.item_sessions();
+        let before = self.before_change();
         let left = self
             .session
             .position(&self.record.content)
@@ -428,7 +427,7 @@ impl AttemptSession {
             self.change_limits();
         }
         self.move_on(transaction, left.as_ref(), &elapsed).await?;
-        completion::write(transaction, self, EventActor::Kernel, (&presented, &before)).await
+        completion::write(transaction, self, EventActor::Kernel, &before).await
     }
 
     /// Moves the candidate to the next item, as their own move would, where
@@ -483,6 +482,14 @@ impl AttemptSession {
         .await
     }
 
+    /// The attempt as it stands, before a change.
+    pub(super) fn before_change(&self) -> Before {
+        Before {
+            presented: self.presented(),
+            item_sessions: self.item_sessions(),
+        }
+    }
+
     /// Whether each item restored, by plan index, has been presented.
     pub(super) fn presented(&self) -> Vec<bool> {
         self.plan
@@ -500,7 +507,7 @@ impl AttemptSession {
         self.session
             .terminate(&self.record.content, timestamp(self.record.now))
             .map_err(|rejection| {
-                interventions::rejected("an open attempt cannot be terminated", &rejection)
+                effects::rejected("an open attempt cannot be terminated", &rejection)
             })
     }
 
@@ -509,7 +516,7 @@ impl AttemptSession {
         self.session
             .suspend(&self.record.content, timestamp(self.record.now))
             .map_err(|rejection| {
-                interventions::rejected("an attempt in progress cannot be suspended", &rejection)
+                effects::rejected("an attempt in progress cannot be suspended", &rejection)
             })?;
         self.record.state = AttemptState::Suspended;
         Ok(())
@@ -523,7 +530,7 @@ impl AttemptSession {
         self.session
             .resume(&self.record.content, timestamp(self.record.now))
             .map_err(|rejection| {
-                interventions::rejected("a suspended attempt cannot be resumed", &rejection)
+                effects::rejected("a suspended attempt cannot be resumed", &rejection)
             })?;
         self.record.end_wait();
         if awaited && self.session.awaited_opening().is_none() {
@@ -895,6 +902,30 @@ impl<P: Following> AttemptSession<P> {
                     [("item", json!(key.to_string()))],
                 )
             })
+    }
+
+    /// Whether the candidate may see the item of `key` and their responses to
+    /// it: until its last attempt ends, and then where its effective
+    /// `allow-review` is true.
+    pub(super) fn is_shown(&self, key: &ItemKey) -> bool {
+        self.session
+            .item_feedback(&self.record.content, key)
+            .is_some()
+    }
+
+    /// The responses recorded to the item of `key`, each in the JSON binding
+    /// of QTI values, as its candidate is given them: none where the item is
+    /// not shown.
+    pub(super) fn shown_responses(
+        &self,
+        key: &ItemKey,
+    ) -> Result<BTreeMap<Identifier, Value>, ApiError> {
+        let (item, session) = self.item(key)?;
+        Ok(if self.is_shown(key) {
+            recorded::responses(item.item(), &session)
+        } else {
+            BTreeMap::new()
+        })
     }
 
     /// The revision of the item session at `index`, or `None` before the

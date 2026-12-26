@@ -156,6 +156,19 @@ change "$PROVATIA_PLATFORM_URL/v1/me" --data '{"locale": null}' > /dev/null
 { "locale": "id" }
 ```
 
+A request that replaces a score is made in the same way, on what the score was read from:
+
+| Request | Its `If-Match` holds the `ETag` of |
+|---|---|
+| [Correcting a score](marking.md#correcting-a-score) | `GET /v1/responses/{response}/marks` |
+| Giving [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out) | `GET /v1/attempts/{attempt}/result` |
+| Giving [a score from elsewhere](results.md#scores-from-elsewhere) | `GET /v1/examinations/{examination}/entries/{entry}`, whose tag its scores change too |
+
+A `PUT` of the score held already is answered as carried out, whatever tag it names, so one whose answer was lost may be sent again as it was. Without an `If-Match`, these replace what a colleague stored:
+
+- A list, of [candidates](examinations.md#from-a-list) or of [candidate records](candidates.md#importing-candidate-records), since it comes from a register that is right whatever is stored. Its answer gives what it changed as it was before.
+- A candidate's [photo](candidates.md#photos): the last one stored stands.
+
 ## Idempotency
 
 A request to a staff endpoint that creates a resource or acts on one may carry an `Idempotency-Key` header, as a request to the kernel may ([Idempotency](../kernel-api/conventions.md#idempotency)); the OpenAPI description names it among the parameters of each such operation. The keys of each organisation are kept apart, so one key may serve each. Repeated with the same key and the same request within 24 hours, the request creates nothing and acts on nothing, and is answered with the resource the first request created or acted on, as it now stands, without a secret that request disclosed:
@@ -246,6 +259,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `entry_waiting` | A withdrawal of an entry that is waiting |
 | 409 | `attempt_open` | A withdrawal of an entry whose attempt is open, or such an entry left waiting by an admission of every waiting entry |
 | 409 | `attempt_started` | A change of an entry's additional seconds once an attempt of it has started or is starting, or of an examination's `part_schedule` once an attempt of it has started |
+| 409 | `attempt_changed` | A [move](examinations.md#moving-an-entry) of an entry whose candidate has begun or ended an attempt since the client read it |
 | 409 | `no_open_attempt` | An intervention in an entry whose attempt is completed, or whose candidate never started one |
 | 409 | `attempt_suspended` | A suspension of an attempt that is suspended |
 | 409 | `attempt_not_suspended` | A resumption of an attempt that is in progress |
@@ -273,7 +287,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `question_not_editable` | A version of an item [read as a question](item-bank.md#questions) that holds what a question does not |
 | 409 | `content_in_use` | A deletion of content that an examination, a test version, or a delivery references, as `referenced_by` states |
 | 410 | `position_expired` | A read of the [event log](events.md#how-long-events-are-kept) after a position whose next events are deleted; `position` is the one to go on after |
-| 412 | `precondition_failed` | A [change](#changes) of a resource, or a signature of a [report](invigilation.md#report-of-an-examination), changed since its `ETag` was read; read it again |
+| 412 | `precondition_failed` | A [change](#changes) of a resource or of a score, or a signature of a [report](invigilation.md#report-of-an-examination), changed since its `ETag` was read; read it again |
 | 413 | `body_too_large` | A body over the [limit](../platform.md#limits) of its endpoint |
 | 415 | `unsupported_media_type` | A body of another media type than the endpoint takes |
 | 422 | `invalid_request` | A member, parameter, or identifier is not valid, or none that the endpoint takes, as `errors` names |
@@ -287,7 +301,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 422 | `too_many_entries` | An addition or a move of entries to a published examination that would then have more than 999,999, or the publication of one with more |
 | 422 | `unknown_access_code` | No entry the candidate may enter has the access code |
 | 422 | `start_code_wrong` | A start of an attempt with a start code of neither the current period nor the one before |
-| 428 | `precondition_required` | A [change](#changes) or a signature without `If-Match` |
+| 428 | `precondition_required` | A [change](#changes) of a resource or of a score, or a signature, without `If-Match` |
 | 500 | `internal_error` | A failure of the platform, logged; the request may be repeated |
 | 502 | `cat_engine_failed` | The kernel reached no CAT engine or token endpoint, or one refused its call; the request may be repeated |
 | 503 | `temporarily_unavailable` | The platform cannot serve the request now; it may be repeated after the seconds that the header `Retry-After` gives, as every answer with 503 does |

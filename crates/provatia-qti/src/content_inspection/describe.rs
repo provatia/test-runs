@@ -12,8 +12,8 @@ use crate::expression::{BinaryOperator, Expression, UnaryOperator, VariadicOpera
 use crate::item::{AssessmentItem, AssessmentStimulus};
 use crate::simple_types::{Identifier, Views};
 use crate::test::{
-    AssessmentItemRef, AssessmentSection, AssessmentTest, Member, NavigationMode, SectionAssembly,
-    SubmissionMode, TestPart, TestPartSection, TimeLimits,
+    AssessmentItemRef, AssessmentSection, AssessmentTest, ItemControl, Member, NavigationMode,
+    SectionAssembly, SubmissionMode, TestPart, TestPartSection, TimeLimits,
 };
 use crate::variable_value::Single;
 use crate::variables::{
@@ -63,6 +63,9 @@ impl TimeLimitsDescription {
 pub struct TestStructure {
     /// The test's own time limits.
     pub time_limits: TimeLimitsDescription,
+    /// Whether the [`ItemControl`] in force for any of its item references
+    /// allows a review and shows the solution.
+    pub shows_solutions: bool,
     /// Its test parts.
     pub parts: Vec<PartStructure>,
 }
@@ -359,7 +362,7 @@ impl AssessmentSection {
     ) -> Description {
         let mut walk = SectionWalk::new(items, sections);
         // A section document's own structure is not described.
-        let _ = walk.section(None, self);
+        let _ = walk.section(None, self, ItemControl::default());
         Description {
             kind: DocumentKind::Section(walk.described),
             identifier: self.identifier.clone(),
@@ -446,6 +449,7 @@ impl AssessmentTest {
         let mut walk = SectionWalk::new(items, sections);
         walk.context_variables
             .add(self.context_declarations.iter().map(variable));
+        let control = |part: &TestPart| ItemControl::default().within(&part.controls);
         let parts = self
             .test_parts
             .iter()
@@ -466,11 +470,13 @@ impl AssessmentTest {
                     .sections
                     .iter()
                     .flat_map(|section| match section {
-                        TestPartSection::Section(section) => walk.section(None, section),
+                        TestPartSection::Section(section) => {
+                            walk.section(None, section, control(part))
+                        }
                         TestPartSection::SectionRef(section_ref) => walk
                             .section_ref(None, &section_ref.href)
                             .map_or_else(Vec::new, |(name, section)| {
-                                walk.section(Some(name), section)
+                                walk.section(Some(name), section, control(part))
                             }),
                     })
                     .collect(),
@@ -478,6 +484,7 @@ impl AssessmentTest {
             .collect();
         let structure = TestStructure {
             time_limits: TimeLimitsDescription::of(self.time_limits.as_ref()),
+            shows_solutions: walk.shows_solutions,
             parts,
         };
         let plays_itself = plays_sound(&self.rubric_blocks)
@@ -556,6 +563,8 @@ struct SectionWalk<'s, I, S> {
     context_variables: Listed<ContextVariable>,
     /// Whether a section or an item met plays a sound.
     plays_sound: bool,
+    /// Whether a review shows the solution at an item reference met.
+    shows_solutions: bool,
     described: SectionsDescription,
 }
 
@@ -602,6 +611,7 @@ where
             interactions: Listed::default(),
             context_variables: Listed::default(),
             plays_sound: false,
+            shows_solutions: false,
             described: SectionsDescription {
                 adaptive_sections: Vec::new(),
                 unresolved_items: Vec::new(),
@@ -614,41 +624,45 @@ where
     /// Describes `section`, held by the section document named `document`,
     /// or by the document described for `None`, and what its members hold,
     /// returning its structure and that of the sections it holds, in
-    /// document order. The sections entered are kept in a list, since
-    /// section documents may lead from one to the next further than the
-    /// stack reaches.
+    /// document order; `control` is in force around it. The sections entered
+    /// are kept in a list, since section documents may lead from one to the
+    /// next further than the stack reaches.
     fn section<'m>(
         &mut self,
         document: Option<&'s str>,
         section: &'m AssessmentSection,
+        control: ItemControl,
     ) -> Vec<SectionStructure>
     where
         's: 'm,
     {
         let mut structure = Vec::new();
-        let mut open = vec![(document, self.enter(section, 0, &mut structure))];
+        let members = self.enter(section, 0, &mut structure);
+        let mut open = vec![(document, control.within(&section.controls), members)];
         loop {
             let depth = open.len();
-            let Some((document, members)) = open.last_mut() else {
+            let Some((document, control, members)) = open.last_mut() else {
                 break;
             };
-            let document = *document;
+            let (document, control) = (*document, *control);
             match members.next() {
                 None => {
                     open.pop();
                 }
                 Some(Member::ItemRef(item_ref)) => {
+                    let control = control.within(&item_ref.controls);
+                    self.shows_solutions |= control.allow_review && control.show_solution;
                     self.item_ref(document, item_ref);
                 }
                 Some(Member::Section(section)) => {
                     let members = self.enter(section, depth, &mut structure);
-                    open.push((document, members));
+                    open.push((document, control.within(&section.controls), members));
                 }
                 Some(Member::SectionRef(section_ref)) => {
                     let named = self.section_ref(document, &section_ref.href);
                     if let Some((name, section)) = named {
                         let members = self.enter(section, depth, &mut structure);
-                        open.push((Some(name), members));
+                        open.push((Some(name), control.within(&section.controls), members));
                     }
                 }
             }

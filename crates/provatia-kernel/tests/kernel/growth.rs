@@ -598,7 +598,8 @@ async fn a_candidates_requests_write_no_more_than_was_measured() {
         ("save", 3, 1_880),
         ("submission", 3, 1_920),
         ("move", 4, 1_950),
-        ("end", 9, 5_000),
+        // 47 bytes of it say in the event when the attempt completed.
+        ("end", 9, 5_080),
     ];
     for ((operation, rows, bytes), (_, budget_rows, budget_bytes)) in written.iter().zip(most) {
         assert!(

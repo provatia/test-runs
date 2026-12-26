@@ -82,6 +82,23 @@ test("an option shows an image by its alternative text, and a formula and a scri
   ]);
 });
 
+/** player/rendering#Options that are kanji with furigana */
+test("an option gives each annotation of ruby in brackets after its base, in those of the ruby where it has any, and none where the annotation is empty", async () => {
+  const { list } = await placeList(
+    itemMarkup(
+      '<p>これは<qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A"><ruby>本<rt>ほん</rt></ruby>です</qti-inline-choice><qti-inline-choice identifier="B"><ruby>漢<rt>かん</rt>字<rt>じ</rt></ruby></qti-inline-choice><qti-inline-choice identifier="C"><ruby>月<rp>【</rp><rt>つき</rt><rp>】</rp></ruby></qti-inline-choice><qti-inline-choice identifier="D"><ruby><rb>Mars</rb> <rtc><rt>red</rt></rtc></ruby></qti-inline-choice><qti-inline-choice identifier="E"><ruby>月<rt> </rt></ruby></qti-inline-choice></qti-inline-choice-interaction></p>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>',
+    ),
+  );
+  expect([...list.options].slice(1).map(({ text }) => text)).toEqual([
+    "本(ほん)です",
+    "漢(かん)字(じ)",
+    "月【つき】",
+    "Mars (red)",
+    "月",
+  ]);
+});
+
 /**
  * player/rendering#Inline choice
  */
@@ -117,6 +134,22 @@ test("read-only, the list is marked aria-readonly and an option picked with the 
   expect(component.response).toEqual(responses.RESPONSE);
   expect(reported).toEqual(new Map());
   expect(list.getAttribute("aria-readonly")).toBe("true");
+});
+
+test("an option picked again, once the host has shown another response in its place, is recorded again", async () => {
+  const { item, list, reported } = await placeList(moons());
+  list.focus();
+  await userEvent.keyboard("o");
+  expect(reported.get("RESPONSE")).toEqual({ base: { identifier: "X" } });
+  reported.clear();
+  item.responses = {
+    ["RESPONSE" as ResponseId]: { base: { identifier: "Y" } },
+  };
+  await item.updateComplete;
+  await expect.poll(() => list.value).toBe("Y");
+  await userEvent.keyboard("o");
+  expect(list.value).toBe("X");
+  expect(reported.get("RESPONSE")).toEqual({ base: { identifier: "X" } });
 });
 
 test("the first option shows the interaction's data-prompt, and the list the response recorded", async () => {

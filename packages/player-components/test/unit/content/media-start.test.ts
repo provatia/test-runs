@@ -61,7 +61,7 @@ test("a recording that the device stops before its end has the control that play
     throw new Error("the item shows no recording");
   }
   recording.src = silence(1);
-  await expect.poll(() => recording.currentTime).toBeGreaterThan(0.1);
+  await expect.poll(() => recording.currentTime).toBeGreaterThan(0.4);
   expect(control()).toBeNull();
 
   recording.pause();
@@ -72,7 +72,8 @@ test("a recording that the device stops before its end has the control that play
   const reached = recording.currentTime;
   await userEvent.click(control() as Element);
   await expect.poll(control).toBeNull();
-  expect(recording.currentTime).toBeGreaterThanOrEqual(reached);
+  // WebKit goes on from what has been heard, a tenth of a second behind.
+  expect(recording.currentTime).toBeGreaterThan(reached - 0.2);
   await expect.poll(() => recording.ended).toBe(true);
   expect(control()).toBeNull();
 });

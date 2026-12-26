@@ -34,7 +34,7 @@ const UPLOAD: &str = r#"<qti-upload-interaction response-identifier="RESPONSE">
 /// Adds rows of the tenant `$1` to every table its requests leave empty, and
 /// more rows than one transaction deletes to a table of each kind. What is
 /// queued is never due.
-const FILLED: [&str; 19] = [
+const FILLED: [&str; 20] = [
     "INSERT INTO deliveries (tenant_id, delivery_id, test_id, test_version, title, review_policy, state,
                              end_waits_for_answers, answers_final_when_chosen, time_warning_minutes)
      SELECT tenant_id, gen_random_uuid(), test_id, test_version, title, 'none', 'closed',
@@ -49,6 +49,8 @@ const FILLED: [&str; 19] = [
     "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at)
      SELECT tenant_id, attempt_id, 'infinity' FROM attempts WHERE tenant_id = $1
      ON CONFLICT DO NOTHING",
+    "INSERT INTO break_requests (tenant_id, attempt_id, save)
+     SELECT tenant_id, attempt_id, 'break-1' FROM attempts WHERE tenant_id = $1",
     "INSERT INTO bulk_jobs (tenant_id, job_id, kind, preview, queued_at, claimed_until)
      VALUES ($1, gen_random_uuid(), 'rescoring', false, now(), 'infinity')",
     "INSERT INTO candidate_files (tenant_id, file_id, attempt_id, media_type, size)
@@ -78,11 +80,11 @@ const FILLED: [&str; 19] = [
      SELECT tenant_id, attempt_id, 0, '{}', 0, '{}' FROM attempts WHERE tenant_id = $1",
     "INSERT INTO parts (tenant_id, root_id, path, bytes)
      SELECT tenant_id, root_id, path, '' FROM root_paths WHERE tenant_id = $1",
-    "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision)
-     SELECT tenant_id, attempt_id, attempt_id, delivery_id, candidate, preview, 'final', 1
+    "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision, completed_at)
+     SELECT tenant_id, attempt_id, attempt_id, delivery_id, candidate, preview, 'final', 1, now()
      FROM attempts WHERE tenant_id = $1",
-    "INSERT INTO result_revisions (tenant_id, result_id, revision, reason, status, content, items)
-     SELECT tenant_id, result_id, 1, 'completion', 'final', '{}', '[]' FROM results WHERE tenant_id = $1",
+    "INSERT INTO result_revisions (tenant_id, result_id, revision, reason, status, content, items, created_at)
+     SELECT tenant_id, result_id, 1, 'completion', 'final', '{}', '[]', completed_at FROM results WHERE tenant_id = $1",
     "INSERT INTO test_version_documents (tenant_id, test_id, test_version, content_id, content_version, path)
      SELECT tenant_id, content_id, version, content_id, version, 'test.xml' FROM content_versions WHERE tenant_id = $1",
     "INSERT INTO topics (tenant_id, topic_id, topic, key)
@@ -126,7 +128,6 @@ fn held(rows: &[(String, i64)]) -> Vec<(&str, i64)> {
         .collect()
 }
 
-/// The UUID of `tenant`.
 fn uuid(tenant: &str) -> uuid::Uuid {
     tenant
         .parse::<TenantId>()

@@ -3,6 +3,7 @@
 
 use std::iter;
 
+use provatia_authoring::questions::spoken;
 use quick_xml::escape::escape;
 
 use super::SCHEMA;
@@ -89,7 +90,7 @@ impl Media {
                 image(320, squares)
             }
             Self::Recording(silent) => recording(silent),
-            Self::RecordingModule => include_bytes!("recording.js").to_vec(),
+            Self::RecordingModule => spoken::MODULE.as_bytes().to_vec(),
             Self::OptionFigure(place) => image(80, [OPTION_FIGURES[place].2.to_owned()]),
         }
     }

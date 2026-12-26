@@ -18,8 +18,10 @@ import { useDrafts } from "../forms/draft-store.tsx";
 import { Form } from "../forms/form.tsx";
 import { onceSent } from "../forms/once-sent.ts";
 import { useKeysSetting } from "../keys.ts";
+import { shownLanguage } from "../language/language.ts";
 import type { Language } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
+import { accountStrings } from "../locales/part-strings.ts";
 import { Page } from "../navigation/page.tsx";
 import { useToast } from "../toast.tsx";
 import { OwnSessions } from "./own-sessions.tsx";
@@ -35,19 +37,28 @@ function LanguageField({
   readonly me: Me;
   readonly onChanged: (me: Me) => void;
 }): ReactNode {
-  const strings = useStrings();
+  const { languages } = useStrings();
+  const words = accountStrings.useStrings().account;
   const choosing = useOperation();
   // The staff member the page holds has no tag, which this read gives; the
   // choice is offered once it has come.
   const own = useLoaded<Me>("/v1/me");
   const [tag, setTag] = useState<string>();
+  const show = async (changed: Me) => {
+    // The page stays as it is, with the focus, until it has its words. Where
+    // they do not load, it says so.
+    await accountStrings
+      .load(shownLanguage(changed.locale, navigator.languages))
+      .catch(() => undefined);
+    onChanged(changed);
+  };
   const read: Read = {
     tag: tag ?? own.tag,
     renew: async () => {
       const again = await request<Me>("GET", "/v1/me");
       if (again.ok) {
         setTag(again.tag);
-        onChanged(again.value);
+        await show(again.value);
       }
     },
   };
@@ -59,7 +70,7 @@ function LanguageField({
     });
     if (changed !== undefined) {
       setTag(changed.tag);
-      onChanged(changed.value);
+      await show(changed.value);
     }
   };
   if (read.tag === undefined) {
@@ -69,12 +80,12 @@ function LanguageField({
     <>
       <RefusalNotice refusal={choosing.refusal} />
       <Select<LanguageChoice>
-        label={strings.account.language}
+        label={words.language}
         value={me.locale ?? "browser"}
         options={[
-          { value: "browser", label: strings.account.browserLanguage },
-          { value: "en", label: strings.languages.en },
-          { value: "id", label: strings.languages.id },
+          { value: "browser", label: words.browserLanguage },
+          { value: "en", label: languages.en },
+          { value: "id", label: languages.id },
         ]}
         onChange={choose}
       />
@@ -85,12 +96,13 @@ function LanguageField({
 /** The form that changes the staff member's password. */
 function PasswordForm(): ReactNode {
   const strings = useStrings();
+  const words = accountStrings.useStrings().account;
   const say = useToast();
   const changing = useOperation();
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const { rules } = strings.account;
+  const { rules } = words;
 
   const change = async () => {
     const changed = await changing.send<undefined>("POST", "/v1/me/password", {
@@ -101,16 +113,16 @@ function PasswordForm(): ReactNode {
     if (changed !== undefined) {
       setCurrent(onceSent(current, ""));
       setPassword(onceSent(password, ""));
-      say(strings.account.changed);
+      say(words.changed);
     }
   };
 
   return (
     <section className="staff-form">
-      <h2>{strings.account.passwordHeading}</h2>
+      <h2>{words.passwordHeading}</h2>
       <Form operation={changing} rules={rules} onSubmit={change}>
         <TextField
-          label={strings.account.currentPassword}
+          label={words.currentPassword}
           type="password"
           name="current_password"
           autoComplete="current-password"
@@ -120,7 +132,7 @@ function PasswordForm(): ReactNode {
           {...errorAt(changing.refusal, rules, "/current_password")}
         />
         <TextField
-          label={strings.account.newPassword}
+          label={words.newPassword}
           description={strings.signInLink.passwordDescription}
           type="password"
           name="password"
@@ -136,7 +148,7 @@ function PasswordForm(): ReactNode {
           {...errorAt(changing.refusal, rules, "/code")}
         />
         <Button variant="primary" type="submit">
-          {strings.account.change}
+          {words.change}
         </Button>
       </Form>
     </section>
@@ -145,7 +157,7 @@ function PasswordForm(): ReactNode {
 
 /** The choice whether keys do what buttons do. */
 function KeysField(): ReactNode {
-  const words = useStrings().account;
+  const words = accountStrings.useStrings().account;
   const [isOn, setIsOn] = useKeysSetting();
   return (
     <Checkbox
@@ -173,7 +185,7 @@ export function Account({
   const strings = useStrings();
   const leaving = useOperation();
   const drafts = useDrafts();
-  const words = strings.account;
+  const words = accountStrings.useStrings().account;
   const signOut = async () => {
     const answer = await leaving.answerTo<undefined>("POST", "/v1/sign-out");
     // A staff session that had ended before is signed out as well.

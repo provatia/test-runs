@@ -22,6 +22,14 @@ fn stated() -> Value {
     })
 }
 
+/// What an answer names where a test that limits no time takes [`stated`].
+fn times_left_out() -> Value {
+    json!([
+        { "field": "/additional_seconds/P1", "entries": 1 },
+        { "field": "/additional_seconds/P2", "entries": 1 },
+    ])
+}
+
 /// A published examination of [`two_parts`] with one entry, which states
 /// [`stated`].
 async fn with_stated() -> Published {
@@ -94,6 +102,7 @@ async fn a_moved_candidate_begins_with_the_time_and_the_values_of_the_entry_they
     .json_with(StatusCode::OK);
 
     assert_eq!(stated_by(&moved["added"]), stated());
+    assert_eq!(moved["left_out"], json!([]));
     let listed = format!("/v1/examinations/{make_up}/entries");
     let listed = published.instance.read(&listed, &published.session).await;
     assert_eq!(stated_by(&listed["data"][0]), stated());
@@ -145,6 +154,7 @@ async fn a_move_leaves_out_the_time_that_the_other_test_does_not_limit() {
             .get("additional_seconds")
             .is_none_or(|time| *time == json!({}))
     );
+    assert_eq!(moved["left_out"], times_left_out());
 }
 
 /// platform/entries#Absent entered with the score of the earlier stage
@@ -189,13 +199,7 @@ async fn a_preview_names_what_the_other_test_does_not_take_and_enters_nobody() {
         .await
         .json_with(StatusCode::OK);
 
-    assert_eq!(
-        told["left_out"],
-        json!([
-            { "field": "/additional_seconds/P1", "entries": 1 },
-            { "field": "/additional_seconds/P2", "entries": 1 },
-        ])
-    );
+    assert_eq!(told["left_out"], times_left_out());
     let listed = format!("/v1/examinations/{other}/entries");
     let listed = published.instance.read(&listed, &published.session).await;
     assert_eq!(listed["data"], json!([]));

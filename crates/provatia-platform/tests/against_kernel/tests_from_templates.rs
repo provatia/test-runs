@@ -44,8 +44,11 @@ pub(crate) fn filled(template: &str, item: &str) -> Value {
     let sections = parts.iter().flat_map(|part| &part.sections);
     let sections = sections.filter(|section| section.question_count > 0);
     let sections = sections.map(|section| {
-        // The templates filled here ask for whole points.
-        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the templates filled here ask for whole points"
+        )]
         let count = match section.places.len() {
             0 => section.points as usize,
             places => places,

@@ -13,31 +13,6 @@ use super::texts::{AFTER_GAPS, DICTATED, GAPS, Gap, OTHER_WORDS, PARAGRAPHS, TRA
 use crate::Result;
 use crate::format_sheet::{QuestionKind, Scoring};
 
-/// Refuses a question of `kind` that has not the right answers and the
-/// choices of the text the writer has for it.
-fn as_written(
-    identifier: &str,
-    kind: &QuestionKind,
-    answers: usize,
-    choices: Option<usize>,
-) -> Result<()> {
-    if (kind.answers(), kind.choices()) == (Some(answers), choices) {
-        return Ok(());
-    }
-    let choices = choices.map_or_else(String::new, |choices| format!(" and {choices} choices"));
-    Err(format!("{identifier}: the writer's text has {answers} right answers{choices}").into())
-}
-
-/// The text of [`GAPS`] with what `written` puts in each of them, given its
-/// number.
-fn gapped_text(mut written: impl FnMut(usize, &Gap) -> String) -> String {
-    let gaps = GAPS.iter().zip(1..);
-    let text: String = gaps
-        .map(|(gap, number)| gap.before.to_owned() + &written(number, gap))
-        .collect();
-    text + AFTER_GAPS
-}
-
 /// A text whose gaps are each filled from a list of its own.
 pub(super) fn drop_downs(
     identifier: &str,
@@ -229,6 +204,31 @@ pub(super) fn dictation(
         )],
         body: vec![text_box(kind, "Ketik kalimat yang Anda dengar.")],
     })
+}
+
+/// Refuses a question of `kind` that has not the right answers and the
+/// choices of the text the writer has for it.
+fn as_written(
+    identifier: &str,
+    kind: &QuestionKind,
+    answers: usize,
+    choices: Option<usize>,
+) -> Result<()> {
+    if (kind.answers(), kind.choices()) == (Some(answers), choices) {
+        return Ok(());
+    }
+    let choices = choices.map_or_else(String::new, |choices| format!(" and {choices} choices"));
+    Err(format!("{identifier}: the writer's text has {answers} right answers{choices}").into())
+}
+
+/// The text of [`GAPS`] with what `written` puts in each of them, given its
+/// number.
+fn gapped_text(mut written: impl FnMut(usize, &Gap) -> String) -> String {
+    let gaps = GAPS.iter().zip(1..);
+    let text: String = gaps
+        .map(|(gap, number)| gap.before.to_owned() + &written(number, gap))
+        .collect();
+    text + AFTER_GAPS
 }
 
 #[cfg(test)]

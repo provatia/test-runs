@@ -12,7 +12,7 @@ use utoipa::ToSchema;
 
 use super::entries::GivenScores;
 use super::{Examination, entries};
-use crate::marking::marks::endpoints::{number, outcome_value};
+use crate::marking::outcome_values::{number, outcome_value};
 use crate::results::is_target;
 use crate::results::outcomes::NumberType;
 
@@ -259,7 +259,10 @@ mod tests {
                     { "identifier": "INTERVIEW", "cardinality": "single", "base_type": "float",
                       "external_scored": "human" },
                 ],
-                "structure": { "time_limits": {}, "parts": [part("SKB", "Bidang"), chosen] },
+                "structure": {
+                    "time_limits": {}, "shows_solutions": false,
+                    "parts": [part("SKB", "Bidang"), chosen],
+                },
                 "interactions": [], "context_variables": [], "adaptive_sections": adaptive_sections,
                 "features": [], "items": [], "vendor_extensions": [],
                 "plays_sound": false,

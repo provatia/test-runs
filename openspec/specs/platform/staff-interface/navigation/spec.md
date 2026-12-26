@@ -21,6 +21,10 @@ The staff interface SHALL have four areas, examinations, the item bank, candidat
 - **WHEN** an invigilator assigned to "Lab 2" alone opens a draft with entries in "Lab 2" and "Lab 3", and later the same examination published
 - **THEN** its page leads to its candidates, and once published to its access codes and invigilation, and offers neither its settings, its publication, its close, nor its deletion
 
+#### Scenario: Examination of one's own with its first room
+- **WHEN** a coordinator creates an examination, and enters its first candidate in the room "Lab 2" without signing in again
+- **THEN** its page offers its rooms, its settings, its publication, and its deletion as before
+
 ### Requirement: Address that a role does not give
 The address of a screen that a staff member's roles do not give SHALL answer that no page of theirs has it, with a way to where they begin. No screen SHALL ask the assessment platform for what their roles refuse, nor lead to a screen they do not have.
 

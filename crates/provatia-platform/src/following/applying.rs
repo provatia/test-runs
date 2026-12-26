@@ -307,7 +307,7 @@ async fn complete(
     }
     let ended: Vec<_> = completions
         .iter()
-        .map(|one| (&one.attempt, one.actor, Some(one.occurred_at)))
+        .map(|one| (&one.attempt, one.actor, one.completed_at))
         .collect();
     // An attempt completed before, as one an entry admitted again to start
     // another last started, completes its entry no more.

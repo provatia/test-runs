@@ -15,6 +15,7 @@ mod served;
 mod staff;
 pub(crate) mod staff_operations;
 mod statements;
+pub(crate) mod waiting;
 
 pub(crate) use answer::{Answer, SendChecked};
 pub(crate) use provatia_service_testing::wait_for_locks;
@@ -294,6 +295,32 @@ pub(crate) fn sealing_key() -> SealingKeys {
     .into()
 }
 
+/// An instance of the assessment platform on the database at `url`, with
+/// `configuration`, which nothing serves yet.
+pub(crate) async fn open(
+    url: &str,
+    configuration: &Configuration,
+) -> provatia_platform::instance::Instance {
+    let pool = DATABASE
+        .open(url)
+        .await
+        .expect("the test database is reachable");
+    let pages = Pages::read(
+        &configuration.staff_interface_directory,
+        &configuration.candidate_interface_directory,
+        &configuration.kernel_url,
+    )
+    .await
+    .expect("the bundles of the tests are read");
+    let fonts = ReportFonts::read(&configuration.font_directory)
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+    let state = ApiState::start(pool, configuration, fonts)
+        .await
+        .expect("the instance listens for notifications");
+    provatia_platform::instance::Instance::new(state, pages)
+}
+
 /// The assessment platform, served on a local port of the test's process
 /// on a database of its own, as a client of a kernel. It stops serving when
 /// this is dropped.
@@ -366,26 +393,7 @@ impl Instance {
         // connections close when the server stops.
         let url = database.url().to_owned();
         let state = configuration.clone();
-        let app = async move {
-            let pool = DATABASE
-                .open(&url)
-                .await
-                .expect("the test database is reachable");
-            let pages = Pages::read(
-                &state.staff_interface_directory,
-                &state.candidate_interface_directory,
-                &state.kernel_url,
-            )
-            .await
-            .expect("the bundles of the tests are read");
-            let fonts = ReportFonts::read(&state.font_directory)
-                .await
-                .unwrap_or_else(|error| panic!("{error}"));
-            let state = ApiState::start(pool, &state, fonts)
-                .await
-                .expect("the instance listens for notifications");
-            provatia_service::app(&provatia_platform::instance::Instance::new(state, pages))
-        };
+        let app = async move { provatia_service::app(&open(&url, &state).await) };
         let server = if test_clock {
             LocalServer::serve_with_test_clock(listener, app).await
         } else {

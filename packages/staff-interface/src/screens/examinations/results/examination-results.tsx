@@ -31,6 +31,7 @@ import {
 import { useKept } from "../../../navigation/kept.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { StandardisedNote } from "../standardised-note.tsx";
 import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
 import { LeastRight } from "./least-right.tsx";
 import { Release } from "./release.tsx";
@@ -142,7 +143,8 @@ export function ExaminationResults({
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const strings = useStrings();
-  const words = examinationsStrings.useStrings().results;
+  const { examinations: shared, results: words } =
+    examinationsStrings.useStrings();
   const list = listEntryStrings.useStrings();
   const path = `/v1/examinations/${id}`;
   const examination = useLoaded<ExaminationInFull>(path);
@@ -272,13 +274,7 @@ export function ExaminationResults({
               made={(exported) => resultsWorkbook(exported, words, list)}
               name={`${words.exportFile}.xlsx`}
             />
-            {(cohortScores ?? []).some(
-              ({ method }) => method === "standardised",
-            ) ? (
-              <p className="provatia-field-description">
-                {words.exportStandardised}
-              </p>
-            ) : null}
+            <StandardisedNote scores={cohortScores} />
             {resultCount === 0 ? null : (
               <>
                 <FileButton
@@ -303,7 +299,7 @@ export function ExaminationResults({
               </ActionLink>
             ) : null}
             <Button variant="text" onPress={reload}>
-              {strings.refresh}
+              {shared.refresh}
             </Button>
           </Popover>
           {releases ? (
@@ -341,7 +337,7 @@ export function ExaminationResults({
         {isChoosing ? <p>{words.chooseWhom}</p> : null}
         {final.length + notFinal + released < 10 ? null : (
           <SearchField
-            label={strings.findPerson}
+            label={shared.findPerson}
             sought={sought}
             onSearch={setSought}
           />
@@ -350,7 +346,7 @@ export function ExaminationResults({
           label={words.title}
           pages={pages}
           rowKey={({ attempt }) => attempt.attempt}
-          emptyText={sought === "" ? words.noResults : strings.nobodyFound}
+          emptyText={sought === "" ? words.noResults : shared.nobodyFound}
         >
           {row}
         </Listing>

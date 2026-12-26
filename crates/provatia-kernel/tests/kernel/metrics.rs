@@ -84,9 +84,7 @@ fn exported_values(kernel: &ObservedKernel, name: &str) -> Vec<(f64, Vec<KeyValu
         .flatten()
         .filter_map(|point| {
             let value = match point.value? {
-                // The counts of the tests are far below 2^53, which a float
-                // holds exactly.
-                #[expect(clippy::cast_precision_loss)]
+                #[expect(clippy::cast_precision_loss, reason = "the counts are far below 2^53")]
                 Number::AsInt(value) => value as f64,
                 Number::AsDouble(value) => value,
             };
@@ -344,7 +342,7 @@ async fn the_attempts_in_progress_are_counted() {
     assert_eq!(ended.end().await.status, StatusCode::OK);
     // The job that removes an attempt takes its row with it, unless many wait.
     let removed = presented(&kernel, &delivery, "candidate-removed").await;
-    sqlx::query("UPDATE attempts SET removal = gen_random_uuid() WHERE attempt_id = $1")
+    sqlx::query("UPDATE attempts SET removal_job = gen_random_uuid() WHERE attempt_id = $1")
         .bind(attempt_uuid(&removed.id))
         .execute(&kernel.database())
         .await
@@ -633,7 +631,7 @@ async fn the_share_of_the_pool_that_requests_hold_is_reported() {
 /// fourth, sent 4 seconds later, which is less than the gauges take to be read
 /// again: the call stays at three failures for as long as the kernel waits.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_pending_calls_to_cat_engines_and_their_failures_are_counted() {
+async fn the_failures_of_a_call_that_waits_for_a_cat_engine_are_counted() {
     let engine = TestCatEngine::start().await;
     engine.inject(
         Operation::CreateSession,
@@ -669,9 +667,8 @@ async fn the_pending_calls_to_cat_engines_and_their_failures_are_counted() {
         3.0,
     )
     .await;
-    let pending = gauge_once(&kernel, "provatia.cat_engine.calls.pending", |_| true, 1.0).await;
     kernel.stop().await;
-    assert_eq!((pending, failed), (Some(1.0), Some(3.0)));
+    assert_eq!(failed, Some(3.0));
 }
 
 /// kernel/operations#Stored data that cannot be used

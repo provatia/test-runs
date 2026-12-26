@@ -9,7 +9,7 @@ import { FocusFrame, RightToLeftFrame } from "./support.tsx";
  * lays out a date. A staff member enters the time their browser's time
  * zone shows, and the field gives the instant in UTC. The stories enter
  * times in `Asia/Jakarta`, whatever the browser's zone, so that each shows
- * the same time. With `isDateAlone` it is a day, a month, and a year.
+ * the same time. With `alone` it is one of a date, or of a time of the day.
  */
 const META: Meta<typeof DateTimeField> = {
   title: "Controls/Date and time field",
@@ -68,10 +68,23 @@ export const Invalid: Story = {
 export const DateAlone: Story = {
   render: ({ partLabels }) => (
     <DateTimeField
-      isDateAlone
+      alone="date"
       label="From"
       partLabels={partLabels}
       value="2027-01-11"
+      onChange={() => undefined}
+    />
+  ),
+};
+
+/** A time of the day alone, as where another hour is entered than those offered. */
+export const TimeAlone: Story = {
+  render: ({ partLabels }) => (
+    <DateTimeField
+      alone="time"
+      label="Another time"
+      partLabels={partLabels}
+      value="08:30"
       onChange={() => undefined}
     />
   ),

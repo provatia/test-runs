@@ -50,6 +50,30 @@ const DETAILED: readonly ProblemCode[] = [
   "item_pool_mismatch",
 ];
 
+/**
+ * What the API says in English alone, since it names what the locale has no
+ * words for, below a sentence of the locale on what to do with it.
+ */
+export function TechnicalDetails({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactNode {
+  const { technicalDetails } = useStrings();
+  return (
+    <>
+      <p>{technicalDetails}</p>
+      <div lang="en">{children}</div>
+    </>
+  );
+}
+
+/** What `strings` say of the field `pointer`, which the screen does not show. */
+function saidOf(pointer: string, { fields }: Strings): string | undefined {
+  const each = pointer.replace(/\/\d+$/u, "/*");
+  return isNamed(fields, each) ? fields[each] : undefined;
+}
+
 /** The entries of `refusal` that name a field of the request. */
 function fieldEntries(
   refusal: Refusal | undefined,
@@ -165,10 +189,8 @@ export function RefusedGroup({
 }
 
 /**
- * The notice of `refusal` as a whole, or nothing when there is none. An
- * entry that names a field of no rule in `rules`, so that no field shows it,
- * and the detail of a problem the locale has no words for, are given as the
- * API words them, in English.
+ * The notice of `refusal` as a whole, or nothing when there is none. It says
+ * what is wrong with a field of no rule in `rules`, since no field shows it.
  */
 export function RefusalNotice({
   refusal,
@@ -187,9 +209,11 @@ export function RefusalNotice({
   if (refusal === undefined) {
     return null;
   }
-  const elsewhere = fieldEntries(refusal).filter(
-    (entry) => !Object.hasOwn(rules, entry.field),
-  );
+  const elsewhere = fieldEntries(refusal)
+    .filter((entry) => !Object.hasOwn(rules, entry.field))
+    .map((entry) => ({ ...entry, said: saidOf(entry.field, strings) }));
+  const said = new Set(elsewhere.flatMap((entry) => entry.said ?? []));
+  const unsaid = elsewhere.filter((entry) => entry.said === undefined);
   const broken = isAlone
     ? Object.keys(rules).filter((pointer) => names(refusal, pointer))
     : [];
@@ -215,18 +239,22 @@ export function RefusalNotice({
             ? strings.problems.invalid_request
             : ((problem && rules[problem.code]) ?? summary(refusal, strings))}
         </p>
-        {hasDetail ? <p lang="en">{problem.detail}</p> : null}
-        {broken.map((pointer) => (
-          <p key={pointer}>{rules[pointer]}</p>
+        {[...broken.map((pointer) => rules[pointer]), ...said].map((rule) => (
+          <p key={rule}>{rule}</p>
         ))}
-        {elsewhere.length === 0 ? null : (
-          <ul lang="en">
-            {elsewhere.map((entry) => (
-              <li key={`${entry.field} ${entry.detail}`}>
-                <code>{entry.field}</code> {entry.detail}
-              </li>
-            ))}
-          </ul>
+        {!hasDetail && unsaid.length === 0 ? null : (
+          <TechnicalDetails>
+            {hasDetail ? <p>{problem.detail}</p> : null}
+            {unsaid.length === 0 ? null : (
+              <ul>
+                {unsaid.map((entry) => (
+                  <li key={`${entry.field} ${entry.detail}`}>
+                    <code>{entry.field}</code> {entry.detail}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </TechnicalDetails>
         )}
       </div>
     </Notice>

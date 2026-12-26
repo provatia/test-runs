@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 import {
   recordWaysOut,
@@ -17,15 +17,11 @@ import {
   option,
   place,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { closeExamination, releaseOthers } from "../../steps/staff.ts";
-import { admissionRuns } from "../steps/delivery.ts";
 import { expectOptions } from "../steps/question-screen.ts";
 import { resultLaterRun } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { type Runs, test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -230,9 +226,9 @@ async function safeExamBrowserRuns(
 
 test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring service follows the examination, ends, and reads the result once released, as the journey sheet says", async ({
   browser,
+  runs,
   request,
 }) => {
-  const runs = new Runs("simak-ui");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "simak-ui",
     test: "SIMAK UI",
@@ -306,9 +302,4 @@ test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring
     await expectResult(ani, codeOf(ANI), "4 of 490");
   });
   await safeExamBrowserRuns(runs, browser, administrator, id);
-  await admissionRuns(runs, browser, {
-    programme: "simak-ui",
-    test: "SIMAK UI",
-  });
-  runs.write();
 });

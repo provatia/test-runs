@@ -109,12 +109,21 @@ function isSameRegion(one: HighlightRegion, other: HighlightRegion): boolean {
   return one.kind === other.kind && one.identifier === other.identifier;
 }
 
-/** Whether nothing covers the middle of `box`, that of a word in `root`. */
-function isInSight(
-  root: ShadowRoot,
-  { x, y, width, height }: DOMRect,
-): boolean {
-  return root.contains(root.elementFromPoint(x + width / 2, y + height / 2));
+/**
+ * Whether nothing covers the middle of `box`, that of a word in `root`: asked
+ * of `root` and of each root around it, since Firefox tells one of nothing
+ * that covers it from outside.
+ */
+function isInSight(root: ShadowRoot, box: DOMRect): boolean {
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  let isSeen = root.contains(root.elementFromPoint(...at));
+  let scope: Node = root;
+  while (isSeen && scope instanceof ShadowRoot) {
+    const { host } = scope;
+    scope = host.getRootNode();
+    isSeen = (scope as Document | ShadowRoot).elementFromPoint(...at) === host;
+  }
+  return isSeen;
 }
 
 /** What the item renderer shows, which the highlights are drawn in. */

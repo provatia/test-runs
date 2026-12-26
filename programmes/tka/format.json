@@ -358,7 +358,7 @@
         }
       ],
       "demands": ["level-from-score"],
-      "note": "A score has two decimals, so the least above 400 is 400.01. SP1072 gives the predikat Istimewa above 725, within the category Baik; the sheet takes its least from K56, the decree."
+      "note": "A score has two decimals, so the least above 400 is 400.01, and above 600 it is 600.01. SP1072 gives the predikat Istimewa above 725, within the category Baik; the sheet takes its least from K56, the decree."
     }
   ],
   "cohortScore": {
@@ -1369,18 +1369,7 @@
               "note": "The samples of KA45 give a question of one answer the options A to E; KA1 frames the same three forms for the programmes of SMK/MAK."
             },
             { "$ref": "#/parts/0/sections/0/questionKinds/1" },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
+            { "$ref": "#/parts/0/sections/0/questionKinds/2" }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }

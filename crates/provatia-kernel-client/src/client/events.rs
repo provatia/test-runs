@@ -85,6 +85,10 @@ pub struct EventResource {
 pub struct EventState {
     /// The delivery of an attempt's event.
     pub delivery: Option<DeliveryId>,
+    /// When the attempt of `attempt.completed` completed, which is before the
+    /// event was recorded where the kernel came to it late.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub completed_at: Option<OffsetDateTime>,
     /// The attempt of a result's event.
     pub attempt: Option<AttemptId>,
     /// The revision of a result's event, as
@@ -129,7 +133,8 @@ pub struct Event {
 pub struct EventPage {
     /// The events, in the order they were recorded.
     pub data: Vec<Event>,
-    /// The position to read after next.
+    /// The position to read after next: the one given once no event follows
+    /// it, which an empty page of some types does not say.
     pub position: EventPosition,
 }
 

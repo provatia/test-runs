@@ -152,7 +152,7 @@ Once a rescoring that a request asked for has ended, an examination SHALL name i
 - **THEN** the examination names the first once the cohort scores are computed
 
 ### Requirement: What a rescoring changed
-A request with `results:read` SHALL list each result whose score, or by which the rank of its entry, was not at the end what it was when the rescoring was asked for, with both before and after: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a final result holds for `SCORE` and for the outcomes its candidates read. The rows of an entry SHALL go when it is withdrawn or its candidate erased.
+A request with `results:read` SHALL list each result not cancelled at the end whose score, or by which the rank of its entry, was then not what it was when the rescoring was asked for, with both: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a final result holds for `SCORE` and for the outcomes its candidates read. The rows of an entry SHALL go when it is withdrawn or its candidate erased.
 
 #### Scenario: Scores and ranks before and after
 - **WHEN** an examination ranks Ana with 4 points, and Budi, Citra, and Dedi with 3 each, and an administrator rescores it with a corrected answer key that gives Budi a point and takes one from Dedi
@@ -165,6 +165,10 @@ A request with `results:read` SHALL list each result whose score, or by which th
 #### Scenario: Mark given while a rescoring runs
 - **WHEN** the result of an entry awaits a mark as the rescoring is asked for, and is final at its end
 - **THEN** the list does not hold it
+
+#### Scenario: Result cancelled while a rescoring runs
+- **WHEN** a rescoring takes a point from Ana and gives half a point to Budi, and Ana cancels their result before it ends
+- **THEN** the list holds Budi and not Ana
 
 #### Scenario: Candidates gone since
 - **WHEN** Budi's candidate record is erased, and Citra's entry is withdrawn

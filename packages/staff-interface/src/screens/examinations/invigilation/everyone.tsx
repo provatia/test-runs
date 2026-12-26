@@ -14,7 +14,7 @@ import { Button, Row } from "../../../components/index.ts";
 import { sentenceCase } from "../../../language/sentence-case.ts";
 import { Listing } from "../../../lists/listing.tsx";
 import { SearchField } from "../../../lists/search-field.tsx";
-import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { useKept } from "../../../navigation/kept.ts";
 import { Link } from "../../../navigation/routing.tsx";
@@ -67,7 +67,6 @@ export function Everyone({
   readonly counts: ObservationCounts;
   readonly isBehind?: boolean;
 }): ReactNode {
-  const strings = useStrings();
   const areaStrings = examinationsStrings.useStrings();
   const words = areaStrings.invigilation;
   const language = useLanguage();
@@ -126,7 +125,7 @@ export function Everyone({
       {everyoneIn(counts) < GLANCE ? null : (
         <>
           <SearchField
-            label={strings.findPerson}
+            label={areaStrings.examinations.findPerson}
             sought={sought}
             onSearch={setSought}
           />
@@ -154,7 +153,11 @@ export function Everyone({
         label={words.everyone}
         pages={pages}
         rowKey={({ id }) => id}
-        emptyText={sought === "" ? strings.nobody : strings.nobodyFound}
+        emptyText={
+          sought === ""
+            ? areaStrings.examinations.nobody
+            : areaStrings.examinations.nobodyFound
+        }
         isRefusalSaid={isBehind}
       >
         {row}

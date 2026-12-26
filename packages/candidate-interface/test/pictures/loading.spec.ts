@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { BOARD_STRINGS } from "../../src/locales/board.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
-import { expectPage, PAGES } from "../page.ts";
+import { expectPage, PAGES, tellHidden } from "../page.ts";
 import {
   ADMITTED,
   admitted,
@@ -167,6 +167,38 @@ test("a page loaded again after its attempt went on in another browser leaves no
     .toEqual({ flags: null, answers: [] });
   await page.getByRole("button", { name: ENGLISH.toEntry }).click();
   await expectPage(page, ENGLISH.entry.title);
+});
+
+/** platform/candidate-interface#Duplicate loaded behind the tab */
+test("a duplicate that loads behind the tab asks for the attempt once it is shown, and not before", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/v1/entry")) {
+      asked.push(`${request.method()} ${pathname}`);
+    }
+  });
+  await answerWith(page, {
+    ...OPEN_ATTEMPT,
+    "GET /v1/entry": { ...ADMITTED, attempt_open: true },
+  });
+  await page.addInitScript(() => {
+    sessionStorage.setItem("provatia-entry-token", "ent_secret");
+  });
+  await page.addInitScript(tellHidden, true);
+  await page.goto(PAGES);
+  await page.waitForLoadState("networkidle");
+  expect(asked).toEqual(["GET /v1/entry"]);
+
+  await page.evaluate(tellHidden, false);
+
+  await expect(page.locator("provatia-item [part=body]")).toBeVisible();
+  expect(asked).toEqual([
+    "GET /v1/entry",
+    "POST /v1/entry/candidate-session-tokens",
+  ]);
 });
 
 /** platform/candidate-interface#Code entered in a second tab during an attempt */

@@ -622,9 +622,7 @@ pub(crate) async fn update(
                 {
                     score_reports::queue_examination(transaction, examination).await?;
                 }
-                if given.rank != locked.settings.rank
-                    || given.candidates_may_cancel != locked.settings.candidates_may_cancel
-                {
+                if given.rank != locked.settings.rank {
                     ranks::update(transaction, examination).await?;
                 }
                 Ok(match updated {
@@ -842,9 +840,8 @@ async fn check_with_test(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let read = found(&mut transaction, examination).await?;
     transaction.commit().await?;
-    let published = read.state != ExaminationState::Draft;
     let given = match read.settings.changed_by(change) {
-        Ok(given) if given.faults(fault_members(change), published).is_empty() => given,
+        Ok(given) if given.faults(fault_members(change), read.state).is_empty() => given,
         // `permitted` refuses it, naming each fault.
         _ => return Ok(()),
     };
@@ -1032,10 +1029,7 @@ async fn permitted(
             )],
         })
     })?;
-    let faults = given.faults(
-        fault_members(change),
-        examination.state != ExaminationState::Draft,
-    );
+    let faults = given.faults(fault_members(change), examination.state);
     if !faults.is_empty() {
         return Err(RequestError::Invalid(faults).into());
     }

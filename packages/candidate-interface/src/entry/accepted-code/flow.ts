@@ -361,14 +361,17 @@ async function awaitEntry(
 }
 
 /**
- * Takes the attempt of the admitted entry of `entryToken`, once the player
- * has loaded.
+ * Takes the attempt of the admitted entry of `entryToken`, once the page is
+ * shown and the player has loaded. A tab and its duplicate hold the same entry
+ * token, and each that takes the attempt ends the other's candidate session
+ * token: only the one the candidate sees does.
  */
 async function take(
   way: Way,
   entryToken: string,
   signal: AbortSignal,
 ): Promise<void> {
+  await pause(way, signal, 0);
   const [access, isPlayerLoaded] = await Promise.all([
     way.options.endpoints.attemptAccess(entryToken, signal),
     way.options.loadPlayer(),
@@ -625,16 +628,8 @@ export async function startAttempt(
  */
 export async function retake(way: Way): Promise<void> {
   const entryToken = entryTokenOf(way);
-  if (entryToken === null) {
-    return;
-  }
-  const signal = begin(way);
-  // A tab and its duplicate hold the same entry token, and each that takes
-  // the attempt ends the other's candidate session token: only the one the
-  // candidate sees does.
-  await pause(way, signal, 0);
-  if (!signal.aborted) {
-    await take(way, entryToken, signal);
+  if (entryToken !== null) {
+    await take(way, entryToken, begin(way));
   }
 }
 

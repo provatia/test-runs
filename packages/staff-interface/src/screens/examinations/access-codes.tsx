@@ -131,7 +131,7 @@ function Codes({
       <RefusalNotice refusal={replacing.refusal} isOfRows />
       {codes.length < 10 && sought === "" ? null : (
         <SearchField
-          label={strings.findPerson}
+          label={words.findPerson}
           sought={sought}
           onSearch={onSearch}
         />
@@ -140,7 +140,7 @@ function Codes({
         label={words.accessCodes}
         pages={pages}
         rowKey={({ entry }) => entry}
-        emptyText={codes.length === 0 ? strings.nobody : strings.nobodyFound}
+        emptyText={codes.length === 0 ? words.nobody : words.nobodyFound}
       >
         {row}
       </Listing>

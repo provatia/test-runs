@@ -159,6 +159,68 @@ async fn a_save_after_the_end_is_refused_and_the_result_holds_the_responses_befo
     );
 }
 
+/// kernel/results#Time and end that passed while the kernel did not run
+/// kernel/results#Revision of an attempt whose end the kernel came to late
+#[tokio::test]
+async fn a_result_and_its_event_give_the_moment_the_attempt_ended_however_late_the_kernel_comes() {
+    // The clock passes at once, so the kernel comes to both ends 30 minutes in.
+    let first = CandidateAttempt::start_with_own_clock(&timed_planets(
+        r#"<qti-time-limits max-time="600"/>"#,
+        "",
+    ))
+    .await;
+    let client = &first.tenant.client;
+    let database = first.tenant.database();
+    let started = kernel_time(&database).await;
+    let ends_at = written(started + Duration::from_mins(15));
+    let changed = client
+        .merge_patch(
+            &format!("/v1/deliveries/{}", first.delivery),
+            &json!({ "ends_at": ends_at }),
+        )
+        .await;
+    assert_eq!(changed.status, StatusCode::OK, "{}", changed.text());
+    first.pass(Duration::from_mins(8)).await;
+    let second = first.start_for("candidate-5c1d").await;
+    first.pass(Duration::from_mins(22)).await;
+
+    let completions = client
+        .events("attempt.completed", |events| events.len() >= 2)
+        .await;
+    let creations = client
+        .events("result.created", |events| events.len() >= 2)
+        .await;
+    let mut given = Vec::new();
+    for attempt in [&first.id, &second.id] {
+        let result = client
+            .get(&format!("/v1/attempts/{attempt}/result"))
+            .await
+            .json();
+        let event = completions
+            .iter()
+            .find(|event| event["resource"]["id"] == **attempt)
+            .expect("the attempt's completion");
+        assert_eq!(event["state"]["completed_at"], result["completed_at"]);
+        let created = creations
+            .iter()
+            .find(|event| event["state"]["attempt"] == **attempt)
+            .expect("the creation of the attempt's result");
+        assert_eq!(created["occurred_at"], result["revised_at"]);
+        given.push((result["completed_at"].clone(), result["revised_at"].clone()));
+    }
+    assert_eq!(given[1].0, json!(ends_at));
+    let minutes_in = |time: &Value| {
+        let time = time.as_str().expect("a time");
+        let time = OffsetDateTime::parse(time, &Rfc3339).expect("the time parses");
+        ((time - started).as_seconds_f64() / 60.0).round()
+    };
+    let completed_and_recorded: Vec<(f64, f64)> = given
+        .iter()
+        .map(|(completed, recorded)| (minutes_in(completed), minutes_in(recorded)))
+        .collect();
+    assert_eq!(completed_and_recorded, [(10.0, 30.0), (15.0, 30.0)]);
+}
+
 /// kernel/deliveries#Attempts with no candidate connected
 #[tokio::test]
 async fn attempts_no_candidate_touches_are_completed_and_the_delivery_closed() {

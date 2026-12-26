@@ -9,6 +9,8 @@ import {
 
 import { ENGLISH as ACCESS_NEEDS } from "../src/locales/access-needs/english.ts";
 import { INDONESIAN as NEEDS_IN_INDONESIAN } from "../src/locales/access-needs/indonesian.ts";
+import { ENGLISH as ACCOUNT } from "../src/locales/account/english.ts";
+import { INDONESIAN as ACCOUNT_IN_INDONESIAN } from "../src/locales/account/indonesian.ts";
 import { ENGLISH as CANDIDATES } from "../src/locales/candidates/english.ts";
 import { INDONESIAN as CANDIDATES_IN_INDONESIAN } from "../src/locales/candidates/indonesian.ts";
 import { ENGLISH } from "../src/locales/english.ts";
@@ -32,6 +34,7 @@ import { INDONESIAN as TEXT_EDITOR_IN_INDONESIAN } from "../src/locales/text-edi
 
 export const ALL_ENGLISH = {
   ...ENGLISH,
+  ...ACCOUNT,
   ...EXAMINATIONS,
   ...ITEM_BANK,
   ...SETTINGS,
@@ -51,6 +54,7 @@ export type AllStrings = typeof ALL_ENGLISH;
 
 export const ALL_INDONESIAN: AllStrings = {
   ...INDONESIAN,
+  ...ACCOUNT_IN_INDONESIAN,
   ...EXAMINATIONS_IN_INDONESIAN,
   ...ITEM_BANK_IN_INDONESIAN,
   ...SETTINGS_IN_INDONESIAN,

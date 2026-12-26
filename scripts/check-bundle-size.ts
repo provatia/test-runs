@@ -9,6 +9,9 @@
  *   loaded later, a chunk any chunk imports dynamically, with the chunks it
  *   imports statically that the initial code lacks, and 207 kB for the font of
  *   formulas, which a device without its own loads;
+ * - all those parts together, but for the font, within a budget that no
+ *   scenario states: most are far smaller than 12.4 kB, so that one could
+ *   double and pass by that alone;
  * - platform/staff-interface/loading#First load of the staff interface: the initial
  *   code and the stylesheet, with the strings of the language that has the
  *   most;
@@ -29,11 +32,16 @@
  * Each budget is the size measured when it was last lowered, with a margin
  * of 1 % rounded to 100 bytes, less than a component adds, such as the 908
  * bytes of `<provatia-comment>`, so that code added to a load fails here and
- * is weighed before a budget is raised.
+ * is weighed before a budget is raised. Of the parts together 1 % would hide
+ * a component, so their margin is 500 bytes.
  *
  * The hashes in the names of imported files are settled before a file is
  * compressed, since they alone moved the first load of the staff interface
  * by 46 bytes when a chunk it loads later changed.
+ *
+ * On x64, which CI runs on, zlib makes the player's first load some 70 bytes
+ * larger than on the arm64 of a Mac: a size that near its budget here fails
+ * there.
  *
  * Usage: `pnpm check-bundle-size`, after `pnpm build`.
  */
@@ -67,6 +75,12 @@ const PLAYER = new URL("../packages/player/dist/bundle/", import.meta.url);
 
 /** The budget of each part loaded later, in bytes. */
 const PART_BUDGET_BYTES = 12_400;
+
+/**
+ * The budget of what the parts loaded later load, but for the font, summed: a
+ * chunk that several import counts for each, as each loads it.
+ */
+const PARTS_BUDGET_BYTES = 213_800;
 
 /** The part that holds the font of formulas, and its budget, in bytes. */
 const FORMULA_FONT = { name: "built-formula-font.js", budgetBytes: 207_000 };
@@ -199,18 +213,22 @@ function checkPlayer(): void {
   if (parts.size === 0) {
     failures.push("the player loads no part later");
   }
+  let sum = 0;
   for (const part of parts) {
-    const loaded = [...staticImportClosure(manifest, part)].filter(
-      (key) => !initial.has(key),
+    const loaded = size(
+      [...staticImportClosure(manifest, part)].filter(
+        (key) => !initial.has(key),
+      ),
     );
+    const isFont = part.endsWith(`/${FORMULA_FONT.name}`);
     compare(
       `the part ${part}`,
-      size(loaded),
-      part.endsWith(`/${FORMULA_FONT.name}`)
-        ? FORMULA_FONT.budgetBytes
-        : PART_BUDGET_BYTES,
+      loaded,
+      isFont ? FORMULA_FONT.budgetBytes : PART_BUDGET_BYTES,
     );
+    sum += isFont ? 0 : loaded;
   }
+  compare("the parts loaded later together", sum, PARTS_BUDGET_BYTES);
 }
 
 /** Compares the first load of `checked` with its budget. */

@@ -191,7 +191,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(
         essay.getByRole("group", { name: "Why is Mars red?" }),
       ).toHaveText(ESSAY.ESSAY.base.string);
-      await expect(page.getByText(strings.unscannedFiles)).toHaveCount(0);
+      await expect(
+        page.getByText(strings.examinations.unscannedFiles),
+      ).toHaveCount(0);
       // The item's key stands with what traces the score, which is closed.
       await expect(essay.getByText(words.key, { exact: true })).toBeHidden();
       await check();
@@ -201,7 +203,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await follow(third?.name ?? "");
       await hands.open(strings.marking.question(4));
       await expect(
-        page.getByText(strings.unscannedFiles).filter({ visible: true }),
+        page
+          .getByText(strings.examinations.unscannedFiles)
+          .filter({ visible: true }),
       ).toHaveCount(1);
       const uploaded = page.waitForEvent("download");
       await press(words.saveFile("orbits.png"));

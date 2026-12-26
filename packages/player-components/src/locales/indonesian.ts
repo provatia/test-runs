@@ -264,6 +264,7 @@ export const INDONESIAN: Locale = {
       noAttempt: "Tidak ada tes untuk ditampilkan di sini.",
       awaitingStage:
         "Soal berikutnya sedang dipilih, dan akan muncul sendiri di sini.",
+      handedIn: "Soal ini sudah dikumpulkan dan tidak ditampilkan lagi.",
       opening:
         "Tes Anda sedang dibuka. Jika lama, periksa jaringan Anda: tes terbuka sendiri begitu jaringan kembali.",
       over: {

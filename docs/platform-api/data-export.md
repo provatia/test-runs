@@ -37,7 +37,7 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 | `record` | [what happened](invigilation.md#record-of-an-entry): admissions, incidents, interventions, withdrawals with their reasons, and when each answer was saved |
 | `rank`, `rank_before_rescoring`, `score_reports`, `attempts` | the rank, the one before the last [rescoring](results.md#rescoring-an-examination) where that changed it, the reports, and [the result](results.md#the-result-of-an-attempt) of each completed attempt, with each answer, comment, score, mark, and correction, and without the right answers |
 
-Beside it stands each file they uploaded, as `<attempt>-<file>`. Read the archive before you hand it over: the comments of markers, the incidents, and the reasons were written for staff.
+Beside it stands each file they uploaded, as `<attempt>-<file>` with the extension of the name they gave it, such as `.docx`. Read the archive before you hand it over: the comments of markers, the incidents, and the reasons were written for staff.
 
 | Left out | Instead |
 |---|---|
@@ -46,7 +46,7 @@ Beside it stands each file they uploaded, as `<attempt>-<file>`. Read the archiv
 | The [photo](candidates.md#photos), of which `has_photo` says that one is held, for the days of `photo_retention_days` | The organisation gives the file it stored. Provatia's smaller copy of it is read from 24 hours before an examination opens until its close |
 | The PDF document of a score report, which the candidate alone downloads | Its values are in `attempts` |
 
-A learner who came through the [LTI tool](../lti-tool.md) has no candidate record: their attempts are the kernel's, by [candidate](../kernel-api/results.md).
+A learner who came through the [LTI tool](../lti-tool.md) has no candidate record: the tool's operator [takes out](../lti-tool.md#taking-data-out) which attempts are theirs.
 
 ## An organisation
 
@@ -107,6 +107,8 @@ take_organisation() (
     test "$state" != draft || continue
     every "/v1/examinations/$examination/results" > "$held/results.jsonl"
     take_attempts "$held" < "$held/results.jsonl"
+    test "$state" = closed || continue
+    staff "$PROVATIA_PLATFORM_URL/v1/examinations/$examination/report" > "$held/report.json"
   done
   {
     jq --raw-output '"\(.id) \(.version)"' "$folder/content.jsonl"
@@ -142,6 +144,7 @@ Mars, draft
 | `content/<section>-<version>.xml`, `content/<stimulus>-<version>.xml` | The QTI document of each question set and passage |
 | `examinations.jsonl`, `<examination>/entries.jsonl`, `<examination>/incidents.jsonl` | Each examination with its settings, its candidates, and its incidents |
 | `<examination>/results.jsonl`, `<attempt>.json`, `<attempt>-<file>`, `<entry>.json` | Each entry's scores, rank, and score reports; [the result](results.md#the-result-of-an-attempt) of each completed attempt, and the files uploaded in it; and [what happened](invigilation.md#record-of-an-entry) to each entry. A draft has no results |
+| `<examination>/report.json` | The [report](invigilation.md#report-of-an-examination) of each closed examination: who was there, what happened, and the signatures of its staff, those under the reports of its rooms included |
 | `audit-records.jsonl` | The audit trail |
 
 Every version of an item that scored an answer is there:
@@ -152,6 +155,7 @@ find /tmp/provatia-organisation -name 'att_*.json' -exec jq --raw-output '.items
 ```
 
 - An attempt still open, the photos, and the PDF documents of score reports are left out, as for [one candidate](#one-candidate), and the [event log](events.md), which is kept for 90 days.
+- The [keys](results.md#score-reports) that verify the organisation's score reports are deleted with it. Keep what the address of the keys, which each printed score report names, answers before that, so that a report can be verified later.
 - An examination gives its results as a [table](results.md#exporting-the-results) and as [QTI documents](results.md#results-as-qti-documents) too, for a system that reads those.
 
 ## Marks of each marker

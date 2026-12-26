@@ -66,18 +66,19 @@ export function clockTime(instant: Date, timeZone: string): ClockTime {
   };
 }
 
-/** Enters `time` in the English date and time field labelled `label`. */
+/** Enters the parts of `time` in the English date and time field labelled `label`. */
 export async function fillTime(
   page: Page,
   label: string,
-  time: ClockTime,
+  { day, month, year, hour, minute }: Partial<ClockTime>,
 ): Promise<void> {
   const field = page.getByRole("group", { name: label });
-  await field.getByLabel("Day").fill(String(time.day));
-  await field.getByLabel("Month").fill(String(time.month));
-  await field.getByLabel("Year").fill(String(time.year));
-  await field.getByLabel("Hour").fill(String(time.hour));
-  await field.getByLabel("Minute").fill(String(time.minute));
+  const parts = { Day: day, Month: month, Year: year, Hour: hour };
+  for (const [part, entered] of Object.entries({ ...parts, Minute: minute })) {
+    if (entered !== undefined) {
+      await field.getByLabel(part).fill(String(entered));
+    }
+  }
 }
 
 /**

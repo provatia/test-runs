@@ -94,7 +94,7 @@ kernel: $kernel
 API credential: $credential
 delivery of the sample test: $delivery
 example host page: $page?$query
-staff interface: $platform
+staff interface: $platform (not in Safari, which keeps no sign-in over plain HTTP)
 administrator's email address: $administrator
 administrator's invitation link: $invitation
 logs: target/provatia-kernel.log, target/provatia-platform.log

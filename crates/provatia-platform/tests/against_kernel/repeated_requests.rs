@@ -255,7 +255,9 @@ async fn ask_of_an_examination(repeated: &mut Repeated) {
         ("reinstatement", None),
         (
             "move",
-            Some(json!({ "examination": resit, "reason": "Taken ill" })),
+            Some(json!({
+                "examination": resit, "reason": "Taken ill", "attempt": null, "attempt_open": false,
+            })),
         ),
     ] {
         repeated

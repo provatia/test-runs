@@ -8,7 +8,7 @@ use std::time::Duration;
 use provatia_kernel_client::{
     AttemptId, Client, DeliveryId, HttpClient, ProblemCode, QtiValue, RequestError, ResultStatus,
 };
-use provatia_lti::{ActivityProgress, GradingProgress, Points, Score, ScoreError, publish_score};
+use provatia_lti::{GradingProgress, Points, Score, ScoreError, publish_score};
 use provatia_service::log;
 use provatia_service::transactions::unless_server_gone;
 use reqwest::StatusCode;
@@ -43,9 +43,8 @@ const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 
 /// Publishes the pending scores of `registration_id` that no other instance
 /// has claimed and no failure holds back. The first is published alone, so
-/// that a learning platform that does not answer is asked once, and that the
-/// others find the access token it was granted; once it is answered,
-/// [`REQUESTS_AT_ONCE`] are published at once.
+/// that a learning platform that does not answer is asked once; once it is
+/// answered, [`REQUESTS_AT_ONCE`] are published at once.
 ///
 /// # Errors
 ///
@@ -283,7 +282,6 @@ impl Publisher {
                 .get(SCORE_OUTCOME)
                 .and_then(QtiValue::number)
                 .and_then(|given| Points::new(given.max(0.0), maximum)),
-            activity_progress: ActivityProgress::Completed,
             grading_progress: grading_progress(result.status),
         };
         publish_score(

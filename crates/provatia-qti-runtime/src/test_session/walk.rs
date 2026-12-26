@@ -5,16 +5,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use provatia_qti::content::TestRubricBlock;
+use provatia_qti::content::{BodyPart, TestRubricBlock};
 use provatia_qti::expression::Expression;
 use provatia_qti::{
     AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentTest, Controls,
-    Identifier, Lexical, NavigationMode, SectionAssembly, SectionMember, TestPartSection,
+    Identifier, ItemControl, Lexical, NavigationMode, SectionAssembly, SectionMember,
+    TestPartSection,
 };
 
 use super::ItemKey;
 use super::content::{BranchTarget, Heading, Place, TestContentError};
-use super::control::ItemControl;
 use super::plan::{self, ItemMember, Member, PartPlan, Placement, Selection};
 use super::timing::Limits;
 use crate::item_session::ItemContent;
@@ -49,8 +49,8 @@ pub(super) struct Walked {
     /// Their time limits, by the identifier of what declares them.
     pub(super) time_limits: BTreeMap<Identifier, Limits>,
     /// Whether a rubric block of the test, or of a test part or section
-    /// walked, prints an outcome.
-    pub(super) prints_outcome: bool,
+    /// walked, reads an outcome.
+    pub(super) blocks_read_outcomes: bool,
     /// The CAT engine of each section walked that selects adaptively, by the
     /// section's identifier.
     pub(super) adaptive: BTreeMap<Identifier, String>,
@@ -76,20 +76,20 @@ impl Walked {
             branch_rules: Vec::new(),
             template_defaults: Vec::new(),
             time_limits: BTreeMap::new(),
-            prints_outcome: print_outcome(&test.rubric_blocks),
+            blocks_read_outcomes: read_outcomes(&test.rubric_blocks),
             adaptive: BTreeMap::new(),
         };
         let mut parts = Vec::new();
         for part in &test.test_parts {
             walked.conditioned(&part.identifier, &part.controls);
-            walked.prints_outcome |= print_outcome(&part.rubric_blocks);
+            walked.blocks_read_outcomes |= read_outcomes(&part.rubric_blocks);
             let mut walk = Walk {
                 documents: sections,
                 test_part: &part.identifier,
                 is_linear: part.navigation_mode == NavigationMode::Linear,
                 enclosing: Vec::new(),
                 replacing: 0,
-                control: ItemControl::default().within(part.controls.item_session_control.as_ref()),
+                control: ItemControl::default().within(&part.controls),
                 is_exited: false,
                 walked: &mut walked,
             };
@@ -230,10 +230,10 @@ impl Walk<'_> {
         );
         self.walked
             .conditioned(&section.identifier, &section.controls);
-        self.walked.prints_outcome |= print_outcome(&section.rubric_blocks);
+        self.walked.blocks_read_outcomes |= read_outcomes(&section.rubric_blocks);
         self.replacing += usize::from(replacing);
         let enclosing = self.control;
-        self.control = enclosing.within(section.controls.item_session_control.as_ref());
+        self.control = enclosing.within(&section.controls);
         let controls = &section.controls;
         let outer_is_exited = std::mem::take(&mut self.is_exited) || exits_section(controls);
         let mut members = Vec::new();
@@ -374,9 +374,7 @@ impl Walk<'_> {
                 .category
                 .as_ref()
                 .map_or_else(Vec::new, |category| category.0.clone()),
-            control: self
-                .control
-                .within(item_ref.controls.item_session_control.as_ref()),
+            control: self.control.within(&item_ref.controls),
             weights: item_ref
                 .weights
                 .iter()
@@ -410,7 +408,19 @@ fn is_true(attribute: Option<&Lexical<bool>>) -> bool {
     attribute.is_some_and(|value| *value.value())
 }
 
-/// Whether one of `blocks` prints an outcome.
-fn print_outcome(blocks: &[TestRubricBlock]) -> bool {
-    blocks.iter().any(|block| block.printed_variable.is_some())
+/// Whether one of `blocks` prints an outcome, or holds feedback that one
+/// shows or hides.
+fn read_outcomes(blocks: &[TestRubricBlock]) -> bool {
+    let mut read = false;
+    for block in blocks {
+        BodyPart::TestRubricBlock(block).visit_content(&mut |part| {
+            read |= matches!(
+                part,
+                BodyPart::PrintedVariable(_)
+                    | BodyPart::FeedbackBlock(_)
+                    | BodyPart::FeedbackInline(_)
+            );
+        });
+    }
+    read
 }

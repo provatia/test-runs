@@ -459,6 +459,10 @@ async fn access_needs_at_fault_are_refused_at_their_place_and_change_nothing() {
             json!({ "access_needs": { "breaks": true, "interface_languages": [], "active": [] } }),
             "/access_needs/offered",
         ),
+        (
+            json!({ "access_needs": { "breaks": true, "interface_languages": vec!["id"; 21], "active": [], "offered": [] } }),
+            "/access_needs/interface_languages",
+        ),
     ] {
         let refused = instance.patch(&path, &session, &change).await;
         assert_eq!(

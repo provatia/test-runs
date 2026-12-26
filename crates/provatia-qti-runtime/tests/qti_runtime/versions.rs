@@ -550,20 +550,17 @@ fn each_instance_of_an_item_is_reevaluated_against_versions_with_another_outcome
     }
 }
 
-/// Both instances of `I1` have their template defaults as their part begins,
-/// and the second begins after the first was re-evaluated.
+/// The test of interpretation INT-082 of the conformance suite.
 ///
-/// qti/test-processing#Template default of a variable that a corrected item declares otherwise
+/// qti/test-processing#Version that retypes a variable with a template default
 #[test]
-fn a_session_restores_with_a_version_that_declares_a_defaulted_variable_otherwise() {
-    let five = constant("integer", "5");
+fn a_version_that_retypes_a_variable_with_a_template_default_is_rejected() {
     let default = rule(
         "qti-template-default",
         r#"template-identifier="POINTS""#,
-        &five,
+        &constant("integer", "5"),
     );
-    let selection = r#"<qti-selection select="2" with-replacement="true"/>"#;
-    let drill = section("S1", &[selection, &item_ref("I1", &default)].concat());
+    let drill = section("S1", &item_ref("I1", &default));
     let content = points(&[test_part("P1", ["nonlinear", "individual"], &drill)]);
     let version = item_with("test-structure/template-default-nonlinear", |item| {
         item.replace(
@@ -575,32 +572,23 @@ fn a_session_restores_with_a_version_that_declares_a_defaulted_variable_otherwis
             r#"<qti-truncate><qti-variable identifier="POINTS"/></qti-truncate>"#,
         )
     });
+    let first = key("I1");
     let mut session = TestSession::new(&content, at(0), 3);
-    let keys = plan(&session, &content);
+    session.begin(&content, at(0)).expect("I1 begins");
     session
-        .begin(&content, at(0))
-        .expect("the first instance begins");
-    session
-        .submit(&content, at(0), &keys[0])
-        .expect("the first instance is submitted");
-    session
-        .reevaluate(&content, at(0), &keys[0], &version)
-        .expect("nothing the candidate was shown differs");
-    let versioned = content
-        .with_item_version(&keys[0].reference, version)
-        .expect("the version declares POINTS");
-    let restored = |session: &TestSession| {
-        TestSession::restore(&versioned, &session.save(), Restored::All)
-            .expect("the session restores with the version")
-    };
-    assert_eq!(restored(&session), session);
-    session
-        .navigate(&versioned, at(0), Move::To(keys[1].clone()))
-        .expect("the part is nonlinear");
-    session
-        .begin(&versioned, at(0))
-        .expect("the second instance begins");
-    assert_eq!(restored(&session), session, "with an item begun since");
+        .submit(&content, at(0), &first)
+        .expect("I1 is submitted");
+    let before = session.clone();
+    assert_eq!(
+        session.reevaluate(&content, at(0), &first, &version),
+        Err(TestInputError::ItemVersion(
+            ItemVersionError::TemplateDefault {
+                reference: Identifier::from_static("I1"),
+                template: Identifier::from_static("POINTS"),
+            }
+        ))
+    );
+    assert_eq!(session, before);
 }
 
 /// A template default, a branch rule, a pre-condition, and outcome
@@ -632,7 +620,10 @@ fn a_version_must_declare_each_variable_that_a_rule_of_the_test_reads() {
         );
         let lacking = content.with_item_version(&reference, item_from(ITEM));
         assert!(
-            matches!(lacking, Err(ItemVersionError::Test(_))),
+            matches!(
+                lacking,
+                Err(ItemVersionError::Test(_) | ItemVersionError::TemplateDefault { .. })
+            ),
             "{rules:?}"
         );
     }
