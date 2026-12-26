@@ -8,7 +8,7 @@
  */
 import { request } from "@provatia/platform-client";
 import wordmark from "@provatia/tokens/wordmark.svg";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { type Refusal, RefusalNotice } from "../api/refusal.tsx";
 import { Button, Notice, TextField } from "../components/index.ts";
@@ -46,7 +46,7 @@ export function SignIn({
 
   // Each step, each refusal, and each press of its button take the focus to
   // the first field left to fill in, which a press names when it is empty.
-  useEffect(() => {
+  useLayoutEffect(() => {
     [...(form.current?.querySelectorAll("input") ?? [])]
       .find(({ value }) => value === "")
       ?.focus();

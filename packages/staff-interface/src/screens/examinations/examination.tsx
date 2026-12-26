@@ -56,7 +56,7 @@ function NextStep({
   } = examination;
   const path = `/examinations/${id}`;
   const { scopes } = me;
-  const writes = scopes.includes("examinations:write");
+  const enters = scopes.includes("entries:write");
   const step = (said: ReactNode, to: string, text: string) => (
     <>
       <p className="staff-said">{said}</p>
@@ -68,7 +68,7 @@ function NextStep({
   const stage = stageOf(examination);
   // Until it closes, whoever may add candidates to it does so first.
   const adding =
-    writes && entries === 0 && examination.state !== "closed"
+    enters && entries === 0 && examination.state !== "closed"
       ? step(words.nobodyEntered, "/candidates", words.addCandidates)
       : null;
   if (adding !== null && stage !== "draft") {
@@ -85,11 +85,11 @@ function NextStep({
         </>
       );
     case "published":
-      return writes
+      return enters
         ? step(words.codesReady(entries), "/access-codes", words.shareCodes)
         : null;
     case "running":
-      if (writes && awaitsCodes(examination)) {
+      if (enters && awaitsCodes(examination)) {
         return step(
           words.codesUnused(entries),
           "/access-codes",
@@ -169,7 +169,7 @@ function Absent({
           )}
         </p>
       )}
-      {reads && me.scopes.includes("examinations:write") ? (
+      {reads && me.scopes.includes("entries:write") ? (
         <ActionLink to={`/examinations/${id}/absent`}>{words.enter}</ActionLink>
       ) : null}
     </div>
@@ -307,7 +307,6 @@ export function ExaminationScreen({
   const rooms = roomsOf(value, []);
   const path = `/examinations/${id}`;
   const { scopes } = me;
-  const writes = scopes.includes("examinations:write");
   const changes = changesWhole(me, value);
   const isHeld = state !== "draft";
   const places: readonly Place[] = [
@@ -323,7 +322,7 @@ export function ExaminationScreen({
           },
         ]
       : []),
-    ...(writes && isHeld
+    ...(scopes.includes("entries:write") && isHeld
       ? [{ to: "/access-codes", title: words.accessCodes }]
       : []),
     ...(scopes.includes("invigilation:read") && isHeld
@@ -382,7 +381,9 @@ export function ExaminationScreen({
         </>
       }
       actions={
-        writes || endsExamination(value, me) || seesChanges(scopes) ? (
+        scopes.includes("examinations:write") ||
+        endsExamination(value, me) ||
+        seesChanges(scopes) ? (
           <More
             examination={value}
             me={me}

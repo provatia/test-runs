@@ -113,7 +113,7 @@ function StageLink({
   const words = examinationsStrings.useStrings().examinations;
   const { id, title } = examination;
   const path = `/examinations/${id}`;
-  const writes = scopes.includes("examinations:write");
+  const enters = scopes.includes("entries:write");
   const link = (
     to: string,
     text: string,
@@ -129,11 +129,13 @@ function StageLink({
   );
   switch (stage) {
     case "draft":
-      return writes ? link("", words.finish) : null;
+      return scopes.includes("examinations:write")
+        ? link("", words.finish)
+        : null;
     case "published":
-      return writes ? link("/access-codes", words.shareCodes) : null;
+      return enters ? link("/access-codes", words.shareCodes) : null;
     case "running":
-      if (writes && awaitsCodes(examination)) {
+      if (enters && awaitsCodes(examination)) {
         return link("/access-codes", words.shareCodes);
       }
       return needsNobody(examination)
