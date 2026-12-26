@@ -1,6 +1,5 @@
 import { PICK } from "@provatia/tokens/parts/pick";
 import { css, html, nothing, svg } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { activates } from "./activation.js";
 import { CHOICE_STATES, referencedElements } from "./aria.js";
@@ -10,6 +9,7 @@ import { exposeChoice } from "./exposed-choice.js";
 import { GAP_FILLING_STYLES, GapFilling } from "./gap-filling.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { boxOf, drawnHotspots, type Shape } from "./graphic.js";
+import { onRender } from "./on-render.js";
 import { slottedContent } from "./slotted.js";
 import { choiceName } from "./text-alternative.js";
 
@@ -241,23 +241,21 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
                         this.#filling.pressGap(hotspot);
                       }
                     }}
-                    ${ref((shown) => {
-                      if (shown instanceof Element) {
-                        exposeChoice(hotspot.element, shown, this, HELD_STATES);
-                        // The content's descriptions, then the choices that
-                        // describe the hotspot.
-                        const heldBy = (
-                          this.renderRoot as ShadowRoot
-                        ).getElementById(`held-${hotspot.identifier}`);
-                        shown.ariaDescribedByElements = [
-                          ...referencedElements(
-                            hotspot.element,
-                            "aria-describedby",
-                            this,
-                          ),
-                          ...(heldBy === null ? [] : [heldBy]),
-                        ];
-                      }
+                    ${onRender((shown) => {
+                      exposeChoice(hotspot.element, shown, this, HELD_STATES);
+                      // The content's descriptions, then the choices that
+                      // describe the hotspot.
+                      const heldBy = (
+                        this.renderRoot as ShadowRoot
+                      ).getElementById(`held-${hotspot.identifier}`);
+                      shown.ariaDescribedByElements = [
+                        ...referencedElements(
+                          hotspot.element,
+                          "aria-describedby",
+                          this,
+                        ),
+                        ...(heldBy === null ? [] : [heldBy]),
+                      ];
                     })}
                   >${outline}<g class="held">${this.#held(holding, shape)}</g></g>`;
             })}`,

@@ -1,6 +1,6 @@
 # @provatia/player-components
 
-The item renderer and the components of the Provatia player, as custom elements that importing the package defines. A host uses them on their own or through `@provatia/player`, which assembles them. The components wear the [parts of `@provatia/tokens`](../tokens/README.md#parts) and take every other value from its custom properties, whose stylesheet the host loads.
+The item renderer and the components of the Provatia player, as custom elements that importing the package defines. A host uses them on their own or through `@provatia/player`, which assembles them. The components wear the [parts of `@provatia/tokens`](../tokens/README.md#parts) and take every other value from its custom properties, whose stylesheet the host loads: in the page, and in a shadow root of its own that holds an item, on which a candidate's supports name a variant that no rule of the page reaches there.
 
 ## Use
 

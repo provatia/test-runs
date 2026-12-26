@@ -34,9 +34,10 @@ test("a move whose answer is lost is sent again from the same item, and moves th
     await pass(1000);
     await moving;
     expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
-    // From the item on screen by then, the second would pass over one.
-    expect(kernel.movedFrom).toEqual([FIRST_ITEM, FIRST_ITEM]);
-    // By its identifier the kernel knows the second for the first.
+    // From the item on screen by then, the last would pass over one. A third
+    // is sent where another request is answered before the pause is over.
+    expect(kernel.movedFrom.slice(-2)).toEqual([FIRST_ITEM, FIRST_ITEM]);
+    // By its identifier the kernel knows the last for the first.
     expect(new Set(kernel.movedAs).size).toBe(1);
   } finally {
     controller.close();
@@ -58,7 +59,58 @@ test("a move asked for at an item that the kernel has moved the candidate on fro
     held.resolve(undefined);
     await moving;
     expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
-    expect(kernel.movedFrom).toEqual([]);
+    // Which the kernel refuses, as the candidate is there no more.
+    expect(kernel.movedFrom).toEqual([FIRST_ITEM]);
+  } finally {
+    controller.close();
+  }
+});
+
+test("a move brings its item itself, which is retrieved only where the move is not answered within 3 seconds", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("move-hanging"));
+  try {
+    await expect.poll(() => kernel.waitingRequests).toBe(1);
+    const held = Promise.withResolvers<undefined>();
+    kernel.itemsHeld = held.promise;
+    const moving = controller.navigate({ move: "next" });
+    // Until the waiting request has told of the move.
+    await pass(0);
+    await pass(2900);
+    kernel.itemsHeld = undefined;
+    expect(itemRetrievals(kernel)).toBe(1);
+    expect(controller.snapshot.item?.item).toBe(FIRST_ITEM);
+    await pass(200);
+    expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
+    held.resolve(undefined);
+    await moving;
+    expect(itemRetrievals(kernel)).toBe(2);
+  } finally {
+    controller.close();
+  }
+});
+
+test("an item retrieved before a move, and arriving after its answer, does not take the place of the next", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("move-overtakes"));
+  try {
+    await expect.poll(() => kernel.waitingRequests).toBe(1);
+    const held = Promise.withResolvers<undefined>();
+    kernel.itemsHeld = held.promise;
+    // A new version at the same item, as when the candidate is given more time.
+    kernel.move(FIRST_ITEM, "moved");
+    await expect.poll(() => itemRetrievals(kernel)).toBe(2);
+    kernel.itemsHeld = undefined;
+    await controller.navigate({ move: "next" });
+    const shown: (string | undefined)[] = [];
+    controller.subscribe(({ item }) => {
+      shown.push(item?.item);
+    });
+    held.resolve(undefined);
+    controller.respond(SECOND_ITEM, RESPONSE, CHOICE_B);
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    expect(new Set(shown)).toEqual(new Set([SECOND_ITEM]));
   } finally {
     controller.close();
   }
@@ -146,6 +198,33 @@ test("a submission and an end whose answers are lost are each carried out once",
   }
 });
 
+/** player/attempt-controller#Move that an intermediary answers */
+test.each([403, 200])(
+  "a move and an end that an intermediary answers with %s and a page of its own are carried out once the kernel answers",
+  async (status) => {
+    vi.useFakeTimers();
+    const kernel = new ScriptedKernel();
+    const controller = await kernel.open(storeForEnvironment("move-proxied"));
+    const proxied = async (route: string, ask: () => Promise<void>) => {
+      const before = kernel.proxiedAt.length;
+      kernel.proxy = { route, status };
+      const asked = ask();
+      await vi.waitFor(() => expect(kernel.proxiedAt).toHaveLength(before + 1));
+      kernel.proxy = undefined;
+      await pass(1000);
+      await asked;
+    };
+    try {
+      await proxied("moves", () => controller.navigate({ move: "next" }));
+      expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
+      await proxied("end", () => controller.end());
+      expect(controller.snapshot.state).toBe("completed");
+    } finally {
+      controller.close();
+    }
+  },
+);
+
 test("a submission whose answer is lost is not made again for a response given since", async () => {
   vi.useFakeTimers();
   const kernel = new ScriptedKernel();
@@ -170,6 +249,7 @@ test("a submission whose answer is lost is not made again for a response given s
 test("a submission that waits for the connection submits the item it was asked for, not the one the candidate was moved to", async () => {
   vi.useFakeTimers();
   const kernel = new ScriptedKernel();
+  kernel.takesItemsLeft = true;
   const controller = await kernel.open(storeForEnvironment("submission-waits"));
   try {
     kernel.online = false;
@@ -239,6 +319,7 @@ test("a move, a submission, and the end of the attempt are refused while a respo
     );
     await expect(controller.end()).rejects.toBeInstanceOf(UnsentResponseError);
     expect(kernel.routes.length).toBe(sent);
+    expect(controller.snapshot.isConnected).toBe(true);
     expect(controller.snapshot.saves[REPORT]).toBe("held");
     kernel.proxy = undefined;
     controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);

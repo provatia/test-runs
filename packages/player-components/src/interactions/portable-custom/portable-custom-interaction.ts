@@ -439,9 +439,8 @@ class ProvatiaPortableCustomInteraction
    * them; resolves once they are read, or once the frame has not answered
    * within `ANSWER_WAIT_MILLISECONDS`.
    */
-  async readResponse(): Promise<void> {
-    this.#delayed.flush();
-    await this.#read("read");
+  readResponse(): Promise<void> {
+    return this.#read("read");
   }
 
   /**
@@ -450,7 +449,6 @@ class ProvatiaPortableCustomInteraction
    * once the frame acknowledges it, or after `ANSWER_WAIT_MILLISECONDS`.
    */
   complete(): Promise<void> {
-    this.#delayed.flush();
     this.#completion ??= this.#read("complete").then(() => {
       // A change it told of as it completed came before its answer.
       this.#delayed.flush();
@@ -603,7 +601,7 @@ class ProvatiaPortableCustomInteraction
       this.dispatchEvent(
         new RenderingFailedEvent(
           new InteractionConstructionError(
-            `the interaction bound to ${this.responseIdentifier} does not say that it is ready`,
+            `the interaction bound to ${this.responseIdentifier} has not called onready`,
           ),
         ),
       );
@@ -720,10 +718,11 @@ class ProvatiaPortableCustomInteraction
   }
 
   /**
-   * Asks `question` for the response and the state, and reports them where
-   * they changed or cannot be read.
+   * Reports the change last told of, asks `question` for the response and the
+   * state, and reports them where they changed or cannot be read.
    */
   async #read(question: "read" | "complete"): Promise<void> {
+    this.#delayed.flush();
     const answer = await this.#ask(question);
     if (answer?.type !== "current") {
       return;
@@ -753,11 +752,12 @@ class ProvatiaPortableCustomInteraction
       return;
     }
     this.#delayed.flush();
-    this.#warn(this.locale.strings.portableCustom.unreadable);
+    this.#alert = undefined;
+    this.refuse(({ strings }) => strings.portableCustom.unreadable, true);
     this.dispatchEvent(
       new RenderingFailedEvent(
         new UnreadableResponseError(
-          `the interaction bound to ${this.responseIdentifier} gave a response that cannot be read`,
+          `the interaction bound to ${this.responseIdentifier} gave an unreadable response`,
         ),
       ),
     );

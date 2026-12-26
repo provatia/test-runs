@@ -1,5 +1,4 @@
 import { css, html, nothing, svg } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { activates } from "./activation.js";
@@ -8,6 +7,7 @@ import { isFull, toggled } from "./choice-selection.js";
 import { exposeChoice } from "./exposed-choice.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { centerOf, drawnHotspots } from "./graphic.js";
+import { onRender } from "./on-render.js";
 
 /**
  * The states the component sets on a hotspot, and its name, which begins
@@ -144,10 +144,8 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
                       this.#press(identifier);
                     }
                   }}
-                  ${ref((shown) => {
-                    if (shown !== undefined) {
-                      exposeChoice(hotspot, shown, this, ORDERED_STATES);
-                    }
+                  ${onRender((shown) => {
+                    exposeChoice(hotspot, shown, this, ORDERED_STATES);
                   })}
                 >${outline}${
                   place === -1

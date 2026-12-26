@@ -701,7 +701,7 @@ test("of an answer that a page is closed while removing from the device, the att
   const closing = await kernel.open({
     ...memory,
     // The browser drops what a page began and did not finish.
-    delete() {
+    update() {
       closing.close();
       return Promise.resolve();
     },
@@ -1020,7 +1020,7 @@ test("responses the device keeps failing to hold are reported as the failure and
   const memory = memoryStore();
   const store: SaveStore = {
     put: () => Promise.reject(failure),
-    delete: () => Promise.reject(failure),
+    update: () => Promise.reject(failure),
     list: (attempt) => memory.list(attempt),
     clear: () => Promise.reject(failure),
   };
@@ -1132,11 +1132,19 @@ test("a save a proxy refuses without a problem document stays held and is not se
 /**
  * player/shell#Proxy busy for a moment
  * player/attempt-controller#Save turned away for now
+ * player/attempt-controller#Save behind a captive portal
  * player/attempt-controller#Time to wait given
  */
 test.each([
   {
     status: 408,
+    retryAfter: undefined,
+    sentAfter: [1000, 2000],
+    isBusy: false,
+  },
+  // The page of a captive portal, whose device has no connection.
+  {
+    status: 200,
     retryAfter: undefined,
     sentAfter: [1000, 2000],
     isBusy: false,
@@ -1156,6 +1164,7 @@ test.each([
   async ({ status, retryAfter, sentAfter, isBusy }) => {
     vi.useFakeTimers();
     const kernel = new ScriptedKernel();
+    kernel.endsWaits = true;
     const controller = await kernel.open(storeForEnvironment("turned-away"));
     try {
       kernel.proxy = {
@@ -1171,6 +1180,7 @@ test.each([
       expect(kernel.proxiedAt).toHaveLength(2);
       expect(controller.snapshot.saves).toEqual({ RESPONSE: "held" });
       expect(controller.snapshot.isUnavailable).toBe(isBusy);
+      expect(controller.snapshot.isConnected).toBe(status !== 200);
       kernel.proxy = undefined;
       await pass(sentAfter[1] ?? 0);
       const { failure } = await firstSnapshot(
@@ -1263,9 +1273,62 @@ test("the snapshot exposes that the kernel lacks a response it refused, also onc
     kernel.refusal = undefined;
     kernel.takesItemsLeft = true;
     await controller.navigate({ move: "next" });
-    expect(controller.snapshot.hasRefused).toBe(true);
+    expect(controller.snapshot).toMatchObject({
+      hasRefused: true,
+      refusedItems: [FIRST_ITEM],
+    });
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     await firstSnapshot(controller, (snapshot) => !snapshot.hasRefused);
+    expect(controller.snapshot.refusedItems).toEqual([]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Response that cannot be given again */
+test.each([
+  "answer_final",
+  "awaiting_opening",
+  "awaiting_stage",
+  "item_not_open",
+] as const)(
+  "an item whose response the kernel refuses as %s is not exposed as one that takes it again",
+  async (code) => {
+    const kernel = new ScriptedKernel();
+    const controller = await kernel.open(storeForEnvironment(`over-${code}`));
+    try {
+      kernel.refusal = { ...ITEM_NOT_OPEN, code };
+      controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+      const refused = await firstSnapshot(
+        controller,
+        (snapshot) => snapshot.hasRefused,
+      );
+      expect(refused.refusedItems).toEqual([]);
+    } finally {
+      controller.close();
+    }
+  },
+);
+
+/** player/attempt-controller#Response that cannot be given again */
+test("an item left behind for good is no longer exposed as one that takes a refused response again", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("left-behind"));
+  try {
+    kernel.refusal = TOO_MANY_CHOICES;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    const refused = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.hasRefused,
+    );
+    expect(refused.refusedItems).toEqual([FIRST_ITEM]);
+    kernel.refusal = undefined;
+    kernel.closesItemsLeft = true;
+    await controller.navigate({ move: "next" });
+    expect(controller.snapshot).toMatchObject({
+      hasRefused: true,
+      refusedItems: [],
+    });
   } finally {
     controller.close();
   }

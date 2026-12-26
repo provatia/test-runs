@@ -68,12 +68,7 @@ export type {
   ProvatiaTestFeedback,
 } from "./shell/later-components.js";
 export { loadLaterComponents } from "./shell/later-components-loading.js";
-export type {
-  Locale,
-  QuestionNumbers,
-  Strings,
-  TimeUnit,
-} from "./locales/locale.js";
+export type { Locale, QuestionNumbers, Strings } from "./locales/locale.js";
 export { loadLocale, shippedLanguage } from "./locales/selection.js";
 export { ProvatiaNavigation } from "./shell/navigation.js";
 export { ProvatiaNotices } from "./shell/notices.js";

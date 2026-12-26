@@ -47,8 +47,8 @@ export const PLAYER_STYLES = css`
   }
 `;
 
-/** What the player does as an attempt ends or its token is refused. */
-interface PlayerActions {
+/** What the page does as an attempt ends, or is not shown. */
+export interface PlayerActions {
   /**
    * Called as the attempt is completed by `change`, every answer saved or
    * not.
@@ -56,6 +56,8 @@ interface PlayerActions {
   readonly onCompleted: (change: PositionChange, allSaved: boolean) => void;
   /** Called when the kernel refuses the candidate session token. */
   readonly onRefused: () => void;
+  /** Called when the attempt cannot be opened for another reason. */
+  readonly onUnopened: () => void;
 }
 
 /**
@@ -66,7 +68,7 @@ export function playerOf(
   player: PlayerModule,
   locale: PlayerLocale,
   access: AttemptAccess,
-  { onCompleted, onRefused }: PlayerActions,
+  { onCompleted, onRefused, onUnopened }: PlayerActions,
 ): TemplateResult {
   return html`<provatia-player
     base-url=${access.kernel_url}
@@ -78,12 +80,14 @@ export function playerOf(
       }
     }}
     @provatia-player-failed=${(event: Event) => {
-      if (
-        event instanceof player.PlayerFailedEvent &&
-        event.error instanceof player.ProblemError &&
-        event.error.status === 401
-      ) {
+      if (!(event instanceof player.PlayerFailedEvent)) {
+        return;
+      }
+      const { error, isOpening } = event;
+      if (error instanceof player.ProblemError && error.status === 401) {
         onRefused();
+      } else if (isOpening) {
+        onUnopened();
       }
     }}
   ></provatia-player>`;
