@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { Select, TextField } from "../../../components/index.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { roomsOf, shownHours } from "./rooms.ts";
+import { roomChoices } from "./rooms.ts";
 
 /** A room as it is chosen, or typed as another, which it is where `isOther`. */
 export interface ChosenRoom {
@@ -63,13 +63,13 @@ export function RoomField({
 }): ReactNode {
   const language = useLanguage();
   const { room } = chosen;
-  const rooms = examination === undefined ? [] : roomsOf(examination, []);
+  const rooms =
+    examination === undefined ? [] : roomChoices(examination, language);
   // One given since the examination was read is among none of its rooms.
   const isOther =
     chosen.isOther || (room !== "" && !rooms.some(({ name }) => name === room));
-  const hasHours = (examination?.room_hours ?? []).length > 0;
   const error = errorMessage === undefined ? {} : { errorMessage };
-  if (examination === undefined || rooms.length === 0) {
+  if (rooms.length === 0) {
     return (
       <TextField
         label={words.room}
@@ -87,12 +87,7 @@ export function RoomField({
         label={words.room}
         options={[
           { value: "", label: words.noRoom },
-          ...rooms.map((each) => ({
-            value: ROOM + each.name,
-            label: hasHours
-              ? `${each.name}: ${shownHours(each, examination, language)}`
-              : each.name,
-          })),
+          ...rooms.map(({ name, label }) => ({ value: ROOM + name, label })),
           { value: OTHER_ROOM, label: words.otherRoom },
         ]}
         value={isOther ? OTHER_ROOM : room === "" ? "" : ROOM + room}

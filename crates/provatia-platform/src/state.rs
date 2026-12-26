@@ -83,9 +83,9 @@ impl Deref for ApiState {
 impl ApiState {
     /// The state of the endpoints on the database of `pool`, as
     /// `configuration` sets them, drawing documents in `report_fonts`, once
-    /// its outbox is open and its listener
-    /// listens, so that every change notified after it returns wakes the
-    /// requests waiting for it, and with the kernel's events followed.
+    /// its outbox is open and its listener listens, so that every change
+    /// notified after it returns wakes the requests waiting for it, and with
+    /// the kernel's events followed.
     ///
     /// # Errors
     ///

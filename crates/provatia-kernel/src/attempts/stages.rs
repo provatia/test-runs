@@ -36,7 +36,7 @@ pub(super) async fn request(
     item_results: impl FnOnce() -> Option<serde_json::Value>,
 ) -> Result<(), ApiError> {
     let section = &request.section;
-    let access = sections::access(transaction, delivery, section)
+    let access = sections::load_access(transaction, delivery, section)
         .await?
         .ok_or_else(|| {
             ApiError::unusable_stored("delivery", "an adaptive section of its test is not stored")

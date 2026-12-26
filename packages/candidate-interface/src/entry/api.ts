@@ -20,6 +20,8 @@ import {
   type EndedEntryToken,
   type Entered,
   request as platformRequest,
+  type ReportDocumentRequest,
+  requestFile,
   type RequestOptions,
 } from "@provatia/platform-client";
 
@@ -27,21 +29,26 @@ import {
 const WAIT_SECONDS = 55;
 
 /**
- * The answer of the assessment platform to `method` on `path`, with what
- * Safe Exam Browser's JavaScript API gives the page, in an examination
- * taken in the browser. It is waited for as long as the player waits for
- * the kernel, since the same candidate sits before both.
+ * A candidate's request with `options`: it carries what Safe Exam Browser's
+ * JavaScript API gives the page, in an examination taken in the browser, and
+ * is waited for as long as the player waits for the kernel, since the same
+ * candidate sits before both.
  */
+function ofCandidate(options: RequestOptions): RequestOptions {
+  return {
+    timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
+    ...options,
+    headers: safeExamBrowserHeaders(),
+  };
+}
+
+/** The answer of the assessment platform to `method` on `path`. */
 function request<Value>(
   method: "GET" | "POST",
   path: string,
   options: RequestOptions,
 ): Promise<Answer<Value>> {
-  return platformRequest(method, path, {
-    timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
-    ...options,
-    headers: safeExamBrowserHeaders(),
-  });
+  return platformRequest(method, path, ofCandidate(options));
 }
 
 /** Enters with `accessCode`. */
@@ -135,6 +142,20 @@ export function report(
     bearer: entryToken,
     signal,
   });
+}
+
+/** The PDF document of the score report numbered `number`, as `printed` asks. */
+export function reportDocument(
+  entryToken: string,
+  number: string,
+  printed: ReportDocumentRequest,
+  signal: AbortSignal,
+): Promise<Answer<Blob>> {
+  return requestFile(
+    "POST",
+    `/v1/entry/reports/${number}/document`,
+    ofCandidate({ bearer: entryToken, body: printed, signal }),
+  );
 }
 
 /** The result of the entry's last attempt, while its candidate may cancel it. */

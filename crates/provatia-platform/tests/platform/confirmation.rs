@@ -202,6 +202,33 @@ async fn a_colleague_is_made_no_administrator_from_an_unattended_screen() {
     );
 }
 
+/// platform/sign-in#Deactivated colleague activated
+#[tokio::test]
+async fn a_deactivated_colleague_is_activated_only_after_a_confirmation() {
+    let (instance, ani, session) = an_hour_after_the_sign_in().await;
+    let budi = colleague(&instance).await;
+    let id = staff_member_id(&instance, "budi@example.org").await;
+    let path = format!("/v1/staff-members/{id}");
+    let activation = format!("{path}/activation");
+    let active = instance.post(&activation, &session, None).await;
+    assert_eq!(active.status(), StatusCode::OK, "it activates nobody");
+
+    let deactivated = instance
+        .post(&format!("{path}/deactivation"), &session, None)
+        .await;
+    let refused = instance.post(&activation, &session, None).await;
+
+    assert_eq!(deactivated.status(), StatusCode::OK);
+    assert_confirmation_required(&refused);
+    let still: Value = instance.get(&path, &session).await.json();
+    assert_eq!(still["active"], false);
+    let me = instance.get("/v1/me", &budi).await;
+    assert_eq!(me.status(), StatusCode::UNAUTHORIZED);
+    let session = confirmed(&instance, &session, &ani).await;
+    let activated = instance.post(&activation, &session, None).await;
+    assert_eq!(activated.json::<Value>()["active"], true);
+}
+
 /// platform/sign-in#Colleague renamed
 #[tokio::test]
 async fn a_name_is_changed_beside_the_roles_a_colleague_has_without_a_confirmation() {

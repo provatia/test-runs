@@ -171,10 +171,6 @@ async fn a_set_of_twenty_is_held_by_two_tests_and_scored_in_each() {
     assert_eq!(listed["data"][0]["id"], stored["id"]);
     assert_eq!(listed["data"][0]["title"], "Ratios");
     assert_eq!(listed["data"][0]["version"], 1);
-    let named = instance.read(&format!("{path}/items"), &session).await;
-    let named = named["items"].as_array().expect("the items").iter();
-    let named: Vec<&str> = named.filter_map(|item| item["id"].as_str()).collect();
-    assert_eq!(named, items);
 
     let first = test_of(&json!([
         { "title": "Alone", "items": [{ "item": alone }] },
@@ -201,10 +197,6 @@ async fn a_set_of_twenty_is_held_by_two_tests_and_scored_in_each() {
             .titles()
             .await;
         assert_eq!(titles.iter().collect::<HashSet<_>>().len(), titles.len());
-
-        let holds = format!("{}/assembly/items", path_of("tests", &test));
-        let holds = instance.read(&holds, &session).await;
-        assert_eq!(holds["question_sets"][0]["title"], "Ratios");
         tests.push(test["id"].clone());
     }
 
@@ -325,20 +317,8 @@ async fn a_set_corrected_reaches_the_tests_assembled_afterwards_alone() {
     }
     let of_first = instance.read(&format!("{path}?version=1"), &session).await;
     assert_eq!(of_first, stored);
-    for (query, held) in [("?version=1", &items[..2]), ("", &items[1..])] {
-        let named = instance
-            .read(&format!("{path}/items{query}"), &session)
-            .await;
-        let named = named["items"].as_array().expect("the items").iter();
-        let named: Vec<&str> = named.filter_map(|item| item["id"].as_str()).collect();
-        assert_eq!(named, held);
-    }
-    for of_it in ["", "/items"] {
-        let missing = instance
-            .get(&format!("{path}{of_it}?version=3"), &session)
-            .await;
-        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-    }
+    let missing = instance.get(&format!("{path}?version=3"), &session).await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 
     let after = assembled(&instance, &session, &assembly).await;
     for (test, titles) in [
@@ -602,11 +582,7 @@ async fn an_item_or_a_set_the_item_bank_lacks_is_named_by_its_place() {
         format!("{path}/versions"),
         Some(ratios(&items)),
     );
-    for (method, path, body) in [
-        (Method::GET, path.clone(), None),
-        (Method::GET, format!("{path}/items"), None),
-        changes,
-    ] {
+    for (method, path, body) in [(Method::GET, path.clone(), None), changes] {
         let mut request = instance.with_session(method, &path, &session);
         if let Some(body) = &body {
             request = request.json(body);

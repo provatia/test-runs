@@ -371,7 +371,7 @@ pub(crate) async fn list(
 
 /// What scores the delivery `id` of `tenant`: the test version it delivers,
 /// with what its rescorings put in place.
-async fn load_current(
+pub(super) async fn load_current(
     transaction: &mut Transaction,
     cache: &ContentCache,
     (tenant, id): (TenantId, DeliveryId),

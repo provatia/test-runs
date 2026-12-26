@@ -19,7 +19,7 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          setupFiles: ["test/unit/console.ts"],
+          setupFiles: ["test/unit/console.ts", "test/unit/requests.ts"],
           include: ["test/unit/**/*.test.{ts,tsx}"],
           browser: chromium(),
         },

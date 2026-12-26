@@ -6,26 +6,28 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::Json;
-use axum::extract::Path;
 use axum::extract::rejection::PathRejection;
+use axum::extract::{Path, State};
 use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentTest, CompanionMaterialsInfo, ContextVariable,
-    Description, DocumentKind, Identifier, MisfitRule, Outcome, PartStructure, SectionStructure,
-    TestStructure, TimeLimitsDescription, VendorExtension,
+    Description, DocumentKind, Identifier, Outcome, PartStructure, SectionStructure, TestStructure,
+    TimeLimitsDescription, VendorExtension,
 };
-use provatia_qti_package::resolve_href;
+use provatia_qti_package::{reading_bytes, resolve_href};
+use provatia_service::transactions::uninterrupted;
 use serde::{Serialize, Serializer};
 use utoipa::ToSchema;
 use utoipa::openapi::RefOr;
 use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
 
+use super::creation::DocumentTurns;
 use super::documents::Document;
 use super::item_summary::KeyFault;
 use super::references::{self, Referenced};
 use super::versions::{self, VersionPath};
 use super::{Location, interactions, parts};
 use crate::api::blocking;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiError, ContentTurnProblems, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TestId};
 use crate::tenancy::authentication::Credential;
@@ -155,10 +157,6 @@ pub(crate) struct ContentDescription {
     /// Each use in its document of an element whose behaviour QTI leaves to
     /// a vendor, in document order.
     vendor_extensions: Vec<VendorExtensionDescription>,
-    /// Each processing rule of its document that never gives its variable a
-    /// value, since its expression gives none the variable can hold, in
-    /// document order; empty for a section document or a stimulus.
-    misfit_rules: Vec<MisfitRuleDescription>,
     /// The test parts and sections of a test, with their time limits;
     /// absent for another kind of content.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -180,15 +178,13 @@ pub(crate) struct ContentDescription {
 impl ContentDescription {
     /// The description of a version of `kind` stored at `location`, from
     /// what `provatia_qti` describes of its document: its `description`,
-    /// the `features` it uses, its vendor-defined `extensions`, and its
-    /// `misfits`, the rules that give their variables no value.
+    /// the `features` it uses, and its vendor-defined `extensions`.
     fn new(
         kind: ContentKind,
         location: Location,
         description: Description,
         features: BTreeSet<provatia_qti::Feature>,
         extensions: Vec<VendorExtension>,
-        misfits: Vec<MisfitRule>,
     ) -> Self {
         let (sections, structure) = match description.kind {
             DocumentKind::Test(sections, structure) => (Some(sections), Some(structure)),
@@ -228,26 +224,13 @@ impl ContentDescription {
             adaptive_sections,
             features: features.into_iter().map(Feature).collect(),
             // Every stored document was read from its text, which gives
-            // each extension and rule the position it was read from.
+            // each extension the position it was read from.
             vendor_extensions: extensions
                 .into_iter()
                 .filter_map(|extension| {
                     let position = extension.location.position()?;
                     Some(VendorExtensionDescription {
                         kind: VendorExtensionKind(extension.kind),
-                        line: position.line(),
-                        column: position.column(),
-                    })
-                })
-                .collect(),
-            misfit_rules: misfits
-                .into_iter()
-                .filter_map(|rule| {
-                    let position = rule.location.position()?;
-                    Some(MisfitRuleDescription {
-                        declared: rule.declared.to_string(),
-                        given: rule.given.to_string(),
-                        variable: rule.variable,
                         line: position.line(),
                         column: position.column(),
                     })
@@ -275,17 +258,31 @@ impl ContentDescription {
         (status = 200, description = "The version's description", body = ContentDescription),
         (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such content object or version, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ApiCredentialProblems,
+        (status = 422, description = "The version is of a section document that takes too much memory with what it leads to: `invalid_content`, naming it in `errors`; or the query holds a parameter that the endpoint does not take: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        ContentTurnProblems,
     ),
     security(("api_credential" = ["content:read"])),
 )]
 pub(crate) async fn describe(
     credential: Credential,
+    State(DocumentTurns(documents)): State<DocumentTurns>,
     path: Result<Path<VersionPath>, PathRejection>,
 ) -> Result<Json<ContentDescription>, ApiError> {
     credential.require(Scope::ContentRead)?;
+    let Path(path) = path?;
+    let turn = documents.take().await?;
+    // Reading goes on when the client leaves, so the turn does too.
+    uninterrupted(async move {
+        let _turn = turn;
+        read(&credential, path).await.map(Json)
+    })
+    .await
+}
+
+/// The description of the version that `path` names.
+async fn read(credential: &Credential, path: VersionPath) -> Result<ContentDescription, ApiError> {
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    let (id, stored) = versions::load(&mut transaction, path?.0).await?;
+    let (id, stored) = versions::load(&mut transaction, path).await?;
     let location = stored.location;
     let document: Document =
         parts::read_stored_one(&mut transaction, &location, &stored.document).await?;
@@ -294,20 +291,12 @@ pub(crate) async fn describe(
             blocking::run(move || {
                 let (features, extensions) =
                     (item.conformance_features(), item.vendor_extensions());
-                let misfits = item.misfit_rules();
                 let description = item.describe();
                 Ok(ContentDescription {
                     key_fault: KeyFault::of(&item),
                     unmatched_keys: unmatched_keys(&item),
                     companion_materials: companion_materials(&item),
-                    ..ContentDescription::new(
-                        id.kind,
-                        location,
-                        description,
-                        features,
-                        extensions,
-                        misfits,
-                    )
+                    ..ContentDescription::new(id.kind, location, description, features, extensions)
                 })
             })
             .await?
@@ -322,7 +311,6 @@ pub(crate) async fn describe(
                     description,
                     features,
                     Vec::new(),
-                    Vec::new(),
                 ))
             })
             .await?
@@ -334,7 +322,7 @@ pub(crate) async fn describe(
         Document::Section(section) => describe_section(&mut transaction, location, section).await?,
     };
     transaction.commit().await?;
-    Ok(Json(description))
+    Ok(description)
 }
 
 /// The description of the version `(id, version)` of a test, whose document
@@ -378,7 +366,6 @@ async fn describe_test(
                 description,
                 features,
                 extensions,
-                test.misfit_rules(),
             )
         })
     })
@@ -393,7 +380,8 @@ async fn describe_section(
     location: Location,
     section: AssessmentSection,
 ) -> Result<ContentDescription, ApiError> {
-    let referenced = references::resolve_section(transaction, &location, &section).await?;
+    let document = (&location, reading_bytes(&section.to_xml()));
+    let referenced = references::resolve_section(transaction, document, &section).await?;
     blocking::run(move || {
         let documents = ByReference {
             referenced: &referenced,
@@ -410,7 +398,6 @@ async fn describe_section(
             description,
             features,
             extensions,
-            Vec::new(),
         ))
     })
     .await
@@ -438,8 +425,8 @@ struct UnmatchedKeyDescription {
     /// make, such as `T1 G3`.
     #[schema(value_type = Vec<String>)]
     values: BTreeSet<String>,
-    /// How many values a candidate can give at most, where only the whole
-    /// correct response scores, and it holds more; absent otherwise.
+    /// How many values of its correct response a candidate can give at most,
+    /// where only the whole of it scores, and it holds more; absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     most: Option<u64>,
@@ -640,25 +627,6 @@ struct VendorExtensionDescription {
     column: usize,
 }
 
-/// A processing rule that sets a variable to a value the variable cannot
-/// hold, which leaves it without one.
-#[derive(Debug, Serialize, ToSchema)]
-struct MisfitRuleDescription {
-    /// The variable the rule sets.
-    #[schema(value_type = String)]
-    variable: Identifier,
-    /// The QTI `cardinality` and `base-type` tokens the variable declares,
-    /// such as `single float`.
-    declared: String,
-    /// Those of the value the rule's expression gives, such as `single
-    /// integer`, each where the document tells it.
-    given: String,
-    /// The line the rule is at, counted from 1.
-    line: usize,
-    /// The column it is at, counted from 1 in characters.
-    column: usize,
-}
-
 /// An outcome variable as declared.
 #[derive(Debug, Serialize, ToSchema)]
 struct OutcomeDescription {
@@ -751,18 +719,19 @@ impl<'r> ByReference<'r> {
     /// names.
     fn item(&self, document: Option<&str>, href: &str) -> Option<&'r Description> {
         let resolved = resolve_href(document.unwrap_or(self.path), href)?;
-        self.referenced.items.get(resolved.as_str())
+        let held = self.referenced.items.get(resolved.as_str())?;
+        Some(held.as_ref())
     }
 
     /// The section document the reference `href` of `document` names, with
-    /// its path as its name.
+    /// the path that names it.
     fn section(
         &self,
         document: Option<&str>,
         href: &str,
     ) -> Option<(&'r str, &'r AssessmentSection)> {
         let resolved = resolve_href(document.unwrap_or(self.path), href)?;
-        let (name, section) = self.referenced.sections.get_key_value(resolved.as_str())?;
-        Some((name.as_str(), section))
+        let held = self.referenced.sections.get(resolved.as_str())?;
+        Some((held.path.as_str(), &held.section))
     }
 }

@@ -355,6 +355,7 @@ export const INDONESIAN: typeof ENGLISH = {
     accepted: "jawaban yang benar",
     dashes: "jawaban yang cukup pendek untuk garis",
     number: "jawaban benar yang berupa angka",
+    digits: "bilangan bulat dengan paling banyak 15 angka",
     words: "batas jumlah kata yang mungkin",
     entry: "butir untuk sebuah jodoh",
     pairs: "sebuah pasangan, dan dua jodoh untuk dipilih",
@@ -407,6 +408,8 @@ export const INDONESIAN: typeof ENGLISH = {
     accepted: "Tulis jawaban yang benar.",
     dashes: "Tulis paling banyak 20 karakter, atau jangan tampilkan garis.",
     number: "Isi dengan angka, misalnya 2,5.",
+    digits:
+      "Tulis paling banyak 15 angka, atau pilih \u201cSatu atau beberapa kata\u201d.",
     words: "Isi dengan bilangan bulat, yang lebih besar terakhir.",
     entry: "Tulis butir ini, atau hapus pasangannya.",
     pairs: "Tulis sebuah pasangan, dan sedikitnya dua jodoh.",

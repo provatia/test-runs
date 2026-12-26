@@ -76,7 +76,8 @@ export function Toasts({
     if (said === undefined || isHeld) {
       return undefined;
     }
-    const end = () => setSaid(undefined);
+    // Something else may be said by then, such as what follows a refusal.
+    const end = () => setSaid((shown) => (shown === said ? undefined : shown));
     const timer = setTimeout(end, SHOWN_MILLISECONDS);
     const stopListening = listenTo([REFUSED], end);
     return () => {

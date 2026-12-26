@@ -103,37 +103,27 @@ impl CatEngines {
         })
     }
 
-    /// An access token for `credentials`: the one held for them until it
-    /// expires, and otherwise one their token endpoint grants, which is
-    /// held from then on.
+    /// An access token that the token endpoint of `credentials` grants, held
+    /// for them from then on until it expires.
     ///
     /// # Errors
     ///
     /// Refuses a token endpoint whose address is refused, without a
     /// request, and returns why the token endpoint granted no bearer token.
-    async fn access_token(&self, credentials: &Credentials) -> Result<String, EngineCallError> {
-        if let Some(token) = self.tokens.held(credentials) {
-            return Ok(token);
-        }
-        let of_token_endpoint = |error: EngineCallError| EngineCallError {
-            party: Party::TokenEndpoint,
-            ..error
-        };
+    async fn grant(&self, credentials: &Credentials) -> Result<String, EngineCallError> {
         self.addresses
             .check(&credentials.token_endpoint)
-            .await
-            .map_err(|refusal| of_token_endpoint(EngineCallFailure::Refused(refusal).into()))?;
+            .map_err(EngineCallFailure::Refused)?;
         let requested = Instant::now();
-        let granted = tokens::request(&self.http, credentials)
-            .await
-            .map_err(of_token_endpoint)?;
+        let granted = tokens::request(&self.http, credentials).await?;
         self.tokens
             .hold(credentials, &granted.token, (requested, granted.lifetime));
         Ok(granted.token)
     }
 
     /// The authorization of calls to `engine` with `credentials`: an access
-    /// token for them, which the calls carry.
+    /// token for them, which the calls carry, and which is asked for when
+    /// none is held.
     ///
     /// # Errors
     ///
@@ -145,14 +135,27 @@ impl CatEngines {
         engine: &'a Url,
         credentials: &'a Credentials,
     ) -> Result<Authorized<'a>, EngineCallError> {
-        self.addresses
-            .check(engine)
-            .await
-            .map_err(EngineCallFailure::Refused)?;
+        let token = if let Some(token) = self.tokens.held(credentials) {
+            self.addresses
+                .check(engine)
+                .map_err(EngineCallFailure::Refused)?;
+            token
+        } else {
+            self.addresses
+                .check_resolved(engine)
+                .await
+                .map_err(EngineCallFailure::Refused)?;
+            self.grant(credentials)
+                .await
+                .map_err(|error| EngineCallError {
+                    party: Party::TokenEndpoint,
+                    ..error
+                })?
+        };
         Ok(Authorized {
             engine,
             credentials,
-            token: self.access_token(credentials).await?,
+            token,
         })
     }
 
@@ -628,5 +631,42 @@ fn ended(
             ..
         }) => Ok(()),
         Err(error) => Err(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// kernel/adaptive-delivery#Engine on an internal address
+    #[tokio::test]
+    async fn a_call_with_a_token_held_refuses_an_engine_whose_name_leads_to_an_internal_address() {
+        let engines = CatEngines::new(false).expect("the client is built");
+        let url = |text: &str| Url::parse(text).expect("a URL");
+        let engine = url("https://localhost/engine");
+        let credentials = Credentials {
+            client_id: "kernel".to_owned(),
+            client_secret: "secret".to_owned(),
+            token_endpoint: url("https://cat.example/token"),
+        };
+        let lifetime = Duration::from_hours(1);
+        engines
+            .tokens
+            .hold(&credentials, "token", (Instant::now(), Some(lifetime)));
+        let authorized = engines
+            .authorize(&engine, &credentials)
+            .await
+            .expect("a token is held");
+        let refused = engines.get_section(&authorized, "section-1").await;
+        assert!(
+            matches!(
+                refused,
+                Err(EngineCallError {
+                    failure: EngineCallFailure::Refused(AddressCheckError::Internal),
+                    ..
+                })
+            ),
+            "{refused:?}"
+        );
     }
 }

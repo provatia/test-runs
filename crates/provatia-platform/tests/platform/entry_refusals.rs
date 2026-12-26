@@ -35,8 +35,9 @@ fn refused(entry: EntryId, reason: &str, detail: &str) -> Value {
 /// platform/admission#Entry waiting with an attempt open
 #[tokio::test]
 async fn an_admission_says_of_each_entry_it_leaves_why_and_no_more() {
-    let (instance, organization, examination, entries) = published_entries(KERNEL, 4).await;
-    let [absent, elsewhere, writing, late] = [0, 1, 2, 3].map(|place| entries[place].0);
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 5).await;
+    let [absent, elsewhere, writing, late, absent_elsewhere] =
+        [0, 1, 2, 3, 4].map(|place| entries[place].0);
     let pool = &instance.database.pool;
     run(pool, "UPDATE entries SET state = 'waiting', room = 'Lab 2'").await;
     for (statement, entry) in [
@@ -47,6 +48,10 @@ async fn an_admission_says_of_each_entry_it_leaves_why_and_no_more() {
         (
             "UPDATE entries SET room = 'Lab 3' WHERE entry_id = $1",
             elsewhere,
+        ),
+        (
+            "UPDATE entries SET room = 'Lab 3', state = 'absent' WHERE entry_id = $1",
+            absent_elsewhere,
         ),
         (
             "WITH started AS (
@@ -85,7 +90,7 @@ async fn an_admission_says_of_each_entry_it_leaves_why_and_no_more() {
     assert_eq!(assigned.status(), StatusCode::OK, "{}", assigned.text());
 
     let path = format!("/v1/examinations/{examination}/admission");
-    let named = json!({ "entries": [absent, elsewhere, writing, late] });
+    let named = json!({ "entries": [absent, elsewhere, writing, late, absent_elsewhere] });
     let answer = instance
         .post(&path, &session, &named)
         .await
@@ -93,18 +98,57 @@ async fn an_admission_says_of_each_entry_it_leaves_why_and_no_more() {
 
     assert_eq!(answer["admitted"], 0);
     let left = answer["not_admitted"].as_array().expect("the refusals");
-    assert_eq!(left.len(), 4, "{answer}");
+    assert_eq!(left.len(), 5, "{answer}");
     for (entry, reason) in [
         (absent, "entry_not_waiting"),
         (elsewhere, "not_assigned"),
         (writing, "attempt_open"),
         (late, "admission_closed"),
+        (absent_elsewhere, "not_assigned"),
     ] {
         let found = left.iter().find(|left| left["entry"] == json!(entry));
         let found = found.expect("the entry is named");
         let detail = found["detail"].as_str().expect("a detail");
         assert_eq!(*found, refused(entry, reason, detail));
     }
+}
+
+/// platform/admission#Candidate moved to another room meanwhile
+#[tokio::test]
+async fn an_admission_admits_those_it_names_in_whatever_room_and_takes_no_room_beside_them() {
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 2).await;
+    let [stayed, moved] = [0, 1].map(|place| entries[place].0);
+    run(
+        &instance.database.pool,
+        "UPDATE entries SET state = 'waiting', room = 'Lab 2'",
+    )
+    .await;
+    let administrator = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+    let given = instance
+        .patch(
+            &format!("/v1/examinations/{examination}/entries/{moved}"),
+            &administrator,
+            &json!({ "room": "Lab 3" }),
+        )
+        .await;
+    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    let path = format!("/v1/examinations/{examination}/admission");
+
+    let in_a_room = json!({ "entries": [stayed, moved], "room": "Lab 2" });
+    let refused = instance
+        .post(&path, &administrator, &in_a_room)
+        .await
+        .json_with(StatusCode::UNPROCESSABLE_ENTITY);
+    let named = json!({ "entries": [stayed, moved] });
+    let admitted = instance
+        .post(&path, &administrator, &named)
+        .await
+        .json_with(StatusCode::OK);
+
+    assert_eq!(refused["errors"][0]["field"], "/room", "{refused}");
+    assert_eq!(admitted, json!({ "admitted": 2, "not_admitted": [] }));
 }
 
 /// A refusal the platform does not foresee is its own failure: the operator

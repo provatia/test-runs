@@ -8,6 +8,8 @@ use std::time::Duration;
 use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use provatia_kernel_testing::recording::RecordingProxy;
+use provatia_platform::access::Role;
 use provatia_platform::configuration;
 use provatia_platform::id::EntryId;
 use provatia_service_testing::{content, http_client};
@@ -18,11 +20,11 @@ use serde_json::{Value, json};
 use crate::instance::{SendChecked, Served, sealing_key};
 use crate::lost_key::run;
 use crate::organizations::{rename, the_organization};
-use crate::score_board::board;
+use crate::score_board::{board, choose, ended};
 use crate::support::{EXECUTABLE, OTHER_KEY};
 use crate::support::{
-    Published, SUBJECTS_TAKEN, access_codes, chosen_subjects, end, essay_package, every_row,
-    examination_members, open_window, publish, section_scores, taken_attempt, within,
+    Published, SUBJECTS_TAKEN, Unserved, access_codes, chosen_subjects, end, essay_package,
+    every_row, examination_members, open_window, publish, section_scores, taken_attempt, within,
     write_essay_and_end, written,
 };
 
@@ -1082,4 +1084,129 @@ async fn a_candidate_moved_while_ill_has_a_report_of_the_make_up_attempt_alone()
         .find(|(entry, _)| *entry == published.codes[0].0.to_string())
         .map(|(_, reports)| reports.clone());
     assert_eq!(of_moved, Some(json!([])));
+}
+
+/// platform/score-reports#Reports turned off
+#[tokio::test]
+async fn a_report_stays_once_reports_are_turned_off_until_its_values_change() {
+    let published = Published::by_administrator((&content::files(), 1), &with_reports()).await;
+    let administrator = published.session.clone();
+    let record = text(&published.entries().await[0]["candidate_record"]);
+    taken_and_ended(&published, 0).await;
+    let number = issued(&published, &administrator, published.entry()).await;
+
+    let turned_off = published.change(&json!({ "score_reports": false })).await;
+    assert_eq!(turned_off.status(), StatusCode::OK, "{}", turned_off.text());
+    crate::support::work_done(&published.instance, "reports").await;
+
+    assert_eq!(look_up(&published, &number).await.1["state"], "issued");
+    let changed = published
+        .instance
+        .patch(
+            &format!("/v1/candidate-records/{record}"),
+            &administrator,
+            &json!({ "name": "Budi Santosa" }),
+        )
+        .await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    within(ISSUED_WITHIN, || async {
+        look_up(&published, &number).await.1["state"] == "withdrawn"
+    })
+    .await;
+    let issued: i64 = sqlx::query_scalar("SELECT count(*) FROM score_reports")
+        .fetch_one(&published.instance.database.pool)
+        .await
+        .expect("the reports");
+    assert_eq!(issued, 1);
+}
+
+/// platform/score-reports#Second attempt before its choice
+#[tokio::test]
+async fn a_second_result_is_no_report_until_its_candidate_keeps_it() {
+    let mut members = with_reports();
+    members["candidates_may_cancel"] = json!(true);
+    members["attempt_limit"] = json!(2);
+    let published = Published::by_administrator((&content::files(), 1), &members).await;
+    let administrator = published.session.clone();
+    let entry = published.entry();
+    let (entry_token, first) = ended(&published, 0, true).await;
+    choose(&published, &entry_token, &first, "kept").await;
+    let number = issued(&published, &administrator, entry).await;
+
+    let (entry_token, second) = ended(&published, 0, false).await;
+    crate::support::work_done(&published.instance, "reports").await;
+
+    let before = reports_once(&published, &administrator, entry, |_| true).await;
+    let numbers: Vec<&Value> = before.iter().map(|report| &report["number"]).collect();
+    assert_eq!(numbers, [number.as_str()], "before the choice");
+    choose(&published, &entry_token, &second, "kept").await;
+    let kept = reports_once(&published, &administrator, entry, |reports| {
+        reports.len() == 2
+    })
+    .await;
+    assert!(kept.iter().all(|report| report["state"] == "issued"));
+}
+
+/// A second attempt whose candidate chooses nothing is kept at the close.
+///
+/// platform/score-reports#Second attempt not chosen by the close
+#[tokio::test]
+async fn a_second_result_not_chosen_by_the_close_is_a_report_from_it() {
+    let mut members = with_reports();
+    members["candidates_may_cancel"] = json!(true);
+    members["attempt_limit"] = json!(2);
+    let published = Published::by_administrator((&content::files(), 1), &members).await;
+    let administrator = published.session.clone();
+    let entry = published.entry();
+    let (entry_token, first) = ended(&published, 0, true).await;
+    choose(&published, &entry_token, &first, "kept").await;
+    issued(&published, &administrator, entry).await;
+    ended(&published, 0, false).await;
+    crate::support::work_done(&published.instance, "reports").await;
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+
+    let reports = reports_once(&published, &administrator, entry, |reports| {
+        reports.len() == 2
+    })
+    .await;
+    assert!(reports.iter().all(|report| report["state"] == "issued"));
+}
+
+/// The kernel holds back the result that the first check asks for until the
+/// name of the candidate record is corrected.
+///
+/// platform/score-reports#Name corrected while its report is made
+#[tokio::test]
+async fn a_name_corrected_while_its_first_report_is_made_is_the_one_it_holds() {
+    let proxy = RecordingProxy::start().await;
+    let published = Published::as_staff(
+        Unserved::new(proxy.url().as_str()).await,
+        (&content::files(), 1),
+        &with_reports(),
+        &[Role::Administrator],
+    )
+    .await;
+    let administrator = published.session.clone();
+    let record = text(&published.entries().await[0]["candidate_record"]);
+    let asked = proxy.hold("/results");
+    taken_and_ended(&published, 0).await;
+    asked.arrived().await;
+    let changed = published
+        .instance
+        .patch(
+            &format!("/v1/candidate-records/{record}"),
+            &administrator,
+            &json!({ "name": "Budi Santosa" }),
+        )
+        .await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    asked.release();
+
+    issued(&published, &administrator, published.entry()).await;
+    crate::support::work_done(&published.instance, "reports").await;
+
+    let number = issued(&published, &administrator, published.entry()).await;
+    let (_, looked_up) = look_up(&published, &number).await;
+    assert_eq!(looked_up["name"], "Budi Santosa");
 }

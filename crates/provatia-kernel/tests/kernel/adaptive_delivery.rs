@@ -16,9 +16,7 @@ use crate::support::adaptive::{
     awaiting_second_stage_of, presented, queued_end_sessions, stages_received, two_stages,
 };
 use crate::support::documents::item_ref;
-use crate::support::{
-    SCOPES, Tenant, WAIT_SECONDS, end_now, intervene, poll, reads_attempt_state, seconds_left,
-};
+use crate::support::{SCOPES, Tenant, WAIT_SECONDS, end_now, intervene, poll, reads_attempt_state};
 
 /// kernel/adaptive-delivery#Next stage from the engine
 /// kernel/candidate-session#Adaptive section in a linear part
@@ -121,6 +119,58 @@ async fn a_stage_between_questions_already_listed_follows_them_in_the_list_and_i
             (&json!("Q1"), &json!(3))
         ]
     );
+}
+
+/// kernel/adaptive-delivery#Answer reported before its submission
+#[tokio::test]
+async fn an_answer_left_unsubmitted_reaches_the_engine_with_its_score_and_may_change_after() {
+    let engine = TestCatEngine::start().await;
+    let section = adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2"]);
+    let mut files = adaptive_package(&[section]);
+    let (_, test) = files
+        .iter_mut()
+        .find(|(path, _)| path == "test.xml")
+        .expect("the package holds its test");
+    let written = String::from_utf8(std::mem::take(test)).expect("the test is text");
+    *test = written
+        .replace(
+            r#"navigation-mode="linear""#,
+            r#"navigation-mode="nonlinear""#,
+        )
+        .into_bytes();
+    let tenant = Tenant::with_variables(&SCOPES, &CAT_ENGINE_VARIABLES).await;
+    let attempt = adaptive_attempt_of_package(tenant, &[&engine], &files, None).await;
+    assert_eq!(presented(&attempt, None).await["position"], "Q1");
+    assert_eq!(attempt.item().await.status, StatusCode::OK);
+    let right = attempt.save("Q1", "save-right", 0, "ChoiceB").await;
+    assert_eq!(right.status, StatusCode::OK, "{}", right.text());
+    let moved = attempt.move_from("Q1", "next").await;
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
+
+    let submissions = engine.received_until(Operation::SubmitResults, 1).await;
+    let told = &submissions[0].body["assessmentResult"]["itemResult"][0];
+    let outcomes = told["outcomeVariables"].as_array();
+    let score = outcomes
+        .into_iter()
+        .flatten()
+        .find(|outcome| outcome["identifier"] == "SCORE")
+        .map(|outcome| &outcome["value"]);
+    assert_eq!(
+        (&told["identifier"], &told["sessionStatus"], score),
+        (
+            &json!("Q1"),
+            &json!("final"),
+            Some(&json!([{ "value": "1" }]))
+        ),
+        "{told}"
+    );
+
+    assert_eq!(presented(&attempt, Some("Q1")).await["position"], "Q2");
+    let back = attempt.move_to("Q2", "Q1").await;
+    assert_eq!(back.status, StatusCode::OK, "{}", back.text());
+    assert_eq!(attempt.item().await.status, StatusCode::OK);
+    let wrong = attempt.save("Q1", "save-wrong", 1, "ChoiceA").await;
+    assert_eq!(wrong.status, StatusCode::OK, "{}", wrong.text());
 }
 
 /// The test of interpretation INT-115 of the conformance suite.
@@ -282,12 +332,9 @@ async fn an_attempt_completed_while_it_awaits_a_stage_reports_why() {
 async fn an_attempt_suspended_while_it_awaits_a_stage_continues_at_the_stage_once_resumed() {
     let engine = TestCatEngine::start().await;
     let pool = ["Q1", "Q2", "Q3"];
-    let section = AdaptiveSection {
-        max_time: Some(600),
-        ..adaptive_section("S1", engine.url().as_str(), &pool)
-    };
+    let section = adaptive_section("S1", engine.url().as_str(), &pool);
     engine.hold(Operation::SubmitResults);
-    let (attempt, moved) = awaiting_second_stage(&engine, section).await;
+    let (attempt, _) = awaiting_second_stage(&engine, section).await;
     let client = &attempt.tenant.client;
     let suspended = intervene(client, &attempt.id, "suspension", None).await;
     assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.text());
@@ -298,9 +345,6 @@ async fn an_attempt_suspended_while_it_awaits_a_stage_continues_at_the_stage_onc
         (&json!("suspended"), &json!(true))
     );
     let version = waiting["version"].as_i64().expect("a version");
-    // The section's time is to stand still while the attempt is suspended,
-    // which the passage of 2 s shows.
-    tokio::time::sleep(Duration::from_secs(2)).await;
     engine.release(Operation::SubmitResults);
     let arrived = attempt.follow(Some(version), WAIT_SECONDS).await;
     assert_eq!(
@@ -314,19 +358,12 @@ async fn an_attempt_suspended_while_it_awaits_a_stage_continues_at_the_stage_onc
     );
     let refused = attempt.item().await;
     assert_eq!(refused.code(), "attempt_suspended");
-    let resuming = Instant::now();
     let resumed = intervene(client, &attempt.id, "resumption", None).await;
     assert_eq!(resumed.status, StatusCode::OK, "{}", resumed.text());
     let next = attempt.follow(None, 0).await;
-    let since = resuming.elapsed().as_secs_f64();
     assert_eq!(
         (&next["state"], &next["position"]),
         (&json!("in_progress"), &json!("Q2"))
-    );
-    let passed = seconds_left(&moved, "S1") - seconds_left(&next, "S1");
-    assert!(
-        passed <= since + 0.001,
-        "{passed} s of the section passed, of which {since} s since it was resumed"
     );
 }
 

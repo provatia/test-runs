@@ -34,10 +34,16 @@ const MAX_POSITIONS: usize = 1_000;
 /// `.{0,1000}` 369,156.
 const MAX_AUTOMATON_BYTES: usize = 1 << 20;
 
-/// The heap memory the automata of an item's patterns may take together, in
-/// bytes: 4 MiB, of which a template variable that holds a pattern reserves
+/// The [cost](Pattern::cost) an item's patterns may have together, in bytes:
+/// 4 MiB, of which a template variable that holds a pattern reserves
 /// [`MAX_AUTOMATON_BYTES`].
-const MAX_ITEM_AUTOMATON_BYTES: usize = 4 << 20;
+const MAX_ITEM_COST: usize = 4 << 20;
+
+/// The least a pattern costs for each of its characters, in bytes, since
+/// reading one takes time with its length, however small its automaton. In a
+/// release build, 1,024 characters of `a` took 0.2 ms, 1,024 of `[\W\w]`
+/// 2.2 ms, and the 353,388 bytes of the automaton of 1,024 dots 1.6 ms.
+const COST_PER_CHARACTER: usize = 40;
 
 /// The greatest product of a pattern's positions and the bytes of a string
 /// it is matched against. In a release build, `(a{1,999})*b`, of 1,000
@@ -76,20 +82,26 @@ impl Pattern {
 
     /// The pattern `source` writes, the value of a template variable, or
     /// `None` when the runtime does not compile it, which makes an
-    /// expression that matches it NULL, or when compiling it takes more than
-    /// is left of `work`: the bytes of its automaton, no more than
-    /// [`Patterns::variable`] reserves for it, or, when it is rejected
-    /// before one is built, [`MAX_PATTERN_CHARACTERS`]. In a release build,
-    /// `\p{L}{1,60}` took 5.5 ms to compile.
+    /// expression that matches it NULL, or when its [cost](Pattern::cost) is
+    /// more than is left of `work`. In a release build, `\p{L}{1,60}` took
+    /// 5.5 ms to compile.
     pub(crate) fn of_value(source: &str, work: &Work) -> Option<Pattern> {
         let compiled = Pattern::new(source);
-        let units = match &compiled {
+        let automaton = match &compiled {
             Ok(pattern) => pattern.automaton.memory_usage(),
             Err(PatternError::Automaton) => MAX_AUTOMATON_BYTES,
-            Err(_) => MAX_PATTERN_CHARACTERS,
+            Err(_) => 0,
         };
-        let within = work.spend(units);
+        let within = work.spend(Pattern::cost(source, automaton));
         compiled.ok().filter(|_| within)
+    }
+
+    /// What compiling `source` into an automaton of `automaton` bytes counts
+    /// for: those bytes, or [`COST_PER_CHARACTER`] for each character it is
+    /// read to, whichever is more.
+    fn cost(source: &str, automaton: usize) -> usize {
+        let characters = source.chars().take(MAX_PATTERN_CHARACTERS).count();
+        automaton.max(characters * COST_PER_CHARACTER)
     }
 
     /// Whether the whole of `text` matches the pattern, which takes the bytes
@@ -222,55 +234,77 @@ impl PatternSource {
     }
 }
 
-/// The patterns of one item while its content is built: the bytes of
-/// [`MAX_ITEM_AUTOMATON_BYTES`] their automata leave, and the template
-/// variables that hold patterns.
+/// The patterns of one item while its content is built: what those compiled
+/// [cost](Pattern::cost), and the template variables that hold patterns.
 pub(crate) struct Patterns {
-    remaining: Cell<usize>,
+    cost: Cell<usize>,
     variables: RefCell<BTreeSet<Identifier>>,
+    /// What stands for every pattern when none is to be compiled.
+    stand_in: Option<Pattern>,
 }
 
 impl Patterns {
     /// The patterns of an item whose content is about to be built.
     pub(crate) fn new() -> Patterns {
         Patterns {
-            remaining: Cell::new(MAX_ITEM_AUTOMATON_BYTES),
+            cost: Cell::new(0),
             variables: RefCell::new(BTreeSet::new()),
+            stand_in: None,
         }
+    }
+
+    /// The patterns of an item whose rules are built to find what is wrong
+    /// with something else in them: none is compiled, or exceeds a bound.
+    pub(crate) fn uncompiled() -> Patterns {
+        Patterns {
+            stand_in: Pattern::new("").ok(),
+            ..Patterns::new()
+        }
+    }
+
+    /// What the patterns compiled cost, at least the bytes that their
+    /// automata take.
+    pub(crate) fn cost(&self) -> usize {
+        self.cost.get()
+    }
+
+    /// What the patterns leave of [`MAX_ITEM_COST`], each template variable
+    /// that holds one reserving [`MAX_AUTOMATON_BYTES`].
+    fn remaining(&self) -> usize {
+        let reserved = self.variables.borrow().len() * MAX_AUTOMATON_BYTES;
+        MAX_ITEM_COST.saturating_sub(self.cost() + reserved)
     }
 
     /// Compiles `source`, a pattern the item writes, within the bytes the
     /// item's other patterns leave, or fails with why the runtime does not
     /// run the item.
     pub(crate) fn compile(&self, source: &str) -> Result<Pattern, ItemSupportError> {
-        let remaining = self.remaining.get();
+        if let Some(pattern) = &self.stand_in {
+            return Ok(pattern.clone());
+        }
+        let limit = self.remaining().min(MAX_AUTOMATON_BYTES);
         let pattern =
-            Pattern::within(source, remaining.min(MAX_AUTOMATON_BYTES)).map_err(|error| {
-                ItemSupportError::Pattern {
-                    pattern: source.to_owned(),
-                    error,
-                }
+            Pattern::within(source, limit).map_err(|error| ItemSupportError::Pattern {
+                pattern: source.to_owned(),
+                error,
             })?;
-        self.remaining
-            .set(remaining.saturating_sub(pattern.automaton.memory_usage()));
+        let cost = Pattern::cost(source, pattern.automaton.memory_usage());
+        self.cost.set(self.cost() + cost);
         Ok(pattern)
     }
 
-    /// Records that the template variable `identifier` holds a pattern,
-    /// reserving [`MAX_AUTOMATON_BYTES`] for it when it is first recorded,
-    /// or fails when the item's other patterns leave less.
+    /// Records that the template variable `identifier` holds a pattern, or
+    /// fails when the item's other patterns leave less than it reserves.
     pub(crate) fn variable(&self, identifier: &Identifier) -> Result<(), ItemSupportError> {
-        if self.variables.borrow().contains(identifier) {
+        if self.stand_in.is_some() || self.variables.borrow().contains(identifier) {
             return Ok(());
         }
-        let remaining = self.remaining.get();
-        if remaining < MAX_AUTOMATON_BYTES {
+        if self.remaining() < MAX_AUTOMATON_BYTES {
             return Err(ItemSupportError::Pattern {
                 pattern: format!("{{{identifier}}}"),
                 error: PatternError::Budget,
             });
         }
-        self.remaining.set(remaining - MAX_AUTOMATON_BYTES);
         self.variables.borrow_mut().insert(identifier.clone());
         Ok(())
     }
@@ -306,12 +340,13 @@ pub enum PatternError {
         MAX_AUTOMATON_BYTES
     )]
     Automaton,
-    /// The automata of the item's patterns need more than 4 MiB together,
-    /// 1 MiB of them reserved for each template variable that holds a
-    /// pattern.
+    /// The item's patterns cost more than 4 MiB together: each the bytes of
+    /// its automaton, or 40 for each of its characters if that is more, and
+    /// each template variable that holds a pattern 1 MiB.
     #[error(
-        "the automata of the item's patterns need more than {} bytes",
-        MAX_ITEM_AUTOMATON_BYTES
+        "the item's patterns together need more than {} bytes, each those of its automaton, or {} for each of its characters if that is more",
+        MAX_ITEM_COST,
+        COST_PER_CHARACTER
     )]
     Budget,
 }
@@ -319,12 +354,13 @@ pub enum PatternError {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::iter;
 
     use provatia_qti::expression::Expression as Model;
     use provatia_qti::{AssessmentItem, Location};
 
     use super::*;
-    use crate::expression::{Expression, ItemScope};
+    use crate::expression::{Expression, ItemScope, Tables};
 
     fn compiled(source: &str) -> Pattern {
         Pattern::new(source).expect("the pattern compiles")
@@ -438,7 +474,7 @@ mod tests {
                 Err(failure) => break failure,
             }
         };
-        assert_eq!(fitted, MAX_ITEM_AUTOMATON_BYTES / bytes);
+        assert_eq!(fitted, MAX_ITEM_COST / bytes);
         assert_eq!(
             failure,
             ItemSupportError::Pattern {
@@ -447,6 +483,15 @@ mod tests {
             }
         );
         patterns.compile("[0-9]{4}").expect("a small pattern fits");
+
+        // Of 1,024 characters, and an automaton of less than 1 kB.
+        let long = format!("[{}]", "a".repeat(1_022));
+        let patterns = Patterns::new();
+        let fitted = iter::from_fn(|| patterns.compile(&long).ok()).count();
+        assert_eq!(
+            fitted, 103,
+            "the last costs more than the 102 before it leave"
+        );
 
         let variables = Patterns::new();
         let mask = Identifier::from_static("MASK");
@@ -468,6 +513,22 @@ mod tests {
             })
         );
         assert_eq!(variables.into_variables().len(), 4);
+    }
+
+    /// Of interpretation INT-054 of the conformance suite.
+    #[test]
+    fn compiling_a_value_takes_work_by_its_length_where_its_automaton_is_small() {
+        let read = format!("[{}]", "a".repeat(1_022));
+        let rejected = format!("[{}", "a".repeat(1_023));
+        for source in [read, rejected] {
+            let work = Work::new();
+            for _ in 0..122 {
+                Pattern::of_value(&source, &work);
+            }
+            assert!(!work.spent(), "122 times 40 for each of 1,024 characters");
+            Pattern::of_value(&source, &work);
+            assert!(work.spent());
+        }
     }
 
     /// The test of interpretation INT-052 of the conformance suite.
@@ -493,6 +554,7 @@ mod tests {
             item: &item,
             declarations: &crate::item_session::Declarations::of(&item),
             spaces: &BTreeMap::new(),
+            tables: &Tables::default(),
         };
         assert_eq!(
             Expression::of(&pattern_match("{MASK}"), &scope, &patterns),

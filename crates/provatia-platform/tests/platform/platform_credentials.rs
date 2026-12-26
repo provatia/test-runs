@@ -235,20 +235,28 @@ async fn an_expiry_in_the_past_is_refused_naming_it() {
 }
 
 /// platform/api-conventions#Platform credential in the query
+/// services/api-conventions#Credential in the place of a parameter
 #[tokio::test]
-async fn a_credential_in_the_query_is_refused_as_unauthenticated() {
+async fn a_credential_in_the_query_is_refused_and_not_repeated() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
     let (_, secret) = proctoring(&instance, &session).await;
 
-    let refused = instance
-        .request(
-            Method::GET,
-            &format!("/v1/examinations?access_token={secret}"),
-        )
-        .send_checked()
-        .await;
+    for (query, named) in [
+        (format!("access_token={secret}"), "access_token"),
+        (secret.clone(), "ppk_org_"),
+    ] {
+        let refused = instance
+            .request(Method::GET, &format!("/v1/examinations?{query}"))
+            .send_checked()
+            .await;
 
-    assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let problem: Value = refused.json();
+        let field = problem["errors"][0]["field"].as_str().expect("a field");
+        assert!(field.starts_with(named), "{field}");
+        assert!(field.chars().count() < 20, "{field}");
+        assert!(!refused.text().contains(&secret), "{}", refused.text());
+    }
 }
 
 /// platform/api-conventions#Platform credential on a candidate endpoint

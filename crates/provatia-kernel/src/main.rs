@@ -14,7 +14,7 @@ use provatia_kernel::configuration::{
     StoresConfiguration,
 };
 use provatia_kernel::database::Databases;
-use provatia_kernel::database::schema::SchemaError;
+use provatia_kernel::database::schema::{MigrationError, SchemaError};
 use provatia_kernel::id::{CredentialId, TenantId};
 use provatia_kernel::instance::Instance;
 use provatia_kernel::storage::Storage;
@@ -213,7 +213,10 @@ async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
 /// Applies the schema's migrations to every database `configuration` names.
 async fn migrate(configuration: DatabaseConfiguration) -> Result<(), Box<dyn Error>> {
     let databases = Databases::connect(&configuration, COMMAND_POOL_SIZE).await?;
-    databases.migrate().await?;
+    databases
+        .migrate()
+        .await
+        .map_err(|error| refused_if(MigrationError::is_refusal, error))?;
     println!("migrated");
     Ok(())
 }

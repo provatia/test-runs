@@ -69,14 +69,14 @@ pub(crate) fn router(state: ToolState) -> Router {
         .route_layer(middleware::from_fn(refuse_null_characters))
         .route_layer(middleware::from_fn(telemetry::record_route))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .layer(middleware::from_fn_with_state(state.clone(), silence))
+        .layer(middleware::from_fn_with_state(state.clone(), end_silence))
         .with_state(state);
     headers::with_answer_headers(router)
 }
 
 /// Handles `request` with `next`, and answers with the page of a failure,
 /// and 503, once the database's server fell silent.
-async fn silence(State(state): State<ToolState>, request: Request, next: Next) -> Response {
+async fn end_silence(State(state): State<ToolState>, request: Request, next: Next) -> Response {
     let urls = &state.configuration.public_urls;
     let pages = Pages::new(urls, request.headers());
     let step = if request

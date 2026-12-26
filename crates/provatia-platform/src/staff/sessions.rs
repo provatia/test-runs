@@ -1,23 +1,25 @@
-//! Staff sessions: started by a sign-in of an active staff member with an
-//! email address, its password, and a one-time password, or by the code that
-//! completes their enrolment through a sign-in link, ended 1 hour after
-//! their last request, counted to the minute, 12 hours after they started, at
-//! sign-out, when another starts in the browser that holds them, when their staff
-//! member ends them from another, at their staff member's reset or
-//! deactivation, or, but for the one that makes it, at a change of the
-//! password. A change of who signs in needs the password and a one-time
-//! password within [`CONFIRMATION_VALIDITY`]: those of its start, or of a
-//! confirmation since, which gives the staff session another secret, so that
-//! a cookie stolen before it is confirmed with is worth nothing after. A sign-in that is not accepted fails alike
-//! whatever was wrong, and no sooner than [`REFUSAL_TIME`], so that neither
-//! the answer nor its time shows which addresses are staff members'.
+//! Staff sessions. A sign-in of an active staff member with an email address,
+//! its password, and a one-time password starts one, and so does the code
+//! that completes their enrolment through a sign-in link. It ends 1 hour
+//! after its last request, counted to the minute; 12 hours after it started;
+//! at sign-out; when another starts in the browser that holds it; when its
+//! staff member ends it from another; at their reset or deactivation; and at
+//! a change of the password made in another.
+//!
+//! A change of who signs in needs the password and a one-time password within
+//! [`CONFIRMATION_VALIDITY`]: those of the start, or of a confirmation since,
+//! which gives the staff session another secret, so that a cookie stolen
+//! before it is worth nothing after.
+//!
+//! A sign-in that is not accepted fails alike whatever was wrong, and no
+//! sooner than [`REFUSAL_TIME`], so that neither the answer nor its time shows
+//! which addresses are staff members'.
 
 use std::fmt;
 use std::time::Duration;
 
 use provatia_api::{PageRequest, new_secret, secret_digest, secret_owner};
-use provatia_service::sealing::OpenError;
-use provatia_service::sealing::SealingKeys;
+use provatia_service::sealing::{OpenError, SealingKeys};
 use sqlx::{PgConnection, PgPool};
 use thiserror::Error;
 use time::OffsetDateTime;
@@ -58,8 +60,8 @@ pub struct Credentials<'a> {
     pub password: &'a str,
     /// The one-time password.
     pub code: &'a str,
-    /// The device cookie the browser presented, if any, which names the
-    /// count a failure adds to.
+    /// The cookie of the device cookies the browser presented, if any, which
+    /// names the count a failure adds to.
     pub device_cookie: Option<&'a str>,
 }
 
@@ -70,11 +72,12 @@ impl fmt::Debug for Credentials<'_> {
 }
 
 /// The secrets of a sign-in accepted: of the staff session it started, and
-/// of the device cookie the browser is given.
+/// of the device cookies the browser holds from then on.
 pub struct Started {
     /// The staff session's secret.
     pub(crate) session: String,
-    /// The device cookie's secret.
+    /// The cookie of the staff member's new device cookie, and of those of
+    /// others that the browser presented.
     pub(crate) device_cookie: String,
 }
 
@@ -164,10 +167,12 @@ async fn start_for(
 ) -> Result<Started, SignInError> {
     // Text that is no email address is no staff member's.
     let found = match email_address.parse::<EmailAddress>() {
-        Ok(email_address) => super::load_by_email_address(pool, &email_address).await?,
+        Ok(address) => super::load_by_email_address(pool, &address)
+            .await?
+            .map(|found| (address, found)),
         Err(EmailAddressError) => None,
     };
-    let Some((organization, staff_member)) = found else {
+    let Some((address, (organization, staff_member))) = found else {
         let turn = hashing.turn().await?;
         return Err(refuse_hashing(turn, credentials).await);
     };
@@ -176,7 +181,7 @@ async fn start_for(
         staff_member,
     };
     let checked = reauthenticate(pool, key, hashing, member, credentials, step).await?;
-    let started = start(pool, member, &checked, user_agent).await;
+    let started = start(pool, member, &address, credentials, &checked, user_agent).await;
     if matches!(&started, Err(SignInError::Failed)) {
         record_failure(pool, member).await?;
     }
@@ -217,26 +222,33 @@ async fn record(
     .await
 }
 
-/// Starts a staff session for `member`, who gave their password and the
-/// code `checked` holds, records the code as used, ends the count, and gives
-/// the browser, which says `user_agent` of itself, a new device cookie.
+/// Starts a staff session for `member`, who gave `address` and
+/// `credentials`, as `checked` proves, records the code as used, ends the
+/// count, and gives the browser, which says `user_agent` of itself, a new
+/// device cookie.
 async fn start(
     pool: &PgPool,
     member: SignedIn,
+    address: &EmailAddress,
+    credentials: &Credentials<'_>,
     checked: &Reauthenticated,
     user_agent: Option<&str>,
 ) -> Result<Started, SignInError> {
     let mut transaction = organization_transaction(pool, member.organization).await?;
-    use_code(&mut transaction, checked).await?;
+    use_code(&mut transaction, checked, Some(address)).await?;
     device_cookies::delete_counted(&mut transaction, member.staff_member, &checked.count).await?;
-    let device_cookie =
+    let device =
         device_cookies::insert(&mut transaction, member.organization, member.staff_member).await?;
     record(&mut transaction, member, "staff.sign_in").await?;
     let session = insert(&mut transaction, member, user_agent).await?;
     transaction.commit().await?;
     Ok(Started {
         session,
-        device_cookie,
+        device_cookie: device_cookies::cookie_with(
+            &device,
+            credentials.device_cookie,
+            Some(&checked.count),
+        ),
     })
 }
 
@@ -250,10 +262,11 @@ pub(crate) async fn insert(
     user_agent: Option<&str>,
 ) -> Result<String, sqlx::Error> {
     let secret = new_secret(member.organization);
-    sqlx::query(
+    let started_at: OffsetDateTime = sqlx::query_scalar(
         "INSERT INTO staff_sessions
          (staff_session_id, organization_id, staff_member_id, secret_digest, user_agent)
-         VALUES ($1, $2, $3, $4, $5)",
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING started_at",
     )
     .bind(StaffSessionId::generate())
     .bind(member.organization)
@@ -263,10 +276,9 @@ pub(crate) async fn insert(
         user_agent
             .map(|user_agent| &user_agent[..user_agent.floor_char_boundary(MAX_USER_AGENT_BYTES)]),
     )
-    .execute(&mut *transaction)
+    .fetch_one(&mut *transaction)
     .await?;
-    let ends_at = OffsetDateTime::now_utc() + IDLE_TIMEOUT;
-    queue::insert(transaction, Kind::ExpiredRecords, ends_at).await?;
+    queue::insert(transaction, Kind::ExpiredRecords, started_at + IDLE_TIMEOUT).await?;
     Ok(secret)
 }
 
@@ -399,7 +411,7 @@ pub(crate) async fn confirm(
     checked: &Reauthenticated,
     session: StaffSessionId,
 ) -> Result<String, SignInError> {
-    use_code(transaction, checked).await?;
+    use_code(transaction, checked, None).await?;
     device_cookies::update_accepted(transaction, checked.staff_member, &checked.count).await?;
     let secret = new_secret(organization);
     let renewed = sqlx::query(
@@ -620,16 +632,16 @@ pub(crate) async fn load_first_expiry(
 }
 
 /// Ends the staff session of `secret`, of the organisation `transaction`
-/// acts for.
+/// acts for, and returns whether it had not ended.
 pub(crate) async fn sign_out(
     transaction: &mut PgConnection,
     secret: &str,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM staff_sessions WHERE secret_digest = $1")
+) -> Result<bool, sqlx::Error> {
+    let ended = sqlx::query("DELETE FROM staff_sessions WHERE secret_digest = $1")
         .bind(secret_digest(secret))
         .execute(transaction)
         .await?;
-    Ok(())
+    Ok(ended.rows_affected() == 1)
 }
 
 /// Ends the staff session of `secret`, whoever's it is, and records its
@@ -640,8 +652,9 @@ pub(crate) async fn end_former(pool: &PgPool, secret: &str) -> Result<(), sqlx::
         return Ok(());
     };
     let mut transaction = organization_transaction(pool, member.organization).await?;
-    sign_out(&mut transaction, secret).await?;
-    record(&mut transaction, member, "staff.sign_out").await?;
+    if sign_out(&mut transaction, secret).await? {
+        record(&mut transaction, member, "staff.sign_out").await?;
+    }
     transaction.commit().await
 }
 
@@ -659,23 +672,29 @@ pub(crate) async fn delete(
 }
 
 /// Records the code `checked` holds as the last one accepted for its staff
-/// member, so that it is accepted once, while they are active and their
-/// password is the one checked, which a reset takes with the secret. A deactivation, a reset, and
-/// a change of password each change the staff member's row before they end
-/// their staff sessions, so a sign-in one overtakes fails here, and one
-/// that overtakes it has its staff session ended.
+/// member, so that it is accepted once, while they are active, their
+/// password is the one checked, which a reset takes with the secret, and
+/// their email address is `address`, if a sign-in gave one. A deactivation, a
+/// reset, a change of password, and one of the email address each change the
+/// staff member's row before they end their staff sessions, so a sign-in one
+/// overtakes fails here, and one that overtakes it has its staff session
+/// ended.
 async fn use_code(
     transaction: &mut PgConnection,
     checked: &Reauthenticated,
+    address: Option<&EmailAddress>,
 ) -> Result<(), SignInError> {
     let recorded = sqlx::query(
         "UPDATE staff_members SET totp_last_step = $2
          WHERE staff_member_id = $1 AND totp_last_step < $2 AND deactivated_at IS NULL
-           AND password_hash = $3",
+           AND password_hash = $3
+           AND email_address_searched
+               = coalesce(lower($4 COLLATE pg_c_utf8), email_address_searched)",
     )
     .bind(checked.staff_member)
     .bind(checked.step)
     .bind(&checked.password_hash)
+    .bind(address.map(EmailAddress::as_str))
     .execute(transaction)
     .await?;
     if recorded.rows_affected() == 1 {

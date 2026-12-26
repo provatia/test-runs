@@ -4,18 +4,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { text } from "node:stream/consumers";
-import { createInterface } from "node:readline";
 
-import { BUDGETS, type Operation } from "../k6/budgets.ts";
-import {
-  INPUT,
-  type Instance,
-  type Load,
-  SETUP_TIMEOUT_SECONDS,
-  STARTED,
-} from "../k6/script-input.ts";
+import { INPUT, type Load } from "../k6/script-input.ts";
 import { COMPOSE } from "./environment.ts";
-import type { Delivery } from "./kernel.ts";
 
 /** A metric of k6's summary. */
 interface Metric {
@@ -30,14 +21,28 @@ export type Metrics = Readonly<Record<string, Metric>>;
 const MARGIN_SECONDS = 120;
 
 /**
- * Runs `script` with `input` for `seconds` at most, calls `onStarted` when
- * it says that its load has started, and returns its metrics.
+ * The metrics in the `summary` that `script` printed. A load of which every
+ * request fails, or every one of its operation, asks what the services do
+ * not take: it says nothing of them.
  */
+export function metricsOf(script: string, summary: string): Metrics {
+  if (summary === "") {
+    throw new Error(`${script} ended without its summary`);
+  }
+  const metrics = JSON.parse(summary) as Metrics;
+  for (const [name, { values }] of Object.entries(metrics)) {
+    if (name.startsWith("http_req_failed") && values["rate"] === 1) {
+      throw new Error(`every request of ${script} failed`);
+    }
+  }
+  return metrics;
+}
+
+/** Runs `script` with `input` for `seconds` at most, and returns its metrics. */
 export async function runK6(
   script: string,
   input: unknown,
   seconds: number,
-  onStarted?: () => void,
 ): Promise<Metrics> {
   // Nobody but its owner may open it, so k6 runs as that user.
   const directory = mkdtempSync(join(tmpdir(), "provatia-k6-"));
@@ -54,22 +59,11 @@ export async function runK6(
         ...["k6", "run", "--quiet", `/scripts/${script}`],
       ],
       {
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["ignore", "pipe", "inherit"],
         timeout: (seconds + MARGIN_SECONDS) * 1000,
       },
     );
-    createInterface({ input: k6.stderr }).on("line", (line) => {
-      if (line.includes(STARTED)) {
-        onStarted?.();
-      } else {
-        console.error(line);
-      }
-    });
-    const summary = await text(k6.stdout);
-    if (summary === "") {
-      throw new Error(`${script} ended without its summary`);
-    }
-    return JSON.parse(summary) as Metrics;
+    return metricsOf(script, await text(k6.stdout));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -112,31 +106,11 @@ export interface Drive {
   readonly measured: string;
 }
 
-/**
- * Drives `operation` in `delivery` for `seconds` at its budgeted rate on
- * each of `instances`.
- */
+/** Drives `load` for `seconds`. */
 export async function drive(
-  operation: Operation,
-  { credential, delivery, items }: Delivery,
+  load: Omit<Load, "seconds">,
   seconds: number,
-  instances: readonly Instance[],
-  onStarted?: () => void,
 ): Promise<Drive> {
-  const load: Load = {
-    operation,
-    instances,
-    rate: BUDGETS[operation].rate * instances.length,
-    seconds,
-    credential,
-    delivery,
-    items,
-  };
-  const metrics = await runK6(
-    "load.ts",
-    load,
-    SETUP_TIMEOUT_SECONDS + seconds,
-    onStarted,
-  );
-  return { met: met(metrics), measured: describe(metrics, operation) };
+  const metrics = await runK6("load.ts", { ...load, seconds }, seconds);
+  return { met: met(metrics), measured: describe(metrics, load.operation) };
 }

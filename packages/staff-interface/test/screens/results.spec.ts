@@ -98,7 +98,6 @@ for (const { browserLocale, strings } of LANGUAGES) {
       page,
       baseURL,
     }) => {
-      test.setTimeout(180_000);
       const words = strings.results;
       const { title, candidates } = await closedExamination(
         await importMarkedPackage(),
@@ -347,27 +346,40 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await check();
     });
 
-    test("an examination is rescored with a corrected item with the keyboard alone, each screen passing the screen check", async ({
+    test("an examination is rescored with a corrected item, and then with its points for everyone, with the keyboard alone, each screen passing the screen check", async ({
       page,
       baseURL,
     }) => {
-      const words = strings.results;
-      const mark = await importMarkedPackage();
-      const { id, candidates } = await closedExamination(mark, baseURL ?? "", {
-        isAwaiting: false,
-      });
-      const [first] = candidates;
+      const { results: words, used } = strings;
+      const inMoons = { path: "items/moons.xml" };
+      // An item that does not say what it is worth gives nobody its points.
+      const worthOne = {
+        ...inMoons,
+        from: 'identifier="SCORE"',
+        to: '$& normal-maximum="1"',
+      };
+      const mark = await importMarkedPackage([worthOne]);
+      const { id, title, candidates } = await closedExamination(
+        mark,
+        baseURL ?? "",
+        { isAwaiting: false },
+      );
+      const [first, second] = candidates;
       const moons = `${mark} Moons of Mars`;
       const corrected = markedPackage(mark, [
+        worthOne,
         {
-          path: "items/moons.xml",
+          ...inMoons,
           from: "<qti-value>ChoiceB</qti-value>",
           to: "<qti-value>ChoiceC</qti-value>",
         },
       ]);
       await importPackage(new Uint8Array(corrected.buffer));
-      const hands = handsOn(page, strings, shown);
-      const { heading, main, press, follow, check } = hands;
+      const reason = "Two moons have names, and one has none.";
+      const hands = handsOn(page, strings, [...shown, reason]);
+      const { heading, main, press, follow, type, confirm, check, expectSaid } =
+        hands;
+      const history = main.getByRole("list", { name: words.history });
 
       await page.goto(`/examinations/${id}/results`);
       await press(strings.more);
@@ -382,18 +394,37 @@ for (const { browserLocale, strings } of LANGUAGES) {
 
       // The examination names the version, and the score follows.
       await expect(heading).toHaveText(words.title);
-      await expect(main.getByRole("link", { name: moons })).toBeVisible();
+      const inPlace = main.getByRole("link", { name: moons });
+      await expect(inPlace).toBeVisible();
+      const [question = ""] =
+        (await inPlace.getAttribute("href"))?.split("/versions/") ?? [];
       const row = hands.row(first?.reference ?? "");
       await expect(row).toContainText(words.scoreOf("5", "12"));
       await check();
       await follow(first?.name ?? "");
-      await expect(
-        main.getByRole("list", { name: words.history }),
-      ).toContainText(words.revisions.rescored);
+      await expect(history).toContainText(words.revisions.rescored);
 
       // What the results are scored with is offered no more.
       await page.goto(`/examinations/${id}/results/rescoring`);
       await expect(main).toContainText(words.noCorrection);
+      await check();
+
+      // Who answered nothing has the points too, and their result says why.
+      await page.goto(question);
+      await press(used.annulOf(title));
+      await type(used.annulment.reason, reason);
+      await confirm(used.annulment.give(2, 1));
+      await expectSaid(used.annulment.done(title));
+      await expect(hands.row(title)).toContainText(used.annulled);
+      await check();
+      await page.goto(`/examinations/${id}/results`);
+      await expect(hands.row(second?.reference ?? "")).toContainText(
+        words.scoreOf("1", "12"),
+      );
+      await follow(second?.name ?? "");
+      await expect(history).toContainText(
+        `${words.annulledQuestion(strings.marking.question(1))}${DISPLAY_NAME}${reason}`,
+      );
       await check();
     });
   });

@@ -33,7 +33,7 @@ mod tree;
 
 use std::collections::BTreeSet;
 
-use provatia_qti::{AssessmentItem, DocumentError, Identifier, Language};
+use provatia_qti::{AssessmentItem, Identifier, Language};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -253,12 +253,6 @@ impl Question {
     /// texts that use one `id`: [`Question::read`] tells.
     #[must_use]
     pub fn document(&self, identifier: &Identifier) -> String {
-        self.written(identifier).0
-    }
-
-    /// The document of the item `identifier` of the question, and what is
-    /// not valid of it.
-    fn written(&self, identifier: &Identifier) -> (String, Option<DocumentError>) {
         tree::written(&self.item(identifier), |document| {
             AssessmentItem::read(document).map(|item| item.to_xml())
         })
@@ -330,8 +324,25 @@ impl Question {
         let item = AssessmentItem::read(document).map_err(|error| vec![error.into()])?;
         let held = Element::parse(&item.to_xml()).map_err(|error| vec![error.into()])?;
         let question = Reading::question(&held)?;
-        let written = question.written(&item.identifier);
-        tree::unless_lost(question, &held, written)
+        let written = question.document(&item.identifier);
+        tree::unless_lost(question, &held, &written)
+    }
+
+    /// The question that `document`, the document of an item, holds, as
+    /// [`Question::read`] reads it, for who writes no document of it, so that
+    /// what a question does not state stands in no way, nor a block around
+    /// the interaction; and whether each candidate sees its options in an
+    /// order of their own. `None` when it holds none.
+    #[must_use]
+    pub fn read_only(document: &str) -> Option<(Self, bool)> {
+        let item = AssessmentItem::read(document).ok()?;
+        let held = Element::parse(&item.to_xml()).ok()?;
+        let is_shuffled =
+            tree::every(&held.content).any(|element| element.attribute("shuffle") == Some("true"));
+        let question = Reading::question(&held)
+            .or_else(|_| Reading::question(&reading::without_blocks(held)))
+            .ok()?;
+        Some((question, is_shuffled))
     }
 }
 

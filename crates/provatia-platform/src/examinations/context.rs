@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use provatia_api::{InvalidField, json_pointer};
 use provatia_kernel_client::QtiValue;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -200,6 +201,18 @@ pub(crate) enum ContextError {
         .0.values
     )]
     TooLong(ContextBound),
+}
+
+impl ContextError {
+    /// The field at fault, in the member `context_values`.
+    pub(crate) fn field(&self) -> InvalidField {
+        let member = "context_values";
+        let field = match self {
+            Self::NoBinding(variable) => json_pointer(&[member, variable]),
+            Self::TooLong(_) => json_pointer(&[member]),
+        };
+        InvalidField::new(field, self.to_string())
+    }
 }
 
 /// Whether `value` has the form of a value in the JSON binding: an object

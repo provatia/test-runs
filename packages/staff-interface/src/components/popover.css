@@ -21,17 +21,36 @@
   line-height: var(--provatia-semantic-font-line-height-body);
 }
 
+/*
+ * Beneath its button where it fits there, or else above it. What is taller
+ * than the room of both stands beside the button, or over it on a phone.
+ */
 @supports (position-area: block-end) {
   .provatia-popover {
     inset: auto;
+    max-block-size: none;
     margin: 0;
     margin-block: var(--provatia-semantic-space-gap-small);
     position-area: block-end span-inline-end;
     position-try-fallbacks:
       flip-inline,
       flip-block,
-      flip-block flip-inline;
+      flip-block flip-inline,
+      --provatia-beside,
+      --provatia-over;
   }
+}
+
+@position-try --provatia-beside {
+  margin: var(--provatia-semantic-space-gap-small);
+  position-area: span-all inline-end;
+  max-block-size: calc(100% - 2 * var(--provatia-semantic-space-gap-small));
+}
+
+@position-try --provatia-over {
+  margin: var(--provatia-semantic-space-gap-small);
+  position-area: span-all;
+  max-block-size: calc(100% - 2 * var(--provatia-semantic-space-gap-small));
 }
 
 /* What it offers in a list; a button under a form stands in line with that. */

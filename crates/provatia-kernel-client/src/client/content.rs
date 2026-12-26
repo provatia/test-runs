@@ -14,8 +14,8 @@ use time::OffsetDateTime;
 use super::{Client, Download, MERGE_PATCH_MEDIA_TYPE, Tagged, joined};
 use crate::error::RequestError;
 use crate::identifiers::{
-    ContentIdentifier, Cursor, DeliveryId, ItemId, Page, QtiIdentifier, ResourceId, RootId,
-    SectionId, StimulusId, TestId,
+    ContentIdentifier, Cursor, DeliveryId, ItemId, ListOrder, Page, QtiIdentifier, ResourceId,
+    RootId, SectionId, StimulusId, TestId,
 };
 
 /// The media type of a content package's archive.
@@ -130,17 +130,6 @@ pub struct ContentSummary {
     pub created_at: OffsetDateTime,
 }
 
-/// Which object of a list of content leads.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ContentOrder {
-    /// The one created first.
-    #[default]
-    OldestFirst,
-    /// The one created last.
-    NewestFirst,
-}
-
 /// A topic that at least one item has.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 pub struct Topic {
@@ -190,6 +179,8 @@ pub struct DeliveryOfItem {
     /// The number of each version of the item that scores its attempts, in
     /// order, at least one.
     pub versions: Vec<u32>,
+    /// Whether the item is annulled there.
+    pub annulled: bool,
 }
 
 /// The page of a list that is not narrowed.
@@ -269,9 +260,6 @@ pub struct ContentDescription {
     pub features: Vec<String>,
     /// Each element of its document whose behaviour QTI leaves to a vendor.
     pub vendor_extensions: Vec<VendorExtensionDescription>,
-    /// Each processing rule of its document that never gives its variable a
-    /// value.
-    pub misfit_rules: Vec<MisfitRuleDescription>,
     /// What is wrong with the key of an item, if anything is.
     pub key_fault: Option<KeyFault>,
     /// Each response variable of an item whose key no candidate can give, in
@@ -449,23 +437,6 @@ pub struct VendorExtensionDescription {
     pub column: u32,
 }
 
-/// A processing rule that sets a variable to a value the variable cannot
-/// hold.
-#[derive(Debug, PartialEq, Deserialize)]
-pub struct MisfitRuleDescription {
-    /// The variable the rule sets.
-    pub variable: QtiIdentifier,
-    /// The cardinality and base type the variable declares, such as `single
-    /// float`.
-    pub declared: String,
-    /// Those of the value the rule gives, each where the document tells it.
-    pub given: String,
-    /// The line the rule is at, counted from 1.
-    pub line: u32,
-    /// The column it is at, counted from 1 in characters.
-    pub column: u32,
-}
-
 /// What is wrong with the key of an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -486,8 +457,8 @@ pub struct UnmatchedKeyDescription {
     /// is no option, or a pair that the interaction does not make, such as
     /// `T1 G3`.
     pub values: Vec<String>,
-    /// How many values a candidate can give at most, where only the whole
-    /// correct response scores, and it holds more.
+    /// How many values of the correct response a candidate can give at most,
+    /// where only the whole of it scores, and it holds more.
     pub most: Option<u64>,
     /// The identifiers of the options, in document order.
     pub options: Vec<String>,
@@ -641,7 +612,7 @@ pub enum ExportContent<'a> {
         /// The number of its version.
         test_version: u32,
     },
-    /// A set of up to 100 item versions.
+    /// A set of up to 1,000 item versions.
     ItemVersions {
         /// The item versions.
         items: &'a [ExportedItem],
@@ -684,7 +655,7 @@ pub struct ContentQuery<'a> {
     /// any content.
     pub topic: Option<&'a str>,
     /// Which content object leads.
-    pub order: ContentOrder,
+    pub order: ListOrder,
     /// The content objects of a page, from 1 to 100, or `None` for 100.
     pub limit: Option<u16>,
     /// The `next_cursor` of the page read before this one, or `None` for
@@ -728,8 +699,8 @@ impl Client {
             .await
     }
 
-    /// A page of the tenant's content that `query` asks for, oldest first.
-    /// Needs the scope `content:read`.
+    /// A page of the tenant's content that `query` asks for, in the order it
+    /// names. Needs the scope `content:read`.
     pub async fn list_content(
         &self,
         query: &ContentQuery<'_>,
@@ -801,7 +772,7 @@ impl Client {
         let request = self
             .get(&["content"])
             .query(&[("kind", ContentKind::Test)])
-            .query(&[("order", ContentOrder::NewestFirst)])
+            .query(&[("order", ListOrder::NewestFirst)])
             .query(query);
         self.send(request).await
     }

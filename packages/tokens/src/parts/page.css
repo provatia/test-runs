@@ -1,8 +1,20 @@
 /*
- * The text of a page of the staff interface and of the candidate interface,
- * whose styles take these before their own: on the body, or in the shadow
- * root that holds the page.
+ * The ground and the text of a page, before its own styles: on the body, or
+ * in the shadow root that holds the page, whose document then paints the
+ * ground.
  */
+
+/*
+ * With text at 200%, a word or a name is longer than a line of a phone. It
+ * breaks, and no part gets wider than the page. A part laid out by its
+ * longest word takes `break-word`, with which that word keeps its width.
+ */
+body {
+  margin: 0;
+  background: var(--provatia-semantic-color-surface-default);
+  overflow-wrap: anywhere;
+}
+
 body,
 :host {
   color: var(--provatia-semantic-color-text-default);

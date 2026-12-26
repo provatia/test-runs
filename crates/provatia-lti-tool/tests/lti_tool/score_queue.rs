@@ -6,9 +6,8 @@ use provatia_kernel_client::{AttemptId, EventPosition};
 use provatia_lti::random_hex;
 use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::score_publication::Unrecorded;
-use provatia_lti_tool::score_publication::queue::{
-    self, PendingScore, RETRIES, ResultRevision, Retry,
-};
+use provatia_lti_tool::score_publication::queue::{self, PendingScore, RETRIES, Retry};
+use provatia_lti_tool::score_publication::results::ResultRevision;
 use provatia_lti_tool_testing::{Installation, SECOND_CLIENT_ID};
 use sqlx::PgPool;
 use time::OffsetDateTime;

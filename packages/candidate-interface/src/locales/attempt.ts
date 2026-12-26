@@ -1,8 +1,8 @@
 /**
  * The strings of what an attempt allows, on the pages before it, and of what
- * follows it, on the end page and that of the result, in each language, apart
- * from those of the candidate pages, which the score board and the lookup
- * page of score reports load too.
+ * follows it, on the end page, in each language, apart from those of the
+ * candidate pages, which the score board and the lookup page of score
+ * reports load too.
  */
 import type { Language } from "./locale.ts";
 
@@ -26,11 +26,6 @@ const ENGLISH = {
     first: "Your rank counts the first attempt you complete.",
     last: "Your rank counts the last attempt you complete.",
   },
-  /** Beside a rank, where each may make several attempts. */
-  rankedBy: {
-    first: "By each person's first attempt.",
-    last: "By each person's last attempt.",
-  },
   readLater: (withSolutions: boolean, closes: string | undefined) =>
     `${withSolutions ? "Your result and the solutions are" : "Your result is"} here once released${closes === undefined ? "" : `, ${closes} at the earliest`}. Enter the same code.`,
   solutionsLater: (closes: string) =>
@@ -39,11 +34,6 @@ const ENGLISH = {
     "Your result is not shown here: whoever gave you the code will tell you.",
   attemptsLeft: (count: number, until: string) =>
     `You have ${String(count)} more ${count === 1 ? "attempt" : "attempts"}, to start by ${until}. Enter the same code.`,
-  /** Beside a result, which does not say until when. */
-  mayTakeAgain: (count: number) =>
-    count === 1
-      ? "You can take it once more, with the same code."
-      : `You can take it ${String(count)} more times, with the same code.`,
   mayClose: "You may close this page.",
 };
 
@@ -65,10 +55,6 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
       first: "Peringkat Anda memakai kesempatan pertama yang Anda selesaikan.",
       last: "Peringkat Anda memakai kesempatan terakhir yang Anda selesaikan.",
     },
-    rankedBy: {
-      first: "Dari percobaan pertama tiap orang.",
-      last: "Dari percobaan terakhir tiap orang.",
-    },
     readLater: (withSolutions, closes) =>
       `${withSolutions ? "Hasil dan pembahasannya" : "Hasil Anda"} ada di sini setelah dirilis${closes === undefined ? "" : `, paling cepat ${closes}`}. Masukkan kode yang sama.`,
     solutionsLater: (closes) =>
@@ -77,8 +63,6 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
       "Hasil Anda tidak ditampilkan di sini: pemberi kode Anda akan memberitahukannya.",
     attemptsLeft: (count, until) =>
       `Anda masih punya ${String(count)} kesempatan, mulai paling lambat ${until}. Masukkan kode yang sama.`,
-    mayTakeAgain: (count) =>
-      `Masih bisa Anda kerjakan ${String(count)} kali lagi, dengan kode yang sama.`,
     mayClose: "Anda boleh menutup halaman ini.",
   },
 };

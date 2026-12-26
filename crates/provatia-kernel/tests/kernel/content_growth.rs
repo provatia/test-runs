@@ -1,9 +1,10 @@
-//! The statements that requests on content send, for a package and a test of
-//! one document and of twenty, and the rows that lists of content
-//! and changes of topics read.
+//! The statements that requests on content send, and the locks that an import
+//! holds, for a package and a test of one document and of twenty, and the
+//! rows that lists of content and changes of topics read.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use provatia_service_testing::LoggedStatement;
 use reqwest::StatusCode;
@@ -14,7 +15,8 @@ use crate::support::documents::{
     item, item_ref, moons, package, section, section_ref, stimulus, test, with_parts,
 };
 use crate::support::{
-    CANDIDATE, CandidateAttempt, SCOPES, Tenant, TenantClient, assert_constant, rows_passed_over,
+    CANDIDATE, CandidateAttempt, SCOPES, Tenant, TenantClient, assert_constant,
+    hold_after_insertion, rows_passed_over, server_process, waiting_for,
 };
 
 /// The sizes compared: the number of section documents of a test.
@@ -97,14 +99,11 @@ fn package_of(name: &str, size: usize) -> Vec<(String, Vec<u8>)> {
             ),
         ]);
     }
-    resources.extend([
-        ("webcontent", "images/mars.png".to_owned(), String::new()),
-        (
-            "webcontent",
-            "modules/graph.js".to_owned(),
-            "define([], function () { return {}; });".to_owned(),
-        ),
-    ]);
+    resources.extend([(
+        "webcontent",
+        "modules/graph.js".to_owned(),
+        "define([], function () { return {}; });".to_owned(),
+    )]);
     package(&resources)
 }
 
@@ -187,6 +186,42 @@ async fn a_request_on_content_sends_as_many_statements_for_twenty_documents_as_f
     }
 }
 
+/// kernel/content-repository#Package of many documents imported again
+#[tokio::test]
+async fn an_import_holds_fewer_locks_than_it_has_documents() {
+    let tenant = Tenant::new(&["content:write"]).await;
+    let files = package_of("planets", 20);
+    let first = tenant.client.import(&files).await;
+    assert_eq!(first.status, StatusCode::CREATED, "{}", first.text());
+    let database = tenant.database();
+    let mut holding = hold_after_insertion(&database, "test_version_items").await;
+    let holder = server_process(&mut holding).await;
+    let ended = AtomicBool::new(false);
+    let (second, locks) = tokio::join!(
+        async {
+            let second = tenant.client.import(&files).await;
+            ended.store(true, Ordering::SeqCst);
+            second
+        },
+        async {
+            let importing = waiting_for(&database, holder, &ended).await;
+            // Those of tables depend on the plans that a connection has kept.
+            let locks: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_locks WHERE pid = $1 AND locktype <> 'relation'",
+            )
+            .bind(importing)
+            .fetch_one(&database)
+            .await
+            .expect("the locks are counted");
+            holding.commit().await.expect("the import goes on");
+            locks
+        },
+    );
+    assert_eq!(second.status, StatusCode::CREATED, "{}", second.text());
+    assert_eq!(second.json()["items"][0]["version"], 2);
+    assert!((1..20).contains(&locks), "{locks} locks for 20 items");
+}
+
 /// An export reads each object once, however many assets hold its bytes,
 /// as the assets of the second import of a package hold those of the first.
 #[tokio::test]
@@ -201,8 +236,8 @@ async fn an_export_reads_the_bytes_that_its_assets_share_once() {
     }
     let (imported, stored) = tenant.object_requests_of(client.import(&files)).await;
     assert_eq!(imported.status, StatusCode::CREATED, "{}", imported.text());
-    // 19 notes, the empty image, and the module.
-    assert_eq!(stored.len(), 21, "{stored:?}");
+    // 19 notes and the module.
+    assert_eq!(stored.len(), 20, "{stored:?}");
     let test = imported.json()["tests"][0]["id"].clone();
 
     let body = json!({ "test": test, "test_version": 1 });
@@ -213,7 +248,7 @@ async fn an_export_reads_the_bytes_that_its_assets_share_once() {
 
     assert_eq!(exported.status, StatusCode::OK);
     let distinct: BTreeSet<&String> = read.iter().collect();
-    assert_eq!((read.len(), distinct.len()), (21, 21), "{read:?}");
+    assert_eq!((read.len(), distinct.len()), (20, 20), "{read:?}");
     assert!(read.iter().all(|request| request.starts_with("GET ")));
     let small = package_of("moons", 1);
     let imported = client.import(&small).await.json();
@@ -233,10 +268,11 @@ async fn copy_item(tenant: &Tenant, count: i32) {
              jsonb_build_object('content_id', gen_random_uuid(), 'qti_identifier', 'copy-' || number)) AS copy
          WHERE copied.qti_identifier = 'q1'",
         "INSERT INTO content_versions
-             (tenant_id, content_id, version, root_id, path, title, document, external_scored,
-              companion_materials, imported)
+             (tenant_id, content_id, version, root_id, path, title, document, memory, text_bytes,
+              external_scored, companion_materials, imported)
          SELECT object.tenant_id, object.content_id, 1, version.root_id,
-                'copies/' || object.qti_identifier, object.title, version.document, '{}', '{}', false
+                'copies/' || object.qti_identifier, object.title, version.document, version.memory,
+                version.text_bytes, '{}', '{}', false
          FROM content_objects AS object CROSS JOIN content_versions AS version
          WHERE object.qti_identifier LIKE 'copy-%' AND version.path = 'q1.xml' AND $1 > 0",
     ] {

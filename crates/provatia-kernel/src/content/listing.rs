@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use super::description::ExternalScored;
 use super::{interactions, topics};
-use crate::api::pagination;
+use crate::api::pagination::{self, ListOrder};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::api::separated::separated;
 use crate::database::tenant_transaction;
@@ -66,19 +66,6 @@ pub(crate) struct ContentSummary {
     created_at: OffsetDateTime,
 }
 
-/// The order of a list of content.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-enum ContentOrder {
-    /// The object created first leads.
-    #[default]
-    OldestFirst,
-    /// The object created last leads.
-    NewestFirst,
-}
-
-impl member::Enumeration for ContentOrder {}
-
 /// The most identifiers a list is limited to at once, as many as the objects
 /// of a page.
 const MAX_IDS: usize = 100;
@@ -106,8 +93,8 @@ pub(crate) struct ContentFilter {
     /// it, such as `qti-choice-interaction,qti-order-interaction`.
     #[param(nullable = false)]
     interactions: Option<String>,
-    /// Only items whose latest version holds an interaction of none of these
-    /// kinds, given as those of `interactions` are.
+    /// Only items whose latest version holds an interaction of another kind
+    /// than these, given as those of `interactions` are.
     #[param(nullable = false)]
     interactions_except: Option<String>,
     /// Only items of this topic, compared without regard to case or to
@@ -115,7 +102,7 @@ pub(crate) struct ContentFilter {
     #[param(nullable = false)]
     topic: Option<String>,
     /// Which content object leads; the one created first when omitted.
-    #[param(value_type = Option<ContentOrder>, inline, nullable = false)]
+    #[param(value_type = Option<ListOrder>, inline, nullable = false)]
     order: Option<String>,
 }
 
@@ -141,7 +128,7 @@ impl ContentFilter {
                 .map_err(|detail| InvalidField::new("interactions_except", detail))
         });
         let order = self.order.map(|order| {
-            member::enumerated::<ContentOrder>(&Value::from(order))
+            member::enumerated::<ListOrder>(&Value::from(order))
                 .map_err(|detail| InvalidField::new("order", detail))
         });
         match (
@@ -202,7 +189,8 @@ fn read_ids(given: &str) -> Result<Vec<Uuid>, String> {
 
 /// The query of the list whose page holds the objects whose identifiers are
 /// `$after` the cursor's, in the order `$order` of their identifiers, in
-/// which they were created.
+/// which they were created. `pg_c_utf8` knows the case of every letter,
+/// where the database's own locale may know that of ASCII alone.
 macro_rules! select_page {
     ($after:literal, $order:literal) => {
         select_objects!(
@@ -212,7 +200,8 @@ macro_rules! select_page {
             " $1)
                AND ($3::text IS NULL OR o.kind = $3)
                AND ($4::text IS NULL OR o.qti_identifier = $4)
-               AND ($5::text IS NULL OR strpos(lower(normalize(o.title)), lower(normalize($5))) > 0)
+               AND ($5::text IS NULL OR strpos(lower(normalize(o.title) COLLATE pg_c_utf8),
+                                               lower(normalize($5) COLLATE pg_c_utf8)) > 0)
                AND ($6::text[] IS NULL OR o.interactions && $6)
                AND ($7::text IS NULL OR o.topic_id = (SELECT t.topic_id FROM topics t WHERE t.key = $7))
                AND ($8::text[] IS NULL OR NOT (o.interactions <@ $8))
@@ -250,8 +239,8 @@ pub(crate) async fn list(
     let (page, filter) = page?.0.validate_with(filter?.0.check())?;
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     let query = match filter.order {
-        ContentOrder::OldestFirst => select_page!(">", "ASC"),
-        ContentOrder::NewestFirst => select_page!("<", "DESC"),
+        ListOrder::OldestFirst => select_page!(">", "ASC"),
+        ListOrder::NewestFirst => select_page!("<", "DESC"),
     };
     let rows: Vec<ListedContent> = pagination::planned_for_filters(sqlx::query_as(query))
         .bind(page.after())
@@ -298,7 +287,7 @@ struct CheckedFilter {
     interactions: Option<Vec<String>>,
     interactions_except: Option<Vec<String>>,
     topic_key: Option<String>,
-    order: ContentOrder,
+    order: ListOrder,
 }
 
 /// A content object as the list reads it.

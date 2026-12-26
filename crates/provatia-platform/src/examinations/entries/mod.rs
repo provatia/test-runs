@@ -24,35 +24,31 @@ use crate::kernel::HeldIdentifier;
 use crate::records::Event;
 use crate::records::event_type::EventType;
 
-pub use self::attempts::StartedAttempt;
-pub use self::attempts::insert_attempt;
 pub(crate) use self::attempts::{AdmittedAttempt, AttemptEnd, Choice};
 pub(crate) use self::attempts::{
     ReadOutcomes, awaits_cohort_score, list_attempts, list_attempts_of_each,
-    list_attempts_of_examination, list_awaiting_outcomes, list_completed_attempts,
-    list_documented_attempts, list_granting_breaks, list_kept_revisions, list_unfinalized_attempts,
-    load_last_end, load_open_attempt, remove_awaiting_outcome, update_chosen, update_completed_at,
-    update_finalized_at, update_outcomes,
+    list_awaiting_outcomes, list_completed_attempts, list_documented_attempts,
+    list_granting_breaks, list_kept_revisions, list_unfinalized_attempts, load_last_end,
+    load_open_attempt, remove_awaiting_outcome, update_chosen, update_completed_at,
+    update_finalized_at, update_outcomes, update_skipped,
 };
+pub use self::attempts::{StartedAttempt, insert_attempt};
 pub use self::given_scores::{GivenScores, update_given_scores};
-pub(crate) use self::query::EntryQuery;
 pub(crate) use self::query::{
-    count, count_awaiting, count_by_parts, count_without, list, list_attempted_by_reference,
-    list_used,
+    EntryQuery, count, count_awaiting, count_by_parts, count_without, list,
+    list_attempted_by_reference, list_used, unreleased,
 };
-pub use self::storage::delete;
-pub use self::storage::insert;
-pub use self::storage::load;
-pub use self::storage::update_access_code;
-pub use self::storage::update_numbers;
-pub use self::storage::update_released;
 pub(crate) use self::storage::{
-    EntrySettings, count_in_room, list_access_codes, list_by_attempt, list_candidate_records,
-    list_numbers, list_rooms, list_settings, list_starting, list_unreleased_kept,
-    list_with_open_attempt, load_by_access_code, load_by_attempt, load_first_release,
-    load_id_by_candidate, load_releaser, lock, lock_by_references, lock_each, lock_existing,
-    lock_in_state, update_additional_seconds, update_context_values, update_room, update_rooms,
-    update_settings, update_starting_until, update_state, update_stated,
+    EntrySettings, count_in_room, end_unanswered_start, list_access_codes, list_by_attempt,
+    list_by_references, list_numbers, list_rooms, list_settings, list_starting,
+    list_unanswered_starts, list_unreleased, list_with_open_attempt, load_by_access_code,
+    load_by_attempt, load_first_release, load_id_by_candidate, load_releaser, lock,
+    lock_by_references, lock_each, lock_existing, lock_in_state, update_additional_seconds,
+    update_context_values, update_room, update_rooms, update_settings, update_starting_until,
+    update_state, update_stated,
+};
+pub use self::storage::{
+    delete, insert, load, update_access_code, update_numbers, update_released,
 };
 
 provatia_api::named_values! {

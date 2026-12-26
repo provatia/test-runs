@@ -243,7 +243,8 @@ impl<P: Following> AttemptSession<P> {
         .execute(&mut **transaction)
         .await?;
         if deadline != self.record.deadline {
-            deadlines::update(transaction, self.record.tenant, self.record.id, deadline).await?;
+            let attempt = (self.record.tenant, self.record.id);
+            deadlines::update(transaction, attempt, self.record.now, deadline).await?;
             self.record.deadline = deadline;
         }
         P::follow_sections(self, transaction).await

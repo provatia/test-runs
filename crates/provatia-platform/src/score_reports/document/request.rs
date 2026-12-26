@@ -5,6 +5,7 @@
 //! that zone, named beside them. A holder chooses no word of the document.
 
 use jiff::Timestamp;
+use jiff::fmt::temporal::DateTimeParser;
 use jiff::tz::TimeZone;
 use provatia_api::{Members, member};
 use serde_json::Value;
@@ -13,6 +14,7 @@ use utoipa::ToSchema;
 
 use super::strings::Words;
 use crate::api::problem::ApiError;
+use crate::content::test_assembly::qti_document::PASS;
 use crate::decimals::settled;
 use crate::results::candidate::CandidateOutcome;
 
@@ -41,7 +43,7 @@ pub(crate) struct DocumentRequest {
     /// The language the document is printed in.
     pub(super) language: ReportLanguage,
     /// The browser's time zone, as the time zone database names it, such as
-    /// `Asia/Jakarta`.
+    /// `Asia/Jakarta`, or its offset, such as `+07:00`.
     #[schema(value_type = String, max_length = 64, example = "Asia/Jakarta")]
     pub(super) time_zone: String,
     #[schema(ignore)]
@@ -90,16 +92,26 @@ impl DocumentRequest {
     }
 }
 
-/// Reads the name of a time zone of the time zone database that jiff
-/// bundles, and the zone it names.
+/// Reads the name of a time zone as a browser gives it, and the zone it
+/// names: one of the time zone database that jiff bundles, or, on a device set
+/// to an offset, that offset. The document prints no other text of the
+/// request.
 pub(super) fn time_zone(value: &Value) -> Result<(String, TimeZone), String> {
-    let refused =
-        || "must name a time zone of the IANA time zone database, such as Asia/Jakarta".to_owned();
+    let refused = || {
+        "must name a time zone of the IANA time zone database, such as Asia/Jakarta, or an \
+         offset, such as +07:00"
+            .to_owned()
+    };
     let name = value.as_str().ok_or_else(refused)?;
     if name.chars().count() > MAX_TIME_ZONE_CHARACTERS {
         return Err(refused());
     }
-    let zone = jiff::tz::db().get(name).map_err(|_| refused())?;
+    let zone = if name.starts_with(['+', '-']) {
+        DateTimeParser::new().parse_time_zone(name)
+    } else {
+        jiff::tz::db().get(name)
+    }
+    .map_err(|_| refused())?;
     Ok((name.to_owned(), zone))
 }
 
@@ -125,32 +137,34 @@ impl Printed {
     /// report, its whole part in groups of three digits.
     fn number(&self, value: f64) -> String {
         let thousandths = settled(value.abs() * 1000.0).round();
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a value of an outcome is far below 2^64 thousandths, and its sign is taken apart"
-        )]
-        let thousandths = thousandths as u64;
-        let digits = (thousandths / 1000).to_string();
-        let mut whole = String::new();
-        for (index, digit) in digits.chars().enumerate() {
-            if index > 0 && (digits.len() - index).is_multiple_of(3) {
-                whole.push_str(self.strings.group_separator);
+        let digits = format!("{:.3}", thousandths / 1000.0);
+        let (whole, fraction) = digits.split_once('.').unwrap_or((&digits, ""));
+        let mut written = String::new();
+        if value < 0.0 && thousandths > 0.0 {
+            written.push('-');
+        }
+        for (index, digit) in whole.chars().enumerate() {
+            if index > 0 && (whole.len() - index).is_multiple_of(3) {
+                written.push_str(self.strings.group_separator);
             }
-            whole.push(digit);
+            written.push(digit);
         }
-        let fraction = format!("{:03}", thousandths % 1000);
         let fraction = fraction.trim_end_matches('0');
-        let sign = if value < 0.0 && thousandths > 0 {
-            "-"
-        } else {
-            ""
-        };
-        if fraction.is_empty() {
-            format!("{sign}{whole}")
-        } else {
-            format!("{sign}{whole}{}{fraction}", self.strings.decimal_separator)
+        if !fraction.is_empty() {
+            written.push_str(self.strings.decimal_separator);
+            written.push_str(fraction);
         }
+        written
+    }
+
+    /// The label of `outcome`: the test's, or else that of whether the
+    /// candidate passed, or of the score.
+    pub(super) fn label_of<'a>(&self, outcome: &'a CandidateOutcome) -> &'a str {
+        let own = match outcome.identifier.as_str() {
+            PASS => self.strings.passed,
+            _ => self.strings.score,
+        };
+        outcome.label.as_deref().unwrap_or(own)
     }
 
     /// The value of `outcome`, of its maximum where it has one, as the

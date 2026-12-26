@@ -1,0 +1,32 @@
+{
+  "title": "A slider whose response starts as its default stands at the default",
+  "features": ["Q-19"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134 SliderInteraction Class Description",
+      "quote": "Note that a slider interaction does not have a default or initial position except where specified by a default value for the associated response variable. The currently selected value, if any, must be clearly indicated to the candidate."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "integer": 6
+        }
+      }
+    }
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "slider",
+        "within": {
+          "interaction": "RESPONSE"
+        },
+        "value": "6"
+      }
+    ]
+  }
+}

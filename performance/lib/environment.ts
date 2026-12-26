@@ -42,11 +42,11 @@ const SERVICES: Readonly<Record<Environment, readonly Service[]>> = {
 type Limits = readonly [cpus: string, cpuLimit: number, mebibytes: number];
 
 /** The CPUs of the database of the kernel, at most. */
-export const DATABASE_CPUS = 1.5;
+export const MAX_DATABASE_CPUS = 1.5;
 
 /** The limits that both specs state, of the containers of each environment. */
 const KERNEL_LIMITS: Readonly<Record<string, Limits>> = {
-  postgres: ["1-2", DATABASE_CPUS, 1024],
+  postgres: ["1-2", MAX_DATABASE_CPUS, 1024],
   "kernel-1": ["0", 0.5, 640],
   "kernel-2": ["0", 0.5, 640],
 };
@@ -138,9 +138,13 @@ export async function start(environment: Environment): Promise<void> {
   }
 }
 
-/** Removes the environment that runs, if one does, with its data. */
+/**
+ * Removes the environment that runs, if one does, with its data, and with the
+ * load that a killed run left going: Compose counts what it ran once among
+ * the orphans.
+ */
 export async function remove(): Promise<void> {
-  await compose(["down", "--volumes", "--timeout", "5"], {
+  await compose(["down", "--volumes", "--remove-orphans", "--timeout", "5"], {
     timeout: START_TIMEOUT_MILLISECONDS,
   });
 }

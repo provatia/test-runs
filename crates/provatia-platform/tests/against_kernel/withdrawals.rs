@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 
+use crate::examination_reports::sign;
 use crate::instance::Answer;
-use crate::moves::sign;
 use crate::release_at_completion::answer;
 use crate::result_documents::exported;
 use crate::score_reports::{issued, look_up, reports_once, with_reports};

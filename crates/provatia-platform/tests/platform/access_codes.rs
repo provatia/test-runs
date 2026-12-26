@@ -3,6 +3,7 @@
 
 use provatia_platform::access::Role;
 use provatia_platform::id::{EntryId, ExaminationId, StaffMemberId};
+use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -54,6 +55,22 @@ impl Room {
     async fn enter(&self, code: &str) -> Answer {
         self.instance.enter(&code).await
     }
+
+    /// The answer to a request to `path` of the entry of `entry_token`.
+    async fn as_candidate(&self, method: Method, path: &str, entry_token: &str) -> Answer {
+        (self.instance)
+            .request(method, &format!("/v1/entry{path}"))
+            .header(AUTHORIZATION, format!("Bearer {entry_token}"))
+            .send_checked()
+            .await
+    }
+}
+
+/// The entry token that `entered`, the answer to an access code, holds.
+fn entry_token(entered: &Answer) -> String {
+    let entered = entered.json_with(StatusCode::CREATED);
+    let token = entered["entry_token"].as_str().expect("an entry token");
+    token.to_owned()
 }
 
 /// platform/entries#List without candidate records
@@ -219,4 +236,69 @@ async fn a_replaced_code_is_refused_as_unknown_and_the_new_one_accepted() {
         .collect();
     assert_eq!(recorded.len(), 1);
     assert_eq!(recorded[0].2, entry.to_string());
+}
+
+/// A candidate who has entered the code of another, waits with it or was
+/// admitted, and has not started.
+///
+/// platform/entries#Another candidate who is in with the code
+#[tokio::test]
+async fn a_replaced_code_ends_what_the_browser_that_entered_it_may_do() {
+    for is_admitted in [false, true] {
+        let room = Room::with(1).await;
+        let (entry, earlier) = &room.entries[0];
+        let other = entry_token(&room.enter(earlier).await);
+        if is_admitted {
+            let admission = format!("entries/{entry}/admission");
+            let admitted = room.send(Method::POST, &admission, None).await;
+            assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
+        }
+
+        let replace = format!("entries/{entry}/access-code");
+        let replaced = room.send(Method::POST, &replace, Some("replace-1")).await;
+
+        let code = replaced.json_with(StatusCode::OK)["access_code"].clone();
+        let told = room.as_candidate(Method::GET, "", &other).await;
+        assert_eq!(told.json_with(StatusCode::OK)["ended"], "replaced");
+        let started = room.as_candidate(Method::POST, "/attempts", &other).await;
+        assert_eq!(started.status(), StatusCode::UNAUTHORIZED);
+        let entries = room.send(Method::GET, "entries", None).await;
+        assert_eq!(entries.json::<Value>()["data"][0]["state"], "absent");
+        let left: Vec<Value> =
+            sqlx::query_scalar("SELECT state FROM events WHERE type = 'entry.refused'")
+                .fetch_all(&room.instance.database.pool)
+                .await
+                .expect("the events");
+        let state = json!({ "examination": room.examination, "state": "absent" });
+        assert_eq!(left, [state], "admitted: {is_admitted}");
+        let entered = room.enter(code.as_str().expect("the new code")).await;
+        let entered = entered.json_with(StatusCode::CREATED);
+        assert_eq!(entered["candidate_entry"]["state"], "waiting", "{entered}");
+    }
+}
+
+/// A result read with the code of another, once the examination is closed.
+///
+/// platform/entries#Code replaced after the close
+#[tokio::test]
+async fn a_code_replaced_after_the_close_reads_the_entry_alone() {
+    let room = Room::with(1).await;
+    let (entry, earlier) = &room.entries[0];
+    sqlx::query("UPDATE examinations SET state = 'closed', closed_at = now()")
+        .execute(&room.instance.database.pool)
+        .await
+        .expect("the examination is closed");
+    let other = entry_token(&room.enter(earlier).await);
+
+    let replace = format!("entries/{entry}/access-code");
+    let replaced = room.send(Method::POST, &replace, Some("replace-1")).await;
+
+    let code = replaced.json_with(StatusCode::OK)["access_code"].clone();
+    let told = room.as_candidate(Method::GET, "", &other).await;
+    assert_eq!(told.json_with(StatusCode::OK)["ended"], "replaced");
+    let results = room.as_candidate(Method::GET, "/results", &other).await;
+    assert_eq!(results.status(), StatusCode::UNAUTHORIZED);
+    let own = entry_token(&room.enter(code.as_str().expect("the new code")).await);
+    let read = room.as_candidate(Method::GET, "", &own).await;
+    assert_eq!(read.json_with(StatusCode::OK)["state"], "absent");
 }

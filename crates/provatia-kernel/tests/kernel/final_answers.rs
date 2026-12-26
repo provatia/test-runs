@@ -2,7 +2,7 @@
 
 use provatia_qti::{Identifier, Single, VariableValue};
 use provatia_qti_runtime::ItemState;
-use provatia_service_testing::content::{edited, files};
+use provatia_service_testing::content::edited;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -34,25 +34,9 @@ async fn final_when_chosen(files: &[(String, Vec<u8>)]) -> CandidateAttempt {
     .await
 }
 
-/// kernel/deliveries#Delivery whose answers are final when chosen
-/// kernel/deliveries#Delivery that states nothing of final answers
-#[tokio::test]
-async fn a_delivery_carries_whether_answers_are_final_when_chosen_false_unless_stated() {
-    let mut carried = Vec::new();
-    for members in [json!({ "answers_final_when_chosen": true }), json!({})] {
-        let attempt = CandidateAttempt::start_of_package_delivered_with(&files(), &members).await;
-        let delivery = attempt
-            .tenant
-            .client
-            .get(&format!("/v1/deliveries/{}", attempt.delivery))
-            .await;
-        carried.push(delivery.json()["answers_final_when_chosen"].clone());
-    }
-    assert_eq!(carried, [json!(true), json!(false)]);
-}
-
 /// kernel/candidate-session#First choice final
 /// kernel/candidate-session#Moving on from a final answer
+/// kernel/attempts#Item submitted by a final answer
 #[tokio::test]
 async fn the_first_choice_saved_in_a_linear_individual_part_closes_and_scores_the_item() {
     let attempt = final_when_chosen(&planets(LINEAR)).await;
@@ -87,6 +71,20 @@ async fn the_first_choice_saved_in_a_linear_individual_part_closes_and_scores_th
     assert_eq!(
         stored_item_sessions(&attempt).await[0].state(),
         ItemState::Closed
+    );
+    let changes: Vec<(Value, Value)> = attempt
+        .trail(50)
+        .await
+        .into_iter()
+        .filter(|entry| entry["item"] == "I1" && entry["kind"] != "item_viewed")
+        .map(|entry| (entry["kind"].clone(), entry["revision"].clone()))
+        .collect();
+    assert_eq!(
+        changes,
+        [
+            (json!("response_saved"), json!(1)),
+            (json!("item_submitted"), json!(1))
+        ]
     );
 }
 

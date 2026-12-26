@@ -18,7 +18,7 @@ use super::processing;
 use super::scope::{self, TestScope};
 use super::timing::Limits;
 use super::walk::Walked;
-use crate::expression::{Expression, Extent, Patterns};
+use crate::expression::{Expression, Extent, Patterns, Tables};
 use crate::image::ItemImages;
 use crate::item_session::{ItemContent, ItemSession, QTI_CONTEXT};
 use crate::processing::Rule;
@@ -212,6 +212,7 @@ impl TestContent {
             outcomes: &outcomes,
             places: Some(&by_reference),
             groups: None,
+            tables: &Tables::default(),
         };
         let parts_named = test.test_parts.iter().map(|part| &part.identifier);
         let groups = section_names.keys().chain(parts_named).cloned().collect();
@@ -355,6 +356,12 @@ impl TestContent {
     #[must_use]
     pub fn item(&self, reference: &Identifier) -> Option<&ItemContent> {
         self.place(reference).map(|(_, place)| &*place.item)
+    }
+
+    /// [`TestContent::item`], as another content can share it.
+    #[must_use]
+    pub fn shared_item(&self, reference: &Identifier) -> Option<&Arc<ItemContent>> {
+        self.place(reference).map(|(_, place)| &place.item)
     }
 
     /// The content of the item a reference names as the content was built,

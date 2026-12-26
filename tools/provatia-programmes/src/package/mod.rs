@@ -1,6 +1,6 @@
 //! Writing the reference simulation of a testing programme from its format
 //! sheet: for each section, the items of its layout, each with the numbers of
-//! its questions in its prompt and an explanation, and the passages,
+//! its questions in its title and an explanation, and the passages,
 //! recordings, and schedules that they share; the test of the sheet's parts,
 //! sections, time limits, and scores; and the manifest.
 //!
@@ -99,10 +99,9 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
             let start = number + 1;
             for group in section.groups() {
                 let identifier = shared_identifier(section, &group);
-                let from = start + group.first;
                 let body = match group.shares {
-                    Shared::Passage => passage(&group, from, false),
-                    Shared::GappedPassage => passage(&group, from, true),
+                    Shared::Passage => passage(&identifier, &group, false)?,
+                    Shared::GappedPassage => passage(&identifier, &group, true)?,
                     Shared::Recording => shared_recording(),
                     Shared::Schedule => schedule(),
                 };
@@ -391,7 +390,7 @@ mod tests {
         format["parts"][0]["sections"][0]["sharing"] = cited(json!([
             { "questions": [40] },
             { "questions": [4], "shares": "recording" },
-            { "questions": [6], "shares": "gappedPassage", "text": "en" },
+            { "questions": [6], "shares": "gappedPassage", "length": 100, "text": "en" },
         ]));
         format["parts"][1]["sections"][0]["sharing"] = cited(json!([
             { "questions": [20, 30], "shares": "passage", "length": 200, "paragraphs": 6, "text": "en" },
@@ -422,12 +421,9 @@ mod tests {
             "{passage}"
         );
         let gapped = text("stimuli/listening1-45-passage.xml");
+        assert!(gapped.contains("Every visitor (6) ____ a name"), "{gapped}");
         assert!(
-            gapped.contains("Every visitor (50) ____ a name"),
-            "{gapped}"
-        );
-        assert!(
-            text("items/listening1-50.xml").contains("rumpang (50)."),
+            text("items/listening1-50.xml").contains("rumpang (6)."),
             "the question names its blank"
         );
         let manifest = text("imsmanifest.xml");

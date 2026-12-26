@@ -27,6 +27,7 @@ import { grouped } from "../language/grouped.ts";
 import { usePageTitle, useStrings } from "../locales/localization.tsx";
 import { navigate } from "../navigation/routing.tsx";
 import { useToast } from "../toast.tsx";
+import { listenTo } from "../window-events.ts";
 
 /** Where the staff member is in setting up their sign-in. */
 type Step =
@@ -132,11 +133,13 @@ export function SignInLink(): ReactNode {
   const heading = useRef<HTMLHeadingElement>(null);
   const main = useRef<HTMLElement>(null);
 
-  // The secret leaves the address before the screen is shown.
+  // The secret leaves the address before the screen is shown. Another link
+  // opened in this tab changes the fragment alone, which loads no page.
   useLayoutEffect(() => {
     if (window.location.hash !== "") {
       window.history.replaceState(null, "", window.location.pathname);
     }
+    return listenTo(["hashchange"], () => window.location.reload());
   }, []);
 
   // The second step takes the focus to its heading, which a screen reader

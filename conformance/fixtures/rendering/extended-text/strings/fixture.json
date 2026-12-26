@@ -1,0 +1,47 @@
+{
+  "title": "An extended text interaction with max-strings of 2 records the two strings the candidate types, and a third cannot be typed",
+  "features": ["Q-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-5 Extended Text Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.6 \"max-strings\" Characteristic Description",
+      "quote": "A Delivery Engine must use the value of this attribute to control the maximum number of separate strings accepted from the candidate."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "Triton",
+      "string": 1
+    },
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "Nereid",
+      "string": 2
+    },
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "Proteus",
+      "string": 3
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "string": ["Triton", "Nereid"]
+        }
+      }
+    }
+  }
+}

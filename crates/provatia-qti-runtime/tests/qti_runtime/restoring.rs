@@ -289,12 +289,17 @@ fn an_item_session_ordering_a_choice_the_interaction_lacks_is_rejected_naming_it
         RestoreError::UnknownChoice { response, choice }
             if response.as_str() == "RESPONSE" && choice.as_str() == "ChoiceD"
     ));
-    let mut repeated = session.save();
-    repeated["state"]["choiceOrders"]["RESPONSE"] = json!(["ChoiceA", "ChoiceA", "ChoiceC"]);
-    assert!(matches!(
-        ItemSession::restore(&item, &repeated).map(|_| ()),
-        Err(RestoreError::ChoiceOrder(response)) if response.as_str() == "RESPONSE"
-    ));
+    for order in [
+        json!(["ChoiceA", "ChoiceA", "ChoiceC"]),
+        json!(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceA"]),
+    ] {
+        let mut repeated = session.save();
+        repeated["state"]["choiceOrders"]["RESPONSE"] = order;
+        assert!(matches!(
+            ItemSession::restore(&item, &repeated).map(|_| ()),
+            Err(RestoreError::ChoiceOrder(response)) if response.as_str() == "RESPONSE"
+        ));
+    }
 }
 
 #[test]
@@ -395,14 +400,15 @@ fn a_form_of_another_version_or_a_misplaced_part_is_rejected() {
 }
 
 /// An item that declares the context variable `LEVEL`, the response
-/// `RESPONSE`, the outcome `SCORE`, and the template variable `A`, and
-/// processes nothing.
+/// `RESPONSE`, the outcome `SCORE`, the outcome `THETA` for a CAT engine to
+/// set, and the template variable `A`, and processes nothing.
 fn declaring() -> ItemContent {
     support::item_from(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="saved" title="Saved" time-dependent="false">
              <qti-context-declaration identifier="LEVEL" cardinality="single" base-type="integer"/>
              <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
              <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+             <qti-outcome-declaration identifier="THETA" cardinality="single" base-type="float" external-scored="externalMachine"/>
              <qti-template-declaration identifier="A" cardinality="single" base-type="integer"/>
            </qti-assessment-item>"#,
     )
@@ -489,6 +495,7 @@ fn an_item_session_holding_values_the_item_does_not_declare_or_of_another_type_i
         ("correctResponses", "GONE"),
         ("defaults", "LEVEL"),
         ("defaults", "GONE"),
+        ("engineOutcomes", "SCORE"),
     ] {
         assert!(
             matches!(
@@ -498,14 +505,24 @@ fn an_item_session_holding_values_the_item_does_not_declare_or_of_another_type_i
             "{member} {variable}"
         );
     }
-    assert!(matches!(
-        restore_edited(&closed, &[("defaults", json!({ "SCORE": five }))]),
-        Err(RestoreError::MistypedVariable(variable)) if variable.as_str() == "SCORE"
-    ));
-    assert!(matches!(
-        restore_edited(&closed, &[("externallyScored", json!(["GONE"]))]),
-        Err(RestoreError::UndeclaredVariable(variable)) if variable.as_str() == "GONE"
-    ));
+    for (member, variable) in [("defaults", "SCORE"), ("engineOutcomes", "THETA")] {
+        assert!(
+            matches!(
+                restore_edited(&closed, &[(member, json!({ variable: five }))]),
+                Err(RestoreError::MistypedVariable(mistyped)) if mistyped.as_str() == variable
+            ),
+            "{member} {variable}"
+        );
+    }
+    for member in ["externallyScored", "given"] {
+        assert!(
+            matches!(
+                restore_edited(&closed, &[(member, json!(["GONE"]))]),
+                Err(RestoreError::UndeclaredVariable(variable)) if variable.as_str() == "GONE"
+            ),
+            "{member}"
+        );
+    }
     let text = json!({ "string": "t" });
     for fields in [
         json!([["testIdentifier", text], ["other", text]]),

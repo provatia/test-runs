@@ -1,7 +1,6 @@
 /** What candidates see of their results, and when. */
 import type {
   CandidatesRead,
-  ExaminationState,
   ResultsReleased,
   Scope,
   SolutionsShown,
@@ -17,12 +16,9 @@ import {
   Select,
 } from "../../../components/index.ts";
 import { useStrings } from "../../../locales/localization.tsx";
-import {
-  type ExaminationsStrings,
-  examinationsStrings,
-} from "../../../locales/part-strings.ts";
-import { type FieldsProps, Fixed, SettingsGroup } from "./group.tsx";
-import { READS, type Settings } from "./settings.ts";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { type FieldsProps, Fixed, SettingsGroup, useLast } from "./group.tsx";
+import { READS } from "./settings.ts";
 
 /**
  * What candidates see once their results are released; `fixedBy` gives why
@@ -65,37 +61,23 @@ export function ReadsField({
   );
 }
 
-/** Whether candidates may cancel their result, by `settings`, in words. */
-function cancelling(
-  { mayCancel }: Settings,
-  { cancelling: said }: ExaminationsStrings["examinations"],
-): string {
-  return mayCancel ? said.offered : said.notOffered;
-}
-
-/**
- * When candidates see their results; `fixedBy` gives why it is fixed. As
- * published, whether they may cancel one is said with it, for one reason.
- */
+/** When candidates see their results; `fixedBy` gives why it is fixed. */
 export function ReleasedField({
   settings,
   rules,
   refusal,
   onChange,
   fixedBy,
-  isPublished,
-}: FieldsProps & {
-  readonly fixedBy: string | undefined;
-  readonly isPublished: boolean;
-}): ReactNode {
+}: FieldsProps & { readonly fixedBy: string | undefined }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
+  const solutions =
+    useLast(
+      settings.released === "at_completion" ? settings.solutions : undefined,
+    ) ?? settings.solutions;
   if (fixedBy !== undefined) {
     return (
       <Fixed label={words.released} reason={fixedBy}>
         <p>{words.releasedWhen[settings.released]}</p>
-        {isPublished && settings.reads !== "nothing" ? (
-          <p>{cancelling(settings, words)}</p>
-        ) : null}
       </Fixed>
     );
   }
@@ -112,7 +94,7 @@ export function ReleasedField({
           ...settings,
           released,
           // Staff release the solutions with the results.
-          solutions: released === "by_staff" ? "at_close" : settings.solutions,
+          solutions: released === "by_staff" ? "at_close" : solutions,
         })
       }
       {...errorAt(refusal, rules, "/results_released")}
@@ -122,7 +104,7 @@ export function ReleasedField({
 
 /**
  * Whether candidates may cancel their result, which only who may release
- * results changes, and only in a draft; `fixedBy` gives why it is fixed.
+ * results changes; `fixedBy` gives why it is fixed.
  */
 export function CancelField({
   settings,
@@ -135,7 +117,11 @@ export function CancelField({
   if (fixedBy !== undefined) {
     return (
       <Fixed reason={fixedBy}>
-        <p>{cancelling(settings, words)}</p>
+        <p>
+          {settings.mayCancel
+            ? words.cancelling.offered
+            : words.cancelling.notOffered}
+        </p>
       </Fixed>
     );
   }
@@ -154,8 +140,7 @@ export function CancelField({
  * When candidates who see the solutions, and their result as they end, see
  * the solutions with the explanation of each question: from the close, or
  * with their result, from where they may tell the others. Who may have the
- * results released then chooses, and only in a draft; `fixedBy` gives why it
- * is fixed otherwise.
+ * results released then chooses; `fixedBy` gives why it is fixed otherwise.
  */
 export function SolutionsField({
   settings,
@@ -254,9 +239,9 @@ export function CommentsField({
 /**
  * The score board of the examination `id`, beside its address, once it is
  * created, and what it discloses (`specs/platform/staff-interface/examinations`
- * "Settings of an examination by when they act"). It is turned on in a draft
- * alone, and on or off by who may release results; a board needs results
- * candidates read as they end, of which the group says so where they are not.
+ * "Settings of an examination by when they act"). Who may release results
+ * turns it on or off; a board needs results candidates read as they end, of
+ * which the group says so where they are not.
  */
 export function ScoreBoardField({
   settings,
@@ -264,24 +249,16 @@ export function ScoreBoardField({
   refusal,
   onChange,
   id,
-  state,
   scopes,
 }: FieldsProps & {
   /** The examination, once it is created. */
   readonly id: string | undefined;
-  readonly state: ExaminationState;
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const strings = useStrings();
-  const areaStrings = examinationsStrings.useStrings();
-  const words = areaStrings.examinations;
+  const words = examinationsStrings.useStrings().examinations;
   const possible =
     settings.released === "at_completion" && settings.reads !== "nothing";
-  const switched = scopes.includes("results:release")
-    ? state === "draft" || settings.scoreBoard
-      ? undefined
-      : words.boardBeforePublication
-    : areaStrings.examinations.releasedByReleasers;
   return (
     <SettingsGroup title={words.scoreBoard}>
       {!possible && !settings.scoreBoard ? (
@@ -299,7 +276,7 @@ export function ScoreBoardField({
               notCopiedText={strings.handover.notCopied}
             />
           )}
-          {switched === undefined ? (
+          {scopes.includes("results:release") ? (
             <Checkbox
               label={words.boardShown}
               description={words.boardWarning}
@@ -308,7 +285,7 @@ export function ScoreBoardField({
               {...errorAt(refusal, rules, "/score_board")}
             />
           ) : (
-            <Fixed reason={switched}>
+            <Fixed reason={words.releasedByReleasers}>
               <p>{settings.scoreBoard ? words.boardOn : words.boardOff}</p>
             </Fixed>
           )}

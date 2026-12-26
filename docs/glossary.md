@@ -47,6 +47,7 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | attendance list | The list, in a report of an examination, of each entry with its room, its state, and the times of its attempts | register, roll |
 | mark (a marker's value), score (the value the kernel holds or a computation gives) | What a marker gives a response, and what the kernel records for it or a computation gives, such as a cohort score; in Indonesian, nilai and skor, and skor in the names of what shows scores, such as papan skor | the two used interchangeably |
 | reject (a library refusing input), refuse (a service refusing a request) | What a library does with input it cannot take, and what a service does with a request | the two used interchangeably |
+| annul | To give everyone who was given an item found faulty the points it gives at most, whatever they answered; in Indonesian, menganulir | cancel (what a candidate does to their own result), void |
 | score board | A public page of an examination's released results, a row for each entry number | live board |
 | cohort score | A score computed over the completed attempts of an examination after its window, such as a standardised score, or for each attempt as it is completed, as an ability where results are released then | — |
 | cut | The places of a rank, as a multiple of a number of places, within which an entry passes a stage; every entry tied at it is within | quota, cut-off |

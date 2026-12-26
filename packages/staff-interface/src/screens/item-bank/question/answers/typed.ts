@@ -14,6 +14,9 @@ export const MAX_ACCEPTED = 20;
 /** The most characters of a number that the platform takes. */
 const MAX_NUMBER = 30;
 
+/** A whole number of more than the 15 digits that the platform takes. */
+const MANY_DIGITS = /^-?\d{16,}$/;
+
 /** A number whose thousands are parted by another mark than its decimals. */
 const PARTED = /^-?\d{1,3}(?:(?:[.\s]\d{3})+,|(?:[,\s]\d{3})+\.)\d+$/;
 
@@ -62,6 +65,24 @@ export function maybeThousands(
     : undefined;
 }
 
+/** What keeps `text` from being accepted as an `answer`. */
+function faultOf(
+  text: string,
+  answer: Asked["answer"],
+): "long" | "number" | "digits" | undefined {
+  if (answer === "text") {
+    return isTooLong(text) ? "long" : undefined;
+  }
+  if (text.trim() === "") {
+    return undefined;
+  }
+  const number = acceptedNumber(text);
+  if (MANY_DIGITS.test(number ?? typedAs(text))) {
+    return "digits";
+  }
+  return number === undefined ? "number" : undefined;
+}
+
 /** What the accepted answers of `asked` lack. */
 export function acceptedFaults(
   { answer, accepted }: Pick<Asked, "answer" | "accepted">,
@@ -71,29 +92,28 @@ export function acceptedFaults(
     return [{ kind: "accepted", at: place("accepted-0") }];
   }
   return accepted.flatMap((each, index) => {
-    const isTaken =
-      answer === "text"
-        ? !isTooLong(each)
-        : each.trim() === "" || acceptedNumber(each) !== undefined;
-    return isTaken
+    const kind = faultOf(each, answer);
+    return kind === undefined
       ? []
-      : [
-          {
-            kind: answer === "text" ? "long" : "number",
-            at: place(`accepted-${String(index)}`),
-          },
-        ];
+      : [{ kind, at: place(`accepted-${String(index)}`) }];
   });
 }
 
 /**
- * `accepted` without each that counts as one before it: a text with other
- * capitals, or with its apostrophes in the other form, straight or curly.
+ * What the platform scores `text` by: "Straße" as "STRASSE", an accent however
+ * it is written, and a curly apostrophe as a straight one. The dotless "ı" of
+ * Turkish is no "i", though both have the capital "I".
  */
+function scoredAs(text: string): string {
+  return text
+    .normalize("NFD")
+    .replaceAll(/[\u2018\u2019]/g, "'")
+    .replaceAll(/[^\u0131]+/g, (part) => part.toLowerCase().toUpperCase());
+}
+
+/** `accepted` without each that is scored as one before it. */
 export function acceptedOnce(accepted: readonly string[]): readonly string[] {
-  const counted = accepted.map((text) =>
-    text.replaceAll(/[\u2018\u2019]/g, "'").toLowerCase(),
-  );
+  const counted = accepted.map(scoredAs);
   return accepted.filter(
     (_, index) => counted.indexOf(counted[index] ?? "") === index,
   );

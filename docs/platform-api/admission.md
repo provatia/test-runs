@@ -14,13 +14,14 @@ stateDiagram-v2
   completed --> waiting: the access code entered, attempts left
   waiting --> refused: a refusal, the end of admission, or the close, before any attempt
   refused --> waiting: the access code entered
-  admitted --> absent: the end of admission, or the close, before any attempt
+  admitted --> absent: the end of admission, the close, or another access code, before any attempt
+  waiting --> absent: another access code, before any attempt
   waiting --> admitted: a refusal, the attempt open
-  waiting --> completed: a refusal, the end of admission, or the close, after an attempt
-  admitted --> completed: the end of admission, or the close, after an attempt
+  waiting --> completed: a refusal, the end of admission, the close, or another access code, after an attempt
+  admitted --> completed: the end of admission, the close, or another access code, after an attempt
   absent --> withdrawn
   refused --> withdrawn
-  admitted --> withdrawn: before the start
+  admitted --> withdrawn: before the start, or by a move, which completes the attempt
   completed --> withdrawn
   withdrawn --> absent: a reinstatement, before any attempt
   withdrawn --> completed: a reinstatement, after an attempt
@@ -113,7 +114,7 @@ An entry token reads the state of its entry and its released results, downloads 
 | Was admitted | Starts the attempt, or takes the one open, also while the entry waits for another browser | The entry is admitted from another browser; before the start, the access code is entered again or admission ends |
 | Entered with no attempt to wait for, as after the end of admission | Makes the [choice](results.md#cancelling-a-result) of the last result while it is open | It expires |
 
-A [withdrawal](examinations.md#withdrawal) ends every entry token of its entry.
+A [withdrawal](examinations.md#withdrawal) ends every entry token of its entry, and so does a [replaced access code](examinations.md#access-codes) while no attempt of the entry is open.
 
 An entry token that ended is refused with 401 by every endpoint but `GET /v1/entry`, which tells the browser that held it why until it expires, also one that asked nothing at that moment, as on a phone that slept:
 
@@ -121,7 +122,7 @@ An entry token that ended is refused with 401 by every endpoint but `GET /v1/ent
 |---|---|
 | A refusal, the end of admission, or a withdrawal before the start | 200, `ended` `refused` |
 | The completion of the attempt it waited for, or a withdrawal or a [move](examinations.md#moving-an-entry) of an entry whose attempt was open or completed | 200, `ended` `completed` |
-| A later access code, or a readmission | 200, `ended` `replaced`: the entry goes on in another browser |
+| The access code entered again, a readmission, or a replaced access code | 200, `ended` `replaced`: the entry goes on in another browser |
 | 12 hours since its issue | 401: the access code gives another |
 
 Whoever holds an entry token that was refused may be the wrong person, so beside `ended` the answer holds only what the page that says so shows, and nothing that names the candidate: `admission_closed`, `candidates_read`, `safe_exam_browser`, `organization_name`, and `interface_languages`.
@@ -181,7 +182,7 @@ A candidate whose computer fails enters the access code on another one. The entr
 
 ## Admitting every waiting entry
 
-`POST /v1/examinations/{examination}/admission` admits, in one transaction, each waiting entry of the examination with no open attempt, as an admission of each alone does, and answers with the number admitted and, for each waiting entry not admitted, the code and the detail of the problem its own admission would have been answered with. An entry that waits while its attempt is open in another browser stays `waiting`, with the reason `attempt_open`, since its admission moves the attempt: an invigilator admits it by name. A body with `entries`, 1 to 1,000 of them, admits those alone, so that an invigilator admits nobody who came since they looked; one that is not waiting has the reason `entry_not_waiting`. A body with `room` admits the waiting entries of that [room](examinations.md#rooms) alone, and a staff member bound to rooms admits those of their rooms, a named entry beyond them having the reason `not_assigned`:
+`POST /v1/examinations/{examination}/admission` admits, in one transaction, each waiting entry of the examination with no open attempt, as an admission of each alone does, and answers with the number admitted and, for each waiting entry not admitted, the code and the detail of the problem its own admission would have been answered with. An entry that waits while its attempt is open in another browser stays `waiting`, with the reason `attempt_open`, since its admission moves the attempt: an invigilator admits it by name. A body with `entries`, 1 to 1,000 of them, admits those alone, whatever [room](examinations.md#rooms) each is in, so that an invigilator admits nobody who came since they looked; one that is not waiting has the reason `entry_not_waiting`. A body with `room`, and without `entries`, admits the waiting entries of that room alone. A staff member bound to rooms admits those of their rooms, and a named entry beyond them has the reason `not_assigned`:
 
 ```sh
 budi_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$budi_code\"}" | jq --raw-output '.entry_token')

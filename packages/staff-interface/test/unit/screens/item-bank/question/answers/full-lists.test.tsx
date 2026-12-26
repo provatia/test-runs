@@ -6,6 +6,20 @@ import { ENGLISH } from "../../../../../../src/locales/question/english.ts";
 import { buttonOf, drawn, press } from "../../../../../support.tsx";
 import { contentPage, open, stored } from "../support.tsx";
 
+import PLATFORM from "../../../../../../../../docs/platform-api/openapi.json" with { type: "json" };
+
+const { Labels, OneAnswer, Parts, Places, Statements } =
+  PLATFORM.components.schemas;
+
+/** The most of each that the platform takes, where its description says so. */
+const MOST = {
+  options: OneAnswer.properties.options.maxItems,
+  words: Labels.properties.bank.maxItems,
+  parts: Parts.properties.parts.maxItems,
+  matches: Statements.properties.columns.maxItems,
+  places: Places.properties.places.maxItems,
+};
+
 /** `count` of what `each` makes of a number from 1. */
 function many<Value>(
   count: number,
@@ -24,9 +38,14 @@ const { atMost, atMostMatches } = ENGLISH;
 /** Lists that lack one entry, the button that adds it, and what it then says. */
 const LISTS: Readonly<Record<string, readonly [Question, string, string]>> = {
   options: [
-    { ...COMMON, kind: "one_answer", options: many(19, line), right: "L1" },
+    {
+      ...COMMON,
+      kind: "one_answer",
+      options: many(MOST.options - 1, line),
+      right: "L1",
+    },
     ENGLISH.add,
-    atMost(20),
+    atMost(MOST.options),
   ],
   "accepted answers": [
     { ...COMMON, kind: "typed", answer: "text", accepted: many(19, String) },
@@ -39,17 +58,17 @@ const LISTS: Readonly<Record<string, readonly [Question, string, string]>> = {
       kind: "gaps",
       text: '<p>Mars <span id="g1"></span> red.</p>',
       filled: "from_bank",
-      bank: many(39, line),
+      bank: many(MOST.words - 1, line),
       gaps: [{ id: "g1", right: "L1" }],
     },
     ENGLISH.addWord,
-    atMost(40),
+    atMost(MOST.words),
   ],
   parts: [
     {
       language: "en",
       kind: "parts",
-      parts: many(19, (number) => ({
+      parts: many(MOST.parts - 1, (number) => ({
         id: `p${String(number)}`,
         kind: "typed",
         text: "<p>Which?</p>",
@@ -59,7 +78,7 @@ const LISTS: Readonly<Record<string, readonly [Question, string, string]>> = {
       })),
     },
     ENGLISH.addPart,
-    atMost(20),
+    atMost(MOST.parts),
   ],
   "columns of statements": [
     {
@@ -76,11 +95,11 @@ const LISTS: Readonly<Record<string, readonly [Question, string, string]>> = {
       ...COMMON,
       kind: "statements",
       as_pairs: true,
-      columns: many(19, line),
+      columns: many(MOST.matches - 1, line),
       statements: [{ id: "S1", text: "Red", right: ["L1"] }],
     },
     ENGLISH.addExtra,
-    atMostMatches(20),
+    atMostMatches(MOST.matches),
   ],
   translations: [
     {
@@ -156,14 +175,14 @@ test.for(Object.entries(LISTS))(
   },
 );
 
-test("a picture with 50 places says that there may be no more, and takes none of either shape", async () => {
+test("a picture with as many places as it may have says so, and takes none of either shape", async () => {
   const { onPicture } = ENGLISH;
   const { host, button, said, entries } = await openChange(
     {
       ...COMMON,
       kind: "places",
       picture: { file: "a.png", description: "Mars", width: 400, height: 200 },
-      places: many(49, (number) => ({
+      places: many(MOST.places - 1, (number) => ({
         id: `P${String(number)}`,
         name: `Place ${String(number)}`,
         shape: "rectangle",
@@ -180,7 +199,7 @@ test("a picture with 50 places says that there may be no more, and takes none of
   press(button);
   await drawn();
   expect(document.activeElement).not.toBe(document.body);
-  expect(said()).toBe(atMost(50));
+  expect(said()).toBe(atMost(MOST.places));
   const full = entries();
   press(buttonOf(host, onPicture.addRectangle));
   await drawn();

@@ -23,7 +23,7 @@ import { ANY_NUMBER } from "./choose.ts";
 import { NO_GAPS } from "./gaps.ts";
 import { type Answers, ANSWERS, answersOf } from "./kinds.ts";
 import { lookFaults, lookOf, lookRead, NO_LOOK } from "./look.ts";
-import { nameOf } from "./names.ts";
+import { drawnIdentifier, identifierAt } from "./identifiers.ts";
 import { emptyPairs } from "./pairs.ts";
 import { NO_PICTURE } from "./picture.ts";
 import { soundsOf, textFaults } from "./texts.ts";
@@ -47,7 +47,10 @@ export function emptyAsked(
   language: string,
   columns: readonly string[],
 ): Asked {
-  const judged = columns.map((text, index) => ({ id: nameOf(index), text }));
+  const judged = columns.map((text, index) => ({
+    id: identifierAt(index),
+    text,
+  }));
   return {
     kind: "one_answer",
     language,
@@ -89,8 +92,17 @@ export function prefixOf(id: string): string {
   return `${id}-`;
 }
 
-/** An `id` of a part that nothing of `taken` has. */
-export function freePart(taken: readonly string[]): string {
+/**
+ * An `id` of a part that nothing of `taken` or `spent` has: the next number in
+ * a new question, and otherwise as {@link namingAfter} says.
+ */
+export function freePart(
+  taken: readonly string[],
+  spent: readonly string[] | undefined,
+): string {
+  if (spent !== undefined) {
+    return drawnIdentifier([...taken, ...spent], "p");
+  }
   let number = 1;
   while (taken.includes(`p${String(number)}`)) {
     number += 1;

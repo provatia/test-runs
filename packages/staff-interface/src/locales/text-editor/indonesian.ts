@@ -35,6 +35,9 @@ export const INDONESIAN: typeof ENGLISH = {
   deleteColumn: "Hapus kolom",
   toggleHeaders: "Judul di baris pertama",
   deleteTable: "Hapus tabel",
+  languageOfWords: "Bahasa kata yang dipilih",
+  languageOfParagraph: "Bahasa paragraf ini",
+  languageOfQuestion: "Sama dengan soal",
   unmarked: "Pilih dulu kata-kata dalam satu paragraf.",
   leftOut: {
     picture: "Gambarnya tidak ikut ditempel. Sisipkan di sini dari berkasnya.",

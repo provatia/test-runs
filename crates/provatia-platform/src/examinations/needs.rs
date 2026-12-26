@@ -43,7 +43,8 @@ pub(crate) struct NeededScore {
     label: Option<String>,
     /// The numbers it takes.
     number_type: NumberType,
-    /// The least value it takes, when declared.
+    /// The least value it takes: the one declared, or 0 where only a
+    /// greatest is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     minimum: Option<f64>,
@@ -98,7 +99,7 @@ impl CandidateNeeds {
                         identifier: outcome.identifier.as_str().to_owned(),
                         label: outcome.interpretation.clone(),
                         number_type: NumberType::of(outcome)?,
-                        minimum: outcome.minimum,
+                        minimum: least(outcome),
                         maximum: outcome.maximum,
                         missing: None,
                     })
@@ -205,19 +206,26 @@ pub(crate) fn needed_value(
         .outcome(identifier)
         .filter(|outcome| is_needed(described, outcome, scores))
         .ok_or_else(|| "is no score that the test needs from elsewhere".to_owned())?;
-    value_of(needed, given)
+    value_of(needed, least(needed), given)
 }
 
-/// `given` as a value of `outcome`, a single number: a number it takes, or
-/// NULL.
+/// The least value that `needed`, a score from elsewhere, takes: the one it
+/// declares, or QTI's default of 0 where it declares a greatest alone.
+pub(crate) fn least(needed: &OutcomeDescription) -> Option<f64> {
+    needed.minimum.or(needed.maximum.map(|_| 0.0))
+}
+
+/// `given` as a value of `outcome`, a single number: a number it takes, of
+/// which `minimum` is the least, or NULL.
 pub(crate) fn value_of(
     outcome: &OutcomeDescription,
+    minimum: Option<f64>,
     given: &serde_json::Value,
 ) -> Result<QtiValue, String> {
     if given.is_null() {
         Ok(QtiValue(serde_json::json!({ "base": null })))
     } else {
-        outcome_value(outcome, given)
+        outcome_value(outcome, minimum, given)
     }
 }
 
@@ -253,7 +261,7 @@ mod tests {
                 ],
                 "structure": { "time_limits": {}, "parts": [part("SKB", "Bidang"), chosen] },
                 "interactions": [], "context_variables": [], "adaptive_sections": adaptive_sections,
-                "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [],
+                "features": [], "items": [], "vendor_extensions": [],
                 "plays_sound": false,
             }))
             .expect("a description")
@@ -276,5 +284,36 @@ mod tests {
         // The engine of an adaptive section can set the score.
         let adaptive = json!([{ "identifier": "S1", "parameters": [] }]);
         assert_eq!(needs(adaptive)["scores"], json!([]));
+    }
+
+    /// platform/entries#Score below 0
+    #[test]
+    fn a_score_from_elsewhere_begins_at_0_where_a_greatest_value_alone_is_declared() {
+        let refusals = |minimum: Option<f64>, maximum: Option<f64>| {
+            let described: ContentDescription = serde_json::from_value(json!({
+                "title": "SKB CPNS", "qti_identifier": "skb", "root": "rot_1", "path": "test.xml",
+                "outcomes": [{
+                    "identifier": "SKD", "cardinality": "single", "base_type": "float",
+                    "external_scored": "externalMachine", "minimum": minimum, "maximum": maximum,
+                }],
+                "interactions": [], "context_variables": [], "adaptive_sections": [],
+                "features": [], "items": [], "vendor_extensions": [],
+                "plays_sound": false,
+            }))
+            .expect("a description");
+            [-5, 0, 550, 4_400]
+                .map(|given| needed_value(&described, "SKD", &json!(given), &[]).err())
+        };
+        let refused = |least: &str| Some(format!("must be from {least} to 550"));
+
+        assert_eq!(
+            refusals(None, Some(550.0)),
+            [refused("0"), None, None, refused("0")]
+        );
+        assert_eq!(
+            refusals(Some(-10.0), Some(550.0)),
+            [None, None, None, refused("-10")]
+        );
+        assert_eq!(refusals(None, None), [None, None, None, None]);
     }
 }

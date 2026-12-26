@@ -12,12 +12,11 @@ import { newTestStrings } from "../../../locales/part-strings.ts";
 import type { Parent } from "../../../navigation/page.tsx";
 import { useQuery } from "../../../navigation/routing.tsx";
 import {
+  choose,
   type Chosen,
   draftKeyOf,
   EMPTY,
-  fill,
   type Filled,
-  idsIn,
   sectionsOf,
 } from "./filled.ts";
 
@@ -65,14 +64,7 @@ export function useNamedSection(): NamedSection {
       }
       const key = draftKeyOf(id);
       const filled = (drafts.read(key) as Filled | undefined) ?? EMPTY;
-      const taken = new Set(idsIn(filled));
-      drafts.keep(
-        key,
-        fill(filled, section, (chosen) => [
-          ...chosen,
-          ...questions.filter((question) => !taken.has(question.id)),
-        ]),
-      );
+      drafts.keep(key, choose(filled, section, questions));
     },
   };
 }

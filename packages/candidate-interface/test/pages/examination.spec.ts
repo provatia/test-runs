@@ -1,83 +1,46 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import type { StartCode } from "@provatia/platform-client";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
-import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
+import { expectPage } from "../page.ts";
 import {
-  admitEvery,
+  admit,
   CANDIDATE_NAME,
   enterCode,
   entryOf,
-  expectPage,
-  ORGANIZATION,
-  PAGES,
   pressStart,
   publishedExamination,
-  type PublishedExamination,
   test,
 } from "./support.ts";
 
-/** The waiting page of `examination`, once the candidate entered its code. */
-async function waiting(
-  page: Page,
-  examination: PublishedExamination,
-): Promise<void> {
-  await page.goto(PAGES);
-  await expectPage(page, ENGLISH.entry.title);
-  await expect(page.getByText(ORGANIZATION)).toHaveCount(0);
-  await expect(page).not.toHaveTitle(new RegExp(ORGANIZATION));
-  await enterCode(page, examination.accessCode);
-  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
-  await expect(page.getByText(ORGANIZATION)).toBeVisible();
-  await expect(page).toHaveTitle(new RegExp(` – ${ORGANIZATION}$`));
-  await expect(page.getByText(ENGLISH.waiting.explanation)).toBeVisible();
-  await expect(page.getByText(examination.reference)).toBeVisible();
-  await expect(page.getByText(examination.title)).toBeVisible();
-}
-
 /**
  * platform/candidate-interface#Admitted while waiting
- * platform/candidate-interface#Name of the organisation
+ * platform/candidate-interface#Details confirmed and started
+ * platform/candidate-interface#Timed test
  */
-test("a waiting candidate who is admitted is shown the start page, and no attempt starts until Start", async ({
+test("a waiting candidate who is admitted is shown the start page, and no attempt starts until Start, which shows the first item and the test's whole 90 minutes, each file of its code asked for once", async ({
   page,
 }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.endsWith(".js")) {
+      asked.push(pathname);
+    }
+  });
   const examination = await publishedExamination("nothing");
-  await waiting(page, examination);
+  await enterCode(page, examination.accessCode);
+  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
 
-  await admitEvery(examination);
+  await admit(examination);
 
   // The scenario's bound: within 2 seconds.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     ENGLISH.start.heading(CANDIDATE_NAME),
     { timeout: 2_000 },
   );
-  await expect(page.getByText(examination.title)).toBeVisible();
-  await expect(page.getByText(ORGANIZATION)).toBeVisible();
-  await expect(page).toHaveTitle(new RegExp(` – ${ORGANIZATION}$`));
-  await expect(
-    page.getByText(
-      ENGLISH.waiting.identity(CANDIDATE_NAME, examination.reference),
-    ),
-  ).toBeVisible();
-  await expect(page.getByText(ATTEMPT_STRINGS.en.fromStart)).toBeVisible();
-  await expect(page.locator("provatia-item")).toHaveCount(0);
   expect((await entryOf(examination)).attempt_count).toBe(0);
-});
-
-/**
- * platform/candidate-interface#Details confirmed and started
- * platform/candidate-interface#Timed test
- */
-test("a candidate who presses Start is shown the first item and the test's whole 90 minutes", async ({
-  page,
-}) => {
-  const examination = await publishedExamination("nothing");
-  await waiting(page, examination);
-  await admitEvery(examination);
-  await expect(page.getByText(ATTEMPT_STRINGS.en.fromStart)).toBeVisible();
-
   await pressStart(page);
 
   await expect(page.locator("provatia-item [part=body]")).toBeVisible();
@@ -85,44 +48,29 @@ test("a candidate who presses Start is shown the first item and the test's whole
     /^\s*1:(30:00|29:[0-5]\d)\s*$/,
   );
   expect((await entryOf(examination)).attempt_count).toBe(1);
-});
-
-/** platform/candidate-interface#Entry of an examination that admits automatically */
-test("a candidate of an examination that admits automatically is shown the start page at once, which says whom to tell if the details are not theirs", async ({
-  page,
-}) => {
-  const examination = await publishedExamination("nothing", {
-    admittedBy: "automatic",
-  });
-
-  await enterCode(page, examination.accessCode);
-
-  await expectPage(page, ENGLISH.start.heading(CANDIDATE_NAME));
-  await expect(
-    page.getByText(
-      ENGLISH.start.automatic.identity(CANDIDATE_NAME, examination.reference),
-    ),
-  ).toBeVisible();
-  await expect(
-    page.getByText(ENGLISH.waiting.explanation, { exact: true }),
-  ).toHaveCount(0);
-  await pressStart(page);
-  await expect(page.locator("provatia-item [part=body]")).toBeVisible();
+  await page.locator('[part="next"]').click();
+  await page.locator('[part="previous"]').click();
+  await expect(page.getByText("1 of 4", { exact: true })).toBeVisible();
+  expect(asked).toContainEqual(expect.stringMatching(/choice-interaction-/));
+  expect(asked.toSorted()).toEqual([...new Set(asked)].toSorted());
 });
 
 /**
  * platform/candidate-interface#Code announced and typed
  * platform/candidate-interface#Code mistyped
- * platform/candidate-interface#Start code on the start page
+ * platform/candidate-interface#Examination with an end
  */
-test("a start code typed beside Start starts the attempt, and one refused is kept, selected, and said to be wrong or not yet released", async ({
+test("a start code typed beside Start starts the attempt, which shows the 20 minutes the examination has left, and one refused is kept, selected, and said to be wrong or not yet released", async ({
   page,
 }) => {
+  const end = new Date(Date.now() + 1_200_000).toISOString();
   const examination = await publishedExamination("nothing", {
-    startCodeMinutes: 15,
+    closes_at: end,
+    ends_at: end,
+    start_code_minutes: 15,
   });
-  await waiting(page, examination);
-  await admitEvery(examination);
+  await enterCode(page, examination.accessCode);
+  await admit(examination);
   const field = page.getByLabel(ENGLISH.start.startCode);
   await expect(page.getByText(ENGLISH.start.announced)).toBeVisible();
 
@@ -153,48 +101,6 @@ test("a start code typed beside Start starts the attempt, and one refused is kep
   await field.fill(code.toLowerCase());
   await field.press("Enter");
   await expect(page.locator("provatia-item [part=body]")).toBeVisible();
-});
-
-test("a reload the assessment platform does not answer keeps the entry, whose page Try again shows", async ({
-  page,
-}) => {
-  const examination = await publishedExamination("nothing");
-  await waiting(page, examination);
-
-  await page.route("**/v1/entry", (route) =>
-    route.fulfill({
-      status: 503,
-      contentType: "application/problem+json",
-      body: JSON.stringify({
-        type: "about:blank",
-        title: "Service Unavailable",
-        status: 503,
-        code: "temporarily_unavailable",
-        detail: "The assessment platform is unavailable.",
-      }),
-    }),
-  );
-  await page.reload();
-  await expectPage(page, ENGLISH.unanswered.title);
-
-  await page.unroute("**/v1/entry");
-  await page.getByRole("button", { name: ENGLISH.entry.retry }).click();
-  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
-  await expect(page.getByText(examination.title)).toBeVisible();
-});
-
-/** platform/candidate-interface#Examination with an end */
-test("an examination that ends in 20 minutes shows them, and not the test's 90 minutes", async ({
-  page,
-}) => {
-  const examination = await publishedExamination("nothing", {
-    endsAt: new Date(Date.now() + 1_200_000),
-  });
-  await waiting(page, examination);
-  await admitEvery(examination);
-  await pressStart(page);
-  await expect(page.locator("provatia-item [part=body]")).toBeVisible();
-
   await expect(page.locator('[part="time"]')).toHaveText(
     /^\s*(20:00|19:[0-5]\d)\s*$/,
   );

@@ -6,6 +6,8 @@
 //! (`specs/platform/entries` "Withdrawal after the close"). The module owns
 //! the table `entry_withdrawals`.
 
+use std::time::Duration;
+
 use axum::Json;
 use axum::extract::State;
 use provatia_api::{InvalidField, Members, RequestError, fingerprint, member};
@@ -31,9 +33,10 @@ use crate::cohort_scoring;
 use crate::database::organization_transaction;
 use crate::id::{EntryId, ExaminationId};
 use crate::notifications::Subject;
+use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
-use crate::results::ranks;
+use crate::results::{ranks, rescoring_changes};
 use crate::score_reports;
 use crate::state::ApiState;
 
@@ -83,8 +86,9 @@ pub(crate) async fn list(
     .await
 }
 
-/// Why an entry is withdrawn, reinstated, or moved, as `value` states it.
-pub(super) fn reason(value: &Value) -> Result<String, String> {
+/// Why an entry is withdrawn, reinstated, or moved, or a question annulled, as
+/// `value` states it.
+pub(crate) fn reason(value: &Value) -> Result<String, String> {
     member::line(value, MAX_REASON_CHARACTERS)
 }
 
@@ -210,7 +214,7 @@ pub(crate) async fn withdraw(
     responses(
         (status = 200, description = "The entry, reinstated", body = EntryView),
         (status = 403, description = "the staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`"),
-        (status = 409, description = "The entry was moved to another examination: `entry_moved`; the examination is a draft: `examination_not_published`; or it was closed as the request was made: `examination_changed`"),
+        (status = 409, description = "The entry was moved to another examination, where its candidate's entry is not withdrawn: `entry_moved`; the examination is a draft: `examination_not_published`; or it was closed as the request was made: `examination_changed`"),
         (status = 422, description = "The reason is outside its bounds, or missing in a closed examination: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"]), ("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
@@ -242,6 +246,10 @@ pub(crate) async fn reinstate(
             EntryState::Absent
         };
         entries::update_state(transaction, &[(entry, to)], &[held.state]).await?;
+        if to == EntryState::Completed {
+            // A release at completion since the withdrawal left it out.
+            queue::insert_after(transaction, Kind::Releases, Duration::ZERO).await?;
+        }
         // A computation made since the withdrawal left it out, and no result
         // is released without its scores.
         if entries::awaits_cohort_score(transaction, entry).await? {
@@ -325,6 +333,9 @@ async fn act(
             insert(transaction, (entry, kind), reason.as_deref(), actor).await?;
             score_reports::queue(transaction, &[entry]).await?;
             ranks::make_due(transaction, &[examination]).await?;
+            if to == EntryState::Withdrawn {
+                rescoring_changes::delete_by_entry(transaction, &[entry]).await?;
+            }
             let event = Event {
                 kind,
                 resource: entry.to_string(),
@@ -347,9 +358,9 @@ async fn act(
 }
 
 /// Records that `actor` withdrew or reinstated `entry`, as `kind` says, for
-/// `reason`, if one was given. The time is that of the statement, which runs
-/// once the entry is locked: by the time of its transaction, a request that
-/// waited for another would stand before it in the history it follows.
+/// `reason`, if one was given. The time is that of the insertion, once the
+/// entry is locked: by the time its transaction began, a request that waited
+/// for another would stand before it in the history it follows.
 async fn insert(
     transaction: &mut PgConnection,
     (entry, kind): (EntryId, EventType),
@@ -359,7 +370,7 @@ async fn insert(
     sqlx::query(
         "INSERT INTO entry_withdrawals (organization_id, entry_id, event_type, reason, actor,
                                         actor_id, occurred_at)
-         VALUES (provatia_current_organization(), $1, $2, $3, $4, $5, statement_timestamp())",
+         VALUES (provatia_current_organization(), $1, $2, $3, $4, $5, clock_timestamp())",
     )
     .bind(entry)
     .bind(kind)

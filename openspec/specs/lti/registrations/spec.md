@@ -102,10 +102,6 @@ The tool SHALL let an operator bind a resource link, named by its learning platf
 - **WHEN** an operator binds a link bound to delivery `dlv_01` to delivery `dlv_02`
 - **THEN** a later launch of the link starts its attempt in delivery `dlv_02`
 
-#### Scenario: Link bound from a machine whose clock is behind
-- **WHEN** a launch binds a link to delivery `dlv_01`, and an operator binds it to `dlv_02` on a machine whose clock is a minute behind
-- **THEN** a later launch of the link starts its attempt in delivery `dlv_02`
-
 #### Scenario: Attempt limit kept when bound again
 - **WHEN** an operator binds a link with an attempt limit of 2, then binds it again to another delivery without an attempt limit
 - **THEN** the link's attempt limit is 2

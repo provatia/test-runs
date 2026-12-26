@@ -9,6 +9,7 @@ import {
 } from "lit";
 
 import { activeMembers } from "../../accessibility/active-members.js";
+import { languageOf } from "../../accessibility/languages.js";
 import { contentStylesheets } from "../../content/content-stylesheets.js";
 import type { RenderContext } from "../../content/registry.js";
 import { isSame, responseOf } from "../../content/response-values.js";
@@ -310,7 +311,6 @@ class ProvatiaPortableCustomInteraction
       }
       [role="alert"] {
         margin-block-start: var(--provatia-semantic-space-gap-medium);
-        color: var(--provatia-semantic-color-status-error);
       }
     `,
   ];
@@ -490,7 +490,7 @@ class ProvatiaPortableCustomInteraction
           portable: this.portable,
           base: this.context.base,
           writing: {
-            language: this.closest("[lang]")?.getAttribute("lang") ?? undefined,
+            language: languageOf(this),
             direction: getComputedStyle(this).direction,
           },
           markup: interactionMarkup(this.interaction, this.context),

@@ -5,7 +5,8 @@ import { useFieldIds } from "../../../../components/field-parts.tsx";
 import { Button, Checkbox, Select } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
-import { isBlank, nameOf, placesOf } from "../words.ts";
+import { Said } from "../said.tsx";
+import { isBlank, markedPlacesOf, nameOf } from "../words.ts";
 import { type DraftGap, MAX_OPTIONS, written } from "./asked.ts";
 import { Bank, BankRows, RightWord } from "./bank-fields.tsx";
 import {
@@ -20,7 +21,7 @@ import {
 } from "./gaps.ts";
 import type { AnswersProps, RowsProps } from "./props.ts";
 import { RightLines } from "./right-lines.tsx";
-import { PointsFor, Shown } from "./rows.tsx";
+import { PointsForField, Shown } from "./rows.tsx";
 import { TypedAnswer } from "./typed-fields.tsx";
 
 /** How candidates fill the gaps of `draft`. */
@@ -93,6 +94,7 @@ function Gap({
           />
           <Shown
             label={words.shown}
+            language={language}
             lines={gap.choices}
             shown={gap.shown}
             onOrder={(shown) => change({ shown })}
@@ -130,7 +132,7 @@ export function Gaps(props: AnswersProps): ReactNode {
   const ids = useFieldIds();
   const { draft, place, faults, onChange, onUnmark, rowRef } = props;
   const { gaps, text, language, spent = [] } = draft;
-  const places = placesOf(text, "gap").map(({ id }) => id);
+  const places = markedPlacesOf(text, "gap").map(({ id }) => id);
   /** What the gap `id` is filled with, in few words. */
   const summary = (id: string) => {
     const [fault] = gapFaults(gaps, id, place);
@@ -170,13 +172,19 @@ export function Gaps(props: AnswersProps): ReactNode {
           </span>
           {places.map((id, index) => {
             const right = rightOf(gaps, id);
-            const name = isBlank(right)
-              ? words.gap
-              : nameOf(right) || words.picture;
             return (
               <div key={id} ref={rowRef} id={place(`gap-${id}`)}>
                 <Details
-                  label={`${String(index + 1)} \u00b7 ${name}`}
+                  label={
+                    <>
+                      {index + 1} {"\u00b7"}{" "}
+                      {isBlank(right) ? (
+                        words.gap
+                      ) : (
+                        <Said words={nameOf(right)} language={language} />
+                      )}
+                    </>
+                  }
                   refusal={undefined}
                   {...summary(id)}
                 >
@@ -199,7 +207,7 @@ export function Gaps(props: AnswersProps): ReactNode {
 /** The order and the use of the words of `draft`, and its points. */
 export function GapRows(props: RowsProps): ReactNode {
   const {
-    draft: { gaps },
+    draft: { gaps, language },
     onChange,
   } = props;
   return (
@@ -207,10 +215,11 @@ export function GapRows(props: RowsProps): ReactNode {
       {gaps.filled === "from_bank" ? (
         <BankRows
           bank={gaps.bank}
+          language={language}
           onChange={(bank) => onChange({ gaps: { ...gaps, bank } })}
         />
       ) : null}
-      <PointsFor {...props} />
+      <PointsForField {...props} />
     </>
   );
 }

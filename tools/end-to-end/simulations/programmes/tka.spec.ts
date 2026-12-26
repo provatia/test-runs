@@ -14,6 +14,7 @@ import {
   expectPlace,
   newPage,
   publishExamination,
+  questionShown,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { deliveryRuns } from "../steps/delivery.ts";
@@ -37,22 +38,22 @@ const COMPULSORY = [3, 30, 5, 30, 5, 25] as const;
 /** The questions of each part of a subject a candidate chooses. */
 const CHOSEN = 30;
 
-/**
- * The number that the text of the first question of each subject a candidate
- * chooses states: its place among all the subjects of the reference
- * simulation.
- */
-const FIRST_OF = { Fisika: 189, Kimia: 219, Biologi: 249, Ekonomi: 279 };
+/** The section of each subject that a candidate of the run chooses. */
+const SECTIONS = {
+  Fisika: "FIS",
+  Kimia: "KIM",
+  Biologi: "BIO",
+  Ekonomi: "EKO",
+};
 
 /** A subject a candidate of the run chooses. */
-type Subject = keyof typeof FIRST_OF;
+type Subject = keyof typeof SECTIONS;
 
 /**
  * Takes the candidate of `accessCode`, who chose `subjects` and answers
  * nothing, through every part they are presented: the practice, the
  * compulsory subjects with their surveys, and then the subjects chosen, in
- * the order of the test, each known by the text of its first question, and
- * none other.
+ * the order of the test, each known by its first question, and none other.
  */
 async function takeChosen(
   page: Page,
@@ -71,8 +72,9 @@ async function takeChosen(
   // the 98 questions before it, and the second from the first's 30.
   for (const subject of subjects) {
     await expectPlace(page, before + 1, before + CHOSEN);
-    const first = new RegExp(`^Soal nomor ${String(FIRST_OF[subject])}:`);
-    await expect(page.getByText(first)).toBeVisible();
+    await expect
+      .poll(() => questionShown(page))
+      .toBe(`${SECTIONS[subject]}-01`);
     before += CHOSEN;
     await endPartOrTest(page);
   }
@@ -133,34 +135,35 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
     await endPartOrTest(ani);
   }
   await expectPage(ani, "Done. All your answers are saved.");
-  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
+  await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOnceScored(administrator, id, 3);
   await runs.run("result after release", async () => {
     // programmes/coverage#Ability read on its scale
-    await expectResult(ani, codeOf(ANI), "510.83 of 800");
+    await expectResult(ani, codeOf(ANI), "235.55 of 800");
   });
-  // An ability is estimated from the questions the attempt presented: Ani
-  // saw the first of each subject alone, of discrimination 1 and difficulty
-  // -2. With a standard normal prior, it right is 0.1083, and it not
-  // answered -0.7732, placed at a mean of 500 and a deviation of 100. All
-  // are Memadai, in Indonesian as in English.
+  // An ability counts every question the attempt was given: Ani opened the
+  // first of each subject alone, and answered that of Bahasa Indonesia, whose
+  // others count as not correct. Of discrimination 1 and difficulties from -2
+  // to 2, one right of 30 is -2.6445, none of 30 is -2.9272, and none of
+  // Matematika's 25 is -2.7667, placed at a mean of 500 and a deviation of
+  // 100. All are Kurang, in Indonesian as in English.
   await runs.run("score on the scale", async () => {
     const indonesian = await newPage(browser, { locale: "id-ID" });
     await indonesian.goto("/candidate/");
     await indonesian.getByRole("textbox").fill(codeOf(ANI));
-    for (const [page, right, unanswered] of [
-      [ani, "510.83 of 800", "422.68 of 800"],
-      [indonesian, "510,83 dari 800", "422,68 dari 800"],
+    for (const [page, oneRight, none, noneOfMathematics] of [
+      [ani, "235.55 of 800", "207.28 of 800", "223.33 of 800"],
+      [indonesian, "235,55 dari 800", "207,28 dari 800", "223,33 dari 800"],
     ] as const) {
-      await expect(page.locator(".total .score")).toHaveText(right);
+      await expect(page.locator(".total .score")).toHaveText(oneRight);
       await expect(page.locator(".values dd")).toHaveText([
-        "Memadai",
-        unanswered,
-        "Memadai",
-        unanswered,
-        "Memadai",
+        "Kurang",
+        none,
+        "Kurang",
+        noneOfMathematics,
+        "Kurang",
       ]);
     }
   });
@@ -170,15 +173,17 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
     runs,
     "all scores read",
     { page: budi, code: codeOf(BUDI) },
-    [
-      "Bahasa Indonesia Wajib dan Literasi Membaca",
-      "Bahasa Inggris Wajib",
-      "Matematika Wajib dan Numerasi Dasar",
-      "Fisika",
-      "Kimia",
-    ].flatMap((subject) => [
-      [estimate(subject), "422.68 of 800"] as const,
-      [estimate(`Kategori ${subject}`), "Memadai"] as const,
+    (
+      [
+        ["Bahasa Indonesia Wajib dan Literasi Membaca", "207.28 of 800"],
+        ["Bahasa Inggris Wajib", "207.28 of 800"],
+        ["Matematika Wajib dan Numerasi Dasar", "223.33 of 800"],
+        ["Fisika", "207.28 of 800"],
+        ["Kimia", "207.28 of 800"],
+      ] as const
+    ).flatMap(([subject, score]) => [
+      [estimate(subject), score] as const,
+      [estimate(`Kategori ${subject}`), "Kurang"] as const,
     ]),
   );
   await reportRuns(

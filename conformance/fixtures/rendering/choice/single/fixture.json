@@ -1,0 +1,49 @@
+{
+  "title": "A choice interaction without max-choices holds one choice at a time, so that selecting A, C, and A again records A alone",
+  "features": ["Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-2 Choice Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30.2 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that the candidate is allowed to select."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30.2 \"max-choices\" Characteristic Description",
+      "quote": "Default = \"1\"."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceA"
+    },
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceC"
+    },
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceA"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["ChoiceA"]
+        }
+      }
+    }
+  }
+}

@@ -4,12 +4,11 @@
 use std::time::Duration;
 
 use provatia_kernel_client::AttemptState;
-use provatia_kernel_testing::recording::RecordingProxy;
+use provatia_kernel_testing::recording::{Held, RecordingProxy};
 use provatia_platform::access::Role;
 use provatia_platform::id::StaffMemberId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use crate::instance::{Answer, SendChecked};
 use crate::support::{
@@ -288,6 +287,39 @@ async fn the_attempts_of_one_room_are_suspended_and_resumed_and_the_others_run()
             .all(|state| state.ends_with(r#""in_progress""#)),
         "{after:?}"
     );
+}
+
+/// platform/invigilation#Everyone resumed one by one
+#[tokio::test]
+async fn an_examination_stays_suspended_until_it_is_resumed_as_a_whole() {
+    let published = Published::of_package(&timed_package(1..=1, 3_000), 2).await;
+    let (writing, admitted) = (published.codes[0].0, published.codes[1].0);
+    published.started(writing).await;
+    let entry_token = published.enter(admitted).await;
+    assert_eq!(published.admit(admitted).await.status(), StatusCode::OK);
+    let counted = async || -> Value {
+        let examination = &published.examination;
+        let counts = format!("/v1/examinations/{examination}/observation/counts");
+        published.instance.read(&counts, &published.session).await
+    };
+    assert_eq!(published.act("suspension").await.status(), StatusCode::OK);
+
+    let resumption = format!("entries/{writing}/resumption");
+    let resumed = published.act(&resumption).await;
+
+    assert_eq!(resumed.status(), StatusCode::OK, "{}", resumed.text());
+    let counts = counted().await;
+    assert_eq!(
+        (&counts["suspended"], &counts["examination_suspended"]),
+        (&json!(0), &json!(true))
+    );
+    let refused = published.start(&entry_token).await;
+    let refused = refused.json_with(StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "examination_suspended");
+    assert_eq!(published.act("resumption").await.status(), StatusCode::OK);
+    assert_eq!(counted().await["examination_suspended"], false);
+    let started = published.start(&entry_token).await;
+    assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
 }
 
 /// platform/assignments#Attempts of another room suspended
@@ -593,21 +625,30 @@ async fn attempts_the_kernel_does_not_suspend_are_named_with_the_reason() {
     assert_eq!(states.len(), 2);
 }
 
-/// Makes each intervention not recorded one asked for just under 2 minutes
-/// ago, which no test may wait for, so that its request is no longer at
-/// work a few seconds later, and runs the queue's work, after which none is
-/// left.
+/// Has the invigilator's request at `path` below the examination answered
+/// with a failure, since what `held` holds back is lost: the request to the
+/// kernel, or its answer.
+async fn lose(published: &Published, path: &str, held: &Held) {
+    let (answered, ()) = tokio::join!(published.act(path), async {
+        held.arrived().await;
+        held.refuse_once(json!({
+            "type": "about:blank", "title": "Internal Server Error", "status": 500,
+            "code": "internal_error", "detail": "the request or its answer is lost",
+        }));
+    });
+    assert_eq!(answered.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+/// Makes each intervention one asked for 5 minutes ago, which no test may
+/// wait for, so that no request for it is at work, and runs the queue's work,
+/// after which none is left. The kernel's activity trail then gives each a
+/// time 5 minutes later, as where the kernel's clock is so far ahead.
 async fn settle(published: &Published) {
     let pool = &published.instance.database.pool;
-    sqlx::query(
-        "UPDATE interventions SET asked_at = $1 - interval '117 seconds'
-         WHERE recorded_at IS NULL",
-    )
-    .bind(OffsetDateTime::now_utc())
-    .execute(pool)
-    .await
-    .expect("the interventions asked for earlier");
-    tokio::time::sleep(Duration::from_secs(4)).await;
+    sqlx::query("UPDATE interventions SET asked_at = asked_at - interval '5 minutes'")
+        .execute(pool)
+        .await
+        .expect("the interventions asked for earlier");
     run_queue(published).await;
     let waiting: i64 =
         sqlx::query_scalar("SELECT count(*) FROM interventions WHERE recorded_at IS NULL")
@@ -617,14 +658,44 @@ async fn settle(published: &Published) {
     assert_eq!(waiting, 0);
 }
 
+/// What the report of the closed examination says happened, in its order.
+async fn reported(published: &Published) -> Vec<String> {
+    let report = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/report", published.examination),
+            &published.session,
+        )
+        .await;
+    report["happenings"]
+        .as_array()
+        .expect("the happenings")
+        .iter()
+        .map(|happening| happening["type"].as_str().expect("a type").to_owned())
+        .collect()
+}
+
 /// The records of a suspension could not be committed once the kernel had
-/// suspended the attempt: the queue records it for who asked.
+/// suspended the attempt: the queue records it for who asked, and a repeat of
+/// the request changes neither that nor when it happened.
 #[tokio::test]
 async fn an_intervention_whose_records_were_lost_is_recorded_by_the_queue() {
     let (published, entry) = one_at_its_item(3_000).await;
+    let path = format!(
+        "/v1/examinations/{}/{entry}/suspension",
+        published.examination
+    );
+    let suspend = async || {
+        published
+            .instance
+            .with_session(Method::POST, &path, &published.session)
+            .header("Idempotency-Key", "candidate-taken-ill")
+            .send_checked()
+            .await
+    };
     let database = &published.instance.database;
     database.fail_commits_writing("audit_records").await;
-    let failed = published.act(&format!("{entry}/suspension")).await;
+    let failed = suspend().await;
     database.allow_commits_writing("audit_records").await;
     assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(
@@ -645,60 +716,68 @@ async fn an_intervention_whose_records_were_lost_is_recorded_by_the_queue() {
         1
     );
     assert_eq!(attempt_events(&published).await, ["attempt.suspended"]);
+
+    let resumed = published.act(&format!("{entry}/resumption")).await;
+    assert_eq!(resumed.status(), StatusCode::OK, "{}", resumed.text());
+    let repeated = suspend().await;
+    assert_eq!(repeated.status(), StatusCode::OK, "{}", repeated.text());
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    assert_eq!(
+        reported(&published).await,
+        ["attempt.suspended", "attempt.resumed"]
+    );
 }
 
-/// The kernel suspends the attempt and its answer is lost: the queue
-/// records it for who asked.
+/// The kernel suspends an attempt, and later terminates it, and both answers
+/// are lost: the queue records each for who asked, and the report tells both
+/// where they happened, beside a resumption recorded before them.
+///
+/// platform/invigilation#Suspension whose answer is lost
 #[tokio::test]
-async fn a_suspension_whose_kernel_answer_is_lost_is_recorded_by_the_queue() {
+async fn interventions_whose_kernel_answers_are_lost_are_recorded_by_the_queue() {
     let proxy = RecordingProxy::start().await;
     let files = timed_package(1..=1, 3_000);
     let published = each_admitted(Published::through(proxy.url().as_str(), &files, 1).await).await;
-    let suspension = format!("entries/{}/suspension", published.entry());
-    let answer = proxy.hold_answer("/suspension");
-    let (lost, ()) = tokio::join!(published.act(&suspension), async {
-        answer.arrived().await;
-        answer.refuse(json!({
-            "type": "about:blank", "title": "Internal Server Error", "status": 500,
-            "code": "internal_error", "detail": "the answer is lost",
-        }));
-    });
-    assert!(lost.status().is_server_error(), "{}", lost.text());
-    assert_eq!(published.attempts(None).await, [AttemptState::Suspended]);
+    let entry = format!("entries/{}", published.entry());
 
+    let suspension = proxy.hold_answer("/suspension");
+    lose(&published, &format!("{entry}/suspension"), &suspension).await;
+    assert_eq!(published.attempts(None).await, [AttemptState::Suspended]);
+    let resumed = published.act(&format!("{entry}/resumption")).await;
+    assert_eq!(resumed.status(), StatusCode::OK, "{}", resumed.text());
+    let termination = proxy.hold_answer("/termination");
+    lose(&published, &format!("{entry}/termination"), &termination).await;
     settle(&published).await;
 
+    for action in ["attempt.suspend", "attempt.terminate"] {
+        assert_eq!(
+            audited(&published, action, "staff_member").await,
+            1,
+            "{action}"
+        );
+    }
+    assert_eq!(published.close().await.status(), StatusCode::OK);
     assert_eq!(
-        audited(&published, "attempt.suspend", "staff_member").await,
-        1
+        reported(&published).await,
+        ["attempt.suspended", "attempt.resumed", "attempt.terminated"]
     );
-    assert_eq!(attempt_events(&published).await, ["attempt.suspended"]);
 }
 
 /// An intervention the kernel never received is neither carried out later
 /// nor recorded, though an earlier one of the same kind is.
 #[tokio::test]
 async fn an_intervention_the_kernel_did_not_carry_out_is_dropped() {
-    let (published, entry) = one_at_its_item(3_000).await;
+    let proxy = RecordingProxy::start().await;
+    let files = timed_package(1..=1, 3_000);
+    let published = each_admitted(Published::through(proxy.url().as_str(), &files, 1).await).await;
+    let entry = format!("entries/{}", published.entry());
     for action in ["suspension", "resumption"] {
         let done = published.act(&format!("{entry}/{action}")).await;
         assert_eq!(done.status(), StatusCode::OK);
     }
-    let pool = &published.instance.database.pool;
-    // A request lost on its way to the kernel, which no request can stage.
-    sqlx::query(
-        "INSERT INTO interventions
-           (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id,
-            kernel_key, asked_at)
-         SELECT organization_id, gen_random_uuid(), entry_id, attempt_id, kind, actor, actor_id,
-                'never-received', $1
-         FROM interventions WHERE kind = 'suspension'",
-    )
-    .bind(OffsetDateTime::now_utc())
-    .execute(pool)
-    .await
-    .expect("the suspension asked for");
 
+    let suspension = proxy.hold("/suspension");
+    lose(&published, &format!("{entry}/suspension"), &suspension).await;
     settle(&published).await;
 
     assert_eq!(
@@ -706,4 +785,35 @@ async fn an_intervention_the_kernel_did_not_carry_out_is_dropped() {
         1
     );
     assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
+}
+
+/// The close terminates each attempt still open with the same credential, and
+/// is no measure for misconduct, whoever asked for one that the kernel never
+/// received.
+///
+/// platform/invigilation#Termination that never reached the kernel
+#[tokio::test]
+async fn a_termination_the_kernel_never_received_is_not_the_one_of_the_close() {
+    let proxy = RecordingProxy::start().await;
+    let files = timed_package(1..=1, 3_000);
+    let published = each_admitted(Published::through(proxy.url().as_str(), &files, 1).await).await;
+
+    let termination = proxy.hold("/termination");
+    let path = format!("entries/{}/termination", published.entry());
+    lose(&published, &path, &termination).await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    published.completed(1).await;
+    settle(&published).await;
+
+    assert_eq!(
+        audited(&published, "attempt.terminate", "staff_member").await,
+        0
+    );
+    assert_eq!(reported(&published).await, [""; 0]);
+    let terminated: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM interventions WHERE kind = 'termination'")
+            .fetch_one(&published.instance.database.pool)
+            .await
+            .expect("the interventions");
+    assert_eq!(terminated, 0, "a rank and a score report read them");
 }

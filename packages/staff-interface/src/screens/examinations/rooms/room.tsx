@@ -56,6 +56,9 @@ interface EnteredRoom {
   readonly staff: readonly string[];
 }
 
+/** Where a new room is refused of which its name alone is entered. */
+const NAME_ALONE = "/room";
+
 /** Whether `entered` is an instant, and not empty or the parts of a time begun. */
 function isInstant(entered: string): boolean {
   return /^\d{4}-\d{2}-\d{2}T/.test(entered);
@@ -127,6 +130,7 @@ function RoomForm({
   );
   const rules = {
     [`${at}/room`]: words.nameRule,
+    [NAME_ALONE]: words.nameAloneRule,
     [`${at}/opens_at`]: times,
     [`${at}/closes_at`]: times,
   };
@@ -143,8 +147,14 @@ function RoomForm({
       name === undefined &&
       roomsOf(examination, members).some((each) => each.name === room);
     const hasHours = opens !== "" || closes !== "";
+    // Nothing holds a room but its hours, its staff, and its candidates.
+    const isNameAlone = name === undefined && !hasHours && staff.length === 0;
     const faults = [
-      ...(room === "" || isTaken ? [`${at}/room`] : []),
+      ...(room === "" || isTaken
+        ? [`${at}/room`]
+        : isNameAlone
+          ? [NAME_ALONE]
+          : []),
       ...(hasHours && opens === "" ? [`${at}/opens_at`] : []),
       ...(hasHours && closes === "" ? [`${at}/closes_at`] : []),
     ];
@@ -211,6 +221,7 @@ function RoomForm({
           value={entered.name}
           onChange={(typed) => change({ name: typed })}
           {...errorAt(saving.refusal, rules, `${at}/room`)}
+          {...errorAt(saving.refusal, rules, NAME_ALONE)}
         />
       ) : null}
       <div className="provatia-field">

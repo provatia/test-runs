@@ -1,0 +1,61 @@
+{
+  "title": "A press near the edge of a rectangle, a circle, an ellipse, a polygon, or a rectangle given in per cent selects it, also where the screen shows the image smaller than it is",
+  "features": ["Q-10"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-10 Hot-spot Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.9 Coords Class Description",
+      "quote": "The interpretation of each length value is dependent on the value of the associated shape as follows. (a) rect: left-x, top-y, right-x, bottom-y; (b) circle: center-x, center-y, radius."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.9 Coords Class Description",
+      "quote": "(d) ellipse: center-x, center-y, h-radius, v-radius."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "viewportWidth": 320,
+  "actions": [
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [30, 30]
+    },
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [110, 76]
+    },
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [300, 100]
+    },
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [300, 185]
+    },
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [90, 180]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["Rectangle", "Circle", "Ellipse", "Trapezium", "Share"]
+        }
+      }
+    }
+  }
+}

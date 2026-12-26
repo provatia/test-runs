@@ -36,13 +36,11 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
             ("GET", "/v1/question-files/{root}/{path}"),
             ("GET", "/v1/passages/{stimulus}"),
             ("GET", "/v1/question-sets/{section}"),
-            ("GET", "/v1/question-sets/{section}/items"),
             ("GET", "/v1/questions/{item}"),
             ("GET", "/v1/test-templates"),
             ("GET", "/v1/test-templates/{template}"),
             ("GET", "/v1/topics"),
             ("GET", "/v1/tests/{test}/assembly"),
-            ("GET", "/v1/tests/{test}/assembly/items"),
             ("GET", "/v1/tests/{test}/questions"),
             ("POST", "/v1/exports"),
             ("POST", "/v1/previews/{preview}/end"),
@@ -106,6 +104,7 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
             ("GET", "/v1/examinations/{examination}/results/documents"),
             ("GET", "/v1/examinations/{examination}/results/export"),
             ("GET", "/v1/examinations/{examination}/release"),
+            ("GET", "/v1/examinations/{examination}/rescoring/changes"),
         ],
     ),
     (Scope::EventsRead, &[("GET", "/v1/events")]),
@@ -242,6 +241,7 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
         Scope::ResultsWrite,
         &[
             ("GET", "/v1/examinations/{examination}/corrected-content"),
+            ("GET", "/v1/examinations/{examination}/annulments/{item}"),
             ("POST", "/v1/examinations/{examination}/rescoring"),
             ("POST", "/v1/examinations/{examination}/cohort-scoring"),
             ("POST", "/v1/responses/{response}/corrections"),
@@ -628,13 +628,9 @@ pub(crate) async fn answer_at(
             .request(operation.method.clone(), path)
             .header(AUTHORIZATION, format!("Bearer {secret}")),
     };
-    // A change asks whom the operation is open to, made on the resource as
-    // it is whatever that is.
-    let request = if operation.method == Method::PATCH {
-        request.header(IF_MATCH, "*")
-    } else {
-        request
-    };
+    // A change, or a signature, asks whom the operation is open to, made on
+    // the resource whatever it is.
+    let request = request.header(IF_MATCH, "*");
     with_body(request, &operation.method, body_of(operation).as_ref())
         .send_checked()
         .await

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
-use provatia_qti_runtime::{ItemState, TestState};
+use provatia_qti_runtime::{ItemState, Moves, TestState};
 use serde_json::{Value, json};
 
 use super::following::{AttemptStatus, PositionChange};
@@ -37,7 +37,7 @@ use crate::timestamps::timestamp;
         (status = 200, description = "The attempt, completed", body = AttemptStatus),
         (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is suspended or completed, the minimum time of the test, its part, or, in a part navigated in linear mode, a section or the item has not passed, the delivery's end waits for every answer and an item is not answered, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `minimum_time_not_elapsed`, `items_unanswered`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The attempt is suspended or completed, the minimum time of the test, its part, or, in a part navigated in linear mode, a section or the item has not passed, the delivery's end waits for every answer and a question is not answered or still to come, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `minimum_time_not_elapsed`, `items_unanswered`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),
@@ -58,11 +58,20 @@ pub(crate) async fn end(
     .await?;
     attempt.require_in_progress()?;
     require_answers(&attempt)?;
+    let at = timestamp(attempt.record.now);
+    let moves = attempt.session.moves(&attempt.record.content, at);
+    if waits_for_questions_ahead(&attempt, &moves) {
+        return Err(ApiError::new(
+            Code::ItemsUnanswered,
+            "the end waits for every answer: move on to the questions that follow",
+        )
+        .with_unanswered_items(Vec::new()));
+    }
     let presented = attempt.presented();
     attempt.record.change = PositionChange::Ended;
     attempt
         .session
-        .end_test(&attempt.record.content, timestamp(attempt.record.now))
+        .end_test(&attempt.record.content, at)
         .map_err(|rejection| input_rejected(Input::End, &rejection))?;
     complete(
         &mut transaction,
@@ -74,6 +83,13 @@ pub(crate) async fn end(
     let status = attempt.status();
     transaction.commit().await?;
     Ok(Json(status))
+}
+
+/// Whether the end of the test waits for questions ahead: the delivery of
+/// `attempt` has it wait for every answer, and some follow that the
+/// candidate, who has the moves `moves`, has yet to reach.
+pub(super) const fn waits_for_questions_ahead(attempt: &AttemptSession, moves: &Moves) -> bool {
+    attempt.record.end_waits_for_answers && moves.questions_follow
 }
 
 /// Refuses the candidate's end of the test, or of its test part, where the

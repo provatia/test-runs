@@ -17,7 +17,7 @@ import {
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import { retry, type Way } from "../flow.ts";
 import { messagePage } from "../pages.ts";
-import type { EnteredView, ReportView, View } from "../views.ts";
+import type { EnteredView, ReportView } from "../views.ts";
 import { BEFORE_START_STYLES, startPage, waitingPage } from "./before-start.ts";
 import { END_STYLES, endPage } from "./end-page.ts";
 import * as steps from "./flow.ts";
@@ -69,6 +69,9 @@ interface Holder {
   readonly redraw: () => void;
 }
 
+/** The lock that each open tab of a browser shares once a code is entered in it. */
+const ENTERED = "provatia-entered";
+
 /** The pages of a candidate whose code is accepted. */
 export class EnteredPages {
   /** The steps that lead to these pages. */
@@ -91,6 +94,14 @@ export class EnteredPages {
   constructor(holder: Holder) {
     this.#holder = holder;
     holder.adopt(STYLES);
+    // A browser has no locks for a page that is served without TLS.
+    if ("locks" in navigator) {
+      void navigator.locks.request(
+        ENTERED,
+        { mode: "shared" },
+        () => new Promise(() => undefined),
+      );
+    }
   }
 
   /** Loads the player, with its words in `language`. */
@@ -110,9 +121,13 @@ export class EnteredPages {
   /**
    * Loads the device check, with the player's words in `language` for its
    * control of the volume, for the waiting or start page of an examination
-   * that asks for one, so that the candidates of the others do without it.
+   * that asks for one, so that the candidates of the others do without it;
+   * and has the device forget an attempt that goes on in another browser.
    */
-  async prepare(view: View, language: Language): Promise<void> {
+  async prepare(view: EnteredView, language: Language): Promise<void> {
+    if (view.page === "elsewhere") {
+      void this.#forget().catch(() => undefined);
+    }
     if (
       (view.page === "waiting" || view.page === "start") &&
       view.entry.device_check !== "none"
@@ -122,20 +137,6 @@ export class EnteredPages {
         this.#loadPlayerLocale(language),
       ]);
     }
-  }
-
-  /**
-   * Drops the highlights, the notes, the answers, the flags, and the supports
-   * this device holds of an attempt that continues on another
-   * (specs/player/attempt-controller "Highlights and notes leave the device" and
-   * "Responses leave a browser the attempt has left", specs/player/shell
-   * "Flagged questions"). A highlight the device cannot remove is removed with
-   * the next attempt opened here.
-   */
-  forget(): void {
-    this.#player?.forgetFlagsAndSupports();
-    void this.#player?.forgetHighlights().catch(() => undefined);
-    void this.#player?.forgetHeldResponses().catch(() => undefined);
   }
 
   /** Has the recordings of the tab's next candidate start at the whole volume. */
@@ -165,7 +166,31 @@ export class EnteredPages {
         void steps.openReport(way, number);
       },
     };
+    const mayEnterAgain = (title: string, explanation: string) =>
+      html`<main>
+        ${messagePage(title, [explanation], {
+          label: strings.toEntry,
+          onPress: () => {
+            steps.goBack(way);
+          },
+        })}
+      </main>`;
     switch (view.page) {
+      case "admissionOver":
+      case "elsewhere":
+      case "refused":
+      case "waitingElsewhere":
+        return mayEnterAgain(
+          strings[view.page].title,
+          strings[view.page].explanation,
+        );
+      case "closed":
+        return mayEnterAgain(
+          strings.closed.title,
+          view.candidatesRead === "nothing"
+            ? strings.closed.notShown
+            : strings.closed.notReleased,
+        );
       case "waiting":
         return html`<main>${waitingPage(locale, view, actions)}</main>`;
       case "start":
@@ -228,14 +253,12 @@ export class EnteredPages {
         );
       case "report":
         return html`<main class="report">
-          ${this.#report?.reportPage(
-            locale,
-            view,
-            strings.review.toResult,
-            () => {
+          ${this.#report?.reportPage(locale, view, strings.review.toResult, {
+            onDownload: (printed) => steps.downloadReport(way, printed),
+            onBack: () => {
               void steps.showResults(way);
             },
-          )}
+          })}
         </main>`;
     }
   }
@@ -243,6 +266,30 @@ export class EnteredPages {
   /** The name of the organisation that holds the candidate's examination. */
   get #organization(): string | undefined {
     return this.#holder.way.entry?.organization_name;
+  }
+
+  /**
+   * Drops the highlights, the notes, the answers, the flags, and the supports
+   * this device holds of an attempt that continues on another
+   * (specs/player/attempt-controller "Highlights and notes leave the device" and
+   * "Responses leave a browser the attempt has left", specs/player/shell
+   * "Flagged questions"), also from a page loaded again since, which has not
+   * loaded the player. A highlight the device cannot remove is removed with
+   * the next attempt opened here. Another tab of this browser, where the
+   * attempt may go on, holds the same, and keeps it.
+   */
+  async #forget(): Promise<void> {
+    const { held = [] } =
+      "locks" in navigator ? await navigator.locks.query() : {};
+    if (held.filter(({ name }) => name === ENTERED).length > 1) {
+      return;
+    }
+    const player = await import("@provatia/player");
+    player.forgetFlagsAndSupports();
+    await Promise.all([
+      player.forgetHighlights(),
+      player.forgetHeldResponses(),
+    ]);
   }
 
   /** Loads the player's own locale in `language`. */

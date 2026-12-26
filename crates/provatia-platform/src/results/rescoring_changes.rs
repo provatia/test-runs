@@ -1,0 +1,688 @@
+//! What the last rescoring of an examination that ended changed
+//! (`specs/platform/rescoring` "What a rescoring changed"): each result whose
+//! score, or by which the rank of its entry, is not what it was when the
+//! rescoring was asked for. What stands is copied before the kernel is asked
+//! ([`begin`]), and compared once, when the follower takes in the end and has
+//! computed the ranks ([`end`]), or when the cohort scores are computed again
+//! after it ([`end_computed`]); rescorings of which one is asked for before
+//! another has ended are compared as one (design decision "What a rescoring
+//! changed is compared once, as it ends").
+//!
+//! Each holds the ranks of the examination against every change of them, and
+//! an entry that leaves its examination, or whose candidate is erased, takes
+//! its rows with it in the transaction that waits for them
+//! ([`delete_by_entry`]). The module owns the tables `rescoring_comparisons`,
+//! `results_before_rescoring`, and `rescoring_changes`.
+
+use std::collections::{BTreeMap, HashMap};
+
+use axum::Json;
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Query, State};
+use provatia_api::{Page, PageQuery, PageRequest};
+use provatia_kernel_client::{
+    self as kernel_client, BaseType, Client, ContentDescription, RequestError,
+};
+use serde::Serialize;
+use serde_json::{Value, json};
+use sqlx::PgConnection;
+use sqlx::types::Json as Stored;
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+
+use super::candidate::outcomes_for_candidates;
+use super::corrected_content::CorrectedKind;
+use super::endpoints::published_or_closed;
+use super::ranks;
+use super::revisions::OutcomeChange;
+use crate::access::Scope;
+use crate::api::authenticated::Authenticated;
+use crate::api::kernel;
+use crate::api::path_id::PathId;
+use crate::api::problem::{ApiError, KernelProblems};
+use crate::database::organization_transaction;
+use crate::examinations::Examination;
+use crate::examinations::entries::{self, AdmittedAttempt};
+use crate::examinations::offered_test::described_scoring;
+use crate::id::{AttemptId, EntryId, ExaminationId, ItemId, OrganizationId, RescoringId};
+use crate::state::ApiState;
+
+/// The outcome of a test that every list of results shows as its score.
+const SCORE: &str = "SCORE";
+
+/// The outcomes of the test `described` whose values are the scores of a
+/// result, in order: its `SCORE`, if it declares one, and each that its
+/// candidates read.
+fn scores_of(described: &ContentDescription) -> Vec<(&str, Option<String>)> {
+    let score = described.outcome(SCORE).map(|_| (SCORE, None));
+    let read = outcomes_for_candidates(described);
+    let others = described.outcomes.iter().filter_map(|outcome| {
+        let identifier = outcome.identifier.as_str();
+        let (_, label) = read
+            .iter()
+            .find(|(read, _)| read.as_str() == identifier && identifier != SCORE)?;
+        Some((identifier, label.clone()))
+    });
+    score.into_iter().chain(others).collect()
+}
+
+/// The identifiers of the outcomes of the test `described` whose values are
+/// the scores of a result.
+pub(crate) fn compared(described: &ContentDescription) -> Vec<String> {
+    scores_of(described)
+        .into_iter()
+        .map(|(identifier, _)| identifier.to_owned())
+        .collect()
+}
+
+/// Copies what the results of `examination`, of the organisation
+/// `transaction` acts for, hold, for `rescoring`, which it has stored and the
+/// kernel is not asked for yet. What was copied for another stays while that
+/// one has not ended, or is not compared yet.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(super) async fn begin(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    rescoring: RescoringId,
+) -> Result<(), sqlx::Error> {
+    ranks::lock(transaction, examination).await?;
+    let is_first: bool = sqlx::query_scalar(
+        "INSERT INTO rescoring_comparisons AS comparison (organization_id, examination_id, held_for)
+         VALUES (provatia_current_organization(), $1, ARRAY[$2]::uuid[])
+         ON CONFLICT (organization_id, examination_id) DO UPDATE
+         SET held_for = CASE WHEN comparison.to_compare IS NOT NULL OR EXISTS (
+                 SELECT FROM rescorings
+                 WHERE rescoring_id = ANY (comparison.held_for)
+                   AND rescoring_id <> ALL (comparison.rescorings))
+             THEN comparison.held_for || excluded.held_for ELSE excluded.held_for END
+         RETURNING cardinality(held_for) = 1",
+    )
+    .bind(examination)
+    .bind(rescoring)
+    .fetch_one(&mut *transaction)
+    .await?;
+    if !is_first {
+        return Ok(());
+    }
+    ranks::update_due(transaction, examination).await?;
+    delete_held(transaction, examination).await?;
+    // A result that awaits a mark holds no score that a rescoring could
+    // change; one whose processing stopped may get one.
+    sqlx::query(
+        "INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id,
+                                               entry_id, numeric_outcomes, rank)
+         SELECT attempt.organization_id, entry.examination_id, attempt.attempt_id,
+                attempt.entry_id,
+                CASE WHEN attempt.finalized_at IS NOT NULL THEN attempt.numeric_outcomes END,
+                ranked.rank
+         FROM entries AS entry
+         JOIN entry_attempts AS attempt USING (organization_id, entry_id)
+         LEFT JOIN entry_ranks AS ranked
+                ON ranked.organization_id = attempt.organization_id
+               AND ranked.entry_id = attempt.entry_id
+               AND ranked.attempt_id = attempt.attempt_id
+         WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
+           AND attempt.chosen IS DISTINCT FROM 'cancelled'
+           AND (attempt.finalized_at IS NOT NULL OR attempt.processing_stopped)",
+    )
+    .bind(examination)
+    .execute(transaction)
+    .await?;
+    Ok(())
+}
+
+/// Compares the values of `outcomes`, and the ranks, of the results of
+/// `examination`, of the organisation `transaction` acts for, with what
+/// [`begin`] copied, once the last of its rescorings has ended and the ranks
+/// are computed: at once, or where its cohort scores are to be computed
+/// again, by that computation ([`end_computed`]).
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn end(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    outcomes: &[String],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE rescoring_comparisons AS comparison
+         SET to_compare = $2,
+             rescorings = ARRAY(SELECT rescoring_id FROM rescorings
+                                WHERE rescoring_id = ANY (comparison.held_for))
+         WHERE examination_id = $1",
+    )
+    .bind(examination)
+    .bind(outcomes)
+    .execute(&mut *transaction)
+    .await?;
+    compare(transaction, examination).await
+}
+
+/// Whether a rescoring of `examination`, of the organisation `transaction`
+/// acts for, has ended and is compared only once its cohort scores are
+/// computed.
+pub(crate) async fn load_awaiting(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM rescoring_comparisons
+                        WHERE examination_id = $1 AND to_compare IS NOT NULL)",
+    )
+    .bind(examination)
+    .fetch_one(transaction)
+    .await
+}
+
+/// Makes the comparison that [`end`] left to a computation of the cohort
+/// scores of `examination`, if it did, now that `transaction` has ended that
+/// computation, or found that none is to come.
+pub(crate) async fn end_computed(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), sqlx::Error> {
+    if load_awaiting(transaction, examination).await? {
+        ranks::update(transaction, examination).await?;
+        compare(transaction, examination).await?;
+    }
+    Ok(())
+}
+
+/// Compares the results of `examination`, whose ranks `transaction` has
+/// computed, and keeps what differs in the place of what the rescoring before
+/// changed. While a computation of its cohort scores is due, or a further
+/// rescoring runs that the kernel accepted after the end, it waits for the end
+/// of that. A rescoring that nothing was copied for, as one that another client
+/// of the kernel asked for, leaves nothing to say.
+async fn compare(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), sqlx::Error> {
+    // Of two asked for since the results were copied, the kernel may say of
+    // each that it has ended: what stood before the first is held until the
+    // next is asked for.
+    let ended: Option<(Vec<String>, bool, bool)> = sqlx::query_as(
+        "SELECT to_compare, cardinality(rescorings) > 0,
+                (SELECT count(*) > 1 FROM rescorings AS asked
+                 WHERE asked.rescoring_id = ANY (comparison.held_for))
+         FROM rescoring_comparisons AS comparison
+         WHERE examination_id = $1 AND to_compare IS NOT NULL
+           AND NOT EXISTS (SELECT FROM cohort_computations AS computation
+                           WHERE computation.examination_id = $1 AND computation.due_at IS NOT NULL)
+           AND NOT EXISTS (SELECT FROM rescorings AS asked
+                           WHERE asked.rescoring_id = ANY (comparison.held_for)
+                             AND asked.rescoring_id <> ALL (comparison.rescorings)
+                             AND asked.recorded_at IS NOT NULL)",
+    )
+    .bind(examination)
+    .fetch_optional(&mut *transaction)
+    .await?;
+    let Some((outcomes, is_asked_for, is_held)) = ended else {
+        return Ok(());
+    };
+    if !is_asked_for {
+        sqlx::query("DELETE FROM rescoring_comparisons WHERE examination_id = $1")
+            .bind(examination)
+            .execute(transaction)
+            .await?;
+        return Ok(());
+    }
+    sqlx::query("DELETE FROM rescoring_changes WHERE examination_id = $1")
+        .bind(examination)
+        .execute(&mut *transaction)
+        .await?;
+    // A float that stands for the same decimal is the same score, as
+    // `decimals::settled` has it. The difference with a missing rank or score
+    // is NULL, which stands first in a descending order. Of an entry ranked by
+    // another attempt since, no rank is said to have gone.
+    let (scores, ranks): (i64, i64) = sqlx::query_as(
+        "WITH compared AS (
+             SELECT held.attempt_id, held.entry_id,
+                    (SELECT jsonb_object_agg(key, round(value::numeric, 8))
+                     FROM jsonb_each(held.numeric_outcomes) WHERE key = ANY($2)) AS scores_before,
+                    (SELECT jsonb_object_agg(key, round(value::numeric, 8))
+                     FROM jsonb_each(attempt.numeric_outcomes)
+                     WHERE key = ANY($2) AND attempt.finalized_at IS NOT NULL) AS scores_after,
+                    CASE WHEN coalesce(ranked.attempt_id, held.attempt_id) = held.attempt_id
+                         THEN held.rank END AS rank_before,
+                    CASE WHEN ranked.attempt_id = held.attempt_id THEN ranked.rank END AS rank_after
+             FROM results_before_rescoring AS held
+             JOIN entry_attempts AS attempt USING (organization_id, entry_id, attempt_id)
+             LEFT JOIN entry_ranks AS ranked USING (organization_id, entry_id)
+             WHERE held.examination_id = $1 AND attempt.chosen IS DISTINCT FROM 'cancelled'),
+         changed AS (
+             INSERT INTO rescoring_changes (organization_id, examination_id, position, attempt_id,
+                                            entry_id, scores_before, scores_after, rank_before,
+                                            rank_after)
+             SELECT provatia_current_organization(), $1,
+                    row_number() OVER (
+                        ORDER BY rank_before - rank_after DESC,
+                                 (scores_after -> 'SCORE')::numeric
+                                 - (scores_before -> 'SCORE')::numeric DESC,
+                                 attempt_id),
+                    attempt_id, entry_id, scores_before, scores_after, rank_before, rank_after
+             FROM compared
+             WHERE (scores_before, rank_before) IS DISTINCT FROM (scores_after, rank_after)
+             RETURNING scores_before IS DISTINCT FROM scores_after AS score,
+                       rank_before IS DISTINCT FROM rank_after AS rank)
+         SELECT count(*) FILTER (WHERE score), count(*) FILTER (WHERE rank) FROM changed",
+    )
+    .bind(examination)
+    .bind(outcomes)
+    .fetch_one(&mut *transaction)
+    .await?;
+    sqlx::query(
+        "UPDATE rescoring_comparisons
+         SET ended_at = now(), scores_changed = $2, ranks_changed = $3, to_compare = NULL,
+             held_for = CASE WHEN $4 THEN held_for ELSE '{}' END
+         WHERE examination_id = $1",
+    )
+    .bind(examination)
+    .bind(i32::try_from(scores).unwrap_or(i32::MAX))
+    .bind(i32::try_from(ranks).unwrap_or(i32::MAX))
+    .bind(is_held)
+    .execute(&mut *transaction)
+    .await?;
+    if !is_held {
+        delete_held(transaction, examination).await?;
+    }
+    Ok(())
+}
+
+/// Deletes what was copied of the results of `examination`.
+async fn delete_held(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM results_before_rescoring WHERE examination_id = $1")
+        .bind(examination)
+        .execute(transaction)
+        .await?;
+    Ok(())
+}
+
+/// Deletes what is kept here of `entries`, which `transaction` withdrew or
+/// deleted, once it holds the ranks of their examinations
+/// ([`ranks::make_due`]): a comparison at work has then ended, and a later one
+/// finds the entries gone.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(crate) async fn delete_by_entry(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "WITH held AS (DELETE FROM results_before_rescoring WHERE entry_id = ANY($1))
+         DELETE FROM rescoring_changes WHERE entry_id = ANY($1)",
+    )
+    .bind(entries)
+    .execute(transaction)
+    .await?;
+    Ok(())
+}
+
+/// The rank that each of `entries`, of the organisation `transaction` acts
+/// for, had before the last rescoring, by its entry, where that changed it.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(crate) async fn ranks_before(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<HashMap<EntryId, i32>, sqlx::Error> {
+    let ranks: Vec<(EntryId, i32)> = sqlx::query_as(
+        "SELECT entry_id, rank_before FROM rescoring_changes
+         WHERE entry_id = ANY($1) AND rank_before IS DISTINCT FROM rank_after
+           AND rank_before IS NOT NULL",
+    )
+    .bind(entries)
+    .fetch_all(transaction)
+    .await?;
+    Ok(ranks.into_iter().collect())
+}
+
+/// The last rescoring of an examination that ended, or those of which one was
+/// asked for before another had ended, and how much they changed.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct EndedRescoring {
+    /// What it was rescored with, in the order asked for.
+    rescored_with: Vec<RescoredWith>,
+    /// When the assessment platform took in what changed.
+    #[serde(with = "time::serde::rfc3339")]
+    ended_at: OffsetDateTime,
+    /// How many results held another score at the end than when it was asked
+    /// for: the value of `SCORE`, or of an outcome candidates read.
+    #[schema(minimum = 0)]
+    scores_changed: i32,
+    /// How many entries had another rank, or one more or no more.
+    #[schema(minimum = 0)]
+    ranks_changed: i32,
+}
+
+/// What an examination was rescored with: a version of an item or of its test,
+/// or the points of an item, which it gave everyone given the item.
+#[derive(Debug, Serialize, ToSchema)]
+struct RescoredWith {
+    /// The identifier of the item or of the test.
+    id: String,
+    /// Which of the two it is.
+    kind: CorrectedKind,
+    /// The title of the version, or of the latest version of an item that was
+    /// annulled.
+    title: String,
+    /// The number of the version; absent where the item was annulled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1)]
+    version: Option<u32>,
+    /// Why the item was annulled, as who annulled it wrote it; absent for a
+    /// version.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    reason: Option<String>,
+    /// When it was asked for.
+    #[serde(with = "time::serde::rfc3339")]
+    asked_at: OffsetDateTime,
+    /// The name of the staff member who asked for it; absent when a platform
+    /// credential did, and once the staff member is removed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    asked_by: Option<String>,
+}
+
+/// A rescoring that ended, with what it changed and who asked for it, as the
+/// database holds them.
+#[derive(sqlx::FromRow)]
+struct EndedRow {
+    ended_at: OffsetDateTime,
+    scores_changed: i32,
+    ranks_changed: i32,
+    content_id: String,
+    version: Option<i32>,
+    reason: Option<String>,
+    asked_at: OffsetDateTime,
+    display_name: Option<String>,
+}
+
+/// The last rescoring of `examination`, of `organization`, that ended, once
+/// what it changed is known, with the titles as the kernel holds them, read with
+/// `client`. `None` where the scopes `held` do not read results.
+pub(crate) async fn load_ended(
+    (state, client): (&ApiState, Option<&Client>),
+    organization: OrganizationId,
+    held: &[Scope],
+    examination: &Examination,
+) -> Result<Option<EndedRescoring>, ApiError> {
+    let states = examination.rescorings_ended.is_some() && held.contains(&Scope::ResultsRead);
+    let Some(client) = client.filter(|_| states) else {
+        return Ok(None);
+    };
+    let mut transaction = organization_transaction(state.pool(), organization).await?;
+    let rows: Vec<EndedRow> = sqlx::query_as(
+        "SELECT comparison.ended_at, comparison.scores_changed, comparison.ranks_changed,
+                asked.content_id, asked.version, asked.reason, asked.asked_at, member.display_name
+         FROM rescoring_comparisons AS comparison
+         JOIN rescorings AS asked ON asked.organization_id = comparison.organization_id
+                                 AND asked.rescoring_id = ANY (comparison.rescorings)
+         LEFT JOIN staff_members AS member
+                ON member.organization_id = asked.organization_id
+               AND member.staff_member_id = asked.actor_id AND asked.actor = 'staff_member'
+         WHERE comparison.examination_id = $1 AND comparison.ended_at IS NOT NULL
+           AND comparison.to_compare IS NULL
+         ORDER BY asked.asked_at, asked.rescoring_id",
+    )
+    .bind(examination.id)
+    .fetch_all(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    let mut ended: Option<EndedRescoring> = None;
+    for row in rows {
+        let with = RescoredWith::named((state, client), organization, &row)
+            .await
+            .map_err(|error| kernel::failure(&error))?;
+        ended
+            .get_or_insert_with(|| EndedRescoring {
+                rescored_with: Vec::new(),
+                ended_at: row.ended_at,
+                scores_changed: row.scores_changed,
+                ranks_changed: row.ranks_changed,
+            })
+            .rescored_with
+            .push(with);
+    }
+    Ok(ended)
+}
+
+impl RescoredWith {
+    /// What `row`, of `organization`, names, with its title: that of an
+    /// annulment, which names no version, is read each time.
+    async fn named(
+        (state, client): (&ApiState, &Client),
+        organization: OrganizationId,
+        row: &EndedRow,
+    ) -> Result<Self, RequestError> {
+        let version = row
+            .version
+            .map(|version| u32::try_from(version).expect("a version is positive"));
+        let id = row.content_id.clone();
+        let is_item = id.parse::<ItemId>().is_ok();
+        let item = kernel_client::ItemId::from(id.clone());
+        let descriptions = &state.descriptions;
+        let title = match version {
+            None => client.get_content(&item).await?.title,
+            Some(version) if is_item => {
+                let of = (&item, version);
+                let described = descriptions.of_item(client, organization, of).await?;
+                described.title.clone()
+            }
+            Some(version) => {
+                let of = (&kernel_client::TestId::from(id.clone()), version);
+                let described = descriptions.of_test(client, organization, of).await?;
+                described.title.clone()
+            }
+        };
+        Ok(Self {
+            id,
+            kind: if is_item {
+                CorrectedKind::Item
+            } else {
+                CorrectedKind::Test
+            },
+            title,
+            version,
+            reason: row.reason.clone(),
+            asked_at: row.asked_at,
+            asked_by: row.display_name.clone(),
+        })
+    }
+}
+
+/// A result whose score, or by which the rank of its entry, a rescoring
+/// changed.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct RescoringChange {
+    /// The entry.
+    entry: EntryId,
+    /// The candidate's name.
+    name: String,
+    /// The candidate's reference.
+    reference: String,
+    /// The attempt whose result it is.
+    #[schema(value_type = AttemptId)]
+    attempt: String,
+    /// The attempt's number, from 1, where the entry made several.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1)]
+    attempt_number: Option<usize>,
+    /// Each score that the result held before or after, whether it changed or
+    /// not: `SCORE` first, and then the outcomes candidates read.
+    scores: Vec<OutcomeChange>,
+    /// The rank of the entry, where it changed and the entry is or was ranked
+    /// by this attempt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    rank: Option<RankChange>,
+}
+
+/// The rank of an entry before and after a rescoring.
+#[derive(Debug, Serialize, ToSchema)]
+struct RankChange {
+    /// The rank before; absent where the entry had none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1)]
+    before: Option<i32>,
+    /// The rank after; absent where the entry has none any more.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1)]
+    after: Option<i32>,
+}
+
+/// The scores of a result, by the identifier of the outcome.
+type Scores = Stored<BTreeMap<String, f64>>;
+
+/// A change with its candidate, as the database holds them.
+#[derive(sqlx::FromRow)]
+struct ChangeRow {
+    position: i32,
+    entry_id: EntryId,
+    name: String,
+    reference: String,
+    attempt_id: String,
+    scores_before: Option<Scores>,
+    scores_after: Option<Scores>,
+    rank_before: Option<i32>,
+    rank_after: Option<i32>,
+}
+
+impl ChangeRow {
+    /// The change, of an entry that made the attempts `made`, in a test of
+    /// which `described` declares the outcomes.
+    fn shown(self, made: &[AdmittedAttempt], described: &ContentDescription) -> RescoringChange {
+        let held = |scores: &Option<Scores>, identifier: &str| {
+            let value = *scores.as_ref()?.0.get(identifier)?;
+            Some(in_binding(value, described.outcome(identifier)?.base_type))
+        };
+        let scores = scores_of(described)
+            .into_iter()
+            .map(|(identifier, label)| OutcomeChange {
+                identifier: identifier.to_owned(),
+                label,
+                before: held(&self.scores_before, identifier),
+                after: held(&self.scores_after, identifier),
+            })
+            .filter(|score| score.before.is_some() || score.after.is_some())
+            .collect();
+        let number = made
+            .iter()
+            .position(|attempt| attempt.id.as_str() == self.attempt_id);
+        RescoringChange {
+            entry: self.entry_id,
+            name: self.name,
+            reference: self.reference,
+            attempt: self.attempt_id,
+            attempt_number: number.filter(|_| made.len() > 1).map(|index| index + 1),
+            scores,
+            rank: (self.rank_before != self.rank_after).then_some(RankChange {
+                before: self.rank_before,
+                after: self.rank_after,
+            }),
+        }
+    }
+}
+
+/// `value`, as `entry_attempts` keeps that of an outcome of the type
+/// `base_type`, in the JSON binding of QTI values.
+fn in_binding(value: f64, base_type: Option<BaseType>) -> Value {
+    if base_type == Some(BaseType::Boolean) {
+        json!({ "base": { "boolean": value != 0.0 } })
+    } else {
+        json!({ "base": { "float": value } })
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/examinations/{examination}/rescoring/changes",
+    operation_id = "list_rescoring_changes",
+    tag = "results",
+    summary = "List what the last rescoring changed",
+    description = "Each result of a published or closed examination whose score, or by which the rank of its entry, \
+                   was not at the end of the rescoring that ended last what it was when it was asked for, a page at a \
+                   time, from the rank that rose most to the one that fell most, first of all those that got or lost \
+                   a score or a rank. Each has its scores and its rank before and after. A mark corrected while \
+                   the rescoring ran is among the changes. Rescorings of which one was asked for before another had \
+                   ended, or before the cohort scores were computed after it, are compared as one. The list is \
+                   empty before a rescoring has ended, and once a program that is not the assessment platform has \
+                   the kernel rescore the delivery; while the cohort scores are computed after one, it is that of \
+                   the rescoring before. An entry withdrawn since, and one whose \
+                   candidate is erased, is left out.",
+    params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
+    responses(
+        (status = 200, description = "A page of the changes", body = Page<RescoringChange>),
+        (status = 409, description = "The examination is a draft: `examination_not_published`"),
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
+)]
+pub(crate) async fn list(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathId(examination): PathId<ExaminationId>,
+    page: Result<Query<PageQuery>, QueryRejection>,
+) -> Result<Json<Page<RescoringChange>>, ApiError> {
+    let page = page?.0.validate()?;
+    let organization = authenticated.organization();
+    let read = (examination, Scope::ResultsRead);
+    let (mut transaction, found, _) =
+        published_or_closed(&state, organization, authenticated.actor(), read).await?;
+    let rows = list_page(&mut transaction, examination, page).await?;
+    let page = page.page(rows, |row| u128::from(row.position.unsigned_abs()));
+    let entries: Vec<EntryId> = page.data.iter().map(|row| row.entry_id).collect();
+    let made: HashMap<EntryId, Vec<AdmittedAttempt>> =
+        entries::list_attempts_of_each(&mut transaction, &entries).await?;
+    let client = kernel::client_in(&state, &mut transaction, organization).await?;
+    transaction.commit().await?;
+    let described = described_scoring(&state, &client, organization, &found)
+        .await
+        .map_err(|error| kernel::failure(&error))?;
+    let shown = |row: ChangeRow| {
+        let made = made.get(&row.entry_id).map_or(&[][..], Vec::as_slice);
+        row.shown(made, &described)
+    };
+    Ok(Json(Page {
+        data: page.data.into_iter().map(shown).collect(),
+        next_cursor: page.next_cursor,
+    }))
+}
+
+/// The changes of `examination`, of the organisation `transaction` acts for,
+/// that `page` asks for, in their order, and one more when another page
+/// follows.
+async fn list_page(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    page: PageRequest,
+) -> Result<Vec<ChangeRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT change.position, change.entry_id, record.name, record.reference,
+                change.attempt_id, change.scores_before, change.scores_after, change.rank_before,
+                change.rank_after
+         FROM rescoring_changes AS change
+         JOIN entries AS entry USING (organization_id, entry_id)
+         JOIN candidate_records AS record USING (organization_id, candidate_record_id)
+         WHERE change.examination_id = $1 AND change.position > $2
+         ORDER BY change.position LIMIT $3",
+    )
+    .bind(examination)
+    .bind(page.after_sequence().unwrap_or_default())
+    .bind(page.rows_to_fetch())
+    .fetch_all(transaction)
+    .await
+}

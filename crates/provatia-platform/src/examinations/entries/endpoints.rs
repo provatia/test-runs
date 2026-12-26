@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::slice;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
@@ -13,7 +14,7 @@ use axum::http::StatusCode;
 use provatia_api::{
     InvalidField, Members, MergePatch, Page, PageQuery, RequestError, json_pointer, member,
 };
-use provatia_kernel_client::AttemptId;
+use provatia_kernel_client::{AttemptId, ContentDescription};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sqlx::PgConnection;
@@ -23,20 +24,23 @@ use utoipa::openapi::schema::{Object, ObjectBuilder, SchemaType, Type};
 
 use super::{Entry, EntryQuery, EntryState, given_scores};
 use crate::access::Scope;
+use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorized, change, preview};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, KernelProblems, ProblemEntry};
+use crate::api::problem::{
+    ApiError, Code, ENTRY_NOT_ASSIGNED, ENTRY_OR_ROOM_NOT_ASSIGNED, KernelProblems, ProblemEntry,
+};
 use crate::candidates::endpoints::{covers_records, refuse_unknown};
 use crate::candidates::{self, CandidateQuery, CandidateRecord, groups, photos};
 use crate::examinations::context::{self, ContextError, ContextValues, values_patch_schema};
-use crate::examinations::endpoints::{filter_state, no_context, refuse_closed, unknown};
+use crate::examinations::endpoints::{filter_state, refuse_closed, unknown};
 use crate::examinations::moves::no_other;
-use crate::examinations::offered_test::tested;
+use crate::examinations::offered_test::read_description;
 use crate::examinations::publication::{Issued, issue_codes};
 use crate::examinations::taken_along::{self, LeftOut, ReadTest};
-use crate::examinations::{self, Examination, ExaminationState, held};
+use crate::examinations::{self, Examination, ExaminationState, closing, held};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, GroupId, OrganizationId};
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
@@ -282,8 +286,9 @@ impl AddEntries {
         }
     }
 
-    /// Those [`named`](Self::named), of which it refuses the ones the
-    /// organisation does not hold.
+    /// Those [`named`](Self::named), none of which is erased until the
+    /// transaction ends: it refuses a record that the organisation does not
+    /// hold, and leaves out a member of its group erased meanwhile.
     async fn records(
         &self,
         transaction: &mut PgConnection,
@@ -293,12 +298,15 @@ impl AddEntries {
             refuse_unknown(transaction, "candidate_records", &records).await?;
             return Ok(records);
         };
-        let held = groups::load(transaction, group).await?;
-        held.map(|_| records).ok_or_else(|| {
+        if groups::load(transaction, group).await?.is_none() {
             let unknown =
                 InvalidField::new(json_pointer(&["group"]), format!("no group is {group}"));
-            RequestError::Invalid(vec![unknown]).into()
-        })
+            return Err(RequestError::Invalid(vec![unknown]).into());
+        }
+        let held = candidates::lock_held(transaction, &records).await?;
+        Ok((records.into_iter())
+            .filter(|record| held.contains(record))
+            .collect())
     }
 
     /// The test of `examination`, where it may not take what the entries to
@@ -432,7 +440,7 @@ pub(crate) struct AddedEntries {
     request_body(content = AddEntries, content_type = "application/json"),
     responses(
         (status = 200, description = "The entries added", body = AddedEntries),
-        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; or what the entries take along, or the test that takes it, was changed meanwhile: `examination_changed`"),
         (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters, or takes along from what is no other examination of the organisation: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
@@ -461,7 +469,7 @@ pub(crate) async fn add(
             .ok_or_else(|| unknown(examination))?;
         refuse_closed(&examination)?;
         if let Some(room) = &request.room {
-            assignments::coverage(transaction, actor, examination.id)
+            assignments::rooms_to_give(transaction, actor, examination.id)
                 .await?
                 .require(Some(room.as_str()))?;
         }
@@ -901,7 +909,7 @@ impl EntryChange {
             .context_values
             .patched_within(merged, context::OF_ENTRY)
             .map(Some)
-            .map_err(|error: ContextError| RequestError::Invalid(vec![no_context(&error)]).into())
+            .map_err(|error: ContextError| RequestError::Invalid(vec![error.field()]).into())
     }
 
     /// Whether the change gives `entry` a value of a context variable or
@@ -922,6 +930,36 @@ impl EntryChange {
         });
         Ok(values || seconds)
     }
+}
+
+/// Asks the kernel for what the change `asked` of the settings of `entry`, of
+/// `examination`, rests on, before the change, which holds no transaction
+/// meanwhile: whether an unanswered start made the attempt, and the
+/// description of the test version, or `None` where the change gives nothing
+/// that the test must hold. A draft's test changed meanwhile is checked when
+/// it is published.
+async fn ask_kernel(
+    state: &ApiState,
+    (organization, actor): (OrganizationId, Actor),
+    (examination, entry): (ExaminationId, EntryId),
+    asked: &EntryChange,
+) -> Result<Option<Arc<ContentDescription>>, ApiError> {
+    let (mut transaction, _) =
+        authorized(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
+    let read = examinations::load(&mut transaction, examination)
+        .await?
+        .ok_or_else(|| unknown(examination))?;
+    let current = super::load(&mut transaction, entry)
+        .await?
+        .filter(|current| current.examination == examination)
+        .ok_or_else(|| no_entry(examination, entry))?;
+    transaction.commit().await?;
+    refuse_closed(&read)?;
+    unanswered_starts::settle(state, organization, &[entry]).await?;
+    if !asked.gives_settings(&current)? {
+        return Ok(None);
+    }
+    (read_description(state, organization, &read.settings).await).map(Some)
 }
 
 #[utoipa::path(
@@ -946,8 +984,8 @@ impl EntryChange {
         (status = 200, description = "The entry, changed", body = EntryView, headers(
             ("ETag" = String, description = "The entity tag of what a change of the entry changes"),
         )),
-        (status = 403, description = ENTRY_NOT_ASSIGNED),
-        (status = 409, description = "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, or while its start waits for the kernel: `attempt_started`"),
+        (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
+        (status = 409, description = "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, also where the kernel's answer to its start was lost, or while its start waits for the kernel: `attempt_started`"),
         (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or the examination's test does not declare a variable, holds no such unit or gives it no time limit, or declares the variable otherwise than the value is, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`"),
         KernelProblems,
     ),
@@ -964,27 +1002,8 @@ pub(crate) async fn update(
     let asked = EntryChange::read(patch)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
-    // The test version's description is read before the change, which
-    // holds no transaction while the kernel is asked; a draft's test changed
-    // meanwhile is checked when it is published.
     let described = if asked.context_values.is_some() || asked.additional_seconds.is_some() {
-        let (mut transaction, _) =
-            authorized(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
-        let read = examinations::load(&mut transaction, examination)
-            .await?
-            .ok_or_else(|| unknown(examination))?;
-        let current = super::load(&mut transaction, entry)
-            .await?
-            .filter(|current| current.examination == examination)
-            .ok_or_else(|| no_entry(examination, entry))?;
-        transaction.commit().await?;
-        refuse_closed(&read)?;
-        if asked.gives_settings(&current)? {
-            let (test, version) = tested(&read);
-            Some(held::described(&state, organization, (&test, version)).await?)
-        } else {
-            None
-        }
+        ask_kernel(&state, (organization, actor), (examination, entry), &asked).await?
     } else {
         None
     };
@@ -994,17 +1013,18 @@ pub(crate) async fn update(
         actor,
         Access::Scope(Scope::ExaminationsWrite),
         async |transaction| {
-            // Of two removals of a room at once, the second sees the first.
-            let unseats = matches!(asked.room, Some(member::Change::Removed));
-            let held = if unseats {
+            // Whether an examination has rooms decides who reads its entries,
+            // so of two changes of a room at once the second sees the first.
+            let held = if asked.room.is_some() {
                 examinations::lock(transaction, examination).await?
             } else {
                 examinations::lock_shared(transaction, examination).await?
             };
-            refuse_closed(&held.ok_or_else(|| unknown(examination))?)?;
+            let held = held.ok_or_else(|| unknown(examination))?;
+            refuse_closed(&held)?;
             let locked = lock_entry(transaction, actor, examination, entry).await?;
-            if unseats {
-                assignments::require_another_room(transaction, actor, &locked).await?;
+            if let Some(room) = &asked.room {
+                assignments::require_room(transaction, actor, &locked, room.value()).await?;
             }
             if_match.check(&EntityTag::of::<EntryChange>(&EntryView::new(
                 locked.clone(),
@@ -1048,11 +1068,11 @@ pub(crate) async fn update(
             if !faults.is_empty() {
                 return Err(RequestError::Invalid(faults).into());
             }
-            // The entry is covered, which `lock_entry` checked, and may go to
-            // any room (`specs/platform/assignments` "Room given within the
-            // assignments").
             if let Some(room) = &asked.room {
-                changed |= super::update_room(transaction, entry, room.value()).await?;
+                let room = room.value();
+                changed |= super::update_room(transaction, entry, room).await?;
+                let given = [room.map(Room::as_str)];
+                closing::queue_after_rooms_given(transaction, &held, given).await?;
             }
             if !changed {
                 return Ok(Changed::unchanged(Tagged::of::<EntryChange>(

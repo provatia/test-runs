@@ -44,6 +44,10 @@ export const INTERACTION_STYLES: CSSResultGroup = [
       font-weight: var(--provatia-semantic-font-weight-strong);
       line-height: var(--provatia-semantic-font-line-height-question);
     }
+    /* With room for its vowel marks. */
+    ::slotted([slot="prompt"]:lang(ar)) {
+      line-height: var(--provatia-semantic-font-line-height-arabic);
+    }
     .clear {
       margin-block-start: var(--provatia-semantic-space-gap-small);
     }
@@ -53,7 +57,21 @@ export const INTERACTION_STYLES: CSSResultGroup = [
     ::slotted([slot="messages"]) {
       display: block;
       margin-block-start: var(--provatia-semantic-space-gap-small);
+    }
+    /* Text in a colour of the theme stands on the theme's background too,
+       since the content may bring a dark one. */
+    [role="alert"],
+    ::slotted([slot="messages"]) {
+      background: var(--provatia-semantic-color-surface-default);
       color: var(--provatia-semantic-color-status-error);
+    }
+    .provatia-button[data-variant="text"] {
+      background: var(--provatia-semantic-color-surface-default);
+    }
+    @media (hover: hover) {
+      .provatia-button[data-variant="text"]:hover {
+        background: var(--provatia-semantic-color-surface-sunken);
+      }
     }
     .told {
       position: absolute;
@@ -125,6 +143,7 @@ export abstract class InteractionElement
     brokenConstraints: { attribute: false },
     readOnly: { attribute: false },
     supports: { attribute: false },
+    nameOf: { attribute: false },
   };
 
   declare responseIdentifier: ResponseId;
@@ -135,6 +154,16 @@ export abstract class InteractionElement
   declare brokenConstraints: readonly ResponseConstraint[];
   declare readOnly: boolean;
   declare supports: ActiveSupports;
+
+  /**
+   * What names a control by its words and content, and what the prompt names,
+   * where a browser would leave a formula out: both given by `nameFormulas`,
+   * whose code loads where the interaction holds one.
+   */
+  declare nameOf:
+    | ((...parts: readonly (Element | string)[]) => string | undefined)
+    | undefined;
+  declare promptName: string | undefined;
 
   /** Whether the interaction has a prompt, which the slot `prompt` shows. */
   protected hasPrompt = false;
@@ -255,6 +284,12 @@ export abstract class InteractionElement
     if (!this.hasUpdated) {
       this.renderContent();
       this.append(this.#messages);
+      if (this.interaction.querySelector("math, sup, sub") !== null) {
+        this.context.waitFor(async () => {
+          const { nameFormulas } = await import("./formula-names.js");
+          nameFormulas(this, this.internals);
+        });
+      }
     }
   }
 
@@ -500,10 +535,18 @@ export abstract class InteractionElement
       >`;
   }
 
-  /** The prompt, shown through its slot, where the interaction has one. */
+  /**
+   * The prompt, shown through its slot, where the interaction has one. What
+   * names or describes something by it, as `prompt`, is its `promptName` where
+   * it has one.
+   */
   protected promptTemplate() {
+    const name = this.promptName;
     return this.hasPrompt
-      ? html`<div id="prompt" part="prompt"><slot name="prompt"></slot></div>`
+      ? html`<div id=${name ? nothing : "prompt"} part="prompt">
+            <slot name="prompt"></slot>
+          </div>
+          ${name && html`<span id="prompt" hidden>${name}</span>`}`
       : nothing;
   }
 }

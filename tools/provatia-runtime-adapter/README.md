@@ -22,4 +22,4 @@ flowchart LR
 | `src/input.rs` | Applying an input to the open session |
 | `src/value.rs` | Values in the JSON binding |
 
-Every rejection the adapter answers with is the runtime's. An input that the runtime cannot be given, such as one that is none for the session, it answers with an error, which fails the fixture.
+The adapter answers with a rejection where the runtime rejects an input, and where an input is for the candidate's item and they are at none, as once a test has ended. An input that is none for the session it answers with an error, which fails the fixture.

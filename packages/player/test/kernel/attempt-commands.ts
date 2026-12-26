@@ -42,7 +42,8 @@ process.on("exit", () => {
 /**
  * A copy of the planets package whose test is `test`, of the identifier
  * `identifier`, with `items`, by their identifiers, and `files`, by their
- * paths, which each of the items may use.
+ * paths, which each of the items may use: a passage where the path ends in
+ * `.xml`.
  */
 function planetsWith(
   identifier: string,
@@ -90,7 +91,7 @@ function planetsWith(
 ${paths
   .map(
     (path, index) =>
-      `<resource identifier="file-${index}" type="webcontent" href="${path}"><file href="${path}"/></resource>`,
+      `<resource identifier="file-${index}" type="${path.endsWith(".xml") ? "imsqti_stimulus_xmlv3p0" : "webcontent"}" href="${path}"><file href="${path}"/></resource>`,
   )
   .join("")}
   </resources>`,
@@ -149,22 +150,64 @@ async function startScheduledAttempt(
 
 /**
  * Starts an attempt of the planets items in a linear part, the first of
- * which is open for 3 seconds.
+ * which has the time limit `limit` of `seconds`.
  */
-function startBriefQuestion(): Promise<StartedAttempt> {
+function startTimedQuestion(
+  limit: "min-time" | "max-time",
+  seconds: number,
+): Promise<StartedAttempt> {
+  const identifier = `planets-${limit}-${seconds}`;
   return startAttemptOf(
     planetsWith(
-      "planets-brief",
-      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-brief" title="Planets in a line">
+      identifier,
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="${identifier}" title="Planets in a line">
   <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="simultaneous">
     <qti-assessment-section identifier="S1" title="Planets" visible="true">
-      <qti-assessment-item-ref identifier="I1" href="items/item-1.xml"><qti-time-limits max-time="3"/></qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="I1" href="items/item-1.xml"><qti-time-limits ${limit}="${seconds}"/></qti-assessment-item-ref>
       <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
       <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
     </qti-assessment-section>
   </qti-test-part>
 </qti-assessment-test>`,
     ),
+  );
+}
+
+/** A question about a passage, of both of which the title tells the answer. */
+const TOLD = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="told" title="Answer: Phobos" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+  <qti-assessment-stimulus-ref identifier="moons" href="../moons.xml"/>
+  <qti-item-body>
+    <p>Its name is <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/** The passage of {@link TOLD}. */
+const MOONS = `<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="moons" title="Text on Phobos">
+  <qti-stimulus-body><p>The larger moon of Mars rises in the west.</p></qti-stimulus-body>
+</qti-assessment-stimulus>`;
+
+/**
+ * Starts an attempt of {@link TOLD}, which is open for 5 seconds, and of the
+ * planets items `I2` and `I3` in a nonlinear part, whose review shows all.
+ */
+function startToldQuestion(): Promise<StartedAttempt> {
+  return startAttemptOf(
+    planetsWith(
+      "planets-told",
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-told" title="Planets with a passage">
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/told.xml"><qti-time-limits max-time="5"/></qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`,
+      { told: TOLD },
+      { "moons.xml": MOONS },
+    ),
+    { review_policy: "responses_and_solutions" },
   );
 }
 
@@ -307,17 +350,19 @@ export function startAttemptWithBreaks(
 export const ATTEMPT_COMMANDS = asCommands({
   releaseStage,
   startAttemptWithBreaks,
-  startBriefQuestion,
   startListeningAttempt,
   startScheduledAttempt,
+  startTimedQuestion,
+  startToldQuestion,
 });
 
 declare module "vitest/browser" {
   interface BrowserCommands {
     releaseStage: typeof releaseStage;
     startAttemptWithBreaks: typeof startAttemptWithBreaks;
-    startBriefQuestion: typeof startBriefQuestion;
     startListeningAttempt: typeof startListeningAttempt;
     startScheduledAttempt: typeof startScheduledAttempt;
+    startTimedQuestion: typeof startTimedQuestion;
+    startToldQuestion: typeof startToldQuestion;
   }
 }

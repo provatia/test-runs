@@ -7,7 +7,7 @@
 import type { PaperPoints } from "@provatia/platform-client";
 
 import { enteredNumber } from "../../../language/entered-number.ts";
-import type { Contents } from "./contents.ts";
+import type { Contents } from "../listed.ts";
 import type { DraftSection } from "./draft.ts";
 
 function sumOf(points: readonly number[]): number {

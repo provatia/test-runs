@@ -136,6 +136,17 @@ function isSizedFor(field: Element, characters: number): boolean {
   return content >= zeros * 0.75 && content <= zeros * 1.5;
 }
 
+/** What `element` holds: the option its list has selected, or its value. */
+function valueOf(element: Element): string | undefined {
+  if (element instanceof HTMLSelectElement) {
+    return element.selectedOptions[0]?.text;
+  }
+  return element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement
+    ? element.value
+    : undefined;
+}
+
 /**
  * The parent of `node` in the flat tree, in which the page is laid out and
  * read: the slot a node is assigned to, and a shadow root's host.
@@ -435,26 +446,6 @@ function shownSize(element: Element): number {
   return Number.parseFloat(getComputedStyle(element).fontSize) * zoom;
 }
 
-/** What a PNP document multiplies of how an element is shown. */
-export interface Dimensions {
-  readonly size: number;
-  /** The space from one of its lines to the next, in its font size. */
-  readonly lineHeight: number;
-}
-
-function dimensionsOf(element: Element): Dimensions {
-  const { fontSize, lineHeight } = getComputedStyle(element);
-  return {
-    size: shownSize(element),
-    lineHeight: Number.parseFloat(lineHeight) / Number.parseFloat(fontSize),
-  };
-}
-
-/** Whether `observation` states what a PNP document multiplies. */
-export function isRelative({ magnified, lineHeight }: Observation): boolean {
-  return magnified !== undefined || lineHeight !== undefined;
-}
-
 /**
  * The colour `element` is shown on: its own background colour, or that of
  * the nearest element around it in the flat tree that has one; the page's
@@ -470,6 +461,39 @@ function backgroundOf(element: Element): string {
     }
   }
   return "rgb(255, 255, 255)";
+}
+
+/** What a PNP document changes of how an element is shown. */
+export interface Appearance {
+  readonly size: number;
+  /** The space from one of its lines to the next, in its font size. */
+  readonly lineHeight: number;
+  /** The colour of its text, and the one it is shown on. */
+  readonly color: string;
+  readonly background: string;
+}
+
+function appearanceOf(element: Element): Appearance {
+  const { fontSize, lineHeight, color } = getComputedStyle(element);
+  return {
+    size: shownSize(element),
+    lineHeight: Number.parseFloat(lineHeight) / Number.parseFloat(fontSize),
+    color,
+    background: backgroundOf(element),
+  };
+}
+
+/** Whether `observation` states what a PNP document changes. */
+export function isRelative({
+  magnified,
+  recolored,
+  lineHeight,
+}: Observation): boolean {
+  return (
+    magnified !== undefined ||
+    recolored !== undefined ||
+    lineHeight !== undefined
+  );
 }
 
 /**
@@ -556,7 +580,7 @@ function departures(
   observation: Observation,
   item: Element,
   base: URL,
-  defaults: ReadonlyMap<Observation, Dimensions>,
+  defaults: ReadonlyMap<Observation, Appearance>,
 ): string[] {
   const broken: string[] = [];
   const style = getComputedStyle(element);
@@ -641,7 +665,7 @@ function departures(
   }
   const byDefault = defaults.get(observation);
   if (byDefault !== undefined) {
-    const { size, lineHeight } = dimensionsOf(element);
+    const { size, lineHeight, color, background } = appearanceOf(element);
     const magnified = size / byDefault.size;
     if (
       observation.magnified !== undefined &&
@@ -655,6 +679,14 @@ function departures(
       Math.abs(spaced - observation.lineHeight) > 0.01
     ) {
       broken.push(`its lines are ${spaced.toFixed(2)} times as far apart`);
+    }
+    if (
+      observation.recolored === true &&
+      (color === byDefault.color || background === byDefault.background)
+    ) {
+      broken.push(
+        `its text is ${color} on ${background}, and was ${byDefault.color} on ${byDefault.background}`,
+      );
     }
   }
   if (
@@ -711,6 +743,12 @@ function departures(
     !isSizedForLines(element, observation.lines)
   ) {
     broken.push(`it is not sized for ${String(observation.lines)} lines`);
+  }
+  if (
+    observation.value !== undefined &&
+    valueOf(element) !== observation.value
+  ) {
+    broken.push(`it holds "${valueOf(element) ?? ""}"`);
   }
   if (observation.block === true && !BLOCK_DISPLAYS.has(style.display)) {
     broken.push(`it is laid out as ${style.display}`);
@@ -808,13 +846,13 @@ export async function mediaSettled(): Promise<void> {
 }
 
 /**
- * The dimensions of the element each relative observation of `observations`
+ * The appearance of the element each relative observation of `observations`
  * finds, which the player shows without the PNP document when this is
  * measured.
  */
-export function defaultDimensions(
+export function defaultAppearances(
   observations: readonly Observation[],
-): Map<Observation, Dimensions> {
+): Map<Observation, Appearance> {
   return new Map(
     observations.filter(isRelative).map((observation) => {
       const [element] = found(observation);
@@ -823,7 +861,7 @@ export function defaultDimensions(
           `without the PNP document, nothing the player shows is found for ${JSON.stringify(observation)}`,
         );
       }
-      return [observation, dimensionsOf(element)];
+      return [observation, appearanceOf(element)];
     }),
   );
 }
@@ -838,7 +876,7 @@ export function expectShown(
   item: Element,
   observation: Observation,
   base: string,
-  defaults: ReadonlyMap<Observation, Dimensions>,
+  defaults: ReadonlyMap<Observation, Appearance>,
 ): void {
   const candidates = found(observation);
   const reasons = candidates.map((element) =>

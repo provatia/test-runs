@@ -61,7 +61,6 @@ for (const { browserLocale, strings } of LANGUAGES) {
     test("a candidate is added, found, given access needs, grouped, and erased with the keyboard alone, each screen passing the screen check", async ({
       page,
     }) => {
-      test.setTimeout(180_000);
       const words = strings.candidates;
       const mark = uniqueMark();
       const name = `Citra ${mark}`;

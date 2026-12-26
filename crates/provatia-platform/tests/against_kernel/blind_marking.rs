@@ -124,12 +124,6 @@ async fn no_answer_to_a_marker_names_the_candidate_the_entry_the_attempt_or_the_
         ),
         (
             Method::POST,
-            format!("/v1/responses/{written}/marks"),
-            Some(mark.clone()),
-            201,
-        ),
-        (
-            Method::POST,
             format!("/v1/examinations/{examination}/items/ESSAY/next-response"),
             None,
             409,

@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::http::StatusCode;
 use provatia_service_testing::LocalServer;
@@ -24,10 +24,6 @@ pub const CLIENT_ID: &str = "test-cat-client";
 /// them as RFC 6749, section 2.3.1, requires, so that one which does not
 /// is refused.
 pub const CLIENT_SECRET: &str = "s3cr3t+key/9";
-
-/// How long an access token is valid unless a test sets another lifetime:
-/// the 3600 s the CAT 1.0 REST binding, section 4.2, recommends.
-const ACCESS_TOKEN_LIFETIME: Duration = Duration::from_hours(1);
 
 /// How long [`TestCatEngine::received_until`] waits at most for the
 /// requests it expects.
@@ -164,12 +160,6 @@ impl TestCatEngine {
         lock(&self.ledger).access_tokens.clear();
     }
 
-    /// Makes the access tokens the engine issues from now on valid for
-    /// `lifetime`, in whole seconds, as their `expires_in` states.
-    pub fn set_token_lifetime(&self, lifetime: Duration) {
-        lock(&self.ledger).token_lifetime = lifetime;
-    }
-
     /// Applies `injections`, in order, one each to the next requests for
     /// `operation`, after those injected before.
     pub fn inject(&self, operation: Operation, injections: impl IntoIterator<Item = Injection>) {
@@ -280,11 +270,9 @@ pub async fn serve(listener: TcpListener) -> std::io::Result<()> {
 pub(crate) struct Ledger {
     /// The secret of the client registered.
     pub(crate) client_secret: String,
-    /// When each access token issued expires, `None` for a lifetime past
-    /// the clock's range.
-    pub(crate) access_tokens: HashMap<String, Option<Instant>>,
-    /// How long an access token issued from now on is valid.
-    pub(crate) token_lifetime: Duration,
+    /// The access tokens issued, which the engine takes until it forgets
+    /// them.
+    pub(crate) access_tokens: HashSet<String>,
     /// The sections created, by identifier.
     pub(crate) sections: BTreeMap<String, Section>,
     /// How many sections and sessions have been created, which numbers the
@@ -307,8 +295,7 @@ impl Ledger {
     fn new() -> Self {
         Self {
             client_secret: CLIENT_SECRET.to_owned(),
-            access_tokens: HashMap::new(),
-            token_lifetime: ACCESS_TOKEN_LIFETIME,
+            access_tokens: HashSet::new(),
             sections: BTreeMap::new(),
             created: 0,
             injections: HashMap::new(),

@@ -1,0 +1,44 @@
+{
+  "title": "An item the candidate never attempts is processed once, with no response, when its test ends, so that it does not keep the point it starts with",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "each invocation of response processing occurrs at the end of each attempt."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5.1 Response Processing Templates",
+      "quote": "Note that this template always sets a value for SCORE, even if no RESPONSE was given."
+    }
+  ],
+  "interpretations": ["INT-108"],
+  "scenarios": ["qti/test-processing#Test ended early by the candidate"],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "endTest" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": { "SCORE": { "base": { "float": 0 } } },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": { "base": null },
+                "SCORE": { "base": { "float": 0 } },
+                "numAttempts": { "base": { "integer": 0 } },
+                "completionStatus": {
+                  "base": { "identifier": "not_attempted" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

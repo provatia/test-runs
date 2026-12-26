@@ -10,11 +10,17 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use provatia_service_testing::{LoggedStatement, database_now};
+use provatia_test_cat_engine::{Operation, TestCatEngine};
 
-use crate::support::documents::timed_planets;
+use crate::schedules::scheduled;
+use crate::support::adaptive::{
+    adaptive_attempt_of_package, adaptive_package, adaptive_section, adaptive_tenant,
+    answer_and_move, presented, stages_received,
+};
+use crate::support::documents::{item_ref, timed_planets};
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, Tenant, WAIT_SECONDS, attempt_uuid, choice, intervene,
-    seconds_left,
+    poll, seconds_left,
 };
 
 /// The scopes of a client that also follows the event log.
@@ -573,6 +579,85 @@ async fn a_repeated_suspension_returns_the_attempt_as_it_stands_and_suspends_not
     assert_eq!(
         (repeated.status, &repeated.json()["state"]),
         (StatusCode::OK, &json!("in_progress"))
+    );
+}
+
+/// services/api-conventions#Key reused with a different body
+#[tokio::test]
+async fn a_key_used_for_a_grant_of_time_is_refused_for_one_of_other_seconds() {
+    let attempt = timed().await;
+    let path = format!("/v1/attempts/{}/time", attempt.id);
+    let grant = async |seconds: u32| {
+        let body = json!({ "unit": "planets", "seconds": seconds });
+        let client = &attempt.tenant.client;
+        client.post_json(&path, &body, Some("grant-1")).await
+    };
+    assert_eq!(grant(60).await.status, StatusCode::OK);
+    let other = grant(90).await;
+    assert_eq!(
+        (other.status, other.code()),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!("idempotency_key_reused")
+        )
+    );
+}
+
+/// kernel/candidate-session#Part opened during a suspension
+#[tokio::test]
+async fn an_attempt_resumed_once_its_next_part_opened_gives_the_opening_as_the_reason() {
+    let (attempt, _) = scheduled(-1, 3, 60).await;
+    attempt.move_from("I1", "end_test_part").await;
+    let awaiting = attempt.follow(None, 0).await;
+    intervened(&attempt, "suspension").await;
+    let left = awaiting["seconds_until_opening"].as_f64();
+    let left = left.expect("the time until the opening is given");
+    tokio::time::sleep(Duration::from_secs_f64(left)).await;
+    intervened(&attempt, "resumption").await;
+    let state = attempt.follow(None, 0).await;
+    assert_eq!(
+        (&state["position"], &state["position_change"]),
+        (&json!("I3"), &json!("test_part_opened"))
+    );
+}
+
+/// kernel/candidate-session#Section ended during a suspension
+#[tokio::test]
+async fn an_attempt_resumed_once_its_section_ended_goes_on_by_the_candidates_move() {
+    let engine = TestCatEngine::start().await;
+    let section = adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2"]);
+    let mut files = adaptive_package(&[section]);
+    let (_, test) = files
+        .iter_mut()
+        .find(|(path, _)| path == "test.xml")
+        .expect("the package holds its test");
+    let after = format!(
+        r#"<qti-assessment-section identifier="S2" title="Moons" visible="true">{}</qti-assessment-section></qti-test-part>"#,
+        item_ref("R1", "items/Q1.xml")
+    );
+    *test = String::from_utf8_lossy(test)
+        .replace("</qti-test-part>", &after)
+        .into_bytes();
+    let tenant = adaptive_tenant().await;
+    let attempt = adaptive_attempt_of_package(tenant, &[&engine], &files, None).await;
+    presented(&attempt, None).await;
+    answer_and_move(&attempt, "Q1").await;
+    presented(&attempt, Some("Q1")).await;
+    engine.hold(Operation::SubmitResults);
+    answer_and_move(&attempt, "Q2").await;
+    intervened(&attempt, "suspension").await;
+    engine.release(Operation::SubmitResults);
+    let received = poll(
+        async || stages_received(&attempt).await,
+        |stages| stages.len() == 3,
+    )
+    .await;
+    assert_eq!(received.len(), 3, "the engine ends S1 with an empty stage");
+    intervened(&attempt, "resumption").await;
+    let state = presented(&attempt, None).await;
+    assert_eq!(
+        (&state["position"], &state["position_change"]),
+        (&json!("R1"), &json!("moved"))
     );
 }
 

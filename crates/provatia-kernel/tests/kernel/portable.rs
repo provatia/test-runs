@@ -473,6 +473,8 @@ async fn an_item_naming_a_module_its_root_does_not_resolve_is_refused() {
     let tenant = Tenant::new(&SCOPES).await;
     let client = &tenant.client;
     let root = client.create_root().await;
+    let uploaded = client.upload(&root, IMAGE, "image/png", b"", None).await;
+    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
     let refused = client
         .create_content(&root, "items/graph.xml", &graph_item(), None)
         .await;
@@ -522,35 +524,34 @@ async fn an_item_is_deleted_with_its_module_locations() {
     assert_eq!(locations().await, 0);
 }
 
-/// kernel/content-repository#Module resolution file past 1 MiB
-///
-/// An item whose root's module resolution file is larger than 1 MiB is
-/// refused, naming the file.
+/// kernel/content-repository#Module resolution files past 1 MiB
 #[tokio::test]
-async fn an_item_naming_a_resolution_file_over_1_mib_is_refused() {
+async fn an_item_naming_resolution_files_of_more_than_1_mib_is_refused() {
     let tenant = Tenant::new(&SCOPES).await;
     let client = &tenant.client;
-    let root = client.create_root().await;
-    let padded = format!("{}{}", RESOLUTION.1, " ".repeat(1 << 20));
-    let uploaded = client
-        .upload(
-            &root,
-            RESOLUTION.0,
-            "text/javascript",
-            padded.as_bytes(),
-            None,
-        )
-        .await;
-    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    let root = upload_files(client).await;
+    let padded = format!("{}{}", RESOLUTION.1, " ".repeat(600_000));
+    for path in ["modules/first.js", "modules/second.js"] {
+        let uploaded = client
+            .upload(&root, path, "text/javascript", padded.as_bytes(), None)
+            .await;
+        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    }
+    let item = graph_item().replace(
+        "<qti-interaction-modules>",
+        r#"<qti-interaction-modules primary-configuration="modules/first.js" secondary-configuration="modules/second.js">"#,
+    );
     let refused = client
-        .create_content(&root, "items/graph.xml", &graph_item(), None)
+        .create_content(&root, "items/graph.xml", &item, None)
         .await;
     assert_eq!(
         (refused.status, refused.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content"))
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+        "{}",
+        refused.text()
     );
     assert_eq!(
         refused.json()["errors"],
-        json!([{ "file": RESOLUTION.0, "detail": "a module resolution file is larger than 1 MiB" }])
+        json!([{ "file": "modules/second.js", "detail": "the file that passes the 1 MiB" }])
     );
 }

@@ -57,7 +57,6 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       page,
       baseURL,
     }) => {
-      test.setTimeout(180_000);
       const words = strings.invigilation;
       const mark = await importMarkedPackage();
       const { id, title, codes } = await publishedExamination(mark, 10);
@@ -139,14 +138,18 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await press(words.pauseEveryone(2));
       await expect(heading).toHaveText(words.allPaused(2));
       await check();
-      await press(words.resumeEveryone(2));
-      await expectSaid(words.resumedCount(2));
+      await press(words.resumeWhole);
+      await expectSaid(words.wholeResumed);
       await expect(heading).toHaveText(words.allIsWell);
 
       await press(words.wholeRoom);
       await hands.type(words.otherMinutes, "5");
       await press(words.give);
-      await expectSaid(words.gaveEveryone("5", 2));
+      const [five, ten] =
+        language === "en"
+          ? ["5 minutes", "10 minutes"]
+          : ["5 menit", "10 menit"];
+      await expectSaid(words.gaveEveryone(five, 2));
 
       await hands.type(strings.findPerson, first?.reference ?? "");
       await expect(everyone).toHaveCount(1);
@@ -164,9 +167,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       const before = await secondsLeft();
       await press(words.moreTime);
       await check();
-      await press(
-        words.giveMinutes(language === "en" ? "10 minutes" : "10 menit"),
-      );
+      await press(words.giveMinutes(ten));
       await expect.poll(secondsLeft).toBeGreaterThan(before + 300);
       await press(words.pause);
       await expectSaid(words.pausedOne(first?.name ?? ""));
@@ -259,7 +260,7 @@ test("the record of an entry tells what happened, the last first, the incident o
     .getByRole("listitem");
   const { types } = words;
   await expect(told.filter({ hasText: types.time_granted })).toContainText(
-    words.minutesGiven("10"),
+    "10 minutes",
   );
   await expect(told.filter({ hasText: types.time_granted })).toContainText(
     DISPLAY_NAME,

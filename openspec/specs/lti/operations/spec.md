@@ -63,6 +63,17 @@ The tool SHALL log why it refuses a launch with 401, which its page leaves out, 
 - **WHEN** a launch is posted by a browser that does not hold the cookie of its login's state
 - **THEN** the tool refuses it, and logs, with the learning platform's issuer, that the browser does not hold the state of the login
 
+### Requirement: Level of a failure
+The tool SHALL log as a `warning` a failure that passes by itself or that a metric counts, such as a score that is retried or a database without a free connection, and as an `error` any other, such as an event log that cannot be read, and a fault of its own, which it answers with 500. An error that comes back then tells an operator of what no alarm of a metric does.
+
+#### Scenario: Key set that cannot be fetched
+- **WHEN** a learner launches from a learning platform whose key set is answered with 404
+- **THEN** the tool answers 502, and logs a warning that names the learning platform
+
+#### Scenario: Database without a free connection
+- **WHEN** a launch waits in vain for a free connection to the tool's database, and another meets a fault of the tool
+- **THEN** the tool logs a warning of the first and an error of the second
+
 ### Requirement: Loss of the key
 The tool SHALL record, at the operator's command `provatia-lti-tool replace-lost-key`, the key of `PROVATIA_LTI_SECRET_KEY` in the place of one that is lost, SHALL print how many signing keys went with that one, and SHALL then start with the new key and a new signing key. A learning platform SHALL be served again, with its links and attempts, once its registration is given a new API credential.
 

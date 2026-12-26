@@ -1,6 +1,6 @@
 /**
  * The scores of a version of a content object, in the words of an author, and
- * what of it will not work, or Provatia cannot run or never sets.
+ * what of it will not work, or Provatia cannot run.
  */
 import type { ContentDescription } from "@provatia/platform-client";
 import { Fragment, type ReactNode } from "react";
@@ -14,39 +14,6 @@ import {
 
 /** An outcome of a description. */
 type Outcome = ContentDescription["outcomes"][number];
-
-/**
- * The rules of the version that never give their variable a value, for an
- * author to mend; nothing when it has none.
- */
-export function MisfitRules({
-  rules,
-}: {
-  readonly rules: ContentDescription["misfit_rules"];
-}): ReactNode {
-  const strings = useStrings();
-  const { itemBank: words } = itemBankStrings.useStrings();
-  if (rules.length === 0) {
-    return null;
-  }
-  return (
-    <Notice>
-      <p>{words.misfitRules}</p>
-      <ul className="staff-list">
-        {rules.map((rule) => (
-          <li key={`${String(rule.line)}:${String(rule.column)}`}>
-            {words.misfitRule(
-              rule.variable,
-              rule.declared,
-              rule.given,
-              strings.diagnostics.place(rule.line, rule.column),
-            )}
-          </li>
-        ))}
-      </ul>
-    </Notice>
-  );
-}
 
 /** What will not work in a version of a question, as the words name it. */
 export function faultsOf({

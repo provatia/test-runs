@@ -501,7 +501,8 @@ fn each_run_of_outcome_processing_draws_the_same_numbers() {
 fn the_item_operators_run_in_outcome_processing_only() {
     // A pre-condition holding the item subset of outcome processing, as
     // code may build one that reading rejects.
-    let pre_condition = r#"<qti-pre-condition><qti-variable identifier="N"/></qti-pre-condition>"#;
+    let pre_condition =
+        "<qti-pre-condition><qti-is-null><qti-null/></qti-is-null></qti-pre-condition>";
     let mut moved = test(
         &integers(&["N"]),
         pre_condition,
@@ -565,6 +566,10 @@ fn outcome_processing_that_draws_or_may_spend_its_work_does_not_wait() {
     ));
     assert!(waits("<qti-number-correct/>"));
     assert!(waits(r#"<qti-variable identifier="I3.POINTS"/>"#));
+    let numbered = |variable: &str| {
+        format!(r#"<qti-index n="{variable}"><qti-ordered>{one}</qti-ordered></qti-index>"#)
+    };
+    assert!(waits(&numbered("I3.POINTS")));
     assert!(waits(
         r#"<qti-container-size><qti-multiple><qti-variable identifier="I1.completionStatus"/></qti-multiple></qti-container-size>"#
     ));
@@ -572,6 +577,7 @@ fn outcome_processing_that_draws_or_may_spend_its_work_does_not_wait() {
         r#"<qti-random-integer min="1" max="6"/>"#.to_owned(),
         format!("<qti-sum>{one}<qti-random><qti-multiple>{one}{one}</qti-multiple></qti-random></qti-sum>"),
         format!(r#"<qti-sum><qti-repeat number-repeats="3">{one}</qti-repeat></qti-sum>"#),
+        numbered("I1.RESPONSE"),
         r#"<qti-container-size><qti-multiple><qti-variable identifier="I1.RESPONSE"/></qti-multiple></qti-container-size>"#.to_owned(),
         r#"<qti-container-size><qti-test-variables variable-identifier="RESPONSE" base-type="identifier"/></qti-container-size>"#.to_owned(),
         format!("<qti-container-size><qti-ordered><qti-contains><qti-ordered>{one}</qti-ordered><qti-ordered>{one}</qti-ordered></qti-contains></qti-ordered></qti-container-size>"),

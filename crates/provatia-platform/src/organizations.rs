@@ -9,8 +9,7 @@ use std::str::FromStr;
 use provatia_api::EVENT_LIFETIME;
 use provatia_api::text::{TextError, bounded};
 use provatia_kernel_client::{ApiCredential, Client, KernelUrl, RequestError, Scope, TenantId};
-use provatia_service::sealing::OpenError;
-use provatia_service::sealing::SealingKeys;
+use provatia_service::sealing::{OpenError, SealingKeys};
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 use thiserror::Error;
@@ -160,12 +159,7 @@ pub async fn create(
     .execute(&mut *transaction)
     .await?;
     // From then on the row stays queued, due when the next record expires.
-    queue::insert(
-        &mut transaction,
-        Kind::ExpiredRecords,
-        OffsetDateTime::now_utc() + EVENT_LIFETIME,
-    )
-    .await?;
+    queue::insert_after(&mut transaction, Kind::ExpiredRecords, EVENT_LIFETIME).await?;
     records::write(
         &mut transaction,
         organization,

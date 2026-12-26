@@ -9,8 +9,9 @@ use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{AttemptId, Client, EventPosition, ProblemCode, RequestError};
 use sqlx::PgPool;
 
-use super::queue::{self, ResultRevision};
-use super::{ATTEMPTS_AT_ONCE, FollowError, Unrecorded, unrecorded};
+use super::queue;
+use super::results::ResultRevision;
+use super::{FollowError, REQUESTS_AT_ONCE, Unrecorded, unrecorded};
 use crate::id::RegistrationId;
 use crate::launch::attempts;
 use crate::launch::starts::Starts;
@@ -60,7 +61,7 @@ pub(super) async fn read_again(
             let held = load(kernel, &attempt).await?;
             Ok::<_, RequestError>((attempt, held))
         })
-        .buffered(ATTEMPTS_AT_ONCE)
+        .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await?;
     let mut results = Vec::new();

@@ -16,7 +16,8 @@ use crate::support::adaptive::{
     adaptive_package, adaptive_section, adaptive_tenant, delivery_request,
 };
 use crate::support::documents::{
-    ESSAY, ITEM_TYPE, essay_of_texts, essays, item, item_ref, package, test,
+    ESSAY, ITEM_TYPE, essay_of_texts, essays, item, item_ref, package, section, section_ref,
+    stimulus, test,
 };
 use crate::support::{CandidateAttempt, Tenant};
 
@@ -37,11 +38,13 @@ const SECTION_FILES: [(&str, &str); 3] = [
 ];
 
 /// kernel/content-repository#Many documents sent at once
+/// kernel/content-repository#Many descriptions at once
 /// kernel/content-repository#Package of large assets
 /// kernel/candidate-session#End of an attempt of long responses
 /// kernel/adaptive-delivery#Adaptive deliveries created at once
 /// kernel/content-repository#Items of many imports
 /// kernel/content-repository#Metadata that takes too much memory
+/// kernel/content-repository#Item that many sections lead to
 #[tokio::test(flavor = "multi_thread")]
 async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
@@ -54,17 +57,28 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
             let response = client.create_content(root, &path, &document, None).await;
             if response.header("retry-after").is_empty() {
                 assert_eq!(response.status, StatusCode::CREATED, "{}", response.text());
+                break response.json();
+            }
+        }
+    };
+    let describe = async |content: &Value| {
+        let id = content["id"].as_str().expect("content has an identifier");
+        let path = format!("/v1/content/{id}/versions/1/description");
+        loop {
+            let described = client.get(&path).await;
+            if described.header("retry-after").is_empty() {
+                assert_eq!(described.status, StatusCode::OK, "{}", described.text());
                 break;
             }
         }
     };
     post("mars", item("mars", "Mars", None)).await;
 
-    // The construct that takes the most memory, up to the reader's limit, and
-    // a test of as many references as fit within it.
+    // The construct that takes the most memory, up to what a test may take,
+    // and a test of as many references as the reader takes.
     let tables = format!(
         "<qti-item-body><div>{}</div>",
-        "a<table><tr><td/></tr></table>".repeat(33_000)
+        "a<table><tr><td/></tr></table>".repeat(28_000)
     );
     let references: String = (0..33_000)
         .map(|place| item_ref(&format!("r{place}"), "mars.xml"))
@@ -72,21 +86,29 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     let items = (0..12).map(async |place| {
         let name = format!("item-{place}");
         let document = item(&name, "Mars", None).replace("<qti-item-body>", &tables);
-        post(&name, document).await;
+        post(&name, document).await
     });
     let tests = (0..4).map(async |place| {
         let name = format!("test-{place}");
-        post(&name, test(&name, &references)).await;
+        post(&name, test(&name, &references)).await
     });
-    let peak = peak_of(async { tokio::join!(join_all(items), join_all(tests)) }).await;
+    let mut large = Value::Null;
+    let peak = peak_of(async {
+        let (items, _) = tokio::join!(join_all(items), join_all(tests));
+        large = items[0].clone();
+    })
+    .await;
     assert!(peak < 272 * MIB, "16 documents took {} MiB", peak / MIB);
+
+    let peak = peak_of(join_all((0..12).map(|_| describe(&large)))).await;
+    assert!(peak < 128 * MIB, "12 descriptions took {} MiB", peak / MIB);
 
     // Describing a test holds what it describes of each item it pins, neither
     // the item nor its text: one of four times the items takes little more.
     let content = format!(
         "<qti-item-body><div>{}{}</div>",
-        "a<table><tr><td/></tr></table>".repeat(3_000),
-        "a".repeat(1_500_000)
+        "a<table><tr><td/></tr></table>".repeat(1_500),
+        "a".repeat(150_000)
     );
     let mut described = Vec::new();
     for size in [4, 16] {
@@ -103,16 +125,7 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
             .create_content(root, &path, &test(&name, &references), None)
             .await;
         assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-        let created = created.json();
-        let id = created["id"].as_str().expect("a test has an identifier");
-        let description = format!("/v1/content/{id}/versions/1/description");
-        described.push(
-            peak_of(async {
-                let described = client.get(&description).await;
-                assert_eq!(described.status, StatusCode::OK, "{}", described.text());
-            })
-            .await,
-        );
+        described.push(peak_of(describe(&created.json())).await);
     }
     assert!(
         described[1] < 2 * described[0],
@@ -141,6 +154,7 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     ends_of_long_responses_take_no_more().await;
     adaptive_deliveries_created_at_once_take_no_more().await;
     exports_of_many_imports_take_no_more().await;
+    an_item_behind_many_sections_takes_no_more().await;
 }
 
 /// Exports an item of each of 24 imports, whose manifests describe another
@@ -184,6 +198,64 @@ async fn exports_of_many_imports_take_no_more() {
         .await;
         assert!(peak < most * MIB, "an export took {} MiB", peak / MIB);
     }
+}
+
+/// Creates a test that leads through each of 40 sections, in a root of its
+/// own, to one item that names a stimulus 1,000 times.
+async fn an_item_behind_many_sections_takes_no_more() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let named: Vec<String> = (0..1_000)
+        .map(|number| {
+            format!(r#"<qti-assessment-stimulus-ref identifier="M{number}" href="moons.xml"/>"#)
+        })
+        .collect();
+    let named = named.concat();
+    let named =
+        item("mars", "Mars", None).replace("<qti-item-body>", &format!("{named}<qti-item-body>"));
+    let documents = [
+        ("moons.xml", stimulus("moons", "Moons")),
+        ("mars.xml", named),
+    ];
+    let created = client
+        .create_each(&client.create_root().await, documents)
+        .await;
+    let place = async |placed: Value| {
+        let root = client.post_json("/v1/roots", &placed, None).await;
+        assert_eq!(root.status, StatusCode::CREATED, "{}", root.text());
+        root.json()
+    };
+    let path = |held: &Value| held["path"].as_str().expect("a path").to_owned();
+    let mut sections = Vec::new();
+    for number in 0..40 {
+        let root = place(json!({ "items": [{ "item": created[1] }] })).await;
+        let references = item_ref(&format!("Q{number}"), &path(&root["items"][0]));
+        let document = section(&format!("set{number}"), "Set", &references);
+        let root = root["id"].as_str().expect("the root's identifier");
+        let stored = client.create_each(root, [("set.xml", document)]).await;
+        sections.push(json!({ "section": stored[0] }));
+    }
+    let root = place(json!({ "sections": sections })).await;
+    let held = root["sections"].as_array().expect("the sections placed");
+    let references: String = held
+        .iter()
+        .enumerate()
+        .map(|(number, held)| section_ref(&format!("R{number}"), &path(held)))
+        .collect();
+    let document = test("planets", &references);
+    let root = root["id"].as_str().expect("the root's identifier");
+    let peak = peak_of(async {
+        let test = client
+            .create_content(root, "test.xml", &document, None)
+            .await;
+        assert_eq!(test.status, StatusCode::CREATED, "{}", test.text());
+    })
+    .await;
+    assert!(
+        peak < 8 * MIB,
+        "a test of 40 sections took {} MiB",
+        peak / MIB
+    );
 }
 
 /// The ends of attempts whose responses are nearly as long as they may be:

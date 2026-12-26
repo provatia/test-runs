@@ -2,9 +2,8 @@ import "@provatia/tokens/tokens.css";
 import "../../../../../../src/components/components.css";
 import { WCAG_TAGS, wcagFindings } from "@provatia/browser-testing/wcag";
 import axe from "axe-core";
-import { createRef, useState } from "react";
 import { beforeAll, expect, test } from "vitest";
-import { cdp, page, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH as FORMULA } from "../../../../../../src/locales/formula-editor/english.ts";
 import {
@@ -19,164 +18,28 @@ import {
   writeMarkup,
 } from "../../../../../../src/screens/item-bank/question/text/markup.ts";
 import { mathmlOf } from "../../../../../../src/screens/item-bank/question/formula/convert.ts";
-import type { MadePlace } from "../../../../../../src/screens/item-bank/question/text/places.ts";
-import {
-  type PlacesHandle,
-  TextEditor,
-} from "../../../../../../src/screens/item-bank/question/text/text-editor.tsx";
 import {
   buttonOf,
   drawn,
   moveCursor,
   press,
   settle,
-  showScreen,
 } from "../../../../../support.tsx";
+import {
+  choose,
+  clipboard,
+  compose,
+  MARK,
+  paste,
+  SELECT_ALL,
+  show,
+  UNDO,
+} from "./support.tsx";
 
 beforeAll(async () => {
   await textEditorStrings.load("en");
   await formulaEditorStrings.load("en");
 });
-
-/** What the button says that marks a place. */
-const MARK = "Mark";
-
-/** An editor that begins with `text`, which its form holds. */
-function show(
-  text = "",
-  options: {
-    readonly language?: string;
-    readonly isLine?: boolean;
-    readonly takesPictures?: boolean;
-    /** What the text marks, if anything. */
-    readonly marks?: "gap" | "word" | "help";
-  } = {},
-) {
-  const values: string[] = [];
-  const made: MadePlace[] = [];
-  const sought: string[] = [];
-  const handle = createRef<PlacesHandle>();
-  const { marks } = options;
-  function Question() {
-    const [value, setValue] = useState(text);
-    return (
-      <>
-        <TextEditor
-          label="Question"
-          language={options.language ?? "en"}
-          isLine={options.isLine ?? false}
-          takesPictures={options.takesPictures ?? true}
-          {...(marks === undefined
-            ? {}
-            : {
-                placesRef: handle,
-                places: [
-                  {
-                    kind: marks,
-                    label: MARK,
-                    prefix: "",
-                    taken: made.map(({ id }) => id),
-                    wordsOf: (id: string) =>
-                      made.find((place) => place.id === id)?.words ?? "",
-                    onMade: (place: MadePlace) => {
-                      made.push(place);
-                    },
-                    onShow: (id: string) => {
-                      sought.push(id);
-                    },
-                  },
-                ],
-              })}
-          value={value}
-          onChange={(changed) => {
-            values.push(changed);
-            setValue(changed);
-          }}
-        />
-        <button type="button" onClick={() => setValue("<p>Another</p>")}>
-          Replace
-        </button>
-      </>
-    );
-  }
-  const { host } = showScreen(<Question />);
-  const field = host.querySelector<HTMLElement>("[role=textbox]");
-  if (field === null) {
-    throw new Error("the editor has no text field");
-  }
-  return {
-    host,
-    field,
-    made,
-    sought,
-    handle,
-    value: () => values.at(-1) ?? text,
-  };
-}
-
-/** Selects from character `from` to `to` of the first text node of `field`. */
-async function choose(
-  field: HTMLElement,
-  from: number,
-  to: number,
-): Promise<void> {
-  field.focus();
-  const words = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
-  const text = words.nextNode();
-  if (text === null) {
-    throw new Error("the text has no words");
-  }
-  getSelection()?.setBaseAndExtent(text, from, text, to);
-  await drawn();
-}
-
-/** The keys that select the whole text. */
-const SELECT_ALL = "{ControlOrMeta>}a{/ControlOrMeta}";
-
-/** The keys that undo what was done last. */
-const UNDO = "{ControlOrMeta>}z{/ControlOrMeta}";
-
-/** Composes `text` as an input method does, by way of `steps`. */
-async function compose(steps: readonly string[], text: string): Promise<void> {
-  for (const step of steps) {
-    await cdp().send("Input.imeSetComposition", {
-      text: step,
-      selectionStart: step.length,
-      selectionEnd: step.length,
-    });
-  }
-  await cdp().send("Input.insertText", { text });
-}
-
-/** A clipboard, into which and out of which a field cuts and pastes. */
-function clipboard(): (
-  type: "copy" | "cut" | "paste",
-  field: HTMLElement,
-) => void {
-  const clipboardData = new DataTransfer();
-  return (type, field) => {
-    field.dispatchEvent(
-      new ClipboardEvent(type, {
-        clipboardData,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-  };
-}
-
-/** Pastes `html` into `field`, as the browser gives it from another program. */
-function paste(field: HTMLElement, html: string): void {
-  const clipboardData = new DataTransfer();
-  clipboardData.setData("text/html", html);
-  field.dispatchEvent(
-    new ClipboardEvent("paste", {
-      clipboardData,
-      bubbles: true,
-      cancelable: true,
-    }),
-  );
-}
 
 /** A picture as a file, as a clipboard holds a screenshot. */
 function pictureFile(): DataTransfer {
@@ -219,6 +82,24 @@ test("a text in Arabic runs from right to left, and what stands around it does n
   expect(getComputedStyle(host).direction).toBe("ltr");
   const line = show("", { language: "ar-EG", isLine: true });
   expect(getComputedStyle(line.field).direction).toBe("rtl");
+});
+
+/** platform/staff-interface/questions#Sound in an Arabic question */
+test("what the editor calls a part of a text is in the interface's language, in a text of another", () => {
+  const { field } = show(
+    '<div class="qti-layout-row">ما هو؟</div><audio src="a.mp3"></audio><video src="b.mp4"></video>',
+    { language: "ar" },
+  );
+  expect(
+    [...field.querySelectorAll("small")].map(({ lang, textContent }) => [
+      lang,
+      textContent,
+    ]),
+  ).toEqual([
+    ["en", ENGLISH.kept],
+    ["en", ENGLISH.sound],
+    ["en", ENGLISH.video],
+  ]);
 });
 
 /** platform/staff-interface/questions#Language that only a school knows */
@@ -601,6 +482,18 @@ test("a formula given up leaves the text as it was", async () => {
   expect(document.activeElement).toBe(field);
 });
 
+/** platform/staff-interface/questions#Menu left open over a text */
+test("the Escape key in a text closes the menu that stands over it", async () => {
+  const { host, field } = show("<p>Half</p>");
+  const menu = () => host.querySelector(":popover-open");
+  buttonOf(host, ENGLISH.insert).click();
+  await expect.poll(menu).not.toBeNull();
+  field.focus();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(menu).toBeNull();
+  expect(document.activeElement).toBe(field);
+});
+
 test("a formula of another program loses its links and scripts, and says that it is replaced", async () => {
   const { host, field, value } = show();
   field.focus();
@@ -761,6 +654,22 @@ test("what no button makes is kept as it is written, in a text and in a line", (
   expect(again(LINE_SCHEMA, line)).toBe(line);
 });
 
+/** platform/staff-interface/questions#List in a cell of an imported table */
+test.for([
+  "<table><tbody><tr><td><ul><li>One</li></ul></td></tr></tbody></table>",
+  '<table><tbody><tr><td class="qti-align-right">1</td></tr></tbody></table>',
+  '<table><tbody class="a"><tr><td>1</td></tr></tbody></table>',
+  '<table><tbody><tr><td>1<p class="a">2</p></td></tr></tbody></table>',
+  '<ul><li class="a">One</li></ul>',
+  "<ul><li> <ol><li>One</li></ol></li></ul>",
+])(
+  "a list or a table that holds what the editor has no place for is kept whole: %s",
+  (whole) => {
+    const text = `<p>One</p>${whole}`;
+    expect(writeMarkup(readMarkup(TEXT_SCHEMA, text))).toBe(text);
+  },
+);
+
 /** platform/staff-interface/questions#Two columns of an imported question */
 test("two columns stand side by side and named as kept, and are as they were once the last sentence is another, once they are moved with the keyboard, and once their deletion is undone", async () => {
   const columns =
@@ -863,6 +772,69 @@ test("a gap keeps the markup of its words, is led to with the button that made i
   expect(value()).toBe(text);
 });
 
+test("the button leads to a marked word that is chosen whole, though part of it is bold", async () => {
+  const { host, field, value, sought } = show(
+    '<p><span id="w1">pla<strong>net</strong></span></p>',
+    { marks: "word" },
+  );
+  await moveCursor(field, SELECT_ALL);
+  press(buttonOf(host, MARK));
+  expect(sought).toEqual(["w1"]);
+  expect(value()).toContain('id="w1"');
+});
+
+test("the button leads to a marked word from its start, from within it, and from its end", async () => {
+  const text = '<p><span id="w1">red</span></p>';
+  for (const keys of ["{Home}", "{Home}{ArrowRight}", "{End}"]) {
+    const { host, field, value, sought } = show(text, { marks: "word" });
+    await moveCursor(field, keys);
+    press(buttonOf(host, MARK));
+    expect(sought, keys).toEqual(["w1"]);
+    expect(value()).toBe(text);
+  }
+});
+
+test("a gap is made where no word stands, and a word is marked only where one does", async () => {
+  for (const [marks, count, said] of [
+    ["gap", 1, ""],
+    ["word", 0, ENGLISH.unmarked],
+  ] as const) {
+    const { host, field, made } = show("", { marks });
+    await moveCursor(field, "{Home}");
+    press(buttonOf(host, MARK));
+    await drawn();
+    expect(made.map(({ words }) => words)).toEqual(Array(count).fill(""));
+    expect(host.querySelector("[role=status]")?.textContent).toBe(said);
+  }
+});
+
+test("the words of a gap leave out a gap among them", async () => {
+  const { host, field, made } = show('<p>red <span id="g1"/> dust</p>', {
+    marks: "gap",
+  });
+  await moveCursor(field, SELECT_ALL);
+  press(buttonOf(host, MARK));
+  expect(made.map(({ words }) => words)).toEqual(["red  dust"]);
+});
+
+test("the button marks a word that is written in or chosen beside one that is marked", async () => {
+  const { host, field, value, sought } = show(
+    '<p>one <span id="w1">two</span> three</p>',
+    { marks: "word" },
+  );
+  // The end of a word is in it.
+  await moveCursor(field, "{Home}{ArrowRight}{ArrowRight}{ArrowRight}");
+  press(buttonOf(host, MARK));
+  expect(value()).toMatch(/^<p><span id="[^"]+">one<\/span> <span id="w1">two/);
+  await moveCursor(
+    field,
+    "{End}{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}",
+  );
+  press(buttonOf(host, MARK));
+  expect(value()).toMatch(/two<\/span> <span id="[^"]+">three<\/span><\/p>$/);
+  expect(sought).not.toContain("w1");
+});
+
 test("words of two paragraphs are no place, which is said until something is chosen", async () => {
   const { host, field, value } = show("<p>one</p><p>two</p>", {
     marks: "word",
@@ -921,6 +893,19 @@ test("copied words keep their help in their text and leave it in another, and a 
   other.field.focus();
   act("paste", other.field);
   await expect.poll(other.value).toBe("<p>Mars</p>");
+});
+
+test("words marked across what becomes two paragraphs stay marked in the first alone", async () => {
+  const { field, value } = show(
+    '<p>Mars is <span id="w1">very red</span>.</p>',
+    { marks: "word" },
+  );
+  await choose(field, 8, 8);
+  await moveCursor(field, "{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(value)
+    .toBe('<p>Mars is <span id="w1">very</span></p><p> red.</p>');
 });
 
 test("what another program names a span by is no place of the text", async () => {

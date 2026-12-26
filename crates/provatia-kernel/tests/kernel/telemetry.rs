@@ -318,12 +318,18 @@ async fn without_an_endpoint_a_collector_at_the_default_address_receives_nothing
         .expect("the default OTLP/HTTP address is free");
     let mut kernel = ObservedKernel::start_unconfigured(listener, &SAVING).await;
     save_a_response(&kernel.client).await;
+    let reads_gauges: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT FROM leases WHERE name = 'gauges')")
+            .fetch_one(&kernel.database())
+            .await
+            .expect("the leases are read");
     kernel.stop().await;
     assert_eq!(
         kernel.collector.requests(),
         Vec::<String>::new(),
         "the collector received nothing"
     );
+    assert!(!reads_gauges, "an instance reads its gauges for nobody");
 }
 
 /// services/operations#Only the standard endpoint variable set

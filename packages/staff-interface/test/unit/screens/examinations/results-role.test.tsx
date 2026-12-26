@@ -62,6 +62,7 @@ async function shown(screen: ReactNode, said: string) {
           released: 0,
           results: 30,
           not_rescored: 0,
+          least_right: [],
         }
       : path.endsWith("/results") || path.startsWith("/v1/examinations?")
         ? { data: path.includes("awaiting=true") ? [REFUSED] : [] }

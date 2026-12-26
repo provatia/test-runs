@@ -1,9 +1,5 @@
 /** What a candidate is shown while they wait to be let in. */
-import type {
-  Answer,
-  CandidateEntry,
-  EndedEntryToken,
-} from "@provatia/platform-client";
+import type { CandidateEntry } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
 import { follow } from "../../../src/entry/api.ts";
@@ -11,6 +7,7 @@ import {
   ADMITTED,
   CHECKING,
   entered,
+  later,
   ok,
   REFUSED,
   refused,
@@ -34,7 +31,7 @@ test("a candidate who waits is shown the start page once admitted, and no attemp
     .mockResolvedValueOnce(ok(WAITING))
     .mockResolvedValueOnce(ok(ADMITTED));
   void flow.enter("7K3M-9QX2-T4HW");
-  await settle();
+  await vi.advanceTimersByTimeAsync(1000);
   expect(views).toEqual([
     CHECKING,
     { page: "waiting", entry: WAITING, isOffline: false },
@@ -45,6 +42,23 @@ test("a candidate who waits is shown the start page once admitted, and no attemp
   expect(token()).toBe("ent_secret");
   // The start page follows the entry, as the waiting page does.
   expect(endpoints.follow.mock.calls.at(-1)?.[1]).toBe("admitted");
+});
+
+/** platform/candidate-interface#Room and hours changed while the candidate waits */
+test("a page before the attempt shows what its entry reads since, and keeps what stands", async () => {
+  const { flow, views, endpoints } = tab("ent_secret");
+  const moved = {
+    ...ADMITTED,
+    room: "Bandung 2",
+    closes_at: "2027-01-11T11:00:00Z",
+  };
+  endpoints.follow
+    .mockResolvedValueOnce(ok(ADMITTED))
+    .mockResolvedValueOnce(ok(ADMITTED))
+    .mockResolvedValueOnce(ok(moved));
+  void flow.start();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(views).toEqual([startOf(ADMITTED), startOf(moved)]);
 });
 
 /** platform/candidate-interface#Platform that comes back to a full room */
@@ -66,16 +80,16 @@ test("two candidates whose waiting requests fail together ask again apart, each 
     return times.slice(0, 10);
   };
   expect(await askedBy(0)).toEqual([
-    0, 1000, 3000, 7000, 15_000, 31_000, 61_000, 91_000, 91_000, 92_000,
+    0, 1000, 3000, 7000, 15_000, 31_000, 61_000, 91_000, 92_000, 93_000,
   ]);
   expect(await askedBy(0.5)).toEqual([
-    0, 750, 2250, 5250, 11_250, 23_250, 45_750, 68_250, 68_250, 69_000,
+    0, 750, 2250, 5250, 11_250, 23_250, 45_750, 68_250, 69_000, 69_750,
   ]);
 });
 
 test("a candidate who waits is told of no connection from the second request without an answer until one is answered", async () => {
   const { flow, views, endpoints } = tab("ent_secret");
-  // The longest pauses there are: 1, 2, and 4 seconds.
+  // The longest pauses there are: 1, 2, and 4 seconds, and 1 after an answer.
   vi.spyOn(Math, "random").mockReturnValue(0);
   endpoints.follow
     .mockResolvedValueOnce(ok(WAITING))
@@ -83,12 +97,15 @@ test("a candidate who waits is told of no connection from the second request wit
     .mockResolvedValueOnce(refused(0))
     .mockResolvedValueOnce(refused(0))
     .mockResolvedValueOnce(ok(WAITING));
+  const told = () =>
+    views.map((view) => view.page === "waiting" && view.isOffline);
   void flow.start();
   await settle();
-  await vi.advanceTimersByTimeAsync(7_000);
-  expect(
-    views.map((view) => view.page === "waiting" && view.isOffline),
-  ).toEqual([false, true, false]);
+  // The first request without an answer is sent again, and not told.
+  expect(endpoints.follow).toHaveBeenCalledTimes(2);
+  expect(told()).toEqual([false]);
+  await vi.advanceTimersByTimeAsync(8_000);
+  expect(told()).toEqual([false, true, false]);
   // A request after one without an answer asks for no wait.
   expect(endpoints.follow.mock.calls.map(([, seen]) => seen)).toEqual([
     undefined,
@@ -120,22 +137,20 @@ test("a candidate who waits is told of no connection within 100 seconds of one t
   });
 });
 
-/** platform/candidate-interface#Page hidden while its request fails */
-test("a waiting request that is not answered is sent again by a hidden page once it is shown", async () => {
-  const { flow, endpoints, schedule } = tab();
-  endpoints.enter.mockResolvedValueOnce(entered(WAITING));
-  endpoints.follow.mockResolvedValueOnce(refused(0));
-  const held: { show?: () => void } = {};
-  schedule.mockImplementation((_, due) => {
-    held.show = due;
-    return () => undefined;
-  });
-  void flow.enter("7K3M-9QX2-T4HW");
-  await vi.advanceTimersByTimeAsync(600_000);
-  expect(endpoints.follow).toHaveBeenCalledTimes(1);
-  held.show?.();
-  await settle();
-  expect(endpoints.follow).toHaveBeenCalledTimes(2);
+/** platform/candidate-interface#Page hidden while its candidate waits */
+test("a hidden page whose waiting request is not answered, or answered without a change, asks again once it is shown", async () => {
+  for (const answer of [refused(0), ok(WAITING)]) {
+    const { flow, endpoints, schedule } = tab();
+    endpoints.enter.mockResolvedValueOnce(entered(WAITING));
+    endpoints.follow.mockResolvedValueOnce(answer);
+    schedule.mockReturnValue(() => undefined);
+    void flow.enter("7K3M-9QX2-T4HW");
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(endpoints.follow).toHaveBeenCalledTimes(1);
+    schedule.mock.lastCall?.[1]();
+    await settle();
+    expect(endpoints.follow).toHaveBeenCalledTimes(2);
+  }
 });
 
 test("a candidate who waits is told that they were refused, that admission ended, or that they wait elsewhere, and is asked for the code again 12 hours on", async () => {
@@ -174,20 +189,16 @@ test("a candidate who waits as the attempt that goes on in another browser is co
 });
 
 test("a flow that is stopped aborts its request and shows nothing more", async () => {
-  const { flow, views, endpoints } = tab("ent_secret");
-  let signal: AbortSignal | undefined;
-  let answer: (answer: Answer<CandidateEntry | EndedEntryToken>) => void = () =>
-    undefined;
-  endpoints.follow.mockImplementationOnce((_, __, given) => {
-    signal = given;
-    return new Promise((resolve) => {
-      answer = resolve;
-    });
-  });
-  const started = flow.start();
-  flow.stop();
-  expect(signal?.aborted).toBe(true);
-  answer(ok(WAITING));
-  await started;
-  expect(views).toEqual([]);
+  // An answer already on its way comes as it is, any other as none.
+  for (const answer of [ok(WAITING), refused(0)]) {
+    const { flow, views, endpoints } = tab("ent_secret");
+    const read = later<CandidateEntry>();
+    endpoints.follow.mockReturnValueOnce(read.answer);
+    const started = flow.start();
+    flow.stop();
+    expect(endpoints.follow.mock.lastCall?.[2]?.aborted).toBe(true);
+    read.give(answer);
+    await started;
+    expect(views).toEqual([]);
+  }
 });

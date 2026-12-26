@@ -197,7 +197,10 @@ test("an attempt suspended and resumed, scored, rescored, and erased, each step 
         .map(({ type, state }) => ({ type, state })),
     ).toEqual([
       { type: "delivery.created", state: expect.any(Object) as unknown },
-      { type: "delivery.rescored", state: { attempts_skipped: 0 } },
+      {
+        type: "delivery.rescored",
+        state: { attempts_skipped: 0, skipped: [] },
+      },
     ]);
     expect(new Set(events.map(({ position }) => position)).size).toBe(
       events.length,

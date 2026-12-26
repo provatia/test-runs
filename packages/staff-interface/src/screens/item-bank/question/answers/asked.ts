@@ -7,7 +7,7 @@ import type { PlayedSound, Question } from "@provatia/platform-client";
 
 import { enteredDecimal } from "../../../../language/entered-number.ts";
 import { hasUndescribed, isBlank } from "../words.ts";
-import { freeName } from "./names.ts";
+import { freeIdentifier } from "./identifiers.ts";
 import type { Shape } from "./shapes.ts";
 
 /** The most options, statements, and entries that the platform takes. */
@@ -288,6 +288,7 @@ export interface Fault {
     | "accepted"
     | "dashes"
     | "number"
+    | "digits"
     | "words"
     | "prepare"
     | "speak"
@@ -344,7 +345,7 @@ export function withMoved<Item>(
 export function withOption<Option extends DraftOption>(
   options: readonly Option[],
   others: readonly (string | undefined)[] = [],
-  named = freeName,
+  named = freeIdentifier,
 ): readonly (Option | DraftOption)[] {
   const id = named([...options.map((option) => option.id), ...others]);
   return [...options, { id, text: "", points: "" }];

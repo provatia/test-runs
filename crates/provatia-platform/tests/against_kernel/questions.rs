@@ -9,7 +9,6 @@ use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use crate::changed_questions::change;
 use crate::instance::{Answer, Instance, SendChecked};
@@ -277,12 +276,6 @@ async fn an_unsaved_question_is_answered_in_a_preview_and_listed_nowhere() {
     attempt.answer("I1", "B").await;
     assert_eq!(items(&instance, &session).await, Vec::<Value>::new());
 
-    let item = held(&credential).await.remove(0);
-    let path = format!("/v1/questions/{item}");
-    for path in [path.clone(), format!("{path}?version=1")] {
-        let read = instance.get(&path, &session).await;
-        assert_eq!(read.status(), StatusCode::NOT_FOUND);
-    }
     let outcomes = attempt.ended(&credential).await;
     assert_eq!(outcomes["SCORE"]["base"]["float"], json!(1.0), "{outcomes}");
 
@@ -305,8 +298,7 @@ async fn the_item_of_a_preview_left_open_goes_with_it() {
     assert_eq!(held(&credential).await.len(), 2, "its item and its test");
 
     // A day, which no test may wait for.
-    sqlx::query("UPDATE previews SET started_at = $1 - interval '24 hours'")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE previews SET started_at = now() - interval '24 hours'")
         .execute(&instance.database.pool)
         .await
         .expect("the preview began a day ago");

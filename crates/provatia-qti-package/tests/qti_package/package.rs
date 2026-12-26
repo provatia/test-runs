@@ -2,7 +2,7 @@ use std::fmt::Write;
 
 use bytes::Bytes;
 use provatia_qti::{Identifier, xml};
-use provatia_qti_package::{Limits, MAX_REJECTIONS_REPORTED, Package, require_asset_files};
+use provatia_qti_package::{Limits, MAX_REJECTIONS_REPORTED, Package};
 
 use crate::support::{self, METADATA, QTI, adaptive_package, half_credit, hrefs_and_paths};
 
@@ -557,9 +557,6 @@ fn an_asset_at_another_host_is_rejected_wherever_content_names_it() {
             let archive = styled_item(&body, &after_body, "");
             let rejected = support::rejections(&archive, Limits::default());
             assert_eq!(rejected, expected, "{body}{after_body}");
-            let item = xml::parse(&support::item("item", "", &body, &after_body))
-                .expect("the item is well-formed");
-            assert!(require_asset_files(&item).is_err(), "{body}{after_body}");
         }
     }
 }
@@ -641,6 +638,18 @@ fn a_stylesheet_that_imports_one_from_a_data_url_is_rejected_with_the_url() {
             )]
         );
     }
+}
+
+/// qti/content-packages#Stylesheet that names a part of an image
+#[test]
+fn a_stylesheet_whose_filter_names_a_part_of_an_image_is_rejected_with_the_url() {
+    let css = ".halo { filter: url(halo.svg#soft); background: url(planets.svg#mars); }";
+    assert_eq!(
+        support::rejections(&styled_item("<p/>", "", css), Limits::default()),
+        [
+            "item.css: halo.svg#soft is a part of an image, which a browser opens as a document that may load from another host; a filter, a mask, or a shape names no part of a file"
+        ]
+    );
 }
 
 /// qti/content-packages#Stylesheet in another encoding

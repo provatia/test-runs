@@ -26,6 +26,20 @@ export function coversWhole(
 }
 
 /**
+ * The first room of `examination` that `me` is assigned to, where they read
+ * the entries of their own rooms alone, and "" where they read them all.
+ */
+export function ownRoom(
+  me: Reach,
+  examination: Pick<ExaminationInFull, "id" | "rooms">,
+): string {
+  const assigned = me.assignments.find(
+    (each) => each.examination === examination.id,
+  );
+  return coversWhole(me, examination) ? "" : (assigned?.room ?? "");
+}
+
+/**
  * Whether `me` may change `examination` itself: its settings, its
  * publication, its close, and its deletion.
  */

@@ -29,7 +29,6 @@ use crate::cohort_scoring;
 use crate::examinations;
 use crate::examinations::entries;
 use crate::examinations::needs;
-use crate::examinations::offered_test::described_scoring;
 use crate::id::{AttemptId, ExaminationId};
 use crate::marking::corrections;
 use crate::records::{AuditRecord, unconfirmed};
@@ -165,7 +164,7 @@ impl GiveOutcome {
 /// `given` as a value of `outcome`: a number it takes, or NULL.
 fn value_of(outcome: &OutcomeDescription, given: &Value) -> Result<QtiValue, ApiError> {
     let read = if given.is_null() || NumberType::of(outcome).is_some() {
-        needs::value_of(outcome, given)
+        needs::value_of(outcome, outcome.minimum, given)
     } else {
         Err("must be null, since the outcome is no single number".to_owned())
     };
@@ -255,7 +254,10 @@ pub(crate) async fn give(
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let failed = |error| kernel::failure(&error);
-    let description = described_scoring(&state, &client, organization, &examination)
+    let result = completed(client.get_result_scores(&attempt).await)?.ok_or_else(unknown)?;
+    let scored_by = (&examination.settings.tested().0, result.scored_test_version);
+    let description = (state.descriptions)
+        .of_test(&client, organization, scored_by)
         .await
         .map_err(failed)?;
     let outcome = description
@@ -265,7 +267,6 @@ pub(crate) async fn give(
         })
         .ok_or_else(unknown)?;
     let value = value_of(outcome, &given.value)?;
-    let result = completed(client.get_result_scores(&attempt).await)?.ok_or_else(unknown)?;
     let awaited = result.awaiting_scores.contains(&outcome.identifier);
     let held = result.test_outcomes.get(&outcome.identifier);
     let is_given = |held: &QtiValue| {

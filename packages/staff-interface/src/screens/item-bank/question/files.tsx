@@ -60,7 +60,8 @@ function nameFrom(path: string, file: string): string {
   return "../".repeat(path.split("/").length - 1) + file;
 }
 
-const FilesContext = createContext<Files>({
+/** The files of the texts beneath, which {@link FilesOf} gives a document. */
+export const FilesContext = createContext<Files>({
   addressOf: () => undefined,
   add: () => Promise.resolve(),
 });

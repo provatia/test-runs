@@ -12,13 +12,14 @@ pub(crate) mod exchange;
 mod item_faults;
 pub(crate) mod outlines;
 pub(crate) mod packages;
+mod placing;
 pub mod previews;
 pub(crate) mod question_sets;
 pub mod questions;
 pub(crate) mod readings;
 pub(crate) mod references;
+mod storing;
 pub mod test_assembly;
-mod test_storing;
 pub(crate) mod test_templates;
 pub(crate) mod topics;
 
@@ -58,7 +59,7 @@ impl ContentKind {
     }
 
     /// The kind as the kernel's client names it.
-    pub(crate) const fn of_kernel(self) -> provatia_kernel_client::ContentKind {
+    pub(crate) const fn to_kernel(self) -> provatia_kernel_client::ContentKind {
         match self {
             Self::Item => provatia_kernel_client::ContentKind::Item,
             Self::Test => provatia_kernel_client::ContentKind::Test,
@@ -69,7 +70,7 @@ impl ContentKind {
 
     /// The kind the kernel's client names `kind`, or `None` for one a later
     /// kernel added.
-    pub(crate) const fn from_kernel(kind: provatia_kernel_client::ContentKind) -> Option<Self> {
+    pub(crate) const fn of_kernel(kind: provatia_kernel_client::ContentKind) -> Option<Self> {
         match kind {
             provatia_kernel_client::ContentKind::Item => Some(Self::Item),
             provatia_kernel_client::ContentKind::Test => Some(Self::Test),
@@ -88,7 +89,7 @@ async fn content_named<I: FromStr>(
     identifier: &str,
 ) -> Result<Option<I>, ApiError> {
     let query = ContentQuery {
-        kind: Some(kind.of_kernel()),
+        kind: Some(kind.to_kernel()),
         qti_identifier: Some(identifier),
         ..ContentQuery::default()
     };

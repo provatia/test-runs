@@ -46,7 +46,7 @@ function queueOf(entries: readonly ObservedEntry[]) {
   return {
     names: () => held.queue?.starting.map(({ id }) => id),
     looked: () => held.queue?.looked.map(({ id }) => id),
-    came: () => held.queue?.came.map(({ id }) => id),
+    came: () => held.queue?.came.entries.map(({ id }) => id),
     served: () => [...(held.queue?.served ?? [])],
     touch: () => held.queue?.onTouch(),
     observe: (given: readonly ObservedEntry[]) => {
@@ -58,6 +58,7 @@ function queueOf(entries: readonly ObservedEntry[]) {
 test("who has waited longest stands first, and who comes later last", () => {
   const queue = queueOf([waits("Budi", 4), waits("Ani", 2)]);
   expect(queue.names()).toEqual(["Ani", "Budi"]);
+  expect(queue.came()).toEqual([]);
   queue.observe([waits("Citra", 1), waits("Budi", 4), waits("Ani", 2)]);
   expect(queue.names()).toEqual(["Ani", "Budi", "Citra"]);
   expect(queue.came()).toEqual(["Citra"]);
@@ -85,6 +86,22 @@ test("one who moves to another computer, or is paused, stands apart from those w
   expect(queue.names()).toEqual(["Ani"]);
   expect(queue.looked()).toEqual(["Dimas", "Citra"]);
   expect(queue.served()).toEqual(["Ani"]);
+});
+
+test("one who is in both lists read, since they changed between the two, stands once", () => {
+  const attempt = {
+    id: "att_1",
+    state: "suspended",
+    remaining_times: [],
+    items_presented: 1,
+    items_responded: 0,
+  } as const;
+  const queue = queueOf([]);
+  queue.observe([
+    { ...admitted("Dimas"), attempt },
+    { ...waits("Dimas", 3), attempt },
+  ]);
+  expect(queue.looked()).toEqual(["Dimas"]);
 });
 
 test("one who is served keeps their place until the list is left alone", async () => {

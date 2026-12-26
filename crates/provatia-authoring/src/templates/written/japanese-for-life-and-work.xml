@@ -4,10 +4,11 @@
     identifier="japanese-for-life-and-work" title="Japanese for living and working in Japan">
   <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="250"/>
   <qti-outcome-declaration identifier="JFT_SCALED_LEVEL" view="candidate" interpretation="Assessment result, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
-    <qti-interpolation-table default-value="＊">
+    <qti-interpolation-table>
       <qti-interpolation-table-entry source-value="200" target-value="A2.2 (A2)"/>
       <qti-interpolation-table-entry source-value="175" target-value="A2.1"/>
       <qti-interpolation-table-entry source-value="145" target-value="A1"/>
+      <qti-interpolation-table-entry source-value="10" target-value="＊"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="SCRIPT" view="candidate" interpretation="Script and Vocabulary, correct answers, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="12"/>

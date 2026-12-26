@@ -1,7 +1,7 @@
 {
   "name": "@provatia/end-to-end",
   "version": "0.0.0",
-  "description": "The end-to-end tests: a launch from a learning platform, attempts through the kernel's API, an examination through both interfaces, the simulations of testing programmes, and the local start. Not released.",
+  "description": "The end-to-end tests, a suite for each way in which people and clients use the services. Not released.",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,6 +20,7 @@
     "@provatia/player": "workspace:*",
     "@provatia/player-components": "workspace:*",
     "@provatia/player-testing": "workspace:*",
-    "@provatia/staff-interface": "workspace:*"
+    "@provatia/staff-interface": "workspace:*",
+    "@provatia/tokens": "workspace:*"
   }
 }

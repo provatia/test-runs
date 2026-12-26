@@ -19,14 +19,8 @@ import {
   type ExaminationsStrings,
   examinationsStrings,
 } from "../../../locales/part-strings.ts";
-import { shownTime } from "../../../time/shown.ts";
+import { shownMinutes, shownTime } from "../../../time/shown.ts";
 import { MINUTE_SECONDS } from "../../../time/units.ts";
-
-/**
- * How the QTI identifier of a test that the platform assembled begins, which
- * it made up, and which tells nobody anything.
- */
-const ASSEMBLED = "assembled-";
 
 /** A happening, with its place in the record, which tells it from its like. */
 type PlacedHappening = Happening & { readonly place: number };
@@ -81,10 +75,15 @@ export function Written({
 }
 
 /** What the record tells of `happening` besides its type and who did it. */
-function Details({ happening }: { readonly happening: Happening }): ReactNode {
-  const areaStrings = examinationsStrings.useStrings();
-  const words = areaStrings.incidents;
-  const number = new Intl.NumberFormat(useLanguage());
+function Details({
+  happening,
+  unitName,
+}: {
+  readonly happening: Happening;
+  readonly unitName: (identifier: string) => string;
+}): ReactNode {
+  const { marking } = examinationsStrings.useStrings();
+  const language = useLanguage();
   const {
     incident,
     item,
@@ -97,20 +96,20 @@ function Details({ happening }: { readonly happening: Happening }): ReactNode {
   return (
     <>
       {place !== undefined ? (
-        `, ${areaStrings.marking.question(place)}`
+        `, ${marking.question(place)}`
       ) : item === undefined ? null : (
         <>
           , <code>{item}</code>
         </>
       )}
-      {unit === undefined || unit.startsWith(ASSEMBLED) ? null : (
+      {unit === undefined ? null : (
         <>
-          , <code>{unit}</code>
+          , <span lang="">{unitName(unit)}</span>
         </>
       )}
       {seconds === undefined
         ? null
-        : `, ${words.minutesGiven(number.format(seconds / MINUTE_SECONDS))}`}
+        : `, ${shownMinutes(seconds / MINUTE_SECONDS, language)}`}
       {moved === undefined ? null : (
         <p className="staff-written">{movedText(moved)}</p>
       )}
@@ -123,8 +122,11 @@ function Details({ happening }: { readonly happening: Happening }): ReactNode {
 /** The record `loaded`, the last thing that happened first. */
 export function EntryRecordSection({
   loaded,
+  unitName,
 }: {
   readonly loaded: Loaded<EntryRecord>;
+  /** What a unit of the test with that QTI identifier is called. */
+  readonly unitName: (identifier: string) => string;
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().incidents;
@@ -150,10 +152,10 @@ export function EntryRecordSection({
         }
       >
         <ActorName actor={happening.actor} names={names} />
-        <Details happening={happening} />
+        <Details happening={happening} unitName={unitName} />
       </Row>
     ),
-    [words, language, names],
+    [words, language, names, unitName],
   );
   return (
     <section className="staff-section">

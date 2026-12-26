@@ -12,10 +12,15 @@ import {
   open,
   place,
   publishExamination,
+  question,
   through,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { expectOptions, timeLeftRun } from "../steps/question-screen.ts";
+import {
+  expectOptions,
+  flagRun,
+  timeLeftRun,
+} from "../steps/question-screen.ts";
 import { scoresReadRun } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
@@ -46,7 +51,7 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
   await timeLeftRun(runs, ani);
   await runs.run("directions in the candidate language", async () => {
     await expect(ani.getByRole("note", { name: "Translations" })).toHaveText(
-      "Soal nomor 1: pilih jawaban yang benar.",
+      "Pilih jawaban yang benar.",
     );
   });
   await runs.run("japanese in its font", async () => {
@@ -75,22 +80,10 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
     ).toBeVisible();
     await ani.keyboard.press("Escape");
   });
-  await runs.run("flag a question", async () => {
-    await ani.locator('[part="next"]').click();
-    // A flag pressed before the move ends would flag the first question.
-    await expect(ani.getByRole("note", { name: "Translations" })).toHaveText(
-      "Soal nomor 2: pilih jawaban yang benar.",
-    );
-    const flag = ani
-      .getByRole("checkbox", { name: "Flag" })
-      .or(ani.getByRole("button", { name: "Flag" }));
-    await flag.click();
-    await place(ani).click();
-    await expect(
-      ani.getByRole("button", { name: /^Question 2, .*\bflagged\b/ }),
-    ).toBeVisible();
-    await ani.keyboard.press("Escape");
-  });
+  await ani.locator('[part="next"]').click();
+  // A flag pressed before the move ends would flag the first question.
+  await expect(question(ani, 2)).toBeVisible();
+  await flagRun(runs, ani, 2);
   await checkAnswers(ani);
   await runs.run("confirmation before end of section", async () => {
     await expect(ani.getByText("11 questions not answered")).toBeVisible();
@@ -118,9 +111,7 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
   const goOn = ani.locator('provatia-answer-check [part="go-on"]');
   await runs.run("move on confirmed when unanswered", async () => {
     for (const number of [25, 26]) {
-      await expect(
-        ani.getByText(`Question ${String(number)}: choose the right answer.`),
-      ).toBeVisible();
+      await expect(question(ani, number)).toBeVisible();
       await ani.locator('[part="next"]').click();
       await expect(
         ani.getByText("You have not answered this question"),
@@ -129,8 +120,7 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
     }
   });
   // From the last question of Listening, Next goes on to Reading.
-  const reading = ani.getByText("Question 37: choose the right answer.");
-  await through(ani, reading);
+  await through(ani, question(ani, 37));
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {

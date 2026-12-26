@@ -6,21 +6,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { layoutFailures } from "@provatia/browser-testing/layout";
 
 import { type Hand, keyboard } from "../steps/hands.ts";
-import { learningPlatformUrl, REVIEWED_RESOURCE_LINK } from "./addresses.ts";
-import { completePlanets } from "./planets.ts";
+import {
+  begin,
+  newLearner,
+  REVIEWED_RESOURCE_LINK,
+} from "./learning-platform.ts";
+import { completePlanets } from "./player-page.ts";
 
 test.use({ viewport: { width: 320, height: 640 } });
-
-/** Begins in `page` what the learning platform's `path` begins for `parameters`. */
-async function begin(
-  page: Page,
-  path: "/launch" | "/deep-linking",
-  parameters: Record<string, string>,
-): Promise<void> {
-  const address = new URL(path, learningPlatformUrl());
-  address.search = new URLSearchParams(parameters).toString();
-  await page.goto(address.href);
-}
 
 /**
  * Expects no failure of the screen that `page` shows, in `hand` and in its
@@ -62,7 +55,7 @@ test("a learner who finished the test opens their answers with a keyboard alone"
 }) => {
   const hand = await keyboard(page);
   const launch = {
-    user: `learner-${crypto.randomUUID()}`,
+    user: newLearner(),
     link: REVIEWED_RESOURCE_LINK,
     role: "Learner",
   };

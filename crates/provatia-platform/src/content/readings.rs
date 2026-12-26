@@ -3,12 +3,13 @@
 
 use std::fmt::Display;
 
-use time::{Duration, OffsetDateTime};
+use time::Duration;
 
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::problem::ApiError;
+use crate::database::read_time;
 use crate::records::{self, AuditRecord};
 use crate::state::ApiState;
 
@@ -37,13 +38,13 @@ pub(crate) async fn record(
 ) -> Result<(), ApiError> {
     let actor = authenticated.actor();
     let record = record_of(content, version);
-    let since = OffsetDateTime::now_utc() - STANDS_FOR;
     change(
         &state.database,
         authenticated.organization(),
         actor,
         Access::Scope(scope),
         async |transaction| {
+            let since = read_time(&mut *transaction).await? - STANDS_FOR;
             let stands = records::is_recorded_since(transaction, actor, &record, since).await?;
             Ok(Changed::recorded_if(!stands, (), record))
         },

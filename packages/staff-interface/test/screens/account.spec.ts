@@ -76,8 +76,6 @@ administratorTest(
 test("a staff member's password change is refused for a wrong password, and the new one signs them in", async ({
   page,
 }) => {
-  // Three codes, each of a later time step of 30 s.
-  test.setTimeout(180_000);
   const [{ strings }] = LANGUAGES;
   const enrolled = await enrolledAdministrator(
     uniqueEmailAddress(),

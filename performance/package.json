@@ -8,6 +8,7 @@
     "check-types": "tsc --project tsconfig.json && tsc --project k6/tsconfig.json"
   },
   "devDependencies": {
+    "@provatia/kernel-client": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",
     "@provatia/platform-client": "workspace:*",
     "@provatia/platform-testing": "workspace:*",

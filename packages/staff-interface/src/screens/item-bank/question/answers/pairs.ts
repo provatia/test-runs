@@ -20,7 +20,7 @@ import {
   written,
 } from "./asked.ts";
 import { chooseFaults, chooseMembers, chooseOf } from "./choose.ts";
-import { drawnName } from "./names.ts";
+import { drawnIdentifier } from "./identifiers.ts";
 
 /** The `id` of each entry and each match of `pairs`. */
 function namesOf({ entries, matches }: DraftPairs): readonly string[] {
@@ -29,7 +29,7 @@ function namesOf({ entries, matches }: DraftPairs): readonly string[] {
 
 /** An empty match, whose `id` is none of `taken`, matched once. */
 function emptyMatch(taken: readonly string[]): DraftColumn {
-  return { id: drawnName(taken), text: "", takes: 1 };
+  return { id: drawnIdentifier(taken), text: "", takes: 1 };
 }
 
 /**
@@ -42,7 +42,7 @@ export function withPair(
 ): DraftPairs {
   const taken = [...namesOf(pairs), ...spent];
   const match = emptyMatch(taken);
-  const id = drawnName([...taken, match.id]);
+  const id = drawnIdentifier([...taken, match.id]);
   return {
     entries: [...pairs.entries, { id, text: "", rights: [match.id] }],
     matches: [...pairs.matches, match],
@@ -153,12 +153,13 @@ export function pairFaults(asked: Asked, place: Place): readonly Fault[] {
       faults.push({ kind: "match", at: place(`match-${rights[0] ?? id}`) });
     }
   }
-  const [free] = entries.filter(({ text }) => isBlank(text));
+  // Pairs that share a match may all be written, and still lack a second one.
+  const lacking = entries.find(({ text }) => isBlank(text)) ?? entries.at(-1);
   if (
     faults.length === 0 &&
     (whole.entries.length < 1 || whole.matches.length < 2)
   ) {
-    faults.push({ kind: "pairs", at: place(`entry-${free?.id ?? ""}`) });
+    faults.push({ kind: "pairs", at: place(`entry-${lacking?.id ?? ""}`) });
   }
   return [
     ...faults,

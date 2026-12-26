@@ -23,28 +23,6 @@ import { Page } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { ShownOnce } from "../shown-once.tsx";
 
-/** Every scope, those of one subject together. */
-const SCOPES: readonly Scope[] = [
-  "content:read",
-  "content:write",
-  "candidates:read",
-  "candidates:write",
-  "examinations:read",
-  "examinations:write",
-  "admission:write",
-  "invigilation:read",
-  "invigilation:write",
-  "coordination:write",
-  "marks:read",
-  "marks:write",
-  "results:read",
-  "results:release",
-  "results:write",
-  "records:delete",
-  "events:read",
-  "audit:read",
-];
-
 /** The form; `onIssued` is given the credential it issues. */
 function IssueForm({
   onIssued,
@@ -92,7 +70,7 @@ function IssueForm({
       />
       <CheckboxGroup<Scope>
         label={areaStrings.platformCredentials.scopes}
-        options={SCOPES.map((scope) => ({
+        options={(Object.keys(scopeDescriptions) as Scope[]).map((scope) => ({
           value: scope,
           label: scopeDescriptions[scope],
           description: <code>{scope}</code>,

@@ -13,7 +13,7 @@ flowchart LR
   finish -. "once released" .-> result["Your result<br/>with the same code"]
 ```
 
-A name in bold is a button, a field, or a heading as your screen shows it. "…" stands for what the screen fills in, such as your name or a number. The pages are in the language your access needs ask for, otherwise in your browser's language, English or Indonesian; **Language**, at the top of each page, changes it.
+A name in bold is a button, a field, or a heading as your screen shows it. "…" stands for what the screen fills in, such as your name or a number. The pages are in the language your access needs ask for, otherwise in your browser's language, English or Indonesian; **Language**, at the top of each page but that of the questions, changes it.
 
 | Task | Section |
 |---|---|
@@ -153,11 +153,13 @@ For anyone shown a score report, such as a school or an employer.
 | "This examination is taken in Safe Exam Browser." | Press **Open Safe Exam Browser**, and enter your code there |
 | "It is more than 12 hours since your code was entered here. Enter it again to go on." | Enter the code again. An examination you left goes on where you were, while its time runs |
 | **You were not let in** | Ask whoever gave you the code. **Enter a code again** tries once more |
-| **You are waiting on another page** | Your code was entered elsewhere. If that was not you, tell whoever gave you the code |
-| **Your examination goes on elsewhere** | It was opened on another device. If that was not you, tell whoever gave you the code now |
+| **You are no longer waiting here** | Your code was replaced, or entered elsewhere. With a new code, press **Enter a code again**. If it was not you who entered it, tell whoever gave you the code |
+| **Your examination goes on elsewhere** | Your code was replaced, or entered elsewhere. With a new code, press **Enter a code again**. If it was not you who entered it, tell whoever gave you the code now |
 | "The start code is not released yet. Wait until your invigilator announces it." | Wait for the announcement |
 | "This start code is not the one announced. Check it, or ask your invigilator." | Type the code again: it may have changed |
 | "The examination is paused. Press Start once it goes on." | Wait, then press **Start** |
+| "It could not start. …" | Tell your invigilator, or whoever gave you the code, and press **Start** again |
+| **The service is suspended** | Ask whoever gave you the code what to do. Every answer already saved is kept |
 | **This examination is no longer open** | If you took it, your answers are saved. If not, speak to whoever gave you the code |
 | **Your examination was ended for you.** | Ask whoever gave you the code why |
 | "If this page does not open, load it again. …" | Load it again. If it says so once more, update your browser, or use another device |

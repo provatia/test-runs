@@ -110,15 +110,18 @@ pub(crate) async fn sign_in(
         code: &request.code,
         device_cookie: device_cookie(&headers),
     };
-    let signed_in = sessions::sign_in(
-        &pool,
-        &key,
-        &hashing,
-        &request.email_address,
-        &credentials,
-        totp::current_step(),
-        user_agent(&headers),
-    )
+    let signed_in = async {
+        sessions::sign_in(
+            &pool,
+            &key,
+            &hashing,
+            &request.email_address,
+            &credentials,
+            totp::current_step(&pool).await?,
+            user_agent(&headers),
+        )
+        .await
+    }
     .await;
     metrics::record_sign_in(match &signed_in {
         Ok(_) => Outcome::Accepted,
@@ -132,13 +135,9 @@ pub(crate) async fn sign_in(
                  together",
         )
         .with_session_challenge(),
-        SignInError::Database(error) => error.into(),
-        SignInError::Hash(error) => error.into(),
-        SignInError::Sealed(_) | SignInError::Unreadable => {
-            ApiError::internal(&error.to_string(), [("error", json!(log::chain(&error)))])
-        }
+        error => error.into(),
     })?;
-    end_former(&pool, &headers).await?;
+    end_former(&pool, &headers).await;
     let cookies = [
         set_cookie(&started.session),
         set_device_cookie(&started.device_cookie),
@@ -147,11 +146,17 @@ pub(crate) async fn sign_in(
 }
 
 /// Ends the staff session that the browser which sent `headers` held, once
-/// another has started in it.
-async fn end_former(pool: &PgPool, headers: &HeaderMap) -> Result<(), sqlx::Error> {
-    match session_cookie(headers) {
-        Some(former) => sessions::end_former(pool, former).await,
-        None => Ok(()),
+/// another has started in it. The sign-in stands when that fails: its code or
+/// its link is used up, and the former staff session ends unused.
+async fn end_former(pool: &PgPool, headers: &HeaderMap) {
+    let Some(former) = session_cookie(headers) else {
+        return;
+    };
+    if let Err(error) = sessions::end_former(pool, former).await {
+        log::error(
+            "the former staff session of a browser is not ended",
+            [("error", json!(log::chain(&error)))],
+        );
     }
 }
 
@@ -195,8 +200,9 @@ pub(crate) async fn sign_out(
         Actor::StaffMember(staff_member),
         Access::Own,
         async |transaction| {
-            sessions::sign_out(transaction, &session.secret).await?;
-            Ok(Changed::recorded(
+            let ended = sessions::sign_out(transaction, &session.secret).await?;
+            Ok(Changed::recorded_if(
+                ended,
                 (StatusCode::NO_CONTENT, [(SET_COOKIE, removed_cookie())]).into_response(),
                 AuditRecord::new("staff.sign_out", &staff_member),
             ))
@@ -385,24 +391,18 @@ pub(crate) async fn confirm_enrollment(
     let (organization, secret) = link_secret(&headers)?;
     let ConfirmEnrollment { code } = ConfirmEnrollment::read(members)?;
     let staff_member = staff_member_of(database.pool(), organization, secret).await?;
-    let (session, device_cookie) = change(
+    let (session, device) = change(
         &database,
         organization,
         Actor::StaffMember(staff_member),
         Access::Own,
         async |transaction| {
-            let is_active = links::confirm_enrollment(
-                transaction,
-                &key,
-                organization,
-                secret,
-                &code,
-                totp::current_step(),
-            )
-            .await
-            .map_err(refusal)?;
-            let device_cookie =
-                device_cookies::insert(transaction, organization, staff_member).await?;
+            let step = totp::current_step(&mut *transaction).await?;
+            let is_active =
+                links::confirm_enrollment(transaction, &key, organization, secret, &code, step)
+                    .await
+                    .map_err(refusal)?;
+            let device = device_cookies::insert(transaction, organization, staff_member).await?;
             let mut records = vec![AuditRecord::new("staff.enroll", &staff_member)];
             let mut session = None;
             if is_active {
@@ -413,21 +413,19 @@ pub(crate) async fn confirm_enrollment(
                 session = Some(sessions::insert(transaction, member, user_agent(&headers)).await?);
                 records.push(AuditRecord::new("staff.sign_in", &staff_member));
             }
-            Ok(Changed::of_each(
-                (session, device_cookie),
-                records,
-                Vec::new(),
-            ))
+            Ok(Changed::of_each((session, device), records, Vec::new()))
         },
     )
     .await?;
     if session.is_some() {
         metrics::record_sign_in(Outcome::Accepted);
-        end_former(database.pool(), &headers).await?;
+        end_former(database.pool(), &headers).await;
     }
     let session = session.as_deref().map(set_cookie);
-    let device = set_device_cookie(&device_cookie);
-    Ok(giving(session.into_iter().chain([device])))
+    let device = device_cookies::cookie_with(&device, device_cookie(&headers), None);
+    Ok(giving(
+        session.into_iter().chain([set_device_cookie(&device)]),
+    ))
 }
 
 /// The staff member the sign-in link of `secret` was issued for, while it

@@ -11,7 +11,7 @@
 import { isPoints, MAX_OPTIONS } from "../answers/asked.ts";
 import { wholeText } from "../words.ts";
 import {
-  isBlank,
+  isEmptyText,
   lettersOf,
   PICTURE,
   type PlainQuestion,
@@ -285,7 +285,7 @@ function isWrittenAsEssay({
   const [, number] = NUMBER_FIRST.exec(first) ?? [];
   return (
     options.length === 0 &&
-    !isBlank([...answers, ...explanation].join("")) &&
+    !isEmptyText([...answers, ...explanation].join("")) &&
     !isStated(first) &&
     (number === undefined ||
       text.every((line) => NUMBERED.exec(line)?.[1] !== number)) &&
@@ -305,7 +305,7 @@ function blockOf(written: Written): Block {
   const guide = isWrittenAsEssay(written) ? answers : undefined;
   const leftOut = new Set<LeftOut>();
   const said = (guide === undefined ? answers : [])
-    .filter((answer) => !isBlank(answer))
+    .filter((answer) => !isEmptyText(answer))
     .map(saidIn);
   const stated = [...new Set(said.map((each) => each.stated))].join(", ");
   const points = pointsIn(stated);
@@ -321,10 +321,10 @@ function blockOf(written: Written): Block {
     points: points.get(letterOf(index)),
   }));
   if (
-    isBlank(text) ||
+    isEmptyText(text) ||
     (texts.length < 2 && guide === undefined) ||
     texts.length > MAX_OPTIONS ||
-    texts.some((option) => isBlank(option.text))
+    texts.some((option) => isEmptyText(option.text))
   ) {
     return unreadOf([...lines, ...options]);
   }
@@ -505,10 +505,10 @@ function keysAt(
   if (first === undefined) {
     return undefined;
   }
-  const { words, keyed, number, answer = "" } = first;
+  const { words, keyed, answer = "" } = first;
   let end = index;
   if (keyed === undefined) {
-    if (number !== undefined || answer !== "" || !headsAnswers(words)) {
+    if (answer !== "" || !headsAnswers(words)) {
       return undefined;
     }
     const isOfHeading =
@@ -518,11 +518,12 @@ function keysAt(
       );
     end += isOfHeading ? 2 : 1;
   }
-  const keys = [];
+  const given = [];
   for (let line = lines[end]; line?.keyed; line = lines[end]) {
-    keys.push(...line.keyed.keys);
+    given.push(line.keyed.keys);
     end += 1;
   }
+  const keys = given.flat();
   if (keys.length < 2) {
     return undefined;
   }
@@ -618,7 +619,7 @@ function blocksOfLines(text: string): readonly Block[] {
         begins()
       );
     }
-    const isStep = number > 1 && number === (current.step ?? NaN) + 1;
+    const isStep = number === (current.step ?? NaN) + 1;
     return isOwn() || (!isStep && begins());
   };
   /** Whether `line`, at `index`, begins another question after `current`. */

@@ -1,5 +1,7 @@
 //! The keys that no candidate can give, and the items that score nobody.
 
+use std::time::{Duration, Instant};
+
 use provatia_qti::{AssessmentItem, Identifier, UnmatchedKey};
 
 use crate::support;
@@ -169,9 +171,9 @@ fn a_key_of_more_answers_than_a_candidate_can_give_is_reported_where_all_of_it_i
     const IMAGE: &str = r#"<img src="orbits.svg" alt="Orbits" width="400" height="200"/>"#;
     const ABC: [&str; 3] = ["A", "B", "C"];
     const XYZ: [&str; 3] = ["X", "Y", "Z"];
-    let once = r#" match-max="1""#;
+    let twice = r#" match-max="2""#;
     let choices = each("qti-simple-choice", ABC, "", "x");
-    let row = |identifiers| each("qti-simple-associable-choice", identifiers, once, "x");
+    let row = |identifiers| each("qti-simple-associable-choice", identifiers, twice, "x");
     let spots = |element, identifiers, more: &str| {
         let attributes = format!(r#" shape="circle" coords="9,9,9"{more}"#);
         each(element, identifiers, &attributes, "")
@@ -192,7 +194,7 @@ fn a_key_of_more_answers_than_a_candidate_can_give_is_reported_where_all_of_it_i
         (
             "graphic-associate",
             "pair",
-            format!("{IMAGE}{}", spots("qti-associable-hotspot", ABC, once)),
+            format!("{IMAGE}{}", spots("qti-associable-hotspot", ABC, twice)),
         ),
         (
             "match",
@@ -206,7 +208,7 @@ fn a_key_of_more_answers_than_a_candidate_can_give_is_reported_where_all_of_it_i
             "directedPair",
             format!(
                 "{}<p>{}</p>",
-                each("qti-gap-text", ABC, once, "x"),
+                each("qti-gap-text", ABC, twice, "x"),
                 each("qti-gap", XYZ, "", "")
             ),
         ),
@@ -215,8 +217,8 @@ fn a_key_of_more_answers_than_a_candidate_can_give_is_reported_where_all_of_it_i
             "directedPair",
             format!(
                 "{IMAGE}{}{}",
-                each("qti-gap-img", ABC, once, IMAGE),
-                spots("qti-associable-hotspot", XYZ, once)
+                each("qti-gap-img", ABC, twice, IMAGE),
+                spots("qti-associable-hotspot", XYZ, twice)
             ),
         ),
     ];
@@ -266,6 +268,140 @@ fn a_key_of_more_answers_than_a_candidate_can_give_is_reported_where_all_of_it_i
     let mapped = correct("A, B, C") + "<qti-mapping>" + &entries.concat() + "</qti-mapping>";
     let mapped = chosen(2, &mapped, "map_response");
     assert_eq!(mapped, (vec![], false), "a point for each");
+}
+
+/// Interactions whose options keep to a match group or a `match-max`: in the
+/// match interaction `A` goes with `Y` alone, and elsewhere an option is in
+/// one pair or in two.
+const CONSTRAINED: [(&str, &str); 5] = [
+    (
+        "match",
+        r#"<qti-simple-match-set><qti-simple-associable-choice identifier="A" match-max="2" match-group="Y"/><qti-simple-associable-choice identifier="B" match-max="2"/></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="X" match-max="2"/><qti-simple-associable-choice identifier="Y" match-max="2" match-group="A"/></qti-simple-match-set>"#,
+    ),
+    (
+        "associate",
+        r#"<qti-simple-associable-choice identifier="A" match-max="2"/><qti-simple-associable-choice identifier="B" match-max="1"/><qti-simple-associable-choice identifier="C" match-max="2"/>"#,
+    ),
+    (
+        "gap-match",
+        r#"<qti-gap-text identifier="A" match-max="1">a</qti-gap-text><qti-gap-text identifier="B" match-max="2">b</qti-gap-text><p><qti-gap identifier="X"/><qti-gap identifier="Y"/></p>"#,
+    ),
+    (
+        "graphic-gap-match",
+        r#"<img src="orbits.svg" alt="Orbits"/><qti-gap-text identifier="A" match-max="1">a</qti-gap-text><qti-gap-text identifier="B" match-max="2">b</qti-gap-text><qti-associable-hotspot identifier="X" shape="circle" coords="9,9,9" match-max="2"/><qti-associable-hotspot identifier="Y" shape="circle" coords="9,9,9" match-max="2"/>"#,
+    ),
+    (
+        "choice",
+        r#"<qti-simple-choice identifier="A"/><qti-simple-choice identifier="B"/>"#,
+    ),
+];
+
+/// One of [`CONSTRAINED`], a key that a candidate can give, one that no
+/// candidate can, the value of it that is wrong, and how many of its values
+/// an answer holds where each is right by itself.
+type Keys = (
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    Option<u64>,
+);
+
+const KEYS: [Keys; 10] = [
+    ("match", "A Y", "A X", Some("A X"), None),
+    ("match", "B X", "B Y", Some("B Y"), None),
+    ("match", "A Y, B X", "B X, B X", None, Some(1)),
+    ("associate", "A B, C A", "A A, C B", Some("A A"), None),
+    ("associate", "A C, A B", "B A, B C", None, Some(1)),
+    ("associate", "A C", "A C, C A", None, Some(1)),
+    ("gap-match", "B X, B Y", "A X, A Y", None, Some(1)),
+    ("gap-match", "A X, B Y", "A X, B X", None, Some(1)),
+    (
+        "graphic-gap-match",
+        "B X, B X, A Y",
+        "B X, B X, A X",
+        None,
+        Some(2),
+    ),
+    ("choice", "A, B", "A, A", None, Some(1)),
+];
+
+/// The test of interpretation INT-030 of the conformance suite.
+/// qti/content-inspection#Pair outside a match group
+/// qti/content-inspection#Choice paired with itself
+/// qti/content-inspection#Option used more often than its match-max
+#[test]
+fn a_key_keeps_the_match_group_and_the_match_max_of_each_option() {
+    for (interaction, given, key, wrong, most) in KEYS {
+        let content = CONSTRAINED.iter().find(|(name, _)| *name == interaction);
+        let (_, content) = content.expect("the interaction is among them");
+        let (base_type, limit) = match interaction {
+            "choice" => ("identifier", "max-choices"),
+            "associate" => ("pair", "max-associations"),
+            _ => ("directedPair", "max-associations"),
+        };
+        let declared = format!(r#"cardinality="multiple" base-type="{base_type}""#);
+        let body = format!(
+            r#"<qti-{interaction}-interaction response-identifier="RESPONSE" {limit}="0">{content}</qti-{interaction}-interaction>"#
+        );
+        let sound = item(&declared, &correct(given), &body, "match_correct");
+        assert_eq!(sound.unmatched_keys(), [], "{interaction} {given}");
+        assert!(!sound.scores_nobody(), "{interaction} {given}");
+        let faulty = item(&declared, &correct(key), &body, "match_correct");
+        let [reported] = &faulty.unmatched_keys()[..] else {
+            panic!("{interaction} {key}: one key is reported");
+        };
+        assert!(
+            reported.values.iter().map(String::as_str).eq(wrong),
+            "{interaction} {key}: {:?}",
+            reported.values
+        );
+        assert_eq!(reported.most, most, "{interaction} {key}");
+        assert!(faulty.scores_nobody(), "{interaction} {key}");
+    }
+}
+
+/// Of about as many options and values as a document may hold: to look for
+/// each value among all options takes far longer.
+#[test]
+fn a_large_key_is_inspected_in_time_that_grows_with_its_size() {
+    let each = |prefix: &str, count: u32, element: &str, more: &str| -> String {
+        let option = |index| format!(r#"<{element} identifier="{prefix}{index}"{more}/>"#);
+        (0..count).map(option).collect()
+    };
+    let associable = |prefix| {
+        let more = r#" match-max="1""#;
+        let choices = each(prefix, 14_000, "qti-simple-associable-choice", more);
+        format!("<qti-simple-match-set>{choices}</qti-simple-match-set>")
+    };
+    let choices = each("A", 30_000, "qti-simple-choice", "");
+    let questions = [
+        (
+            r#"cardinality="multiple" base-type="identifier""#,
+            (0..30_000).map(|index| format!("A{index}")).collect(),
+            format!(
+                r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="0">{choices}</qti-choice-interaction>"#
+            ),
+        ),
+        (
+            r#"cardinality="multiple" base-type="directedPair""#,
+            (0..14_000)
+                .map(|index| format!("A{index} X{index}"))
+                .collect::<Vec<_>>(),
+            format!(
+                r#"<qti-match-interaction response-identifier="RESPONSE" max-associations="0">{}{}</qti-match-interaction>"#,
+                associable("A"),
+                associable("X")
+            ),
+        ),
+    ];
+    for (declared, key, body) in questions {
+        let item = item(declared, &correct(&key.join(", ")), &body, "match_correct");
+        let began = Instant::now();
+        assert_eq!(item.unmatched_keys(), []);
+        let taken = began.elapsed();
+        assert!(taken < Duration::from_secs(5), "{declared}: {taken:?}");
+    }
 }
 
 /// qti/content-inspection#Key that template processing sets

@@ -8,12 +8,13 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::capped_list::CappedList;
+use crate::content_inspection;
 use crate::diagnostics::{Diagnostic, DocumentError, MAX_DIAGNOSTICS_REPORTED, Position, excerpt};
 use crate::element::extension_naming;
 use crate::element::ids::{self, ElementIds, IdType};
 use crate::element::unsafe_markup::{self, Reading};
 use crate::simple_types::{ExtensionAttribute, FromText};
-use crate::xml::{self, Attribute, Element, Name, Node, QTI, XML, XSI};
+use crate::xml::{self, Attribute, Element, Name, QTI, XML, XSI};
 
 /// The thing read violates the binding, and every violation has been
 /// reported.
@@ -99,6 +100,11 @@ impl Reporter {
             self.earliest.pop();
             self.omitted += 1;
         }
+    }
+
+    /// Records each of `diagnostics`.
+    pub(crate) fn add_all(&mut self, diagnostics: impl Iterator<Item = Diagnostic>) {
+        diagnostics.for_each(|diagnostic| self.add(diagnostic));
     }
 
     /// Records `attribute` of `element`, whose schema gives it `id_type`.
@@ -297,12 +303,12 @@ impl<'e> Attributes<'e> {
                     Some(diagnostic) => reporter.add(diagnostic),
                     None if attribute.name.local == "schemaLocation"
                         && self.element.position == reporter.root => {}
-                    None => report_undeclared(reporter, self.element, attribute),
+                    None => reporter.add(self.element.undeclared(attribute)),
                 }
                 continue;
             }
             if !kept(&attribute.name) {
-                report_undeclared(reporter, self.element, attribute);
+                reporter.add(self.element.undeclared(attribute));
                 continue;
             }
             let unsafe_markup = unsafe_markup::rejection(self.element, attribute, reading);
@@ -347,21 +353,10 @@ impl<'e> Children<'e> {
     /// Takes the content of `parent`, reporting any text other than
     /// whitespace, which this content model does not allow.
     pub(crate) fn new(reporter: &mut Reporter, parent: &'e Element) -> Self {
-        let mut elements = Vec::new();
-        for node in &parent.content {
-            match node {
-                Node::Element(element) => elements.push(element),
-                Node::Text { text, position } if !text.chars().all(xml::is_whitespace) => reporter
-                    .report(
-                        *position,
-                        format!("{} does not allow text content", parent.qualified),
-                    ),
-                Node::Text { .. } => {}
-            }
-        }
+        reporter.add_all(parent.stray_text());
         Self {
             parent,
-            elements,
+            elements: parent.elements().collect(),
             next: 0,
         }
     }
@@ -505,7 +500,7 @@ impl<'e> Children<'e> {
     /// Reports every child not matched.
     pub(crate) fn finish(&self, reporter: &mut Reporter) {
         for element in &self.elements[self.next..] {
-            report_not_allowed(reporter, element, self.parent);
+            reporter.add(element.not_allowed_in(self.parent));
         }
     }
 }
@@ -524,20 +519,8 @@ pub(crate) fn empty_content(reporter: &mut Reporter, element: &Element) {
 /// Reads the text content of a simple element, which must contain no
 /// element.
 pub(crate) fn text_content(reporter: &mut Reporter, element: &Element) -> String {
-    let mut text = String::new();
-    for node in &element.content {
-        match node {
-            Node::Text { text: part, .. } => text.push_str(part),
-            Node::Element(child) => reporter.report(
-                child.position,
-                format!(
-                    "{} allows text only, not {}",
-                    element.qualified, child.qualified
-                ),
-            ),
-        }
-    }
-    text
+    reporter.add_all(element.stray_elements());
+    element.text()
 }
 
 /// Reads the text content of an element with a simple type as a value,
@@ -574,7 +557,7 @@ pub(crate) fn not_allowed<T>(
     element: &Element,
     parent: &Element,
 ) -> Read<T> {
-    report_not_allowed(reporter, element, parent);
+    reporter.add(element.not_allowed_in(parent));
     Err(Reported)
 }
 
@@ -589,8 +572,8 @@ pub(crate) fn all<T>(read: Vec<Read<T>>) -> Read<Vec<T>> {
 }
 
 /// Reads a document from its tree, `element`, whose root is to be the
-/// element `root` in `namespace`, with `read`, then checks the model with
-/// `validate` once it has been built.
+/// element `root` in `namespace`, with `read`, checks the assets it refers
+/// to, then checks the model with `validate` once it has been built.
 pub(crate) fn tree<T>(
     element: &Element,
     namespace: &str,
@@ -605,6 +588,7 @@ pub(crate) fn tree<T>(
     }
     let model = read(&mut reporter, element);
     reporter.check_ids();
+    content_inspection::check_assets(&mut reporter, element);
     if let Ok(model) = &model {
         validate(&mut reporter, model, element.position);
     }
@@ -628,29 +612,6 @@ pub(crate) fn parse_text<T: FromText>(
             format!("{what} is \"{}\"; expected {}", excerpt(text), T::EXPECTED),
         ),
     }
-}
-
-/// Reports `element` as not allowed where it is, in `parent`, when reading
-/// goes on past it.
-pub(crate) fn report_not_allowed(reporter: &mut Reporter, element: &Element, parent: &Element) {
-    reporter.report(
-        element.position,
-        format!(
-            "{} is not allowed here in {}",
-            element.qualified, parent.qualified
-        ),
-    );
-}
-
-/// Reports `attribute` as one `element` does not allow.
-fn report_undeclared(reporter: &mut Reporter, element: &Element, attribute: &Attribute) {
-    reporter.report(
-        attribute.position,
-        format!(
-            "{} does not allow the attribute {}",
-            element.qualified, attribute.qualified
-        ),
-    );
 }
 
 /// A diagnostic a [`Reporter`] keeps, ordered by its position, then by when

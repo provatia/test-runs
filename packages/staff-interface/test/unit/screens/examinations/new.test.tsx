@@ -11,7 +11,9 @@ import {
   answerRequests,
   buttonOf,
   drawn,
+  heldAnswer,
   press,
+  settle,
   shownButton,
   showScreen,
 } from "../../../support.tsx";
@@ -65,6 +67,70 @@ test("the creation says until when candidates can start, and that nobody could o
   await chooseDay(1);
   expect(host.textContent).toContain(WORDS.consequence("tomorrow, 11:00"));
   expect(host.textContent).not.toContain(WORDS.hoursPassed);
+});
+
+test("the week offered for an examination has each day once, though a clock is set back in it", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const zone = vi
+    .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+    .mockReturnValue({
+      timeZone: "Europe/London",
+    } as Intl.ResolvedDateTimeFormatOptions);
+  onTestFinished(() => {
+    zone.mockRestore();
+    vi.useRealTimers();
+  });
+  // Half past midnight in London, on the day whose clock is set back at two.
+  vi.setSystemTime("2026-10-24T23:30:00Z");
+  answerRequests(() => ({ data: [] }));
+  const { host } = showScreen(
+    <NewExamination scopes={["examinations:write"]} />,
+  );
+  // It opens on Monday, the first working day to come.
+  press(await shownButton(host, "tomorrow"));
+  await drawn();
+  expect(
+    [...host.querySelectorAll(":popover-open .staff-options li")].map(
+      ({ textContent }) => textContent,
+    ),
+  ).toEqual([
+    "Today",
+    "Tomorrow",
+    "Tue 27 Oct",
+    "Wed 28 Oct",
+    "Thu 29 Oct",
+    "Fri 30 Oct",
+    "Sat 31 Oct",
+  ]);
+});
+
+test("a press meant for a test found before chooses none of those that have just come in its place", async () => {
+  settle(0);
+  const found = heldAnswer();
+  answerRequests((path) =>
+    path.startsWith("/v1/tests?")
+      ? found.answer
+      : { data: path === "/v1/tests" ? [titled("tst_tka", "TKA")] : [] },
+  );
+  const { host } = showScreen(
+    <NewExamination scopes={["examinations:write"]} />,
+  );
+  const blank = await shownButton(host, WORDS.whichTest);
+  press(blank);
+  const option = await shownButton(host, "TKA");
+  await userEvent.fill(host.querySelector("[type=search]") ?? host, "TKA");
+  await expect.poll(() => option.closest("ul")?.ariaBusy).toBe("true");
+  await found.give({
+    data: [titled("tst_sd", "TKA SD/MI"), titled("tst_tka", "TKA")],
+  });
+  await expect.poll(() => option.textContent).toBe("TKA SD/MI");
+
+  press(option);
+  await drawn();
+  expect(blank.textContent).toBe(WORDS.whichTest);
+  settle();
+  press(option);
+  await expect.poll(() => blank.textContent).toBe("TKA SD/MI");
 });
 
 /** platform/staff-interface/examinations#Make-up examination created for the absent */
@@ -292,12 +358,20 @@ test.for([
 );
 
 /** platform/staff-interface/examinations#Check turned off */
-test("a device check that a person set stays with another test", async () => {
-  const steps = ["Heard", { check: "none" }, "Heard too"] as const;
-  expect(await checkAfter(steps)).toBe("none");
-});
+test.for([
+  [["Heard too"], "none"],
+  [["Read", "Heard too"], "none"],
+] as const)(
+  "a device check that a person set stays with the further tests %o",
+  async ([further, check]) => {
+    expect(await checkAfter(["Heard", { check }, ...further])).toBe(check);
+  },
+);
 
 /** platform/staff-interface/examinations#Like an examination without a check */
-test("an examination made like another keeps the device check of that one", async () => {
-  expect(await checkAfter([], `?like=${DRAFT.id}`)).toBe("none");
-});
+test.for([[[]], [["Heard too"]], [["Read", "Heard too"]]] as const)(
+  "an examination made like another keeps the device check of that one after %o",
+  async ([steps]) => {
+    expect(await checkAfter(steps, `?like=${DRAFT.id}`)).toBe("none");
+  },
+);

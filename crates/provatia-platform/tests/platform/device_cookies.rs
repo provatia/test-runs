@@ -13,12 +13,10 @@ use serde_json::{Value, json};
 use tokio::task::JoinSet;
 
 use crate::instance::{
-    Answer, Enrolled, Instance, PASSWORD, SendChecked, session_of, wait_for_locks,
+    Answer, DEVICE_COOKIE, Enrolled, Instance, PASSWORD, SendChecked, code_now, cookie_of,
+    disclosed, session_of, wait_for_locks,
 };
 use crate::support::{KERNEL, enrolled_administrator, move_codes_back, staff_member_id};
-
-/// The name of the device cookie.
-const DEVICE_COOKIE: &str = "__Host-provatia-device";
 
 /// The answer to a sign-in for `email_address` with `password` and `code`,
 /// from a browser that presents `device_cookie`, if any.
@@ -38,29 +36,6 @@ async fn sign_in(
     }
     .send_checked()
     .await
-}
-
-/// The `Set-Cookie` value of the device cookie an answer gives.
-fn device_cookie_header(answer: &Answer) -> String {
-    answer
-        .headers()
-        .get_all(SET_COOKIE)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .find(|value| value.starts_with(&format!("{DEVICE_COOKIE}=")))
-        .expect("a device cookie")
-        .to_owned()
-}
-
-/// The secret of the device cookie an answer gives.
-fn device_cookie_of(answer: &Answer) -> String {
-    let header = device_cookie_header(answer);
-    let (_, value) = header
-        .split(';')
-        .next()
-        .and_then(|pair| pair.split_once('='))
-        .expect("a cookie's name and value");
-    value.to_owned()
 }
 
 /// Fails 10 sign-ins for `enrolled` with a wrong password, from a browser
@@ -140,7 +115,15 @@ async fn a_device_cookie_authorizes_no_request() {
     )
     .await;
     assert_eq!(signed_in.status(), StatusCode::NO_CONTENT);
-    let header = device_cookie_header(&signed_in);
+    let mut cookies = signed_in.headers().get_all(SET_COOKIE).iter();
+    let header = cookies
+        .find_map(|cookie| {
+            cookie
+                .to_str()
+                .ok()
+                .filter(|text| text.starts_with(DEVICE_COOKIE))
+        })
+        .expect("the device cookie");
     for attribute in [
         "Max-Age=7776000",
         "Path=/",
@@ -158,7 +141,7 @@ async fn a_device_cookie_authorizes_no_request() {
         .request(Method::GET, "/v1/examinations")
         .header(
             COOKIE,
-            format!("{DEVICE_COOKIE}={}", device_cookie_of(&signed_in)),
+            format!("{DEVICE_COOKIE}={}", cookie_of(&signed_in, DEVICE_COOKIE)),
         )
         .send_checked()
         .await;
@@ -241,7 +224,7 @@ async fn failures_from_browsers_without_a_device_cookie_leave_the_staff_members_
     )
     .await;
     assert_eq!(yesterday.status(), StatusCode::NO_CONTENT);
-    let her_browser = device_cookie_of(&yesterday);
+    let her_browser = cookie_of(&yesterday, DEVICE_COOKIE);
     move_codes_back(&instance, "ani@example.org").await;
     fail_ten(&instance, &enrolled, None).await;
 
@@ -256,10 +239,58 @@ async fn failures_from_browsers_without_a_device_cookie_leave_the_staff_members_
 
     assert_eq!(from_her_browser.status(), StatusCode::NO_CONTENT);
     assert_ne!(
-        device_cookie_of(&from_her_browser),
+        cookie_of(&from_her_browser, DEVICE_COOKIE),
         her_browser,
         "each sign-in gives a new device cookie"
     );
+}
+
+/// platform/sign-in#Colleague at the same computer
+#[tokio::test]
+async fn a_colleague_who_enrolls_and_signs_in_there_leaves_the_browser_a_staff_member_s() {
+    let instance = Instance::start(KERNEL).await;
+    let rina = enrolled_administrator(&instance, "rina@example.org").await;
+    let hers = sign_in(&instance, "rina@example.org", PASSWORD, &rina.code(0), None).await;
+    let shared = cookie_of(&hers, DEVICE_COOKIE);
+    let secret = invited(&instance, &session_of(&hers), "budi@example.org").await;
+    instance.set_password(&secret, PASSWORD).await;
+    let totp_secret = disclosed(&instance.start_enrollment(&secret).await.json());
+
+    let enrolled = instance
+        .request(Method::POST, "/v1/sign-in-link/enrollment/confirmation")
+        .bearer_auth(&secret)
+        .header(COOKIE, format!("{DEVICE_COOKIE}={shared}"))
+        .json(&json!({ "code": code_now(&totp_secret) }))
+        .send_checked()
+        .await;
+    let budi = Enrolled {
+        email_address: "budi@example.org".to_owned(),
+        totp_secret,
+        session: session_of(&enrolled),
+    };
+    move_codes_back(&instance, "budi@example.org").await;
+    let shared = cookie_of(&enrolled, DEVICE_COOKIE);
+    let his = sign_in(
+        &instance,
+        "budi@example.org",
+        PASSWORD,
+        &budi.code(0),
+        Some(&shared),
+    )
+    .await;
+    let shared = cookie_of(&his, DEVICE_COOKIE);
+    move_codes_back(&instance, "rina@example.org").await;
+    fail_ten(&instance, &rina, None).await;
+
+    let again = sign_in(
+        &instance,
+        "rina@example.org",
+        PASSWORD,
+        &rina.code(0),
+        Some(&shared),
+    )
+    .await;
+    assert_eq!(again.status(), StatusCode::NO_CONTENT, "{}", again.text());
 }
 
 #[tokio::test]
@@ -274,7 +305,7 @@ async fn failures_from_a_device_cookie_refuse_it_alone() {
         None,
     )
     .await;
-    let her_browser = device_cookie_of(&signed_in);
+    let her_browser = cookie_of(&signed_in, DEVICE_COOKIE);
     move_codes_back(&instance, "ani@example.org").await;
     fail_ten(&instance, &enrolled, Some(&her_browser)).await;
 
@@ -406,7 +437,7 @@ async fn the_hundredth_failure_refuses_sign_ins_until_a_reset() {
             "ani@example.org",
         )
         .await;
-    // Through the API, 99 failures wait 15 minutes after each 10, longer than a test may wait.
+    // Through the API, 99 failures wait 15 minutes after each 10.
     sqlx::query(
         "INSERT INTO sign_in_counts (organization_id, staff_member_id, failed_sign_ins)
          SELECT organization_id, staff_member_id, 99 FROM staff_members WHERE email_address = $1",
@@ -462,7 +493,7 @@ async fn a_device_cookie_a_reset_ended_is_counted_with_the_browsers_that_present
     let invitation = invited(&instance, &session, "ani@example.org").await;
     let ani = instance.enroll(&invitation, "ani@example.org").await;
     let signed_in = sign_in(&instance, "ani@example.org", PASSWORD, &ani.code(0), None).await;
-    let stolen = device_cookie_of(&signed_in);
+    let stolen = cookie_of(&signed_in, DEVICE_COOKIE);
     let ani_id = staff_member_id(&instance, "ani@example.org").await;
 
     let reset: Value = instance
@@ -474,11 +505,11 @@ async fn a_device_cookie_a_reset_ended_is_counted_with_the_browsers_that_present
     let password_set = instance.set_password(secret, PASSWORD).await;
     assert_eq!(password_set.status(), StatusCode::NO_CONTENT);
     let enrollment: Value = instance.start_enrollment(secret).await.json();
-    let totp_secret = crate::instance::disclosed(&enrollment);
+    let totp_secret = disclosed(&enrollment);
     let confirmed = instance
-        .confirm_enrollment(secret, &crate::instance::code_now(&totp_secret))
+        .confirm_enrollment(secret, &code_now(&totp_secret))
         .await;
-    let her_new_browser = device_cookie_of(&confirmed);
+    let her_new_browser = cookie_of(&confirmed, DEVICE_COOKIE);
     move_codes_back(&instance, "ani@example.org").await;
     let again = Enrolled {
         email_address: "ani@example.org".to_owned(),

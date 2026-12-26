@@ -1,6 +1,6 @@
 //! The types of what expressions give: a rule is rejected whose expression
-//! gives no value that its variable holds, and a comparison whose operands
-//! give no two values that it compares.
+//! gives no value that its variable holds, and so is an operator, a
+//! condition, or a lookup that takes none of the values it is given.
 
 use provatia_qti::{AssessmentItem, AssessmentTest, DeclaredVariables};
 
@@ -25,7 +25,7 @@ fn text_set_to(expression: &str) -> String {
 fn item_setting(identifier: &str, expression: &str) -> String {
     format!(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="FIELDS" cardinality="record"/>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="COUNT" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="multiple" base-type="identifier"/><qti-outcome-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/><qti-outcome-declaration identifier="NAME" cardinality="single" base-type="string"/>
   <qti-response-processing>
@@ -186,7 +186,7 @@ fn a_comparison_of_values_of_two_types_is_rejected_with_the_types_it_takes() {
         AssessmentItem::read(&item_setting(
             "COUNT",
             &format!(
-                "<qti-container-size><qti-multiple>\n<{operator}>{first}{second}</{operator}></qti-multiple></qti-container-size>"
+                "<qti-custom-operator class=\"org.example.Count\">\n<{operator}>{first}{second}</{operator}></qti-custom-operator>"
             ),
         ))
     };
@@ -219,6 +219,358 @@ fn a_comparison_of_values_of_two_types_is_rejected_with_the_types_it_takes() {
     ] {
         let read = read(operator, first, second);
         assert!(read.is_ok(), "{operator}: {:?}", read.err());
+    }
+}
+
+/// The diagnostics of an item that gives a custom operator, which takes
+/// anything, the value of `expression`, on line 7; none when it reads.
+fn given_to_any(expression: &str) -> Vec<String> {
+    let given = format!(
+        "<qti-custom-operator class=\"org.example.Count\">\n{expression}</qti-custom-operator>"
+    );
+    AssessmentItem::read(&item_setting("COUNT", &given))
+        .map_or_else(support::located, |_| Vec::new())
+}
+
+fn value(base_type: &str, value: &str) -> String {
+    format!(r#"<qti-base-value base-type="{base_type}">{value}</qti-base-value>"#)
+}
+
+/// The element `operator`, its attributes included, with `operands`.
+fn applied(operator: &str, operands: &str) -> String {
+    let name = operator.split(' ').next().unwrap_or(operator);
+    format!("<{operator}>{operands}</{name}>")
+}
+
+/// An expression that gives a value of the type `given`.
+fn of_type(given: &str) -> String {
+    let variable = |identifier| format!(r#"<qti-variable identifier="{identifier}"/>"#);
+    match given {
+        "single boolean" => applied("qti-is-null", "<qti-null/>"),
+        "single integer" => value("integer", "1"),
+        "single float" => value("float", "1"),
+        "single string" => value("string", "A"),
+        "single duration" => value("duration", "1"),
+        "single point" => value("point", "1 1"),
+        "single identifier" => value("identifier", "A"),
+        "multiple integer" => applied("qti-multiple", &value("integer", "1")),
+        "multiple identifier" => variable("FEEDBACK"),
+        "ordered identifier" => variable("ORDER"),
+        "record" => variable("FIELDS"),
+        _ => panic!("no expression of type {given}"),
+    }
+}
+
+/// Each row: operators, how many operands each is given, all the same, the
+/// types of the operands that they take, the types of some that they never
+/// take, and what they take.
+type Operators = (
+    &'static [&'static str],
+    usize,
+    &'static [&'static str],
+    &'static [&'static str],
+    &'static str,
+);
+
+const OPERATORS: [Operators; 16] = [
+    (
+        &[
+            "qti-and",
+            "qti-or",
+            "qti-not",
+            r#"qti-any-n min="1" max="1""#,
+        ],
+        1,
+        &["single boolean"],
+        &["single integer", "single identifier", "multiple identifier"],
+        "single and base type boolean",
+    ),
+    (
+        &[
+            "qti-divide",
+            "qti-gt",
+            "qti-gte",
+            "qti-lt",
+            "qti-lte",
+            "qti-power",
+            "qti-subtract",
+            "qti-equal",
+            r#"qti-equal-rounded figures="1""#,
+        ],
+        2,
+        &["single integer", "single float"],
+        &["single string", "single duration", "multiple integer"],
+        "single and base type integer or float",
+    ),
+    (
+        &[
+            "qti-round",
+            "qti-truncate",
+            r#"qti-round-to rounding-mode="decimalPlaces" figures="1""#,
+            r#"qti-math-operator name="sin""#,
+        ],
+        1,
+        &["single integer", "single float"],
+        &["single string", "multiple integer"],
+        "single and base type integer or float",
+    ),
+    (
+        &["qti-integer-divide", "qti-integer-modulus"],
+        2,
+        &["single integer"],
+        &["single float", "multiple integer"],
+        "single and base type integer",
+    ),
+    (
+        &["qti-integer-to-float"],
+        1,
+        &["single integer"],
+        &["single float", "multiple integer"],
+        "single and base type integer",
+    ),
+    (
+        &["qti-duration-gte", "qti-duration-lt"],
+        2,
+        &["single duration"],
+        &["single integer", "single float"],
+        "single and base type duration",
+    ),
+    (
+        &[
+            r#"qti-string-match case-sensitive="true""#,
+            r#"qti-substring case-sensitive="true""#,
+        ],
+        2,
+        &["single string"],
+        &["single identifier", "multiple identifier"],
+        "single and base type string",
+    ),
+    (
+        &[r#"qti-pattern-match pattern="A""#],
+        1,
+        &["single string"],
+        &["single identifier", "single integer"],
+        "single and base type string",
+    ),
+    (
+        &["qti-product", "qti-sum"],
+        1,
+        &["single integer", "single float", "multiple integer"],
+        &["single string", "multiple identifier"],
+        "single or multiple or ordered and base type integer or float",
+    ),
+    (
+        &[r#"qti-inside shape="circle" coords="1,1,1""#],
+        1,
+        &["single point"],
+        &["single identifier", "multiple identifier"],
+        "single or multiple or ordered and base type point",
+    ),
+    (
+        &["qti-multiple"],
+        1,
+        &["single identifier", "multiple identifier"],
+        &["ordered identifier", "record"],
+        "single or multiple",
+    ),
+    (
+        &["qti-ordered", r#"qti-repeat number-repeats="2""#],
+        1,
+        &["single identifier", "ordered identifier"],
+        &["multiple identifier", "record"],
+        "single or ordered",
+    ),
+    (
+        &["qti-random"],
+        1,
+        &["multiple identifier", "ordered identifier"],
+        &["single identifier", "record"],
+        "multiple or ordered",
+    ),
+    (
+        &[r#"qti-index n="1""#],
+        1,
+        &["ordered identifier"],
+        &["multiple identifier", "single identifier"],
+        "ordered",
+    ),
+    (
+        &[r#"qti-field-value field-identifier="name""#],
+        1,
+        &["record"],
+        &["multiple identifier", "single identifier"],
+        "record",
+    ),
+    // Each has a result for what it does not take: 0, or NULL.
+    (
+        &[
+            "qti-container-size",
+            "qti-gcd",
+            "qti-lcm",
+            "qti-max",
+            "qti-min",
+            r#"qti-stats-operator name="mean""#,
+        ],
+        1,
+        &["single integer", "multiple integer", "single string"],
+        &[],
+        "",
+    ),
+];
+
+/// qti/content-model#Sum of a string
+/// qti/content-model#Maximum of a string
+#[test]
+fn an_operator_is_rejected_that_never_takes_its_operand() {
+    for (operators, operands, taken, refused, takes) in OPERATORS {
+        for operator in operators {
+            for operand in taken {
+                let expression = applied(operator, &of_type(operand).repeat(operands));
+                let told = given_to_any(&expression);
+                assert_eq!(told, Vec::<String>::new(), "{expression}");
+            }
+            let name = operator.split(' ').next().unwrap_or(operator);
+            let takes = format!(": {name} takes a value of cardinality {takes}, and ");
+            for given in refused {
+                let expression = applied(operator, &of_type(given).repeat(operands));
+                let told = given_to_any(&expression);
+                assert_eq!(told.len(), operands, "{expression}: {told:?}");
+                let gives = format!(" gives one of type {given}");
+                assert!(
+                    told.iter()
+                        .all(|told| told.contains(&takes) && told.ends_with(&gives)),
+                    "{expression}: {told:?}"
+                );
+                // At a variable it reads, or at the rule that holds it.
+                assert!(
+                    told.iter()
+                        .all(|told| told.starts_with("6:5: ") || told.starts_with("7:")),
+                    "{expression}: {told:?}"
+                );
+            }
+        }
+    }
+}
+
+/// qti/content-model#Container of two base types
+#[test]
+fn the_values_of_a_container_are_of_one_base_type() {
+    let variable = r#"<qti-variable identifier="RESPONSE"/>"#;
+    let (one, text) = (value("identifier", "A"), value("string", "A"));
+    for operator in [
+        "qti-multiple",
+        "qti-ordered",
+        r#"qti-repeat number-repeats="2""#,
+    ] {
+        for other in [&one, "<qti-null/>"] {
+            let alike = applied(operator, &[variable, other].concat());
+            assert_eq!(given_to_any(&alike), Vec::<String>::new(), "{alike}");
+        }
+        let name = operator.split(' ').next().unwrap_or(operator);
+        assert_eq!(
+            given_to_any(&applied(
+                operator,
+                &[variable, "<qti-null/>", &text].concat()
+            )),
+            [format!(
+                "7:{}: {name} holds a value of base type identifier and one of base type string; all its values must be of one",
+                operator.len() + 3
+            )]
+        );
+    }
+}
+
+/// qti/content-model#Number as a condition
+#[test]
+fn a_condition_takes_a_single_boolean() {
+    let number = r#"<qti-variable identifier="NUMBER"/>"#;
+    let told = |line: usize| {
+        format!(
+            "{line}:1: a condition takes a value of cardinality single and base type boolean, and qti-variable gives one of type single float"
+        )
+    };
+    let conditions = |kind: &str| {
+        format!(
+            "<qti-{kind}-condition><qti-{kind}-if>\n{number}</qti-{kind}-if><qti-{kind}-else-if>\n{number}</qti-{kind}-else-if></qti-{kind}-condition>"
+        )
+    };
+    let declared = r#"identifier="NUMBER" cardinality="single" base-type="float"/>"#;
+    let item = format!(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false"><qti-template-declaration {declared}<qti-template-processing>{}<qti-template-constraint>
+{number}</qti-template-constraint></qti-template-processing><qti-response-processing>{}</qti-response-processing></qti-assessment-item>"#,
+        conditions("template"),
+        conditions("response"),
+    );
+    assert_eq!(
+        support::diagnostics(AssessmentItem::read(&item)),
+        [2, 3, 4, 5, 6].map(told)
+    );
+    let test = format!(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="t"><qti-outcome-declaration {declared}<qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-pre-condition>
+{number}</qti-pre-condition><qti-branch-rule target="EXIT_TEST">
+{number}</qti-branch-rule><qti-assessment-section identifier="S" title="s" visible="true"/></qti-test-part><qti-outcome-processing>{}</qti-outcome-processing></qti-assessment-test>"#,
+        conditions("outcome"),
+    );
+    assert_eq!(
+        support::diagnostics(AssessmentTest::read(&test)),
+        [2, 3, 4, 5].map(told)
+    );
+}
+
+/// Each row: a lookup table, what it takes, the values it never takes, and
+/// what it takes in words.
+///
+/// qti/content-model#Float looked up in a match table
+#[test]
+fn a_lookup_is_rejected_whose_table_never_takes_its_value() {
+    let read = |table: &str, source: &str| {
+        AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false"><qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="identifier">{table}</qti-outcome-declaration><qti-response-processing>
+<qti-lookup-outcome-value identifier="GRADE">{source}</qti-lookup-outcome-value></qti-response-processing></qti-assessment-item>"#
+        ))
+    };
+    let several = applied("qti-multiple", &value("integer", "1"));
+    for (table, taken, refused, takes) in [
+        (
+            r#"<qti-match-table><qti-match-table-entry source-value="1" target-value="integer"/></qti-match-table>"#,
+            vec![value("integer", "1")],
+            vec![
+                (value("float", "1"), "qti-base-value", "single float"),
+                (several.clone(), "qti-multiple", "multiple integer"),
+            ],
+            "integer",
+        ),
+        (
+            r#"<qti-interpolation-table><qti-interpolation-table-entry source-value="1" target-value="A"/></qti-interpolation-table>"#,
+            vec![
+                value("integer", "1"),
+                value("float", "1"),
+                value("duration", "1"),
+            ],
+            vec![
+                (value("string", "1"), "qti-base-value", "single string"),
+                (
+                    value("identifier", "A"),
+                    "qti-base-value",
+                    "single identifier",
+                ),
+                (several, "qti-multiple", "multiple integer"),
+            ],
+            "integer or float or duration",
+        ),
+    ] {
+        for source in taken.iter().map(String::as_str).chain(["<qti-null/>"]) {
+            let read = read(table, source);
+            assert!(read.is_ok(), "{source}: {:?}", read.err());
+        }
+        for (source, element, given) in refused {
+            assert_eq!(
+                support::diagnostics(read(table, &source)),
+                [format!(
+                    "2:1: the lookup table of GRADE takes a value of cardinality single and base type {takes}, and {element} gives one of type {given}"
+                )]
+            );
+        }
     }
 }
 

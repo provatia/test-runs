@@ -9,6 +9,7 @@
 import "@provatia/tokens/tokens.css";
 import "./page/page.css";
 
+import { REQUEST_TIMEOUT_MILLISECONDS } from "@provatia/kernel-client";
 import {
   request,
   type ScoreBoard,
@@ -27,7 +28,7 @@ import { BOARD_STRINGS } from "./locales/board.ts";
 import type { Language } from "./locales/locale.ts";
 import { SCORE_STRINGS } from "./locales/score.ts";
 import { LANGUAGE_STYLES } from "./page/language.ts";
-import { shownValue } from "./page/outcome-value.ts";
+import { outcomeLabel, shownValue } from "./page/outcome-value.ts";
 import { PageLanguage } from "./page/page-language.ts";
 
 /** How often the board is read while the page is shown. */
@@ -137,10 +138,12 @@ class ProvatiaScoreBoard extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#read();
+    addEventListener("hashchange", this.#onAddress);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    removeEventListener("hashchange", this.#onAddress);
     this.#callOff();
   }
 
@@ -214,7 +217,10 @@ class ProvatiaScoreBoard extends LitElement {
     void request<ScoreBoard>(
       "GET",
       `/v1/score-boards/${examination}?page=${String(this.page)}`,
-      { signal: reading.signal },
+      {
+        signal: reading.signal,
+        timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
+      },
     ).then((read) => {
       if (reading.signal.aborted) {
         return;
@@ -234,6 +240,15 @@ class ProvatiaScoreBoard extends LitElement {
       next = whenShownAfter(REFRESH_MILLISECONDS, () => this.#read());
     });
   }
+
+  /**
+   * Shows the board of an address changed in the tab, such as one typed wrong,
+   * for which the browser does not load the page again.
+   */
+  readonly #onAddress = (): void => {
+    this.shown = { kind: "reading" };
+    this.#turnTo(1);
+  };
 
   /** Shows the page `page` of the board. */
   #turnTo(page: number): void {
@@ -256,18 +271,14 @@ class ProvatiaScoreBoard extends LitElement {
           <tr>
             <th scope="col">${BOARD_STRINGS[language].number}</th>
             ${board.outcomes.map(
-              ({ label, maximum }) =>
+              (outcome) =>
                 html`<th scope="col">
+                  ${outcomeLabel(outcome, words)}
                   ${
-                    label === undefined
-                      ? words.score
-                      : html`<span lang="">${label}</span>`
-                  }
-                  ${
-                    maximum == null
+                    outcome.maximum == null
                       ? nothing
                       : html`<span class="of"
-                          >${words.of(number.format(maximum))}</span
+                          >${words.of(number.format(outcome.maximum))}</span
                         >`
                   }
                 </th>`,
@@ -282,11 +293,7 @@ class ProvatiaScoreBoard extends LitElement {
                 ${row.values.map(
                   (value) =>
                     html`<td>
-                      ${
-                        value === null
-                          ? "–"
-                          : shownValue(value, language, words)
-                      }
+                      ${value === null ? "–" : shownValue(value, language)}
                     </td>`,
                 )}
               </tr>`,

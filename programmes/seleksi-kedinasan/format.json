@@ -263,7 +263,7 @@
               }
             ],
             "demands": ["threshold-per-part"],
-            "note": "The thresholds of the regular need; candidates of the regions given affirmation need 281 in all and 55 in TIU (Diktum KESEPULUH)."
+            "note": { "$ref": "#/parts/0/sections/0/threshold/note" }
           }
         },
         {
@@ -317,7 +317,7 @@
               }
             ],
             "demands": ["threshold-per-part"],
-            "note": "The thresholds of the regular need; candidates of the regions given affirmation need 281 in all and 55 in TIU (Diktum KESEPULUH)."
+            "note": { "$ref": "#/parts/0/sections/0/threshold/note" }
           }
         }
       ]
@@ -337,7 +337,7 @@
           "title": "Tes Verbal",
           "questions": {
             "count": 5,
-            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring."
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" }
           },
           "questionKinds": [
             {
@@ -358,11 +358,11 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring."
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" }
           },
           "maximum": {
             "points": 5,
-            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
             "demands": ["part-score"]
           }
         },
@@ -391,7 +391,7 @@
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "PKN STAN states no number of options; the reference simulation gives five, as SKD does."
+              "note": { "$ref": "#/parts/1/sections/0/questionKinds/0/note" }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -413,7 +413,7 @@
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "PKN STAN states no number of options; the reference simulation gives five, as SKD does."
+              "note": { "$ref": "#/parts/1/sections/0/questionKinds/0/note" }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -458,12 +458,12 @@
           "scoring": {
             "weights": [5, 4, 3, 2, 1],
             "unanswered": 0,
-            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
             "demands": ["score-by-option-weight"]
           },
           "maximum": {
             "points": 25,
-            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
             "demands": ["part-score"]
           }
         }

@@ -1,10 +1,11 @@
+import { contrastOf } from "@provatia/browser-testing/contrast";
 import { nextEvent } from "@provatia/browser-testing/events";
 import type { Supports } from "@provatia/kernel-client";
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { DisplayOffer } from "../../../src/accessibility/display-offer.ts";
@@ -159,33 +160,16 @@ test("where no question is shown the control offers the colours alone", async ()
   expect(choicesOf(display)[0]).toContain("Yellow on blue");
 });
 
-/** The contrast of two colours as `rgb()` writes them (WCAG 2.2). */
-function contrastOf(...colors: readonly [string, string]): number {
-  const [lighter = 0, darker = 0] = colors
-    .map((color) => {
-      const [red = 0, green = 0, blue = 0] = (color.match(/[\d.]+/g) ?? []).map(
-        (digits) => {
-          const value = Number(digits) / 255;
-          return value <= 0.04045
-            ? value / 12.92
-            : ((value + 0.055) / 1.055) ** 2.4;
-        },
-      );
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    })
-    .sort((one, other) => other - one);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
 /** player/accessibility#Contrast of the colours offered */
-test("the text and the background of each colour offered have a contrast of at least 7:1, whatever variant the page names", async () => {
-  const { dataset } = document.documentElement;
-  onTestFinished(() => {
-    delete dataset["provatiaVariant"];
-  });
+test("the colours offered have a contrast of at least 7:1 whatever variant the page around the control names, and the standard ones are those of the page", async () => {
   for (const variant of ["light", "dark", "high-contrast"]) {
-    dataset["provatiaVariant"] = variant;
+    const page = document.createElement("div");
+    page.dataset["provatiaVariant"] = variant;
+    page.style.color = "var(--provatia-semantic-color-text-default)";
+    page.style.background = "var(--provatia-semantic-color-surface-default)";
+    placeInPage(page);
     const display = await placeDisplay();
+    page.append(display);
     await open(display);
     const samples = [
       ...(display.shadowRoot?.querySelectorAll<HTMLElement>("[data-colors]") ??
@@ -194,7 +178,7 @@ test("the text and the background of each colour offered have a contrast of at l
       const { color, backgroundColor } = getComputedStyle(sample);
       return {
         colors: sample.dataset["colors"],
-        contrast: contrastOf(color, backgroundColor),
+        drawn: [color, backgroundColor] as const,
       };
     });
     expect(samples.map(({ colors }) => colors)).toEqual([
@@ -204,8 +188,13 @@ test("the text and the background of each colour offered have a contrast of at l
       "yellow-on-blue",
       "black-on-cream",
     ]);
-    for (const { colors, contrast } of samples) {
-      expect(contrast, `${String(colors)} in ${variant}`).toBeGreaterThan(7);
+    const { color, backgroundColor } = getComputedStyle(page);
+    expect(samples[0]?.drawn, variant).toEqual([color, backgroundColor]);
+    for (const { colors, drawn } of samples) {
+      expect(
+        contrastOf(...drawn),
+        `${String(colors)} in ${variant}`,
+      ).toBeGreaterThan(7);
     }
     display.remove();
   }

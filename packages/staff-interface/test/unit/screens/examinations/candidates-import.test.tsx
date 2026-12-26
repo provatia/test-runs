@@ -2,6 +2,7 @@
 import type {
   Entry,
   ExaminationInFull,
+  Me,
   TakenList,
 } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -25,7 +26,12 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, refusal } from "./support.ts";
+import {
+  COORDINATOR,
+  DRAFT,
+  INVIGILATOR_OF_LAB_2,
+  refusal,
+} from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -81,14 +87,36 @@ interface SentList {
   readonly reason?: string;
 }
 
+/** The score and the part that {@link showCandidates} needs of each. */
+const NEEDS: ExaminationInFull["candidate_needs"] = {
+  scores: [
+    {
+      identifier: "SKD",
+      label: "Nilai SKD",
+      number_type: "float",
+      minimum: 0,
+      maximum: 550,
+    },
+  ],
+  parts: [{ identifier: "PSI", title: "Psikotes", variable: "CHOSEN" }],
+};
+
+const ADMINISTRATOR: Me = {
+  ...COORDINATOR,
+  roles: ["administrator"],
+  scopes: ["examinations:write", "candidates:write", "results:write"],
+};
+
 /**
- * The candidates `entries` of a draft that needs `Nilai SKD` and has `rooms`,
- * as an administrator sees them, whose lists `answer` answers.
+ * The candidates `entries` of a draft that needs `needs` of each and has
+ * `rooms`, as `me` sees them, whose lists `answer` answers.
  */
 function showCandidates(
   entries: readonly Entry[],
   answer: (list: SentList) => unknown = () => NOTHING,
   rooms: ExaminationInFull["rooms"] = [],
+  needs = NEEDS,
+  me = ADMINISTRATOR,
 ) {
   const sent: SentList[] = [];
   answerRequests((path, body) => {
@@ -103,28 +131,12 @@ function showCandidates(
           ...DRAFT,
           rooms,
           entries: entries.length,
-          candidate_needs: {
-            scores: [
-              {
-                identifier: "SKD",
-                label: "Nilai SKD",
-                number_type: "float",
-                minimum: 0,
-                maximum: 550,
-              },
-            ],
-            parts: [
-              { identifier: "PSI", title: "Psikotes", variable: "CHOSEN" },
-            ],
-          },
+          candidate_needs: needs,
         };
   });
   const { host } = showScreen(
     <Toasts>
-      <ExaminationCandidates
-        id="exm_1"
-        scopes={["examinations:write", "candidates:write", "results:write"]}
-      />
+      <ExaminationCandidates id="exm_1" me={me} />
     </Toasts>,
   );
   return { host, sent };
@@ -227,6 +239,45 @@ test("the list saved is entered again with two scores changed, each shown from w
   expect(host.querySelector("h1")?.textContent).toBe(WORDS.entries);
 });
 
+/** platform/staff-interface/examinations#Scores and parts of one name in a list */
+test("the list saved is entered again as it was where a test calls two scores and two parts alike", async () => {
+  const saved = savedFiles();
+  const held = entryOf("P001", "Ani", {
+    context_values: { CHOSEN: { list: { identifier: ["PHYS2", "CHEM"] } } },
+    outcomes: { FIRST: 60, SECOND: 70 },
+  });
+  const { host, sent } = showCandidates([held], () => NOTHING, [], {
+    scores: ["FIRST", "SECOND"].map((identifier) => ({
+      identifier,
+      label: "Nilai SKD",
+      number_type: "float",
+    })),
+    parts: [
+      { identifier: "PHYS1", title: "Fisika", variable: "CHOSEN" },
+      { identifier: "PHYS2", title: "Fisika", variable: "CHOSEN" },
+      { identifier: "CHEM", title: "Kimia; praktik", variable: "CHOSEN" },
+    ],
+  });
+  press(await shownButton(host, WORDS.list.download));
+  await expect.poll(() => saved).toHaveLength(1);
+  giveList(host, saved[0] ?? "", "SKB.xlsx");
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      {
+        preview: true,
+        candidates: [
+          {
+            reference: held.reference,
+            name: held.name,
+            context_values: held.context_values,
+            outcomes: held.outcomes,
+          },
+        ],
+      },
+    ]);
+});
+
 /** platform/staff-interface/examinations#List of candidates with faults */
 test("each fault of a list stands with its line and what may stand there, whoever finds it", async () => {
   const { host } = showCandidates([ANI], () =>
@@ -315,6 +366,30 @@ test("a list says which rooms it brings to an examination that has others, and i
   giveList(ofNone, list, "SKB.csv");
   await shownButton(ofNone, WORDS.list.enter(2));
   expect(ofNone.textContent).not.toContain("new room");
+});
+
+/** platform/staff-interface/examinations#Room of one's own not chosen */
+test("a list that names no room enters each in that of the invigilator, and leaves whoever is entered where they are", async () => {
+  const { host, sent } = showCandidates(
+    [entryOf("P001", "Ani", { room: "Lab 2" })],
+    () => ({ ...NOTHING, entered: 1, unchanged: 1 }),
+    [{ name: "Lab 2", entries: 1 }],
+    NEEDS,
+    INVIGILATOR_OF_LAB_2,
+  );
+  await shownButton(host, WORDS.list.download);
+  giveList(host, "Number,Name\nP001,Ani\nP002,Budi\n", "SKB.csv");
+  await expect
+    .poll(() => sent.map(({ candidates }) => candidates))
+    .toEqual([
+      [
+        { reference: "P001", name: "Ani" },
+        { reference: "P002", name: "Budi", room: "Lab 2" },
+      ],
+    ]);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.list.usualRoom("Lab 2"));
 });
 
 /** platform/staff-interface/examinations#List longer than one request takes */

@@ -21,12 +21,12 @@ import {
 } from "../../../src/index.ts";
 import "../../../src/shell/later-components.ts";
 import { ENGLISH, INDONESIAN } from "../../../src/locales/index.ts";
-import { withoutModule } from "../../blocked-modules.ts";
-import { bodyRoot, placeItem } from "../../placed-item.ts";
+import { withoutFile } from "../../blocked-files.ts";
+import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
 import { silence } from "../../silence.ts";
 
 test("the highlights whose words did not load are drawn once they do, by the same code", async () => {
-  const unblock = await withoutModule("/locales/highlights-english");
+  const unblock = await withoutFile("/locales/highlights-english");
   const item = placeItem(itemMarkup("<p>Mars has two moons</p>"));
   item.itemKey = "I1" as ItemKey;
   const failed = nextEvent(item, RenderingFailedEvent.type);
@@ -60,7 +60,7 @@ function notice(item: HTMLElement): Element | null | undefined {
 
 /** player/rendering#Question whose code does not load */
 test("a formula in the question, a stimulus, a rubric block, or feedback that does not load is told, and shown once it is asked for again", async () => {
-  const unblock = await withoutModule("/src/content/mathml");
+  const unblock = await withoutFile("/src/content/mathml");
   const inQuestion = placeItem(itemMarkup(FORMULA));
   const inStimulus = placeItem(itemMarkup("<p>How long is a year?</p>"));
   inStimulus.stimuli = [
@@ -95,19 +95,20 @@ test("a formula in the question, a stimulus, a rubric block, or feedback that do
     `<qti-test-feedback xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" access="atEnd" outcome-identifier="PART" show-hide="show" identifier="done"><qti-content-body>${FORMULA}</qti-content-body></qti-test-feedback>`,
   ];
   ofItem.markup = inFeedback.markup;
-  document.body.append(ofTest, ofItem);
+  placeInPage(ofTest);
+  placeInPage(ofItem);
   await Promise.all(told);
-  ofTest.remove();
-  ofItem.remove();
   for (const item of items) {
     await expect.poll(() => notice(item)?.role).toBe("alert");
   }
   await unblock();
-  for (const item of items) {
-    item.loadAgain();
-    await item.updateComplete;
-    expect(notice(item)).toBeNull();
-    expect(findThroughShadowRoots(item, "math")?.textContent).toBe("687");
+  for (const shown of [...items, ofTest, ofItem]) {
+    shown.loadAgain();
+    await shown.updateComplete;
+    expect(notice(shown)).toBeNull();
+    await expect
+      .poll(() => findThroughShadowRoots(shown, "math")?.textContent)
+      .toBe("687");
   }
 });
 
@@ -121,7 +122,7 @@ function listening(src: string): { identifier: string; markup: string } {
 
 /** player/rendering#Part that comes while the candidate is at work */
 test("the volume of a recording that did not load comes beside it as it plays on, while the candidate types, also in the next question", async () => {
-  const unblock = await withoutModule("/src/content/volume-control");
+  const unblock = await withoutFile("/src/content/volume-control");
   const written = itemMarkup(
     '<qti-extended-text-interaction response-identifier="RESPONSE"/>',
     '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>',
@@ -165,7 +166,7 @@ test("the volume of a recording that did not load comes beside it as it plays on
 
 /** player/rendering#Part of an interaction's own content that does not load */
 test("the control that starts a recording in a prompt is told each time it does not load, and comes the third time", async () => {
-  const unblock = await withoutModule("/src/content/media-start");
+  const unblock = await withoutFile("/src/content/media-start");
   const item = placeItem(
     itemMarkup(
       CHOICE_INTERACTION.replace(
@@ -202,7 +203,7 @@ test("the control that starts a recording in a prompt is told each time it does 
 
 /** player/rendering#Question whose code does not load */
 test("a written answer kept in its box whose controls do not load is told, and takes typing once they do", async () => {
-  const unblock = await withoutModule("/written-answer-editing");
+  const unblock = await withoutFile("/written-answer-editing");
   const item = placeItem(
     itemMarkup(
       '<qti-extended-text-interaction response-identifier="RESPONSE" data-clipboard="interaction"/>',
@@ -227,7 +228,7 @@ test.each([
 ])(
   "an option is no final answer until %s of its confirmation can be loaded, which the item tells",
   async (_, module, locale) => {
-    const unblock = await withoutModule(module);
+    const unblock = await withoutFile(module);
     const item = placeItem(
       itemMarkup(CHOICE_INTERACTION, RESPONSE_DECLARATION),
     );

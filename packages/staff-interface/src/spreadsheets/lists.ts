@@ -146,7 +146,10 @@ export async function readList(
   const [heading = { number: 1, cells: [] }, ...lines] = sheet;
   const faults: ListFault[] = [];
   const places = new Map<string, number>();
-  const width = Math.max(...sheet.map(({ cells }) => cells.length), 0);
+  const width = sheet.reduce(
+    (most, { cells }) => Math.max(most, cells.length),
+    0,
+  );
   for (let place = 0; place < width; place += 1) {
     const text = heading.cells[place] ?? "";
     const column = columns.find(({ id, headings }) =>

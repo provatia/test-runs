@@ -8,7 +8,7 @@ import { choosesNoMoreThanRight } from "./choose.ts";
 import { PicturePlaces } from "./picture-places.tsx";
 import { choosesOne, rightPlaces } from "./picture.ts";
 import type { AnswersProps, RowsProps } from "./props.ts";
-import { Choose, PointsFor } from "./rows.tsx";
+import { Choose, PointsForField } from "./rows.tsx";
 
 /** The places of `draft` to choose, each after the mark that makes it right. */
 export function Places({
@@ -67,7 +67,7 @@ export function PlaceRows(props: RowsProps): ReactNode {
   return (
     <>
       {choosesOne(picture) && !choosesNoMoreThanRight(draft) ? null : (
-        <PointsFor {...props} />
+        <PointsForField {...props} />
       )}
       <Choose
         {...props}
@@ -137,16 +137,17 @@ export function Labels({
 /** The order and the use of the words of `draft`, and its points. */
 export function LabelRows(props: RowsProps): ReactNode {
   const {
-    draft: { picture },
+    draft: { picture, language },
     onChange,
   } = props;
   return (
     <>
       <BankRows
         bank={picture.bank}
+        language={language}
         onChange={(bank) => onChange({ picture: { ...picture, bank } })}
       />
-      <PointsFor {...props} />
+      <PointsForField {...props} />
     </>
   );
 }

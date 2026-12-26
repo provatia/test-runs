@@ -35,7 +35,7 @@ An examination SHALL be in exactly one of the states `draft`, `published`, or `c
 stateDiagram-v2
   [*] --> draft: created
   draft --> published: published
-  published --> closed: closed on request, ends_at reached, or closes_at passed with no attempt open
+  published --> closed: closed on request, ends_at reached, closes_at passed with no attempt open, or delivery deleted
 ```
 
 #### Scenario: Publishing a closed examination
@@ -95,6 +95,13 @@ Publishing an examination SHALL create a delivery of its test version in the ker
 #### Scenario: Rules of an examination given to the delivery
 - **WHEN** an administrator publishes an examination whose answers are final when chosen, and whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB
 - **THEN** the kernel returns the examination's delivery with `answers_final_when_chosen` true and that `part_schedule`
+
+### Requirement: Outcomes that a mark can score
+The assessment platform SHALL refuse to publish an examination whose test holds an item with an externally scored outcome that is no single `float` or `integer`, with 422 naming the item and the outcome, since no mark (`specs/platform/marking` "Recording a mark") could score it and no result with the item would be final.
+
+#### Scenario: Outcome of text
+- **WHEN** an invigilator publishes an examination whose test's item `q2` declares the outcome `REMARK` `human`, a single string
+- **THEN** the assessment platform refuses with 422, naming `q2` and `REMARK`, and the examination is still a draft
 
 ### Requirement: Publication before the first candidate
 The assessment platform SHALL publish an examination that has no entry, as one whose candidates are entered one by one while it is open, and SHALL add entries to it until it closes as to any other.
@@ -179,7 +186,7 @@ From `closes_at` the assessment platform SHALL start no attempt of the examinati
 - **THEN** by 12:01:00 the entry is `absent`, no attempt started, and the start page says that the examination no longer admits candidates
 
 ### Requirement: Closing
-An examination SHALL close when a request closes it, within 60 seconds after the kernel records its delivery closed, as it does at `ends_at`, or within 60 seconds after the later of its `closes_at` and the completion of its last open attempt, whichever comes first. A close due while no instance of the assessment platform ran SHALL be applied within 60 seconds of a start.
+An examination SHALL close when a request closes it, within 60 seconds after the kernel records its delivery closed, as it does at `ends_at`, or deleted, as another client of the tenant may once no attempt is open, or within 60 seconds after the later of its `closes_at` and the completion of its last open attempt, whichever comes first. A close due while no instance of the assessment platform ran SHALL be applied within 60 seconds of a start.
 
 #### Scenario: Attempt in progress at the end of admission
 - **WHEN** an examination's `closes_at` is 12:00:00, it states no `ends_at`, and an attempt with 20 minutes remaining is in progress at that time
@@ -193,8 +200,12 @@ An examination SHALL close when a request closes it, within 60 seconds after the
 - **WHEN** the assessment platform is stopped from 12:25 to 12:40 and an examination's `ends_at` is 12:30
 - **THEN** the kernel completes the examination's open attempts without it, and within 60 seconds of the assessment platform's start at 12:40 the examination is `closed`
 
+#### Scenario: Delivery deleted by another client
+- **WHEN** another client of the tenant deletes the delivery of a published examination in which one entry is completed with a final score and one waits
+- **THEN** within 60 seconds the examination is `closed`, the completed entry is still `completed`, with no result, which the kernel deleted with the delivery, and the waiting one is `refused`
+
 ### Requirement: What a close does
-Closing SHALL refuse every waiting entry, SHALL make every entry admitted with no open attempt `absent`, or `completed` when it has completed an attempt, and SHALL leave the examination's delivery closed in the kernel. A close on request SHALL also terminate every open attempt of the examination. A close that follows the delivery's `ends_at` SHALL terminate no attempt: the kernel completes them by its own clock (`specs/kernel/deliveries` "End of a delivery").
+Closing SHALL refuse every waiting entry, SHALL make every entry admitted with no open attempt `absent`, or `completed` when it has completed an attempt, and SHALL leave the examination's delivery, where the kernel holds it, closed. A close on request SHALL also terminate every open attempt of the examination. A close that follows the delivery's `ends_at` SHALL terminate no attempt: the kernel completes them by its own clock (`specs/kernel/deliveries` "End of a delivery").
 
 #### Scenario: Closed on request
 - **WHEN** an invigilator closes a published examination in which 2 attempts are in progress, 1 entry waits, and 1 entry is admitted without having started
@@ -334,7 +345,7 @@ With each examination it lists, and with one read alone, the assessment platform
 With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, the number of its responses that await a mark to a request that also has `marks:write`, and the number of its completed entries whose results are not released to one that also has `results:read`. With one read alone it SHALL return the number of its entries that are not withdrawn.
 
 #### Scenario: What an invigilator is told
-- **WHEN** a staff member holding only the invigilator role lists the examinations of that organisation that await something
+- **WHEN** a staff member holding only the invigilator role lists the examinations that await something in an organisation in which an entry of the first waits, a response of the second awaits a mark, and the results of the closed third are not released
 - **THEN** the first alone is returned, without a number of responses to mark or of results to release
 
 ### Requirement: Listing examinations by what they await
@@ -356,7 +367,7 @@ With a draft examination read alone whose test it assembled with a score in poin
 - **THEN** it says nothing of the points of its papers
 
 ### Requirement: Items shared with another examination
-With an examination read alone, the assessment platform SHALL return, for each other examination of the organisation, published or closed, whose test version can present an item of the same QTI identifier as this examination's, whatever its test, the number of those items, whether it offers the same version of the same test, and, only to a request that also has `content:read`, the titles of the first 3 of them.
+With an examination read alone, the assessment platform SHALL return, for each other examination of the organisation, published or closed, whose test version can present an item of the same QTI identifier as this examination's, whatever its test, the number of those items, whether it offers the same version of the same test, and, only to a request that also has `content:read`, the titles of the first 3 of them. It SHALL return at most 20 such examinations: those that open last, the last first.
 
 #### Scenario: Morning and afternoon examinations
 - **WHEN** an administrator reads the draft of the afternoon examination, whose version of the test "UTBK" shares 6 items with the published morning examination's version
@@ -373,3 +384,7 @@ With an examination read alone, the assessment platform SHALL return, for each o
 #### Scenario: Examinations of different tests
 - **WHEN** an administrator reads an examination of the test "Tryout 3" that can present 3 items which a published examination of the test "Tryout 2" can present too
 - **THEN** it names the examination of "Tryout 2" with 3 shared items
+
+#### Scenario: Items that many examinations can present
+- **WHEN** an administrator reads an examination, and 99 others can present items of its test version
+- **THEN** it names the 20 of them that open last, the last first

@@ -20,78 +20,46 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use crate::id::{EntryId, ExaminationId};
+use crate::id::EntryId;
 use crate::staff::passwords::HashError;
 use crate::turns::TURN_WAIT;
 
 pub(crate) use responses::{
-    ENTRY_NOT_ASSIGNED, EXAMINATION_NOT_ASSIGNED, KernelProblems, NO_ADMINISTRATOR,
-    NO_CONFIRMED_ADMINISTRATOR, RECORD_NOT_ASSIGNED, ROOMS_NOT_ASSIGNED, describe_problems,
+    ENTRY_NOT_ASSIGNED, ENTRY_OR_ROOM_NOT_ASSIGNED, EXAMINATION_NOT_ASSIGNED, KernelProblems,
+    NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR, RECORD_NOT_ASSIGNED, ROOMS_NOT_ASSIGNED,
+    describe_problems,
 };
 
-/// When and where the candidate of an access code that admits nobody now may
-/// enter.
-#[derive(Debug)]
-struct Opening {
-    opens_at: OffsetDateTime,
-    /// The title of the examination the entry was moved to.
-    examination_title: Option<String>,
-    /// The room of an entry whose code comes too early, if it has one.
-    room: Option<String>,
-}
-
-/// The attempts a problem names.
-#[derive(Debug)]
-struct Attempts(Vec<String>);
-
-/// An error the API answers with.
+/// An error the API answers with, its document boxed, so that a result that
+/// holds one stays small.
 #[derive(Debug)]
 pub(crate) struct ApiError {
-    code: Code,
-    detail: String,
-    errors: Vec<ProblemEntry>,
-    /// What references content a deletion would remove, boxed so that
-    /// every other problem, which names none, stays small.
-    referenced_by: Option<Box<ReferencedBy>>,
-    /// When and where an access code will admit its candidate, boxed so that
-    /// every other problem, which tells neither, stays small.
-    opening: Option<Box<Opening>>,
-    /// Where to read the event log on, for a position whose next events are
-    /// deleted, boxed as `configuration` is.
-    #[expect(
-        clippy::box_collection,
-        reason = "a pointer is smaller than the string"
-    )]
-    position: Option<Box<String>>,
-    /// Where Safe Exam Browser reads the configuration of the examination,
-    /// for a request from outside the browser, boxed so that every other
-    /// problem, which names none, stays small.
-    #[expect(
-        clippy::box_collection,
-        reason = "a pointer is smaller than the string"
-    )]
-    configuration: Option<Box<String>>,
-    /// The attempts that await a mark, for a computation of cohort scores,
-    /// boxed so that every other problem, which names none, stays small.
-    attempts: Option<Box<Attempts>>,
-    /// A header the response carries besides its media type, boxed so that
-    /// every other problem, which carries none, stays small.
-    header: Option<Box<ProblemHeader>>,
+    problem: Box<Problem>,
+    /// A header the response carries besides its media type.
+    header: Option<ProblemHeader>,
 }
 
 impl ApiError {
     /// A problem with the `code` of its condition and a `detail` for this
     /// occurrence.
     pub(crate) fn new(code: Code, detail: impl Into<String>) -> Self {
+        let status = code.status();
         Self {
-            code,
-            detail: detail.into(),
-            errors: Vec::new(),
-            referenced_by: None,
-            opening: None,
-            position: None,
-            configuration: None,
-            attempts: None,
+            problem: Box::new(Problem {
+                kind: "about:blank",
+                title: status.canonical_reason().unwrap_or("Error"),
+                status: status.as_u16(),
+                code,
+                detail: detail.into(),
+                errors: Vec::new(),
+                referenced_by: None,
+                opens_at: None,
+                examination_title: None,
+                room: None,
+                position: None,
+                configuration: None,
+                attempts: Vec::new(),
+            }),
             header: None,
         }
     }
@@ -99,10 +67,9 @@ impl ApiError {
     /// The refusal of a deletion of content, with `detail`, since what
     /// `referenced_by` names references it.
     pub(crate) fn content_in_use(detail: impl Into<String>, referenced_by: ReferencedBy) -> Self {
-        Self {
-            referenced_by: Some(Box::new(referenced_by)),
-            ..Self::new(Code::ContentInUse, detail)
-        }
+        let mut refusal = Self::new(Code::ContentInUse, detail);
+        refusal.problem.referenced_by = Some(referenced_by);
+        refusal
     }
 
     /// The refusal of an access code, with `detail`, of an entry, in `room`
@@ -112,30 +79,22 @@ impl ApiError {
         opens_at: OffsetDateTime,
         room: Option<String>,
     ) -> Self {
-        Self {
-            opening: Some(Box::new(Opening {
-                opens_at,
-                examination_title: None,
-                room,
-            })),
-            ..Self::new(Code::ExaminationNotOpen, detail)
-        }
+        let mut refusal = Self::new(Code::ExaminationNotOpen, detail);
+        refusal.problem.opens_at = Some(opens_at);
+        refusal.problem.room = room;
+        refusal
     }
 
     /// The refusal of the access code of an entry moved to the examination
     /// titled `title`, which opens at `opens_at`.
     pub(crate) fn entry_moved(title: &str, opens_at: OffsetDateTime) -> Self {
-        Self {
-            opening: Some(Box::new(Opening {
-                opens_at,
-                examination_title: Some(title.to_owned()),
-                room: None,
-            })),
-            ..Self::new(
-                Code::EntryMoved,
-                "the entry was moved to another examination, whose access code its candidate is given",
-            )
-        }
+        let mut refusal = Self::new(
+            Code::EntryMoved,
+            "the entry was moved to another examination, whose access code its candidate is given",
+        );
+        refusal.problem.opens_at = Some(opens_at);
+        refusal.problem.examination_title = Some(title.to_owned());
+        refusal
     }
 
     /// The refusal of a request from outside Safe Exam Browser, with
@@ -145,24 +104,22 @@ impl ApiError {
         detail: impl Into<String>,
         configuration: Option<String>,
     ) -> Self {
-        Self {
-            configuration: configuration.map(Box::new),
-            ..Self::new(Code::SafeExamBrowserRequired, detail)
-        }
+        let mut refusal = Self::new(Code::SafeExamBrowserRequired, detail);
+        refusal.problem.configuration = configuration;
+        refusal
     }
 
     /// The refusal of a position of the event log after which events are
     /// deleted, for the client to read the resources again and go on after
     /// `position`.
     pub(crate) fn position_expired(position: String) -> Self {
-        Self {
-            position: Some(Box::new(position)),
-            ..Self::new(
-                Code::PositionExpired,
-                "events after the position are deleted, as each is 90 days after it was recorded; read the \
-                 resources again, and then the events after position",
-            )
-        }
+        let mut refusal = Self::new(
+            Code::PositionExpired,
+            "events after the position are deleted, as each is 90 days after it was recorded; read the \
+             resources again, and then the events after position",
+        );
+        refusal.problem.position = Some(position);
+        refusal
     }
 
     /// The problem answered with the `Bearer` challenge of `realm` in the
@@ -172,16 +129,16 @@ impl ApiError {
         realm: &'static str,
         error: Option<BearerError>,
     ) -> Self {
-        self.header = Some(Box::new(ProblemHeader::Challenge { realm, error }));
+        self.header = Some(ProblemHeader::Challenge { realm, error });
         self
     }
 
     /// The problem answered with the challenge of a staff session's cookie
     /// in the header `WWW-Authenticate`.
     pub(crate) fn with_session_challenge(mut self) -> Self {
-        self.header = Some(Box::new(ProblemHeader::CookieChallenge {
+        self.header = Some(ProblemHeader::CookieChallenge {
             realm: "staff_session",
-        }));
+        });
         self
     }
 
@@ -201,7 +158,7 @@ impl ApiError {
     /// `Retry-After`.
     pub(crate) fn no_room(detail: impl Into<String>, wait: Duration) -> Self {
         Self {
-            header: Some(Box::new(ProblemHeader::RetryAfter(wait))),
+            header: Some(ProblemHeader::RetryAfter(wait)),
             ..Self::new(Code::TemporarilyUnavailable, detail)
         }
     }
@@ -211,21 +168,21 @@ impl ApiError {
         mut self,
         attempts: impl IntoIterator<Item = provatia_kernel_client::AttemptId>,
     ) -> Self {
-        let named = attempts
+        self.problem.attempts = attempts
             .into_iter()
-            .map(|attempt| attempt.as_str().to_owned());
-        self.attempts = Some(Box::new(Attempts(named.collect())));
+            .map(|attempt| attempt.as_str().to_owned())
+            .collect();
         self
     }
 
     /// The code of the problem.
     pub(crate) const fn code(&self) -> Code {
-        self.code
+        self.problem.code
     }
 
     /// The detail of the problem.
     pub(crate) fn detail(&self) -> &str {
-        &self.detail
+        &self.problem.detail
     }
 
     /// The path names no resource of this API.
@@ -251,49 +208,22 @@ impl ApiError {
     /// listed and the rest counted.
     pub(crate) fn with_errors(mut self, errors: impl IntoIterator<Item = ProblemEntry>) -> Self {
         let (errors, omitted) = capped(errors);
-        self.errors = errors;
-        note_omitted(&mut self.detail, omitted);
+        self.problem.errors = errors;
+        note_omitted(&mut self.problem.detail, omitted);
         self
     }
 }
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let status = self.code.status();
-        let (opens_at, examination_title, room) =
-            self.opening.map_or((None, None, None), |opening| {
-                (
-                    Some(opening.opens_at),
-                    opening.examination_title,
-                    opening.room,
-                )
-            });
-        let document = Problem {
-            kind: "about:blank",
-            title: status.canonical_reason().unwrap_or("Error"),
-            status: status.as_u16(),
-            code: self.code,
-            detail: self.detail,
-            errors: self.errors,
-            referenced_by: self.referenced_by.map(|referenced_by| *referenced_by),
-            opens_at,
-            examination_title,
-            room,
-            position: self.position.map(|position| *position),
-            configuration: self.configuration.map(|configuration| *configuration),
-            attempts: self.attempts.map_or_else(Vec::new, |attempts| attempts.0),
-        };
-        let header = match self.header {
-            Some(header) => Some(*header),
-            None if status == StatusCode::SERVICE_UNAVAILABLE => {
-                Some(ProblemHeader::RetryAfter(UNAVAILABLE_RETRY_AFTER))
-            }
-            None => None,
-        };
-        let mut response = problem_response(status, document, header);
-        response
-            .extensions_mut()
-            .insert(RefusalCode(json!(self.code)));
+        let code = self.problem.code;
+        let status = code.status();
+        let header = self.header.or_else(|| {
+            (status == StatusCode::SERVICE_UNAVAILABLE)
+                .then_some(ProblemHeader::RetryAfter(UNAVAILABLE_RETRY_AFTER))
+        });
+        let mut response = problem_response(status, self.problem, header);
+        response.extensions_mut().insert(RefusalCode(json!(code)));
         response
     }
 }
@@ -315,7 +245,7 @@ impl From<RequestError> for ApiError {
                 accept_patch: Some(media_type),
                 ..
             } => Self {
-                header: Some(Box::new(ProblemHeader::AcceptPatch(media_type))),
+                header: Some(ProblemHeader::AcceptPatch(media_type)),
                 ..problem
             },
             _ => problem,
@@ -404,8 +334,8 @@ pub(crate) enum Code {
     /// A changing request with a staff session comes from another origin
     /// than the assessment platform's.
     CrossOriginRequest,
-    /// The examination is taken in Safe Exam Browser, and the request
-    /// carries not the hashes of its keys.
+    /// The examination is taken in Safe Exam Browser, and the request does
+    /// not carry the hashes of its keys.
     SafeExamBrowserRequired,
     /// The operator has suspended the organisation in the kernel, or is
     /// deleting its tenant, so nothing that needs the kernel is served.
@@ -551,11 +481,9 @@ pub(crate) enum Code {
     NoResponseToMark,
     /// The response is not reserved to the marker.
     ResponseNotReserved,
-    /// The response awaits a mark, and the operation corrects a score.
+    /// The response awaits a mark, or the kernel its scores, and the
+    /// operation corrects one.
     ResponseNotSettled,
-    /// The kernel holds other scores for the response, from an earlier mark
-    /// whose commit failed.
-    ResponseScored,
     /// The candidate cancelled the result, which a QTI document cannot say.
     ResultCancelled,
     /// Another test of the item bank has the QTI identifier.
@@ -705,7 +633,6 @@ impl Code {
             | Self::NoResponseToMark
             | Self::ResponseNotReserved
             | Self::ResponseNotSettled
-            | Self::ResponseScored
             | Self::ResultCancelled
             | Self::QtiIdentifierInUse
             | Self::TestNotAssembled
@@ -816,25 +743,29 @@ pub(crate) struct Problem {
 }
 
 /// What references content a deletion would remove.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
 pub(crate) struct ReferencedBy {
-    /// The examinations that offer the content, or a test version that
-    /// pins one of its versions.
-    pub(crate) examinations: Vec<ExaminationId>,
-    /// The test versions that pin a version of the content, up to 100.
+    /// How many examinations offer a version of the test; 0 for content of
+    /// another kind.
+    #[schema(minimum = 0)]
+    pub(crate) examinations: i64,
+    /// The test versions that pin a version of the content, up to 100; none
+    /// of a test.
     pub(crate) test_versions: Vec<PinningTestVersion>,
-    /// The deliveries of the kernel that reference the content and are no
-    /// examination's, which another client of the tenant created, up to
-    /// 100.
+    /// The deliveries of the kernel that take a version of the test, which
+    /// another client of the tenant created, up to 100; none of content of
+    /// another kind.
     pub(crate) deliveries: Vec<String>,
 }
 
 /// A test version that pins a version of content.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub(crate) struct PinningTestVersion {
     /// The test.
     #[schema(value_type = crate::id::TestId)]
     pub(crate) test: String,
+    /// The title of the test's latest version.
+    pub(crate) title: String,
     /// The number of its version.
     #[schema(minimum = 1)]
     pub(crate) version: u32,
@@ -858,8 +789,8 @@ impl EntryRefusal {
     pub(crate) fn new(entry: EntryId, error: ApiError) -> Self {
         Self {
             entry,
-            reason: error.code,
-            detail: error.detail,
+            reason: error.problem.code,
+            detail: error.problem.detail,
         }
     }
 }

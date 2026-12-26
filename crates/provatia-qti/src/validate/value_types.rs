@@ -1,4 +1,7 @@
-//! The type of what an expression gives, as far as its document tells it.
+//! The type of what an expression gives, as far as its document tells it,
+//! and the types that what holds it takes.
+
+use std::fmt;
 
 use crate::expression::{
     BinaryOperator, ContainerOperator, Expression, MathFunction, UnaryOperator, VariadicOperator,
@@ -8,7 +11,7 @@ use crate::variables::{BaseType, Cardinality, ValueType};
 
 /// Whether no value of the type `given` is one of the type `declared`, as far
 /// as both are known.
-pub(crate) fn misfit(declared: ValueType, given: ValueType) -> bool {
+pub(super) fn misfit(declared: ValueType, given: ValueType) -> bool {
     differ(declared.cardinality, given.cardinality) || differ(declared.base_type, given.base_type)
 }
 
@@ -21,7 +24,7 @@ pub(super) fn differ<T: Copy + PartialEq>(declared: Option<T>, given: Option<T>)
 /// expression and `types`, which gives the type of a variable, tell it (QTI
 /// 3.0.1 information model, section 2.11): nothing of a custom operator, and
 /// not the base type of a field of a record.
-pub(crate) fn value_type(
+pub(super) fn value_type(
     expression: &Expression,
     types: &impl Fn(&Identifier) -> Option<ValueType>,
 ) -> ValueType {
@@ -126,6 +129,111 @@ pub(crate) fn value_type(
         | Expression::Substring(_) => Some(BaseType::Boolean),
     };
     values(Cardinality::Single, base_type)
+}
+
+/// The values that an operator, a condition, or a lookup table takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Taken {
+    cardinalities: &'static [Cardinality],
+    /// Empty where it takes values of any base type.
+    base_types: &'static [BaseType],
+}
+
+impl Taken {
+    /// What a condition takes.
+    pub(super) const BOOLEAN: Self = Self::single(&[BaseType::Boolean]);
+
+    /// A single value of one of `base_types`.
+    pub(super) const fn single(base_types: &'static [BaseType]) -> Self {
+        Self {
+            cardinalities: &[Cardinality::Single],
+            base_types,
+        }
+    }
+
+    /// What `expression` takes as each of its operands (QTI 3.0.1 information
+    /// model, section 2.11.3), or `None` where it takes any, or a second one
+    /// that fits the first. `None` too where it gives an operand it does not
+    /// take a result: `qti-container-size` tells a single variable without a
+    /// value, 0, from one with a value; and of `qti-gcd`, `qti-lcm`,
+    /// `qti-max`, `qti-min`, and `qti-stats-operator` the section says that
+    /// "if any of the sub-expressions is not a numerical value, then the
+    /// result is NULL".
+    pub(super) fn by(expression: &Expression) -> Option<Self> {
+        use BaseType::{Duration, Float, Integer, Point, String};
+        use Cardinality::{Multiple, Ordered, Record, Single};
+        let numbers = &[Integer, Float];
+        let any = &[Single, Multiple, Ordered];
+        let (cardinalities, base_types): (&[Cardinality], &[BaseType]) = match expression {
+            Expression::AnyN(_)
+            | Expression::Variadic(VariadicOperator::And | VariadicOperator::Or, _)
+            | Expression::Unary(UnaryOperator::Not, _) => return Some(Self::BOOLEAN),
+            Expression::Equal(_)
+            | Expression::EqualRounded(_)
+            | Expression::MathOperator(..)
+            | Expression::RoundTo(_)
+            | Expression::Unary(UnaryOperator::Round | UnaryOperator::Truncate, _)
+            | Expression::Binary(
+                BinaryOperator::Divide
+                | BinaryOperator::Gt
+                | BinaryOperator::Gte
+                | BinaryOperator::Lt
+                | BinaryOperator::Lte
+                | BinaryOperator::Power
+                | BinaryOperator::Subtract,
+                ..,
+            ) => (&[Single], numbers),
+            Expression::Binary(
+                BinaryOperator::IntegerDivide | BinaryOperator::IntegerModulus,
+                ..,
+            )
+            | Expression::Unary(UnaryOperator::IntegerToFloat, _) => (&[Single], &[Integer]),
+            Expression::Binary(BinaryOperator::DurationGte | BinaryOperator::DurationLt, ..) => {
+                (&[Single], &[Duration])
+            }
+            Expression::PatternMatch(_) | Expression::StringMatch(_) | Expression::Substring(_) => {
+                (&[Single], &[String])
+            }
+            Expression::Variadic(VariadicOperator::Product, _) | Expression::Sum(_) => {
+                (any, numbers)
+            }
+            Expression::Inside(_) => (any, &[Point]),
+            Expression::Container(ContainerOperator::Multiple, _) => (&[Single, Multiple], &[]),
+            Expression::Container(ContainerOperator::Ordered, _) | Expression::Repeat(_) => {
+                (&[Single, Ordered], &[])
+            }
+            Expression::Unary(UnaryOperator::Random, _) => (&[Multiple, Ordered], &[]),
+            Expression::Index(_) => (&[Ordered], &[]),
+            Expression::FieldValue(_) => (&[Record], &[]),
+            _ => return None,
+        };
+        Some(Self {
+            cardinalities,
+            base_types,
+        })
+    }
+
+    /// Whether it takes a value of the type `given`, as far as that is known.
+    pub(super) fn admits(self, given: ValueType) -> bool {
+        let is_among =
+            |base_type| self.base_types.is_empty() || self.base_types.contains(base_type);
+        given
+            .cardinality
+            .is_none_or(|given| self.cardinalities.contains(&given))
+            && given.base_type.as_ref().is_none_or(is_among)
+    }
+}
+
+impl fmt::Display for Taken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let cardinalities: Vec<_> = self.cardinalities.iter().map(|one| one.token()).collect();
+        write!(f, "a value of cardinality {}", cardinalities.join(" or "))?;
+        if self.base_types.is_empty() {
+            return Ok(());
+        }
+        let base_types: Vec<_> = self.base_types.iter().map(|one| one.token()).collect();
+        write!(f, " and base type {}", base_types.join(" or "))
+    }
 }
 
 /// `value_type`, or the type of which nothing is known.

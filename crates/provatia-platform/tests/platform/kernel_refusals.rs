@@ -60,7 +60,7 @@ async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
         Json(json!({
             "title": "Mars", "qti_identifier": "mars", "root": ROOT, "path": "mars.xml",
             "outcomes": [score], "interactions": [], "context_variables": [], "adaptive_sections": [],
-            "features": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false, "items": [],
+            "features": [], "vendor_extensions": [], "plays_sound": false, "items": [],
         }))
     };
     let read_as = Arc::clone(&kept);
@@ -168,11 +168,17 @@ async fn every_endpoint_passes_on_why_the_kernel_stores_or_delivers_nothing() {
             } else {
                 &draft
             };
-            let body = match operation.template.as_str() {
-                "/v1/previews" if code == "invalid_content" => Some(json!({ "question": asked() })),
-                _ => body_of(operation),
+            let bodies = match operation.template.as_str() {
+                // The kernel refuses the question, or the test made of an item.
+                "/v1/previews" if code == "invalid_content" => vec![
+                    Some(json!({ "question": asked() })),
+                    Some(json!({ "item": none("item"), "version": 1 })),
+                ],
+                _ => vec![body_of(operation)],
             };
-            departures.extend(departs(stand, (operation, body), status, code).await);
+            for body in bodies {
+                departures.extend(departs(stand, (operation, body), status, code).await);
+            }
         }
     }
     assert!(departures.is_empty(), "{departures:#?}");

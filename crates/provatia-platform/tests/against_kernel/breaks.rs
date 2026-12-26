@@ -6,7 +6,6 @@
 use provatia_platform::access::Role;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use crate::instance::Instance;
 use crate::support::{
@@ -451,12 +450,11 @@ async fn the_record_and_the_report_list_each_break_with_what_ended_it() {
     sqlx::query(
         "INSERT INTO entry_breaks
            (organization_id, entry_id, attempt_id, started_at, ended_at, ended_by)
-         SELECT organization_id, entry_id, attempt_id, $2, $2 + interval '5 minutes',
+         SELECT organization_id, entry_id, attempt_id, now(), now() + interval '5 minutes',
                 'kernel'
          FROM entry_attempts WHERE attempt_id = $1",
     )
     .bind(&away.attempt)
-    .bind(OffsetDateTime::now_utc())
     .execute(&published.instance.database.pool)
     .await
     .expect("a break the limit ended");

@@ -1,5 +1,5 @@
-//! Candidate records: created, retrieved, and listed by a staff session or
-//! a platform credential with the scope, each with the candidate
+//! Candidate records: created, retrieved, listed, and changed by a staff
+//! session or a platform credential with the scope, each with the candidate
 //! identifier of its attempts in the kernel.
 
 use std::collections::HashSet;
@@ -264,6 +264,8 @@ pub(crate) async fn create(
     operation_id = "get_candidate_record",
     tag = "candidates",
     summary = "Retrieve a candidate record",
+    description = "Returns the candidate record with its PNP document, the access needs read from it, and whether it \
+                   holds a photo.",
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
         (status = 200, description = "The candidate record", body = CandidateRecordView, headers(

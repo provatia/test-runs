@@ -368,3 +368,69 @@ async fn solutions_are_shown_when_the_first_release_and_the_close_are_learnt_of_
         ReviewPolicy::ResponsesAndSolutions
     );
 }
+
+/// The attempts that the close ends, and their release, are followed before the
+/// request that closes the examination has recorded it.
+///
+/// platform/results-release#Close by staff before anybody has finished
+#[tokio::test]
+async fn solutions_are_shown_when_the_close_by_staff_ends_every_attempt() {
+    let proxy = RecordingProxy::start().await;
+    let members = json!({ "results_released": "at_completion" });
+    let published = planets(&proxy, 1, "score_responses_and_solutions", &members).await;
+    let (entry_token, _, _) = started(&published, 0).await;
+    let answer = proxy.hold_answer("/termination");
+
+    let (closed, results) = tokio::join!(published.close(), async {
+        answer.arrived().await;
+        let results = read_results(&published, &entry_token).await;
+        answer.release();
+        results
+    });
+
+    assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
+    assert_eq!(results["reviewable"], true, "{results}");
+    assert_eq!(
+        policy(&published).await,
+        ReviewPolicy::ResponsesAndSolutions
+    );
+}
+
+/// The kernel gives the policy of the keeping, closes the delivery, and ends the
+/// other attempt, and the platform follows both, before the result is released.
+///
+/// platform/results-release#First result kept as staff close the examination
+#[tokio::test]
+async fn solutions_are_shown_when_the_first_result_is_kept_during_the_close() {
+    let proxy = RecordingProxy::start().await;
+    let members = json!({ "results_released": "at_completion", "candidates_may_cancel": true });
+    let published = planets(&proxy, 2, "score_responses_and_solutions", &members).await;
+    let (entry_token, token, attempt) = started(&published, 0).await;
+    started(&published, 1).await;
+    end(&token, &attempt).await;
+    published.completed(1).await;
+    let opened = hold_policy(&proxy, &published);
+
+    let (kept, closed) = tokio::join!(keep(&published, &entry_token, &attempt), async {
+        opened.arrived().await;
+        let answer = proxy.hold_answer(&path_end(&published));
+        opened.release();
+        answer.arrived().await;
+        let ended = proxy.hold_answer("/termination");
+        let (closed, ()) = tokio::join!(published.close(), async {
+            ended.arrived().await;
+            published.completed(2).await;
+            answer.release();
+            read_results(&published, &entry_token).await;
+            ended.release();
+        });
+        closed
+    });
+
+    assert_eq!(kept.status(), StatusCode::OK, "{}", kept.text());
+    assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
+    assert_eq!(
+        policy(&published).await,
+        ReviewPolicy::ResponsesAndSolutions
+    );
+}

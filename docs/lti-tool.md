@@ -116,7 +116,7 @@ An administrator [adds an LTI key](https://community.instructure.com/en/instruct
 | LTI Advantage services | The one of the scope `https://purl.imsglobal.org/spec/lti-ags/scope/score` |
 | Placements | Assignment Selection with `LtiDeepLinkingRequest`, so that the tool's line item sets the assignment's maximum ([Deep Linking](https://developerdocs.instructure.com/services/canvas/external-tools/lti/file.content_item)) |
 
-Each environment has an issuer of its own, and so a registration ([LTI 1.3 Configuration](https://developerdocs.instructure.com/services/canvas/external-tools/lti/file.lti_dev_key_config)); the token URL is `/login/oauth2/token` of the institution's own domain ([OAuth2 Endpoints](https://developerdocs.instructure.com/services/canvas/oauth2/file.oauth_endpoints)):
+Each environment has an issuer and an authorisation endpoint of its own ([LTI Launch Overview](https://developerdocs.instructure.com/services/canvas/external-tools/lti/file.lti_launch_overview)) and a key set of its own ([LTI 1.3 Configuration](https://developerdocs.instructure.com/services/canvas/external-tools/lti/file.lti_dev_key_config)), and so a registration; the token URL is `/login/oauth2/token` of the institution's own domain ([OAuth2 Endpoints](https://developerdocs.instructure.com/services/canvas/oauth2/file.oauth_endpoints)):
 
 | Environment | `--issuer` | `--authorization-url` | `--key-set-url` |
 |---|---|---|---|
@@ -124,7 +124,7 @@ Each environment has an issuer of its own, and so a registration ([LTI 1.3 Confi
 | Beta | `https://canvas.beta.instructure.com` | `https://sso.beta.canvaslms.com/api/lti/authorize_redirect` | `https://sso.beta.canvaslms.com/api/lti/security/jwks` |
 | Test | `https://canvas.test.instructure.com` | `https://sso.test.canvaslms.com/api/lti/authorize_redirect` | `https://sso.test.canvaslms.com/api/lti/security/jwks` |
 
-The placement and its line item, the issuers with their URLs, and the token URL are checked against the former pages of Canvas's reference ([content items](https://canvas.instructure.com/doc/api/file.content_item.html), [configuration](https://canvas.instructure.com/doc/api/file.lti_dev_key_config.html), [endpoints](https://canvas.instructure.com/doc/api/file.oauth_endpoints.html)), which name the pages linked above as their successors.
+The placement and its line item, the issuers with their URLs, and the token URL are checked against the former pages of Canvas's reference ([content items](https://canvas.instructure.com/doc/api/file.content_item.html), [launches](https://canvas.instructure.com/doc/api/file.lti_launch_overview.html), [configuration](https://canvas.instructure.com/doc/api/file.lti_dev_key_config.html), [endpoints](https://canvas.instructure.com/doc/api/file.oauth_endpoints.html)), which name the pages linked above as their successors.
 
 ## Resource links
 
@@ -217,14 +217,14 @@ sequenceDiagram
   tool->>database: in one transaction: record those attempts, delete the attempts erased, add or replace<br/>the score waiting for each line item and user, move the position
   loop each score that waits, the first alone and then 8 at once
     tool->>database: claim it for 7 minutes
-    tool->>kernel: the result, and once for each delivery the test's maximum
+    tool->>kernel: the result, and once for each version of a test that scores, its maximum
     tool->>database: record the score's timestamp
     tool->>platform: the score, with an access token kept until a minute before it expires
     tool->>database: delete it, or hold it back
   end
 ```
 
-- A score is published when a result is created, becomes final, or is revised, for each line item that a launch of the attempt gave with the score scope: `SCORE`, or 0 when it is negative, of the maximum the test declares, as `FullyGraded` or, while a mark is awaited, `PendingManual`. A test without a maximum above 0 has none.
+- A score is published when a result is created, becomes final, or is revised, for each line item that a launch of the attempt gave with the score scope: `SCORE`, or 0 when it is negative, of the maximum that the version of the test which scored it declares, as `FullyGraded` or, while a mark is awaited, `PendingManual`. A test without a maximum above 0 has none.
 - Of two instances that read the same events, one moves the position. A score sent by an instance that stopped before deleting it is sent again, 1 s later, since Assignment and Grade Services, section 3.4.9, requires the timestamps of a line item and user to increase, and Moodle compares them in whole seconds.
 - The result of an attempt may be read before the launch that started it has recorded it, or the launch may never do so, as when the tool stops. The launch is stored before the kernel is asked for an attempt, so the read that finds a result of an attempt not recorded asks the kernel for its candidate, and records it as the launch would. A launch cut off is settled an hour after it began, longer than any can run: the tool asks the kernel once for the learner's attempts in the delivery, records those not recorded, and deletes the launch.
 - A test placed twice, or an activity deleted and added again with the same delivery, shows a learner the same attempt. Its score reaches the new column of the gradebook once the learner has launched the new link, within about a minute, and a mark corrected later reaches every column. A column whose learner has not launched its link stays empty.
@@ -237,9 +237,9 @@ sequenceDiagram
 | Failure | Then | Logged as |
 |---|---|---|
 | The kernel has no result of the attempt; the score service answers 4xx, but for 401, 403, 408, and 429 | The score is deleted | `warning` |
-| The score service answers with a redirect, which the tool does not follow, or 401, 403, 408, 429, or 5xx; the kernel answers with an error but 401 and 403 | The score waits 1 minute, then twice as long each time, up to an hour | `warning`; `error` for a redirect, 401, or 403 of the score service, or a 4xx of the kernel |
-| No answer from either; no access token; the assertion is not signed; the kernel answers 401 or 403 | Every score of the learning platform waits together, as long as one would. Then one is tried, another than the last | `warning`; `error` for a 4xx or an assertion not signed, which somebody has to correct |
-| 7 days of any of these | The score is deleted | `error`, as not published |
+| The score service answers with a redirect, which the tool does not follow, or 401, 403, 408, 429, or 5xx; the kernel answers with an error but 401 and 403 | The score waits 1 minute, then twice as long each time, up to an hour | `warning` |
+| No answer from either; no access token; the assertion is not signed; the kernel answers 401 or 403 | Every score of the learning platform waits together, as long as one would. Then one is tried, another than the last | `warning` |
+| 7 days of any of these | The score is deleted | `warning`, as not published |
 | The kernel answers `tenant_suspended`, as while the operator has [suspended the tenant](kernel-api/operator.md#suspending-and-reinstating-a-tenant) | Every score waits, however long, and is published within 5 minutes of the reinstatement. None counts as failed, and what failed before is forgotten. Meanwhile the tool asks again after 5 s, then twice as long, up to a minute | `info`, once |
 | The kernel has [deleted](kernel-api/events.md#how-long-events-are-kept) the events after the stored position, as after 90 days without a read | The tool asks for the result of each attempt it holds, and of those of launches cut off, 8 at once, publishes those revised since their score was last sent, deletes the attempts the kernel holds no more, and goes on from the log's end | `warning` |
 | The event log or the database cannot be read | The follower reads again after 5 s, then twice as long, up to a minute | `error` |

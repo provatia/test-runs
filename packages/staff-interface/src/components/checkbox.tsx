@@ -9,8 +9,8 @@ import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
 /** The properties of a checkbox. */
 interface CheckboxProps {
-  /** The label, the checkbox's accessible name. */
-  readonly label: string;
+  /** The label, whose words are the checkbox's accessible name. */
+  readonly label: ReactNode;
   /**
    * Whether the label is announced and not shown, for a checkbox whose
    * place says what it is of, such as a cell of a table's row.

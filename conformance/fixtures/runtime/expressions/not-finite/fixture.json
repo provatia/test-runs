@@ -1,11 +1,11 @@
 {
-  "title": "A NaN makes qti-round, qti-truncate, qti-round-to, qti-min, and qti-max NULL; qti-round-to keeps an infinity; and an integer that would be infinite, a quotient, a power, or a sum beyond the floats is NULL",
+  "title": "A NaN makes qti-round, qti-truncate, qti-round-to, qti-min, and qti-max NULL; qti-round-to, qti-min, and qti-max keep an infinity; and a quotient or a power beyond the floats is NULL",
   "features": ["I-9a"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.3.37 Round Expression",
-      "quote": "If the sub-expression is NaN, then the result is NULL. If the sub-expression is INF, then the result is INF."
+      "quote": "If the sub-expression is NaN, then the result is NULL."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -33,7 +33,7 @@
       "quote": "if it is zero or the resulting value is outside the value set defined by float (not including positive and negative infinity) then the operator should result in NULL."
     }
   ],
-  "interpretations": ["INT-033", "INT-084"],
+  "interpretations": ["INT-084"],
   "subject": { "item": "item.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
@@ -45,9 +45,7 @@
         "item": {
           "variables": {
             "ROUND_NAN": { "base": { "boolean": true } },
-            "ROUND_INFINITY": { "base": { "boolean": true } },
             "TRUNCATE_NAN": { "base": { "boolean": true } },
-            "TRUNCATE_INFINITY": { "base": { "boolean": true } },
             "ROUND_TO_NAN": { "base": { "boolean": true } },
             "ROUND_TO_INFINITY": { "base": { "float": "INF" } },
             "ROUND_TO_MINUS_INFINITY": { "base": { "float": "-INF" } },
@@ -56,10 +54,7 @@
             "MAXIMUM_OF_WORD": { "base": { "boolean": true } },
             "MINIMUM_WITH_INFINITY": { "base": { "float": "-INF" } },
             "QUOTIENT_TOO_LARGE": { "base": { "boolean": true } },
-            "POWER_TOO_LARGE": { "base": { "boolean": true } },
-            "ROOT_OF_NEGATIVE": { "base": { "boolean": true } },
-            "SUM_TOO_LARGE": { "base": { "boolean": true } },
-            "SUM_OF_LARGE_INTEGERS": { "base": { "boolean": true } }
+            "POWER_TOO_LARGE": { "base": { "boolean": true } }
           }
         }
       }

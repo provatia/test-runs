@@ -26,6 +26,7 @@
       <p>A rocky planet is <qti-gap identifier="Rocky"/>, the red planet is <qti-gap identifier="Red"/>, and an ice giant is <qti-gap identifier="Ice" match-group="Neptune"/>.</p>
     </qti-gap-match-interaction>
     <qti-gap-match-interaction response-identifier="SMALLEST" max-associations="1">
+      <qti-prompt>Complete the sentence.</qti-prompt>
       <qti-gap-text identifier="Mercury" match-max="1">Mercury</qti-gap-text>
       <qti-gap-text identifier="Venus" match-max="1">Venus</qti-gap-text>
       <p>The smallest planet is <qti-gap identifier="Gap"/>.</p>

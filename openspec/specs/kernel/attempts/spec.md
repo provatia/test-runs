@@ -163,6 +163,14 @@ The kernel SHALL complete an attempt when the candidate ends it, when the test e
 - **WHEN** a delivery's `ends_at` passes while an attempt of it is in progress
 - **THEN** the attempt is completed with the responses recorded before `ends_at`, and a result is produced
 
+#### Scenario: End moved later as it passes
+- **WHEN** a client changes a delivery's `ends_at` from 12:30:00 to 12:45:00 in the moment before 12:30:00, and a candidate saves a response in the moment after it, while the change is still being made
+- **THEN** the kernel accepts both, and the attempt is in progress
+
+#### Scenario: Change under way at the end
+- **WHEN** a client suspends one attempt with a time limit and grants time to another in the moment before their delivery's `ends_at`, the end is applied while both changes are still being made, and nobody asks for the attempts again
+- **THEN** both attempts are completed, each with a result
+
 ### Requirement: Attempt that cannot continue
 An attempt whose stored order of items, or whose stored position, is not one its test can give SHALL still be returned to a client that reads it, and SHALL be completed, with the responses recorded so far, when a client terminates it and at its delivery's `ends_at`. The kernel SHALL answer every other request that needs the attempt's test session with 500 and the code `internal_error`, and count it (`specs/kernel/operations` "Operational metrics").
 
@@ -192,9 +200,17 @@ The kernel SHALL record, with the kernel time at which it occurred, every entry 
 - **WHEN** a candidate in a linear test part with individual submission saves a response to an item and moves to the next item
 - **THEN** the attempt's trail holds the response saved, then the item submitted at the item's next revision, then the navigation
 
+#### Scenario: Item submitted by a final answer
+- **WHEN** a candidate in a delivery whose `answers_final_when_chosen` is true chooses `C2` for an item of a linear test part with individual submission
+- **THEN** the attempt's trail holds the response saved, then the item submitted, both at the revision the save gave the item
+
 #### Scenario: Time limit of a unit that allows late submission
 - **WHEN** the test's maximum time elapses while the candidate is in a section whose maximum time elapsed before, and which allows late submission
 - **THEN** the attempt's trail records the elapsed time limit of the test, and none of the section, which was not ended
+
+#### Scenario: Time limits applied late
+- **WHEN** a section's maximum time elapses 1 minute into an attempt and the test's 10 minutes into it, while the kernel does not run, and the kernel applies both when it starts again 15 minutes into the attempt
+- **THEN** the attempt's trail records the section's elapsed time limit at 1 minute, and the test's, with the completion, at 10
 
 #### Scenario: Adaptive stage in the trail
 - **WHEN** a CAT engine fails one Submit Results call of an attempt and answers the retry with a stage of three items

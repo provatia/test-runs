@@ -8,6 +8,7 @@
 |---|---|
 | `src/vitest-browser.ts` | The browser configuration of a Vitest project |
 | `src/shadow-roots.ts` | Finding what components show, and where the focus is, through their shadow roots |
+| `src/contrast.ts` | `contrastOf`, the contrast ratio of two colours a page shows |
 | `src/keys.ts` | `pressAt` and `pressEnterAt`, which press a key at a time the test states, for what depends on how soon a key follows another |
 | `src/events.ts` | `nextEvent`, the next event of a type a target dispatches |
 | `src/voice-over.ts` | `expectSpoken`, which waits until VoiceOver says a phrase, in the [screen reader run](../../docs/testing.md#screen-reader-run) |

@@ -8,6 +8,7 @@ import {
   type ContentPart,
   contentPart,
   type ContentSetting,
+  loadPartAgain,
 } from "../content/content-part.js";
 import { copyLanguage } from "../content/html-subset.js";
 import { responseDeclarations } from "../content/response-declaration.js";
@@ -20,12 +21,6 @@ import type {
 /** A part of what the item renderer shows, and the document it is of. */
 export interface ItemPart extends ContentPart {
   readonly document: CardDocument;
-}
-
-/** The part showing an item's modal feedback, a section for each. */
-export interface FeedbackPart {
-  readonly host: HTMLElement;
-  readonly sections: readonly ItemPart[];
 }
 
 /**
@@ -56,23 +51,20 @@ export interface ItemRendering {
   readonly body: ItemPart | undefined;
   /** The language of the item's body, as the body or the item declares it. */
   readonly language: string | undefined;
-  /** The item's title, by which the candidate knows it. */
-  readonly title: string | undefined;
   /** Whether the time spent on the item counts for its score. */
   readonly isTimeDependent: boolean;
   /** The regions of the shared stimuli. */
   readonly stimuli: readonly SharedPart[];
   readonly rubricBlocks: readonly SharedPart[];
   /**
-   * Whether the item as presented holds modal feedback, and the part
-   * `feedback` that shows it, built at the first call to `part`: only a
-   * read-only item shows it itself, after its body. `shown` is the part once
-   * built.
+   * Whether the item as presented holds modal feedback, and the parts that show
+   * it, built at the first call to `parts`: only a read-only item shows it
+   * itself, after its body. `shown` are the parts once built.
    */
   readonly modalFeedback: {
     readonly isHeld: boolean;
-    readonly part: () => FeedbackPart;
-    readonly shown: () => FeedbackPart | undefined;
+    readonly parts: () => readonly ItemPart[];
+    readonly shown: () => readonly ItemPart[];
   };
   /** The components of the item's interactions. */
   readonly interactions: readonly InteractionComponent[];
@@ -80,37 +72,36 @@ export interface ItemRendering {
   readonly refusal?: Error;
 }
 
+/** The parts of feedback that is not shown: one list, told as the same. */
+const NO_PARTS: readonly ItemPart[] = [];
+
 /** What the item renderer shows before it has markup and a base URL. */
 export const NOTHING_SHOWN: ItemRendering = {
   body: undefined,
   language: undefined,
-  title: undefined,
   isTimeDependent: false,
   stimuli: [],
   rubricBlocks: [],
   modalFeedback: {
     isHeld: false,
-    part: () => {
-      throw new Error("the item holds no modal feedback");
-    },
-    shown: () => undefined,
+    parts: () => NO_PARTS,
+    shown: () => NO_PARTS,
   },
   interactions: [],
 };
 
 /**
- * The region of the part `part` for the content of `holder`, an item or a
- * stimulus, whose title names it, in the language that `holder` declares.
+ * The part `part` for the content of `holder`, an item or a stimulus, in the
+ * language that `holder` declares.
  */
-function regionOf(part: string, holder: Element): HTMLElement {
-  const region = document.createElement("section");
-  region.setAttribute("part", part);
-  region.setAttribute("aria-label", holder.getAttribute("title") ?? "");
-  copyLanguage(holder, region);
-  return region;
+function partFor(part: string, holder: Element): HTMLElement {
+  const host = document.createElement("div");
+  host.setAttribute("part", part);
+  copyLanguage(holder, host);
+  return host;
 }
 
-/** The region of the stimulus whose markup is `markup`. */
+/** The part of the stimulus whose markup is `markup`. */
 function stimulusPart(markup: string, setting: ContentSetting): ContentPart {
   const stimulus = qtiElement(
     markup,
@@ -118,7 +109,7 @@ function stimulusPart(markup: string, setting: ContentSetting): ContentPart {
     "a stimulus's markup",
   );
   return contentPart(
-    regionOf("stimulus", stimulus),
+    partFor("stimulus", stimulus),
     childrenNamed(stimulus, "qti-stimulus-body"),
     [stimulus],
     setting,
@@ -140,28 +131,23 @@ function rubricBlockPart(markup: string, setting: ContentSetting): ContentPart {
 }
 
 /**
- * The part `feedback` showing `feedback`, the modal feedback of `item`, each
- * styled by the item's stylesheets and after them by those it declares itself.
+ * The parts showing `feedback`, modal feedback of `item`, each in the item's
+ * language, styled by the item's stylesheets and after them by those it
+ * declares itself.
  */
-function feedbackPart(
+export function modalFeedbackParts(
   item: Element,
   feedback: readonly Element[],
   setting: ContentSetting,
-): FeedbackPart {
-  const sections = feedback.map((shown) => ({
-    ...contentPart(
-      document.createElement("div"),
-      [shown],
-      [item, shown],
-      setting,
-    ),
-    document: { kind: "item" as const },
-  }));
-  const host = document.createElement("div");
-  host.setAttribute("part", "feedback");
-  copyLanguage(item, host);
-  host.append(...sections.map((section) => section.host));
-  return { host, sections };
+): ItemPart[] {
+  return feedback.map((shown) => {
+    const host = document.createElement("div");
+    copyLanguage(item, host);
+    return {
+      ...contentPart(host, [shown], [item, shown], setting),
+      document: { kind: "item" },
+    };
+  });
 }
 
 /**
@@ -185,7 +171,7 @@ export function renderItem(
       ? undefined
       : {
           ...contentPart(
-            regionOf("body", item),
+            partFor("body", item),
             [body],
             [item],
             setting,
@@ -194,7 +180,7 @@ export function renderItem(
           document: { kind: "item" as const },
         };
   const feedback = childrenNamed(item, "qti-modal-feedback");
-  let feedbackShown: FeedbackPart | undefined;
+  let feedbackShown = NO_PARTS;
   // An item that references a stimulus twice shows it twice.
   const taken = new Set<SharedPart>();
   const sharedPart = (
@@ -222,7 +208,7 @@ export function renderItem(
     } else {
       part.document.index = index;
       renewAssets(part.root, markup);
-      part.rendering.loadAgain();
+      loadPartAgain(part);
     }
     taken.add(part);
     return part;
@@ -234,7 +220,6 @@ export function renderItem(
       body?.getAttribute("lang") ??
       item.getAttribute("xml:lang") ??
       undefined,
-    title: item.getAttribute("title") ?? undefined,
     isTimeDependent: booleanAttribute(item, "time-dependent"),
     stimuli: stimuli.map(({ markup }, index) =>
       sharedPart("stimulus", markup, index, stimulusPart),
@@ -244,7 +229,12 @@ export function renderItem(
     ),
     modalFeedback: {
       isHeld: feedback.length > 0,
-      part: () => (feedbackShown ??= feedbackPart(item, feedback, setting)),
+      parts: () => {
+        if (feedbackShown.length === 0) {
+          feedbackShown = modalFeedbackParts(item, feedback, setting);
+        }
+        return feedbackShown;
+      },
       shown: () => feedbackShown,
     },
     interactions: [
@@ -267,7 +257,7 @@ export function partsOf({
 }: ItemRendering): ItemPart[] {
   return [
     ...(body === undefined ? [] : [body]),
-    ...(modalFeedback.shown()?.sections ?? []),
+    ...modalFeedback.shown(),
     ...stimuli,
     ...rubricBlocks,
   ];

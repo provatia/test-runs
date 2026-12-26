@@ -158,7 +158,10 @@ mod tests {
     fn the_record_holds_in_order_what_is_named_and_nothing_else() {
         let [one, two, three, four, five] = ["901", "902", "903", "904", "905"].map(entry);
         let workspace = Scratch::new();
-        workspace.write("src/orbits.rs", &format!("// As {two} reads, and {four}."));
+        workspace.write(
+            "src/orbits.rs",
+            &format!("// As {two} reads, and {four}, where INT-NNN names none."),
+        );
         workspace.write("docs/orbits.md", &format!("By {three}, and by {five}."));
         let fixture = Fixture {
             id: FixtureId::new("runtime/orbits"),

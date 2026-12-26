@@ -19,7 +19,7 @@ pub use package::{
     PackagedSection, PackagedStimulus, PackagedTemplate, PackagedTest, included_files,
     name_moved_documents, names_other_files, reading_bytes, resolve_inclusions,
 };
-pub use path::{PackagePath, package_path, require_asset_files, resolve_href};
+pub use path::{PackagePath, package_path, resolve_href};
 pub use rejection::{
     InclusionFailure, MAX_REJECTIONS_REPORTED, PackageError, PackageFailure, Rejection,
 };

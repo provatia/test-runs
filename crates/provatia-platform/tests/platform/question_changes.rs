@@ -39,7 +39,7 @@ async fn holding(document: Arc<Mutex<String>>) -> LocalServer {
             "title": "Mars", "qti_identifier": "mars", "root": "rot_00000000000000000000000001",
             "path": "mars.xml", "outcomes": [], "interactions": [], "context_variables": [],
             "adaptive_sections": [], "features": [], "vendor_extensions": [],
-            "misfit_rules": [], "plays_sound": false, "items": [],
+            "plays_sound": false, "items": [],
         }))
     };
     let held = async |Path(id): Path<String>, Query(asked): Query<HashMap<String, u32>>| match asked

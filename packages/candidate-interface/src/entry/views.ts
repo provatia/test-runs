@@ -3,7 +3,6 @@
  * gives and the pages draw, without an element or a text.
  */
 import type {
-  Answer,
   AttemptAccess,
   CandidateEntry,
   CandidateReport,
@@ -13,6 +12,13 @@ import type {
   Choice,
   EndedEntryToken,
 } from "@provatia/platform-client";
+
+/** The entry that `read` holds, if it does not say how its token ended. */
+export function entryOf(
+  read: CandidateEntry | EndedEntryToken | undefined,
+): CandidateEntry | undefined {
+  return read === undefined || "ended" in read ? undefined : read;
+}
 
 /** Why the entry page asks for an access code again. */
 export type EntryRefusal =
@@ -91,11 +97,20 @@ export function boardOf({
     : { number, examination };
 }
 
-/** A result released as its attempt was completed. */
-export interface ReleasedResult {
-  readonly result: CandidateResult;
-  /** The released results it is one of. */
+/** The result page. */
+export interface ResultView {
+  readonly page: "result";
+  /** The candidate's name. */
+  readonly name: string;
+  /** The released results. */
   readonly read: CandidateResults;
+  /**
+   * What was last asked for and could not be opened, if anything: the
+   * attempt of a review, or the number of a score report.
+   */
+  readonly unopened: string | undefined;
+  /** Whether that was for the suspension of the organisation. */
+  readonly isSuspended?: boolean;
   /** The entry's row on the score board, if it has one. */
   readonly board?: BoardPlace | undefined;
 }
@@ -118,57 +133,29 @@ export interface EndView {
   readonly allSaved: boolean;
   /** The entry, or how its token ended, as last read, if it was. */
   readonly entry: CandidateEntry | EndedEntryToken | undefined;
-  /** When the attempt ended, where the page showed it. */
-  readonly endedAt?: string;
   /**
-   * Where the result is released as the attempt is completed: the result,
-   * once it is read, or `"awaited"` until then.
+   * When the attempt ended: as its result says, or before that by the clock
+   * of the device, where the candidate ended it on this page.
    */
-  readonly result?: ReleasedResult | "awaited";
+  readonly endedAt?: string | undefined;
+  /**
+   * Where the result is released as the attempt is completed: the results,
+   * the last that of the attempt, once they are read, or `"awaited"` until
+   * then.
+   */
+  readonly result?: ResultView | "awaited";
   /** The result the candidate keeps or cancels, until they choose. */
   readonly choice?: CandidateResult;
   /** What the candidate chose. */
   readonly chosen?: Choice;
 }
 
-/** The result page. */
-export interface ResultView {
-  readonly page: "result";
-  /** The candidate's name. */
-  readonly name: string;
-  /** The released results. */
-  readonly read: CandidateResults;
-  /**
-   * What was last asked for and could not be opened, if anything: the
-   * attempt of a review, or the number of a score report.
-   */
-  readonly unopened: string | undefined;
-  /** Whether that was for the suspension of the organisation. */
-  readonly isSuspended?: boolean;
-  /** The entry's row on the score board, if it has one. */
-  readonly board?: BoardPlace | undefined;
-}
-
-/**
- * The request of a document with an entry token, which the page of the
- * report sends, so that the first load holds none of it.
- */
-export type DocumentRequest = (
-  entryToken: string,
-  signal: AbortSignal,
-) => Promise<Answer<Blob>>;
-
 /** The page of a score report of the results shown. */
 export interface ReportView {
   readonly page: "report";
   readonly report: CandidateReport;
-  /**
-   * The PDF document of the report, as `send` asks for it with the entry
-   * token, or `undefined` where it was not downloaded.
-   */
-  readonly download: (send: DocumentRequest) => Promise<Blob | undefined>;
-  /** Whether its PDF document was asked for and not downloaded. */
-  readonly isDownloadFailed?: boolean;
+  /** Where its PDF document stands that was asked for and is not there. */
+  readonly document: "awaited" | "failed" | undefined;
 }
 
 /** The page a candidate is shown. */
@@ -208,12 +195,9 @@ export type View =
   | { readonly page: "closed"; readonly candidatesRead: CandidatesRead }
   | {
       readonly page:
-        | "admissionOver"
-        | "elsewhere"
-        | "refused"
-        | "unanswered"
-        | "waitingElsewhere";
+        "admissionOver" | "elsewhere" | "refused" | "waitingElsewhere";
     }
+  | { readonly page: "unanswered" }
   | ResultView
   | { readonly page: "review"; readonly access: AttemptAccess }
   | ReportView;
@@ -225,17 +209,7 @@ export type ViewOf<Page extends View["page"]> = Extract<
 >;
 
 /** The page of a candidate whose code is accepted. */
-export type EnteredView = Extract<
+export type EnteredView = Exclude<
   View,
-  {
-    readonly page:
-      | "attempt"
-      | "end"
-      | "report"
-      | "result"
-      | "review"
-      | "serviceSuspended"
-      | "start"
-      | "waiting";
-  }
+  { readonly page: "entry" | "reading" | "unanswered" }
 >;

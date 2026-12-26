@@ -13,8 +13,12 @@ Every screen of the staff interface SHALL conform to WCAG 2.2 level AA.
 - **WHEN** the accessibility check runs on each screen of the staff interface, in the light, dark, and high-contrast variants of the default theme
 - **THEN** it reports no violation of a WCAG 2.2 level A or AA rule
 
+#### Scenario: Mark chosen in the colours of the system
+- **WHEN** the system forces its own colours, light or dark, and a marker chooses a mark
+- **THEN** the mark chosen is apart from the others, and its number has a contrast of at least 4.5 to 1
+
 ### Requirement: Keyboard and screen reader operation
-Every operation of the staff interface SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. The focus of a control that goes with the entry of a form it removes SHALL go to the control that adds one. What stays in place as the page scrolls SHALL cover no control that has the focus.
+Every operation of the staff interface SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. The focus of a control that goes with the entry of a form it removes SHALL go to the control that adds one. What stays in place as the page scrolls SHALL neither cover a control that has the focus nor hold one out of view.
 
 #### Scenario: Minutes typed as the choices open
 - **WHEN** an invigilator opens the choice of more time and is at the field of other minutes, by the keyboard, before the browser has told the interface that the choice is open
@@ -28,9 +32,17 @@ Every operation of the staff interface SHALL be performable with a keyboard alon
 - **WHEN** a staff member moves with the Tab key through a list longer than the screen, on one so narrow that the areas are a bar at its end
 - **THEN** each control that takes the focus stands above the bar
 
+#### Scenario: Six criteria beside a long essay
+- **WHEN** a marker goes with the Tab key through the form of a mark of six criteria, from 0 to 9 each, beside an essay much longer than their window of 1,366 by 650 CSS pixels
+- **THEN** each control that takes the focus is in view, down to the button that leaves the response to another marker, and the lower end of the form stays beside the essay as they scroll through it
+
 #### Scenario: Admission by keyboard
 - **WHEN** an invigilator using only a keyboard and a screen reader opens the invigilation screen while one entry waits
 - **THEN** the screen reader announces the waiting candidate's name and reference, and the invigilator admits the entry without a pointer
+
+#### Scenario: Recording read again
+- **WHEN** a marker presses "Try again" with the keyboard beside a recording that was not read
+- **THEN** the button keeps the focus until the recording is read, and the recording's player has it then
 
 ### Requirement: Minimum width
 Every screen of the staff interface SHALL need no horizontal scrolling of the page in a viewport 320 CSS pixels wide, also with its text enlarged to 200%; on one narrower than 640, a table of data SHALL show the values of each row under one another, each beside its column's name. On a wider one a table that is wider still SHALL scroll within its own region, and SHALL break no short value over two lines.
@@ -52,14 +64,29 @@ Every screen of the staff interface SHALL need no horizontal scrolling of the pa
 - **THEN** no word of the name breaks, and what can be done stands under it
 
 ### Requirement: Controls apart
-No control of the staff interface SHALL lie over a part of another, in a viewport 320 CSS pixels wide as on a wider one. What has no room beside the others SHALL stand on a line of its own.
+No control of the staff interface SHALL lie over a part of another, in a viewport 320 CSS pixels wide as on a wider one. What has no room beside the others SHALL stand on a line of its own. The areas at the foot of a phone SHALL cover neither the end of a page, nor what takes the focus, nor what a notice offers, in any size of text up to 200%. The refusal of a list, which stays in view, SHALL cover at most a third of the screen.
 
 #### Scenario: Three things to do with a candidate on a phone
 - **WHEN** staff open the candidates of a draft examination in a viewport 320 CSS pixels wide
 - **THEN** the room, what items read, and the withdrawal of each are buttons of which none covers another
 
+#### Scenario: Areas on two rows at the foot of a phone
+- **WHEN** an administrator, whose text is enlarged to 130%, or to 200%, so that the names of the four areas take two rows in a viewport 320 CSS pixels wide, reads a page to its end, and moves the focus to a control below what is in view
+- **THEN** the last line of the page and the control stand whole above the areas
+
+#### Scenario: Long refusal of a list
+- **WHEN** a list refuses what a staff member pressed in its last row, on a phone whose text is enlarged to 200%, or in a window enlarged four times, and they go back through the list with the keyboard
+- **THEN** the refusal stays in view on at most a third of the screen, and each control that takes the focus stands below it, and below the sum of a new test where there is one
+
+### Requirement: Menus seen whole
+What a button opens over the page SHALL be seen whole wherever the window is as high as it is, and SHALL scroll within the window otherwise.
+
+#### Scenario: Menu near the end of the screen
+- **WHEN** an author opens the menu of a button that stands 480 pixels below the top of a window 600 pixels high, and the menu is 236 pixels high
+- **THEN** each of its entries is seen without scrolling
+
 ### Requirement: Localisation
-The staff interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the locale the staff member chose, which it keeps with the staff member, and otherwise the first language of the browser for which a locale exists, and otherwise English.
+The staff interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the locale the staff member chose, which it keeps with the staff member, and otherwise the first language of the browser for which a locale exists, and otherwise English. Its own words inside a question, a passage, or an answer SHALL state its language, as WCAG 2.2 success criterion 3.1.2 Language of Parts requires.
 
 #### Scenario: Staff member's choice
 - **WHEN** a staff member whose browser prefers English chooses Indonesian and signs in a week later on another computer
@@ -69,6 +96,10 @@ The staff interface SHALL take every interface string from a locale, SHALL provi
 - **WHEN** a staff member who has made no choice signs in with a browser that prefers Japanese
 - **THEN** every interface string is shown in English
 
+#### Scenario: Rubric in another language than the interface
+- **WHEN** a marker whose interface is English takes a response to a question in Indonesian with a rubric for scorers
+- **THEN** a screen reader is told that "Marking guide" is English, and that the rubric is Indonesian
+
 ### Requirement: Times in the browser's time zone
 The staff interface SHALL show every time, and take every time a staff member enters, in the time zone of the browser, SHALL name that time zone on each screen of a staff session, and SHALL send times to the API in UTC.
 
@@ -77,7 +108,7 @@ The staff interface SHALL show every time, and take every time a staff member en
 - **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone `Asia/Jakarta`
 
 ### Requirement: Numbers that may be thousands
-The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands, and SHALL NOT take points, a mark, or a score with more than 2 decimals, but for a value of a CAT engine whose range holds no thousand.
+The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands. With more than 2 decimals it SHALL take neither points, nor a mark, nor a score that may reach 1,000.
 
 #### Scenario: Right answer that may be thousands
 - **WHEN** an author enters `1.500` as the right number of a question

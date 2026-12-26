@@ -47,6 +47,7 @@ class ProvatiaVolumeControl extends LocalizedElement {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--provatia-semantic-space-gap-small);
+        background: var(--provatia-semantic-color-surface-default);
         color: var(--provatia-semantic-color-text-default);
         font-family: var(--provatia-semantic-font-family-body);
         font-size: var(--provatia-semantic-font-size-body);

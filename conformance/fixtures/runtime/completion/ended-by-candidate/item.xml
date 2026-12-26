@@ -8,9 +8,7 @@
       <qti-value>B</qti-value>
     </qti-correct-response>
   </qti-response-declaration>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
-    <qti-default-value><qti-value>1</qti-value></qti-default-value>
-  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
   <qti-item-body>
     <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
       <qti-prompt>What is 2 + 1?</qti-prompt>

@@ -3,8 +3,6 @@
 
 use std::fmt::Display;
 use std::iter;
-use std::num::NonZeroU32;
-use std::ops::Range;
 
 use quick_xml::escape::escape;
 use serde_json::{Map, Value, json};
@@ -86,16 +84,6 @@ impl Response {
 /// The response of an item that has one.
 pub(super) const RESPONSE: &str = "RESPONSE";
 
-/// The name of an item, which its prompt repeats: the numbers through the
-/// test of its questions, or what an answer is that is no question.
-pub(super) fn named(number: usize, questions: usize) -> String {
-    match questions {
-        0 => "Perkenalan diri".to_owned(),
-        1 => format!("Soal nomor {number}"),
-        _ => format!("Soal nomor {number} sampai {}", number + questions - 1),
-    }
-}
-
 /// The labels of the options of a choice, in order.
 pub(super) const LABELS: [char; 10] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
@@ -107,7 +95,6 @@ pub(super) const LABELS: [char; 10] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '
 /// correct one.
 pub(super) fn choice(
     identifier: &str,
-    number: usize,
     item: &Item<'_>,
     scoring: &Scoring,
     counted: bool,
@@ -120,7 +107,6 @@ pub(super) fn choice(
     };
     for place in 0..item.questions {
         let response = choice_response(item, place);
-        let number = number + place;
         let labels = choice_labels(identifier, kind)?;
         let best = (item.first + place) % labels.len();
         let mapping = if counted && item.questions == 1 {
@@ -133,10 +119,7 @@ pub(super) fn choice(
             mapping,
             ..Response::new("single", "identifier", vec![labels[best].to_string()])
         });
-        let is_blank = item
-            .group
-            .is_some_and(|group| group.shares == Shared::GappedPassage);
-        let prompt = choice_prompt(number, kind, is_blank);
+        let prompt = choice_prompt(item, place);
         question.body.push(options(&response, prompt, labels, kind));
     }
     question.processing = Some(if item.questions == 1 {
@@ -246,30 +229,37 @@ fn question_text(identifier: &str, kind: &QuestionKind) -> Result<Vec<Element>> 
     Ok(shown)
 }
 
-/// The prompt of the question `number` of one option, of `kind`, which
-/// fills the blank of its number in a shared passage where `is_blank`.
-fn choice_prompt(number: usize, kind: &QuestionKind, is_blank: bool) -> String {
-    if kind.directions.is_some() {
-        return format!(
-            r#"<span data-catalog-idref="directions-{number}" xml:lang="en">Question {number}: choose the right answer.</span>"#
-        );
+/// What the question at `place`, from 0, of the choices that `item` holds
+/// asks. It names the blank of a shared passage that it fills, or its place
+/// among several, and never its number in the test, which the player gives.
+fn choice_prompt(item: &Item<'_>, place: usize) -> String {
+    let kind = item.kind;
+    let gapped = item
+        .group
+        .filter(|group| group.shares == Shared::GappedPassage);
+    if let Some(group) = gapped {
+        let blank = item.first + place - group.first + 1;
+        return format!("Pilih jawaban yang mengisi rumpang ({blank}).");
     }
     let asks = match kind.sentence {
-        _ if is_blank => format!("pilih jawaban yang mengisi rumpang ({number})."),
-        Some(Sentence::Blank | Sentence::Dialogue) => {
-            "pilih jawaban yang mengisi rumpang.".to_owned()
+        _ if kind.directions.is_some() => {
+            r#"<span data-catalog-idref="directions" xml:lang="en">Choose the right answer.</span>"#
         }
-        Some(Sentence::Underlined) => "pilih jawaban untuk kata yang digarisbawahi.".to_owned(),
+        Some(Sentence::Blank | Sentence::Dialogue) => "Pilih jawaban yang mengisi rumpang.",
+        Some(Sentence::Underlined) => "Pilih jawaban untuk kata yang digarisbawahi.",
         Some(Sentence::Starred) => {
-            "susun keempat jawaban, lalu pilih yang mengisi tempat bertanda bintang.".to_owned()
+            "Susun keempat jawaban, lalu pilih yang mengisi tempat bertanda bintang."
         }
         None if matches!(kind.options, Some(Options::Form(OptionForm::Heard))) => {
-            "dengarkan, lalu pilih satu jawaban.".to_owned()
+            "Dengarkan, lalu pilih satu jawaban."
         }
-        None if kind.figure && !kind.recording => "pilih bentuk yang melanjutkan deret.".to_owned(),
-        None => "pilih satu jawaban.".to_owned(),
+        None if kind.figure && !kind.recording => "Pilih bentuk yang melanjutkan deret.",
+        None => "Pilih satu jawaban.",
     };
-    format!("Soal nomor {number}: {asks}")
+    match item.questions {
+        1 => asks.to_owned(),
+        _ => format!("({}) {asks}", place + 1),
+    }
 }
 
 /// The element `tag` of an interaction, which shows `prompt` above `held`.
@@ -315,33 +305,28 @@ fn options(response: &str, prompt: String, labels: &[char], kind: &QuestionKind)
     interaction(tag, prompt, options)
 }
 
-/// The catalogs that translate the English directions of each of the
-/// questions `numbers` into Indonesian, for a candidate whose PNP document
-/// asks for keyword translation into it.
-pub(super) fn translated_directions(numbers: Range<usize>) -> Element {
-    let catalogs = numbers.map(|number| {
-        let text = format!("Soal nomor {number}: pilih jawaban yang benar.");
-        let entry = element(
-            r#"qti-card-entry xml:lang="id""#,
-            [line("qti-html-content", text)],
-        );
-        let card = element(r#"qti-card support="keyword-translation""#, [entry]);
-        element(format!(r#"qti-catalog id="directions-{number}""#), [card])
-    });
-    element("qti-catalog-info", catalogs)
+/// The catalog that translates the English directions of a question into
+/// Indonesian, for a candidate whose PNP document asks for keyword
+/// translation into it.
+pub(super) fn translated_directions() -> Element {
+    let text = line("qti-html-content", "Pilih jawaban yang benar.");
+    let entry = element(r#"qti-card-entry xml:lang="id""#, [text]);
+    let card = element(r#"qti-card support="keyword-translation""#, [entry]);
+    let catalog = element(r#"qti-catalog id="directions""#, [card]);
+    element("qti-catalog-info", [catalog])
 }
 
-/// The options of a question of several answers whose sheet states none, and
-/// the statements and the columns of a table of statements.
-const MULTIPLE_CHOICES: usize = 4;
+/// The statements of a table, of which the owners' samples have three to
+/// five or say nothing, and its columns.
 const STATEMENTS: usize = 3;
 const COLUMNS: [&str; 2] = ["Benar", "Salah"];
 
-/// Which of `count` keys the question `number` of the test has: each in turn,
-/// and one further each round, so that the questions of a kind, which come at
-/// even steps, have them all.
-fn in_turn(number: usize, count: usize) -> usize {
-    let before = number - 1;
+/// Which of `count` keys `item` has, whose first question is the `number`-th
+/// of the test: each in turn from one item of its kind to the next, and one
+/// further each time all have come, so that the items of a section have as
+/// many of them as they can.
+fn in_turn(number: usize, item: &Item<'_>, count: usize) -> usize {
+    let before = (number - 1) / item.round;
     (before + before / count) % count
 }
 
@@ -357,20 +342,19 @@ pub(super) fn multiple_choice(
     item: &Item<'_>,
     scoring: &Scoring,
 ) -> Result<Question> {
-    let choices = item.kind.choices().unwrap_or(MULTIPLE_CHOICES);
+    let labels = labels(identifier, item.kind.choices(), LABELS.len())?;
     let right = if item.questions == 1 {
         item.kind.answers().unwrap_or(2)
     } else {
         item.questions
     };
-    let labels = LABELS
-        .get(..choices)
-        .filter(|labels| right < labels.len())
-        .ok_or_else(|| format!("{identifier}: {right} right answers of {choices}"))?;
-    let sets: Vec<usize> = (0..1 << choices)
+    if right >= labels.len() {
+        return Err(format!("{identifier}: {right} right answers of {}", labels.len()).into());
+    }
+    let sets: Vec<usize> = (0..1 << labels.len())
         .filter(|set: &usize| set.count_ones() as usize == right)
         .collect();
-    let set = sets[in_turn(number, sets.len())];
+    let set = sets[in_turn(number, item, sets.len())];
     let correct = labels
         .iter()
         .enumerate()
@@ -378,16 +362,16 @@ pub(super) fn multiple_choice(
         .map(|(_, label)| label.to_string())
         .collect();
     let response = Response::new("multiple", "identifier", correct);
-    let (most, asks, response) = if item.questions == 1 {
-        let asks = "pilih semua jawaban yang benar. Jawaban benar lebih dari satu.".to_owned();
+    let (most, prompt, response) = if item.questions == 1 {
+        let prompt = "Pilih semua jawaban yang benar. Jawaban benar lebih dari satu.".to_owned();
         let response = match item.kind.answers() {
             Some(_) => response.each(RESPONSE, scoring),
             None => response,
         };
-        (0, asks, response)
+        (0, prompt, response)
     } else {
-        let asks = format!("pilih {right} jawaban yang benar.");
-        (right, asks, response.each(RESPONSE, scoring))
+        let prompt = format!("Pilih {right} jawaban yang benar.");
+        (right, prompt, response.each(RESPONSE, scoring))
     };
     let options = labels
         .iter()
@@ -395,7 +379,6 @@ pub(super) fn multiple_choice(
     let tag = format!(
         r#"qti-choice-interaction response-identifier="RESPONSE" max-choices="{most}" class="qti-labels-upper-alpha""#
     );
-    let prompt = format!("{}: {asks}", named(number, item.questions));
     Ok(Question {
         processing: response.mapping.is_some().then(map_response),
         responses: vec![response],
@@ -406,22 +389,22 @@ pub(super) fn multiple_choice(
 /// A table of [`STATEMENTS`] statements, each answered with one of the
 /// [`COLUMNS`], each way to answer them all correct in turn from one item to
 /// the next, so that one statement tells nothing of the others.
-pub(super) fn table(identifier: &str, number: usize, kind: &QuestionKind) -> Result<Question> {
-    if kind.choices() != Some(COLUMNS.len()) {
+pub(super) fn table(identifier: &str, number: usize, item: &Item<'_>) -> Result<Question> {
+    if item.kind.choices() != Some(COLUMNS.len()) {
         return Err(format!(
             "{identifier}: the writer writes a table of {} columns",
             COLUMNS.len()
         )
         .into());
     }
-    let columns = in_turn(number, 1 << STATEMENTS);
+    let columns = in_turn(number, item, 1 << STATEMENTS);
     let right = (0..STATEMENTS).map(|row| {
         let column = COLUMNS[columns >> row & 1].to_uppercase();
         format!("P{} {column}", row + 1)
     });
     let rows = (1..=STATEMENTS).map(|row| (format!("P{row}"), format!("Pernyataan {row}")));
     let columns = COLUMNS.map(|column| (column.to_uppercase(), column.to_owned()));
-    let prompt = format!("Soal nomor {number}: tentukan Benar atau Salah untuk setiap pernyataan.");
+    let prompt = "Tentukan Benar atau Salah untuk setiap pernyataan.";
     Ok(Question {
         responses: vec![Response::new("multiple", "directedPair", right.collect())],
         body: vec![match_table(prompt, rows.collect(), columns.to_vec())],
@@ -432,7 +415,7 @@ pub(super) fn table(identifier: &str, number: usize, kind: &QuestionKind) -> Res
 /// The match interaction with `prompt` in which each of `rows` is given one
 /// of `columns`, each of these by its identifier and its text.
 fn match_table(
-    prompt: String,
+    prompt: &str,
     rows: Vec<(String, String)>,
     columns: Vec<(String, String)>,
 ) -> Element {
@@ -453,7 +436,7 @@ fn match_table(
 }
 
 /// A gap filled in with a whole number: the item's number in its section.
-pub(super) fn text_entry(number: usize, index: usize) -> Question {
+pub(super) fn text_entry(index: usize) -> Question {
     Question {
         responses: vec![Response::new(
             "single",
@@ -461,10 +444,7 @@ pub(super) fn text_entry(number: usize, index: usize) -> Question {
             vec![(index + 1).to_string()],
         )],
         body: vec![
-            line(
-                "p",
-                format!("Soal nomor {number}: isi rumpang dengan sebuah bilangan bulat."),
-            ),
+            line("p", "Isi rumpang dengan sebuah bilangan bulat."),
             line(
                 "p",
                 r#"Jawaban: <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="4"/>"#,
@@ -476,7 +456,7 @@ pub(super) fn text_entry(number: usize, index: usize) -> Question {
 
 /// The box in which a text is written that `prompt` asks for: its words
 /// counted, and its text kept in it, where `kind` says so.
-pub(super) fn text_box(kind: &QuestionKind, prompt: String) -> Element {
+pub(super) fn text_box(kind: &QuestionKind, prompt: &str) -> Element {
     let counter = match kind.counter {
         Some(Counter::Words) => r#" class="qti-counter-up" data-counter-unit="words""#,
         None => "",
@@ -492,10 +472,9 @@ pub(super) fn text_box(kind: &QuestionKind, prompt: String) -> Element {
 }
 
 /// A text written, which a marker scores.
-pub(super) fn extended_text(number: usize, kind: &QuestionKind) -> Question {
+pub(super) fn extended_text(kind: &QuestionKind) -> Question {
     let mut body = answered_to(kind);
-    let prompt = format!("Soal nomor {number}: tulis jawaban Anda.");
-    body.push(text_box(kind, prompt));
+    body.push(text_box(kind, "Tulis jawaban Anda."));
     Question {
         responses: vec![Response::new("single", "string", Vec::new())],
         body,
@@ -532,7 +511,6 @@ pub(super) fn typed_gap(
 /// for each missing letter.
 pub(super) fn complete_words(
     identifier: &str,
-    number: usize,
     item: &Item<'_>,
     scoring: &Scoring,
 ) -> Result<Question> {
@@ -567,14 +545,11 @@ pub(super) fn complete_words(
         paragraph.push_str(&gap);
         responses.push(response);
     }
-    let prompt = format!(
-        "{}: ketik huruf yang hilang dari setiap kata.",
-        named(number, item.questions)
-    );
+    let prompt = line("p", "Ketik huruf yang hilang dari setiap kata.");
     Ok(Question {
         processing: Some(sum_of(&responses, 1.0)),
         responses,
-        body: vec![line("p", prompt), english(paragraph + end)],
+        body: vec![prompt, english(paragraph + end)],
     })
 }
 
@@ -587,7 +562,6 @@ pub(super) fn english(text: impl Display) -> Element {
 /// words or a number within the kind's limit.
 pub(super) fn complete_text(
     identifier: &str,
-    number: usize,
     item: &Item<'_>,
     scoring: &Scoring,
 ) -> Result<Question> {
@@ -600,11 +574,9 @@ pub(super) fn complete_text(
         .ok_or_else(|| format!("{identifier}: no limit of words"))?;
     let mut lines = Vec::new();
     let mut responses = Vec::new();
-    for (place, (before, answer, after)) in notes.iter().enumerate() {
-        let number = number + place;
-        let attributes = format!(r#" aria-label="Soal nomor {number}""#);
-        let (gap, response) =
-            typed_gap(format!("G{}", place + 1), answer, 15, &attributes, scoring);
+    for ((before, answer, after), number) in notes.iter().zip(1..) {
+        let attributes = format!(r#" aria-label="Rumpang {number}""#);
+        let (gap, response) = typed_gap(format!("G{number}"), answer, 15, &attributes, scoring);
         let space = if *after == "." { "" } else { " " };
         lines.push(line(
             "li",
@@ -613,8 +585,7 @@ pub(super) fn complete_text(
         responses.push(response);
     }
     let prompt = format!(
-        "{}: lengkapi catatan. Setiap jawaban paling banyak {limit} kata dan/atau satu bilangan.",
-        named(number, item.questions)
+        "Lengkapi catatan. Setiap jawaban paling banyak {limit} kata dan/atau satu bilangan."
     );
     Ok(Question {
         processing: Some(sum_of(&responses, 1.0)),
@@ -634,24 +605,13 @@ fn matched(item: &Item<'_>, list: usize, pair: impl Fn(usize, char) -> String) -
 
 /// A table with a row for each question of `item`, each given an entry of
 /// one list, whose entries are its columns.
-pub(super) fn matching(
-    identifier: &str,
-    number: usize,
-    item: &Item<'_>,
-    scoring: &Scoring,
-) -> Result<Question> {
+pub(super) fn matching(identifier: &str, item: &Item<'_>, scoring: &Scoring) -> Result<Question> {
     let list = labels(identifier, item.kind.choices(), LABELS.len())?;
-    let rows = (0..item.questions).map(|place| {
-        let number = number + place;
-        (format!("P{}", place + 1), format!("Butir {number}"))
-    });
+    let rows = (1..=item.questions).map(|row| (format!("P{row}"), format!("Butir {row}")));
     let columns = list
         .iter()
         .map(|label| (label.to_string(), format!("Jawaban {label}")));
-    let prompt = format!(
-        "{}: pilih satu jawaban dari daftar untuk setiap butir.",
-        named(number, item.questions)
-    );
+    let prompt = "Pilih satu jawaban dari daftar untuk setiap butir.";
     let table = match_table(prompt, rows.collect(), columns.collect());
     let figure = item.kind.figure.then(figure_shown);
     let right = matched(item, list.len(), |place, entry| format!("P{place} {entry}"));
@@ -665,7 +625,7 @@ pub(super) fn matching(
 /// The interaction with `prompt` in which `words`, each by its identifier
 /// and its text, are moved into the gaps of `text`, each into one.
 pub(super) fn gap_match(
-    prompt: String,
+    prompt: &str,
     words: impl Iterator<Item = (String, String)>,
     text: impl IntoIterator<Item = Element>,
 ) -> Element {
@@ -679,12 +639,7 @@ pub(super) fn gap_match(
 
 /// A list of headings, more than the questions of `item`, each of which
 /// asks for the heading of one paragraph of the passage.
-pub(super) fn headings(
-    identifier: &str,
-    number: usize,
-    item: &Item<'_>,
-    scoring: &Scoring,
-) -> Result<Question> {
+pub(super) fn headings(identifier: &str, item: &Item<'_>, scoring: &Scoring) -> Result<Question> {
     let list = labels(identifier, item.kind.choices(), LABELS.len())?;
     if list.len() <= item.questions {
         return Err(format!("{identifier}: no more headings than paragraphs").into());
@@ -692,19 +647,14 @@ pub(super) fn headings(
     let words = list
         .iter()
         .map(|label| (label.to_string(), format!("Judul {label}")));
-    let paragraphs = LABELS[..item.questions].iter().enumerate();
-    let paragraphs = paragraphs.map(|(place, letter)| {
-        let number = number + place;
-        let gap = format!(r#"<qti-gap identifier="P{}"/>"#, place + 1);
+    let paragraphs = LABELS[..item.questions].iter().zip(1..);
+    let paragraphs = paragraphs.map(|(letter, place)| {
         line(
             "p",
-            format!("<strong>({number})</strong> Paragraf {letter} {gap}"),
+            format!(r#"Paragraf {letter} <qti-gap identifier="P{place}"/>"#),
         )
     });
-    let prompt = format!(
-        "{}: pindahkan judul yang tepat ke setiap paragraf. Beberapa judul tidak terpakai.",
-        named(number, item.questions)
-    );
+    let prompt = "Pindahkan judul yang tepat ke setiap paragraf. Beberapa judul tidak terpakai.";
     let right = matched(item, list.len(), |place, entry| format!("{entry} P{place}"));
     Ok(Question {
         responses: vec![Response::new("multiple", "directedPair", right).each(RESPONSE, scoring)],
@@ -718,11 +668,7 @@ const SHOWN_WORDS: [usize; REPLY_WORDS.len()] = [4, 2, 5, 0, 3, 1];
 
 /// A first speaker's sentence and a reply with gaps, into which its words
 /// are moved; one of them belongs nowhere. Right only where every gap is.
-pub(super) fn build_sentence(
-    identifier: &str,
-    number: usize,
-    kind: &QuestionKind,
-) -> Result<Question> {
+pub(super) fn build_sentence(identifier: &str, kind: &QuestionKind) -> Result<Question> {
     if kind.choices() != Some(REPLY_WORDS.len()) {
         return Err(format!(
             "{identifier}: the writer's reply has {} words to move",
@@ -740,9 +686,7 @@ pub(super) fn build_sentence(
         format!(r#"<qti-gap identifier="G{gaps}"/>"#)
     };
     let reply = REPLY.map(|word| word.map_or_else(&mut gap, str::to_owned));
-    let prompt = format!(
-        "Soal nomor {number}: pindahkan kata-kata ke dalam jawaban. Satu kata tidak terpakai."
-    );
+    let prompt = "Pindahkan kata-kata ke dalam jawaban. Satu kata tidak terpakai.";
     let interaction = gap_match(prompt, words, [english(reply.join(" "))]);
     let right = (1..=gaps).map(|gap| format!("W{gap} G{gap}")).collect();
     Ok(Question {
@@ -754,7 +698,7 @@ pub(super) fn build_sentence(
 
 /// A sentence of four underlined parts, one of which is wrong: `A` in the
 /// first item, `B` in the second, and so on round.
-pub(super) fn wrong_part(number: usize, index: usize) -> Question {
+pub(super) fn wrong_part(index: usize) -> Question {
     let wrong = index % WRONG_PARTS.len();
     let (parts, end) = &WRONG_PARTS[wrong];
     let marked = parts.iter().zip(LABELS).map(|((before, part), label)| {
@@ -763,18 +707,17 @@ pub(super) fn wrong_part(number: usize, index: usize) -> Question {
         )
     });
     let sentence = marked.collect::<String>() + end;
-    let prompt = format!("Soal nomor {number}: pilih bagian kalimat yang salah.");
     let right = vec![LABELS[wrong].to_string()];
     Question {
         responses: vec![Response::new("single", "identifier", right)],
-        body: vec![hottext(1, prompt, sentence)],
+        body: vec![hottext(1, "Pilih bagian kalimat yang salah.", sentence)],
         processing: None,
     }
 }
 
 /// The interaction with `prompt` in which `most` parts of the English `text`
 /// can be marked, or any number where it is 0.
-pub(super) fn hottext(most: usize, prompt: String, text: String) -> Element {
+pub(super) fn hottext(most: usize, prompt: &str, text: String) -> Element {
     let tag =
         format!(r#"qti-hottext-interaction response-identifier="RESPONSE" max-choices="{most}""#);
     interaction(tag, prompt, [english(text)])
@@ -783,34 +726,31 @@ pub(super) fn hottext(most: usize, prompt: String, text: String) -> Element {
 /// The type identifier of the recording interaction the player ships.
 const RECORDING_INTERACTION: &str = "urn:provatia:interaction:recording";
 
-/// An answer to the item `name`, spoken into the microphone, prepared and
-/// recorded for the kind's seconds, which a marker scores. The player starts
-/// the preparation once the recording that asks for the answer has been
-/// heard.
-pub(super) fn spoken_answer(name: &str, kind: &QuestionKind) -> Question {
+/// An answer spoken into the microphone, prepared and recorded for the kind's
+/// seconds, which a marker scores. The player starts the preparation once the
+/// recording that asks for the answer has been heard.
+pub(super) fn spoken_answer(identifier: &str, kind: &QuestionKind) -> Result<Question> {
+    let seconds = kind
+        .response_seconds
+        .ok_or_else(|| format!("{identifier}: no seconds of its answer"))?;
     // A module's location is a path from the package's root, as
     // interpretation INT-026 of the conformance suite reads it.
     let module = r#"qti-interaction-module id="recording" primary-path="modules/recording""#;
     let tag = format!(
-        r#"qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="{RECORDING_INTERACTION}" data-preparation-seconds="{}" data-response-seconds="{}""#,
-        kind.preparation_seconds,
-        kind.response_seconds.map_or(0, NonZeroU32::get)
+        r#"qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="{RECORDING_INTERACTION}" data-preparation-seconds="{}" data-response-seconds="{seconds}""#,
+        kind.preparation_seconds
     );
     let held = [
         element("qti-interaction-modules", [empty(module)]),
         empty("qti-interaction-markup"),
     ];
     let mut body = answered_to(kind);
-    body.push(interaction(
-        tag,
-        format!("{name}: jawab dengan berbicara."),
-        held,
-    ));
-    Question {
+    body.push(interaction(tag, "Jawab dengan berbicara.", held));
+    Ok(Question {
         responses: vec![Response::new("single", "file", Vec::new())],
         body,
         processing: None,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -821,7 +761,8 @@ mod tests {
 
     use crate::test_material::{changed, cited, scores_of, written_file};
 
-    /// The item of 50 questions of `kind` whose first is the `first`-th.
+    /// The item of 50 questions of `kind` whose first is the `first`-th,
+    /// which names that number in its title alone.
     fn item_of(kind: &Value, first: &str) -> String {
         let marked = matches!(
             kind["interaction"].as_str(),
@@ -836,7 +777,10 @@ mod tests {
             "/parts/0/sections/0/questionKinds": cited(json!([kind])),
             "/parts/0/sections/0/scoring": cited(scoring),
         }));
-        written_file(&format, &format!("items/listening1-{first}.xml"))
+        let item = written_file(&format, &format!("items/listening1-{first}.xml"));
+        // programmes/coverage#Question met by a choice of subjects
+        assert_eq!(item.matches("nomor").count(), 1, "{item}");
+        item
     }
 
     /// Asserts that the item of `kind` whose first question is the `first`-th
@@ -891,10 +835,10 @@ mod tests {
                 "03",
                 vec![
                     r#"<p xml:lang="ja">これは わたしの <ruby>本<rt>ほん</rt></ruby>です。</p>"#,
-                    r#"<span data-catalog-idref="directions-3" xml:lang="en">Question 3: choose the right answer.</span>"#,
-                    r#"<qti-catalog id="directions-3">"#,
+                    r#"<qti-prompt><span data-catalog-idref="directions" xml:lang="en">Choose the right answer.</span></qti-prompt>"#,
+                    r#"<qti-catalog id="directions">"#,
                     r#"<qti-card support="keyword-translation">"#,
-                    "<qti-html-content>Soal nomor 3: pilih jawaban yang benar.</qti-html-content>",
+                    "<qti-html-content>Pilih jawaban yang benar.</qti-html-content>",
                 ],
             ),
             (
@@ -902,13 +846,11 @@ mod tests {
                 "01",
                 vec![
                     r#"alt="Segitiga""#,
-                    r#"idref="directions-2" xml:lang="en">Question 2: "#,
-                    r#"<qti-catalog id="directions-2">"#,
-                    "<qti-html-content>Soal nomor 2: ",
+                    r#"<qti-prompt>(2) <span data-catalog-idref="directions" "#,
                 ],
             ),
             (
-                json!({ "interaction": "multipleChoice" }),
+                json!({ "interaction": "multipleChoice", "choices": 4 }),
                 "01",
                 vec![r#"max-choices="0""#],
             ),
@@ -917,7 +859,7 @@ mod tests {
                 "03",
                 vec![
                     r#"max-choices="2""#,
-                    "Soal nomor 3 sampai 4: pilih 2 jawaban yang benar.",
+                    "<qti-prompt>Pilih 2 jawaban yang benar.",
                 ],
             ),
         ] {
@@ -938,7 +880,7 @@ mod tests {
                 json!({ "interaction": "matching", "together": 5, "choices": 7 }),
                 "06",
                 vec![
-                    r#"match-max="1">Butir 10</qti-simple-associable-choice>"#,
+                    r#"match-max="1">Butir 5</qti-simple-associable-choice>"#,
                     r#"identifier="G" match-max="5">Jawaban G<"#,
                 ],
             ),
@@ -960,7 +902,7 @@ mod tests {
                 "06",
                 vec![
                     "Setiap jawaban paling banyak 2 kata dan/atau satu bilangan.",
-                    r#"<strong>(7)</strong> <qti-text-entry-interaction response-identifier="G2" expected-length="15" aria-label="Soal nomor 7"/>."#,
+                    r#"<strong>(2)</strong> <qti-text-entry-interaction response-identifier="G2" expected-length="15" aria-label="Rumpang 2"/>."#,
                 ],
             ),
             (
@@ -1019,25 +961,31 @@ mod tests {
     #[test]
     fn a_right_answer_tells_nothing_of_the_others_of_its_question() {
         // programmes/coverage#Questions of several right answers
-        let kinds = json!([
-            { "interaction": "multipleChoice" },
-            { "interaction": "match", "choices": 2 },
-        ]);
-        let format = changed(json!({ "/parts/0/sections/0/questionKinds": cited(kinds) }));
-        let mut keys = [BTreeSet::new(), BTreeSet::new()];
-        for number in 1..=50 {
-            let item = written_file(&format, &format!("items/listening1-{number:02}.xml"));
-            let (_, key) = item.split_once("<qti-correct-response>").expect("a key");
-            let (key, _) = key.split_once("</qti-correct-response>").expect("its end");
-            keys[(number + 1) % 2].insert(key.to_owned());
+        let several =
+            |choices: usize| json!({ "interaction": "multipleChoice", "choices": choices });
+        let table = json!({ "interaction": "match", "choices": 2 });
+        let one = json!({ "interaction": "choice", "choices": 5 });
+        for (kinds, pairs) in [
+            (json!([several(4), table]), 6),
+            (json!([several(5), table, one]), 10),
+        ] {
+            let step = kinds.as_array().expect("the kinds").len();
+            let format = changed(json!({ "/parts/0/sections/0/questionKinds": cited(kinds) }));
+            let keys = |first: usize| -> BTreeSet<String> {
+                (first..=50)
+                    .step_by(step)
+                    .map(|number| {
+                        let item =
+                            written_file(&format, &format!("items/listening1-{number:02}.xml"));
+                        let (_, key) = item.split_once("<qti-correct-response>").expect("a key");
+                        let (key, _) = key.split_once("</qti-correct-response>").expect("its end");
+                        key.to_owned()
+                    })
+                    .collect()
+            };
+            assert_eq!(keys(1).len(), pairs, "each two of the options");
+            assert_eq!(keys(2).len(), 8, "each row right or wrong");
         }
-        let [options, statements] = keys;
-        assert_eq!(options.len(), 6, "each two of four options: {options:?}");
-        assert_eq!(
-            statements.len(),
-            8,
-            "each row right or wrong: {statements:?}"
-        );
     }
 
     #[test]

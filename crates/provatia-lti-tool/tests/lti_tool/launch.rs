@@ -353,8 +353,10 @@ async fn an_invalid_id_token_is_refused_without_saying_why() {
     assert!(!page.body.contains("JSON Web Token"), "{}", page.body);
 }
 
+/// lti/operations#Key set that cannot be fetched
 #[tokio::test]
 async fn a_launch_whose_key_set_cannot_be_fetched_is_answered_as_a_bad_gateway() {
+    let logs = LogCapture::start();
     let tool = Installation::start(KERNEL).await;
     tool.register_platform(UNUSED_CREDENTIAL).await;
     let missing = tool.platform.key_set_url().join("missing").expect("a URL");
@@ -371,6 +373,10 @@ async fn a_launch_whose_key_set_cannot_be_fetched_is_answered_as_a_bad_gateway()
         page.body
     );
     assert!(!page.body.contains(missing.as_str()), "{}", page.body);
+    let issuer = tool.platform.issuer();
+    let told = logs.records(|record| record["issuer"] == issuer.as_str());
+    let levels: Vec<_> = told.iter().map(|record| &record["level"]).collect();
+    assert_eq!(levels, ["warning"], "{told:?}");
 }
 
 /// services/operations#Key set URL that never answers
@@ -480,7 +486,7 @@ async fn a_launch_without_a_subject_starts_no_attempt() {
     assert_eq!(recorded_attempts(&tool).await, 0);
 }
 
-/// Only what the tool's operator has to mend is logged as an error.
+/// Only what the tool's operator has to mend is logged.
 ///
 /// lti/launches#Credential revoked
 /// lti/launches#Assessment closed before the first attempt
@@ -512,6 +518,7 @@ async fn a_launch_the_kernel_refuses_says_whom_to_ask() {
             }
             let logged = logs.records(|record| {
                 record["message"] == "the kernel refused a request, or failed"
+                    && record["level"] == "warning"
                     && record["error"].to_string().contains(detail)
             });
             assert_eq!(logged.len(), errors, "{code}: {logged:?}");

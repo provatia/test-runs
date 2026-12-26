@@ -3,6 +3,13 @@
  * administrator signed in, whose session `asStaff` sends, and a published
  * examination.
  */
+import type {
+  ItemView,
+  QtiValue,
+  ResponseId,
+  SaveId,
+  SaveResponses,
+} from "@provatia/kernel-client";
 import { enter, start } from "@provatia/platform-testing/candidates";
 import {
   type Entry,
@@ -66,7 +73,7 @@ export function entryTokens(entries: readonly Entry[]): Promise<string[]> {
  * end it.
  */
 export async function completeAttempts(
-  entries: readonly (Entry & { readonly response?: object })[],
+  entries: readonly (Entry & { readonly response?: QtiValue })[],
 ): Promise<void> {
   await forEachOf(entries, async ({ accessCode, response }) => {
     const access = await start(
@@ -76,12 +83,16 @@ export async function completeAttempts(
     const token = String(access["candidate_session_token"]);
     const attempt = `/v1/attempts/${String(access["attempt"])}`;
     if (response !== undefined) {
-      const { item, revision } = await send(token, "GET", `${attempt}/item`);
-      await send(token, "POST", `${attempt}/items/${String(item)}/responses`, {
-        save: "1",
+      const { item, revision } = (await send(
+        token,
+        "GET",
+        `${attempt}/item`,
+      )) as unknown as ItemView;
+      await send(token, "POST", `${attempt}/items/${item}/responses`, {
+        save: "1" as SaveId,
         revision,
-        responses: { RESPONSE: response },
-      });
+        responses: { ["RESPONSE" as ResponseId]: response },
+      } satisfies SaveResponses);
     }
     await send(token, "POST", `${attempt}/end`);
   });

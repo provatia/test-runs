@@ -19,11 +19,10 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::content::endpoints::version;
-use crate::content::question_sets::QuestionSetItem;
-use crate::content::questions::storing::earlier;
-use crate::content::test_assembly::endpoints::{Test, read, title};
-use crate::content::test_storing::{MAX_ITEMS, MAX_SECTIONS};
-use crate::id::{ItemId, SectionId};
+use crate::content::placing::{MAX_ITEMS, MAX_SECTIONS, NamedItem};
+use crate::content::storing::earlier;
+use crate::content::test_assembly::endpoints::{Test, created_version, title};
+use crate::id::SectionId;
 use crate::state::ApiState;
 
 /// The test templates of the release.
@@ -100,7 +99,7 @@ pub(crate) async fn get(
     ),
     request_body(content = TestFromTemplate, content_type = "application/json"),
     responses(
-        (status = 201, description = "The test, at version 1, or the one the first request with the idempotency key made, as of its latest version", body = Test, headers(("Location" = String, description = "The path of the test"))),
+        (status = 201, description = "The test, at version 1, or the one the first request with the idempotency key made", body = Test, headers(("Location" = String, description = "The path of the test"))),
         (status = 404, description = "No template of the release has the identifier, or the test an earlier request with the idempotency key made was deleted since: `not_found`"),
         (status = 422, description = "The body is invalid, names what the item bank lacks, or gives a section or a place other points than it asks for: `invalid_request`; the kernel refused the test: `invalid_content`"),
         KernelProblems,
@@ -121,14 +120,15 @@ pub(crate) async fn make_test(
     let once = key.of(members.fingerprint("make test from template", &[template.as_bytes()]));
     let stated = stated(&mut members);
     let stated = members.finish(stated)?;
+    let asked = (&state, &client);
     // A repeat is answered also once a release has the template no more.
-    let test = if let Some((test, _)) = earlier(&state, organization, &once).await? {
-        test
+    let made = if let Some(made) = earlier(&state, organization, &once).await? {
+        made
     } else {
         let filled = (named(&template)?, stated);
-        make((&state, &client), &authenticated, &once, filled).await?
+        make(asked, &authenticated, &once, filled).await?
     };
-    let test = read(&state, &client, organization, test, None).await?;
+    let test = created_version(asked, organization, made).await?;
     Ok(created(format!("/v1/tests/{}", test.id), test))
 }
 
@@ -174,9 +174,7 @@ fn question(entry: &mut Members<ApiError>, sets: &mut HashSet<SectionId>) -> Opt
             })
         });
     }
-    let item = entry.required("item", member::identifier::<ItemId>);
-    let version = entry.optional("version", version);
-    item.map(|item| NamedQuestion::Item(QuestionSetItem { item, version }))
+    NamedItem::read(entry).map(NamedQuestion::Item)
 }
 
 /// The template whose identifier is `template`.

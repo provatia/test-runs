@@ -187,6 +187,7 @@ async fn each_operation_by_state_is_refused_on_a_closed_examination_without_its_
 /// platform/access#Erasure by an invigilator
 /// platform/access#Author and the results
 /// platform/access#Invigilator and the content
+/// platform/access#Invigilator lists staff members
 #[tokio::test]
 async fn each_role_is_refused_exactly_the_operations_whose_scope_it_lacks() {
     let operations = staff_operations();
@@ -223,37 +224,22 @@ async fn each_role_is_refused_exactly_the_operations_whose_scope_it_lacks() {
 }
 
 /// platform/access#Platform credential creating a staff member
-/// platform/access#Invigilator lists staff members
 /// platform/candidates#Photos turned on by a platform credential
 /// platform/examinations#Retention given by a platform credential
 #[tokio::test]
-async fn administration_is_refused_to_every_request_but_an_administrators_staff_session() {
+async fn a_credential_with_every_scope_is_refused_what_is_a_staff_members_alone() {
     let office = Office::open().await;
-    let instance = &office.instance;
-    let invigilator = instance
-        .staff_session(
-            office.organization,
-            "budi@example.org",
-            &[Role::Invigilator],
-        )
-        .await;
     let secret = office.credential(&Scope::ALL).await;
 
     for operation in &staff_operations() {
         let what = format!("{} {}", operation.method, operation.template);
-        let as_credential = answer(instance, Calling::Credential(&secret), operation).await;
+        let calling = Calling::Credential(&secret);
+        let as_credential = answer(&office.instance, calling, operation).await;
         match operation.needs {
             Needs::Administrator => {
-                let as_invigilator =
-                    answer(instance, Calling::Session(&invigilator), operation).await;
-                for refused in [as_credential, as_invigilator] {
-                    assert_eq!(refused.status(), StatusCode::FORBIDDEN, "{what}");
-                    assert_eq!(
-                        refused.json::<Value>()["code"],
-                        "administrator_required",
-                        "{what}"
-                    );
-                }
+                assert_eq!(as_credential.status(), StatusCode::FORBIDDEN, "{what}");
+                let problem: Value = as_credential.json();
+                assert_eq!(problem["code"], "administrator_required", "{what}");
             }
             Needs::Own => {
                 assert_eq!(

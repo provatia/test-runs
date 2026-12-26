@@ -106,6 +106,31 @@ test("the white space around the text typed is not recorded, and stays in the fi
   expect(reported.get("RESPONSE")).toEqual({ base: null });
 });
 
+/** player/rendering#White space between the words of a text entry */
+test("spaces, tabs, and no-break spaces between two words are recorded as one space, an ideographic space as typed, and all of them stay in the field", async () => {
+  // INT-121.
+  const { item, field, reported } = await placeField(
+    itemMarkup(
+      '<p>The highest volcano is <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>',
+      single("string"),
+    ),
+  );
+  for (const [typed, string] of [
+    ["Olympus  Mons", "Olympus Mons"],
+    ["Olympus\u00A0Mons", "Olympus Mons"],
+    [" Mons \u202FOlympus\tMons ", "Mons Olympus Mons"],
+    ["\u5C71\u3000\u5DDD", "\u5C71\u3000\u5DDD"],
+  ] as const) {
+    await userEvent.fill(field, typed);
+    await item.readResponses();
+    const recorded = { base: { string } };
+    expect(reported.get("RESPONSE")).toEqual(recorded);
+    item.responses = { ["RESPONSE" as ResponseId]: recorded };
+    await item.updateComplete;
+    expect(field.value).toBe(typed);
+  }
+});
+
 test("the white space around a number typed is in neither the string captured nor the record", async () => {
   const { field, reported } = await placeField(
     itemMarkup(

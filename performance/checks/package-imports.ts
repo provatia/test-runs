@@ -11,24 +11,29 @@ import { usage } from "../lib/environment.ts";
 import { generatedPackage } from "../lib/generated-test.ts";
 import { prepareTenant, send, SMALL_TEST_ITEMS } from "../lib/kernel.ts";
 
-/** What the kernel's `Retry-After` asks of an import its turn did not reach. */
-const RETRY_AFTER_MILLISECONDS = 10_000;
+/** The packages imported at once. */
+const PACKAGES = 4;
 
-/** Imports `archive`, again each time its turn did not come. */
+/**
+ * Imports `archive`, and again after the kernel's `Retry-After` while the
+ * others take their turns, `turns` times at most.
+ */
 async function importInTurn(
   credential: string,
   archive: Uint8Array<ArrayBuffer>,
+  turns = PACKAGES,
 ): Promise<void> {
-  for (;;) {
-    try {
-      await send(credential, "POST", "/v1/packages", archive);
-      return;
-    } catch (error) {
-      if (!(error instanceof KernelRequestError && error.status === 503)) {
-        throw error;
-      }
+  try {
+    await send(credential, "POST", "/v1/packages", archive);
+  } catch (error) {
+    if (
+      turns === 1 ||
+      !(error instanceof KernelRequestError && error.status === 503)
+    ) {
+      throw error;
     }
-    await pause(RETRY_AFTER_MILLISECONDS);
+    await pause(error.retryAfterSeconds * 1000);
+    await importInTurn(credential, archive, turns - 1);
   }
 }
 
@@ -38,7 +43,7 @@ export const packageImports: Check = {
     const { credential } = await prepareTenant();
     const media = { files: 12, bytes: short ? 10_000 : 10_000_000 };
     const imports = await Promise.allSettled(
-      Array.from({ length: 4 }, () =>
+      Array.from({ length: PACKAGES }, () =>
         generatedPackage({ items: SMALL_TEST_ITEMS, media }),
       ).map((archive) => importInTurn(credential, archive)),
     );

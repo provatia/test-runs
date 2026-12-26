@@ -208,13 +208,9 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
     await expect(
       ani.getByRole("heading", { name: "Explanation", exact: true }),
     ).toHaveCount(QUESTIONS);
-    for (const number of [1, FIRST_TIU, FIRST_TKP, QUESTIONS]) {
-      await expect(
-        ani.getByText(`Pembahasan soal nomor ${String(number)}.`, {
-          exact: true,
-        }),
-      ).toBeVisible();
-    }
+    await expect(
+      ani.getByText("Pembahasan soal ini.", { exact: true }),
+    ).toHaveCount(QUESTIONS);
   });
   await reportRuns(
     runs,

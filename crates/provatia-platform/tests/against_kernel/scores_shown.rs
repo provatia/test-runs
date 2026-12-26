@@ -78,9 +78,10 @@ async fn read_after(
         .expect("the outcomes")
         .iter()
         .map(|outcome| {
+            let base = outcome["value"]["base"].as_object().expect("a value");
             (
                 outcome["label"].clone(),
-                outcome["value"]["base"]["float"].clone(),
+                base.values().next().expect("a value").clone(),
                 outcome["maximum"].clone(),
             )
         })
@@ -168,8 +169,10 @@ async fn the_items_without_a_topic_are_scored_under_the_label_the_assembly_state
 }
 
 /// platform/test-assembly#Section scores shown
+/// platform/test-assembly#Pass mark without a label
 ///
-/// The third section is a question set, whose title is its own.
+/// The third section is a question set, whose title is its own. Whether the
+/// candidate passed has no label, which is their interface's to say.
 #[tokio::test]
 async fn a_candidate_reads_the_score_of_each_section_by_its_title() {
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
@@ -184,7 +187,9 @@ async fn a_candidate_reads_the_score_of_each_section_by_its_title() {
         section("Tes Intelegensia Umum", &items[2..3]),
         json!({ "question_set": set["id"] }),
     ];
-    let test = assembled(&instance, &session, &assembly(&sections, "section", None)).await;
+    let mut stated = assembly(&sections, "section", None);
+    stated["pass_score"] = json!(3);
+    let test = assembled(&instance, &session, &stated).await;
 
     let outcomes = read_after(
         (instance, session, credential),
@@ -197,6 +202,7 @@ async fn a_candidate_reads_the_score_of_each_section_by_its_title() {
         outcomes,
         [
             (json!("Total"), json!(3.0), json!(4.0)),
+            (Value::Null, json!(true), Value::Null),
             (json!("Tes Wawasan Kebangsaan"), json!(1.0), json!(2.0)),
             (json!("Tes Intelegensia Umum"), json!(1.0), json!(1.0)),
             (json!("Tes Karakteristik Pribadi"), json!(1.0), json!(1.0)),

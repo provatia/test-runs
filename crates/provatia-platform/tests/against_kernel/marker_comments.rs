@@ -156,6 +156,15 @@ async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
     let taken = held(&take_adjudication(&published, &third).await);
     assert_eq!(taken["comment_shown"], true);
     mark(&published, &third, &taken, (4.0, COMMENT)).await;
+    // The clock of an instance whose computer is behind makes the lower
+    // identifiers.
+    sqlx::query(
+        "UPDATE marks SET mark_id = '01000000-0000-7000-8000-000000000000' WHERE comment = $1",
+    )
+    .bind(COMMENT)
+    .execute(&published.instance.database.pool)
+    .await
+    .expect("the last mark has the lowest identifier");
     released(&published).await;
 
     let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);

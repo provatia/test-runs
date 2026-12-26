@@ -1,6 +1,7 @@
 import type { ResponseId } from "@provatia/kernel-client";
 
 import type { Locale } from "../locales/locale.js";
+import { loadFilesAgain } from "./content-changes.js";
 import { adoptContentStyles } from "./content-styles.js";
 import { contentStylesheets } from "./content-stylesheets.js";
 import type { Registry, Rendering } from "./registry.js";
@@ -51,4 +52,10 @@ export function contentPart(
   adoptContentStyles(root, undefined);
   root.append(...links, rendering.content);
   return { host, root, rendering, styled: applied };
+}
+
+/** Asks again for what of `part` failed to load. */
+export function loadPartAgain({ rendering, root }: ContentPart): void {
+  rendering.loadAgain();
+  loadFilesAgain(root);
 }

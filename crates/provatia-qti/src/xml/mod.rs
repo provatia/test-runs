@@ -165,6 +165,75 @@ impl Element {
             .ok_or_else(|| missing_attribute(self, local))
     }
 
+    /// The diagnostic of the child `local`, which the element lacks and its
+    /// declaration requires.
+    #[must_use]
+    pub fn missing_child(&self, local: &str) -> Diagnostic {
+        Diagnostic::new(
+            self.position,
+            format!("{} lacks the required element {local}", self.qualified),
+        )
+    }
+
+    /// The diagnostic of the element where `parent` does not admit it.
+    #[must_use]
+    pub fn not_allowed_in(&self, parent: &Self) -> Diagnostic {
+        Diagnostic::new(
+            self.position,
+            format!(
+                "{} is not allowed here in {}",
+                self.qualified, parent.qualified
+            ),
+        )
+    }
+
+    /// The diagnostic of `attribute`, which the element carries and its
+    /// declaration lacks.
+    #[must_use]
+    pub fn undeclared(&self, attribute: &Attribute) -> Diagnostic {
+        Diagnostic::new(
+            attribute.position,
+            format!(
+                "{} does not allow the attribute {}",
+                self.qualified, attribute.qualified
+            ),
+        )
+    }
+
+    /// The diagnostic of each text in the element that is more than
+    /// whitespace, where its declaration admits elements only.
+    pub fn stray_text(&self) -> impl Iterator<Item = Diagnostic> {
+        self.content.iter().filter_map(|node| match node {
+            Node::Text { text, position } if !text.chars().all(is_whitespace) => {
+                let message = format!("{} does not allow text content", self.qualified);
+                Some(Diagnostic::new(*position, message))
+            }
+            _ => None,
+        })
+    }
+
+    /// The text in the element.
+    #[must_use]
+    pub fn text(&self) -> String {
+        let texts = self.content.iter().filter_map(|node| match node {
+            Node::Text { text, .. } => Some(text.as_str()),
+            Node::Element(_) => None,
+        });
+        texts.collect()
+    }
+
+    /// The diagnostic of each child of the element, where its declaration
+    /// admits text only.
+    pub fn stray_elements(&self) -> impl Iterator<Item = Diagnostic> {
+        self.elements().map(|child| {
+            let message = format!(
+                "{} allows text only, not {}",
+                self.qualified, child.qualified
+            );
+            Diagnostic::new(child.position, message)
+        })
+    }
+
     /// The diagnostic of a document whose root is this element, and not
     /// `local` in `namespace`: that it is QTI 2, or the root it needs.
     #[must_use]

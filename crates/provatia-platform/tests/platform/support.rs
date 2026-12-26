@@ -21,13 +21,14 @@ use provatia_platform::examinations::{
 use provatia_platform::id::{EntryId, ExaminationId, OrganizationId, StaffMemberId, TestId};
 use provatia_qti::Identifier;
 use provatia_service::transactions::Transaction;
+use provatia_service_testing::database_now;
 use reqwest::Url;
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgPool, SqlSafeStr};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::instance::{Enrolled, Instance, sealing_key};
+use crate::instance::{Enrolled, Instance, PlatformDatabase, sealing_key};
 
 /// The kernel these tests configure the assessment platform with: none,
 /// since no request reaches it, in a domain reserved to be invalid.
@@ -135,6 +136,44 @@ pub(crate) async fn transaction_of_the_organization(
     (transaction, organization)
 }
 
+/// Runs `statement`, with `value` bound as `$1`, on `pool` as the table
+/// owner for `organization`, as a test moves a row's times, which no grant
+/// of the application lets it.
+pub(crate) async fn as_owner(
+    pool: &PgPool,
+    organization: OrganizationId,
+    statement: impl SqlSafeStr,
+    value: &str,
+) {
+    let mut transaction = pool.begin().await.expect("a transaction");
+    sqlx::query("SELECT set_config('provatia_platform.organization', $1, true)")
+        .bind(organization.uuid().to_string())
+        .execute(&mut *transaction)
+        .await
+        .expect("the organisation is set");
+    sqlx::query(statement)
+        .bind(value)
+        .execute(&mut *transaction)
+        .await
+        .expect("the statement runs");
+    transaction.commit().await.expect("the transaction commits");
+}
+
+/// The count of `organization`'s rows `statement` returns.
+pub(crate) async fn count(
+    pool: &PgPool,
+    organization: OrganizationId,
+    statement: &'static str,
+) -> i64 {
+    let mut transaction = organization_transaction(pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    sqlx::query_scalar(statement)
+        .fetch_one(&mut *transaction)
+        .await
+        .expect("the rows are counted")
+}
+
 /// Lets the codes of the last 10 time steps be accepted again for the staff
 /// member with `email_address`, as 5 minutes passing would, longer than a
 /// test may wait.
@@ -169,11 +208,9 @@ pub(crate) async fn staff_member_id(instance: &Instance, email_address: &str) ->
     StaffMemberId::from(id).to_string()
 }
 
-/// An instance, a client of the kernel at `kernel`, with an examination
-/// open now, published, with `count` entries, each with the identifier and
-/// the access code returned, and numbered from `count` down in the order of
-/// their references, as a draw may number them. It is stored without the API, whose publication
-/// asks a kernel, which this suite runs without.
+/// An instance, a client of the kernel at `kernel`, with the examination of
+/// [`publish`], which is there before the instance starts, so that its events
+/// are followed at once and not within 10 seconds.
 pub(crate) async fn published_entries(
     kernel: &str,
     count: usize,
@@ -183,7 +220,24 @@ pub(crate) async fn published_entries(
     ExaminationId,
     Vec<(EntryId, String)>,
 ) {
-    published_on(Instance::start(kernel).await, count).await
+    let database = PlatformDatabase::create().await;
+    let (organization, examination, entries) = publish(&database, count).await;
+    let instance = Instance::on(database, kernel).await;
+    (instance, organization, examination, entries)
+}
+
+/// As [`published_entries`], on `instance`.
+pub(crate) async fn published_on(
+    instance: Instance,
+    count: usize,
+) -> (
+    Instance,
+    OrganizationId,
+    ExaminationId,
+    Vec<(EntryId, String)>,
+) {
+    let (organization, examination, entries) = publish(&instance.database, count).await;
+    (instance, organization, examination, entries)
 }
 
 /// States, in the examination of `entries`, a rank by `SCORE` with a cut of 1
@@ -237,20 +291,19 @@ fn january(now: OffsetDateTime) -> ExaminationSettings {
     settings
 }
 
-/// As [`published_entries`], on `instance`.
-pub(crate) async fn published_on(
-    instance: Instance,
+/// Stores in `database` an organisation with an examination open now,
+/// published, with `count` entries, each with the identifier and the access
+/// code returned, and numbered from `count` down in the order of their
+/// references, as a draw may number them. It is stored without the API, whose
+/// publication asks a kernel, which this suite runs without.
+async fn publish(
+    database: &PlatformDatabase,
     count: usize,
-) -> (
-    Instance,
-    OrganizationId,
-    ExaminationId,
-    Vec<(EntryId, String)>,
-) {
-    let organization = instance.database.store_organization("Northfield").await;
+) -> (OrganizationId, ExaminationId, Vec<(EntryId, String)>) {
+    let organization = database.store_organization("Northfield").await;
     let key = sealing_key();
-    let now = OffsetDateTime::now_utc();
-    let mut transaction = organization_transaction(&instance.database.pool, organization)
+    let now = database_now(&database.pool).await;
+    let mut transaction = organization_transaction(&database.pool, organization)
         .await
         .expect("a transaction of the organisation");
     let examination = examinations::insert(&mut transaction, organization, &january(now))
@@ -319,7 +372,7 @@ pub(crate) async fn published_on(
             )
         })
         .collect();
-    (instance, organization, examination.id, opened)
+    (organization, examination.id, opened)
 }
 
 /// The QTI identifier `text`.

@@ -20,6 +20,7 @@ pub mod parameter;
 mod precondition;
 mod problem;
 mod qti_value;
+mod query;
 mod request_problems;
 pub mod responses;
 pub mod safe_exam_browser;
@@ -44,7 +45,6 @@ pub use members::{Members, json_pointer};
 pub use merge_patch::{MergePatch, merge_patch};
 pub use method::refuse_method;
 pub use named::UnknownNameError;
-pub use null_characters::refuse_null_characters;
 pub use pagination::{Page, PageQuery, PageRequest};
 pub use precondition::{EntityTag, IfMatch, Tagged};
 pub use problem::{
@@ -52,6 +52,7 @@ pub use problem::{
     problem_response,
 };
 pub use qti_value::QtiValue;
+pub use query::refuse_invalid_query;
 pub use request_problems::describe_request_problems;
 pub use secret::{new_secret, secret_digest, secret_owner};
 

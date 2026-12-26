@@ -1,10 +1,12 @@
 import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
+import { ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, nothing, type PropertyValues } from "lit";
 
 import { EndTestEvent, NavigateEvent } from "../events.js";
 import type { LaterStrings } from "../locales/locale.js";
+import { PAGE_HEADING_STYLES } from "./page-heading-styles.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import { LaterElement } from "./later-element.js";
 import { type ItemQuestions, nameOf, questionsOf } from "./questions.js";
@@ -71,6 +73,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
 
   static override styles = [
     TEXT_STYLES,
+    PAGE_HEADING_STYLES,
     FOCUS,
     BUTTON,
     css`
@@ -81,16 +84,12 @@ export class ProvatiaAnswerCheck extends LaterElement {
       }
       [part="check"] {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--provatia-semantic-space-gap-large);
         max-width: var(--provatia-semantic-size-page);
         margin-inline: auto;
       }
       h2 {
-        margin: 0;
-        font-size: var(--provatia-semantic-font-size-heading);
-        font-weight: var(--provatia-semantic-font-weight-heading);
-        letter-spacing: var(--provatia-semantic-font-tracking-heading);
-        line-height: var(--provatia-semantic-font-line-height-heading);
         text-wrap: balance;
       }
       ul {
@@ -196,6 +195,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
   #ask(event: Event): void {
     if (!this.busy) {
       this.dispatchEvent(event);
+      ignoreSecondPress();
       if (event instanceof NavigateEvent) {
         this.#isTurned = false;
         this.requestUpdate();

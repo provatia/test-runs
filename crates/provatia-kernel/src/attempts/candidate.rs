@@ -18,6 +18,7 @@ use serde_json::Value;
 use utoipa::ToSchema;
 
 use super::accommodations::{self, Supports};
+use super::completion;
 use super::following::{AttemptStatus, load_status};
 use super::plan::stored_index;
 use super::portable::{self, PortableInteraction};
@@ -307,7 +308,9 @@ struct AvailableMoves {
     /// may move. A minimum time may hold that move back for now: its refusal
     /// gives the seconds, since the time passes without another view.
     end_test_part: bool,
-    /// Whether the candidate may end the test.
+    /// Whether the candidate may end the test: false also while the
+    /// delivery's end waits for every answer and questions follow that they
+    /// have yet to reach, to which they move on.
     end_test: bool,
     /// Whether a move to the next item submits the current item, as it
     /// does in a test part navigated in linear mode with individual
@@ -316,8 +319,9 @@ struct AvailableMoves {
     /// Whether the move to the next item waits until the candidate has
     /// answered the current one: where it submits an item whose session
     /// control does not allow skipping, or has its responses validated
-    /// against a constraint that no response breaks, and where it ends the
-    /// test part and the delivery's end waits for every answer.
+    /// against a constraint that no response breaks, and, where the
+    /// delivery's end waits for every answer, where it ends the test part or
+    /// leaves the last item of an adaptive section's stage, which may.
     next_needs_response: bool,
     /// Whether a move to the next item ends the test once it is available:
     /// in a test part navigated in linear mode, where no item follows the
@@ -602,10 +606,10 @@ fn available_moves(
             .map(ItemKey::to_string)
             .collect(),
         end_test_part: moves.test_part_follows,
-        end_test: moves.end_test,
+        end_test: moves.end_test && !completion::waits_for_questions_ahead(attempt, &moves),
         next_submits: moves.next_submits,
         next_needs_response: (moves.next_submits && needs_response)
-            || (moves.next_ends_test_part && end_needs_response),
+            || ((moves.next_ends_test_part || moves.next_leaves_stage) && end_needs_response),
         next_ends_test: moves.next_ends_test,
     }
 }

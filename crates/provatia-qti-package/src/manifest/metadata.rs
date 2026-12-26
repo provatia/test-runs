@@ -9,8 +9,7 @@ use provatia_qti::{CappedList, Diagnostic, ExtensionElement, enumeration};
 
 use super::qti_metadata::{QTI_METADATA_NAMESPACE, QtiMetadata};
 use super::{
-    MANIFEST_NAMESPACE, no_other_attribute, no_other_child, not_allowed, report_text,
-    required_child, token,
+    MANIFEST_NAMESPACE, no_other_attribute, no_other_child, report_text, required_child, token,
 };
 
 /// The namespace of curriculum standards metadata, that of
@@ -185,7 +184,7 @@ impl FileMetadata {
                     elements.push(ExtensionElement::from_tree(child));
                 }
                 _ => {
-                    problems.push(not_allowed(child, element));
+                    problems.push(child.not_allowed_in(element));
                     admitted = false;
                 }
             }
@@ -404,7 +403,9 @@ mod tests {
         );
         assert_eq!(
             read_manifest_metadata("<schema>QTI Item</schema>"),
-            Err(vec!["1:1: metadata lacks its schemaversion".to_owned()])
+            Err(vec![
+                "1:1: metadata lacks the required element schemaversion".to_owned()
+            ])
         );
     }
 }

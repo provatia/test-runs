@@ -7,9 +7,11 @@ use std::time::Duration;
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::retention;
-use provatia_platform::id::{CandidateRecordId, ExaminationId, GroupId, StaffMemberId, TestId};
+use provatia_platform::id::{
+    CandidateRecordId, ExaminationId, GroupId, OrganizationId, StaffMemberId, TestId,
+};
 use provatia_service_testing::StandIn;
-use reqwest::header::CONTENT_TYPE;
+use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -25,7 +27,7 @@ const MANY: usize = 100;
 /// An instance whose statements are read, with an examination of `entries`
 /// entries published in an organisation, and an administrator's staff session
 /// in it.
-async fn logged(entries: usize) -> (Instance, String, ExaminationId) {
+pub(crate) async fn logged(entries: usize) -> (Instance, String, ExaminationId) {
     let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
     let (instance, organization, examination, _) = published_on(instance, entries).await;
     let session = instance
@@ -449,7 +451,8 @@ async fn a_room_takes_the_same_statements_for_one_entry_as_for_a_hundred() {
         let signature = post(
             &format!("{path}/report/signatures"),
             json!({ "room": "Lab 3" }),
-        );
+        )
+        .header(IF_MATCH, "*");
         let (_, of_signature) = send(&instance, signature, StatusCode::OK).await;
         sent.push([of_change, of_report, of_signature]);
     }
@@ -543,6 +546,45 @@ async fn an_organization_with_nothing_to_do_costs_no_statement() {
     assert_eq!(transactions, [] as [Vec<String>; 0]);
 }
 
+/// Enters `others` more candidates in `examination`, in `room` if any, as
+/// rows, which the API would take minutes to write. The organisation writes
+/// them, so that what the entries set off finds its records by their index.
+async fn enter_others(
+    instance: &Instance,
+    organization: OrganizationId,
+    examination: ExaminationId,
+    others: i64,
+    room: Option<&str>,
+) {
+    let pool = &instance.database.pool;
+    let mut transaction = organization_transaction(pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    sqlx::query(
+        "WITH made AS (
+             INSERT INTO candidate_records
+                 (organization_id, candidate_record_id, name, reference, candidate)
+             SELECT provatia_current_organization(), gen_random_uuid(), 'Other ' || n,
+                    'O-' || n, gen_random_uuid()::text
+             FROM generate_series(1, $1) AS n
+             RETURNING candidate_record_id)
+         INSERT INTO entries (organization_id, entry_id, examination_id, candidate_record_id, room)
+         SELECT provatia_current_organization(), gen_random_uuid(), $2, candidate_record_id, $3
+         FROM made",
+    )
+    .bind(others)
+    .bind(examination.uuid())
+    .bind(room)
+    .execute(&mut *transaction)
+    .await
+    .expect("the other entries");
+    transaction.commit().await.expect("the entries stored");
+    sqlx::raw_sql("ANALYZE")
+        .execute(pool)
+        .await
+        .expect("the statistics");
+}
+
 /// The candidate records an invigilator assigned to the room "Lab 2", and to
 /// another examination whole, lists, and the rows the list's statements
 /// read, in an organisation whose examination has 20 entries in "Lab 2" and
@@ -592,34 +634,8 @@ async fn records_of_a_room(others: i64) -> (Vec<Value>, u64) {
         )
         .await;
     assert_eq!(assigned.status(), StatusCode::OK, "{}", assigned.text());
-    // The records of the other room, of random identifiers among those of
-    // "Lab 2", are written as rows, which the API would take minutes to make.
-    let mut transaction = organization_transaction(&instance.database.pool, organization)
-        .await
-        .expect("a transaction of the organisation");
-    sqlx::query(
-        "WITH made AS (
-             INSERT INTO candidate_records
-                 (organization_id, candidate_record_id, name, reference, candidate)
-             SELECT provatia_current_organization(), gen_random_uuid(), 'Other ' || n,
-                    'O-' || n, gen_random_uuid()::text
-             FROM generate_series(1, $1) AS n
-             RETURNING candidate_record_id)
-         INSERT INTO entries (organization_id, entry_id, examination_id, candidate_record_id, room)
-         SELECT provatia_current_organization(), gen_random_uuid(), $2, candidate_record_id,
-                'Lab 3'
-         FROM made",
-    )
-    .bind(others)
-    .bind(examination.uuid())
-    .execute(&mut *transaction)
-    .await
-    .expect("the records of the other room");
-    transaction.commit().await.expect("the records stored");
-    sqlx::raw_sql("ANALYZE")
-        .execute(&instance.database.pool)
-        .await
-        .expect("the statistics");
+    // Of random identifiers among those of "Lab 2".
+    enter_others(&instance, organization, examination, others, Some("Lab 3")).await;
 
     let request = instance.with_session(Method::GET, "/v1/candidate-records?limit=100", &sari);
     let (answer, read) = instance
@@ -725,28 +741,10 @@ async fn added_to_a_draft(held: i64) -> (usize, u64) {
     .fetch_one(&instance.database.pool)
     .await
     .expect("the draft");
-    sqlx::query(
-        "WITH made AS (
-             INSERT INTO candidate_records
-                 (organization_id, candidate_record_id, name, reference, candidate)
-             SELECT $1, gen_random_uuid(), 'Other ' || n, 'O-' || n, gen_random_uuid()::text
-             FROM generate_series(1, $3) AS n
-             RETURNING candidate_record_id)
-         INSERT INTO entries (organization_id, entry_id, examination_id, candidate_record_id)
-         SELECT $1, gen_random_uuid(), $2, candidate_record_id FROM made",
-    )
-    .bind(organization)
-    .bind(draft)
-    .bind(held)
-    .execute(&instance.database.pool)
-    .await
-    .expect("the entries the draft holds");
-    sqlx::raw_sql("ANALYZE")
-        .execute(&instance.database.pool)
-        .await
-        .expect("the statistics");
+    let draft = ExaminationId::from(draft);
+    enter_others(&instance, organization.into(), draft, held, None).await;
 
-    let path = format!("/v1/examinations/{}/entries", ExaminationId::from(draft));
+    let path = format!("/v1/examinations/{draft}/entries");
     let request = instance
         .with_session(Method::POST, &path, &session)
         .json(&json!({ "candidate_records": [CandidateRecordId::from(entered).to_string()] }));

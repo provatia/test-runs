@@ -1,5 +1,5 @@
 {
-  "title": "Under validate-responses an attempt stays open while a gap match, graphic gap match, or match interaction holds fewer pairs than its min-associations, a choice in fewer pairs than its match-min, or a required gap that is empty, and ends once none does",
+  "title": "Under validate-responses an attempt stays open while a gap match, graphic gap match, or match interaction holds fewer pairs than its min-associations, a choice, a gap image, or a hotspot in fewer pairs than its match-min, or a required gap that is empty, and ends once none does",
   "features": ["Q-6", "Q-8", "Q-13", "T-5"],
   "sources": [
     {
@@ -31,6 +31,11 @@
       "document": "QTI 3.0.1 information model",
       "section": "5.56.6 \"match-min\" Characteristic Description",
       "quote": "The minimum number of gaps this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.9 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of choices this choice must be associated with to form a valid response."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -133,7 +138,7 @@
               ]
             }
           },
-          "MOONS": { "list": { "directedPair": [["Moonlet", "Neptune"]] } }
+          "MOONS": { "list": { "directedPair": [["Moonlet", "Uranus"]] } }
         }
       }
     },
@@ -164,6 +169,27 @@
       "expect": { "rejected": true }
     },
     {
+      "at": "2026-01-05T09:00:56Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MOONS": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Neptune"],
+                ["Moonlet", "Neptune"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:57Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
       "at": "2026-01-05T09:01:00Z",
       "input": {
         "type": "respond",
@@ -180,7 +206,7 @@
             "list": {
               "directedPair": [
                 ["Phobos", "Mars"],
-                ["Deimos", "Mars"]
+                ["Titan", "Mars"]
               ]
             }
           }
@@ -211,6 +237,28 @@
     },
     {
       "at": "2026-01-05T09:01:15Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:01:16Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Phobos", "Saturn"],
+                ["Deimos", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:17Z",
       "input": { "type": "submit" },
       "expect": { "rejected": true }
     },

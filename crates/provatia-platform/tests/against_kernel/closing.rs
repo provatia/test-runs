@@ -7,15 +7,15 @@ use std::time::{Duration, Instant};
 
 use provatia_kernel_client::{AttemptState, DeliveryState};
 use provatia_kernel_testing::recording::RecordingProxy;
+use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use time::OffsetDateTime;
 
 use crate::instance::{PlatformDatabase, Served};
 use crate::support::{
-    EXECUTABLE, Published, from_now, open_window, pass, run_queue, the_attempt, timed_package,
+    EXECUTABLE, Published, end, from_now, open_window, pass, run_queue, the_attempt, timed_package,
     within,
 };
 
@@ -268,11 +268,7 @@ async fn a_room_is_signed_once_whoever_began_there_has_finished() {
     let report = format!("/v1/examinations/{}/report", published.examination);
     let sign = async || {
         (published.instance)
-            .post(
-                &format!("{report}/signatures"),
-                &published.session,
-                &json!({ "room": "Lab 2" }),
-            )
+            .sign_report(&published.examination, &published.session, Some("Lab 2"))
             .await
     };
 
@@ -507,6 +503,46 @@ async fn an_examination_is_closed_once_the_kernel_ends_its_delivery() {
     assert_eq!(closes_audited(pool).await, [] as [&str; 0]);
 }
 
+/// platform/examinations#Delivery deleted by another client
+/// platform/results-release#Delivery deleted before the release
+#[tokio::test]
+async fn an_examination_is_closed_once_another_client_deletes_its_delivery_and_is_released_then() {
+    let published = Published::with_entries(2).await;
+    let pool = &published.instance.database.pool;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let (token, attempt, _) = admitted(&published, published.entry()).await;
+    end(&token, &attempt).await;
+    published.final_results(1).await;
+    let waiting = published.codes[1].0;
+    published.enter(waiting).await;
+
+    published
+        .kernel
+        .delete_delivery(&published.delivery)
+        .await
+        .expect("the delivery is deleted");
+
+    once_closed(pool).await;
+    assert_eq!(entry_state(pool, published.entry()).await, "completed");
+    assert_eq!(entry_state(pool, waiting).await, "refused");
+    let results = format!("/v1/examinations/{}/results", published.examination);
+    let read = published.instance.read(&results, &administrator).await;
+    assert_eq!(read["data"][0]["attempts"], json!([]), "{read}");
+    for _ in 0..2 {
+        let release = format!("/v1/examinations/{}/release", published.examination);
+        let released = published
+            .instance
+            .post(&release, &administrator, None)
+            .await;
+        assert_eq!(
+            released.json_with(StatusCode::OK),
+            json!({ "released": [published.entry()], "not_released": [] })
+        );
+    }
+}
+
 /// platform/examinations#Assessment platform's clock ahead of the kernel's
 #[tokio::test]
 async fn an_end_only_the_assessment_platforms_clock_has_reached_ends_nothing() {
@@ -587,7 +623,7 @@ async fn two_instances_close_an_examination_once() {
 /// Makes each close asked for one asked for 5 minutes ago, which no test
 /// may wait for.
 async fn settle_now(published: &Published) {
-    sqlx::query("UPDATE kernel_requests SET asked_at = asked_at - interval '5 minutes'")
+    sqlx::query("UPDATE kernel_requests SET due_at = due_at - interval '5 minutes'")
         .execute(&published.instance.database.pool)
         .await
         .expect("the closes asked for earlier");
@@ -639,12 +675,11 @@ async fn a_close_the_kernel_did_not_carry_out_is_dropped() {
     // A request lost on its way to the kernel, which no request can stage.
     sqlx::query(
         "INSERT INTO kernel_requests
-           (organization_id, kernel_request_id, examination_id, asked, actor, actor_id, asked_at)
+           (organization_id, kernel_request_id, examination_id, asked, actor, actor_id, due_at)
          SELECT organization_id, gen_random_uuid(), examination_id, 'close', 'staff_member',
-                gen_random_uuid(), $1
+                gen_random_uuid(), now() + interval '2 minutes'
          FROM examinations",
     )
-    .bind(OffsetDateTime::now_utc())
     .execute(pool)
     .await
     .expect("the close asked for");

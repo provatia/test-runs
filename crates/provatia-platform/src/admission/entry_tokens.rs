@@ -40,7 +40,7 @@ provatia_api::named_values! {
         /// entry was withdrawn afterwards.
         Completed = "completed",
         /// Nothing but to read so: the entry waits or goes on with a later
-        /// one, of another browser.
+        /// one, of another browser, or its access code was replaced.
         Replaced = "replaced",
     }
 }
@@ -53,14 +53,14 @@ provatia_api::named_values! {
         "How an entry token ended: its entry was refused, or its admission ended or it was \
          withdrawn before its candidate started an attempt; or the entry's attempt was completed, \
          while the entry token waited to be admitted to it or by a move to another examination, or \
-         the entry was withdrawn afterwards; or a later access code or a readmission replaced it \
-         by the entry token of another browser."
+         the entry was withdrawn afterwards; or the access code entered again, a readmission, or a \
+         new access code of the entry replaced it."
     ) {
         /// The entry was refused, or not started in time.
         Refused = "refused",
         /// The entry's attempt was completed.
         Completed = "completed",
-        /// The entry goes on in another browser.
+        /// The entry goes on in another browser, or with another access code.
         Replaced = "replaced",
     }
 }
@@ -102,18 +102,18 @@ pub async fn insert(
     standing: Standing,
 ) -> Result<String, sqlx::Error> {
     let secret = new_secret(organization);
-    sqlx::query(
+    let expires_at = sqlx::query_scalar(
         "INSERT INTO entry_tokens (organization_id, secret_digest, entry_id, standing, expires_at)
-         VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5))",
+         VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5))
+         RETURNING expires_at",
     )
     .bind(organization)
     .bind(secret_digest(&secret))
     .bind(entry)
     .bind(standing)
     .bind(ENTRY_TOKEN_LIFETIME.as_secs_f64())
-    .execute(&mut *transaction)
+    .fetch_one(&mut *transaction)
     .await?;
-    let expires_at = OffsetDateTime::now_utc() + ENTRY_TOKEN_LIFETIME;
     queue::insert(transaction, Kind::ExpiredRecords, expires_at).await?;
     Ok(secret)
 }

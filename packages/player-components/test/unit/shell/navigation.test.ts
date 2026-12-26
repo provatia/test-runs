@@ -2,6 +2,7 @@ import type { Move } from "@provatia/attempt-controller";
 import { layoutFindings } from "@provatia/browser-testing/layout";
 import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
 import { expect, onTestFinished, test } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { movesWith } from "../../../samples/attempts.ts";
 import {
@@ -222,4 +223,44 @@ test("on the narrowest screen, also with its text at twice the size, the place i
     }
   }
   expect(found).toEqual([]);
+});
+
+/** player/accessibility#Two keys at two controls */
+test("a key at another control than the last pressed is taken, however soon, and a double click there once", async () => {
+  const navigation = await placed({ previous: true });
+  const question = document.createElement("section");
+  question.tabIndex = -1;
+  placeInPage(question);
+  const moves: string[] = [];
+  navigation.addEventListener(NavigateEvent.type, ({ move }) => {
+    moves.push(move.move);
+    // As the player does once it shows the question moved to.
+    queueMicrotask(() => question.focus());
+  });
+  const [back, next] = controls(navigation);
+  for (const control of [next, back, next]) {
+    control?.focus();
+    await userEvent.keyboard(" ");
+  }
+  expect(moves).toEqual(["next", "previous", "next"]);
+  await userEvent.dblClick(next ?? navigation);
+  expect(moves.slice(3)).toEqual(["next"]);
+});
+
+/** player/accessibility#Two keys at one control, with others between */
+test("a key at the control pressed last is taken after a Tab, however soon", async () => {
+  const navigation = await placed({});
+  const question = document.createElement("section");
+  question.tabIndex = -1;
+  navigation.before(question);
+  onTestFinished(() => question.remove());
+  const moves: string[] = [];
+  navigation.addEventListener(NavigateEvent.type, ({ move }) => {
+    moves.push(move.move);
+    // As the player does once it shows the question moved to.
+    queueMicrotask(() => question.focus());
+  });
+  controls(navigation)[0]?.focus();
+  await userEvent.keyboard("{Enter}{Tab}{Enter}");
+  expect(moves).toEqual(["next", "next"]);
 });

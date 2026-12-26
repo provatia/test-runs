@@ -5,34 +5,40 @@
 //! owns the table `content_deletions`.
 //!
 //! The kernel knows no examination, so the deletion of a test that one
-//! offers is refused here. The examinations are read, and the deletion
+//! offers is refused here. The examinations are counted, and the deletion
 //! stored, under a lock of the test that the creation of an examination, and
 //! the change of its test, take too ([`lock_test`]): whichever commits first,
 //! the other sees it, so that no examination is left offering a test that
 //! is gone.
+//!
+//! A preview keeps nothing: a deletion that only previews hold up ends them,
+//! and is carried out when it is asked for again, once the kernel has removed
+//! what they held.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use provatia_api::InvalidField;
-use provatia_kernel_client::{DeliveryId, Problem, ProblemCode, RequestError, ResourceId};
+use provatia_kernel_client::{
+    Client, ContentQuery, DeliveryQuery, Problem, ProblemCode, RequestError, ResourceId,
+};
 use serde_json::json;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
 use super::ContentKind;
 use super::endpoints::{content_object, missing};
+use super::references::count_offering;
 use super::test_templates::made_tests;
-use super::{outlines, question_sets, test_assembly};
+use super::{outlines, previews, question_sets, test_assembly};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::authorized;
+use crate::api::kernel;
 use crate::api::problem::{ApiError, KernelProblems, PinningTestVersion, ReferencedBy};
-use crate::database::organization_transaction;
-use crate::examinations::{self, ContentReferences, Examination, ExaminationQuery};
-use crate::id::{OrganizationId, TestId};
+use crate::id::{OrganizationId, PreviewId, TestId};
 use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
@@ -63,19 +69,18 @@ pub async fn insert_deletion(
     content: &ResourceId,
     actor: StaffActor,
 ) -> Result<(), sqlx::Error> {
-    let asked_at = OffsetDateTime::now_utc();
-    sqlx::query(
+    let asked_at: OffsetDateTime = sqlx::query_scalar(
         "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-         VALUES ($1, $2, $3, $4, $5)
+         VALUES ($1, $2, $3, $4, clock_timestamp())
          ON CONFLICT (organization_id, content_id) DO UPDATE
-         SET actor = EXCLUDED.actor, actor_id = EXCLUDED.actor_id, asked_at = EXCLUDED.asked_at",
+         SET actor = EXCLUDED.actor, actor_id = EXCLUDED.actor_id, asked_at = EXCLUDED.asked_at
+         RETURNING asked_at",
     )
     .bind(organization)
     .bind(content.as_str())
     .bind(actor.kind())
     .bind(actor.uuid())
-    .bind(asked_at)
-    .execute(&mut *transaction)
+    .fetch_one(&mut *transaction)
     .await?;
     queue::insert(
         transaction,
@@ -183,10 +188,13 @@ pub(crate) async fn delete(
 pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
     let due: Vec<String> = tenant
         .read(async |transaction| {
-            sqlx::query_scalar("SELECT content_id FROM content_deletions WHERE asked_at <= $1")
-                .bind(OffsetDateTime::now_utc() - SETTLING_TIME)
-                .fetch_all(transaction)
-                .await
+            sqlx::query_scalar(
+                "SELECT content_id FROM content_deletions
+                 WHERE asked_at <= now() - make_interval(secs => $1)",
+            )
+            .bind(SETTLING_TIME.as_seconds_f64())
+            .fetch_all(transaction)
+            .await
         })
         .await?;
     let due = due.into_iter().map(ResourceId::from);
@@ -278,8 +286,7 @@ async fn delete_deletion(
     ),
     responses(
         (status = 204, description = "The content object was deleted"),
-        (status = 403, description = "the staff session or the platform credential lacks `content:write`: `missing_scope`"),
-        (status = 409, description = "An examination, a test version, or a delivery references a version of the content, which `referenced_by` names: `content_in_use`"),
+        (status = 409, description = "An examination, a test version, or a delivery references a version of the content, which `referenced_by` states: `content_in_use`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -309,26 +316,13 @@ pub(crate) async fn delete_content(
     let mut transaction = tenant.begin().await?;
     if let Some(test) = test {
         lock_test(&mut transaction, test).await?;
-        let offering = examinations::list(
-            &mut transaction,
-            &ExaminationQuery {
-                references: Some(&ContentReferences {
-                    tests: &[test],
-                    ..ContentReferences::default()
-                }),
-                ..ExaminationQuery::default()
-            },
-        )
-        .await?;
-        if !offering.is_empty() {
+        let offering = count_offering(&mut transaction, &[content.as_str()]).await?;
+        if let Some(&examinations) = offering.get(content.as_str()) {
             return Err(ApiError::content_in_use(
-                format!(
-                    "the test {content} is offered by the examinations referenced_by lists, so it stays"
-                ),
+                format!("examinations offer the test {content}, so it stays"),
                 ReferencedBy {
-                    examinations: offering.iter().map(|examination| examination.id).collect(),
-                    test_versions: Vec::new(),
-                    deliveries: Vec::new(),
+                    examinations,
+                    ..ReferencedBy::default()
                 },
             ));
         }
@@ -343,91 +337,90 @@ pub(crate) async fn delete_content(
     transaction.commit().await?;
     match delete(&tenant, (kind, &content)).await? {
         Deleted::Gone => Ok(StatusCode::NO_CONTENT),
-        Deleted::InUse(problem) => Err(in_use(&state, organization, &problem).await?),
+        Deleted::InUse(problem) => {
+            let (referenced_by, open) =
+                referencing(tenant.client().await?, (kind, &content), &problem)
+                    .await
+                    .map_err(|error| kernel::failure(&error))?;
+            if referenced_by != ReferencedBy::default() {
+                return Err(ApiError::content_in_use(problem.detail, referenced_by));
+            }
+            for preview in open {
+                previews::end_at_once(&tenant, preview).await;
+            }
+            Err(ApiError::content_in_use(
+                format!("a preview of {content} is ending, after which it can be deleted"),
+                referenced_by,
+            ))
+        }
     }
 }
 
-/// The examinations of the organisation `organization` that use content
-/// `references` name.
-async fn using(
-    state: &ApiState,
-    organization: OrganizationId,
-    references: &ContentReferences<'_>,
-) -> Result<Vec<Examination>, ApiError> {
-    let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let examinations = examinations::list(
-        &mut transaction,
-        &ExaminationQuery {
-            references: Some(references),
-            ..ExaminationQuery::default()
-        },
-    )
-    .await?;
-    transaction.commit().await?;
-    Ok(examinations)
-}
-
-/// The refusal of a deletion the kernel refused as `problem`, naming with
-/// what references the content the examinations of the organisation
-/// `organization` that use it, and the deliveries that are no
-/// examination's.
-async fn in_use(
-    state: &ApiState,
-    organization: OrganizationId,
+/// What references `content`, of `kind`, which the kernel refused to delete as
+/// `problem`, and the previews that hold it: of a test its deliveries, and of
+/// other content the test versions that pin it, whose own deliveries are not
+/// named besides.
+async fn referencing(
+    client: &Client,
+    (kind, content): (ContentKind, &ResourceId),
     problem: &Problem,
-) -> Result<ApiError, ApiError> {
-    let (deliveries, test_versions) =
-        problem
-            .referenced_by
-            .as_ref()
-            .map_or((&[][..], &[][..]), |referenced_by| {
-                (
-                    referenced_by.deliveries.as_slice(),
-                    referenced_by.test_versions.as_slice(),
-                )
-            });
-    // The kernel writes a test's identifier as the platform does, so one it
-    // names parses; one that did not would name no examination's test.
-    let pinning: Vec<(TestId, i32)> = test_versions
+) -> Result<(ReferencedBy, Vec<PreviewId>), RequestError> {
+    let mut open = Vec::new();
+    let mut is_of_preview = |name: &str| {
+        let preview = previews::named(name);
+        open.extend(preview);
+        preview.is_some()
+    };
+    let mut referenced_by = ReferencedBy::default();
+    if kind == ContentKind::Test {
+        let deliveries = client
+            .list_deliveries(&DeliveryQuery {
+                test: Some(&content.as_str().to_owned().into()),
+                ..DeliveryQuery::default()
+            })
+            .await?;
+        referenced_by.deliveries = deliveries
+            .data
+            .iter()
+            .filter(|delivery| !is_of_preview(&delivery.title))
+            .map(|delivery| delivery.id.to_string())
+            .collect();
+        return Ok((referenced_by, open));
+    }
+    let pinning = problem
+        .referenced_by
+        .as_ref()
+        .map_or(&[][..], |referenced_by| &referenced_by.test_versions);
+    let mut tests: Vec<&str> = pinning
         .iter()
+        .map(|pinning| pinning.test.as_str())
+        .collect();
+    tests.dedup();
+    if tests.is_empty() {
+        return Ok((referenced_by, open));
+    }
+    let held = client
+        .list_content(&ContentQuery {
+            ids: &tests,
+            ..ContentQuery::default()
+        })
+        .await?;
+    let titles: HashMap<&str, &str> = held
+        .data
+        .iter()
+        .filter(|test| !is_of_preview(&test.qti_identifier))
+        .map(|test| (test.id.as_str(), test.title.as_str()))
+        .collect();
+    referenced_by.test_versions = pinning
+        .iter()
+        // A test deleted meanwhile keeps nothing.
         .filter_map(|pinning| {
-            let test = pinning.test.as_str().parse().ok()?;
-            Some((test, i32::try_from(pinning.version).ok()?))
+            Some(PinningTestVersion {
+                test: pinning.test.to_string(),
+                title: (*titles.get(pinning.test.as_str())?).to_owned(),
+                version: pinning.version,
+            })
         })
         .collect();
-    let examinations = using(
-        state,
-        organization,
-        &ContentReferences {
-            tests: &[],
-            test_versions: &pinning,
-            deliveries,
-        },
-    )
-    .await?;
-    let delivered: HashSet<&str> = examinations
-        .iter()
-        .filter_map(|examination| examination.delivery.as_ref().map(DeliveryId::as_str))
-        .collect();
-    Ok(ApiError::content_in_use(
-        problem.detail.clone(),
-        ReferencedBy {
-            examinations: examinations
-                .iter()
-                .map(|examination| examination.id)
-                .collect(),
-            test_versions: test_versions
-                .iter()
-                .map(|pinning| PinningTestVersion {
-                    test: pinning.test.to_string(),
-                    version: pinning.version,
-                })
-                .collect(),
-            deliveries: deliveries
-                .iter()
-                .filter(|delivery| !delivered.contains(delivery.as_str()))
-                .map(ToString::to_string)
-                .collect(),
-        },
-    ))
+    Ok((referenced_by, open))
 }

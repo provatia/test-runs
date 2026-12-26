@@ -10,7 +10,8 @@ use super::choices;
 use super::starts::{self, Launching};
 use crate::database::registration_transaction;
 use crate::id::RegistrationId;
-use crate::score_publication::queue::{self, ResultRevision};
+use crate::score_publication::queue;
+use crate::score_publication::results::ResultRevision;
 
 /// A launched attempt: its learner and the line item their scores go to.
 #[derive(Debug, Clone)]

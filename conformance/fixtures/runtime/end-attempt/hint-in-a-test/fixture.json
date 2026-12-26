@@ -1,6 +1,6 @@
 {
-  "title": "In a test, an attempt ended through an end-attempt interaction that does not count attempts is processed, and the test with it, and leaves the item open to a further one; and the end of the test processes the item with the variable false and the outcomes at their defaults again, whether the answer came after the hint or before it",
-  "features": ["Q-4"],
+  "title": "In a test, an attempt ended through an end-attempt interaction that does not count attempts is processed, and the test with it, though its response breaks a constraint that validate-responses checks, and leaves the item open to a further one; and the end of the test processes the item with the variable false and the outcomes at their defaults again, whether the answer came after the hint or before it",
+  "features": ["Q-4", "T-5"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -11,6 +11,11 @@
       "document": "QTI 3.0.1 information model",
       "section": "5.45.3 \"count-attempt\" Characteristic Description",
       "quote": "Defines the number of attempts that a user can make using the 'endAttemptInteraction' mechanism (this can be used to limit the number of hints, etc.)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -28,6 +33,13 @@
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:08Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "4th" } } }
+      }
+    },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": { "type": "submit", "endAttemptInteraction": "HINT" },
@@ -47,6 +59,7 @@
         }
       }
     },
+    { "at": "2026-01-05T09:00:12Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:15Z",
       "input": {

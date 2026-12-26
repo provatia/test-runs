@@ -23,23 +23,26 @@ async function shownFrame(context: BrowserCommandContext): Promise<Frame> {
 
 /**
  * The computed values of the CSS properties `properties`, custom ones
- * included, of the root element of the frame of a document given as
- * `srcdoc` that the test's page shows, by property name.
+ * included, of the first element that matches `selector`, the root unless
+ * another is given, in the frame of a document given as `srcdoc` that the
+ * test's page shows, by property name.
  */
-const frameStyles: BrowserCommand<[properties: readonly string[]]> = async (
-  context,
-  properties,
-) =>
-  (await shownFrame(context)).evaluate(
-    (names) =>
-      Object.fromEntries(
-        names.map((name) => [
-          name,
-          getComputedStyle(document.documentElement).getPropertyValue(name),
-        ]),
-      ),
-    properties,
-  );
+const frameStyles: BrowserCommand<
+  [properties: readonly string[], selector?: string]
+> = async (context, properties, selector = ":root") =>
+  (await shownFrame(context))
+    .locator(selector)
+    .first()
+    .evaluate(
+      (element, names) =>
+        Object.fromEntries(
+          names.map((name) => [
+            name,
+            getComputedStyle(element).getPropertyValue(name),
+          ]),
+        ),
+      properties,
+    );
 
 /**
  * The width, in CSS pixels, of the vertical scroll bar of the frame of a
@@ -55,9 +58,10 @@ export const FRAME_STYLE_COMMANDS = { frameStyles, frameScrollBarWidth };
 
 declare module "vitest/browser" {
   interface BrowserCommands {
-    /** The computed styles of the root of a frame of the test's page. */
+    /** The computed styles of an element, or the root, of a frame of the test's page. */
     frameStyles: (
       properties: readonly string[],
+      selector?: string,
     ) => Promise<Readonly<Record<string, string>>>;
     /** The width of the vertical scroll bar of a frame of the test's page. */
     frameScrollBarWidth: () => Promise<number>;

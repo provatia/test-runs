@@ -101,7 +101,7 @@ test("elements of the HTML subset are rendered with the attributes the subset al
     ),
   );
   expect(shown(body)).toBe(
-    '<p class="lead" lang="fr">Bonjour <em>monde</em></p>',
+    '<p class="lead" lang="fr" dir="ltr">Bonjour <em>monde</em></p>',
   );
 });
 

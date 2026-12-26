@@ -26,7 +26,7 @@ A score board SHALL be turned on only while its examination is a draft, so that 
 
 #### Scenario: Board turned on before the publication
 - **WHEN** an administrator turns on the score board of a draft examination whose results are released `at_completion` and whose candidates read `score`, and publishes it at 09:00
-- **THEN** the examination is returned with its score board on, and the board's address answers from 09:00 without signing in
+- **THEN** the examination is returned with its score board on, and the board's address answers from 09:00 without signing in, and 404 before
 
 #### Scenario: Board turned on after the publication
 - **WHEN** an administrator turns on the score board of a published examination
@@ -66,6 +66,13 @@ The board SHALL show the examination's title and, for each released entry that i
 - **WHEN** the entry numbered 77, released with `SCORE` 400 from its first attempt of an attempt limit of 2, completes a second with `SCORE` 450 whose candidate has not chosen
 - **THEN** the row of 77 shows 400 until the choice, then 450 if the second is kept, or 400 still if it is cancelled
 
+### Requirement: Maximum of an outcome on the board
+A page of the board SHALL name the maximum of an outcome where every result it shows was scored under that maximum, and none where two versions of the test gave them two, as while a rescoring goes on (`specs/platform/rescoring` "Results while a rescoring goes on").
+
+#### Scenario: Board read while a rescoring goes on
+- **WHEN** of the two entries of a board a rescoring has revised the first from 2 of 2 to 4 of 4, and not the second, with 2 of 2
+- **THEN** the board shows 4 and 2 under the outcome's label, and names no maximum until both results have the same
+
 ### Requirement: Row by the first attempt
 In an examination whose `solutions_shown` is `at_completion`, a row SHALL show the first such attempt in place of the last, as `specs/platform/ranks` "Rank by the first attempt" ranks it, also where the examination ranks no entry.
 
@@ -88,15 +95,26 @@ The board, and the answer of the assessment platform it is drawn from, SHALL hol
 - **THEN** it holds 30 numbers with their values, and no name, reference, access code, identifier of a candidate or an attempt, or time of a start or a completion
 
 ### Requirement: Values follow the results
-The assessment platform SHALL read an examination's released results from the kernel at most once every 5 seconds, whatever the number of people who read its board, so that, with the page's refresh of "Page refreshed while shown", a release, and a value that a mark, a correction, or a rescoring changes, is shown within 15 seconds.
+A release, and a value that a mark, a correction, or a rescoring changes, SHALL show on an open board within 15 seconds, by the page's refresh of "Page refreshed while shown".
 
 #### Scenario: Entry released
 - **WHEN** the entry numbered 4817 is released at 10:15:00
 - **THEN** a board open since 10:00 shows the row of 4817 by 10:15:15
 
+### Requirement: Readings of a board
+Each instance of the assessment platform SHALL read which entries a board shows, and the results of each of its pages from the kernel, at most once every 5 seconds, whatever the number of people who read it and whichever pages they ask for. A reading that fails SHALL be the answer to everyone who asks within those 5 seconds.
+
 #### Scenario: Board read by many
-- **WHEN** 500 people read the board of an examination for 1 minute
-- **THEN** the assessment platform asks the kernel for that examination's results at most 12 times in that minute
+- **WHEN** 500 people read the first page of a board for 1 minute
+- **THEN** an instance asks the kernel for that examination's results at most 12 times in that minute
+
+#### Scenario: Pages past the last
+- **WHEN** a person asks within 5 seconds for the pages 1 to 10, and for the page 2147483647, of a board of 250 released entries
+- **THEN** the entries are read from the database once, and the results of each of the 3 pages from the kernel once, and each page past the third is answered without a row
+
+#### Scenario: Board of a kernel that fails
+- **WHEN** 10 people ask within 5 seconds for a board whose results the kernel fails to give
+- **THEN** the kernel is asked for them no more often than for one of the 10, and each is answered 503
 
 ### Requirement: Pages of the board
 The board SHALL list its entries in the order of their numbers, those whose result still awaits a mark after every other, 100 to a page, with a control to each other page, and SHALL say how many await one, whichever page is shown.
@@ -135,7 +153,7 @@ The page of the board SHALL conform to WCAG 2.2 level AA, SHALL be operable with
 - **THEN** the screen reader announces 4817, "Tes Wawasan Kebangsaan", and the value
 
 ### Requirement: Language of the board
-The page of the board SHALL take its strings from the locale the browser prefers among those of `specs/platform/candidate-interface` "Language of the candidate pages", otherwise English, and SHALL stand the title and the labels staff write in elements whose language is stated as unknown, by an empty `lang` attribute.
+The page of the board SHALL take its strings from the locale chosen in its tab (`specs/platform/candidate-interface` "Language chosen by the candidate"), otherwise from the first the browser prefers, otherwise from English, and SHALL stand the title and the labels staff write in elements whose language is stated as unknown, by an empty `lang` attribute.
 
 #### Scenario: Board in Indonesian
 - **WHEN** a person whose browser prefers Indonesian opens the board of an examination titled "Tryout SKD 3"

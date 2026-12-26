@@ -59,9 +59,9 @@ test("a candidate of TKA at SD/MI or SMP/MTs practises, takes the two subjects a
     await endPartOrTest(ani);
   }
   await expectPage(ani, "Done. All your answers are saved.");
-  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
+  await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
     await expectResult(ani, codeOf(ANI), "3.33 of 100");

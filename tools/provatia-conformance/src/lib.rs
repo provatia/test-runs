@@ -25,7 +25,8 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use provatia_qti::xml;
 
-use crate::fixtures::{Fixture, features, provenance, schema};
+use crate::fixtures::provenance::PublicDocuments;
+use crate::fixtures::{Fixture, features, schema};
 use crate::information_model::InformationModel;
 use crate::runner::adapter;
 use crate::xsd::Schema;
@@ -51,6 +52,7 @@ const FIXTURES: &str = "conformance/fixtures";
 const SCHEMAS: &str = "conformance/schemas";
 const README: &str = "conformance/README.md";
 const INTERPRETATIONS: &str = "conformance/interpretations.md";
+const SOURCES: &str = "conformance/sources";
 const INFORMATION_MODEL: &str = "conformance/sources/www.imsglobal.org/sites/default/files/spec/qti/v3/info/imsqti_asi_v3p0p1_infomodel_v1p0.html";
 
 #[derive(Parser)]
@@ -118,17 +120,20 @@ fn run(command: Command) -> Result<ExitCode> {
 /// Runs the checks of the `check` command, prints each problem found, and
 /// exits with status 1 when there is one.
 fn check(fixtures: &[Fixture]) -> Result<ExitCode> {
-    let documents = provenance::public_documents(&read(Path::new(README))?)?;
+    let documents = PublicDocuments::new(&read(Path::new(README))?, Path::new(SOURCES))?;
     let information_model = InformationModel::new(&read(Path::new(INFORMATION_MODEL))?);
     let record = read(Path::new(INTERPRETATIONS))?;
     let mut problems = schema::problems(fixtures, Path::new(SCHEMAS))?;
     for fixture in fixtures {
-        problems.extend(provenance::problems(fixture, &documents));
+        problems.extend(documents.problems(fixture));
         problems.extend(information_model.fixture_problems(fixture));
         problems.extend(fixture.unnamed_documents()?);
+        problems.extend(fixture.unworded()?);
+        problems.extend(fixture.unwritten()?);
         problems.extend(features::problems(fixture)?);
         problems.extend(interpretations::shared_choices(fixture)?);
     }
+    problems.extend(fixtures::shared_identifiers(fixtures)?);
     problems.extend(features::unshown(fixtures));
     let named_in =
         files::repository_files(Path::new("."), &["*.json", "*.md", "*.rs", "*.ts", "*.tsv"])?;

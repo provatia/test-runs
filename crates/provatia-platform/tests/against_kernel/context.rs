@@ -16,7 +16,7 @@ use provatia_platform::access::Role;
 use crate::instance::Answer;
 use crate::support::{
     Published, examination_with_entries, import_package, left, open_window, package_of, publish,
-    signed_in, with_test_parts,
+    signed_in, with_test, with_test_parts,
 };
 
 /// The files of a package of a test of one item, which declares the context
@@ -405,23 +405,18 @@ pub(crate) fn subjects_package() -> Vec<(String, Vec<u8>)> {
         .expect("a string is written to");
     }
     let declared = with_test_parts(&package_of("subjects", &items), &parts);
-    declared
-        .into_iter()
-        .map(|(path, bytes)| {
-            if path != "test.xml" {
-                return (path, bytes);
-            }
-            let test = String::from_utf8(bytes).expect("the test is UTF-8");
-            let start = test.find("<qti-test-part").expect("a test part");
-            let declaration = r#"<qti-context-declaration identifier="SUBJECTS" cardinality="multiple" base-type="identifier"/>
-  "#;
-            let test = format!("{}{declaration}{}", &test[..start], &test[start..]);
-            (path, test.into_bytes())
-        })
-        .collect()
+    with_test(&declared, |test| {
+        let declaration = r#"<qti-context-declaration identifier="SUBJECTS" cardinality="multiple" base-type="identifier"/>"#;
+        test.replacen(
+            "<qti-test-part",
+            &format!("{declaration}\n  <qti-test-part"),
+            1,
+        )
+    })
 }
 
 /// platform/entries#Subjects a candidate chose
+/// platform/attempt-settings#Subject misspelt
 #[tokio::test]
 async fn a_candidate_is_presented_the_test_parts_of_the_subjects_their_entry_names() {
     let published = Published::of_package(&subjects_package(), 1).await;
@@ -429,6 +424,14 @@ async fn a_candidate_is_presented_the_test_parts_of_the_subjects_their_entry_nam
     let subjects = json!({ "SUBJECTS": { "list": { "identifier": ["physics", "biology"] } } });
     let changed = entry_context(&published, entry, &subjects).await;
     assert_eq!(changed["context_values"], subjects);
+    let misspelt = json!({ "SUBJECTS": { "list": { "identifier": ["physics", "biologi"] } } });
+    let refused = change_entry(&published, entry, &json!({ "context_values": misspelt })).await;
+    assert_eq!(invalid_fields(&refused), ["/context_values/SUBJECTS"]);
+    assert_eq!(
+        refused.json::<Value>()["errors"][0]["detail"],
+        "names biologi, and takes the identifiers of these test parts alone: physics, chemistry, biology"
+    );
+    assert_eq!(published.entries().await[0]["context_values"], subjects);
 
     let entry_token = published.enter(entry).await;
     assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
@@ -644,6 +647,14 @@ async fn shortened(published: &Published, entry: EntryId) -> Answer {
     .await
 }
 
+/// What the kernel answers a request that it failed.
+fn failure() -> Value {
+    json!({
+        "type": "about:blank", "title": "Internal Server Error", "status": 500,
+        "code": "internal_error", "detail": "the kernel failed",
+    })
+}
+
 /// platform/entries#Change during the start
 #[tokio::test]
 async fn a_change_of_additional_seconds_while_the_kernel_starts_the_attempt_is_refused() {
@@ -686,10 +697,7 @@ async fn a_start_the_kernel_fails_lets_the_additional_seconds_change_at_once() {
 
     let (failed, ()) = tokio::join!(published.start(&entry_token), async {
         held.arrived().await;
-        held.refuse(json!({
-            "type": "about:blank", "title": "Internal Server Error", "status": 500,
-            "code": "internal_error", "detail": "the kernel failed",
-        }));
+        held.refuse(failure());
     });
     let changed = shortened(&published, entry).await;
 
@@ -740,4 +748,47 @@ async fn a_start_given_up_holds_the_additional_seconds_for_60_seconds_at_most() 
     assert_eq!(refused.status(), StatusCode::CONFLICT, "{}", refused.text());
     assert_eq!(refused.json::<Value>()["code"], "attempt_started");
     assert_eq!(accepted.status(), StatusCode::OK, "{}", accepted.text());
+}
+
+/// The kernel gives the attempt it started to the candidate's next start, with
+/// the settings the first read.
+///
+/// platform/entries#Start whose answer is lost
+#[tokio::test]
+async fn the_settings_of_an_attempt_the_kernel_started_without_telling_do_not_change() {
+    let proxy = RecordingProxy::start().await;
+    let (published, entry, entry_token) = admitted_with_time(&proxy).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let answer = proxy.hold_answer("/attempts");
+    let (failed, ()) = tokio::join!(published.start(&entry_token), async {
+        answer.arrived().await;
+        answer.refuse(failure());
+    });
+    assert_eq!(failed.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+    let changed = shortened(&published, entry).await;
+    let listed = json!({
+        "reference": published.entries().await[0]["reference"],
+        "context_values": { "COHORT": string("B2") },
+    });
+    let path = format!("/v1/examinations/{}/entries/import", published.examination);
+    let list = json!({ "candidates": [listed] });
+    let given = (published.instance)
+        .post(&path, &administrator, &list)
+        .await;
+
+    assert_eq!(changed.status(), StatusCode::CONFLICT, "{}", changed.text());
+    assert_eq!(changed.json::<Value>()["code"], "attempt_started");
+    let given = given.json_with(StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(given["errors"][0]["field"], "/candidates/0/context_values");
+    let started = published.start(&entry_token).await;
+    let access = started.json_with(StatusCode::OK);
+    let token = access["candidate_session_token"].as_str().expect("a token");
+    let attempt = access["attempt"].as_str().expect("an attempt");
+    let path = ["v1", "attempts", attempt, "item"];
+    let item = provatia_kernel_testing::send_as_candidate(token, Method::GET, &path, None).await;
+    let left = left(&item, "P1");
+    assert!((8_940.0..=9_000.0).contains(&left), "{item}");
 }

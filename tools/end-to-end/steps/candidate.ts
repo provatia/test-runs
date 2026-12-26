@@ -2,7 +2,7 @@
  * The part of a candidate in an examination, done on the candidate pages
  * and in the player they show, in English.
  */
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 /** Enters `accessCode` on the entry page. */
@@ -18,20 +18,23 @@ export async function expectPage(page: Page, title: string): Promise<void> {
 }
 
 /**
- * Checks the sound and the microphone on the start page, which shows Start
- * once both are heard.
+ * Checks the sound and the microphone on the start page, each of whose
+ * controls `press` presses, and which shows Start once both are heard.
  */
-export async function checkDevice(page: Page): Promise<void> {
-  const press = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click();
-  await press("Play the sound");
-  await press("Yes, I heard it");
-  await press("Record");
-  // The 5 seconds recorded.
-  await expect(page.getByText("Your recording is playing.")).toBeVisible({
-    timeout: 10_000,
-  });
-  await press("Yes, I heard it");
+export async function checkDevice(
+  page: Page,
+  press = (control: Locator) => control.click(),
+): Promise<void> {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await press(button("Play the sound"));
+  await expect(page.getByText("The sound has ended.")).toBeVisible();
+  await press(button("Yes, I heard it"));
+  await press(button("Record"));
+  // The 5 seconds recorded are played back.
+  await expect(page.getByText("Your recording has ended.")).toBeVisible();
+  await press(button("Yes, I heard it"));
+  await expect(button("Start")).toBeVisible();
 }
 
 /**
@@ -80,19 +83,14 @@ export async function writeEssayAndEnd(
   await expectPage(page, "Done. All your answers are saved.");
 }
 
-/**
- * Enters `accessCode` again, and expects the result to be `score`, with no
- * maximum.
- */
+/** Enters `accessCode` again, and expects the result to read `score`. */
 export async function expectResult(
   page: Page,
   accessCode: string,
   score: string,
 ): Promise<void> {
   await enterCode(page, accessCode);
-  await expect(page.locator(".score")).toHaveText(
-    new RegExp(`^\\s*${score}\\s*$`),
-  );
+  await expect(page.locator(".score")).toHaveText(score);
 }
 
 /**

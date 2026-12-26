@@ -36,25 +36,25 @@
       <qti-lt><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">3</qti-base-value></qti-lt>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="LT_LESS">
-      <qti-lt><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">2.5</qti-base-value></qti-lt>
+      <qti-lt><qti-base-value base-type="integer">10</qti-base-value><qti-base-value base-type="float">9.5</qti-base-value></qti-lt>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="LTE_MORE">
-      <qti-lte><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">3.5</qti-base-value></qti-lte>
+      <qti-lte><qti-base-value base-type="integer">9</qti-base-value><qti-base-value base-type="float">10.5</qti-base-value></qti-lte>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="LTE_SAME">
       <qti-lte><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">3</qti-base-value></qti-lte>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="LTE_LESS">
-      <qti-lte><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">2.5</qti-base-value></qti-lte>
+      <qti-lte><qti-base-value base-type="integer">10</qti-base-value><qti-base-value base-type="float">9.5</qti-base-value></qti-lte>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="GT_MORE">
-      <qti-gt><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">3.5</qti-base-value></qti-gt>
+      <qti-gt><qti-base-value base-type="integer">9</qti-base-value><qti-base-value base-type="float">10.5</qti-base-value></qti-gt>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="GT_SAME">
       <qti-gt><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">3</qti-base-value></qti-gt>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="GT_LESS">
-      <qti-gt><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">2.5</qti-base-value></qti-gt>
+      <qti-gt><qti-base-value base-type="integer">10</qti-base-value><qti-base-value base-type="float">9.5</qti-base-value></qti-gt>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="GTE_MORE">
       <qti-gte><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">3.5</qti-base-value></qti-gte>
@@ -63,7 +63,7 @@
       <qti-gte><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">3</qti-base-value></qti-gte>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="GTE_LESS">
-      <qti-gte><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">2.5</qti-base-value></qti-gte>
+      <qti-gte><qti-base-value base-type="integer">10</qti-base-value><qti-base-value base-type="float">9.5</qti-base-value></qti-gte>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="EXACT">
       <qti-equal><qti-base-value base-type="integer">10</qti-base-value><qti-base-value base-type="float">10</qti-base-value></qti-equal>

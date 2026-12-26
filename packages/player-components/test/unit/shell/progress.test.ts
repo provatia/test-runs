@@ -13,7 +13,7 @@ import {
 import { ENGLISH } from "../../../src/locales/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import type { Locale } from "../../../src/locales/locale.ts";
-import { placeInPage } from "../../placed-item.ts";
+import { linesOf, placeInPage } from "../../placed-item.ts";
 import { resizeViewport } from "../../viewport.ts";
 
 /** A progress at `position` of `items`, the first answered, the last flagged. */
@@ -547,6 +547,26 @@ test.each([
     expect(layoutFindings()).toEqual([]);
   },
 );
+
+test("beside a long title, the word of the flag stays whole, and lies over nothing, at any width, with text at 200%", async () => {
+  const { progress } = await placedNarrow(INDONESIAN, true);
+  const navigation = progress.parentElement;
+  progress.numbers = undefined;
+  progress.lastNumber = undefined;
+  progress.titles = { I101: "Mempertanggungjawabkan pilihan" };
+  await progress.updateComplete;
+  const { style } = document.documentElement;
+  onTestFinished(() => {
+    style.fontSize = "";
+  });
+  style.fontSize = "200%";
+  await resizeViewport(1280, 640);
+  for (let width = 280; width <= 1240; width += 40) {
+    navigation?.setAttribute("style", `width: ${String(width)}px`);
+    expect(layoutFindings(), String(width)).toEqual([]);
+    expect(linesOf(progress, "Tandai"), String(width)).toBe(1);
+  }
+});
 
 test("lists given anew that hold the same, as with each second of a time limit, draw nothing again", async () => {
   const progress = await placed();

@@ -100,6 +100,23 @@ impl OptionLabels {
         (Self::SmallLetters, "qti-labels-lower-alpha"),
         (Self::CapitalLetters, "qti-labels-upper-alpha"),
     ];
+
+    /// What stands before the option at `place`, counted from 0; `None`
+    /// where nothing does, or a letter past z would.
+    #[must_use]
+    pub fn label(self, place: usize) -> Option<String> {
+        let letter = |first: char| char::from_u32(u32::from(first) + u32::try_from(place).ok()?);
+        match self {
+            Self::None => None,
+            Self::Numbers => Some((place + 1).to_string()),
+            Self::SmallLetters => letter('a')
+                .filter(char::is_ascii_lowercase)
+                .map(String::from),
+            Self::CapitalLetters => letter('A')
+                .filter(char::is_ascii_uppercase)
+                .map(String::from),
+        }
+    }
 }
 
 impl Side {

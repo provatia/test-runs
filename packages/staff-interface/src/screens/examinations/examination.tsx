@@ -23,7 +23,7 @@ import { useToast } from "../../toast.tsx";
 import { nameOf } from "./invigilation/observation.ts";
 import { Publication } from "./publication.tsx";
 import { changesWhole, coversWhole, type Reach } from "./reach.ts";
-import { hoursOf, reportOf } from "./rooms/rooms.ts";
+import { hoursOf, reportOf, roomsOf } from "./rooms/rooms.ts";
 import { SharedNotice } from "./shared-items.tsx";
 import {
   awaitsCodes,
@@ -284,6 +284,8 @@ export function ExaminationScreen({
     `/v1/examinations/${id}`,
     { followedAfter: FOLLOWED_AFTER_MILLISECONDS },
   );
+  // Why a change of the draft was refused stays once its notice has gone.
+  const changing = useOperation();
   const parent = { to: "/examinations", title: strings.areas.examinations };
   if (value === undefined) {
     return (
@@ -302,6 +304,7 @@ export function ExaminationScreen({
     cohort_scores: scores = [],
   } = value;
   const stage = stageOf(value);
+  const rooms = roomsOf(value, []);
   const path = `/examinations/${id}`;
   const { scopes } = me;
   const writes = scopes.includes("examinations:write");
@@ -316,7 +319,7 @@ export function ExaminationScreen({
           {
             to: "/rooms",
             title: areaStrings.rooms.title,
-            ...(value.rooms.length === 0 ? {} : { value: value.rooms.length }),
+            ...(rooms.length === 0 ? {} : { value: rooms.length }),
           },
         ]
       : []),
@@ -389,18 +392,21 @@ export function ExaminationScreen({
       }
     >
       <RefusalNotice refusal={refusal} />
+      <RefusalNotice refusal={changing.refusal} />
       {state === "draft" ? (
         <>
           <SharedNotice examination={value} />
           <UnfitBreaksNotice
             examination={value}
             read={{ tag, renew }}
+            moving={changing}
             changes={changes}
             onLater={(end) => finish(words.endsLater(end))}
           />
           <UnequalPapersNotice
             examination={value}
             read={{ tag, renew }}
+            evening={changing}
             evens={changes && scopes.includes("content:write")}
             onEvened={() => finish(words.isScoredOutOf100)}
           />

@@ -49,6 +49,7 @@ export const QUESTION_LIST_STYLES: readonly CSSResultOrNative[] = [
     }
     li[data-titled] {
       grid-column: 1 / -1;
+      overflow-wrap: anywhere;
     }
     /* Room for the words of two numbers of three digits, and a flag. */
     li[data-several] {

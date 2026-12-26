@@ -407,7 +407,7 @@ fn each_value_a_diagnostic_quotes_is_cut() {
             ),
         ),
         processed(&format!(
-            r#"<qti-inside shape="circle" coords="50%,50%,{zeros}1"><qti-variable identifier="R"/></qti-inside>"#
+            r#"<qti-inside shape="circle" coords="50%,50%,{zeros}1"><qti-base-value base-type="point">1 1</qti-base-value></qti-inside>"#
         )),
         processed(&format!(
             r#"<qti-equal tolerance-mode="absolute" tolerance="-{zeros}1"><qti-null/><qti-null/></qti-equal>"#

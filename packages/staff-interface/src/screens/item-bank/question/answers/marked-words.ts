@@ -1,5 +1,5 @@
 /** Words of a text that candidates mark. */
-import { placesOf, playsAfterPlace } from "../words.ts";
+import { markedPlacesOf, playsAfterPlace } from "../words.ts";
 import {
   type Asked,
   type Fault,
@@ -12,14 +12,14 @@ import { chooseFaults, chooseMembers, chooseOf } from "./choose.ts";
 
 /** The `id` of each marked word of `asked` that is right, in its order. */
 export function rightIn({ text, rightWords }: Asked): readonly string[] {
-  return placesOf(text, "word")
+  return markedPlacesOf(text, "word")
     .map(({ id }) => id)
     .filter((id) => rightWords.includes(id));
 }
 
 /** What the marked words of `asked` lack. */
 export function wordsFaults(asked: Asked, place: Place): readonly Fault[] {
-  const marked = placesOf(asked.text, "word");
+  const marked = markedPlacesOf(asked.text, "word");
   const right = rightIn(asked);
   if (marked.length === 0) {
     return [{ kind: "marks", at: place("text") }];

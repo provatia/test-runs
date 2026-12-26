@@ -55,8 +55,11 @@ class ProvatiaHottextInteraction extends InteractionElement {
     this.groupHost(this.#selection.isOneOf ? "radiogroup" : "group");
   }
 
-  /** Shows on each hottext whether it is selected or may be. */
+  /** Names each hottext, and shows on it whether it is selected or may be. */
   protected override updated(): void {
+    for (const hottext of this.#hottexts) {
+      hottext.ariaLabel ??= this.nameOf?.(hottext) ?? null;
+    }
     this.#selection.mark(this.#hottexts);
   }
 

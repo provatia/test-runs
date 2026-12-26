@@ -12,7 +12,6 @@ use serde_json::json;
 
 use crate::api::problem::{ApiError, Code, ProblemEntry};
 use crate::content::endpoints::{missing, read_failure};
-use crate::content::previews;
 
 /// The place of a document, and the QTI identifier it declares.
 #[derive(Debug, Clone)]
@@ -116,8 +115,8 @@ pub(crate) async fn read<I: Copy + Display, T>(
 ///
 /// # Errors
 ///
-/// Answers 404 for what the item bank does not hold, which the item of a
-/// preview is part of, or returns the failure of the kernel.
+/// Answers 404 for what the item bank does not hold, or returns the failure of
+/// the kernel.
 async fn held(
     client: &Client,
     content: &ResourceId,
@@ -131,9 +130,6 @@ async fn held(
         None => missing(&error, content),
         Some(version) => read_failure(&error, content, version),
     })?;
-    if previews::is_name(&held.qti_identifier) {
-        return Err(ApiError::not_found(format!("{content} is of a preview")));
-    }
     let place = Place::of_kernel(held.root, held.path, held.qti_identifier)?;
     Ok((held.version, place))
 }

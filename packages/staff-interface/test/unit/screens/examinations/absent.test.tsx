@@ -262,14 +262,25 @@ test("the absent chosen are entered at once in the only room, and each has a new
 
 /** platform/staff-interface/examinations#Make-up examination in two rooms */
 test("of several rooms one is asked for before anybody is entered", async () => {
+  const from = (hour: number) => ({
+    opens_at: new Date(2027, 0, 20, hour).toISOString(),
+    closes_at: new Date(2027, 0, 20, hour, 30).toISOString(),
+  });
   const { host, asked } = showAbsent({
-    rooms: ["Lab 2", "Lab 3"],
+    makeUp: {
+      ...from(8),
+      room_hours: [
+        { room: "Lab 2", ...from(8) },
+        { room: "Lab 3", ...from(13) },
+      ],
+    },
     enter: () => ({ added: ADDED }),
   });
   press(await shownButton(host, entering(3, MAKE_UP.title)));
 
   const inLab3 = await shownButton(host, entering(3, "Lab 3"));
   expect(headingOf(host)).toBe(WORDS.whichRoom(MAKE_UP.title));
+  expect(inLab3.closest("li")?.textContent).toContain("13:00 – 13:30");
   expect(asked).toEqual([]);
   press(inLab3);
 

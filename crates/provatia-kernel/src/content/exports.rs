@@ -44,7 +44,7 @@ use crate::tenancy::scope::Scope;
 
 /// The maximum number of item versions one export names, so that the work
 /// an export does stays bounded.
-const MAX_EXPORTED_ITEMS: usize = 100;
+const MAX_EXPORTED_ITEMS: usize = 1_000;
 
 /// Versions to export, each a content object and the number of its version,
 /// with the paths the exported test's root holds it at.
@@ -321,7 +321,7 @@ pub(crate) async fn export(
         versions::list_sizes(&mut transaction, &versions)
             .await?
             .into_iter()
-            .map(|size| ((size.id, size.version), size))
+            .map(|size| (size.stored.key(), size))
             .collect();
     exported.refuse_missing(&sizes)?;
     exported.refuse_two_versions(&paths, &sizes)?;
@@ -539,9 +539,9 @@ async fn load_assets(
 
 /// Where an export puts the files of each root: at their paths in the
 /// root, or, for a root that stored what the exported test's root holds in
-/// the directory of a placement, under the first such directory. A version
-/// that placements hold at several paths is thus one document of the
-/// package.
+/// the directory of a placement, under the shortest such directory, the
+/// first of several. A version that placements hold at several paths is thus
+/// one document of the package, at a path no longer than any of those.
 #[derive(Default)]
 struct Layout {
     /// The directory that holds the files of each root, the top of the
@@ -568,7 +568,7 @@ impl Layout {
         let located = || {
             paths
                 .iter()
-                .filter_map(|(version, held)| Some((held, &sizes.get(version)?.location)))
+                .filter_map(|(version, held)| Some((held, &sizes.get(version)?.stored.location)))
         };
         for (held, stored) in located() {
             if held.is_empty() {
@@ -578,10 +578,10 @@ impl Layout {
             for path in held {
                 let directory = directory_of(path, &stored.path)?;
                 roots.insert(directory.clone(), stored.root);
-                let first = layout.directories.entry(stored.root);
-                let first = first.or_insert_with(|| directory.clone());
-                if directory < *first {
-                    *first = directory;
+                let chosen = layout.directories.entry(stored.root);
+                let chosen = chosen.or_insert_with(|| directory.clone());
+                if (directory.len(), &directory) < (chosen.len(), &*chosen) {
+                    *chosen = directory;
                 }
             }
         }
@@ -616,7 +616,7 @@ impl Layout {
     fn placed(&self, sizes: &BTreeMap<(Uuid, i32), VersionSize>) -> Vec<(Uuid, i32)> {
         sizes
             .iter()
-            .filter(|(_, size)| !self.directory(size.location.root).is_empty())
+            .filter(|(_, size)| !self.directory(size.stored.location.root).is_empty())
             .map(|(version, _)| *version)
             .collect()
     }
@@ -769,8 +769,9 @@ impl Files {
     ///
     /// # Errors
     ///
-    /// Refuses roots that hold different files at one path, at `field`, the
-    /// JSON pointer of the member of the request that names the content.
+    /// Refuses roots that hold different files at one path, or a file at a
+    /// path that no package has, at `field`, the JSON pointer of the member of
+    /// the request that names the content.
     fn new(
         field: &'static str,
         layout: &Layout,
@@ -816,12 +817,12 @@ impl Files {
                 &location.path,
                 bytes,
                 origin,
-            )?;
+            );
         }
         for part in root_parts {
             let directory = (part.root, layout.directory(part.root));
             let bytes = Bytes::from(part.bytes);
-            exported.add(&mut paths, directory, &part.path, bytes, Origin::Part)?;
+            exported.add(&mut paths, directory, &part.path, bytes, Origin::Part);
         }
         for (asset, bytes) in root_assets {
             let mut directories = BTreeSet::from([layout.directory(asset.root)]);
@@ -831,7 +832,7 @@ impl Files {
             for directory in directories {
                 let directory = (asset.root, directory);
                 let bytes = bytes.clone();
-                exported.add(&mut paths, directory, &asset.path, bytes, Origin::Asset)?;
+                exported.add(&mut paths, directory, &asset.path, bytes, Origin::Asset);
             }
         }
         paths.finish()?;
@@ -847,13 +848,12 @@ impl Files {
         path: &str,
         bytes: Bytes,
         origin: Origin,
-    ) -> Result<(), ApiError> {
-        if let Some(path) = paths.take(&under(directory, path), root, &bytes)? {
+    ) {
+        if let Some(path) = paths.take(&under(directory, path), root, &bytes) {
             let directory = (root, directory.to_owned());
             let files = self.by_directory.entry(directory).or_default();
             files.insert(path, ExportedFile { bytes, origin });
         }
-        Ok(())
     }
 }
 
@@ -886,7 +886,7 @@ fn write(exported: Files) -> Result<Bytes, ApiError> {
     for ((root, directory), files) in &exported.by_directory {
         let declared = match exported.manifests.get(root) {
             Some(manifest) => {
-                let resources = resources_under(directory, &manifest.resources)?;
+                let resources = resources_under(directory, &manifest.resources);
                 add_declared(&mut builder, resources, files)
             }
             None => BTreeSet::new(),
@@ -943,20 +943,19 @@ fn too_much_memory(failure: &PackageFailure) -> ApiError {
 }
 
 /// `resources`, those an import's manifest declares, with their files under
-/// `directory`.
-fn resources_under(directory: &str, resources: &[Resource]) -> Result<Vec<Resource>, ApiError> {
-    let moved = |path: &PackagePath| stored_package_path(&under(directory, path.as_str()));
+/// `directory`, but for a file whose path would be too long there, which the
+/// export does not hold.
+fn resources_under(directory: &str, resources: &[Resource]) -> Vec<Resource> {
+    let moved = |path: &PackagePath| package_path(&under(directory, path.as_str()));
+    let mut resources = resources.to_vec();
+    for resource in &mut resources {
+        resource.href = resource.href.as_ref().and_then(moved);
+        resource.files.retain_mut(|file| {
+            let path = moved(&file.path);
+            path.map(|path| file.path = path).is_some()
+        });
+    }
     resources
-        .iter()
-        .map(|resource| {
-            let mut resource = resource.clone();
-            resource.href = resource.href.as_ref().map(moved).transpose()?;
-            for file in &mut resource.files {
-                file.path = moved(&file.path)?;
-            }
-            Ok(resource)
-        })
-        .collect()
 }
 
 /// Adds to `builder` each of `resources`, those an import's manifest
@@ -1024,11 +1023,12 @@ fn resource_type(kind: ContentKind) -> ResourceType {
 }
 
 /// The paths of an export, each with the root whose file it holds and the
-/// file's bytes, and the paths at which two roots hold different files, each
-/// refused at the member of the request that names the content.
+/// file's bytes, and a refusal of each path that no package has or at which
+/// two roots hold different files, at the member of the request that names
+/// the content.
 struct PackagePaths {
     taken: BTreeMap<String, (RootId, Bytes)>,
-    collisions: Vec<Invalid>,
+    refused: Vec<Invalid>,
     /// The JSON pointer of the member of the request that names the
     /// content.
     field: &'static str,
@@ -1055,50 +1055,47 @@ impl PackagePaths {
         }
         Self {
             taken: BTreeMap::new(),
-            collisions: Vec::new(),
+            refused: Vec::new(),
             field,
             documents: first,
         }
     }
 
     /// Takes `path` for `bytes`, a file of `root`, returning the package
-    /// path, or `None` when it is taken for the same bytes of another root,
-    /// which the package then holds once.
-    fn take(
-        &mut self,
-        path: &str,
-        root: RootId,
-        bytes: &Bytes,
-    ) -> Result<Option<PackagePath>, ApiError> {
-        match self.taken.get(path) {
-            Some((held, _)) if *held == root => {}
-            Some((_, held)) if held == bytes => return Ok(None),
-            Some((held, _)) => {
-                // Each root of an export holds a document of it.
-                let of = |root| self.documents.get(root).map_or("", String::as_str);
-                self.collisions.push(Invalid::field(
-                    self.field,
-                    format!(
-                        "holds {} and {}, whose roots have different files at {path}, and a package holds one file at a path",
-                        of(held),
-                        of(&root),
-                    ),
-                ));
-                return Ok(None);
-            }
-            None => {
-                self.taken.insert(path.to_owned(), (root, bytes.clone()));
-            }
-        }
-        stored_package_path(path).map(Some)
+    /// path, or `None` when the path is refused, or taken for the same bytes
+    /// of another root, which the package then holds once.
+    fn take(&mut self, path: &str, root: RootId, bytes: &Bytes) -> Option<PackagePath> {
+        // Each root of an export holds a document of it.
+        let of = |root| self.documents.get(root).map_or("", String::as_str);
+        let refused = match self.taken.get(path) {
+            Some((held, _)) if *held == root => return package_path(path),
+            Some((_, held)) if held == bytes => return None,
+            Some((held, _)) => format!(
+                "holds {} and {}, whose roots have different files at {path}, and a package holds one file at a path",
+                of(held),
+                of(&root),
+            ),
+            None => match package_path(path) {
+                Some(package_path) => {
+                    self.taken.insert(path.to_owned(), (root, bytes.clone()));
+                    return Some(package_path);
+                }
+                None => format!(
+                    "holds {}, whose root has a file that would be at {path}, longer than the 1,024 bytes of a path of a package",
+                    of(&root),
+                ),
+            },
+        };
+        self.refused.push(Invalid::field(self.field, refused));
+        None
     }
 
-    /// Refuses an export at whose paths two roots hold different files.
+    /// Refuses an export of which a path was refused.
     fn finish(self) -> Result<(), ApiError> {
-        if self.collisions.is_empty() {
+        if self.refused.is_empty() {
             Ok(())
         } else {
-            Err(ApiError::invalid_request(self.collisions))
+            Err(ApiError::invalid_request(self.refused))
         }
     }
 }
@@ -1112,9 +1109,44 @@ fn stored_package_path(path: &str) -> Result<PackagePath, ApiError> {
 #[cfg(test)]
 mod tests {
     use axum::body::to_bytes;
+    use uuid::Uuid;
 
     use super::*;
+    use crate::content::Location;
+    use crate::content::documents::Measure;
+    use crate::content::versions::StoredVersion;
     use crate::turns::Turns;
+
+    /// kernel/content-repository#Root held in two directories
+    #[test]
+    fn the_files_of_a_root_are_in_the_shortest_of_its_directories() {
+        let root = RootId::generate();
+        let long = format!("{}.xml", "m".repeat(980));
+        let held = [("deep/in/another", "q.xml"), ("near", long.as_str())];
+        let mut paths = ExportedPaths::new();
+        let mut sizes = BTreeMap::new();
+        for (directory, path) in held {
+            let stored = StoredVersion {
+                id: Uuid::now_v7(),
+                version: 1,
+                location: Location {
+                    root,
+                    path: path.to_owned(),
+                },
+                measure: Measure::of("<a/>"),
+            };
+            paths.push((stored.key(), vec![format!("{directory}/{path}")]));
+            let size = VersionSize {
+                kind: ContentKind::Item,
+                qti_identifier: "mars".to_owned(),
+                bytes: 1,
+                stored,
+            };
+            sizes.insert(size.stored.key(), size);
+        }
+        let layout = Layout::of(&paths, &sizes).expect("each path is one of a package");
+        assert_eq!(layout.directory(root), "near");
+    }
 
     /// kernel/content-repository#Export a client does not receive
     #[tokio::test(start_paused = true)]

@@ -572,6 +572,9 @@ importers:
 
   performance:
     devDependencies:
+      '@provatia/kernel-client':
+        specifier: workspace:*
+        version: link:../packages/kernel-client
       '@provatia/kernel-testing':
         specifier: workspace:*
         version: link:../tools/kernel-testing
@@ -638,6 +641,9 @@ importers:
       '@provatia/staff-interface':
         specifier: workspace:*
         version: link:../../packages/staff-interface
+      '@provatia/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
 
   tools/kernel-testing: {}
 

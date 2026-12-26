@@ -38,13 +38,14 @@ use crate::state::ApiState;
 const MIB: usize = 1024 * 1024;
 
 /// The bytes of a sound at most: 50 MiB.
-const MAX_SOUND_BYTES: usize = 50 * 1024 * 1024;
+const MAX_SOUND_BYTES: usize = 50 * MIB;
 
 /// The bytes of a video at most, the most of any file: 95 MiB, the whole MiB
 /// in the 100 MB that the kernel takes of an asset.
-const MAX_VIDEO_BYTES: usize = 95 * 1024 * 1024;
+const MAX_VIDEO_BYTES: usize = 95 * MIB;
+
 /// The bytes of captions at most: 1 MiB.
-const MAX_CAPTIONS_BYTES: usize = 1024 * 1024;
+const MAX_CAPTIONS_BYTES: usize = MIB;
 
 /// A format of a file of a question.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -358,15 +359,19 @@ pub(crate) async fn get(
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::ContentRead).await?;
+    let nothing = || ApiError::not_found("no file of the item bank is at the path");
     let file = client
         .get_root_file(&root.to_string().into(), &path)
         .await
         .map_err(|error| match error.problem().map(|problem| &problem.code) {
-            Some(ProblemCode::NotFound | ProblemCode::InvalidRequest) => {
-                ApiError::not_found("no file of the item bank is at the path")
-            }
+            Some(ProblemCode::NotFound | ProblemCode::InvalidRequest) => nothing(),
             _ => kernel::failure(&error),
         })?;
+    // A document or a part of one, which no question shows as a file, and
+    // whose reading is recorded where the item bank returns it.
+    if file.media_type == "application/xml" {
+        return Err(nothing());
+    }
     let headers = [
         (header::CONTENT_TYPE, file.media_type),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),

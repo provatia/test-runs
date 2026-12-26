@@ -410,6 +410,10 @@ async fn a_start_sent_again_after_its_suspension_failed_takes_a_suspended_attemp
     assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
 }
 
+/// The kernel suspends the attempt after the resumption, which the assessment
+/// platform then makes again: the record of the entry names it for both, and
+/// the invigilator for the suspension they ask for later.
+///
 /// platform/invigilation#Resumed before the suspension reached the kernel
 #[tokio::test]
 async fn a_suspension_the_resumption_overtook_leaves_the_attempt_in_progress() {
@@ -427,11 +431,32 @@ async fn a_suspension_the_resumption_overtook_leaves_the_attempt_in_progress() {
         started_again.text()
     );
     assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
-    let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM interventions")
-        .fetch_one(&published.instance.database.pool)
-        .await
-        .expect("the interventions");
-    assert_eq!(waiting, 0);
+    let entry = format!("entries/{}", published.entry());
+    let suspended = published.act(&format!("{entry}/suspension")).await;
+    assert_eq!(suspended.status(), StatusCode::OK, "{}", suspended.text());
+    let path = format!("/v1/examinations/{}/{entry}/record", published.examination);
+    let record = published.instance.read(&path, &published.session).await;
+    let invigilator = &published.instance.read("/v1/me", &published.session).await["id"];
+    let interventions: Vec<(&Value, &Value)> = record["happenings"]
+        .as_array()
+        .expect("the record")
+        .iter()
+        .filter(|happening| {
+            ["suspended", "resumed"]
+                .map(Value::from)
+                .contains(&happening["type"])
+        })
+        .map(|happening| (&happening["type"], &happening["actor"]))
+        .collect();
+    let platform = &json!("assessment_platform");
+    assert_eq!(
+        interventions,
+        [
+            (&json!("suspended"), platform),
+            (&json!("resumed"), platform),
+            (&json!("suspended"), invigilator),
+        ]
+    );
 }
 
 /// The suspension of every attempt lists them in the transaction that
@@ -716,7 +741,7 @@ async fn an_admission_is_recorded_with_its_time_its_invigilator_and_its_entry() 
     let invigilator = published
         .staff_session("budi@example.org", &[Role::Invigilator])
         .await;
-    let before = OffsetDateTime::now_utc();
+    let before = database_now(&published.instance.database.pool).await;
 
     let admitted = published
         .instance
@@ -729,7 +754,7 @@ async fn an_admission_is_recorded_with_its_time_its_invigilator_and_its_entry() 
             None,
         )
         .await;
-    let after = OffsetDateTime::now_utc();
+    let after = database_now(&published.instance.database.pool).await;
 
     assert_eq!(admitted.status(), StatusCode::OK);
     let me = published

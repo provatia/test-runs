@@ -1,5 +1,5 @@
 {
-  "title": "Drawing a line on the PNG canvas of a drawing interaction records a PNG file",
+  "title": "Drawing a line on the PNG canvas of a drawing interaction records a PNG file that shows the line",
   "features": ["Q-3"],
   "sources": [
     {
@@ -37,6 +37,7 @@
           }
         }
       }
-    }
+    },
+    "drawn": ["RESPONSE"]
   }
 }

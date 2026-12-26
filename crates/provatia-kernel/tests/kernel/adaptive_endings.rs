@@ -6,7 +6,7 @@ use std::time::Duration;
 use provatia_test_cat_engine::{Injection, Operation, Received, SectionSettings, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -15,7 +15,7 @@ use crate::support::adaptive::{
     answer_and_move, delivery_request, due_now, engine_credentials, imported_test, presented,
     queued_end_sessions, two_stages,
 };
-use crate::support::{CANDIDATE, end_now, intervene, poll};
+use crate::support::{CANDIDATE, CandidateAttempt, end_now, intervene, poll};
 
 /// The ending call of `database`, once it has failed `failures` times in a
 /// row: how many times it has, and how long after its first failure it is due.
@@ -122,14 +122,21 @@ async fn an_attempt_terminated_inside_a_section_has_its_engine_session_ended() {
 }
 
 /// An erasure of a candidate whose attempt is inside an adaptive section
-/// ends the attempt's engine session.
+/// ends the attempt's engine session, and the section too where the attempt
+/// is the last open one of a closed delivery.
 #[tokio::test]
-async fn erasing_a_candidate_inside_a_section_ends_the_engine_session() {
+async fn erasing_the_last_candidate_of_a_closed_delivery_ends_the_engine_session_and_the_section() {
     let engine = TestCatEngine::start().await;
     let pool = ["Q1", "Q2", "Q3"];
     let sections = [adaptive_section("S1", engine.url().as_str(), &pool)];
     let attempt = adaptive_attempt(&[&engine], &sections, None).await;
     assert_eq!(presented(&attempt, None).await["position"], "Q1");
+    let closed = attempt
+        .tenant
+        .client
+        .close_delivery(&attempt.delivery, None)
+        .await;
+    assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
     let erased = attempt
         .tenant
         .client
@@ -137,9 +144,12 @@ async fn erasing_a_candidate_inside_a_section_ends_the_engine_session() {
         .await;
     assert_eq!(erased.status, StatusCode::ACCEPTED, "{}", erased.text());
 
-    let ended = engine.received_until(Operation::EndSession, 1).await;
-    assert_eq!(ended.len(), 1, "{ended:?}");
-    assert_eq!(ended[0].status, StatusCode::NO_CONTENT);
+    // The two are sent at once: a session whose section ended first is one
+    // that the engine no longer knows.
+    for operation in [Operation::EndSession, Operation::EndSection] {
+        let ended = engine.received_until(operation, 1).await;
+        assert_eq!(ended.len(), 1, "{ended:?}");
+    }
 }
 
 /// kernel/adaptive-delivery#Delivery closed
@@ -173,6 +183,72 @@ async fn a_closed_delivery_ends_its_sections_once_its_last_open_attempt_complete
         (&created[0].section, StatusCode::NO_CONTENT),
         "the section the delivery created"
     );
+}
+
+/// Has each completion of an attempt on `database` wait, as it commits,
+/// until the transaction returned ends.
+async fn hold_completions(database: &PgPool) -> Transaction<'static, Postgres> {
+    // A deferred constraint trigger runs at the commit, after every
+    // statement of the transaction.
+    sqlx::raw_sql(
+        "CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NULL; END $$;
+         CREATE CONSTRAINT TRIGGER test_wait AFTER INSERT ON results
+             DEFERRABLE INITIALLY DEFERRED
+             FOR EACH ROW EXECUTE FUNCTION test_wait();",
+    )
+    .execute(database)
+    .await
+    .expect("the trigger is created");
+    let mut transaction = database.begin().await.expect("the transaction opens");
+    sqlx::query("SELECT pg_advisory_xact_lock(1)")
+        .execute(&mut *transaction)
+        .await
+        .expect("the lock is taken");
+    transaction
+}
+
+/// kernel/adaptive-delivery#Last attempts completed at once
+#[tokio::test]
+async fn the_last_open_attempts_completed_at_once_end_the_sections_once() {
+    let engine = TestCatEngine::start().await;
+    let pool = ["Q1", "Q2", "Q3"];
+    let sections = [adaptive_section("S1", engine.url().as_str(), &pool)];
+    let first = adaptive_attempt(&[&engine], &sections, None).await;
+    let second = first.start_for("candidate-2").await;
+    let client = &first.tenant.client;
+    let closed = client.close_delivery(&first.delivery, None).await;
+    assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
+
+    let database = first.tenant.database();
+    let held = hold_completions(&database).await;
+    let (one, other, ()) = tokio::join!(
+        intervene(client, &first.id, "termination", None),
+        intervene(client, &second.id, "termination", None),
+        async {
+            let waiting = poll(
+                async || {
+                    sqlx::query_scalar::<_, i64>(
+                        "SELECT count(*) FROM pg_stat_activity
+                         WHERE datname = current_database() AND wait_event_type = 'Lock'",
+                    )
+                    .fetch_one(&database)
+                    .await
+                    .expect("the sessions that wait are counted")
+                },
+                |waiting| *waiting == 2,
+            )
+            .await;
+            assert_eq!(waiting, 2, "neither completion has committed");
+            held.commit().await.expect("the completions go on");
+        }
+    );
+    for terminated in [one, other] {
+        assert_eq!(terminated.status, StatusCode::OK, "{}", terminated.text());
+    }
+
+    let ended = engine.received_until(Operation::EndSection, 1).await;
+    assert_eq!(ended.len(), 1, "{ended:?}");
 }
 
 #[tokio::test]
@@ -326,6 +402,41 @@ async fn a_delivery_refused_after_its_first_section_was_created_ends_that_sectio
         tenant.client.get("/v1/deliveries").await.json()["data"],
         json!([])
     );
+}
+
+/// A client whose request timed out sends it again while the kernel still
+/// waits for the engine.
+///
+/// kernel/adaptive-delivery#Creation repeated while the first is at work
+#[tokio::test]
+async fn a_creation_repeated_while_the_first_waits_for_the_engine_ends_the_section_not_used() {
+    let engine = TestCatEngine::start().await;
+    let tenant = adaptive_tenant().await;
+    let reference = engine.url().as_str();
+    let section = adaptive_section("S1", reference, &["Q1", "Q2"]);
+    let test = imported_test(&tenant.client, &[section]).await;
+    let request = delivery_request(&test, &[engine_credentials(reference, &engine)]);
+    let create = || {
+        tenant
+            .client
+            .post_json("/v1/deliveries", &request, Some("create-1"))
+    };
+    engine.hold(Operation::GetSection);
+    let (first, repeated, ()) = tokio::join!(create(), create(), async {
+        engine.received_until(Operation::GetSection, 2).await;
+        engine.release(Operation::GetSection);
+        engine.release(Operation::GetSection);
+    });
+    assert_eq!(first.status, StatusCode::CREATED, "{}", first.text());
+    assert_eq!(repeated.json(), first.json());
+
+    let ended = engine.received_until(Operation::EndSection, 1).await;
+    assert_eq!(ended.len(), 1, "{ended:?}");
+    // The engine opens a session in the section of the delivery, which is
+    // then not the one ended.
+    let attempt =
+        CandidateAttempt::start_through(&tenant.client, &first.created_id(), CANDIDATE).await;
+    assert_eq!(presented(&attempt, None).await["position"], "Q1");
 }
 
 /// kernel/adaptive-delivery#Engine that refuses End Section

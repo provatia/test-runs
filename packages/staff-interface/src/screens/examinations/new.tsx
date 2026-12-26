@@ -35,20 +35,17 @@ import { useOffered } from "./offered.ts";
 import { SavedForm } from "./saved-form.tsx";
 import { groupsOf, Sentence, type Takers } from "./sentence.tsx";
 import { SettingsFields } from "./settings/fields.tsx";
-import {
-  LostCohortScores,
-  OfferFields,
-  TitleField,
-} from "./settings/offer.tsx";
+import { usePermitted } from "./settings/group.tsx";
+import { LostWithTest, OfferFields, TitleField } from "./settings/offer.tsx";
 import { OFFERED_NEEDS } from "./settings/question-screen.tsx";
 import { settingsRules } from "./settings/rules.ts";
 import {
-  asPermitted,
   changeOf,
   creationOf,
   likenessOf,
   NEW_SETTINGS,
   type Settings,
+  withTest,
 } from "./settings/settings.ts";
 
 /** The hour a new examination opens at, and for how many hours. */
@@ -71,19 +68,18 @@ function usuallyTimed(settings: Settings): Settings {
 }
 
 /**
- * `settings` with `test` in place of the test `before`, and the device check
- * that fits it unless a person has set another.
+ * `settings` with `test` in place of that of `before`, and with the device
+ * check that fits it unless `isCheckSet`.
  */
-function offering(settings: Settings, test: Test, before?: Test): Settings {
-  const proposed = before?.device_check ?? NEW_SETTINGS.deviceCheck;
+function offering(
+  settings: Settings,
+  before: Settings,
+  test: Test,
+  isCheckSet: boolean,
+): Settings {
   return {
-    ...settings,
-    test: test.id,
-    version: test.version,
-    deviceCheck:
-      settings.deviceCheck === proposed
-        ? test.device_check
-        : settings.deviceCheck,
+    ...withTest(settings, before, test),
+    deviceCheck: isCheckSet ? settings.deviceCheck : test.device_check,
   };
 }
 
@@ -92,6 +88,11 @@ interface EnteredExamination {
   readonly settings: Settings;
   readonly test: Test | undefined;
   readonly takers: Takers | undefined;
+  /**
+   * Whether the device check is one that a person has set, or that of the
+   * examination it is made like, which another test leaves as it is.
+   */
+  readonly isCheckSet: boolean;
   /** What an earlier saving, whose answer was lost, has created of it. */
   readonly created?: Examination;
 }
@@ -169,11 +170,12 @@ function NewExaminationForm({
       model === undefined
         ? offered === undefined
           ? NEW_SETTINGS
-          : offering(NEW_SETTINGS, offered)
+          : offering(NEW_SETTINGS, NEW_SETTINGS, offered, false)
         : likenessOf(model.examination, scopes),
     ),
     test: offered,
     takers: model?.isForAbsent === true ? "later" : undefined,
+    isCheckSet: model !== undefined,
   }));
   const {
     draft: entered,
@@ -181,11 +183,12 @@ function NewExaminationForm({
     isSaving,
     save,
   } = useSavedDraft(draftKey, usual, creating, SAVING);
-  const { settings, test, takers } = entered;
+  const { settings, test, takers, isCheckSet } = entered;
   const { offered: outlined, isDrawn } = useOffered(settings, test);
   const change = (given: Partial<EnteredExamination>) => {
     setEntered((before) => ({ ...before, ...given }));
   };
+  const permitted = usePermitted(settings, scopes);
   const usualTitle = usualTitleOf(entered);
   const rules = {
     ...settingsRules(settings, areaStrings),
@@ -197,7 +200,10 @@ function NewExaminationForm({
     rules,
     refusal: creating.refusal,
     onChange: (changed: Settings) => {
-      change({ settings: asPermitted(changed, settings, scopes) });
+      change({
+        settings: permitted(changed),
+        isCheckSet: isCheckSet || changed.deviceCheck !== settings.deviceCheck,
+      });
     },
   };
 
@@ -268,14 +274,7 @@ function NewExaminationForm({
         onTest={(chosen) => {
           change({
             test: chosen,
-            settings: {
-              ...offering(settings, chosen, test),
-              // Those of the examination it is made like name its test.
-              cohortScores:
-                chosen.id === usual.settings.test
-                  ? usual.settings.cohortScores
-                  : NEW_SETTINGS.cohortScores,
-            },
+            settings: offering(settings, usual.settings, chosen, isCheckSet),
           });
           creating.refuse();
         }}
@@ -285,13 +284,7 @@ function NewExaminationForm({
         }}
         onChange={(given) => fields.onChange({ ...settings, ...given })}
       />
-      <LostCohortScores
-        count={
-          settings.test === usual.settings.test
-            ? 0
-            : usual.settings.cohortScores.length
-        }
-      />
+      <LostWithTest before={usual.settings} test={settings.test} />
       <EachNeeds needs={outlined.test?.candidate_needs} />
       <p role="status">
         {Date.parse(settings.closesAt) > Date.now() ? (

@@ -1,5 +1,5 @@
 {
-  "title": "The solution state of a closed session holds the correct response of each response variable, that which template processing computed for the session included, and NULL for one without",
+  "title": "The solution state, which a session enters once it is closed, holds the correct response of each response variable, that which template processing computed for the session included, and NULL for one without",
   "features": ["I-3", "I-5"],
   "sources": [
     {
@@ -12,7 +12,11 @@
   "subject": { "item": "item.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": { "item": { "solution": null } }
+    },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {

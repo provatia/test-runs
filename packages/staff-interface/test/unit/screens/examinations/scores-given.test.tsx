@@ -164,6 +164,43 @@ test("a score from outside the test that changes a released result is sent with 
     .toContain(EXAMINATIONS.results.correctionRules["/reason"]);
 });
 
+/** platform/staff-interface/results#Mark from which the question computes its score */
+test.each([
+  { given: { SCORE: 6 }, shown: "Score: 6" },
+  { given: { BAND: 6 }, shown: "BAND 6" },
+])(
+  "a mark of $given is corrected beside what it gave, $shown",
+  async ({ given, shown }) => {
+    const outcomes = Object.entries({ SCORE: 12, ...given }).map(
+      ([identifier, float]) => ({ identifier, value: { base: { float } } }),
+    );
+    answerRequests((path) =>
+      path.endsWith("/marks")
+        ? {
+            ...MARKS,
+            marks: [
+              {
+                id: "mrk_1",
+                marker: "stf_1",
+                values: given,
+                recorded_at: "2027-02-01T09:00:00Z",
+              },
+            ],
+          }
+        : path.includes("/items/")
+          ? { key: "q1", title: "Essay", outcomes, stimuli: [], markup: "" }
+          : path.endsWith("/result")
+            ? resultWith({})
+            : { data: [] },
+    );
+    const { host } = showScreen(
+      <CorrectionScreen examination="exm_1" attempt="att_1" response="rsp_1" />,
+    );
+    await expect.poll(() => host.textContent).toContain(shown);
+    expect(host.textContent).not.toContain("12");
+  },
+);
+
 /** platform/staff-interface/accessibility#Ability with 3 decimals */
 test("an ability whose range holds no thousand keeps its decimals", async () => {
   expect(

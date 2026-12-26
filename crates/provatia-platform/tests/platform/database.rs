@@ -117,6 +117,28 @@ async fn every_foreign_key_has_an_index() {
     );
 }
 
+/// The removal of an organisation deletes every row of it, level by level,
+/// and fails on a foreign key that neither deletes its own row nor empties
+/// its column.
+///
+/// platform/organisations#Organisation removed
+#[tokio::test]
+async fn no_foreign_key_holds_up_the_deletion_of_the_row_it_names() {
+    let database = PlatformDatabase::create().await;
+
+    let refusing: Vec<String> = sqlx::query_scalar(
+        "SELECT conrelid::regclass || ': ' || conname FROM pg_constraint
+         WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+           AND confdeltype NOT IN ('c', 'n')
+         ORDER BY 1",
+    )
+    .fetch_all(&database.pool)
+    .await
+    .expect("the foreign keys");
+
+    assert!(refusing.is_empty(), "{refusing:?}");
+}
+
 #[tokio::test]
 async fn the_directory_role_counts_the_entries_waiting_of_every_organization() {
     let database = PlatformDatabase::create().await;

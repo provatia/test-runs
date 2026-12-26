@@ -52,3 +52,10 @@
   flex: 1 1 calc(var(--provatia-semantic-size-column) / 2);
   min-width: 0;
 }
+
+/* A name may end where the first control begins. */
+@media (width >= 40rem) {
+  .staff-entry-name + .provatia-button[data-variant="text"] {
+    margin-inline-start: 0;
+  }
+}

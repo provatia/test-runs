@@ -3,8 +3,9 @@
 //! candidate pages' report (`packages/candidate-interface/src/locales/`),
 //! and the dates and numbers written as `Intl.DateTimeFormat` with
 //! `dateStyle: "long"`, `timeStyle: "short"`, and `hourCycle: "h23"`, and
-//! `Intl.NumberFormat`, write them in that language, which the tests of
-//! this module compare with what Chromium wrote.
+//! `Intl.NumberFormat`, write them in that language. The tests of this module
+//! compare the words with those pages, and the dates with what Chromium
+//! wrote.
 
 use jiff::ZonedDateTime;
 
@@ -26,8 +27,10 @@ pub(super) struct Words {
     pub(super) issued: &'static str,
     /// The heading of the outcomes.
     pub(super) scores: &'static str,
-    /// The label of an outcome to which the examination gives none.
+    /// The labels of an outcome to which the test gives none: of the score,
+    /// and of whether the candidate passed.
     pub(super) score: &'static str,
+    pub(super) passed: &'static str,
     /// A value with its maximum, where `{value}` and `{maximum}` stand
     /// once each: `{value} of {maximum}`.
     pub(super) value_of_maximum: &'static str,
@@ -64,6 +67,7 @@ const ENGLISH: Words = Words {
     issued: "Issued on",
     scores: "Scores",
     score: "Score",
+    passed: "Passed",
     value_of_maximum: "{value} of {maximum}",
     yes: "Yes",
     no: "No",
@@ -102,6 +106,7 @@ const INDONESIAN: Words = Words {
     issued: "Diterbitkan pada",
     scores: "Skor",
     score: "Skor",
+    passed: "Lulus",
     value_of_maximum: "{value} dari {maximum}",
     yes: "Ya",
     no: "Tidak",
@@ -160,6 +165,35 @@ mod tests {
     use jiff::Timestamp;
 
     use super::*;
+
+    /// The page of a report and its document say the same, in each language.
+    #[test]
+    fn the_document_uses_the_words_of_the_candidate_pages() {
+        let pages =
+            include_str!("../../../../../packages/candidate-interface/src/locales/report.ts");
+        let (english, indonesian) = pages.split_once("\n  id: {").expect("both languages");
+        for (words, page) in [(&ENGLISH, english), (&INDONESIAN, indonesian)] {
+            for said in [
+                words.title,
+                words.number,
+                words.organization,
+                words.examination,
+                words.name,
+                words.reference,
+                words.entry_number,
+                words.completed,
+                words.issued,
+                words.scores,
+                words.qr_code,
+                words.verified,
+                words.verified_on_page,
+                words.page,
+                words.keys,
+            ] {
+                assert!(page.contains(&format!("\"{said}\",")), "{said}");
+            }
+        }
+    }
 
     // What Chromium's Intl.DateTimeFormat wrote of 2027-03-14T17:30:00Z in
     // `Asia/Jakarta`, with the options of the module's comment.

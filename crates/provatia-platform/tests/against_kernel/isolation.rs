@@ -318,9 +318,9 @@ impl TwoOrganizations {
 
 /// The identifiers of what the second organisation's administrator, whose
 /// staff session in `second` is `session`, finds or creates there:
-/// themselves, that session, the essay, a preview of it and a test assembled from it, a
-/// group, a passage, a question set, a file of a question, and a platform credential, by the
-/// parameter that names each.
+/// themselves, that session, the essay, a preview of it and a test assembled
+/// from it, a group, a passage, a question set, a file of a question, and a
+/// platform credential, by the parameter that names each.
 async fn administered(second: &Published, session: &str) -> Vec<(&'static str, String)> {
     let identifier = |value: &Value| value.as_str().expect("an identifier").to_owned();
     let instance = &second.instance;

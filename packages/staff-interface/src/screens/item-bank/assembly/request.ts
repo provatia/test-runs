@@ -11,6 +11,7 @@ import {
   enteredSeconds,
   writtenSeconds,
 } from "../../../language/entered-number.ts";
+import type { Contents } from "../listed.ts";
 import { isBlank } from "../question/words.ts";
 import {
   type Draft,
@@ -20,6 +21,7 @@ import {
   partsOf,
   type ProposedLabels,
   type Rules,
+  scoresShownBy,
   sectionOf,
   sectionOfSet,
   takesSingleAnswers,
@@ -77,44 +79,41 @@ function sectionDraftOf(section: WrittenSection): DraftSection {
   };
 }
 
-/** The titles of the question sets of a test, by their identifiers. */
-type SetTitles = ReadonlyMap<string, string>;
-
 /**
  * The draft of the assembly `assembly`, as the API returns it, with the
  * labels `proposed` for what it does not state, whose question sets have the
- * titles `setTitles`.
+ * titles that `contents` gives them.
  */
 export function draftOf(
   assembly: Assembly,
   proposed: ProposedLabels,
-  setTitles: SetTitles = new Map(),
+  contents: Contents = new Map(),
 ): Draft {
   const shown = assembly.scores_shown;
-  const sections = assembly.parts.flatMap((part) =>
-    part.sections.map((stated, index): DraftSection => {
-      const section =
-        "question_set" in stated
-          ? setDraftOf(
-              stated,
-              setTitles.get(stated.question_set) ?? stated.question_set,
-            )
-          : sectionDraftOf(stated);
-      const held = { ...section, rules: { ...part.rules, ...section.rules } };
-      return index > 0
-        ? held
-        : {
-            ...held,
-            closesBefore: true,
-            part: {
-              qtiIdentifier: part.qti_identifier ?? "",
-              title: part.title === section.title ? undefined : part.title,
-              rules: part.rules ?? {},
-            },
-          };
-    }),
-  );
+  const sections = assembly.parts.flatMap((part) => {
+    const drafts = part.sections.map((stated) =>
+      "question_set" in stated
+        ? setDraftOf(
+            stated,
+            contents.get(stated.question_set)?.title ?? stated.question_set,
+          )
+        : sectionDraftOf(stated),
+    );
+    const ofPart = {
+      qtiIdentifier: part.qti_identifier ?? "",
+      title: part.title === drafts[0]?.title ? undefined : part.title,
+      rules: part.rules ?? {},
+    };
+    return drafts.map((section, index): DraftSection => ({
+      ...section,
+      rules: { ...part.rules, ...section.rules },
+      closesBefore: index === 0,
+      part: ofPart,
+    }));
+  });
   const [only] = sections;
+  const passScore = assembly.pass_score?.toString() ?? "";
+  const unstated = hasPassScore({ passScore, sections }) ? "passed" : undefined;
   return {
     title: assembly.title,
     navigation: assembly.navigation_mode,
@@ -123,9 +122,9 @@ export function draftOf(
     leastTime: timeOf(assembly.least_time_seconds),
     instructions: assembly.instructions ?? "",
     scale: assembly.score_scale,
-    passScore: assembly.pass_score?.toString() ?? "",
-    passLabel: assembly.pass_label ?? proposed.passed,
-    scoresShown: shown?.each ?? "total",
+    passScore,
+    passLabel: assembly.pass_label ?? "",
+    scoresShown: shown === undefined ? unstated : (shown.each ?? "total"),
     totalLabel: shown?.total_label ?? proposed.total,
     withoutTopicLabel: shown?.without_topic_label ?? proposed.withoutTopic,
     sections:
@@ -143,15 +142,27 @@ function identified(identifier: string): object {
   return trimmed === "" ? {} : { qti_identifier: trimmed };
 }
 
-/** The scores of `draft` that candidates read. */
-function shownScores(draft: Draft): NonNullable<Assembly["scores_shown"]> {
-  const { scoresShown: each, totalLabel, withoutTopicLabel } = draft;
+/**
+ * The member of the scores that candidates of `draft` read. Without it they
+ * read only whether they passed, or, of a test without a pass mark, the total,
+ * labelled in their language.
+ */
+function shownScores(draft: Draft): object {
+  const each = scoresShownBy(draft);
+  if (
+    each === "passed" ||
+    (draft.scoresShown === undefined && !hasPassScore(draft))
+  ) {
+    return {};
+  }
   return {
-    total_label: totalLabel,
-    ...(each === "total" ? {} : { each }),
-    ...(each === "topic"
-      ? { without_topic_label: withoutTopicLabel.trim() }
-      : {}),
+    scores_shown: {
+      total_label: draft.totalLabel,
+      ...(each === "total" ? {} : { each }),
+      ...(each === "topic"
+        ? { without_topic_label: draft.withoutTopicLabel.trim() }
+        : {}),
+    },
   };
 }
 
@@ -246,22 +257,30 @@ function sentSection(
   };
 }
 
-/** What a request states of the test part of `sections` in `draft`. */
-function sentPart(draft: Draft, sections: readonly DraftSection[]): object {
-  const [first] = sections;
-  const kept = sections.find(({ part }) => part !== undefined)?.part;
-  const set = sections.find(({ questionSet }) => questionSet !== undefined);
-  const rules = set?.rules ?? kept?.rules ?? {};
-  return {
-    title: kept?.title ?? (first && titleOf(draft, first)),
-    ...identified(kept?.qtiIdentifier ?? ""),
-    ...ruled(rules, takesSingleAnswers(draft)),
-    sections: sections.map((section) => sentSection(draft, section, rules)),
-  };
+/** What a request states of the test parts of `draft`. */
+function sentParts(draft: Draft): readonly object[] {
+  const stated = new Set<string>();
+  return partsOf(draft.sections).map((sections) => {
+    // Of a test part that was parted, the first keeps what the test states.
+    const kept = sections.find(
+      ({ part }) => part !== undefined && !stated.has(part.qtiIdentifier),
+    )?.part;
+    stated.add(kept?.qtiIdentifier ?? "");
+    const [first] = sections;
+    const set = sections.find(({ questionSet }) => questionSet !== undefined);
+    const rules = set?.rules ?? kept?.rules ?? {};
+    return {
+      title: kept?.title ?? (first && titleOf(draft, first)),
+      ...identified(kept?.qtiIdentifier ?? ""),
+      ...ruled(rules, takesSingleAnswers(draft)),
+      sections: sections.map((section) => sentSection(draft, section, rules)),
+    };
+  });
 }
 
 /** The body of the request that assembles a test from `draft`, or revises it. */
 export function assemblyOf(draft: Draft): object {
+  const passLabel = draft.passLabel.trim();
   return {
     title: draft.title,
     navigation_mode: draft.navigation,
@@ -271,11 +290,13 @@ export function assemblyOf(draft: Draft): object {
       ? {}
       : { least_time_seconds: enteredSeconds(draft.leastTime) }),
     ...instructed(draft.instructions),
-    scores_shown: shownScores(draft),
+    ...shownScores(draft),
     score_scale: draft.scale,
     ...passing(draft.passScore),
-    ...(hasPassScore(draft) ? { pass_label: draft.passLabel.trim() } : {}),
-    parts: partsOf(draft.sections).map((part) => sentPart(draft, part)),
+    ...(hasPassScore(draft) && passLabel !== ""
+      ? { pass_label: passLabel }
+      : {}),
+    parts: sentParts(draft),
   };
 }
 

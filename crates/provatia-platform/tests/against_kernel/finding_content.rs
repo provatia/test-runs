@@ -132,10 +132,11 @@ async fn a_question_names_each_examination_that_holds_it_with_the_version_that_s
         let first = rescored.published.examination.as_str();
         [
             json!({ "id": next, "title": "Planets, January", "state": "published",
-                    "opens_at": opens, "versions": [2], "started": 0, "released": 0 }),
+                    "opens_at": opens, "versions": [2], "annulled": false,
+                    "started": 0, "released": 0 }),
             json!({ "id": first, "title": examination["title"], "state": "closed",
                     "opens_at": examination["opens_at"], "versions": [scored_by],
-                    "started": 2, "released": released }),
+                    "annulled": false, "started": 2, "released": released }),
         ]
     };
 
@@ -391,8 +392,14 @@ async fn questions_are_listed_with_their_points_and_by_their_identifiers() {
             json!([ids[0], null])
         ]
     );
-    let many = vec![ids[0].as_str(); 101].join(",");
-    for refused in ["itm_moons", "att_00000000000000000000000001", &many] {
+    let repeated = |times: usize| vec![ids[0].as_str(); times].join(",");
+    let most = format!("/v1/content?ids={}", repeated(100));
+    assert_eq!(listed(&instance, &session, &most).await.len(), 1);
+    for refused in [
+        "itm_moons",
+        "att_00000000000000000000000001",
+        &repeated(101),
+    ] {
         let path = format!("/v1/content?ids={refused}");
         let answer = instance.get(&path, &session).await;
         assert_eq!(answer.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -497,6 +504,10 @@ async fn a_topic_is_refused_out_of_its_bounds_and_for_what_is_no_item() {
     let items = imported_items(&instance, &session, &numbered_package("one", 1..=1)).await;
     let tests = listed(&instance, &session, "/v1/content?kind=test").await;
     let test = tests[0]["id"].as_str().expect("an identifier");
+    let longest = json!({ "topic": "a".repeat(100) });
+    let path = format!("/v1/content/{}", items[0]);
+    let taken = instance.patch(&path, &session, &longest).await;
+    assert_eq!(taken.status(), StatusCode::OK, "{}", taken.text());
     let long = "a".repeat(101);
     for (content, topic) in [
         (items[0].as_str(), json!("  ")),

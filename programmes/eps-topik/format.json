@@ -198,7 +198,7 @@
                 }
               ],
               "demands": ["kinds-of-question", "non-latin-scripts-shown"],
-              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
             },
             {
               "task": "Practical data information",
@@ -218,7 +218,7 @@
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
             },
             {
               "task": "Comprehension",
@@ -237,7 +237,7 @@
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
             }
           ],
           "sharing": [
@@ -385,7 +385,7 @@
                 "non-latin-scripts-shown",
                 "audio-repeats-then-moves-on"
               ],
-              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
             },
             {
               "task": "Visual material, options heard",
@@ -408,7 +408,7 @@
                 }
               ],
               "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
-              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
             },
             {
               "task": "Visual material, options in pictures",
@@ -430,7 +430,7 @@
                 }
               ],
               "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
-              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
             },
             {
               "task": "Conversation and story",
@@ -456,7 +456,7 @@
                 }
               ],
               "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
-              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
             }
           ],
           "scoring": {

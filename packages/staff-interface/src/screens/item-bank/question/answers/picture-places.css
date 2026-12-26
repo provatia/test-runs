@@ -3,9 +3,13 @@
   position: relative;
 }
 
+/* It stands on white, as candidates see it. */
 .staff-picture > img {
   display: block;
   border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-picture);
+  color: var(--provatia-semantic-color-text-on-picture);
+  forced-color-adjust: none;
   width: 100%;
   height: auto;
 }

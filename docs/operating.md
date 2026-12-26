@@ -30,7 +30,7 @@ Every service has these:
 | `openapi`, of the kernel and the assessment platform | Prints the OpenAPI description of the HTTP API |
 | `--version` | Prints the version of the release |
 
-All but the last two and `migrate` refuse a database that does not fit the release, naming the migration:
+All but the last two refuse a database that does not fit the release, naming the migration. `migrate` applies what is lacking, and refuses a database that a later release has migrated:
 
 | The database | Do |
 |---|---|
@@ -130,7 +130,7 @@ Two endpoints of each service take no credential:
 | Endpoint | Answers | An orchestrator |
 |---|---|---|
 | `GET /health/live` | 200 while the process runs | Restarts an instance that does not answer |
-| `GET /health/ready` | 200 once what the service needs answers, and 503 when it has not within 10 seconds, and from a termination signal on. The log holds `a dependency is not reachable` for each that does not answer, with its name in `dependency` | Sends requests only to an instance that answers 200 |
+| `GET /health/ready` | 200 once what the service needs answers, and 503 when it has not within 10 seconds, and from a termination signal on. The log holds `a dependency is not reachable` for each that does not answer, with its name in `dependency` and the reason in `error`: of a database what its server says, or `pool timed out` when it does give a connection, and the instance's own are all in use | Sends requests only to an instance that answers 200 |
 
 | Service | Needs |
 |---|---|
@@ -235,15 +235,21 @@ After a loss of power half-way, delete what was restored with `installation/inst
 
 ### What was ended since a backup
 
-It is back after the restoration, so end it again. Keep a record of these acts apart from the backup, since the log does not name them all:
+Whatever was ended since the backup is in force again after the restoration, and whoever was shut out gets in. What you ended yourself, end again before the services start. Keep a record of it apart from the backup, since the log does not name it all:
 
-| When | End again |
+| In | End again |
 |---|---|
-| Before the services start | In the kernel, with its [commands](#of-the-kernel): delete, suspend, and revoke each tenant and API credential that was |
-| | In the assessment platform: remove the organisations, and revoke the report keys, that were |
-| After it | In the assessment platform: erase the candidate records, deactivate the staff members, remove the names of those who left, revoke the platform credentials, and remove the photos |
-| | Of other clients of the kernel: have each [erase again](kernel-api/attempts.md#erasing-a-candidate) the candidates it erased |
-| | In the LTI tool: remove the registrations that were |
+| The kernel, with its [commands](#of-the-kernel) | The tenants that were deleted or suspended, and the API credentials that were revoked. Once the services answer, an organisation or a learning platform whose credential this ended is given another, with `organization replace-credential` or `platform update` |
+| The assessment platform | The organisations that were removed, the report keys that were revoked, and the sign-ins of administrators that were [reset](#recovering-a-staff-members-sign-in) |
+| The LTI tool | The registrations that were removed, and the [signing key](lti-tool.md#signing-keys) that was rotated |
+
+What others ended, no log of yours names. Tell them the moment of the backup as soon as the services answer:
+
+| Who | Ends again |
+|---|---|
+| The administrators of each organisation, first: who gets in | The staff members deactivated, the roles and assignments taken away, the email addresses changed, the sign-ins reset, the platform credentials revoked, the access codes replaced, and the entries withdrawn. Whoever has joined since is reset too, since their invitation is good again, and whoever has changed their password since changes it again |
+| The same, then: what is seen and kept | The score boards turned off, the candidate records erased, the photos removed, and the names of those who left |
+| Each other client of the kernel | The candidates it [erased](kernel-api/attempts.md#erasing-a-candidate) |
 
 ### One database alone
 
@@ -252,7 +258,7 @@ A database restored to an earlier moment than the others, as after an [upgrade](
 | Restored alone | After the restoration |
 |---|---|
 | That of the assessment platform | The kernel holds attempts that no entry names, which no one can mark, release, or find by a name |
-| That of the LTI tool | It reads the events since again: it deletes the attempts erased since, and sends again the scores of the attempts it knows. The score of an attempt first launched since is published only when the learner launches it again before the tool reads its result, or the result is revised after that. Registrations, links, choices in the picker, new credentials, and rotations of the key made since are gone, and are made again. A link whose choice was made since answers 404 until an instructor chooses again, or `link bind` binds it |
+| That of the LTI tool | It reads the events since again: it deletes the attempts erased since, and sends again the scores of the attempts it knows. The score of an attempt first launched since is published when the learner launches its link again. Registrations, links, choices in the picker, new credentials, and rotations of the key made since are gone, and are made again. A link whose choice was made since answers 404 until an instructor chooses again, or `link bind` binds it |
 | That of the kernel | Entries and links name attempts and deliveries the kernel does not hold: a launch of such a link answers 404, and the score of such an attempt is deleted. Both services miss the kernel's new events unless its positions were moved on, as above. Of several databases of the kernel, the one restored gives its tenants the state and the API credentials of that moment, whatever `main` shows: [end again](#what-was-ended-since-a-backup) what was |
 
 ### Other servers
@@ -285,7 +291,7 @@ No command undoes a migration, so [back up](#backup) before `migrate`. When an u
 
 ### An installation by Compose
 
-An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 1,830 MiB of a second kernel meanwhile:
+An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 1,894 MiB of a second kernel meanwhile:
 
 ```sh
 installation/installation.sh upgrade
@@ -439,7 +445,8 @@ Each service writes one JSON object a line on standard output, which `installati
 | `version`, `address`, `otlp_endpoint` | `listening`, written once an instance starts, and the settings of the service beside them | The version of the release, the address listened on, and the collector |
 | `trace_id`, `span_id` | A record written within a span | Its trace and span |
 | `method`, `route`, `status`, `duration_milliseconds` | A request | The method is `_OTHER` for one that HTTP does not define. The route is a template, such as `/v1/content/{content}`, or null for a path that is no endpoint |
-| `error` | A request dropped before its response, in place of `status` | `aborted` |
+| `error` | A failure | What failed, and after each colon its cause |
+| `error`, in place of `status` | A request dropped before its response | `aborted` |
 | `code` | A refused request | The [code](kernel-api/conventions.md#errors) of its problem |
 | `actor` | A request once authenticated | The identifier of its API credential; in the assessment platform, of the staff member, the platform credential, or the entry |
 | `tenant`, `attempt` | The same, in the kernel | The tenant, and the attempt of a candidate session token |
@@ -449,7 +456,7 @@ Each service writes one JSON object a line on standard output, which `installati
 
 No record, metric, or trace holds a request's path, a secret, a token, a candidate's name or identifier, responses, comments, files, or PNP document, or content.
 
-These the assessment platform alone writes:
+What some records of the assessment platform mean:
 
 | Record | Means |
 |---|---|
@@ -458,7 +465,6 @@ These the assessment platform alone writes:
 | `a queued row was not processed` | Work no request triggers failed, for the `organization` and the `kind` it names. It is tried again after 15 seconds to 4 minutes |
 | `the kernel did not serve a request` | A request was answered with 503 and `kernel_unavailable` |
 | `the kernel refused a request of the assessment platform` | The API credential was revoked or lacks a scope, or the two releases do not fit |
-| `the database cannot be read` | Readiness answers 503 |
 | `the database server does not answer, and a request was given up` | The server, its host, or the network to it failed without closing the connections |
 | `an import named addresses of other organisations` | An import of staff members was refused for so many `rows`: an `actor` who causes it again and again, or with many rows, may be sounding out who works elsewhere |
 
@@ -474,7 +480,7 @@ With its [`OTLP_ENDPOINT`](installing.md#of-every-service) set, a service export
 | Histogram of requests, in seconds | `http.server.request.duration` | Those of the span but for the tenant and the attempt |
 | Gauge of the share of an instance's connections in use, from 0 to 1 | `provatia.db.client.connection.utilization` | `db.client.connection.pool.name`, the configured name of the database, such as `main` |
 | Counter of requests to the kernel, by the assessment platform and the LTI tool | `provatia.kernel.requests` | `outcome`: `answered`, `refused`, or `failed` |
-| Counter of failures of queued rows, of the kernel and the assessment platform | `provatia.queue.failures` | `provatia.queue`, the kind of work |
+| Counter of failures of queued work, of the kernel and the assessment platform | `provatia.queue.failures` | `provatia.queue`: the kernel's queue or the assessment platform's kind of work, and `queued_work` for work of any kind that the platform cannot claim |
 
 | Signal of the kernel | Name | Attributes |
 |---|---|---|
@@ -531,14 +537,14 @@ Of the kernel:
 | `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses, and `provatia.cat_engine.calls.pending` grows with it | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented | Read the warnings that name the engine, and call whoever runs it |
 | `provatia.events.lag` of a tenant | Its reader stopped, or a transaction of the kernel that recorded an event stays open | Above 120 seconds. The assessment platform and the LTI tool read an event as it is recorded, and again within a minute of a failure | Look at the reader's log, then for the transaction ([Event visibility](kernel.md#event-visibility)) |
 | `provatia.test_content.builds` | The instance serves more tests than its cache holds | Still rising 10 minutes after an examination began, by when each instance has read its test | Route the candidates of one delivery to the same instances |
-| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 to every request | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff press "End their examination", which scores the answers stored, and give the candidate one more attempt with "Move to another examination" |
+| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 to every request, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff press "End their examination", which scores the answers stored, and give the candidate one more attempt with "Move to another examination" |
 
 Of the assessment platform, whose `provatia.platform.entries.waiting` needs no alarm, since candidates wait until an invigilator admits them:
 
 | Measure | Rises when | Alarm at, because | Do |
 |---|---|---|---|
 | `provatia.platform.event_log.lag` of an organisation | Its kernel events are not applied: attempts do not complete, and nothing new is there to mark | Above 120 seconds. A quiet log reports up to 55, and a read that failed is tried again after 30 at most | Read the log for `following the kernel failed`, which gives the cause |
-| `provatia.queue.failures` | [Work no request triggers](platform.md#queued-work) fails: an examination does not close, a mark does not reach the kernel, or whatever else the kind names | An increase of one kind in each of 2 spans of 6 minutes. Work that keeps failing is tried again within that time, and a passing cause is over by the second | End the cause that the log names in `a queued row was not processed`, with the `organization`; the work follows by itself |
+| `provatia.queue.failures` | [Work no request triggers](platform.md#queued-work) fails: an examination does not close, a mark does not reach the kernel, or whatever else the kind names | An increase of one kind in each of 2 spans of 6 minutes. Work that keeps failing is tried again within that time, and a passing cause is over by the second | End the cause that the log names in `a queued row was not processed`, with the `organization`, in `the kernel did not do the work due on a resource`, with the `resource` too, or for `queued_work` in `the queue cannot be read`; the work follows by itself |
 | `provatia.platform.sign_ins` with the `outcome` `refused` | Somebody guesses passwords, or many staff members mistype | More refused than accepted over 15 minutes, which mistyping seldom gives | The proxy takes 2 a second of one address. It logs no address, so have it log `$remote_addr` for `/v1/sign-in` meanwhile, and refuse the one most come from |
 
 Of the LTI tool:

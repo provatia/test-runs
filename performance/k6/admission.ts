@@ -14,7 +14,11 @@ import exec from "k6/execution";
 import http from "k6/http";
 import { Counter, Trend } from "k6/metrics";
 
-import { ADMISSION_SECONDS, END_SECONDS, START_SECONDS } from "./budgets.ts";
+import {
+  MAX_ADMISSION_SECONDS,
+  MAX_END_SECONDS,
+  MAX_START_SECONDS,
+} from "./budgets.ts";
 import { ADDRESSES, INPUT, type Room } from "./script-input.ts";
 
 export { handleSummary } from "./summary.ts";
@@ -29,7 +33,7 @@ const ADMIT_AFTER_SECONDS = 10;
  * The least time a waiting request is held: only the admission answers one,
  * so one held this long was open before it.
  */
-const HELD_SECONDS = 5;
+const MIN_HELD_SECONDS = 5;
 
 const WAIT_SECONDS = 55;
 
@@ -55,7 +59,7 @@ const MAX_DURATION =
     ? "2m"
     : `${String(
         Math.ceil((Date.parse(ROOM.endsAt) - Date.now()) / 1000) +
-          END_SECONDS +
+          MAX_END_SECONDS +
           WAIT_SECONDS,
       )}s`;
 
@@ -88,25 +92,25 @@ export const options = {
   thresholds: {
     http_req_failed: ["rate==0"],
     "http_req_duration{operation:wait}": [
-      `min>=${String(HELD_SECONDS * 1000)}`,
+      `min>=${String(MIN_HELD_SECONDS * 1000)}`,
     ],
     "http_req_duration{operation:start}": [
-      `max<=${String(START_SECONDS * 1000)}`,
+      `max<=${String(MAX_START_SECONDS * 1000)}`,
     ],
     "http_reqs{operation:start}": [`count==${String(CANDIDATES)}`],
     entries_admitted: [`count==${String(CANDIDATES)}`],
     tokens_accepted: [`count==${String(CANDIDATES)}`],
-    room_admitted: [`max<=${String(ADMISSION_SECONDS * 1000)}`],
+    room_admitted: [`max<=${String(MAX_ADMISSION_SECONDS * 1000)}`],
     ...(ROOM.endsAt === undefined
       ? {}
       : {
           attempts_ended: [`count==${String(CANDIDATES)}`],
-          room_ended: [`max<=${String(END_SECONDS * 1000)}`],
+          room_ended: [`max<=${String(MAX_END_SECONDS * 1000)}`],
         }),
     ...(ROOM.closed === true
       ? {
           pages_closed: [`count==${String(CANDIDATES)}`],
-          room_closed: [`max<=${String(END_SECONDS * 1000)}`],
+          room_closed: [`max<=${String(MAX_END_SECONDS * 1000)}`],
         }
       : {}),
   },
@@ -135,7 +139,7 @@ function follow(
   endsAt: number,
 ): void {
   let open = attempts;
-  while (open.length > 0 && Date.now() - endsAt < END_SECONDS * 1000) {
+  while (open.length > 0 && Date.now() - endsAt < MAX_END_SECONDS * 1000) {
     const states = http.batch(
       open.map(({ access, version }) => ({
         method: "GET",
@@ -165,7 +169,7 @@ function follow(
  */
 function awaitEnd(entryTokens: readonly string[], closedAt: number): void {
   let open = entryTokens;
-  while (open.length > 0 && Date.now() - closedAt < END_SECONDS * 1000) {
+  while (open.length > 0 && Date.now() - closedAt < MAX_END_SECONDS * 1000) {
     const waits = http.batch(
       open.map((token) => ({
         method: "GET",

@@ -7,6 +7,7 @@
       "quote": "Test feedback is shown to the candidate either directly following outcome processing (during the test) or at the end of the test-part or assessment-test as appropriate (referred to as atEnd)."
     }
   ],
+  "interpretations": ["INT-151"],
   "scenarios": ["qti/test-processing#Feedback that rests on an awaited score"],
   "subject": {
     "test": "test.xml"

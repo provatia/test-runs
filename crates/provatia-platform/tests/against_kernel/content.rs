@@ -14,7 +14,6 @@ use provatia_platform::id::{ExaminationId, OrganizationId};
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use uuid::Uuid;
@@ -796,29 +795,27 @@ async fn an_export_of_item_versions_records_each() {
 
 /// platform/item-bank#Item of a published examination
 #[tokio::test]
-async fn an_item_of_a_published_examinations_test_is_refused_naming_the_examination() {
+async fn an_item_of_a_published_examinations_test_is_refused_naming_the_test() {
     let published = Published::with_entries(1).await;
     let (instance, session) = (&published.instance, &published.session);
     let items = listed(instance, session, "item").await;
-    let tests = listed(instance, session, "test").await;
+    let test = &instance
+        .get("/v1/content?kind=test", session)
+        .await
+        .json::<Value>()["data"][0];
 
-    let item = delete(instance, session, &items[0]).await;
-    let test = delete(instance, session, &tests[0]).await;
+    let refused = delete(instance, session, &items[0]).await;
 
-    for refused in [&item, &test] {
-        assert_eq!(refused.status(), StatusCode::CONFLICT);
-        let problem: Value = refused.json();
-        assert_eq!(problem["code"], "content_in_use", "{problem}");
-        assert_eq!(
-            problem["referenced_by"]["examinations"],
-            json!([published.examination]),
-            "{problem}"
-        );
-        assert_eq!(problem["referenced_by"]["deliveries"], json!([]));
-    }
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    let problem: Value = refused.json();
+    assert_eq!(problem["code"], "content_in_use", "{problem}");
     assert_eq!(
-        item.json::<Value>()["referenced_by"]["test_versions"],
-        json!([{ "test": tests[0], "version": 1 }])
+        problem["referenced_by"],
+        json!({
+            "examinations": 0,
+            "test_versions": [{ "test": test["id"], "title": test["title"], "version": 1 }],
+            "deliveries": [],
+        })
     );
     assert_eq!(
         recorded(instance, "content.delete", "content.deleted").await,
@@ -831,31 +828,35 @@ async fn an_item_of_a_published_examinations_test_is_refused_naming_the_examinat
     assert_eq!(asked, 0, "a refused deletion is settled");
 }
 
+/// platform/item-bank#Test that examinations offer
 #[tokio::test]
-async fn content_a_draft_offers_is_refused_naming_the_draft() {
-    let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
-    let imported: Value = import_planets(&instance, &session).await.json();
-    let test = &imported["content"][0];
+async fn a_test_that_examinations_offer_is_refused_stating_how_many() {
+    let published = Published::with_entries(1).await;
+    let (instance, session) = (&published.instance, &published.session);
+    let test = &instance
+        .get("/v1/content?kind=test", session)
+        .await
+        .json::<Value>()["data"][0];
     let draft = instance
         .post(
             "/v1/examinations",
-            &session,
+            session,
             &examination_members(test, &open_window()),
         )
         .await
         .json_with(StatusCode::CREATED);
-    let item = imported["content"][1]["id"].as_str().expect("an item");
 
-    let refused_test = delete(&instance, &session, test["id"].as_str().expect("the test")).await;
-    let refused_item = delete(&instance, &session, item).await;
+    let refused = delete(instance, session, test["id"].as_str().expect("the test")).await;
 
-    for refused in [refused_test, refused_item] {
-        assert_eq!(refused.status(), StatusCode::CONFLICT);
-        assert_eq!(
-            refused.json::<Value>()["referenced_by"]["examinations"],
-            json!([draft["id"]])
-        );
-    }
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    let title = draft["title"].as_str().expect("the title of the draft");
+    assert!(!refused.text().contains(title), "{}", refused.text());
+    let problem: Value = refused.json();
+    assert_eq!(problem["code"], "content_in_use", "{problem}");
+    assert_eq!(
+        problem["referenced_by"],
+        json!({ "examinations": 2, "test_versions": [], "deliveries": [] })
+    );
 }
 
 /// The change of a draft's test is held open in its transaction, as it
@@ -865,7 +866,7 @@ async fn content_a_draft_offers_is_refused_naming_the_draft() {
 ///
 /// platform/item-bank#Draft given a test as it is deleted
 #[tokio::test]
-async fn a_test_given_to_a_draft_as_it_is_deleted_is_refused_naming_the_draft() {
+async fn a_test_given_to_a_draft_as_it_is_deleted_is_refused() {
     let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let imported: Value = import_planets(&instance, &session).await.json();
     let planets = imported["content"][0]["id"]
@@ -924,10 +925,7 @@ async fn a_test_given_to_a_draft_as_it_is_deleted_is_refused_naming_the_draft() 
     let refused = deletion.await.expect("the deletion is answered");
 
     assert_eq!(refused.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        refused.json::<Value>()["referenced_by"]["examinations"],
-        json!([draft["id"]])
-    );
+    assert_eq!(refused.json::<Value>()["referenced_by"]["examinations"], 1);
 }
 
 /// A deletion whose answer the kernel has not given, which a test cannot
@@ -959,10 +957,9 @@ async fn an_examination_is_not_given_a_test_whose_deletion_is_asked_for() {
         .json_with(StatusCode::CREATED);
     sqlx::query(
         "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-         SELECT organization_id, $1, 'staff_member', staff_member_id, $2 FROM staff_members",
+         SELECT organization_id, $1, 'staff_member', staff_member_id, now() FROM staff_members",
     )
     .bind(planets["id"].as_str().expect("the test"))
-    .bind(OffsetDateTime::now_utc())
     .execute(&instance.database.pool)
     .await
     .expect("the deletion asked for");
@@ -1013,7 +1010,7 @@ async fn a_test_another_client_delivers_is_refused_naming_the_delivery() {
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     assert_eq!(
         refused.json::<Value>()["referenced_by"],
-        json!({ "examinations": [], "test_versions": [], "deliveries": [delivery.id.as_str()] })
+        json!({ "examinations": 0, "test_versions": [], "deliveries": [delivery.id.as_str()] })
     );
 }
 
@@ -1083,12 +1080,11 @@ async fn a_deletion_the_kernel_did_not_answer_is_recorded_when_it_took_effect_an
         // neither a request nor a test's time can bring.
         sqlx::query(
             "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-             SELECT organization_id, $1, 'staff_member', $2, $3 - interval '2 minutes'
+             SELECT organization_id, $1, 'staff_member', $2, now() - interval '2 minutes'
              FROM organizations",
         )
         .bind(item)
         .bind(author)
-        .bind(OffsetDateTime::now_utc())
         .execute(&instance.database.pool)
         .await
         .expect("the deletion asked for");

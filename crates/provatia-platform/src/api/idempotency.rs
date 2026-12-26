@@ -38,8 +38,8 @@ pub struct StoredKey {
 }
 
 /// Claims `key`, of the organisation `organization`, which `transaction`
-/// acts for, for the request whose digest is `request_hash`, deleting it
-/// first once expired; returns `None` when the claim is this request's, and
+/// acts for, for the request whose digest is `request_hash`, when it is new
+/// or expired; returns `None` when the claim is this request's, and
 /// otherwise the key as the first request left it, once that request's
 /// transaction has ended.
 ///
@@ -52,22 +52,20 @@ pub async fn insert(
     key: &str,
     request_hash: &[u8],
 ) -> Result<Option<StoredKey>, sqlx::Error> {
-    sqlx::query(
-        "DELETE FROM idempotency_keys
-         WHERE key = $1 AND created_at <= now() - make_interval(secs => $2)",
-    )
-    .bind(key)
-    .bind(KEY_LIFETIME.as_secs_f64())
-    .execute(&mut *transaction)
-    .await?;
+    // An expired key is claimed anew. One in use is locked as it is found,
+    // so it is still there to be read (PostgreSQL, "INSERT", "ON CONFLICT
+    // Clause").
     let claimed = sqlx::query(
-        "INSERT INTO idempotency_keys (organization_id, key, request_hash)
+        "INSERT INTO idempotency_keys AS held (organization_id, key, request_hash)
          VALUES ($1, $2, $3)
-         ON CONFLICT DO NOTHING",
+         ON CONFLICT (organization_id, key) DO UPDATE
+         SET request_hash = excluded.request_hash, resource = NULL, created_at = now()
+         WHERE held.created_at <= now() - make_interval(secs => $4)",
     )
     .bind(organization)
     .bind(key)
     .bind(request_hash)
+    .bind(KEY_LIFETIME.as_secs_f64())
     .execute(&mut *transaction)
     .await?
     .rows_affected()
@@ -118,8 +116,7 @@ pub async fn update_resource(
         .bind(resource)
         .execute(&mut *transaction)
         .await?;
-    let expires_at = OffsetDateTime::now_utc() + KEY_LIFETIME;
-    queue::insert(transaction, Kind::ExpiredRecords, expires_at).await
+    queue::insert_after(transaction, Kind::ExpiredRecords, KEY_LIFETIME).await
 }
 
 /// Deletes the expired keys of the organisation `transaction` acts for.

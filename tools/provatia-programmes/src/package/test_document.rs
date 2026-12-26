@@ -186,7 +186,7 @@ pub(super) fn is_chosen(part: &str) -> Element {
 fn routed(sheet: &FormatSheet, part: &Part) -> Result<Option<Element>> {
     let routers = sheet.routers_to(&part.identifier).into_iter();
     let routings = routers.filter_map(|router| router.routing.as_ref());
-    let mut ways = routings.map(|to| (to.at_least, to.upper == part.identifier));
+    let mut ways = routings.map(|to| (to.at_least.get(), to.upper == part.identifier));
     let Some((at_least, upper)) = ways.next() else {
         return Ok(None);
     };
@@ -274,6 +274,26 @@ mod tests {
                 r#"<qti-time-limits max-time="600"/>"#,
                 r#"<qti-time-limits max-time="3300" allow-late-submission="true"/>"#,
                 r#"<qti-time-limits max-time="40" allow-late-submission="true"/>"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_candidate_sees_the_section_of_questions_in_versions_and_none_around_each() {
+        let versions = json!({ "count": 2, "placeholder": "Two tell them apart." });
+        let format = changed(json!({
+            "/parts/0/sections/0/parallelForms": versions,
+            "/parts/0/sections/0/title": "Listening & more",
+        }));
+        let test = written_file(&format, TEST);
+        let shown = test
+            .lines()
+            .filter(|line| line.contains("visible=\"true\""));
+        assert_eq!(
+            shown.map(str::trim).collect::<Vec<_>>(),
+            [
+                r#"<qti-assessment-section identifier="listening1" title="Listening &amp; more" visible="true">"#,
+                r#"<qti-assessment-section identifier="reading1" title="reading" visible="true">"#,
             ]
         );
     }

@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { ReadsOfScreen } from "../../../../../src/api/reads.tsx";
+import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
 import {
   ChangedQuestionSet,
@@ -18,6 +20,10 @@ import {
   answerRequests,
   buttonOf,
   drawn,
+  heldAnswer,
+  press,
+  refused,
+  shownButton,
   showScreen,
 } from "../../../../support.tsx";
 
@@ -40,18 +46,62 @@ function listed(
   };
 }
 
-/** A refusal of a request, as the API gives one. */
-function refused(status: number, code: string, fields: readonly string[] = []) {
-  return Response.json(
-    {
-      status,
-      code,
-      detail: "no",
-      errors: fields.map((field) => ({ field, detail: "no" })),
-    },
-    { status, headers: { "Content-Type": "application/problem+json" } },
+test("a question of a set moved to a number is said to be there, and its button keeps the focus", async () => {
+  const questions = Array.from({ length: 12 }, (_, index) =>
+    listed("item", `itm_${String(index)}`, `Question ${String(12 - index)}`),
   );
-}
+  answerRequests((path) => ({
+    data: path.includes("kind=item") ? questions : [],
+  }));
+  const { host } = showScreen(<NewQuestionSet />);
+  press(await shownButton(host, assembly.addShown(12)));
+  await userEvent.fill(
+    page.getByRole("textbox", { name: words.title }),
+    "Mars",
+  );
+  const name = assembly.moveItem(assembly.toNumber, "Question 3");
+  await userEvent.click(await shownButton(host, name));
+  await userEvent.fill(host.querySelector("[name=number]") ?? host, "1");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(() => host.textContent)
+    .toContain(assembly.movedToSection("Question 3", 1, "Mars"));
+  expect(document.activeElement).toBe(buttonOf(host, name));
+});
+
+test("a question set added to a test leaves the focus at the button that adds another, or where the author has gone meanwhile", async () => {
+  let read = heldAnswer();
+  answerRequests((path) =>
+    path.startsWith("/v1/question-sets/")
+      ? read.answer
+      : {
+          data: path.includes("kind=section")
+            ? ["Ratios", "Essays"].map((title) =>
+                listed("section", `sec_${title}`, title),
+              )
+            : [],
+        },
+  );
+  const { host } = showScreen(<NewAssembly />);
+  /** Adds the set `title`, which is read once `meanwhile` is done. */
+  const addSet = async (title: string, meanwhile: () => void) => {
+    read = heldAnswer();
+    await userEvent.click(buttonOf(host, words.add));
+    await userEvent.click(await shownButton(host, assembly.addItem(title)));
+    meanwhile();
+    await read.give({
+      id: `sec_${title}`,
+      version: 1,
+      question_set: { title, items: [], shuffle: false },
+    });
+    return shownButton(host, words.add);
+  };
+  const addsAnother = await addSet("Ratios", () => undefined);
+  expect(document.activeElement).toBe(addsAnother);
+  const title = host.querySelector<HTMLElement>("[name=title]");
+  await addSet("Essays", () => title?.focus());
+  expect(document.activeElement).toBe(title);
+});
 
 test("a refused question set shows each reason at what it is of, and keeps what was entered", async () => {
   let sent: unknown;
@@ -116,25 +166,26 @@ test("a set takes the place of the empty section of a new test, its questions co
     if (path.startsWith("/v1/question-sets/")) {
       return id === "sec_old"
         ? refused(409, "not_a_question_set")
-        : path.endsWith("/items")
-          ? {
-              items: [
-                listed("item", "itm_1", "Mars"),
-                listed("item", "itm_2", "Venus"),
-              ],
-            }
-          : {
-              id,
-              qti_identifier: "ratios",
-              version: 1,
-              question_set: {
-                title: "Ratios",
-                // The newest is listed first, and asked last.
-                items: [{ item: "itm_2" }, { item: "itm_1" }],
-                select: 1,
-                shuffle: true,
-              },
-            };
+        : {
+            id,
+            qti_identifier: "ratios",
+            version: 1,
+            question_set: {
+              title: "Ratios",
+              // The newest is listed first, and asked last.
+              items: [{ item: "itm_2" }, { item: "itm_1" }],
+              select: 1,
+              shuffle: true,
+            },
+          };
+    }
+    if (path === "/v1/content?ids=itm_2,itm_1") {
+      return {
+        data: [
+          listed("item", "itm_1", "Mars"),
+          listed("item", "itm_2", "Venus"),
+        ],
+      };
     }
     return {
       data: path.startsWith("/v1/content?kind=section")
@@ -157,7 +208,9 @@ test("a set takes the place of the empty section of a new test, its questions co
       "Question set \u00b7 2 questions \u00b7 1 of 2 questions, shuffled",
     );
   await expect.poll(() => host.textContent).toContain(assembly.summary(1, 2));
-  expect(host.textContent).toContain(assembly.ofTopic("Ratios", 2));
+  await expect
+    .poll(() => host.textContent)
+    .toContain(assembly.ofTopic("Ratios", 2));
   expect(host.querySelector("[name=section-0]")).toBeNull();
 
   const refusal = () =>
@@ -190,9 +243,6 @@ test("a test that keeps an earlier version of a set counts the questions of that
   answerRequests((path) => {
     const isFirst = path.endsWith("?version=1");
     const items = isFirst ? ["itm_1", "itm_2"] : ["itm_1"];
-    if (path.startsWith("/v1/question-sets/sec_1/items")) {
-      return { items: items.map((id) => listed("item", id, id)) };
-    }
     if (path.startsWith("/v1/question-sets/")) {
       return {
         id: "sec_1",
@@ -222,22 +272,72 @@ test("a test that keeps an earlier version of a set counts the questions of that
   await expect.poll(() => host.textContent).toContain(assembly.summary(1, 2));
 });
 
+/** platform/staff-interface/loading#Slow or lost connection */
+test("a test whose question set is not read says why, and counts nothing until it is", async () => {
+  let isBusy = true;
+  answerRequests((path) => {
+    if (path === "/v1/tests/tst_1/assembly") {
+      return {
+        version: 1,
+        assembly: {
+          title: "Mars",
+          navigation_mode: "nonlinear",
+          explanations_shown: "after_test",
+          score_scale: "points",
+          parts: [{ title: "Ratios", sections: [{ question_set: "sec_1" }] }],
+        },
+      };
+    }
+    if (path === "/v1/question-sets/sec_1") {
+      return isBusy
+        ? refused(503, "temporarily_unavailable")
+        : {
+            id: "sec_1",
+            version: 1,
+            question_set: {
+              title: "Ratios",
+              items: [{ item: "itm_1" }],
+              shuffle: false,
+            },
+          };
+    }
+    const kind = path.endsWith("sec_1") ? "section" : "item";
+    return {
+      data: [listed(kind, path.replace(/.*=/, ""), "Ratios of numbers")],
+    };
+  });
+  const { host } = showScreen(
+    <>
+      <ChangedTest id="tst_1" />
+      <ReadsOfScreen />
+    </>,
+  );
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ENGLISH.problems.temporarily_unavailable);
+  expect(host.textContent).not.toContain(assembly.summary(1, 0));
+  expect(host.textContent).not.toContain(assembly.noTopics);
+  isBusy = false;
+  press(buttonOf(host, ENGLISH.retry));
+  await expect.poll(() => host.textContent).toContain(assembly.summary(1, 1));
+  await expect
+    .poll(() => host.textContent)
+    .toContain(assembly.ofTopic("Ratios", 1));
+});
+
 /** platform/staff-interface/actions#Change returned to after a colleague's */
-test.for<[string, () => ReactNode]>([
-  ["a test", () => <ChangedTest id="tst_1" />],
-  ["a question set", () => <ChangedQuestionSet id="sec_1" />],
+test.for<[string, (id: string) => ReactNode]>([
+  ["a test", (id) => <ChangedTest id={id} />],
+  ["a question set", (id) => <ChangedQuestionSet id={id} />],
 ])(
-  "a change of %s returned to says the version it was begun from, and once saved that a colleague's is before it",
+  "a change of %s is shown for no other, and returned to says the version it was begun from, and once saved that a colleague's is before it",
   async ([, screen]) => {
     let version = 1;
     answerRequests((path, body) => {
       if (body !== undefined) {
         return Response.json({ id: "saved", version: 3 }, { status: 201 });
       }
-      if (path.endsWith("/items")) {
-        return { items: [], question_sets: [] };
-      }
-      return path === "/v1/tests/tst_1/assembly"
+      return path.startsWith("/v1/tests/")
         ? {
             version,
             qti_identifier: "mars",
@@ -249,7 +349,7 @@ test.for<[string, () => ReactNode]>([
               parts: [],
             },
           }
-        : path === "/v1/question-sets/sec_1"
+        : path.startsWith("/v1/question-sets/")
           ? {
               version,
               question_set: { title: "Mars", items: [], shuffle: false },
@@ -257,7 +357,7 @@ test.for<[string, () => ReactNode]>([
           : { data: [] };
     });
     const show = (content: ReactNode) => <Toasts>{content}</Toasts>;
-    const shown = showScreen(show(screen()));
+    const shown = showScreen(show(screen("one")));
     const { host } = shown;
     const title = () =>
       host.querySelector<HTMLInputElement>("input[name=title]");
@@ -265,9 +365,12 @@ test.for<[string, () => ReactNode]>([
     await userEvent.fill(title() ?? host, "Moons");
     await drawn();
     shown.show(show(null));
+    shown.show(show(screen("another")));
+    await expect.poll(() => title()?.value).toBe("Mars");
+    shown.show(show(null));
 
     version = 2;
-    shown.show(show(screen()));
+    shown.show(show(screen("one")));
     await expect.poll(() => title()?.value).toBe("Moons");
     expect(host.textContent).toContain(assembly.revisePurpose(1));
     buttonOf(host, assembly.submitRevision(3)).click();

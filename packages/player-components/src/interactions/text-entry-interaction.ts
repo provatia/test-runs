@@ -101,9 +101,12 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
     this.#resizes.disconnect();
   }
 
-  /** The text without the white space around it (INT-121). */
+  /**
+   * The text without the white space around it, and with one space for the
+   * spaces, tabs, and no-break spaces between two words (INT-121).
+   */
   protected override recordedText(typed: string): string {
-    return typed.trim();
+    return typed.trim().replaceAll(/[ \t\u00A0\u202F]+/g, " ");
   }
 
   protected override describedField(): Element | null {

@@ -72,7 +72,7 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
             "plays_sound": false,
             "adaptive_sections": [],
             "features": tokens(features),
-            "vendor_extensions": [], "misfit_rules": [],
+            "vendor_extensions": [],
             "unmatched_keys": [],
             "companion_materials": [],
             "items": [
@@ -360,6 +360,10 @@ async fn a_test_plays_the_sounds_of_the_stimuli_it_pins() {
         ("heard.xml", test("heard", &item_ref("I1", "items/q1.xml"))),
         ("read.xml", test("read", &item_ref("I1", "items/q2.xml"))),
     ];
+    let uploaded = client
+        .upload(&root, "stimuli/heard.mp3", "audio/mpeg", b"heard", None)
+        .await;
+    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
     let created = client.create_each(&root, documents).await;
     let mut plays = Vec::new();
     for id in &created {
@@ -432,6 +436,12 @@ async fn an_items_description_says_what_will_not_work_in_it() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
     let client = &tenant.client;
     let root = client.create_root().await;
+    for path in ["items/periods.pdf", "items/map.pdf"] {
+        let uploaded = client
+            .upload(&root, path, "application/pdf", b"%PDF-1.7", None)
+            .await;
+        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    }
     let created = client
         .create_content(
             &root,

@@ -1,17 +1,22 @@
 /** Start, and what refuses it. */
-import { expect, test } from "vitest";
+import type { AttemptAccess } from "@provatia/platform-client";
+import { expect, test, vi } from "vitest";
 
 import {
   ACCESS,
   ADMITTED,
   admitted,
   ASKING,
+  later,
   ok,
   REFUSED,
   refused,
   REPLACED,
   settle,
   startOf,
+  tab,
+  TAKING,
+  unanswered,
   useFlowTimers,
 } from "./support.ts";
 
@@ -27,6 +32,21 @@ test("Start starts the attempt and shows it in the player", async () => {
     { ...startOf(ADMITTED), isStarting: true },
     { page: "attempt", access: ACCESS },
   ]);
+});
+
+/** platform/candidate-interface#Start pressed again before its answer */
+test("Start pressed again before the answer to the first press is sent once", async () => {
+  const { flow, page, endpoints } = await admitted();
+  const started = later<AttemptAccess>();
+  endpoints.start.mockReturnValueOnce(started.answer);
+  void flow.startAttempt();
+  await settle();
+  void flow.startAttempt();
+  await settle();
+  expect(endpoints.start).toHaveBeenCalledTimes(1);
+  started.give(ok(ACCESS));
+  await settle();
+  expect(page()).toBe("attempt");
 });
 
 /** platform/candidate-interface#Start after the end of admission */
@@ -147,6 +167,31 @@ test("a Start whose entry token is refused says how the token ended, or that the
     expect(held.page()).toBe(page);
     expect(held.token()).toBeUndefined();
   }
+});
+
+/** platform/candidate-interface#Start whose answer is lost */
+test("a Start that was carried out and not answered shows the attempt it began, with no other press", async () => {
+  const { flow, endpoints, page } = await admitted();
+  endpoints.start.mockResolvedValueOnce(refused(0));
+  endpoints.follow.mockImplementation((_, seen) =>
+    seen === undefined ? Promise.resolve(ok(TAKING)) : unanswered(),
+  );
+  endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
+  await flow.startAttempt();
+  expect(page()).toBe("attempt");
+});
+
+/** platform/candidate-interface#Attempt begun in a duplicate of the tab */
+test("the start page leaves an attempt that a duplicate of its tab began there", async () => {
+  const { flow, views, endpoints } = tab("ent_secret");
+  endpoints.follow
+    .mockResolvedValueOnce(ok(ADMITTED))
+    .mockResolvedValueOnce(ok(TAKING));
+  void flow.start();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(endpoints.follow).toHaveBeenCalledTimes(3);
+  expect(endpoints.attemptAccess).not.toHaveBeenCalled();
+  expect(views).toEqual([startOf(ADMITTED)]);
 });
 
 test("a Start that is not answered keeps the start page", async () => {

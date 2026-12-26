@@ -6,13 +6,16 @@
  * which would do the same twice, and waits its turn in a list, where it is of
  * another row. A change is made on what the screen read, and is refused when
  * someone changed it since, which the screen then reads again
- * (`specs/platform/staff-interface/actions` "A colleague's change first").
+ * (`specs/platform/staff-interface/actions` "A colleague's change first"). One
+ * whose answer was lost is looked for before the next is sent ("Change found
+ * though its answer is lost").
  */
 import type { Answer, RequestOptions } from "@provatia/platform-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { endOffer, hush } from "../toast.tsx";
 import { isUnconfirmed, request, requestFile } from "./api.ts";
+import { isMerged } from "./merge-patch.ts";
 import type { Refusal } from "./refusal.tsx";
 
 /**
@@ -32,8 +35,9 @@ export interface Read {
 /** What a request sends. */
 type Sent = Pick<RequestOptions, "body" | "mediaType" | "file"> & {
   /**
-   * What a `PATCH` changes, as the screen read it: its tag is sent as
-   * `If-Match`, and it is read again when someone changed it since.
+   * What a `PATCH` changes, or a signature is of, as the screen read it: its
+   * tag is sent as `If-Match`, and it is read again when someone changed it
+   * since.
    */
   readonly changes?: Read;
   /**
@@ -112,6 +116,46 @@ interface Keyed {
  */
 function fileChanged(): Refusal {
   return { ok: false, status: 0, problem: undefined, isFileChanged: true };
+}
+
+/** A change of which nobody knows whether it was made. */
+interface Unanswered {
+  /** The entity tag of what the screen showed. */
+  readonly shown: string | undefined;
+  /** The entity tag it was sent on. */
+  readonly sentOn: string | undefined;
+  readonly body: unknown;
+}
+
+/**
+ * The last change of each path whose answer was lost. All operations share
+ * them, since several forms of a screen change the same.
+ */
+const unanswered = new Map<string, Unanswered>();
+
+/**
+ * The tag on which to send the change `body` of `path`, of which the screen
+ * shows what it read with the tag `shown`, or the answer to it, where it needs
+ * no sending. After a change whose answer was lost the resource is read first.
+ * It may hold `body` already. Where it holds the lost change, or nothing new
+ * since that was sent, `body` is sent on what was read, and otherwise on
+ * `shown`, so that the platform refuses it for what somebody else changed.
+ */
+async function lookedFor<Value>(
+  path: string,
+  shown: string | undefined,
+  body: unknown,
+): Promise<Answer<Value> | { readonly tag: string | undefined }> {
+  const before = unanswered.get(path);
+  if (before === undefined || before.shown !== shown) {
+    return { tag: shown };
+  }
+  const now = await request<Value>("GET", path);
+  if (!now.ok || isMerged(now.value, body)) {
+    return now;
+  }
+  const isOwn = now.tag === before.sentOn || isMerged(now.value, before.body);
+  return { tag: isOwn ? now.tag : shown };
 }
 
 /** The refusal of a request whose fields `fields` are not valid. */
@@ -235,12 +279,19 @@ export function useOperation({
         if (content !== undefined && !(await isReadable(content))) {
           return fileChanged();
         }
+        const isChange = method === "PATCH";
+        const on = isChange
+          ? await lookedFor<Value>(path, changes?.tag, sent.body)
+          : { tag: changes?.tag };
+        if ("ok" in on) {
+          return on;
+        }
         const answer = await request<Value>(
           method,
           path,
           {
             ...options,
-            ...(changes?.tag === undefined ? {} : { ifMatch: changes.tag }),
+            ...(on.tag === undefined ? {} : { ifMatch: on.tag }),
             ...(method === "POST"
               ? {
                   idempotencyKey:
@@ -253,9 +304,20 @@ export function useOperation({
           },
           act,
         );
-        if (!answer.ok && answer.status === 412) {
-          // The refusal says that the screen shows it as it is now, and the
-          // next change is made on that.
+        if (
+          isChange &&
+          !answer.ok &&
+          (answer.status === 0 || answer.status >= 500)
+        ) {
+          unanswered.set(path, {
+            shown: changes?.tag,
+            sentOn: on.tag,
+            body: sent.body,
+          });
+        }
+        if (!answer.ok && (answer.status === 412 || answer.status === 409)) {
+          // The refusal says that the screen shows it as it is now, or that it
+          // takes no such change any more, and the next is made on that.
           await changes?.renew();
         }
         return answer;

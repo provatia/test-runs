@@ -2,26 +2,28 @@
 //! description states for each alike.
 
 use axum::http::StatusCode;
-use utoipa::openapi::path::{Operation, Parameter, ParameterIn};
+use utoipa::openapi::path::{Operation, ParameterIn};
 use utoipa::openapi::request_body::RequestBody;
 use utoipa::openapi::response::Response;
 use utoipa::openapi::{OpenApi, RefOr, Required};
 
 use crate::body::MERGE_PATCH;
-use crate::description::operations_mut;
+use crate::description::{operations_mut, parameters};
 use crate::responses::{described, hold_problem, not_a_merge_patch};
 
 /// Why an idempotency key is refused.
 const KEY_REFUSED: &str = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`";
 
 /// Adds to each operation of `description` the problems that follow from what
-/// it takes, so that its handler states the others alone:
+/// it takes, so that its handler states the others alone.
+/// [`router_and_description`](crate::router_and_description) has added that a
+/// query or a body is invalid.
 ///
 /// | It takes | The problems |
 /// |---|---|
 /// | Parameters, or a body | 400, that one cannot be decoded |
 /// | A path with parameters | 404, that they name no resource |
-/// | A JSON body, or a merge patch | 413, 415, and 422, that it is too long, of another media type, or invalid |
+/// | A JSON body, or a merge patch | 413 and 415, that it is too long, or of another media type |
 /// | `If-Match` | 412 and 428, that the resource was changed since, or that the header is missing |
 /// | `Idempotency-Key` | 422, that the key is refused |
 ///
@@ -56,16 +58,6 @@ pub fn describe_request_problems(description: &mut OpenApi) {
     }
 }
 
-/// The parameters of `operation`, which a derived description holds none of
-/// by reference.
-fn parameters(operation: &Operation) -> impl Iterator<Item = &Parameter> {
-    let parameters = operation.parameters.iter().flatten();
-    parameters.filter_map(|parameter| match parameter {
-        RefOr::T(parameter) => Some(parameter),
-        RefOr::Ref(_) => None,
-    })
-}
-
 /// Whether `operation` takes the header `name`.
 fn takes_header(operation: &Operation, name: &str) -> bool {
     parameters(operation)
@@ -97,10 +89,6 @@ fn problems(operation: &Operation) -> Vec<(String, RefOr<Response>)> {
                     "The body is longer than the endpoint accepts: `body_too_large`",
                 ),
                 refusal,
-                described(
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    "The body is invalid: `invalid_request`",
-                ),
             ]
         }));
     }

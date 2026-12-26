@@ -1,7 +1,7 @@
 //! Content objects: reading one, as of its latest version or of an earlier
 //! one, and changing what none of its versions holds.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query};
@@ -19,7 +19,6 @@ use super::versions::version_number;
 use super::{not_found, topics};
 use crate::api::body::MergePatch;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
-use crate::database::locks::{self, LockMode};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TestId};
 use crate::tenancy::authentication::Credential;
@@ -210,13 +209,9 @@ pub(crate) async fn update(
         return Err(ApiError::invalid_request(vec![refused]));
     }
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    locks::lock_content_objects(&mut transaction, &[id.uuid], LockMode::Shared).await?;
     // Held until the change, so that no other change comes between the tag
     // compared and it.
-    sqlx::query("SELECT FROM content_objects WHERE content_id = $1 FOR NO KEY UPDATE")
-        .bind(id.uuid)
-        .execute(&mut *transaction)
-        .await?;
+    hold(&mut transaction, &[id.uuid], Hold::Changed).await?;
     let read = load(&mut transaction, id, None).await?;
     if_match.check(&EntityTag::of::<UpdateContent>(&read))?;
     let topic = match &request.topic {
@@ -228,6 +223,45 @@ pub(crate) async fn update(
     let object = load(&mut transaction, id, None).await?;
     transaction.commit().await?;
     Ok(Tagged::of::<UpdateContent>(object))
+}
+
+/// What a transaction holds content objects against until it ends. A deletion
+/// thus either finds what a request that refers to the object added, or
+/// takes the object before that request, which then finds it gone.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Hold {
+    /// Their deletion, while a version of each is referred to.
+    Referred,
+    /// Their deletion and every change, while each gets a version or a topic.
+    Changed,
+    /// Every other request that holds them, while they are deleted.
+    Deleted,
+}
+
+/// Holds those of `ids`, content objects, that the tenant has, and returns
+/// them. Only a deletion makes a request that refers to several wait, and it
+/// holds one and waits for no other, so their order does not matter.
+pub(crate) async fn hold(
+    transaction: &mut Transaction,
+    ids: &[Uuid],
+    hold: Hold,
+) -> Result<BTreeSet<Uuid>, sqlx::Error> {
+    let query = match hold {
+        Hold::Referred => {
+            "SELECT content_id FROM content_objects WHERE content_id = ANY($1) FOR KEY SHARE"
+        }
+        Hold::Changed => {
+            "SELECT content_id FROM content_objects WHERE content_id = ANY($1) FOR NO KEY UPDATE"
+        }
+        Hold::Deleted => {
+            "SELECT content_id FROM content_objects WHERE content_id = ANY($1) FOR UPDATE"
+        }
+    };
+    let locked: Vec<Uuid> = sqlx::query_scalar(query)
+        .bind(ids)
+        .fetch_all(&mut **transaction)
+        .await?;
+    Ok(locked.into_iter().collect())
 }
 
 /// The content object `id` as of its version `version`, or of its latest

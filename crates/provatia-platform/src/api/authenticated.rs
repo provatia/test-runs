@@ -11,6 +11,7 @@ use provatia_api::{BearerError, bearer_token};
 use provatia_service::telemetry::RequestContext;
 use sqlx::PgConnection;
 
+use super::change::administrator_required;
 use super::problem::{ApiError, Code};
 use super::session::{StaffSession, require_confirmation};
 use crate::id::{OrganizationId, StaffSessionId};
@@ -60,12 +61,7 @@ impl Authenticated {
         self,
         transaction: &mut PgConnection,
     ) -> Result<(), ApiError> {
-        let session = self.session.ok_or_else(|| {
-            ApiError::new(
-                Code::AdministratorRequired,
-                "the operation is an administrator's",
-            )
-        })?;
+        let session = self.session.ok_or_else(administrator_required)?;
         require_confirmation(transaction, session).await
     }
 }

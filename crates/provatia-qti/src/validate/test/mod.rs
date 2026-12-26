@@ -10,7 +10,6 @@ mod variables;
 
 use super::expressions::{self, Wanted};
 use super::{Report, body, item};
-use crate::content::Walk;
 use crate::diagnostics::Position;
 use crate::element::read::Reporter;
 use crate::test::{AssessmentSection, AssessmentTest, Controls};
@@ -60,6 +59,7 @@ pub(crate) fn test<'m>(
         for default in &item_ref.template_defaults {
             let expression = &default.expression;
             item::excluded_expression(&mut report, "a template default", expression);
+            let mut report = report.within(&item_ref.location);
             expressions::expression(&elsewhere, &mut report, expression);
         }
     }
@@ -81,12 +81,22 @@ pub(crate) fn test<'m>(
             Wanted::OutcomeThatShows,
             location,
         );
-        content(&mut report, &outcome_processing, feedback);
+        body::unanswered(
+            &mut report,
+            &outcome_processing,
+            "a qti-test-feedback",
+            feedback,
+        );
     }
     let rubric_blocks = test.rubric_blocks.iter().map(|block| (None, block));
     for (inclusion, block) in structure.rubric_blocks.iter().copied().chain(rubric_blocks) {
         let mut report = structure.report_in(&mut report, inclusion);
-        content(&mut report, &outcome_processing, block);
+        body::unanswered(
+            &mut report,
+            &outcome_processing,
+            "a qti-rubric-block",
+            block,
+        );
     }
 }
 
@@ -100,29 +110,25 @@ pub(crate) fn section(reporter: &mut Reporter, section: &AssessmentSection, root
     structure.check_targets(&mut report, false);
 }
 
-/// Checks the variables that `content`, a rubric block or the feedback of a
-/// test, names.
-fn content(report: &mut Report<'_>, variables: &InContext<'_, '_, '_>, content: &impl Walk) {
-    content.walk(&mut |part| body::references(report, variables, part));
-}
-
 /// Checks the expressions of the pre-conditions and branch rules of
 /// `controls`, which `variables` resolves outside outcome processing.
 fn conditions(report: &mut Report<'_>, variables: &InContext<'_, '_, '_>, controls: &Controls) {
     for condition in &controls.pre_conditions {
         item::excluded_expression(report, "a pre-condition", &condition.expression);
-        expressions::expression(variables, report, &condition.expression);
+        expressions::condition(variables, report, &condition.expression);
     }
     for rule in &controls.branch_rules {
         item::excluded_expression(report, "a branch rule", &rule.expression);
-        expressions::expression(variables, report, &rule.expression);
+        let mut report = report.within(&rule.location);
+        expressions::condition(variables, &mut report, &rule.expression);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::messages;
+    use crate::test_support::{diagnostics, messages};
+    use crate::validate::tests::test_document;
 
     /// The section document whose section `identifier` holds `members`.
     pub(super) fn section_document(identifier: &str, members: &str) -> AssessmentSection {
@@ -149,5 +155,38 @@ mod tests {
             AssessmentTest::read_tree_with_sections(&tree, documents)
                 .expect_err("the test is rejected"),
         )
+    }
+
+    /// The test of interpretation INT-138 of the conformance suite.
+    /// qti/content-model#Interaction in a rubric block of a test
+    #[test]
+    fn a_test_asks_nothing_outside_its_items() {
+        let asks = "<qti-content-body>\n<p><qti-inline-choice-interaction response-identifier=\"I.R\"><qti-inline-choice identifier=\"P\">p</qti-inline-choice></qti-inline-choice-interaction><qti-gap identifier=\"G\"/></p></qti-content-body>";
+        let outcome = "<qti-outcome-declaration identifier=\"GRADE\" cardinality=\"single\" base-type=\"identifier\"/>";
+        let sections = format!(
+            "<qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\"><qti-rubric-block view=\"candidate\">{asks}</qti-rubric-block><qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/></qti-assessment-section>"
+        );
+        let feedback = format!(
+            "<qti-test-feedback access=\"atEnd\" outcome-identifier=\"GRADE\" show-hide=\"show\" identifier=\"A\">{asks}</qti-test-feedback>"
+        );
+        let refused = |line: usize, holder: &str| {
+            [
+                format!(
+                    "{line}:4: qti-inline-choice-interaction is inside {holder}, which must not contain an interaction"
+                ),
+                format!("{line}:148: qti-gap must be inside a qti-gap-match-interaction"),
+            ]
+        };
+        assert_eq!(
+            diagnostics(
+                AssessmentTest::read,
+                &test_document(outcome, &sections, &feedback)
+            ),
+            [
+                refused(5, "a qti-rubric-block"),
+                refused(8, "a qti-test-feedback")
+            ]
+            .concat()
+        );
     }
 }

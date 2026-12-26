@@ -52,35 +52,28 @@
   flex: none;
 }
 
-/* In view of who is far down in what a search found, where there is room. */
+/*
+ * In view of who is far down in what a search found, where there is room, and
+ * over the refusal of a row, which `staff.css` places under it.
+ */
 @media (height >= 24rem) {
   .staff-sum {
     position: sticky;
-    z-index: 1;
+    z-index: 2;
     inset-block-start: 0;
-  }
-
-  /* It covers no control that takes the focus, and no refusal of a row. */
-  :root:has(.staff-sum) {
-    scroll-padding-block-start: calc(
-      var(--provatia-semantic-size-target) + 4 *
-        var(--provatia-semantic-space-gap-small)
-    );
-  }
-
-  .staff-sum ~ * .staff-refusal-of-rows {
-    inset-block-start: calc(
-      var(--provatia-semantic-size-target) + 3 *
-        var(--provatia-semantic-space-gap-small)
-    );
   }
 }
 
-/* What was chosen last may have a long title, and is read whole in the list. */
+/* What was chosen last may have a title of several lines. */
 .staff-sum ~ .staff-details > summary {
   box-sizing: border-box;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-block: calc(
+    (
+        var(--provatia-semantic-size-target) -
+          var(--provatia-semantic-font-size-body) *
+          var(--provatia-semantic-font-line-height-body)
+      ) /
+      2
+  );
+  line-height: var(--provatia-semantic-font-line-height-body);
 }

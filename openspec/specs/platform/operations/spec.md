@@ -43,7 +43,7 @@ The assessment platform SHALL store the secret of a platform credential and an e
 - **THEN** no row holds the platform credential's secret or the entry token, and the digest of each is held
 
 ### Requirement: Operator command line
-The executable SHALL have commands that create, list, and remove an organisation, replace its API credential, create an administrator, issue a reset link, replace the key secrets are encrypted under, and record another in the place of a lost one, and each command that takes a secret SHALL read it from the first line of standard input and from no argument or environment variable.
+What an operator does to the assessment platform, such as creating an organisation, SHALL be a command of its executable, run on the host without a staff session. A command that takes an API credential SHALL read it from the first line of standard input, and from no argument or environment variable.
 
 #### Scenario: API credential on standard input
 - **WHEN** the operator creates an organisation, giving its name as an argument and the API credential on standard input
@@ -60,6 +60,21 @@ Any number of instances of the assessment platform SHALL serve one database, and
 - **WHEN** two instances run as an examination's `ends_at` is reached
 - **THEN** the examination is closed once, and the log holds one `examination.closed` event
 
+### Requirement: One clock for every instance
+The assessment platform's clock SHALL be that of its database, which every instance reads, so that what it times begins, ends, and is deleted at one moment, and is recorded in one order, whichever instance acts.
+
+#### Scenario: Retention on a computer whose clock is ahead
+- **WHEN** closed examinations and photos are kept for 90 days, an examination was closed and a photo stored 89 days and 12 hours ago, and an instance whose computer's clock is a day ahead of the database's looks for what to delete
+- **THEN** both are kept
+
+#### Scenario: Admission on a computer whose clock is ahead
+- **WHEN** an examination opens in 30 minutes by the database's clock, and a candidate enters through an instance whose computer's clock is an hour ahead
+- **THEN** the entry is refused with the time at which the examination opens
+
+#### Scenario: Audit record of a computer whose clock is ahead
+- **WHEN** a staff member changes an examination through an instance whose computer's clock is a day ahead of the database's
+- **THEN** the audit trail gives the change the database's time, and lists it before what is changed later through any other instance
+
 ### Requirement: Readiness without the kernel
 An instance of the assessment platform SHALL be ready while its database answers, whether or not the kernel does.
 
@@ -67,8 +82,15 @@ An instance of the assessment platform SHALL be ready while its database answers
 - **WHEN** the kernel becomes unreachable and the database is reachable
 - **THEN** `/health/ready` answers 200, so that staff members can still sign in
 
+### Requirement: Paths without an endpoint
+A path under `/v1` or `/health` at which the assessment platform serves no endpoint SHALL answer 404, and never the page of the staff interface, which every other path shows.
+
+#### Scenario: Health asked at a mistyped path
+- **WHEN** an operator's monitor asks `/health` instead of `/health/ready`
+- **THEN** the assessment platform answers 404, and the monitor reports it
+
 ### Requirement: Following the kernel
-The assessment platform SHALL follow the event log of each organisation's tenant from a position it stores, and SHALL act on each `attempt.completed`, `result.finalized`, `delivery.closed`, `delivery.rescored`, and `candidate.removed` event exactly once in its effect, whatever instance reads it and however often it is read. No length of what a candidate wrote, of an item, or of the test's document SHALL hold up an event, and with it the later ones of the organisation.
+The assessment platform SHALL follow the event log of each organisation's tenant from a position it stores, and SHALL act on each `attempt.completed`, `result.finalized`, `result.revised`, `delivery.closed`, `delivery.deleted`, `delivery.rescored`, and `candidate.removed` event exactly once in its effect, whatever instance reads it and however often. No length of a response, an item, or a test, and no attempt or delivery that the kernel no longer holds, SHALL hold up the events after it.
 
 #### Scenario: Stopped while attempts complete
 - **WHEN** the assessment platform is stopped for 10 minutes during which 30 attempts are completed, and starts again
@@ -82,8 +104,12 @@ The assessment platform SHALL follow the event log of each organisation's tenant
 - **WHEN** a candidate completes an attempt whose responses hold the 4 MiB that the kernel records at most, to an essay item of 65 MiB, whose pictures its document holds, in a test whose document is longer than 2 MiB
 - **THEN** the entry is `completed` and its essay is a response to mark, without a number in the test
 
+#### Scenario: Delivery deleted by another client
+- **WHEN** another client of the tenant deletes the delivery of an examination, and the assessment platform then reads that the delivery was rescored and closed and that an attempt was completed
+- **THEN** the examination is closed, and the entry of the attempt is `completed`
+
 ### Requirement: Kernel events no longer held
-When the kernel refuses the stored position, the events after it deleted (`specs/kernel/events` "Events kept for 90 days"), the assessment platform SHALL read the kernel's deliveries and results, complete each completed attempt with its responses to mark and its `result.finalized` event, close each examination whose delivery is closed, ask again for each unfinished erasure, and follow the log from the refusal's position.
+When the kernel refuses the stored position, the events after it deleted (`specs/kernel/events` "Events kept for 90 days"), the assessment platform SHALL read the kernel's deliveries and results, complete each completed attempt with its responses to mark and its `result.finalized` event, close each examination whose delivery is closed or deleted, ask again for each unfinished erasure, and follow the log from the refusal's position.
 
 #### Scenario: Kernel events deleted before they are read
 - **WHEN** an attempt is completed and its delivery closed while the assessment platform is stopped, and it starts again once the kernel has deleted the events of both
@@ -133,6 +159,13 @@ Work that no request triggers, queued or of following the kernel, SHALL be tried
 - **WHEN** the connections on which an instance claims queued work and follows a kernel event log are lost without being closed, and the database answers on new connections
 - **THEN** the instance processes the work and follows the log within 2 minutes
 
+### Requirement: Work due on one resource
+Where queued work is due on several resources of an organisation, one that the kernel refuses, or fails on, SHALL hold up none of the others. It SHALL be logged by its identifier, be counted as a failure of its kind of work, and be tried again.
+
+#### Scenario: One resource the kernel fails on
+- **WHEN** work is due on two resources of an organisation, and the kernel answers what it is asked of the first with 500
+- **THEN** the work on the second is done, that on the first is tried again, and the collector receives one failure of its kind
+
 ### Requirement: Log contents
 The assessment platform's log SHALL NOT contain a password, an invitation or reset link, a one-time password or its secret, a staff session, a device cookie, a platform credential, an API credential, an access code, an entry token, a candidate session token, or a candidate's name or reference.
 
@@ -141,7 +174,7 @@ The assessment platform's log SHALL NOT contain a password, an invitation or res
 - **THEN** no log record contains the access code, the secret of the platform credential, the organisation's API credential, the entry token, the candidate session token, "Budi Santoso", or `2027-0042`
 
 ### Requirement: Metrics of the assessment platform
-The assessment platform SHALL export its requests to the kernel by outcome, its sign-ins by outcome, the failures of the work that no request triggers by kind of work, the number of entries waiting, and how far behind each kernel event log it reads.
+The assessment platform SHALL export its requests to the kernel by outcome, its sign-ins by outcome, the failures of its queued work by kind, as `queued_work` where no work can be claimed, the number of entries waiting, and how far behind each kernel event log it reads. It SHALL log at the level `error` that a database which answers does not let it read its organisations or a metric, since no metric tells of that.
 
 #### Scenario: Telemetry exported
 - **WHEN** the assessment platform exports to a collector, a sign-in is not accepted, and an invigilator admits one of three waiting entries
@@ -150,6 +183,10 @@ The assessment platform SHALL export its requests to the kernel by outcome, its 
 #### Scenario: Queued work that fails
 - **WHEN** the processing of an organisation's publications fails once
 - **THEN** the collector receives one failure of the kind `publications`
+
+#### Scenario: Rights lost in a restore
+- **WHEN** the assessment platform starts on a database restored without the rights of its directory role to the queued work, the organisations, and the count of entries waiting
+- **THEN** the collector receives failures of `queued_work`, and the log holds a record of the level `error` for each of the two others
 
 ### Requirement: Local start with the assessment platform
 The local start of `specs/kernel/operations` "Local start in one command" SHALL also start the assessment platform with an organisation bound to its tenant, and SHALL print the staff interface's address and an administrator's invitation link.

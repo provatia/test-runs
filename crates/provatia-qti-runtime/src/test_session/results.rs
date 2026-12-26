@@ -10,7 +10,7 @@ use provatia_qti::{Canonical, Identifier, VariableValue, Views};
 use serde_json::{Map, Value as Json, json};
 
 use super::{ItemKey, StageRequest, TestContent, TestSession};
-use crate::item_session::{BuiltIn, ItemContent, ItemSession, ItemState};
+use crate::item_session::{BuiltIn, ItemContent, ItemSession};
 
 impl TestSession {
     /// The results the stage request `request` reports to the CAT engine,
@@ -27,7 +27,8 @@ impl TestSession {
     /// the candidate skipped, or gave no response before a time limit ended
     /// it, reports the status `initial` and the built-in variables alone
     /// (implementation guide, section 4.3.1, and interpretation INT-060).
-    /// In a test part that submits its items simultaneously, the result is
+    /// The result of an item not submitted, as it may be in a test part that
+    /// submits its items simultaneously or is navigated in nonlinear mode, is
     /// that of the item as if the part ended now, while its session stays
     /// open (section 2.4). `None` when a time to report is outside the years
     /// 0000 to 9999, which RFC 3339 writes.
@@ -45,9 +46,7 @@ impl TestSession {
             .filter_map(|key| {
                 let (_, place) = content.place(&key.reference)?;
                 let mut item = self.item_session(content, key)?;
-                if content.simultaneous(&place.test_part) {
-                    item.to_mut().close(&place.item, request.requested);
-                }
+                item.to_mut().close(&place.item, request.requested);
                 let datestamp = item
                     .stopped_interacting()
                     .unwrap_or(request.requested)
@@ -91,10 +90,12 @@ impl ResultOf<'_> {
         result.insert("sequenceIndex".to_owned(), json!(self.sequence));
         result.insert("datestamp".to_owned(), json!(self.datestamp));
         let responded = item.responded(content);
-        result.insert(
-            "sessionStatus".to_owned(),
-            json!(session_status(item, responded).token()),
-        );
+        let status = if responded {
+            SessionStatus::Final
+        } else {
+            SessionStatus::Initial
+        };
+        result.insert("sessionStatus".to_owned(), json!(status.token()));
         let orders: BTreeMap<&Identifier, &[Identifier]> = item.choice_orders().collect();
         let responses: Vec<Json> = content
             .response_identifiers()
@@ -184,20 +185,6 @@ fn declared(
         variable.insert("view".to_owned(), json!(views));
     }
     Some(variable)
-}
-
-/// The CAT session status of `item`, which the candidate `responded` to or
-/// not: `initial` before a response, as for an item skipped or ended by a
-/// time limit with none, `final` once it has closed, and
-/// `pendingSubmission` while it may still take a response.
-fn session_status(item: &ItemSession, responded: bool) -> SessionStatus {
-    if !responded {
-        SessionStatus::Initial
-    } else if item.state() == ItemState::Closed {
-        SessionStatus::Final
-    } else {
-        SessionStatus::PendingSubmission
-    }
 }
 
 /// `value` as a list of the binding's `VariableValue`: one entry for each

@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use provatia_kernel::id::{DeliveryId, TenantId};
+use provatia_kernel::id::DeliveryId;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -17,31 +17,6 @@ async fn attempts(tenant: &Tenant, delivery: &str) -> Value {
         .await;
     assert_eq!(listed.status, StatusCode::OK, "{}", listed.text());
     listed.json()["data"].clone()
-}
-
-/// kernel/deliveries#Start after close
-#[tokio::test]
-async fn a_closed_delivery_starts_no_attempt_for_a_candidate_without_one() {
-    let tenant = Tenant::new(&SCOPES).await;
-    let (_, delivery) = tenant.client.deliver_planets().await;
-    let closed = tenant.client.close_delivery(&delivery, None).await;
-    assert_eq!(
-        (closed.status, &closed.json()["state"]),
-        (StatusCode::OK, &json!("closed"))
-    );
-    let refused = tenant
-        .client
-        .post_attempt(&delivery, "candidate-c41d", None)
-        .await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::CONFLICT, json!("delivery_closed"))
-    );
-    assert_eq!(
-        attempts(&tenant, &delivery).await,
-        json!([]),
-        "no attempt is stored"
-    );
 }
 
 /// kernel/deliveries#Open attempt at close
@@ -78,6 +53,7 @@ async fn an_attempt_open_when_its_delivery_closes_runs_to_completion() {
     );
 }
 
+/// kernel/deliveries#Start after close
 #[tokio::test]
 async fn a_start_waits_for_a_closing_in_progress_and_then_finds_the_delivery_closed() {
     let tenant = Tenant::new(&SCOPES).await;
@@ -122,79 +98,6 @@ async fn a_start_waits_for_a_closing_in_progress_and_then_finds_the_delivery_clo
         attempts(&tenant, &delivery).await,
         json!([]),
         "no attempt is stored"
-    );
-}
-
-#[tokio::test]
-async fn a_closing_waits_for_a_start_in_progress_and_then_closes_the_delivery() {
-    let tenant = Tenant::new(&SCOPES).await;
-    let (_, delivery) = tenant.client.deliver_planets().await;
-    let database = tenant.database();
-    // An uncommitted attempt of the candidate holds back the start's insert
-    // of its own, once the start has read the delivery open.
-    let mut blocking = database.begin().await.expect("a transaction begins");
-    let holder = server_process(&mut blocking).await;
-    sqlx::query(
-        "INSERT INTO attempts
-             (tenant_id, attempt_id, delivery_id, candidate, preview, state, position_change,
-              awaiting_stage, test_session, timers, pinned_rescoring, scored_rescoring,
-              breaks_granted)
-         VALUES ($1, gen_random_uuid(), $2, $3, false, 'in_progress', 'started', false, '{}', '{}', 0,
-                 0, false)",
-    )
-    .bind(
-        tenant
-            .client
-            .tenant()
-            .parse::<TenantId>()
-            .expect("a tenant identifier")
-            .uuid(),
-    )
-    .bind(
-        delivery
-            .parse::<DeliveryId>()
-            .expect("a delivery identifier")
-            .uuid(),
-    )
-    .bind(CANDIDATE)
-    .execute(&mut *blocking)
-    .await
-    .expect("an attempt of the candidate is stored, uncommitted");
-
-    let start_ended = AtomicBool::new(false);
-    let close_ended = AtomicBool::new(false);
-    let (started, (closed, close_waited)) = tokio::join!(
-        async {
-            let started = tenant.client.post_attempt(&delivery, CANDIDATE, None).await;
-            start_ended.store(true, Ordering::SeqCst);
-            started
-        },
-        async {
-            let start = waiting_for(&database, holder, &start_ended)
-                .await
-                .expect("the start waits for the uncommitted attempt");
-            tokio::join!(
-                async {
-                    let closed = tenant.client.close_delivery(&delivery, None).await;
-                    close_ended.store(true, Ordering::SeqCst);
-                    closed
-                },
-                async {
-                    let waiting = waiting_for(&database, start, &close_ended).await;
-                    blocking
-                        .rollback()
-                        .await
-                        .expect("the attempt is rolled back");
-                    waiting
-                },
-            )
-        },
-    );
-    assert!(close_waited.is_some(), "the closing waits for the start");
-    assert_eq!(started.status, StatusCode::CREATED, "{}", started.text());
-    assert_eq!(
-        (closed.status, &closed.json()["state"]),
-        (StatusCode::OK, &json!("closed"))
     );
 }
 

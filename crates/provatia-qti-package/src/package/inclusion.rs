@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use provatia_qti::xml::{self, Element, Node, XSI};
 use provatia_qti::{Diagnostic, IncludeParse, Position, excerpt, rewrite_file_references};
 
-use super::memory::{DOCUMENT_NODE, Memory};
+use super::memory::{Memory, Weights};
 use super::text_of;
 use crate::archive::{Limits, PackagedFile};
 use crate::path::{self, Base, PackagePath};
@@ -49,8 +49,8 @@ pub fn included_files(root: &Element, path: &PackagePath) -> BTreeSet<(PackagePa
 /// # Errors
 ///
 /// Returns each inclusion that cannot be resolved, in the ways
-/// [`InclusionFailure`](crate::InclusionFailure) lists, and each file
-/// included that does not parse, each located in its file.
+/// [`InclusionFailure`] lists, and each file included that does not parse,
+/// each located in its file.
 pub fn resolve_inclusions(
     root: &mut Element,
     path: &PackagePath,
@@ -448,7 +448,7 @@ impl Resolution<'_, '_> {
                 return Vec::new();
             }
         };
-        if let Err(passed) = self.fragments.memory.include(text, DOCUMENT_NODE) {
+        if let Err(passed) = self.fragments.memory.include(text, Weights::DOCUMENT) {
             self.resolved = false;
             if let Some(limit_bytes) = passed {
                 let document = self.document;

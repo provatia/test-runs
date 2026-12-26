@@ -9,6 +9,7 @@ import { itemMarkup } from "../../../samples/items.ts";
 import { type ActiveSupports, type ProvatiaItem } from "../../../src/index.ts";
 import "../../../src/shell/later-components.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
+import { withoutFile } from "../../blocked-files.ts";
 import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
 import { recordSpeech, type Spoken } from "../../recorded-speech.ts";
 import { turnedOn } from "../../supports.ts";
@@ -253,6 +254,40 @@ test("read-aloud plays the recording of a spoken card in place of speaking what 
   expect(spoken.map(({ text }) => text)).toEqual(["Choose one."]);
 });
 
+/** player/accessibility#Recording of a spoken card that does not load */
+test("read-aloud speaks what refers to a spoken card whose recording does not load, and plays the recording once it can", async () => {
+  const unblock = await withoutFile("/gallery/sounds/");
+  const spoken = recordSpeech();
+  const item = placeItem(
+    itemMarkup(
+      '<p data-catalog-idref="prompt">Which planet is largest?</p><p>Choose one.</p>',
+    ),
+  );
+  item.base = location.origin;
+  item.catalogCards = [
+    {
+      document: { kind: "item" },
+      catalog: "prompt",
+      card: '<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="spoken"><qti-file-href mime-type="audio/wav">/gallery/sounds/tone.wav</qti-file-href></qti-card>',
+    },
+  ];
+  item.supports = READS_ALOUD;
+  await item.updateComplete;
+  const recording = bodyRoot(item).querySelector("audio");
+  const read = async () => {
+    spoken.length = 0;
+    await userEvent.click(readAloudControl(item) ?? item);
+    await expect
+      .poll(() => readAloudControl(item)?.textContent.trim())
+      .toBe(ENGLISH.strings.readAloud.start);
+    return spoken.map(({ text }) => text);
+  };
+  expect(await read()).toEqual(["Which planet is largest?", "Choose one."]);
+  await unblock();
+  expect(await read()).toEqual(["Choose one."]);
+  expect(recording?.ended).toBe(true);
+});
+
 /** player/accessibility#Spoken card of text */
 test("read-aloud speaks the text of a spoken card in place of what refers to it, and what refers to a file it cannot play", async () => {
   const spoken = recordSpeech();
@@ -331,16 +366,8 @@ test("typing into a text entry with the typing echo words speaks a word whose pa
 });
 
 test("read-aloud speaks each block in its language, and the typing echo in the field's", async () => {
-  const languages: (readonly [string, string])[] = [];
-  const speaking = vi
-    .spyOn(speechSynthesis, "speak")
-    .mockImplementation((utterance) => {
-      languages.push([utterance.text, utterance.lang]);
-      queueMicrotask(() => {
-        utterance.dispatchEvent(new Event("end"));
-      });
-    });
-  onTestFinished(() => speaking.mockRestore());
+  const spoken = recordSpeech();
+  const languages = () => spoken.map(({ text, language }) => [text, language]);
   const item = placeItem(
     itemMarkup(
       '<p>Mars is red.</p><p xml:lang="id">Mars berwarna merah.</p><p>Name it: <qti-text-entry-interaction response-identifier="RESPONSE"/></p>',
@@ -366,8 +393,8 @@ test("read-aloud speaks each block in its language, and the typing echo in the f
     throw new Error("the item shows no text entry field");
   }
   await userEvent.type(field, "red ");
-  await expect.poll(() => languages.at(-1)).toEqual(["red", "en"]);
-  expect(languages.slice(0, 2)).toEqual([
+  await expect.poll(() => languages().at(-1)).toEqual(["red", "en"]);
+  expect(languages().slice(0, 2)).toEqual([
     ["Mars is red.", "en"],
     ["Mars berwarna merah.", "id"],
   ]);
@@ -381,6 +408,64 @@ test("read-aloud speaks the options of an inline choice where it stands", async 
   );
   expect(spoken.map(({ text }) => text)).toEqual([
     "Mars has one moon, two moons.",
+  ]);
+});
+
+/** player/accessibility#Word of another language read aloud */
+test("read-aloud speaks a word of another language within a paragraph in that language, and breaks at no part that says nothing", async () => {
+  const { spoken } = await readItem(
+    '<p xml:lang="id">Arti kata <span xml:lang="ar" dir="rtl">كتاب</span> adalah<span xml:lang="en"> </span>buku, atau <i xml:lang="en">book</i>.</p>',
+    READS_ALOUD,
+  );
+  expect(spoken.map(({ text, language }) => [text, language])).toEqual([
+    ["Arti kata", "id"],
+    ["كتاب", "ar"],
+    ["adalah buku, atau", "id"],
+    ["book.", "en"],
+  ]);
+});
+
+/** player/accessibility#Formulas read aloud */
+test("read-aloud says a formula, a superscript, and a subscript in the words of the text's language", async () => {
+  const math = (content: string) =>
+    `<math xmlns="http://www.w3.org/1998/Math/MathML">${content}</math>`;
+  const parts = [
+    "10<sup>2</sup>",
+    "H<sub>2</sub>O",
+    math("<mfrac><mn>1</mn><mn>2</mn></mfrac>"),
+    math("<msqrt><mi>a</mi><mo>+</mo><mi>b</mi></msqrt>"),
+    math('<mfenced open="[" close=")"><mn>0</mn><mn>1</mn></mfenced>'),
+  ];
+  const { spoken } = await readItem(
+    ["en", "id"]
+      .flatMap((language) =>
+        parts.map((part) => `<p xml:lang="${language}">${part}</p>`),
+      )
+      .join(""),
+    READS_ALOUD,
+  );
+  expect(spoken.map(({ text }) => text)).toEqual([
+    "10 to the power of 2",
+    "H 2 O",
+    "1 over 2",
+    "the square root of open bracket a+b close bracket",
+    "open square bracket 0,1 close bracket",
+    "10 pangkat 2",
+    "H 2 O",
+    "1 per 2",
+    "akar kuadrat dari buka kurung a+b tutup kurung",
+    "buka kurung siku 0,1 tutup kurung",
+  ]);
+});
+
+/** player/accessibility#Options that are powers read aloud */
+test("read-aloud says the options of an inline choice in words, though the list shows them in signs", async () => {
+  const { spoken } = await readItem(
+    '<p xml:lang="en"><qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">10<sup>2</sup></qti-inline-choice><qti-inline-choice identifier="B">10<sup>4</sup></qti-inline-choice></qti-inline-choice-interaction></p>',
+    READS_ALOUD,
+  );
+  expect(spoken.map(({ text }) => text)).toEqual([
+    "10 to the power of 2, 10 to the power of 4",
   ]);
 });
 

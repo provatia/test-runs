@@ -19,6 +19,7 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{Created, created, kernel};
+use crate::content::storing::earlier;
 use crate::content::test_assembly::qti_document;
 use crate::content::{ContentKind, content_named, readings};
 use crate::id::{RootId, StimulusId};
@@ -88,16 +89,15 @@ pub(crate) async fn create(
     let once = key.of(members.fingerprint("create passage", &[]));
     let asked = requests::new_passage(&mut members);
     let NewPassage { root, passage } = members.finish(asked)?;
-    let stored =
-        if let Some((stimulus, version)) = storing::earlier(&state, organization, &once).await? {
-            read(&client, stimulus, Some(version)).await?
-        } else {
-            let target = Target::New(root.map(|root| root.to_string().into()));
-            let written = (Written::Passage(&passage), target);
-            let (version, place) =
-                storing::store((&state, &client), &authenticated, &once, written).await?;
-            StoredPassage::new((version, place, passage))
-        };
+    let stored = if let Some((stimulus, version)) = earlier(&state, organization, &once).await? {
+        read(&client, stimulus, Some(version)).await?
+    } else {
+        let target = Target::New(root.map(|root| root.to_string().into()));
+        let written = (Written::Passage(&passage), target);
+        let (version, place) =
+            storing::store((&state, &client), &authenticated, &once, written).await?;
+        StoredPassage::new((version, place, passage))
+    };
     Ok(created(format!("/v1/passages/{}", stored.id), stored))
 }
 
@@ -138,9 +138,7 @@ pub(crate) async fn change(
     let once = key.of(members.fingerprint("change passage", &[stimulus.uuid().as_bytes()]));
     let asked = requests::changed_passage(&mut members);
     let ChangedPassage { version, passage } = members.finish(asked)?;
-    let stored = if let Some((stimulus, version)) =
-        storing::earlier(&state, organization, &once).await?
-    {
+    let stored = if let Some((stimulus, version)) = earlier(&state, organization, &once).await? {
         read(&client, stimulus, Some(version)).await?
     } else {
         let (_, place, _) = places::read(&client, stimulus, Some(version), Passage::read).await?;
@@ -161,7 +159,7 @@ pub(crate) async fn change(
     tag = "content",
     summary = "Retrieve a passage",
     description = "A version of a stimulus as a passage, whether it was written here or imported, where storing that \
-                   passage would give an equal document.",
+                   passage would give an equal document. The audit trail holds who read it, as `content.read`.",
     params(
         ("stimulus" = StimulusId, Path, description = "The stimulus's identifier in the kernel"),
         VersionQuery,
@@ -203,7 +201,8 @@ async fn read(
 }
 
 /// The root to store the question `asked` in, that of the passage it is about
-/// or the one it states, if any, and its reference to the passage. `within` is where in the request the question stands, as a JSON pointer.
+/// or the one it states, if any, and its reference to the passage. `within` is
+/// where in the request the question stands, as a JSON pointer.
 ///
 /// # Errors
 ///

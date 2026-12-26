@@ -251,7 +251,7 @@
           "title": "Psikotes",
           "questions": {
             "count": 10,
-            "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB."
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" }
           },
           "questionKinds": [
             {
@@ -271,12 +271,12 @@
           "scoring": {
             "weights": [5, 4, 3, 2, 1],
             "unanswered": 0,
-            "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
             "demands": ["score-by-option-weight"]
           },
           "maximum": {
             "points": 50,
-            "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
             "demands": ["part-score"]
           }
         }

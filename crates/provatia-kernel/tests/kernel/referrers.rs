@@ -4,6 +4,7 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
+use crate::results::labelled_choice;
 use crate::support::documents::{
     ITEM_TYPE, SECTION_TYPE, STIMULUS_TYPE, TEST_TYPE, item, item_ref, package, section,
     section_ref, stimulus, test,
@@ -106,7 +107,6 @@ async fn a_stimulus_is_referred_to_by_the_items_that_present_it() {
             ),
             presenting("q1"),
             presenting("q2"),
-            ("webcontent", "images/mars.png".to_owned(), String::new()),
         ]))
         .await;
     assert_eq!(imported.status, StatusCode::CREATED, "{}", imported.text());
@@ -254,14 +254,17 @@ const DELIVERING: [&str; 4] = [
     "deliveries:write",
 ];
 
-/// The deliveries of `item`, each with the versions of it that score it, read
-/// `limit` at a time.
+/// The deliveries of `item`, each with the versions of it that score it and
+/// whether it is annulled there, read `limit` at a time.
 async fn deliveries_of(client: &TenantClient, item: &str, limit: usize) -> Vec<(String, Value)> {
     let path = format!("/v1/content/{item}/deliveries");
     let listed = client.follow_cursors(&path, limit, async || ()).await;
     listed
         .iter()
-        .map(|each| (text(&each["delivery"]).to_owned(), each["versions"].clone()))
+        .map(|each| {
+            let scored = json!([each["versions"], each["annulled"]]);
+            (text(&each["delivery"]).to_owned(), scored)
+        })
         .collect()
 }
 
@@ -269,12 +272,13 @@ async fn deliveries_of(client: &TenantClient, item: &str, limit: usize) -> Vec<(
 /// is not one of the question's; one that is deleted is none any more.
 ///
 /// kernel/content-repository#Item of two deliveries, one of them rescored
+/// kernel/content-repository#Item annulled in one of its deliveries
 #[tokio::test]
 async fn an_item_names_its_deliveries_with_the_version_that_scores_each() {
     let tenant = Tenant::new(&DELIVERING).await;
     let client = &tenant.client;
     let root = client.create_root().await;
-    let q1 = item("q1", "Red planet", None);
+    let q1 = labelled_choice("q1", 1);
     let question = create(client, &root, "q1.xml", &q1).await;
     create(client, &root, "q2.xml", &item("q2", "Moons", None)).await;
     let holding = test("t1", &item_ref("I1", "q1.xml"));
@@ -298,9 +302,18 @@ async fn an_item_names_its_deliveries_with_the_version_that_scores_each() {
     let removed = client.delete(&format!("/v1/deliveries/{deleted}")).await;
     assert_eq!(removed.status, StatusCode::ACCEPTED, "{}", removed.text());
 
-    let expected = [(second, json!([1])), (first, json!([2]))];
+    let mut expected = [
+        (second, json!([[1], false])),
+        (first.clone(), json!([[2], false])),
+    ];
     assert_eq!(deliveries_of(client, &question, 100).await, expected);
     assert_eq!(deliveries_of(client, &question, 1).await, expected);
+    let path = format!("/v1/deliveries/{first}/rescoring");
+    let annulled = json!({ "item": question, "annulled": true });
+    let annulled = client.post_json(&path, &annulled, None).await;
+    assert_eq!(annulled.status, StatusCode::ACCEPTED, "{}", annulled.text());
+    expected[1].1 = json!([[2], true]);
+    assert_eq!(deliveries_of(client, &question, 100).await, expected);
 
     let other = tenant.other_tenant(&DELIVERING).await;
     for (reader, id) in [(&other, &question), (client, &of_question)] {

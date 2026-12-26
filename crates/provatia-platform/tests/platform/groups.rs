@@ -310,22 +310,33 @@ async fn names_and_references_spelled_with_a_combining_accent_are_the_same() {
 
 /// platform/api-conventions#Group whose name shows nothing
 /// platform/candidates#Group whose name starts with a plus sign
+/// platform/candidates#Semicolon in the name of a group
 #[tokio::test]
-async fn a_name_that_shows_nothing_is_refused_and_one_beside_a_blank_is_in_use() {
+async fn a_name_that_shows_nothing_or_misleads_in_a_file_is_refused_and_one_beside_a_blank_in_use()
+{
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     group(&instance, &session, "Twin").await;
 
-    for (name, code) in [
-        ("   ", "invalid_request"),
-        ("\u{200B}", "invalid_request"),
-        ("+Year 12", "invalid_request"),
-        ("Twin ", "group_name_in_use"),
-        ("\u{200B}Twin", "group_name_in_use"),
+    let (invalid, in_use) = (
+        ("invalid_request", json!("/name")),
+        ("group_name_in_use", Value::Null),
+    );
+    for (name, (code, field)) in [
+        ("   ", &invalid),
+        ("\u{200B}", &invalid),
+        ("+Year 12", &invalid),
+        ("Year 12; morning", &invalid),
+        // The Greek question mark, which is held as a semicolon.
+        ("Year 12\u{37E} morning", &invalid),
+        ("Twin ", &in_use),
+        ("\u{200B}Twin", &in_use),
     ] {
         let refused = instance
             .post("/v1/groups", &session, &json!({ "name": name }))
             .await;
-        assert_eq!(refused.json::<Value>()["code"], code, "{name:?}");
+        let refused: Value = refused.json();
+        assert_eq!(refused["code"], *code, "{name:?}");
+        assert_eq!(refused["errors"][0]["field"], *field, "{name:?}");
     }
 }
 

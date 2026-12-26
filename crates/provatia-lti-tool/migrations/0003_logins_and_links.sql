@@ -37,9 +37,14 @@ GRANT SELECT, INSERT ON pending_logins TO provatia_lti_registration;
 -- resource link, which every launch of the link, or of a copy of it,
 -- carries. The identifier is a UUIDv7 and not a number counted here: a
 -- tool restored from a backup would count the numbers since out again, and
--- a link created after the backup would open another's delivery.
+-- a link created after the backup would open another's delivery. It holds
+-- the milliseconds of created_at, by which a choice that the backup lacks is
+-- ordered, then the version, and what follows that in a random UUID.
 CREATE TABLE deep_links (
-    deep_link_id    uuid        PRIMARY KEY,
+    deep_link_id    uuid        PRIMARY KEY DEFAULT (
+        lpad(to_hex(floor(extract(epoch FROM now()) * 1000)::bigint), 12, '0')
+        || '7' || substr(replace(gen_random_uuid()::text, '-', ''), 14)
+    )::uuid,
     registration_id bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
     delivery_id     text        NOT NULL,
     attempt_limit   integer     CHECK (attempt_limit >= 1),
@@ -58,9 +63,8 @@ GRANT SELECT, INSERT ON deep_links TO provatia_lti_registration;
 --
 -- attempt_limit: the attempts a learner may complete, or null for no limit.
 --
--- bound_at: when the binding was made, by the command or as the deep link
--- it comes from was created, by the tool's clock; a later binding replaces
--- an earlier one.
+-- bound_at: when the command made the binding, or when the deep link it
+-- comes from was created; a later binding replaces an earlier one.
 CREATE TABLE links (
     registration_id  bigint      NOT NULL,
     deployment_id    text        NOT NULL,

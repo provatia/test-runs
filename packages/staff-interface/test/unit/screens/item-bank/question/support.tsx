@@ -232,7 +232,6 @@ export function contentPage(
             title: "Red planet",
             vendor_extensions: [],
             companion_materials: [],
-            misfit_rules: [],
             question_kinds: ["choice"],
             outcomes: [],
           }

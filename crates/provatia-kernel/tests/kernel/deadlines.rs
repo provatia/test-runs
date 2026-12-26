@@ -3,6 +3,7 @@
 //! tenant.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
@@ -17,10 +18,12 @@ use provatia_service_testing::{
 };
 
 use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
 use crate::support::documents::{
     ITEM_TYPE, TEST_TYPE, item, item_ref, package, test, timed_planets,
 };
+use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     CANDIDATE, CandidateAttempt, Installation, POLL_DEADLINE, SCOPES, Tenant, TenantClient,
     WAIT_SECONDS, assert_acting_for, attempt_uuid, eu2, poll, poll_within, server_process,
@@ -89,9 +92,15 @@ async fn an_attempt_whose_test_time_elapses_is_completed_without_the_candidate()
         .get(&format!("/v1/attempts/{}/result", attempt.id))
         .await;
     assert_eq!(result.status, StatusCode::OK);
+    let result = result.json();
     assert_eq!(
-        result.json()["test_outcomes"]["SCORE"],
+        result["test_outcomes"]["SCORE"],
         json!({ "base": { "float": 1.0 } })
+    );
+    let spent = result["items"][0]["duration"].as_f64();
+    assert!(
+        spent.is_some_and(|spent| (590.0..=600.0).contains(&spent)),
+        "{spent:?} s at the first item, of the test's 600"
     );
     let events = attempt
         .tenant
@@ -132,6 +141,78 @@ async fn an_attempt_whose_test_time_elapses_is_completed_without_the_candidate()
         ],
         "the trail ends with the test's time elapsing and the completion, both the kernel's"
     );
+}
+
+/// kernel/attempts#Time limits applied late
+#[tokio::test]
+async fn the_trail_dates_each_time_limit_at_its_end_however_late_the_kernel_applies_it() {
+    let attempt = CandidateAttempt::start_with_own_clock(&timed_planets(
+        r#"<qti-time-limits max-time="600"/>"#,
+        r#"<qti-time-limits max-time="60"/>"#,
+    ))
+    .await;
+    attempt.pass(LIMIT + Duration::from_mins(5)).await;
+    completed(&attempt).await;
+    let started = attempt
+        .tenant
+        .client
+        .get(&format!("/v1/attempts/{}", attempt.id))
+        .await
+        .json()["created_at"]
+        .clone();
+    let time = |value: &Value| {
+        OffsetDateTime::parse(value.as_str().expect("a time"), &Rfc3339).expect("the time parses")
+    };
+    let trail = attempt.trail(50).await;
+    let ends: Vec<(&Value, Option<&Value>, f64)> = trail
+        .iter()
+        .map(|entry| {
+            let since = time(&entry["occurred_at"]) - time(&started);
+            (
+                &entry["kind"],
+                entry.get("unit"),
+                since.as_seconds_f64().round(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        ends,
+        [
+            (&json!("time_limit_elapsed"), Some(&json!("S1")), 60.0),
+            (&json!("time_limit_elapsed"), Some(&json!("planets")), 600.0),
+            (&json!("attempt_completed"), None, 600.0),
+        ]
+    );
+}
+
+/// kernel/candidate-session#Part opened and closed unnoticed
+#[tokio::test]
+async fn a_part_that_opened_and_closed_unnoticed_ends_the_attempt_by_its_time() {
+    let two_parts = provatia_service_testing::content::edited(
+        "test.xml",
+        r#"<qti-assessment-item-ref identifier="I3""#,
+        r#"</qti-assessment-section></qti-test-part><qti-test-part identifier="P2" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S2" title="Moons" visible="true"><qti-assessment-item-ref identifier="I3""#,
+    );
+    let at = |hours: i64| {
+        (OffsetDateTime::now_utc() + time::Duration::hours(hours))
+            .format(&Rfc3339)
+            .expect("the time formats")
+    };
+    let schedule = json!([
+        { "test_part": "P1", "opens_at": at(-1), "closes_at": at(1) },
+        { "test_part": "P2", "opens_at": at(2), "closes_at": at(3) },
+    ]);
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+    let (_, delivery) = tenant
+        .client
+        .deliver_with(&two_parts, &json!({ "part_schedule": schedule }))
+        .await;
+    let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
+    let left = attempt.move_from("I1", "end_test_part").await.json();
+    assert_eq!(left["awaiting_test_part"]["identifier"], json!("P2"));
+    attempt.pass(Duration::from_hours(4)).await;
+    let state = completed(&attempt).await;
+    assert_eq!(state["position_change"], json!("time_limit_elapsed"));
 }
 
 /// kernel/candidate-session#Time while disconnected

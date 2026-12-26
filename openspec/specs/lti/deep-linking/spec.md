@@ -44,12 +44,12 @@ The picker SHALL list a test of which an outcome, its own or that of an item it 
 - **WHEN** an instructor chooses an open delivery of a test whose essay a person marks
 - **THEN** the learning platform receives a resource link for that delivery
 
-### Requirement: Picker of many tests
-The picker SHALL list the open deliveries and the tests, the newest test first, a page at a time, with a link to the next page of each, and SHALL find tests by their titles, which a next page keeps to.
+### Requirement: Picker of many titles
+The picker SHALL list the open deliveries and the tests, the newest of each first, a page at a time, with a link to the next page of each, and SHALL find both by their titles, which a next page keeps to.
 
-#### Scenario: Test on a later page
-- **WHEN** an instructor searches the picker for the title `algebra`, which more tests match than a page holds, and follows the link to more tests
-- **THEN** the picker lists the next page of the tests that match, and links to no further page after the last
+#### Scenario: Title on a later page
+- **WHEN** an instructor searches the picker for the title `algebra`, which more open deliveries and more tests match than a page holds, and follows the link to more of either
+- **THEN** the picker lists the next page of those that match, and links to no further page after the last
 
 ### Requirement: Open deliveries told apart
 The picker SHALL say under the title of each open delivery what a learner sees after an attempt, and the day it was created, since each delivery it creates has the title of its test.
@@ -73,10 +73,14 @@ The tool's pages SHALL show the title of a delivery or a test, and what an instr
 - **THEN** the picker shows the title and the search as they were written, and holds no image
 
 ### Requirement: Line items
-The resource link returned by deep linking SHALL carry a line item when, and only when, the delivery's test declares a `SCORE` outcome with a maximum above 0, since LTI Deep Linking 2.0 section 3.2 requires the line item's `scoreMaximum` to be a "Positive decimal value", and the line item's `scoreMaximum` SHALL be that maximum.
+The resource link returned by deep linking SHALL carry a line item when, and only when, the version of the test that scores the delivery's attempts declares a `SCORE` outcome with a maximum above 0, since LTI Deep Linking 2.0 section 3.2 requires the line item's `scoreMaximum` to be a "Positive decimal value", and the line item's `scoreMaximum` SHALL be that maximum.
 
 #### Scenario: Test with a declared maximum score
 - **WHEN** the test declares `SCORE` with a maximum of 40
+- **THEN** the resource link carries a line item with a maximum score of 40
+
+#### Scenario: Assessment rescored with another maximum
+- **WHEN** an instructor links a delivery whose test version declares no maximum for `SCORE`, and which was rescored with a version that declares 40
 - **THEN** the resource link carries a line item with a maximum score of 40
 
 #### Scenario: Test without a declared maximum score

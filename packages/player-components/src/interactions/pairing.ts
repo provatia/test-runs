@@ -37,6 +37,7 @@ export const PAIRING_STYLES = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--provatia-semantic-space-gap-small);
+    background: var(--provatia-semantic-color-surface-default);
   }
   .side {
     padding-block: var(--provatia-semantic-space-gap-small);
@@ -119,32 +120,39 @@ export class Pairing {
   ) {
     const { pairs } = this.associations;
     const { language, strings } = this.#host.locale;
+    const { joint } = strings.association;
     return pairs.length === 0
       ? nothing
       : html`<div id="pairs-label" class="label" lang=${language}>
             ${strings.association.pairs}
           </div>
           <ul class="pairs" aria-labelledby="pairs-label">
-            ${pairs.map(
-              (pair, index) =>
-                html`<li>
-                  <span id=${`pair-${String(index)}`} class="pair">
-                    <span class="side">${side(pair[0], index, 0)}</span>
-                    ${pairIcon(strings.association.joint, language)}
-                    <span class="side">${side(pair[1], index, 1)}</span>
-                  </span>
-                  <button
-                    class="provatia-button"
-                    id=${`remove-${String(index)}`}
-                    aria-labelledby=${`remove-${String(index)} pair-${String(index)}`}
-                    aria-disabled=${this.#host.readOnly ? "true" : nothing}
-                    lang=${language}
-                    @click=${() => this.#remove(index)}
-                  >
-                    ${strings.association.remove}
-                  </button>
-                </li>`,
-            )}
+            ${pairs.map((pair, index) => {
+              const id = `pair-${String(index)}`;
+              const [first, second] = pair.map(
+                (identifier) => this.choices.get(identifier)?.element,
+              );
+              const name =
+                first && second && this.#host.nameOf?.(first, joint, second);
+              return html`<li>
+                <span id=${name ? nothing : id} class="pair">
+                  <span class="side">${side(pair[0], index, 0)}</span>
+                  ${pairIcon(joint, language)}
+                  <span class="side">${side(pair[1], index, 1)}</span>
+                </span>
+                ${name && html`<span id=${id} hidden>${name}</span>`}
+                <button
+                  class="provatia-button"
+                  id=${`remove-${String(index)}`}
+                  aria-labelledby=${`remove-${String(index)} ${id}`}
+                  aria-disabled=${this.#host.readOnly ? "true" : nothing}
+                  lang=${language}
+                  @click=${() => this.#remove(index)}
+                >
+                  ${strings.association.remove}
+                </button>
+              </li>`;
+            })}
           </ul>`;
   }
 

@@ -67,6 +67,23 @@ fn references(item: &AssessmentItem) -> Vec<(String, AssetKind)> {
     met
 }
 
+/// qti/content-model#Too many assets
+#[test]
+fn a_document_refers_to_at_most_1000_assets_and_stimuli() {
+    let item = |images: usize| {
+        AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false"><qti-assessment-stimulus-ref identifier="s" href="s.xml"/><qti-item-body><p><picture><source srcset="{}"/>
+<img src="mars.png" alt="Mars"/></picture></p></qti-item-body></qti-assessment-item>"#,
+            vec!["mars.png"; images].join(", ")
+        ))
+    };
+    item(998).expect("the stimulus, the images of the srcset, and the img are 1,000");
+    assert_eq!(
+        item(999).expect_err("one more is refused").to_string(),
+        "2:6: the document refers to more than 1,000 assets and stimuli, each image of a srcset counted"
+    );
+}
+
 /// The URL of each asset reference of `item`, in order.
 fn hrefs(item: &AssessmentItem) -> Vec<String> {
     references(item).into_iter().map(|(href, _)| href).collect()

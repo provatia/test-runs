@@ -13,6 +13,7 @@ import type {
 import type { ReactNode } from "react";
 
 import { Notice } from "../components/index.ts";
+import { measuredAs } from "../in-place.ts";
 import { isNamed } from "../language/named.ts";
 import type { Strings } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
@@ -27,10 +28,16 @@ export type Refusal = Answer<unknown> & {
 /**
  * What each field of a form must be, in the words of the locale, by the
  * JSON pointer under which the API names the field, or by the code of a
- * problem that concerns one field; and, by the code of any other problem,
- * what a screen says of it in the place of what every screen says.
+ * problem that concerns one field; by the code of any other problem, what a
+ * screen says of it in the place of what every screen says; and, by
+ * `changedAt`, what a field says that was changed by somebody else too.
  */
 export type FieldRules = Readonly<Record<string, string>>;
+
+/** The key of what the field `pointer` says of a change made meanwhile. */
+export function changedAt(pointer: string): string {
+  return `changed ${pointer}`;
+}
 
 /**
  * The problems whose detail names what the words of the locale cannot: the
@@ -79,12 +86,14 @@ export function detailsAt(
 /**
  * The property that shows a control's error: the rule of `rules` for the
  * field `pointer` when `refusal` names it, or for its problem when that
- * concerns the field, and none otherwise.
+ * concerns the field; else `changed`, what is said of a change of it made
+ * meanwhile, as `useEntered` gives it.
  */
 export function errorAt(
   refusal: Refusal | undefined,
   rules: FieldRules,
   pointer: string,
+  changed: string | undefined = rules[changedAt(pointer)],
 ): { readonly errorMessage?: string } {
   const code = refusal?.problem?.code;
   const rule =
@@ -92,7 +101,7 @@ export function errorAt(
       ? rules[code]
       : names(refusal, pointer)
         ? rules[pointer]
-        : undefined;
+        : changed;
   return rule === undefined ? {} : { errorMessage: rule };
 }
 
@@ -120,12 +129,46 @@ function summary(refusal: Refusal, strings: Strings): string {
   return isNamed(problems, code) ? problems[code] : strings.refused;
 }
 
+const refusalRef = measuredAs("--staff-refusal");
+
+/**
+ * What is said of a row of a list, which stays in view as the list is scrolled,
+ * since the button pressed may be far below it.
+ */
+export function OfRows({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <div ref={refusalRef} className="staff-refusal-of-rows">
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Why what several fields hold together is refused, such as a section
+ * without items, where they are: it takes the focus as a refused field
+ * does.
+ */
+export function RefusedGroup({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <div data-refused="" tabIndex={-1}>
+      <Notice tone="error">{children}</Notice>
+    </div>
+  );
+}
+
 /**
  * The notice of `refusal` as a whole, or nothing when there is none. An
  * entry that names a field of no rule in `rules`, so that no field shows it,
  * and the detail of a problem the locale has no words for, are given as the
- * API words them, in English. That of a row of a list stays in view as the
- * list is scrolled, since the button pressed may be far below it.
+ * API words them, in English.
  */
 export function RefusalNotice({
   refusal,
@@ -188,26 +231,5 @@ export function RefusalNotice({
       </div>
     </Notice>
   );
-  return isOfRows ? (
-    <div className="staff-refusal-of-rows">{notice}</div>
-  ) : (
-    notice
-  );
-}
-
-/**
- * Why what several fields hold together is refused, such as a section
- * without items, where they are: it takes the focus as a refused field
- * does.
- */
-export function RefusedGroup({
-  children,
-}: {
-  readonly children: ReactNode;
-}): ReactNode {
-  return (
-    <div data-refused="" tabIndex={-1}>
-      <Notice tone="error">{children}</Notice>
-    </div>
-  );
+  return isOfRows ? <OfRows>{notice}</OfRows> : notice;
 }

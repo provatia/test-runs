@@ -242,6 +242,11 @@ fn delivery_call(operation: &str, ids: &Identifiers) -> Option<Call> {
             delivery("/corrected-content"),
             Sender::Credential,
         ),
+        "get_annulment" => Call::new(
+            Method::GET,
+            delivery(&format!("/annulments/{}", ids.item)),
+            Sender::Credential,
+        ),
         _ => return None,
     };
     Some(call)

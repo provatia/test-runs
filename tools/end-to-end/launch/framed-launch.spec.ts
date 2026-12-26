@@ -8,11 +8,13 @@ import {
 import { planetsItems } from "@provatia/kernel-testing/planets-package";
 
 import {
+  begin,
   learningPlatformUrl,
+  newLearner,
   RESOURCE_LINK,
   REVIEWED_RESOURCE_LINK,
-} from "./addresses.ts";
-import { completePlanets } from "./planets.ts";
+} from "./learning-platform.ts";
+import { completePlanets } from "./player-page.ts";
 
 /** What the first item of the planets test asks. */
 function firstPrompt(): string {
@@ -44,15 +46,13 @@ async function launchFramed(
   user: string,
   link: string,
 ): Promise<FrameLocator> {
-  const framed = new URL("/framed-launch", learningPlatformUrl());
-  framed.search = new URLSearchParams([
-    ["user", user],
-    ["link", link],
-    ["role", "Learner"],
-    ["locale", "id"],
-  ]).toString();
   await keepNoCookie(page.context());
-  await page.goto(framed.href);
+  await begin(page, "/framed-launch", {
+    user,
+    link,
+    role: "Learner",
+    locale: "id",
+  });
   return page.frameLocator('iframe[name="tool"]');
 }
 
@@ -64,8 +64,7 @@ test("a learner launched in a frame of the learning platform's page, through its
   context,
   page,
 }) => {
-  const user = `learner-${crypto.randomUUID()}`;
-  const tool = await launchFramed(page, user, RESOURCE_LINK);
+  const tool = await launchFramed(page, newLearner(), RESOURCE_LINK);
   await expect(tool.getByText(firstPrompt(), { exact: true })).toBeVisible();
   await expect(tool.locator("html")).toHaveAttribute("lang", "id");
   await expect(tool.getByRole("button", { name: "Lanjut" })).toBeVisible();
@@ -80,14 +79,12 @@ test("a learner who finished the test opens it again in such a frame, and sees t
   context,
   page,
 }) => {
-  const user = `learner-${crypto.randomUUID()}`;
-  const launch = new URL("/launch", learningPlatformUrl());
-  launch.search = new URLSearchParams([
-    ["user", user],
-    ["link", REVIEWED_RESOURCE_LINK],
-    ["role", "Learner"],
-  ]).toString();
-  await page.goto(launch.href);
+  const user = newLearner();
+  await begin(page, "/launch", {
+    user,
+    link: REVIEWED_RESOURCE_LINK,
+    role: "Learner",
+  });
   await completePlanets(page);
 
   const tool = await launchFramed(page, user, REVIEWED_RESOURCE_LINK);
@@ -111,34 +108,30 @@ test("a learner who finished the test opens it again in such a frame, and sees t
 test("a page of another site that frames a login is told nothing of it", async ({
   page,
 }) => {
-  const elsewhere = new URL("/framed-launch", learningPlatformUrl());
-  elsewhere.hostname = "localhost";
-  elsewhere.search = new URLSearchParams([
-    ["user", "learner-1"],
-    ["link", RESOURCE_LINK],
-    ["role", "Learner"],
-  ]).toString();
   await page.addInitScript(() => {
     addEventListener("message", () => {
       document.title = "Told";
     });
   });
   const goesOn = page.waitForRequest("**/authorize?*");
-  await page.goto(elsewhere.href);
+  await begin(
+    page,
+    "/framed-launch",
+    { user: "learner-1", link: RESOURCE_LINK, role: "Learner" },
+    learningPlatformUrl().replace("127.0.0.1", "localhost"),
+  );
   await goesOn;
   await expect(page).toHaveTitle("Course");
 });
 
 /** Launches a learner in `page`, a tab that no page framed or opened. */
 async function launchInTab(page: Page): Promise<void> {
-  const launch = new URL("/launch", learningPlatformUrl());
-  launch.search = new URLSearchParams([
-    ["user", `learner-${crypto.randomUUID()}`],
-    ["link", RESOURCE_LINK],
-    ["role", "Learner"],
-    ["storage_target", "_parent"],
-  ]).toString();
-  await page.goto(launch.href);
+  await begin(page, "/launch", {
+    user: newLearner(),
+    link: RESOURCE_LINK,
+    role: "Learner",
+    storage_target: "_parent",
+  });
 }
 
 /** lti/messages#Launch in a tab of its own */

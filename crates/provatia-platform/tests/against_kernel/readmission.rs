@@ -162,6 +162,30 @@ async fn the_browser_admitted_before_keeps_the_attempt_while_the_entry_waits() {
     assert_eq!(kernel_status(&reloaded, &attempt).await, StatusCode::OK);
 }
 
+/// platform/entries#Code replaced during the attempt
+#[tokio::test]
+async fn a_code_replaced_during_the_attempt_leaves_it_to_its_candidate() {
+    let published = Published::of_package(&timed_package(1..=2, 3_000), 1).await;
+    let entry = published.entry();
+    let first = admitted(&published, entry).await;
+    let (_, attempt) = taken_attempt(&published, &first).await;
+
+    let examination = &published.examination;
+    let path = format!("/v1/examinations/{examination}/entries/{entry}/access-code");
+    let replaced = (published.instance)
+        .post(&path, &published.session, None)
+        .await;
+
+    let code = replaced.json_with(StatusCode::OK)["access_code"].clone();
+    let (_, same) = taken_attempt(&published, &first).await;
+    assert_eq!(same, attempt);
+    let code = code.as_str().expect("the new code");
+    let entered = published.instance.enter(&code).await;
+    let entered = entered.json_with(StatusCode::CREATED);
+    assert_eq!(entered["candidate_entry"]["state"], "waiting", "{entered}");
+    assert_eq!(followed(&published, &first).await["state"], "admitted");
+}
+
 /// platform/admission#Time runs out while waiting for a readmission
 #[tokio::test]
 async fn an_entry_whose_attempt_runs_out_while_it_waits_is_completed_and_says_so() {

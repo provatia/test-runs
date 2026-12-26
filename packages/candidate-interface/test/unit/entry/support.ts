@@ -8,19 +8,14 @@ import type {
   EndedEntryToken,
   Entered,
   ProblemCode,
+  ReportDocumentRequest,
 } from "@provatia/platform-client";
 import type { PositionChange } from "@provatia/player";
 import { afterEach, beforeEach, expect, onTestFinished, vi } from "vitest";
 
 import * as enteredFlow from "../../../src/entry/accepted-code/flow.ts";
-import {
-  askAgain,
-  type Endpoints,
-  enter,
-  retry,
-  start,
-  wayOf,
-} from "../../../src/entry/flow.ts";
+import * as endpoints from "../../../src/entry/api.ts";
+import { enter, retry, start, wayOf } from "../../../src/entry/flow.ts";
 import type { View } from "../../../src/entry/views.ts";
 import { REFUSED, WAITING } from "../../entry.ts";
 
@@ -65,6 +60,7 @@ export const RESULTS: CandidateResults = {
   reviewable: true,
   solutions_readable: false,
   attempts_left: 0,
+  rank_to_come: false,
   results: [
     {
       attempt: "att_1",
@@ -86,6 +82,14 @@ export const RESULTS: CandidateResults = {
 export const [RESULT] = RESULTS.results as [
   CandidateResults["results"][number],
 ];
+
+/** The page of those results. */
+export const RELEASED = {
+  page: "result",
+  name: "Ani Wulandari",
+  read: RESULTS,
+  unopened: undefined,
+} as const;
 
 /** An answer that carries out a request. */
 export function ok<Value>(value: Value): Answer<Value> {
@@ -128,17 +132,11 @@ export function unanswered(): Promise<never> {
 
 /** An assessment platform whose endpoints each test answers for. */
 export function platform() {
-  return {
-    enter: vi.fn<Endpoints["enter"]>(unanswered),
-    follow: vi.fn<Endpoints["follow"]>(unanswered),
-    attemptAccess: vi.fn<Endpoints["attemptAccess"]>(unanswered),
-    results: vi.fn<Endpoints["results"]>(unanswered),
-    reviewAccess: vi.fn<Endpoints["reviewAccess"]>(unanswered),
-    start: vi.fn<Endpoints["start"]>(unanswered),
-    choice: vi.fn<Endpoints["choice"]>(unanswered),
-    choose: vi.fn<Endpoints["choose"]>(unanswered),
-    report: vi.fn<Endpoints["report"]>(unanswered),
-  };
+  const answering = vi.mockObject({ ...endpoints });
+  for (const endpoint of Object.values(answering)) {
+    endpoint.mockImplementation(unanswered);
+  }
+  return answering;
 }
 
 /** A tab that holds `entryToken`, if given, with its flow and its views. */
@@ -146,7 +144,7 @@ export function tab(entryToken?: string) {
   const held = new Map<string, string>(
     entryToken === undefined ? [] : [[KEY, entryToken]],
   );
-  const endpoints = platform();
+  const answering = platform();
   const loadPlayer = vi.fn(() => Promise.resolve(true));
   const loadReport = vi.fn(() => Promise.resolve(true));
   const loadEntered = vi.fn<() => Promise<typeof enteredFlow | undefined>>(() =>
@@ -160,7 +158,7 @@ export function tab(entryToken?: string) {
   const views: View[] = [];
   const languages: (readonly string[])[] = [];
   const way = wayOf({
-    endpoints,
+    endpoints: answering,
     loadPlayer,
     loadReport,
     loadEntered,
@@ -182,10 +180,12 @@ export function tab(entryToken?: string) {
   const { choose, complete, openReport, retake, review } = enteredFlow;
   // What the controls of the pages and the page itself do.
   const flow = {
-    ask: () => askAgain(way),
+    ask: () => enteredFlow.goBack(way),
     choose: (chosen: Choice) => choose(way, chosen),
     complete: (change: PositionChange, allSaved: boolean) =>
       complete(way, change, allSaved),
+    downloadReport: (printed: ReportDocumentRequest) =>
+      enteredFlow.downloadReport(way, printed),
     enter: (typed: string) => enter(way, typed),
     openReport: (number: string) => openReport(way, number),
     retake: () => retake(way),
@@ -199,7 +199,7 @@ export function tab(entryToken?: string) {
   };
   return {
     flow,
-    endpoints,
+    endpoints: answering,
     loadPlayer,
     loadReport,
     loadEntered,
@@ -217,12 +217,15 @@ export function tab(entryToken?: string) {
  */
 export function swallowRequests(): readonly string[] {
   const sent: string[] = [];
-  vi.stubGlobal("fetch", (path: string, { signal }: RequestInit) => {
-    sent.push(path);
-    return new Promise((_, reject) => {
-      signal?.addEventListener("abort", () => reject(signal.reason as Error));
-    });
-  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, { signal }: RequestInit) => {
+      sent.push(path);
+      return new Promise((_, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason as Error));
+      });
+    }),
+  );
   onTestFinished(() => {
     vi.unstubAllGlobals();
   });
@@ -309,6 +312,7 @@ export const CANCELLING: CandidateEntry = {
 /** The end page that offers the result of `RESULTS` to keep or cancel. */
 export const OFFERED = {
   ...ENDED,
+  endedAt: RESULT.completed_at,
   choice: RESULT,
 } as const;
 

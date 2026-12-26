@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
+use crate::queue::{self, Kind};
 
 provatia_api::named_values! {
     /// What the candidate of a completed attempt chose to do with its result
@@ -60,8 +61,8 @@ pub(crate) struct AdmittedAttempt {
     pub(crate) chosen: Option<Choice>,
     /// Whether a request terminated it, the measure for misconduct.
     pub(crate) terminated: bool,
-    /// Whether an item of its result kept its score in a rescoring that
-    /// could not score it again.
+    /// Whether its result, or an item of it, kept its score in a rescoring
+    /// that could not score it again.
     pub(crate) not_rescored: bool,
 }
 
@@ -121,6 +122,15 @@ pub(crate) async fn list_completed_attempts(
     .await
 }
 
+/// An attempt and its entry.
+#[derive(sqlx::FromRow)]
+struct AttemptOfEntry {
+    #[sqlx(rename = "entry_id")]
+    entry: EntryId,
+    #[sqlx(flatten)]
+    attempt: AdmittedAttempt,
+}
+
 /// The attempts each of `entries`, of the organisation `transaction` acts
 /// for, was admitted to, in the order they started; an entry admitted to
 /// none is left out.
@@ -137,7 +147,11 @@ pub(crate) async fn list_attempts_of_each(
     .bind(entries)
     .fetch_all(transaction)
     .await?;
-    Ok(by_entry(rows))
+    let mut attempts: HashMap<EntryId, Vec<AdmittedAttempt>> = HashMap::new();
+    for AttemptOfEntry { entry, attempt } in rows {
+        attempts.entry(entry).or_default().push(attempt);
+    }
+    Ok(attempts)
 }
 
 /// The attempts of `examination`, of the organisation `transaction` acts for,
@@ -164,46 +178,6 @@ pub(crate) async fn list_documented_attempts(
         .collect())
 }
 
-/// The attempts each entry of `examination`, of the organisation
-/// `transaction` acts for, was admitted to, in the order they started; an
-/// entry admitted to none is left out.
-pub(crate) async fn list_attempts_of_examination(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<HashMap<EntryId, Vec<AdmittedAttempt>>, sqlx::Error> {
-    let rows: Vec<AttemptOfEntry> = sqlx::query_as(concat!(
-        "SELECT attempts.entry_id, attempts.attempt_id, attempts.started_at,
-                attempts.completed_at IS NOT NULL AS completed, attempts.chosen, ",
-        terminated!("attempts"),
-        " AS terminated, attempts.not_rescored
-         FROM entries JOIN entry_attempts AS attempts USING (organization_id, entry_id)
-         WHERE entries.examination_id = $1
-         ORDER BY attempts.started_at, attempts.attempt_id"
-    ))
-    .bind(examination)
-    .fetch_all(transaction)
-    .await?;
-    Ok(by_entry(rows))
-}
-
-/// An attempt and its entry.
-#[derive(sqlx::FromRow)]
-struct AttemptOfEntry {
-    #[sqlx(rename = "entry_id")]
-    entry: EntryId,
-    #[sqlx(flatten)]
-    attempt: AdmittedAttempt,
-}
-
-/// The attempts `rows` hold, by entry in the order of `rows`.
-fn by_entry(rows: Vec<AttemptOfEntry>) -> HashMap<EntryId, Vec<AdmittedAttempt>> {
-    let mut attempts: HashMap<EntryId, Vec<AdmittedAttempt>> = HashMap::new();
-    for AttemptOfEntry { entry, attempt } in rows {
-        attempts.entry(entry).or_default().push(attempt);
-    }
-    attempts
-}
-
 /// Whether an attempt of an entry of `examination`, of the organisation
 /// `transaction` acts for, is open.
 pub(crate) async fn load_open_attempt(
@@ -220,9 +194,9 @@ pub(crate) async fn load_open_attempt(
     .await
 }
 
-/// The completion of an attempt: which, by whom, where that is known, and
-/// when the kernel completed it.
-type CompletedInKernel<'a> = (&'a AttemptId, Option<EventActor>, OffsetDateTime);
+/// The completion of an attempt: which, by whom, and when the kernel completed
+/// it, the last two where they are known.
+type CompletedInKernel<'a> = (&'a AttemptId, Option<EventActor>, Option<OffsetDateTime>);
 
 /// Records each of `completions`, and returns the attempts that were open.
 /// What the kernel completed by itself from the end of the examination on,
@@ -242,7 +216,7 @@ pub(crate) async fn update_completed_at(
             })
         })
         .collect();
-    let times: Vec<OffsetDateTime> = completions.iter().map(|(.., at)| *at).collect();
+    let times: Vec<Option<OffsetDateTime>> = completions.iter().map(|(.., at)| *at).collect();
     let completed: Vec<String> = sqlx::query_scalar(
         "UPDATE entry_attempts AS attempt SET completed_at = now(),
                 completed_by = CASE completion.actor
@@ -331,12 +305,14 @@ pub(crate) struct ReadOutcomes {
     pub(crate) processing_stopped: bool,
     /// Whether an item kept its score in a rescoring that could not score
     /// it again.
-    pub(crate) not_rescored: bool,
+    pub(crate) items_left: bool,
 }
 
 /// Keeps, for each of `read`, what was read of the result of an attempt,
 /// unless a later revision is kept already. A result recorded to be final
-/// that a rescoring left without a score is so no more.
+/// that a rescoring left without a score is so no more. An entry that holds
+/// another score from elsewhere than the result is due to send its own
+/// ([`given_scores`](super::given_scores)).
 pub(crate) async fn update_outcomes(
     transaction: &mut PgConnection,
     read: &[(&AttemptId, &ReadOutcomes)],
@@ -357,7 +333,7 @@ pub(crate) async fn update_outcomes(
         .iter()
         .map(|(_, read)| sqlx::types::Json(&read.awaiting))
         .collect();
-    let not_rescored: Vec<bool> = read.iter().map(|(_, read)| read.not_rescored).collect();
+    let items_left: Vec<bool> = read.iter().map(|(_, read)| read.items_left).collect();
     let stopped: Vec<bool> = read
         .iter()
         .map(|(_, read)| read.processing_stopped)
@@ -365,28 +341,65 @@ pub(crate) async fn update_outcomes(
     let is_final: Vec<bool> = read.iter().map(|(_, read)| read.is_final).collect();
     // An attempt read twice in a page keeps its later revision; one read
     // earlier than what is kept leaves it.
-    sqlx::query(
-        "UPDATE entry_attempts
-         SET result_revision = read.revision, numeric_outcomes = read.scores,
-             awaiting_outcomes = ARRAY(SELECT jsonb_array_elements_text(read.awaiting)),
-             not_rescored = read.not_rescored, processing_stopped = read.stopped,
-             finalized_at = CASE WHEN read.is_final THEN finalized_at END
-         FROM (SELECT DISTINCT ON (attempt_id) *
-               FROM unnest($1::text[], $2::integer[], $3::jsonb[], $4::jsonb[], $5::boolean[],
-                           $6::boolean[], $7::boolean[])
-                    AS read (attempt_id, revision, scores, awaiting, not_rescored, stopped, is_final)
-               ORDER BY attempt_id, revision DESC) AS read
-         WHERE entry_attempts.attempt_id = read.attempt_id
-           AND (entry_attempts.result_revision IS NULL
-                OR entry_attempts.result_revision < read.revision)",
+    let due: Vec<OffsetDateTime> = sqlx::query_scalar(
+        "WITH kept AS (
+             UPDATE entry_attempts
+             SET result_revision = read.revision, numeric_outcomes = read.scores,
+                 awaiting_outcomes = ARRAY(SELECT jsonb_array_elements_text(read.awaiting)),
+                 items_left = read.items_left, processing_stopped = read.stopped,
+                 finalized_at = CASE WHEN read.is_final THEN finalized_at END
+             FROM (SELECT DISTINCT ON (attempt_id) *
+                   FROM unnest($1::text[], $2::integer[], $3::jsonb[], $4::jsonb[], $5::boolean[],
+                               $6::boolean[], $7::boolean[])
+                        AS read (attempt_id, revision, scores, awaiting, items_left, stopped,
+                                 is_final)
+                   ORDER BY attempt_id, revision DESC) AS read
+             WHERE entry_attempts.attempt_id = read.attempt_id
+               AND (entry_attempts.result_revision IS NULL
+                    OR entry_attempts.result_revision < read.revision)
+             RETURNING entry_id, scores, awaiting
+         )
+         UPDATE entries AS entry SET outcomes_due_at = now()
+         FROM kept
+         WHERE entry.entry_id = kept.entry_id
+           AND EXISTS (SELECT FROM jsonb_each(entry.outcomes) AS given (outcome, score)
+                       WHERE kept.awaiting ? outcome
+                          OR kept.scores -> outcome IS DISTINCT FROM
+                             coalesce(score #> '{value,base,float}',
+                                      score #> '{value,base,integer}'))
+         RETURNING entry.outcomes_due_at",
     )
     .bind(&attempts)
     .bind(&revisions)
     .bind(&numeric)
     .bind(&awaiting)
-    .bind(&not_rescored)
+    .bind(&items_left)
     .bind(&stopped)
     .bind(&is_final)
+    .fetch_all(&mut *transaction)
+    .await?;
+    if let Some(due_at) = due.first() {
+        queue::insert(transaction, Kind::GivenScores, *due_at).await?;
+    }
+    Ok(())
+}
+
+/// Records that the last rescoring of `examination` skipped `skipped`, and no
+/// other attempt.
+pub(crate) async fn update_skipped(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    skipped: &[AttemptId],
+) -> Result<(), sqlx::Error> {
+    let skipped: Vec<&str> = skipped.iter().map(AttemptId::as_str).collect();
+    sqlx::query(
+        "UPDATE entry_attempts AS attempt SET skipped = NOT attempt.skipped
+         FROM entries
+         WHERE entries.entry_id = attempt.entry_id AND entries.examination_id = $1
+           AND attempt.skipped <> (attempt.attempt_id = ANY($2))",
+    )
+    .bind(examination)
+    .bind(skipped)
     .execute(transaction)
     .await?;
     Ok(())
@@ -507,11 +520,11 @@ pub struct StartedAttempt<'a> {
     pub grants_breaks: bool,
 }
 
-/// Records `attempt` as one of the admitted entry `entry`, unless it is one of its attempts already, and
-/// the attempt the kernel started last as the entry's, since two starts may
-/// be recorded in another order than the kernel's. Returns the attempts the
-/// entry has made and whether `attempt` was new to it; `None` when the entry
-/// is not admitted.
+/// Records `attempt` as one of the admitted entry `entry`, unless it is one
+/// of its attempts already, and the attempt the kernel started last as the
+/// entry's, since two starts may be recorded in another order than the
+/// kernel's. Returns the attempts the entry has made and whether `attempt`
+/// was new to it; `None` when the entry is not admitted.
 ///
 /// # Errors
 ///
@@ -589,7 +602,7 @@ pub(crate) async fn update_chosen(
     attempt: &AttemptId,
     choice: Choice,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE entry_attempts SET chosen = $2, chosen_at = now() WHERE attempt_id = $1")
+    sqlx::query("UPDATE entry_attempts SET chosen = $2 WHERE attempt_id = $1")
         .bind(attempt.as_str())
         .bind(choice)
         .execute(transaction)

@@ -23,18 +23,17 @@ pub(crate) use body::stimulus;
 pub use item::DeclaredVariables;
 pub(crate) use item::{item, outcome_declaration};
 pub(crate) use test::{section, test};
-use value_types::differ;
-pub(crate) use value_types::{misfit, value_type};
+use value_types::{Taken, differ, misfit, value_type};
 
 use std::collections::HashMap;
 
 use crate::diagnostics::{Location, Position, excerpt};
 use crate::element::read::Reporter;
-use crate::pattern::RegularExpression;
+use crate::pattern;
 use crate::simple_types::{Identifier, Shape};
 use crate::test::AssessmentSectionRef;
 use crate::variables::{
-    AreaMapping, BaseType, Cardinality, ContextDeclaration, OutcomeDeclaration,
+    AreaMapping, BaseType, Cardinality, ContextDeclaration, LookupTable, OutcomeDeclaration,
     ResponseDeclaration, TemplateDeclaration, ValueType,
 };
 
@@ -73,8 +72,8 @@ impl VariableKind {
 /// its value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Tables {
-    /// A lookup table, as an outcome variable's may have.
-    lookup: bool,
+    /// What a lookup table takes, as an outcome variable's may have one.
+    lookup: Option<Taken>,
     /// A `qti-mapping`, as a response variable's may have.
     mapping: bool,
     /// A `qti-area-mapping`, as a response variable's may have.
@@ -96,7 +95,7 @@ enum AreaMappingTable {
 impl Tables {
     /// No table.
     const NONE: Self = Self {
-        lookup: false,
+        lookup: None,
         mapping: false,
         area_mapping: AreaMappingTable::Absent,
     };
@@ -192,7 +191,16 @@ impl Variable {
         let (cardinality, base_type) = (declaration.cardinality, declaration.base_type);
         Self {
             tables: Tables {
-                lookup: declaration.lookup_table.is_some(),
+                // QTI 3.0.1 information model, Table 5.87.2.
+                lookup: match &declaration.lookup_table {
+                    Some(LookupTable::MatchTable(_)) => Some(Taken::single(&[BaseType::Integer])),
+                    Some(LookupTable::InterpolationTable(_)) => Some(Taken::single(&[
+                        BaseType::Integer,
+                        BaseType::Float,
+                        BaseType::Duration,
+                    ])),
+                    None => None,
+                },
                 ..Tables::NONE
             },
             ..Self::declared(
@@ -228,7 +236,8 @@ fn in_percentages(mapping: &AreaMapping) -> bool {
 /// concerns was read from.
 struct Report<'r> {
     reporter: &'r mut Reporter,
-    /// Where a node built in code is reported: the document's root element.
+    /// Where a node that does not know its place is reported: the document's
+    /// root element, or a node around it that knows its own.
     root: Position,
     /// The section document the nodes reported were read from, when a test
     /// that includes it is checked.
@@ -246,7 +255,8 @@ impl<'r> Report<'r> {
         }
     }
 
-    /// Where `location` was read from, or else the root element.
+    /// Where `location` was read from, or else the nearest node around it
+    /// that knows its place.
     fn position(&self, location: &Location) -> Position {
         location.position().unwrap_or(self.root)
     }
@@ -274,7 +284,7 @@ impl<'r> Report<'r> {
     /// from `location`, unless it is a regular expression of XML Schema
     /// Part 2, Appendix F.
     fn pattern(&mut self, element: &str, attribute: &str, pattern: &str, location: &Location) {
-        if let Err(error) = pattern.parse::<RegularExpression>() {
+        if let Err(error) = pattern::check(pattern) {
             self.at(
                 location,
                 format!(
@@ -282,6 +292,16 @@ impl<'r> Report<'r> {
                     excerpt(pattern)
                 ),
             );
+        }
+    }
+
+    /// A report, on the same diagnostics, of the nodes that the one read from
+    /// `location` holds.
+    fn within(&mut self, location: &Location) -> Report<'_> {
+        Report {
+            root: self.position(location),
+            reporter: &mut *self.reporter,
+            included: self.included,
         }
     }
 
@@ -297,6 +317,7 @@ impl<'r> Report<'r> {
 }
 
 /// A section document that a test includes.
+#[derive(Clone, Copy)]
 struct IncludedDocument<'m> {
     /// The document, as a diagnostic names it.
     name: &'m str,

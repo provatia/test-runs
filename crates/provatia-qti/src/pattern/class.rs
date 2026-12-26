@@ -24,15 +24,21 @@ pub(super) fn complement(set: &ClassUnicode) -> ClassUnicode {
     others
 }
 
+/// `set`, and the XML characters that it does not hold. Building the second
+/// takes longer than reading the escape that names it, so each is built once.
+fn both(set: ClassUnicode) -> [ClassUnicode; 2] {
+    let others = complement(&set);
+    [set, others]
+}
+
 fn unicode(ranges: &[(char, char)]) -> ClassUnicode {
     let ranges = ranges.iter();
     ClassUnicode::new(ranges.map(|&(first, last)| ClassUnicodeRange::new(first, last)))
 }
 
-/// The multi-character escapes of one lowercase letter, by that letter. A
-/// pattern of 10,000 characters may hold an escape 5,000 times, so each set
-/// is built once.
-static MULTI_CHARACTER: LazyLock<BTreeMap<char, ClassUnicode>> = LazyLock::new(|| {
+/// The multi-character escapes of one lowercase letter, by that letter, each
+/// with its complement.
+static MULTI_CHARACTER: LazyLock<BTreeMap<char, [ClassUnicode; 2]>> = LazyLock::new(|| {
     let name_start = [&xml::NAME_START[..], &[(':', ':')]].concat();
     let name = [&name_start[..], &xml::NAME_CONTINUATION].concat();
     // `[#x0000-#x10FFFF]-[\p{P}\p{Z}\p{C}]`.
@@ -41,48 +47,55 @@ static MULTI_CHARACTER: LazyLock<BTreeMap<char, ClassUnicode>> = LazyLock::new(|
         word.difference(&general_category(category));
     }
     BTreeMap::from([
-        ('s', set(&[(' ', ' '), ('\t', '\n'), ('\r', '\r')])),
-        ('i', set(&name_start)),
-        ('c', set(&name)),
-        ('d', general_category("Nd")),
-        ('w', word),
+        ('s', both(set(&[(' ', ' '), ('\t', '\n'), ('\r', '\r')]))),
+        ('i', both(set(&name_start))),
+        ('c', both(set(&name))),
+        ('d', both(general_category("Nd"))),
+        ('w', both(word)),
     ])
 });
 
-/// The general categories of Appendix F's productions [28] to [35], by
-/// name, each built once.
-static CATEGORIES: LazyLock<BTreeMap<&str, ClassUnicode>> = LazyLock::new(|| {
+/// The general categories of Appendix F's productions \[28\] to \[35\], by
+/// name, each with its complement.
+static CATEGORIES: LazyLock<BTreeMap<&str, [ClassUnicode; 2]>> = LazyLock::new(|| {
     [
         "L", "Lu", "Ll", "Lt", "Lm", "Lo", "M", "Mn", "Mc", "Me", "N", "Nd", "Nl", "No", "P", "Pc",
         "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "Z", "Zs", "Zl", "Zp", "S", "Sm", "Sc", "Sk", "So",
         "C", "Cc", "Cf", "Co", "Cn",
     ]
     .into_iter()
-    .map(|name| (name, general_category(name)))
+    .map(|name| (name, both(general_category(name))))
     .collect()
 });
 
-/// The multi-character escape `\letter` of a lowercase letter, or `None`
-/// when no such escape exists.
-pub(super) fn multi_character(letter: char) -> Option<ClassUnicode> {
-    MULTI_CHARACTER.get(&letter).cloned()
+/// The blocks of Appendix F's table, by name, each with its complement.
+static BLOCK_SETS: LazyLock<BTreeMap<&str, [ClassUnicode; 2]>> = LazyLock::new(|| {
+    let mut ranges: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for &(name, first, last) in BLOCKS {
+        ranges.entry(name).or_default().push((first, last));
+    }
+    let sets = ranges.into_iter();
+    sets.map(|(name, ranges)| (name, both(set(&ranges))))
+        .collect()
+});
+
+/// The multi-character escape `\letter` of a lowercase letter, with its
+/// complement, that of the uppercase one, or `None` when no such escape
+/// exists.
+pub(super) fn multi_character(letter: char) -> Option<&'static [ClassUnicode; 2]> {
+    MULTI_CHARACTER.get(&letter)
 }
 
-/// The characters of the general category `name`, or `None` when Appendix
-/// F's productions [28] to [35] do not name it.
-pub(super) fn category(name: &str) -> Option<ClassUnicode> {
-    CATEGORIES.get(name).cloned()
+/// The characters of the general category `name`, and the others, or `None`
+/// when Appendix F's productions \[28\] to \[35\] do not name it.
+pub(super) fn category(name: &str) -> Option<&'static [ClassUnicode; 2]> {
+    CATEGORIES.get(name)
 }
 
-/// The characters of the block `name`, or `None` when Appendix F's table
-/// does not recognise it.
-pub(super) fn block(name: &str) -> Option<ClassUnicode> {
-    let ranges: Vec<(char, char)> = BLOCKS
-        .iter()
-        .filter(|(block, _, _)| *block == name)
-        .map(|&(_, first, last)| (first, last))
-        .collect();
-    (!ranges.is_empty()).then(|| set(&ranges))
+/// The characters of the block `name`, and the others, or `None` when
+/// Appendix F's table does not recognise it.
+pub(super) fn block(name: &str) -> Option<&'static [ClassUnicode; 2]> {
+    BLOCK_SETS.get(name)
 }
 
 /// The characters of the general category `name` in `regex_syntax`'s
@@ -105,7 +118,7 @@ mod tests {
 
     #[test]
     fn every_category_of_appendix_f_has_characters() {
-        for (name, set) in CATEGORIES.iter() {
+        for (name, [set, _]) in CATEGORIES.iter() {
             assert!(!set.ranges().is_empty(), "{name} has characters");
         }
     }
@@ -119,9 +132,9 @@ mod tests {
 
     #[test]
     fn a_block_with_two_rows_holds_both() {
-        let specials = block("Specials").expect("Appendix F recognises Specials");
+        let [specials, _] = block("Specials").expect("Appendix F recognises Specials");
         let ranges = [('\u{FEFF}', '\u{FEFF}'), ('\u{FFF0}', '\u{FFFD}')];
-        assert_eq!(specials, set(&ranges));
+        assert_eq!(*specials, set(&ranges));
         assert_eq!(block("basiclatin"), None);
     }
 }

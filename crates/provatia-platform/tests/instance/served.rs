@@ -33,11 +33,6 @@ impl Served {
     /// Runs the executable at `executable` with `serve` on `database`, as a
     /// client of the kernel at `kernel_url`, with `variables` besides, on a
     /// port of `127.0.0.1` the system chooses, once it answers readiness.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the process does not start, or does not listen and answer
-    /// readiness with 200 within 30 s of each other.
     pub(crate) async fn start(
         database: &PlatformDatabase,
         executable: &str,
@@ -105,14 +100,12 @@ impl Served {
     }
 
     /// The process's base URL.
-    #[must_use]
     pub(crate) fn url(&self) -> &Url {
         &self.url
     }
 
     /// The log records and the errors the process has written so far, one
     /// a line.
-    #[must_use]
     pub(crate) fn log(&self) -> Vec<String> {
         self.log
             .lock()
@@ -127,10 +120,6 @@ impl Served {
     }
 
     /// Sends the process `SIGTERM`, as an orchestrator stopping it does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `kill` does not run or fails.
     pub(crate) fn terminate(&self) {
         let sent = Command::new("kill")
             .args(["-TERM", &self.child.id().to_string()])
@@ -140,10 +129,6 @@ impl Served {
     }
 
     /// How the process exited, and when, once it does or after 30 s.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the process's state cannot be read.
     pub(crate) async fn exited(&mut self) -> Option<(ExitStatus, Instant)> {
         let deadline = Instant::now() + DEADLINE;
         loop {
@@ -172,10 +157,6 @@ impl Drop for Served {
 /// The status readiness of the instance at `url` answers with, once
 /// `expected` or after 30 s; `None` when the instance does not answer, as
 /// before it accepts connections or once it accepts none.
-///
-/// # Panics
-///
-/// Panics if the readiness path does not join `url`.
 pub(crate) async fn readiness_once(url: &Url, expected: StatusCode) -> Option<StatusCode> {
     let deadline = Instant::now() + DEADLINE;
     loop {
@@ -196,10 +177,6 @@ pub(crate) async fn readiness_once(url: &Url, expected: StatusCode) -> Option<St
 /// The address that the process whose log records are `log` says it listens
 /// on, once it does; `None` when it does not within 30 s, as when it exits
 /// before.
-///
-/// # Panics
-///
-/// Panics if the record names no address.
 async fn listened_on(log: &Mutex<Vec<String>>) -> Option<String> {
     let deadline = Instant::now() + DEADLINE;
     loop {

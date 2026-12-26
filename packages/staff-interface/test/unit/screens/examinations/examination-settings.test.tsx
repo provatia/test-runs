@@ -272,86 +272,188 @@ test("the time a colleague gave meanwhile is shown once the settings are refused
   expect(formOf(host).title.value).toBe("Mars, again");
 });
 
-/** platform/staff-interface/actions#Settings saved, and the answer lost */
-test("settings whose answer was lost are saved once pressed again, and not said to be changed meanwhile", async () => {
-  let tag = 1;
-  let title = DRAFT.title;
-  const saves: string[] = [];
+/** platform/staff-interface/examinations#Published while its settings are changed */
+test("settings entered while the examination is published are saved once pressed again, without what no longer changes", async () => {
+  const saves: unknown[] = [];
   answerRequests((path, body) => {
     if (path.startsWith("/v1/tests/tst_1")) {
       return SIMAK;
     }
     if (body !== undefined) {
-      saves.push(body);
-      if (saves.length > 1) {
+      saves.push(JSON.parse(body));
+      if (saves.length === 1) {
+        return Response.json(...refusal(409, "examination_published"));
+      }
+    }
+    return {
+      ...DRAFT,
+      id: "exm_published",
+      state: saves.length === 0 ? "draft" : "published",
+    };
+  });
+  const { host } = showScreen(
+    <ChangeExamination id="exm_published" scopes={["examinations:write"]} />,
+  );
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  const limit = () => host.querySelector("input[name=attempt_limit]");
+  const { title, submit } = formOf(host);
+  await userEvent.fill(limit() ?? title, "3");
+  await userEvent.fill(title, "Mars, again");
+  press(submit);
+  await expect.poll(limit).toBeNull();
+  expect(host.querySelector("[role=alert]")?.textContent).toContain(
+    ENGLISH.problems.examination_published,
+  );
+  expect(host.textContent).toContain(`${WORDS.attemptLimit}: 1`);
+  expect(formOf(host).title.value).toBe("Mars, again");
+  press(formOf(host).submit);
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe("/examinations/exm_published");
+  expect(saves).toEqual([
+    { title: "Mars, again", attempt_limit: 3 },
+    { title: "Mars, again" },
+  ]);
+});
+
+/** platform/staff-interface/actions#Times changed by two people */
+test("a time changed over a colleague's stays and says so at its field alone, beside the title the colleague gave", async () => {
+  let kept: ExaminationInFull = { ...DRAFT, id: "exm_times" };
+  let changes = 0;
+  answerRequests((path, body, headers) => {
+    if (path.startsWith("/v1/tests/tst_1")) {
+      return SIMAK;
+    }
+    if (body !== undefined) {
+      if (headers.get("if-match") !== `"${String(changes)}"`) {
         return Response.json(...refusal(412, "precondition_failed"));
       }
-      tag += 1;
-      ({ title } = JSON.parse(body) as { readonly title: string });
-      return Promise.reject(new TypeError("Failed to fetch"));
+      kept = { ...kept, ...(JSON.parse(body) as object) };
+      changes += 1;
+    }
+    return Response.json(kept, {
+      headers: { ETag: `"${String(changes)}"` },
+    });
+  });
+  const { host } = showScreen(
+    <ChangeExamination id="exm_times" scopes={["examinations:write"]} />,
+  );
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  const closing = [...host.querySelectorAll("fieldset")].find(
+    (field) => field.querySelector("legend")?.textContent === WORDS.closesAt,
+  );
+  const day = closing?.querySelector("input");
+  if (closing === undefined || day == null) {
+    throw new Error("the closing has no field");
+  }
+  await userEvent.fill(day, "13");
+  kept = { ...kept, title: "Mars, again", closes_at: "2027-01-12T10:00:00Z" };
+  changes = 1;
+  press(formOf(host).submit);
+
+  await expect
+    .poll(() => closing.textContent)
+    .toContain(ENGLISH.changedMeanwhile());
+  expect(day.value).toBe("13");
+  expect(formOf(host).title.value).toBe("Mars, again");
+  expect(host.textContent.split(ENGLISH.changedMeanwhile())).toHaveLength(2);
+  await expect.poll(() => closing.contains(document.activeElement)).toBe(true);
+
+  press(formOf(host).submit);
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe("/examinations/exm_times");
+  expect(kept.title).toBe("Mars, again");
+  expect(kept.closes_at.slice(0, 10)).toBe("2027-01-13");
+});
+
+/** platform/staff-interface/actions#Topic changed by two people */
+test("a title changed over a colleague's says at its field what the colleague's was", async () => {
+  let title = DRAFT.title;
+  answerRequests((path, body) => {
+    if (path.startsWith("/v1/tests/tst_1")) {
+      return SIMAK;
+    }
+    if (body !== undefined) {
+      title = "Mars, by a colleague";
+      return Response.json(...refusal(412, "precondition_failed"));
     }
     return Response.json(
-      { ...DRAFT, id: "exm_lost", title },
-      { headers: { ETag: `"${String(tag)}"` } },
+      { ...DRAFT, id: "exm_title", title },
+      { headers: { ETag: `"${title}"` } },
     );
   });
   const { host } = showScreen(
-    <ChangeExamination id="exm_lost" scopes={["examinations:write"]} />,
+    <ChangeExamination id="exm_title" scopes={["examinations:write"]} />,
   );
   await expect.poll(() => host.querySelector("form") === null).toBe(false);
   await userEvent.fill(formOf(host).title, "Mars, again");
   press(formOf(host).submit);
-  await expect.poll(() => host.querySelector("[role=alert]")).not.toBeNull();
-  press(formOf(host).submit);
-  await expect
-    .poll(() => window.location.pathname)
-    .toBe("/examinations/exm_lost");
-  expect(saves).toHaveLength(2);
+  const said = ENGLISH.changedMeanwhile("Mars, by a colleague");
+  await expect.poll(() => host.textContent).toContain(said);
+  expect(formOf(host).title.value).toBe("Mars, again");
+  // The colleague's own title is put over nothing.
+  await userEvent.fill(formOf(host).title, "Mars, by a colleague");
+  await expect.poll(() => host.textContent).not.toContain(said);
 });
 
-/** platform/staff-interface/actions#Settings changed again after a lost answer */
-test("settings changed again after a lost answer are said to be changed meanwhile, by nobody named, and saved once pressed again", async () => {
-  let tag = 1;
-  let title = DRAFT.title;
-  const saves: string[] = [];
-  answerRequests((path, body) => {
+/**
+ * The settings of an examination whose title is changed to "Mars, again" on a
+ * platform that carries that out, while its answer is lost. Gives what saves
+ * them again, and the title and the number of changes the platform holds.
+ */
+async function afterLostAnswer(id: string) {
+  const kept = { title: DRAFT.title, changes: 0 };
+  answerRequests((path, body, headers) => {
     if (path.startsWith("/v1/tests/tst_1")) {
       return SIMAK;
     }
     if (body !== undefined) {
-      saves.push(body);
-      if (saves.length === 2) {
+      if (headers.get("if-match") !== `"${String(kept.changes)}"`) {
         return Response.json(...refusal(412, "precondition_failed"));
       }
-      tag += 1;
-      ({ title } = JSON.parse(body) as { readonly title: string });
-      if (saves.length === 1) {
+      Object.assign(kept, JSON.parse(body));
+      kept.changes += 1;
+      if (kept.changes === 1) {
         return Promise.reject(new TypeError("Failed to fetch"));
       }
     }
     return Response.json(
-      { ...DRAFT, id: "exm_again", title },
-      { headers: { ETag: `"${String(tag)}"` } },
+      { ...DRAFT, id, title: kept.title },
+      { headers: { ETag: `"${String(kept.changes)}"` } },
     );
   });
   const { host } = showScreen(
-    <ChangeExamination id="exm_again" scopes={["examinations:write"]} />,
+    <ChangeExamination id={id} scopes={["examinations:write"]} />,
   );
-  const alert = () => host.querySelector("[role=alert]")?.textContent;
   await expect.poll(() => host.querySelector("form") === null).toBe(false);
-  await userEvent.fill(formOf(host).title, "Mars, again");
-  press(formOf(host).submit);
-  await expect.poll(alert).toBeDefined();
-  await userEvent.fill(formOf(host).title, "Mars, at last");
-  press(formOf(host).submit);
-  await expect.poll(alert).toContain(ENGLISH.problems.precondition_failed);
-  expect(alert()).not.toMatch(/someone|colleague/i);
-  expect(formOf(host).title.value).toBe("Mars, at last");
-  press(formOf(host).submit);
+  const save = async (title: string) => {
+    await userEvent.fill(formOf(host).title, title);
+    press(formOf(host).submit);
+  };
+  await save("Mars, again");
+  await expect.poll(() => host.querySelector("[role=alert]")).not.toBeNull();
+  return { kept, save };
+}
+
+/** platform/staff-interface/actions#Settings saved, and the answer lost */
+test("settings whose answer was lost are saved once pressed again, and not said to be changed meanwhile", async () => {
+  const { kept, save } = await afterLostAnswer("exm_lost");
+  await save("Mars, again");
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe("/examinations/exm_lost");
+  expect(kept).toEqual({ title: "Mars, again", changes: 1 });
+});
+
+/** platform/staff-interface/actions#Settings changed again after a lost answer */
+test("settings changed again after a lost answer are saved at the first press, on the change that was made", async () => {
+  const { kept, save } = await afterLostAnswer("exm_again");
+  await save("Mars, at last");
   await expect
     .poll(() => window.location.pathname)
     .toBe("/examinations/exm_again");
-  expect(title).toBe("Mars, at last");
+  expect(kept).toEqual({ title: "Mars, at last", changes: 2 });
 });
 
 /** platform/staff-interface/actions#Examination created, and the answer lost */
@@ -526,7 +628,7 @@ test("the solutions are offered with a result seen at once alone, with who may l
   expect(host.textContent).toContain(`${first} ${WORDS.rankSeenAtOnce}`);
 
   await pick(host, WORDS.releasedWhen.by_staff);
-  await pick(host, WORDS.releasedWhen.at_completion);
+  expect(host.textContent).not.toContain(WORDS.solutionsShown);
   expect(host.textContent).not.toContain(WORDS.solutionsTold);
 });
 
@@ -629,12 +731,19 @@ test("an outcome of the rank is named by its label, with its identifier where tw
     { ...outcome, identifier: "MATH_1", label: "Mathematics" },
     { ...outcome, identifier: "MATH_2", label: "Mathematics" },
     { ...outcome, identifier: "SCORE" },
-  ];
+    { ...outcome, identifier: "PASS", base_type: "boolean" },
+  ] as const;
   expect(
-    ["TOTAL", "MATH_1", "SCORE", "GONE"].map((identifier) =>
-      outcomeName(identifier, declared),
+    ["TOTAL", "MATH_1", "SCORE", "PASS", "GONE"].map((identifier) =>
+      outcomeName(identifier, declared, WORDS),
     ),
-  ).toEqual(["Total score", "Mathematics (MATH_1)", "SCORE", "GONE"]);
+  ).toEqual([
+    "Total score",
+    "Mathematics (MATH_1)",
+    "SCORE",
+    WORDS.passed,
+    "GONE",
+  ]);
 });
 
 /** platform/staff-interface/examinations#Scores that candidates do not read */
@@ -660,7 +769,7 @@ test("a score without a label is named by the section or the part it is of", () 
     ],
   });
   expect(
-    declared.map(({ identifier }) => outcomeName(identifier, declared)),
+    declared.map(({ identifier }) => outcomeName(identifier, declared, WORDS)),
   ).toEqual(["SCORE", "English", "Reading", "Listening score"]);
 });
 
@@ -729,7 +838,11 @@ test.for([
   "the settings %s are shown once the version it offers is read, and with what depends on it",
   async ([, screen]) => {
     window.history.replaceState(null, "", "/examinations/new?like=exm_1");
-    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+      window.history.replaceState(null, "", "/");
+    });
     const outline = heldAnswer();
     const reads = answerRequests((path) =>
       path === "/v1/tests/tst_1?version=1"
@@ -745,9 +858,8 @@ test.for([
       </>,
     );
     await expect.poll(reads).toContain("/v1/tests/tst_1?version=1");
-    await expect
-      .poll(() => host.textContent, { timeout: 3000 })
-      .toContain(ENGLISH.fetching);
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect.poll(() => host.textContent).toContain(ENGLISH.fetching);
     expect(host.querySelector("form")).toBeNull();
 
     await outline.give(SIMAK);
@@ -859,7 +971,7 @@ test("an examination published in Safe Exam Browser shows its keys, its Config K
   };
   const host = await settingsShown(["examinations:write"], published);
   const text = host.textContent;
-  expect(text).toContain(`${WORDS.safeExamBrowser}${WORDS.safeExamBrowserOn}`);
+  expect(text).toContain(WORDS.safeExamBrowserOn);
   expect(text).toContain(WORDS.saveConfiguration);
   expect(text).toContain("b7".repeat(32));
   expect(buttonOf(host, ENGLISH.handover.copyKey)).toBeDefined();
@@ -993,6 +1105,182 @@ test("the creation of an examination offers every setting that its settings do, 
   expect(radios(host)).not.toContain(WORDS.releasedWhen.at_completion);
   expect(host.textContent).toContain(WORDS.releasedByReleasers);
 });
+
+/** What each field of `host` asks, holds, and offers, in their order. */
+function fieldsOf(host: HTMLElement): readonly string[] {
+  return [
+    ...host.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+      "input, select, textarea",
+    ),
+  ].map((field) =>
+    [
+      field.labels?.[0]?.textContent,
+      field.value,
+      field instanceof HTMLSelectElement
+        ? field.textContent
+        : field.matches(":checked"),
+    ].join(": "),
+  );
+}
+
+/** Each choice that `host` offers: its field, and how it is made and undone. */
+function choicesOf(host: HTMLElement) {
+  const ticks = [
+    ...host.querySelectorAll<HTMLInputElement>("[type=checkbox], [type=radio]"),
+  ].map((field) => {
+    const held = host.querySelector<HTMLInputElement>(
+      `[type=radio][name="${field.name}"]:checked`,
+    );
+    return {
+      field,
+      make: () => field.click(),
+      undo: () => (field.type === "radio" ? held : field)?.click(),
+    };
+  });
+  const options = [...host.querySelectorAll("select")].flatMap((field) => {
+    const { value: held } = field;
+    const set = (value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    return [...field.options].map(({ value }) => ({
+      field,
+      make: () => set(value),
+      undo: () => set(held),
+    }));
+  });
+  return [...ticks, ...options];
+}
+
+/**
+ * platform/staff-interface/examinations#Setting changed and changed back
+ * platform/staff-interface/examinations#Admission changed and changed back
+ */
+test.for<{
+  readonly state: ExaminationInFull["state"];
+  readonly scopes: readonly Scope[];
+}>([
+  { state: "draft", scopes: ["content:read", "results:release"] },
+  { state: "draft", scopes: ["content:read"] },
+  { state: "published", scopes: ["content:read", "results:release"] },
+  { state: "published", scopes: [] },
+  { state: "closed", scopes: ["content:read", "results:release"] },
+])(
+  "each choice in the settings of a $state examination is undone where it was made, by one with $scopes",
+  async ({ state, scopes }) => {
+    const at = { opens_at: DRAFT.opens_at, closes_at: DRAFT.closes_at };
+    const host = await settingsShown(
+      ["examinations:write", ...scopes],
+      {
+        ...DRAFT,
+        state,
+        part_schedule: SIMAK.parts.map(({ identifier }) => ({
+          test_part: identifier,
+          ...at,
+        })),
+        marking: { markers: 2, tolerance: 1, resolution: "mean" },
+        candidates_may_cancel: true,
+        marker_comments_shown: true,
+        rank: {
+          outcomes: ["SCORE"],
+          shown_to_candidates: true,
+          cut: { places: 3, multiple: 2, label: "Lulus" },
+        },
+        score_reports: true,
+        score_board: true,
+      },
+      {
+        ...SIMAK,
+        outcomes: [
+          { identifier: "SCORE", cardinality: "single", base_type: "float" },
+        ],
+      },
+    );
+    await drawn();
+    for (const details of host.querySelectorAll("details")) {
+      details.open = true;
+    }
+    const lost = [];
+    for (const index of choicesOf(host).keys()) {
+      const before = fieldsOf(host);
+      const choice = choicesOf(host)[index];
+      const name = choice?.field.labels?.[0]?.textContent;
+      choice?.field.focus();
+      choice?.make();
+      await drawn();
+      const isFocused = document.activeElement === choice?.field;
+      choice?.undo();
+      await drawn();
+      if (!isFocused || fieldsOf(host).join() !== before.join()) {
+        lost.push(name);
+      }
+    }
+    expect(lost).toEqual([]);
+  },
+);
+
+/** What another examination holds in the place of what {@link DRAFT} does. */
+const OTHERWISE: readonly Partial<ExaminationInFull>[] = [
+  { title: "Venus" },
+  { opens_at: "2027-01-11T07:00:00Z" },
+  { closes_at: "2027-01-11T11:00:00Z" },
+  { ends_at: "2027-01-11T12:00:00Z" },
+  { attempt_limit: 3 },
+  { marking: { markers: 2, tolerance: 1, resolution: "mean" } },
+  { marking: { markers: 2, tolerance: 2, resolution: "mean" } },
+  { marking: { markers: 2, tolerance: 1, resolution: "higher" } },
+  { admitted_by: "invigilator" },
+  { device_check: "sound" },
+  { start_code_minutes: 15 },
+  { end_waits_for_answers: true },
+  { answers_final_when_chosen: true },
+  { time_warning_minutes: 10 },
+  { break_minutes: 10 },
+  {
+    part_schedule: [
+      {
+        test_part: "math",
+        opens_at: DRAFT.opens_at,
+        closes_at: DRAFT.closes_at,
+      },
+    ],
+  },
+  { offered_needs: [{ support: "high-contrast" }] },
+  { results_released: "by_staff" },
+  { solutions_shown: "at_close" },
+  { candidates_read: "score" },
+  { candidates_may_cancel: true },
+  { marker_comments_shown: true },
+  { rank: { outcomes: ["SCORE"], shown_to_candidates: false } },
+  { score_reports: true },
+  { score_board: true },
+  { safe_exam_browser: true },
+  { safe_exam_browser: true, browser_exam_keys: ["d4".repeat(32)] },
+];
+
+/** platform/staff-interface/examinations#Settings of a published and of a closed examination */
+test.for(["draft", "published", "closed"] as const)(
+  "the settings of a %s examination say all that it holds, and a published one's are fields only where they may change",
+  async (state) => {
+    const said = async (held: Partial<ExaminationInFull>) => {
+      const host = await settingsShown(
+        ["examinations:write", "content:read", "results:release"],
+        { ...DRAFT, ...held, state },
+      );
+      return `${host.textContent} ${fieldsOf(host).join()}`;
+    };
+    const seen = [await said({})];
+    const unsaid = [];
+    for (const held of OTHERWISE) {
+      const other = await said(held);
+      if (seen.includes(other)) {
+        unsaid.push(held);
+      }
+      seen.push(other);
+    }
+    expect(unsaid).toEqual([]);
+  },
+);
 
 /** platform/staff-interface/examinations#Wrong admission seen before the publication */
 test("before its publication, a draft names each setting that then stays, and what is unusual of the rest", () => {

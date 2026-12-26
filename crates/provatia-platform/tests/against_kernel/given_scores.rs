@@ -262,6 +262,33 @@ async fn a_score_put_right_as_the_attempt_ends_is_the_one_that_counts() {
     .await;
 }
 
+/// platform/entries#Earlier score that the kernel takes last
+#[tokio::test]
+async fn an_earlier_score_that_the_kernel_takes_last_does_not_stand() {
+    let proxy = RecordingProxy::start().await;
+    let published = second_stage(proxy.url().as_str()).await;
+    taken(&published).await;
+
+    let sent = proxy.hold_change("/result/scores");
+    let (mistaken, (put_right, taken_first)) =
+        tokio::join!(give_skd(&published, json!({ "value": 350 })), async {
+            sent.arrived().await;
+            let given = json!({ "value": 450, "reason": "Mistyped" });
+            let put_right = give_skd(&published, given).await;
+            let taken_first = result(&published).await;
+            sent.release();
+            (put_right, taken_first)
+        });
+
+    assert_eq!(mistaken.status(), StatusCode::OK, "{}", mistaken.text());
+    assert_eq!(put_right.status(), StatusCode::OK, "{}", put_right.text());
+    assert_eq!(taken_first, ("final".to_owned(), Some(35.727)));
+    within(Duration::from_mins(1), async || {
+        result(&published).await == ("final".to_owned(), Some(35.727))
+    })
+    .await;
+}
+
 /// platform/entries#Score of an earlier stage given before the test
 /// platform/entries#Score above its range
 /// platform/entries#Outcome that the test computes

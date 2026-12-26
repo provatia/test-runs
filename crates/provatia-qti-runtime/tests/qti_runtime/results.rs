@@ -309,6 +309,77 @@ fn the_result_of_an_item_answered_holds_its_template_variables_order_and_correct
     );
 }
 
+/// The candidate answers each item `B`, for 1 point, and leaves it by the move
+/// that asks for the next stage; where they can go back, they change the first
+/// answer to `A`, for none.
+///
+/// qti/test-processing#Results of an item left open in nonlinear mode
+#[test]
+fn an_answer_left_by_a_move_is_reported_scored_in_every_part_and_may_change_in_a_nonlinear_one() {
+    let pool = ["Q1", "Q2"].map(|item| item_ref(item, "")).concat();
+    let section = Identifier::from_static("A");
+    for navigation in ["linear", "nonlinear"] {
+        for submission in ["individual", "simultaneous"] {
+            let modes = [navigation, submission];
+            let content = points(&[test_part("P1", modes, &adaptive_section("A", "", &pool))]);
+            let mut session = TestSession::new(&content, at(0), 1);
+            let answer = |session: &mut TestSession, stage: &'static str| {
+                let items = identifiers(&[stage]);
+                session
+                    .stage(&content, at(0), &section, &items, StageOutcomes::default())
+                    .expect("the item is in the pool");
+                session.begin(&content, at(0)).expect("the item begins");
+                session
+                    .respond(&content, at(0), &key(stage), choice("B"))
+                    .expect("the item takes a response");
+            };
+            // Leaves the last item presented, and gives what the engine is
+            // told: each item, its status, and its points.
+            let reported = |session: &mut TestSession| -> Vec<Json> {
+                session
+                    .navigate(&content, at(0), Move::Next)
+                    .expect("the stage is exhausted");
+                let request = session.stage_request(&content).expect("A is awaited");
+                let results = session.item_results(&content, &request);
+                let results = results.expect("the times are in range");
+                let told = |result: &Json| {
+                    let outcomes = result["outcomeVariables"].as_array();
+                    let earned = outcomes
+                        .into_iter()
+                        .flatten()
+                        .find(|outcome| outcome["identifier"] == "EARNED")
+                        .map(|outcome| &outcome["value"][0]["value"]);
+                    json!([result["identifier"], result["sessionStatus"], earned])
+                };
+                results.as_array().into_iter().flatten().map(told).collect()
+            };
+            answer(&mut session, "Q1");
+            assert_eq!(
+                reported(&mut session),
+                [json!(["Q1", "final", "1"])],
+                "{modes:?}"
+            );
+
+            answer(&mut session, "Q2");
+            if navigation == "nonlinear" {
+                session
+                    .navigate(&content, at(0), Move::Previous)
+                    .expect("Q1 is open still");
+                session
+                    .respond(&content, at(0), &key("Q1"), choice("A"))
+                    .expect("Q1 takes another response");
+                session
+                    .navigate(&content, at(0), Move::Next)
+                    .expect("Q2 follows");
+            }
+            let told = reported(&mut session);
+            let expected = [json!(["Q1", "final", "0"]), json!(["Q2", "final", "1"])];
+            let since = usize::from(navigation == "linear");
+            assert_eq!(told, expected[since..], "{modes:?}");
+        }
+    }
+}
+
 /// qti/test-processing#Undeclared outcome in the results of an item
 #[test]
 fn the_result_of_an_answered_item_holds_the_outcome_an_engine_set_that_it_does_not_declare() {

@@ -1,16 +1,20 @@
-//! The memory that an instance takes for the files staff send it, and for the
-//! results it sends them, counted by the allocator of this process, which therefore runs one test. The
-//! client runs in the process too, and its requests count with it.
+//! The memory that an instance takes for the files staff send it, for the
+//! results it sends them, and for the cohort scores it computes, counted by
+//! the allocator of this process, which therefore runs one test. The client
+//! and the stand-in kernel run in the process too, and count with it.
 
+use std::collections::HashMap;
 use std::future;
 use std::io::Cursor;
 
 use axum::Router;
 use axum::body::Bytes;
-use axum::routing::{MethodRouter, get};
+use axum::extract::Query;
+use axum::routing::{MethodRouter, get, post};
 use image::{ImageBuffer, ImageFormat, Rgba};
 use peak_alloc::PeakAlloc;
 use provatia_platform::access::Role;
+use provatia_platform::cohort_scoring;
 use provatia_platform::id::ExaminationId;
 use provatia_service_testing::LocalServer;
 use reqwest::header::CONTENT_TYPE;
@@ -59,14 +63,14 @@ fn distinct_names(count: usize, width: u32) -> String {
         .join(";")
 }
 
-/// Imports, pictures, and exports one after the other, since the allocator counts the
-/// whole process.
+/// One after the other, since the allocator counts the whole process.
 #[tokio::test(flavor = "multi_thread")]
-async fn what_staff_send_and_export_takes_no_more_memory_than_stated() {
+async fn what_staff_send_export_and_have_computed_takes_no_more_memory_than_stated() {
     imports_of_candidate_records().await;
     pictures_of_questions().await;
     results_as_qti_documents().await;
     results_as_a_table().await;
+    cohort_scores().await;
 }
 
 /// An import within the bounds of a file, of the most groups or the most
@@ -80,11 +84,12 @@ async fn imports_of_candidate_records() {
     let session = instance
         .staff_session(organization, "rina@example.org", &[Role::Administrator])
         .await;
-    for (shape, text, status) in [
+    for (shape, text, status, most) in [
         (
             "the most groups",
             file(1, |_| distinct_names(1_000, 2)),
             StatusCode::OK,
+            11 * MIB,
         ),
         (
             "the most memberships",
@@ -92,16 +97,19 @@ async fn imports_of_candidate_records() {
                 distinct_names(10, 2).replace('A', &(row % 10).to_string())
             }),
             StatusCode::OK,
+            40 * MIB,
         ),
         (
             "distinct groups",
             file(1, |_| distinct_names(400_000, 4)),
             StatusCode::UNPROCESSABLE_ENTITY,
+            8 * MIB,
         ),
         (
             "memberships",
             file(10_000, |_| distinct_names(58, 1)),
             StatusCode::UNPROCESSABLE_ENTITY,
+            8 * MIB,
         ),
     ] {
         let peak = peak_of(async {
@@ -114,7 +122,7 @@ async fn imports_of_candidate_records() {
             assert_eq!(answer.status(), status, "{shape}: {}", answer.text());
         })
         .await;
-        assert!(peak < 40 * MIB, "{shape} took {} MiB", peak / MIB);
+        assert!(peak < most, "{shape} took {} KiB", peak / 1024);
     }
 }
 
@@ -178,8 +186,9 @@ async fn results_as_qti_documents() {
         "created_at": "2027-01-11T09:41:07Z", "test_outcomes": {},
         "items": [{
             "key": "ESSAY", "item": "itm_01m92px12qfcma3avvey6jgs5a", "delivered_version": 1,
-            "scored_version": 1, "outcomes": {}, "awaiting_scores": [], "template_values": {}, "num_attempts": 1,
-            "duration": 60.0, "responses": { "RESPONSE": { "base": { "string": answer } } },
+            "scored_version": 1, "outcomes": {}, "awaiting_scores": [], "unsettled_outcomes": [],
+            "template_values": {}, "num_attempts": 1, "duration": 60.0,
+            "responses": { "RESPONSE": { "base": { "string": answer } } },
         }],
     });
     let kernel = kernel_with_results(get(async |query| final_results(query, |_| 4.0)))
@@ -188,7 +197,7 @@ async fn results_as_qti_documents() {
         exports_of(kernel, "results/documents", [(1, 100), (2, 1_000)]).await;
     assert!(sent > 10_000 * 1_000, "{sent} bytes");
     assert!(
-        many < few + 5 * MIB,
+        many < few + MIB / 2,
         "100 attempts took {} KiB, and 1,000 took {} KiB",
         few / 1024,
         many / 1024
@@ -204,7 +213,7 @@ async fn results_as_a_table() {
         exports_of(kernel, "results/export", [(3, 100), (4, 10_000)]).await;
     assert!(sent > 50 * 10_000, "{sent} bytes");
     assert!(
-        many < few + 2 * MIB,
+        many < few + MIB,
         "100 attempts took {} KiB, and 10,000 took {} KiB",
         few / 1024,
         many / 1024
@@ -244,6 +253,89 @@ async fn exports_of(
         .await;
     }
     measured
+}
+
+/// The abilities of 100 attempts and of 1,000, from results of 160 items of
+/// four outcomes each, of which one takes a megabyte once it is read.
+async fn cohort_scores() {
+    let float = |value: f64| json!({ "base": { "float": value } });
+    let items: Vec<Value> = (0..160)
+        .map(|number| {
+            json!({
+                "key": format!("Q{number}"), "item": "itm_01m92px12qfcma3avvey6jgs5a",
+                "delivered_version": 1, "scored_version": 1,
+                "awaiting_scores": [], "unsettled_outcomes": [],
+                "outcomes": { "SCORE": float(1.0), "MAXSCORE": float(1.0),
+                    "IRT_A": float(1.2), "IRT_B": float(-0.4) },
+            })
+        })
+        .collect();
+    let items = Value::from(items).to_string();
+    let result = move |attempt: &str| {
+        format!(
+            r#"{{"attempt":"{attempt}","delivery":"dlv_1","scored_test_version":1,"revision":1,
+                "status":"pending_external_scoring","reason":"completion",
+                "revised_at":"2027-01-11T09:41:07Z","created_at":"2027-01-11T09:41:07Z",
+                "test_outcomes":{{}},"awaiting_scores":["ABILITY"],"items":{items}}}"#
+        )
+    };
+    let revised = result("att_01m92px12qfcma3avvey6jgs5a");
+    let page = async move |Query(asked): Query<HashMap<String, String>>| {
+        let results: Vec<String> = asked["attempts"].split(',').map(&result).collect();
+        let page = format!(r#"{{"data":[{}],"next_cursor":null}}"#, results.join(","));
+        ([(CONTENT_TYPE, "application/json")], page)
+    };
+    let kernel = kernel_with_results(get(page)).route(
+        "/v1/attempts/{attempt}/result/scores",
+        post(async move || ([(CONTENT_TYPE, "application/json")], revised)),
+    );
+    let kernel = LocalServer::start(future::ready(kernel)).await;
+    let instance = Instance::start(kernel.url().as_str()).await;
+    let organization = instance.database.store_organization("Westfield").await;
+    let tenant = (instance.database)
+        .tenant(organization, kernel.url().as_str())
+        .await;
+    let mut measured = [0; 2];
+    for ((number, attempts), peak) in [(5, 100), (6, 1_000)].into_iter().zip(&mut measured) {
+        store_attempts(&instance, number, attempts).await;
+        for statement in [
+            "UPDATE examinations SET cohort_scores =
+                 '[{\"method\": \"irt_2pl\", \"discrimination\": \"IRT_A\", \"difficulty\": \"IRT_B\",
+                    \"mean\": 500, \"standard_deviation\": 100, \"target\": \"ABILITY\"}]'
+             WHERE examination_id = $1",
+            "INSERT INTO cohort_computations (organization_id, examination_id, due_at)
+             SELECT organization_id, examination_id, now() FROM examinations
+             WHERE examination_id = $1",
+        ] {
+            sqlx::query(statement)
+                .bind(numbered(number))
+                .execute(&instance.database.pool)
+                .await
+                .expect("a computation is due");
+        }
+        *peak = peak_of(async {
+            cohort_scoring::compute_due(&tenant)
+                .await
+                .expect("the cohort scores are computed");
+        })
+        .await;
+        let ended: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM cohort_computations
+             WHERE examination_id = $1 AND ended_at IS NOT NULL AND refusal IS NULL",
+        )
+        .bind(numbered(number))
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("the computation");
+        assert_eq!(ended, 1, "{attempts} attempts");
+    }
+    let [few, many] = measured;
+    assert!(
+        few < 25 * MIB && many < few + 2 * MIB,
+        "100 attempts took {} KiB, and 1,000 took {} KiB",
+        few / 1024,
+        many / 1024
+    );
 }
 
 /// Answers each GET with `body`.

@@ -69,6 +69,29 @@ test("the second press of two does not take back what the first did, where the b
   expect(pressed).toEqual(["Withdraw Ani", "Reinstate Ani"]);
 });
 
+test("in a list that a button opens, the first press acts at once, and the second of two does nothing to the row that has come there", () => {
+  pressed = [];
+  settle(0);
+  const list = (names: readonly string[]) => (
+    <Popover label="Test">
+      <div data-stays-open>
+        <People names={names} act="Choose" />
+      </div>
+    </Popover>
+  );
+  const { host, show } = showScreen(list(["Ani", "Budi"]));
+  press(buttonOf(host, "Test"));
+  show(list(["Ani", "Budi"]));
+  press(buttonOf(host, "Choose Ani"));
+  expect(pressed).toEqual(["Choose Ani"]);
+  show(list(["Budi"]));
+  press(buttonOf(host, "Choose Budi"));
+  expect(pressed).toEqual(["Choose Ani"]);
+  settle();
+  press(buttonOf(host, "Choose Budi"));
+  expect(pressed).toEqual(["Choose Ani", "Choose Budi"]);
+});
+
 /** platform/staff-interface/actions#First press on a row that has just come */
 test("a first press on a row that comes where nothing stood acts at once", () => {
   pressed = [];

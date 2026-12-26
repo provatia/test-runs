@@ -7,6 +7,7 @@
 import "@provatia/tokens/tokens.css";
 import "../page/page.css";
 
+import { REQUEST_TIMEOUT_MILLISECONDS } from "@provatia/kernel-client";
 import { type LookedUpReport, request } from "@provatia/platform-client";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { FIELD } from "@provatia/tokens/parts/field";
@@ -25,11 +26,7 @@ import { refusalNotice } from "../page/refusal-notice.ts";
 import { grouped, symbolsOf } from "../page/symbols.ts";
 import { UNSEEN } from "../page/unseen.ts";
 import { VALUE_LIST_STYLES } from "../page/value-list.ts";
-import {
-  reportValues,
-  shownInstant,
-  type ShownReport,
-} from "./report-values.ts";
+import { reportValues, type ShownReport, zonedTime } from "./report-values.ts";
 
 /** The path under which each report has its page. */
 const REPORTS = "/reports/";
@@ -48,7 +45,7 @@ type Shown =
 function stateOf(report: LookedUpReport, language: Language): string {
   const words = REPORT_STRINGS[language].lookUp;
   return report.state === "withdrawn" && report.withdrawn_at !== undefined
-    ? words.withdrawn(shownInstant(report.withdrawn_at, language))
+    ? words.withdrawn(zonedTime(report.withdrawn_at, language))
     : words.isIssued;
 }
 
@@ -210,7 +207,10 @@ class ProvatiaReportLookup extends LitElement {
     const read = await request<LookedUpReport>(
       "GET",
       `/v1/reports/${encodeURIComponent(number)}`,
-      { signal: lookup.signal },
+      {
+        signal: lookup.signal,
+        timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
+      },
     );
     if (lookup.signal.aborted) {
       return;
@@ -242,7 +242,7 @@ class ProvatiaReportLookup extends LitElement {
       signedAgain === undefined
         ? nothing
         : html`<p class="provatia-notice">
-            ${words.lookUp.signedAgain(shownInstant(signedAgain, language))}
+            ${words.lookUp.signedAgain(zonedTime(signedAgain, language))}
           </p>`
     }
     ${

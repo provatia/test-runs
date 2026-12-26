@@ -9,6 +9,7 @@ import { BOARD_STRINGS } from "../../locales/board.ts";
 import type { Locale } from "../../locales/locale.ts";
 import { refusalNotice } from "../../page/refusal-notice.ts";
 import { valueList } from "../../page/value-list.ts";
+import { loading } from "../pages.ts";
 import { boardOf, type ViewOf } from "../views.ts";
 import type { PlayerLocale } from "./player-pages.ts";
 import { boardAddress, type ResultActions, resultsOf } from "./results.ts";
@@ -24,8 +25,8 @@ export const BEFORE_START_STYLES = css`
 /**
  * A page of the candidate of `entry`, who waits for an admission or, admitted,
  * to press Start: `heading`, what they wait for, the examination and the
- * candidate's `identity`, what a new attempt allows them, the results of
- * their `earlier` attempts, `action` if given, and `notice` while it holds.
+ * candidate's `identity`, what a new attempt allows them, `notice` while it
+ * holds, `action` if given, and the results of their `earlier` attempts.
  */
 function pageBeforeStart(
   locale: Locale,
@@ -73,8 +74,8 @@ function pageBeforeStart(
             >
           </p>`
     }
-    ${earlier === undefined ? nothing : resultsOf(earlier, locale, actions, true)}
-    ${refusalNotice(notice)} ${action}`;
+    ${refusalNotice(notice)} ${action}
+    ${earlier === undefined ? nothing : resultsOf(earlier, locale, actions, true)}`;
 }
 
 /** The waiting page, with the results of earlier attempts, if any. */
@@ -116,46 +117,41 @@ export function startPage(
   const { deviceCheck, serviceSuspended, start, unanswered, waiting } =
     locale.strings;
   const { entry, isOffline, isStarting, refusal } = view;
-  // Where nobody admits the candidate, whoever gave the code is told.
-  const words =
-    entry.admitted_by === "automatic"
-      ? { ...start, ...start.automatic }
-      : { ...start, identity: waiting.identity };
+  const words = {
+    ...start,
+    // Where nobody admits the candidate, whoever gave the code is told.
+    ...(entry.admitted_by === "automatic"
+      ? start.automatic
+      : { identity: waiting.identity }),
+    serviceSuspended: serviceSuspended.explanation,
+    unavailable: unanswered.explanation,
+  };
   const isOfCode =
     refusal === "startCodeWrong" || refusal === "startCodeNotReleased";
   const refused =
-    refusal === undefined || isOfCode
-      ? undefined
-      : refusal === "unavailable"
-        ? unanswered.explanation
-        : refusal === "serviceSuspended"
-          ? serviceSuspended.explanation
-          : words[refusal];
+    refusal === undefined || isOfCode ? undefined : words[refusal];
   const button = html`${refusalNotice(refused)}<button
       class="provatia-button"
       data-variant="primary"
       aria-disabled=${isStarting ? "true" : nothing}
       @click=${(event: MouseEvent) => {
-        if (isStarting) {
-          event.preventDefault();
-        } else if (!entry.start_code && event.detail < 2) {
-          // The second press of two may be meant for what stood here before,
-          // the answer that passes the device check.
+        // The second press of two may be meant for what stood here before,
+        // the answer that passes the device check.
+        if (!entry.start_code && event.detail < 2) {
           onStart();
         }
       }}
     >
       ${start.start}
-    </button>`;
+    </button>
+    ${isStarting ? loading(locale.strings) : nothing}`;
   const action = entry.start_code
     ? html`<form
         novalidate
         @submit=${(event: SubmitEvent) => {
           event.preventDefault();
-          if (!isStarting) {
-            const form = event.currentTarget as HTMLFormElement;
-            onStart(new FormData(form).get("start_code") as string);
-          }
+          const form = event.currentTarget as HTMLFormElement;
+          onStart(new FormData(form).get("start_code") as string);
         }}
       >
         <div class="provatia-field">

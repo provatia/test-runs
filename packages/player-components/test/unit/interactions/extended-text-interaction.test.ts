@@ -232,6 +232,24 @@ test("a pattern mask the kernel names marks the field invalid until text is type
   expect(field.hasAttribute("aria-invalid")).toBe(false);
 });
 
+test("the white space of a text is recorded as it was typed", async () => {
+  // INT-121.
+  const { fields, reported } = await placeFields(
+    itemMarkup(
+      '<qti-extended-text-interaction response-identifier="RESPONSE"/>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>',
+    ),
+  );
+  const [field] = fields;
+  if (!field) {
+    throw new Error("the extended text shows no field");
+  }
+  const string = " Mars  looks\u00A0red.\n\tIts dust\u3000holds iron. ";
+  await userEvent.fill(field, string);
+  field.blur();
+  expect(reported.get("RESPONSE")).toEqual({ base: { string } });
+});
+
 test("text of white space alone is no response", async () => {
   const { fields, reported } = await placeFields(
     itemMarkup(

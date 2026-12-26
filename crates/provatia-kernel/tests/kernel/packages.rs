@@ -14,9 +14,9 @@ use tokio::sync::Notify;
 
 use crate::support::adaptive::{adaptive_package, adaptive_section};
 use crate::support::documents::{
-    IMAGE, ITEM_TYPE, MOONS, STIMULUS_TYPE, TEST_TYPE, half_credit, item, item_ref, keyed_item,
-    moons, package, package_with_parts, processed_item_package, section, section_ref, stimulus,
-    test,
+    IMAGE, ITEM_TYPE, MOONS, STIMULUS_TYPE, TEST_TYPE, half_credit, item, item_of, item_ref,
+    keyed_item, moons, package, package_with_parts, processed_item_package, section, section_ref,
+    stimulus, test,
 };
 use crate::support::{
     BACKENDS, Backend, CandidateAttempt, Checked, Installation, Tenant, TenantClient, lock_table,
@@ -793,6 +793,51 @@ async fn an_import_that_waits_ten_seconds_for_its_turn_is_refused_until_later() 
     assert_eq!(created.status, StatusCode::CREATED, "its turn is another");
 }
 
+/// kernel/content-repository#Two imports of the same items at once
+#[tokio::test]
+async fn two_imports_of_the_same_items_in_contrary_order_are_both_stored() {
+    let tenant = content_tenant().await;
+    let (client, database) = (&tenant.client, tenant.database());
+    let second = tenant.serve_again().await;
+    let through = TenantClient::new(second.url(), client.credential().to_owned()).await;
+    let [there, back] = [["earth", "mars", "venus"], ["venus", "mars", "earth"]].map(|names| {
+        let items = names.map(|name| item(name, name, None));
+        let paths = (1..).map(|number| format!("{number}.xml"));
+        let items: Vec<_> = paths
+            .zip(items)
+            .map(|(path, item)| (ITEM_TYPE, path, item))
+            .collect();
+        package(&items)
+    });
+    let stored = client.import(&there).await;
+    assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+
+    // Each import comes to the item in the middle, whichever it took first.
+    let mut held = database.begin().await.expect("the transaction opens");
+    sqlx::query("SELECT FROM content_objects WHERE qti_identifier = 'mars' FOR UPDATE")
+        .execute(&mut *held)
+        .await
+        .expect("the item is held");
+    let (one, other, ()) = tokio::join!(client.import(&there), through.import(&back), async {
+        wait_for_locks(&database, 2).await;
+        held.commit().await.expect("the item is given up");
+    });
+    let mut versions = Vec::new();
+    for import in [one, other] {
+        assert_eq!(import.status, StatusCode::CREATED, "{}", import.text());
+        let items = import.json()["items"].clone();
+        let items = items.as_array().expect("the import lists its items");
+        versions.push(
+            items
+                .iter()
+                .map(|item| item["version"].clone())
+                .collect::<Vec<_>>(),
+        );
+    }
+    versions.sort_by_key(|versions| versions[0].as_i64());
+    assert_eq!(versions, [[2, 2, 2], [3, 3, 3]]);
+}
+
 /// kernel/content-repository#Client that leaves
 #[tokio::test]
 async fn an_import_and_a_document_are_stored_though_their_clients_leave() {
@@ -1010,9 +1055,42 @@ async fn a_package_whose_adaptive_section_names_unsendable_settings_is_refused()
     );
 }
 
+/// kernel/content-repository#Document shown as an image
+#[tokio::test]
+async fn a_package_whose_item_shows_a_document_as_an_asset_is_refused() {
+    let tenant = content_tenant().await;
+    let shown = r#"<p><object data="q2.xml" type="application/xml"/></p>
+<p><img src="q2.xml" alt="Mars"/><img src="../imsmanifest.xml" alt="Mars"/></p>"#;
+    let files = package(&[
+        (
+            ITEM_TYPE,
+            "items/q1.xml".to_owned(),
+            item_of("q1", "", shown),
+        ),
+        (
+            ITEM_TYPE,
+            "items/q2.xml".to_owned(),
+            item("q2", "Mars", None),
+        ),
+    ]);
+    let problem = refused_import(&tenant, &files).await;
+    let named = ["../imsmanifest.xml", "q2.xml"].map(|name| {
+        json!({
+            "file": "items/q1.xml",
+            "detail": format!(
+                "{name} names a document, a part, or the manifest of the package, which is no asset"
+            ),
+        })
+    });
+    assert_eq!(problem["errors"], json!(named));
+}
+
 /// kernel/content-repository#Image whose size no file gives
 /// The test of interpretation INT-035 of the conformance suite.
 /// The test of interpretation INT-091 of the conformance suite.
+///
+/// The item's mask is longer than the runtime compiles: the import finds
+/// what is wrong with the images and compiles no pattern to do so.
 #[tokio::test]
 async fn a_package_whose_items_need_what_their_image_files_do_not_give_is_refused() {
     let tenant = content_tenant().await;
@@ -1023,13 +1101,18 @@ async fn a_package_whose_items_need_what_their_image_files_do_not_give_is_refuse
              </qti-area-mapping>
            </qti-response-declaration>
            <qti-response-declaration identifier="DRAWING" cardinality="single" base-type="file"/>
+           <qti-response-declaration identifier="NAME" cardinality="single" base-type="string"/>
            <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#,
-        r#"<qti-select-point-interaction response-identifier="RESPONSE" max-choices="1">
-             <img src="../images/mars.png" alt="A rust-coloured planet"/>
-           </qti-select-point-interaction>
-           <qti-drawing-interaction response-identifier="DRAWING">
-             <img src="../media/briefing.mp3" alt="A grid" width="200" height="100"/>
-           </qti-drawing-interaction>"#,
+        &format!(
+            r#"<qti-select-point-interaction response-identifier="RESPONSE" max-choices="1">
+                 <img src="../images/mars.png" alt="A rust-coloured planet"/>
+               </qti-select-point-interaction>
+               <qti-drawing-interaction response-identifier="DRAWING">
+                 <img src="../media/briefing.mp3" alt="A grid" width="200" height="100"/>
+               </qti-drawing-interaction>
+               <p><qti-text-entry-interaction response-identifier="NAME" pattern-mask="{}"/></p>"#,
+            "a".repeat(1_025)
+        ),
         r#"<qti-set-outcome-value identifier="SCORE">
              <qti-map-response-point identifier="RESPONSE"/>
            </qti-set-outcome-value>"#,

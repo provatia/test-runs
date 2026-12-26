@@ -29,8 +29,6 @@ provatia_api::named_values! {
     ) {
         /// The higher of the two.
         Higher = "higher",
-        /// The lower of the two.
-        Lower = "lower",
         /// Their mean.
         Mean = "mean",
     }
@@ -52,7 +50,6 @@ impl Resolution {
         }
         match self {
             Self::Higher => Some(if one >= other { first } else { second }.clone()),
-            Self::Lower => Some(if one <= other { first } else { second }.clone()),
             Self::Mean => mean(first, second),
         }
     }
@@ -262,6 +259,9 @@ pub(crate) fn read(members: &mut Members<ApiError>) -> MarkingSettings {
             let markers = marking.required("markers", markers);
             let tolerance = marking.optional("tolerance", tolerance);
             let resolution = marking.optional("resolution", member::enumerated);
+            if marking.has_faults() {
+                return None;
+            }
             let settings = MarkingSettings::try_from(StatedSettings {
                 markers: markers?,
                 tolerance,
@@ -341,18 +341,18 @@ mod tests {
 
     /// platform/marking#One mark computed in two ways
     #[test]
-    fn two_marks_within_the_tolerance_give_the_higher_the_lower_or_the_mean() {
-        use Resolution::{Higher, Lower, Mean};
+    fn two_marks_within_the_tolerance_give_the_higher_or_the_mean() {
+        use Resolution::{Higher, Mean};
         for (resolution, tolerance, marks, score) in [
             (Higher, 0.0, (4.0, 4.0), Some(4.0)),
             (Higher, 1.0, (3.0, 4.0), Some(4.0)),
-            (Lower, 1.0, (4.0, 3.0), Some(3.0)),
+            (Higher, 1.0, (4.0, 3.0), Some(4.0)),
             (Mean, 1.0, (3.0, 4.0), Some(3.5)),
             (Mean, 1.0, (2.0, 5.0), None),
             (Higher, 0.0, (4.0, 4.5), None),
             // Their difference as floats is more than 0.1.
-            (Lower, 0.1, (4.3, 4.4), Some(4.3)),
-            (Lower, 0.1, (4.3, 4.41), None),
+            (Higher, 0.1, (4.3, 4.4), Some(4.4)),
+            (Higher, 0.1, (4.3, 4.41), None),
             // The first is 0.1 added a hundred times.
             (Higher, 0.0, (9.999_999_999_999_98, 10.0), Some(10.0)),
             // Their mean as floats is 3.1500000000000004.
@@ -395,7 +395,7 @@ mod tests {
             ),
             (stated(2, Some(1.0), None), Err(vec![ResolutionMissing])),
             (
-                stated(1, Some(0.0), Some(Resolution::Lower)),
+                stated(1, Some(0.0), Some(Resolution::Mean)),
                 Err(vec![ToleranceOfOneMarker, ResolutionOfOneMarker]),
             ),
         ] {

@@ -23,6 +23,7 @@ import {
   newPage,
   option,
   publishExamination,
+  question,
   through,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
@@ -31,6 +32,8 @@ import {
   deviceCheckRun,
   playsOnceRun,
   timeLeftRun,
+  volumeRun,
+  wordCountRun,
   writingBoxRun,
 } from "../steps/question-screen.ts";
 import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
@@ -51,11 +54,6 @@ const WITHOUT_CONTENT = "REPEAT_SENTENCE-03";
 
 /** The words missing from the text that three kinds of question ask for. */
 const MISSING_WORDS = ["borrow", "lively", "built", "while", "belongs"];
-
-/** The prompt of question `number`. */
-function asked(page: Page, number: number) {
-  return page.getByText(new RegExp(`^Soal nomor ${String(number)}:`));
-}
 
 /**
  * Answers the spoken question shown, whose recording plays first: the
@@ -181,15 +179,12 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   ).toHaveAccessibleName("Perkenalan diri");
   await endPart(ani);
   await expectPlace(ani, 1, 35);
-  await through(ani, asked(ani, 7));
+  await through(ani, question(ani, 7));
   await runs.run("spoken answer recorded", () => speak(ani));
-  await through(ani, asked(ani, 8));
+  await through(ani, question(ani, 8));
   await speak(ani);
-  await through(ani, asked(ani, 33));
-  await runs.run("word count", async () => {
-    await ani.getByRole("textbox").fill("Mars has  two moons");
-    await expect(ani.getByText(/\b4 words\b/).first()).toBeVisible();
-  });
+  await through(ani, question(ani, 33));
+  await wordCountRun(runs, ani);
   await writingBoxRun(runs, ani);
   await endPart(ani);
 
@@ -203,20 +198,20 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
       await lists.nth(index).selectOption(word);
       await expectSaved(ani);
     }
-    await through(ani, asked(ani, 41));
+    await through(ani, question(ani, 41));
     for (const statement of ["Pernyataan B", "Pernyataan D"]) {
       await ani.getByRole("checkbox", { name: statement }).click();
     }
     await expect(ani.getByRole("checkbox", { checked: true })).toHaveCount(2);
     await expectSaved(ani);
-    await through(ani, asked(ani, 43));
+    await through(ani, question(ani, 43));
     const paragraphs = ani.locator("provatia-order-interaction");
     await expect(paragraphs.getByRole("listitem")).toHaveCount(5);
     for (const start of ["In 1998", "They had no money"]) {
       await paragraphs.getByRole("button", { name: `Add ${start}` }).click();
     }
     await expectSaved(ani);
-    await through(ani, asked(ani, 45));
+    await through(ani, question(ani, 45));
     const bank = ani.locator("provatia-gap-match-interaction");
     const words = bank.getByRole("group", { name: "Choices" });
     await expect(words.getByRole("button")).toHaveCount(8);
@@ -229,7 +224,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
       await expect(gaps.nth(index)).toHaveText(word);
       await expectSaved(ani);
     }
-    await through(ani, asked(ani, 49));
+    await through(ani, question(ani, 49));
     await expect(option(ani, "E")).toBeVisible();
     await answer(ani, "A");
   });
@@ -237,10 +232,8 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
 
   // Listening, 11 points: one right statement, the five words of a text, one
   // wrong word marked, and four of the eight words of a sentence.
-  await runs.run("volume", async () => {
-    await expect(ani.getByRole("slider", { name: /^Volume/ })).toBeVisible();
-  });
-  await through(ani, asked(ani, 52));
+  await volumeRun(runs, ani);
+  await through(ani, question(ani, 52));
   await runs.run("silence to read in", async () => {
     await expect(
       ani.getByRole("checkbox", { name: "Pernyataan E" }),
@@ -251,7 +244,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   await runs.run("kinds of question heard", async () => {
     await ani.getByRole("checkbox", { name: "Pernyataan A" }).click();
     await expectSaved(ani);
-    await through(ani, asked(ani, 54));
+    await through(ani, question(ani, 54));
     await expect(ani.getByRole("textbox")).toHaveCount(5);
     for (const [index, word] of MISSING_WORDS.entries()) {
       await ani
@@ -259,16 +252,15 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
         .fill(word);
       await expectSaved(ani);
     }
-    await through(ani, asked(ani, 61));
+    await through(ani, question(ani, 61));
     await ani.getByRole("checkbox", { name: "night" }).click();
     await expectSaved(ani);
-    await through(ani, asked(ani, 63));
+    await through(ani, question(ani, 63));
     await ani.getByRole("textbox").fill("Volunteers mend the damaged");
     await expectSaved(ani);
   });
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  await resultLaterRun(runs, ani);
 
   // What Ani reached of the spoken and the written answers awaits a mark:
   // the 32 questions of Speaking, a summary of a text, and that of a
@@ -325,6 +317,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   });
 
   await closeExamination(administrator, id);
+  await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
     await expectResult(ani, codeOf(ANI), "70 of 90");

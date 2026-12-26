@@ -26,11 +26,11 @@ import { useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
 import { type Replacement, ReplacementPicker } from "./replacement.tsx";
 
-/** The questions that take a place, by the place. */
-type Exchanged = Readonly<Record<string, Replacement>>;
+/** The questions that take a place, by the place, which the test names. */
+type Exchanged = ReadonlyMap<string, Replacement>;
 
 /** An exchange of nothing. */
-const NOTHING: Exchanged = {};
+const NOTHING: Exchanged = new Map();
 
 /** The identifier of the button that exchanges the question in `place`. */
 const buttonOf = (place: string) => `exchange-${place}`;
@@ -51,7 +51,8 @@ function SectionQuestions({
 }): ReactNode {
   const { exchange: words } = itemBankStrings.useStrings();
   const rows = useMemo(
-    () => questions.map((held) => ({ held, taking: exchanged[held.place] })),
+    () =>
+      questions.map((held) => ({ held, taking: exchanged.get(held.place) })),
     [questions, exchanged],
   );
   const row = useCallback(
@@ -145,23 +146,21 @@ function Exchange({
   // exchange.
   const exchanged = useMemo<Exchanged>(
     () =>
-      Object.fromEntries(
+      new Map(
         questions.flatMap(({ place, item, version }) => {
-          const taking = draft[place];
+          const taking = draft.get(place);
           return taking === undefined ||
             (taking.item === item && taking.version === version)
             ? []
-            : [[place, taking]];
+            : [[place, taking] as const];
         }),
       ),
     [questions, draft],
   );
-  const count = Object.keys(exchanged).length;
+  const count = exchanged.size;
   const taken = useMemo(
     () =>
-      new Set(
-        [...questions, ...Object.values(exchanged)].map(({ item }) => item),
-      ),
+      new Set([...questions, ...exchanged.values()].map(({ item }) => item)),
     [questions, exchanged],
   );
 
@@ -170,8 +169,9 @@ function Exchange({
       // The button pressed goes, and the focus with it.
       document.getElementById(buttonOf(place))?.focus();
       setDraft((before) => {
-        const left = Object.entries(before).filter(([key]) => key !== place);
-        return left.length === 0 ? NOTHING : Object.fromEntries(left);
+        const left = new Map(before);
+        left.delete(place);
+        return left.size === 0 ? NOTHING : left;
       });
       say(words.isPutBack(title));
     },
@@ -185,9 +185,11 @@ function Exchange({
       {
         body: {
           version: held.version,
-          questions: Object.entries(exchanged).map(
-            ([place, { item, version }]) => ({ place, item, version }),
-          ),
+          questions: Array.from(exchanged, ([place, { item, version }]) => ({
+            place,
+            item,
+            version,
+          })),
         },
       },
     );
@@ -270,7 +272,7 @@ function Exchange({
           if (count === 0) {
             sending.refuse("/questions");
           } else {
-            setSent(Object.values(exchanged).map(({ title }) => title));
+            setSent(Array.from(exchanged.values(), ({ title }) => title));
             save(send);
           }
         }}
@@ -286,7 +288,7 @@ function Exchange({
               // What was refused was that nothing is exchanged.
               sending.refuse();
             }
-            setDraft((before) => ({ ...before, [sought.place]: taking }));
+            setDraft((before) => new Map(before).set(sought.place, taking));
             setSought(undefined);
             say(
               taking.item === sought.item

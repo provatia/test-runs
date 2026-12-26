@@ -4,8 +4,6 @@
  * missing of each section, until the test is created
  * (`specs/platform/staff-interface/tests` "Filling a template").
  */
-import { focusHeading } from "../../../heading.ts";
-import "./new-test.css";
 import type {
   TemplateSection,
   Test,
@@ -26,11 +24,12 @@ import {
 } from "../../../components/index.ts";
 import { useSavedDraft } from "../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../forms/form.tsx";
+import { focusHeading } from "../../../heading.ts";
+import { useLanguage } from "../../../locales/localization.tsx";
 import {
   itemBankStrings,
   newTestStrings,
 } from "../../../locales/part-strings.ts";
-import { useLanguage } from "../../../locales/localization.tsx";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../../navigation/routing.tsx";
 import { shownDuration } from "../../../time/shown.ts";
@@ -49,6 +48,7 @@ import {
   pointsIn,
   sectionsOf,
 } from "./filled.ts";
+import "./new-test.css";
 import { useRenewal } from "./renewal.ts";
 
 /** A test part of a template. */
@@ -234,15 +234,6 @@ function Sections({
   });
 }
 
-/** The most characters of a title. */
-const MAX_TITLE = 200;
-
-/** Whether `title` can be that of a test. */
-function isTitle(title: string): boolean {
-  const { length } = Array.from(title.trim());
-  return length > 0 && length <= MAX_TITLE;
-}
-
 /** How the test of `template` is saved. */
 function savingOf(template: TestTemplate) {
   return {
@@ -387,16 +378,18 @@ function TestOfTemplate({
         : lackWords(lack)
       : refused.get(section.qti_identifier);
   };
+  const isUntitled = filled.title.trim() === "";
   const isTitleRefused =
-    (fault !== undefined || refusedPointers(refusal).includes("/title")) &&
-    !isTitle(filled.title);
+    (fault !== undefined && isUntitled) ||
+    (refusedPointers(refusal).includes("/title") &&
+      filled.title === sent?.title);
   const count = sectionsOf(template).reduce(
     (all, { question_count: each }) => all + each,
     0,
   );
   const create = () => {
     if (
-      !isTitle(filled.title) ||
+      isUntitled ||
       sectionsOf(template).some(
         (section) => lackOf(section, chosenFor(filled, section)) !== undefined,
       )

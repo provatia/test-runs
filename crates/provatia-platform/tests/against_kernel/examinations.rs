@@ -120,11 +120,7 @@ async fn a_publication_repeated_after_a_failed_commit_creates_one_delivery() {
     assert_eq!(repeated["state"], "published");
     assert_eq!(again, repeated);
     let deliveries = kernel(&credential)
-        .list_deliveries(&DeliveryQuery {
-            test: None,
-            state: None,
-            cursor: None,
-        })
+        .list_deliveries(&DeliveryQuery::default())
         .await
         .expect("the tenant's deliveries");
     assert_eq!(deliveries.data.len(), 1);

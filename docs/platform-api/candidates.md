@@ -142,7 +142,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?starts_with=2027-004" | jq '[
 
 ## Groups
 
-A group gathers candidate records under a name, such as that of a class, of 1 to 200 characters, unique within the organisation and bound as a candidate's name is; a record belongs to any number of groups. `POST /v1/groups`, with `candidates:write`, creates one, and `POST /v1/groups/{group}/members` makes up to 1,000 records members at a time, answering with those it added; a record that is a member already stays one, so a repeat adds none:
+A group gathers candidate records under a name, such as that of a class, of 1 to 200 characters, unique within the organisation and bound as a candidate's name is, and without a `;`, which stands between two groups in a file; a record belongs to any number of groups. `POST /v1/groups`, with `candidates:write`, creates one, and `POST /v1/groups/{group}/members` makes up to 1,000 records members at a time, answering with those it added; a record that is a member already stays one, so a repeat adds none:
 
 ```sh
 year=$(staff "$PROVATIA_PLATFORM_URL/v1/groups" --json '{"name": "Year 12"}' | jq --raw-output '.id')

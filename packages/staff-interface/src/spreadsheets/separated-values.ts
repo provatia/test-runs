@@ -18,7 +18,7 @@ export class RowError extends Error {
 
 /** What stands between two values: what its first line holds most of. */
 function separatorOf(text: string): string {
-  const [heading = ""] = text.replaceAll(/"[^"]*"/g, "").split(/\r?\n/, 1);
+  const [heading = ""] = text.replaceAll(/"[^"]*"/g, "").split(/[\r\n]/, 1);
   const count = (separator: string) => heading.split(separator).length;
   return [",", ";", "\t"].reduce((most, separator) =>
     count(separator) > count(most) ? separator : most,
@@ -34,7 +34,7 @@ function separatorOf(text: string): string {
 export function readSeparatedValues(text: string): readonly SheetRow[] {
   const separator = separatorOf(text);
   const value = new RegExp(
-    `(?:"([^"]*(?:""[^"]*)*)"|([^"\r\n${separator}]*))(${separator}|\r?\n|$)`,
+    `(?:"([^"]*(?:""[^"]*)*)"|([^"\r\n${separator}]*))(${separator}|\r\n?|\n|$)`,
     "y",
   );
   const rows: SheetRow[] = [];

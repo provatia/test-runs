@@ -93,21 +93,21 @@ The memory of an instance adds up from its bounds:
 | For | Memory |
 |---|---|
 | The process, serving the budgeted rates | 64 MiB |
-| Its [caches](#caches) | 84 MiB |
+| Its [caches](#caches) | 148 MiB |
 | Candidates who wait for a change | 66 kB each while they arrive at once, and 55 kB while they wait, 16 KiB of it the HTTP library's two buffers: 630 MiB for 10,000 |
-| **An instance of an examination** | **778 MiB** |
+| **An instance of an examination** | **842 MiB** |
 | Packages it receives, imports, and exports | 256 MiB |
 | The documents of the one package it works on | With that package, 256 MiB |
 | The assets of that package, sent to the object store as they are expanded | 64 MiB |
-| QTI documents sent alone | 272 MiB: 16 for those that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
+| QTI documents sent alone, and those it describes | 272 MiB: 16 for those sent that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
 | The files of the [adaptive sections](#limits) it creates on their CAT engines, and the requests that send them | 150 MiB, measured with 48 MiB of files |
-| **An instance that also takes content and creates deliveries** | **1,776 MiB** |
+| **An instance that also takes content and creates deliveries** | **1,840 MiB** |
 
-Give the kernel's container 1,830 MiB, as `installation/compose.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 778 MiB, and those of its candidates' files.
+Give the kernel's container 1,894 MiB, as `installation/compose.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 842 MiB, and those of its candidates' files.
 
-Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 1,830 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 28 at once.
+Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 1,894 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 30 at once.
 
-Reading a stored test to deliver it takes about 10 bytes for each byte of its XML: 5 MB for 100 items of 5 kB. Describing it holds one of its items at a time.
+Reading a stored test to deliver it takes about 10 bytes for each byte of its XML, 5 MB for 100 items of 5 kB, and at most the 128 MiB that a test [may take](#limits). It comes on top of what the caches keep, for each test that is read at the same moment. Describing a test holds one of its items at a time.
 
 These are bounds. The process of the release image took at most, in a container of 1,536 MiB, one step after the other:
 
@@ -140,6 +140,7 @@ No request of a candidate reads more as its delivery, its tenant, or the install
 | Deletion of content that is referenced, which is refused | Those of the deliveries and test versions that reference it, which `detail` counts | The same |
 | Import, export | The rows of the package's files; for an export, also the manifest of each import they came from, 8 MiB at a time | The archive, and the files read or stored at once; for an export, also one of those manifests |
 | What was corrected since a delivery | `n`, and the latest version of each item and of the test | The documents of the test, and of the items on the page |
+| Whom annulling an item reaches | The attempts of the delivery, each with its plan: 0.3 s for 10,000 attempts of 100 items, and up to 1.4 beside 30,000 of other deliveries | The content of the test |
 | Rescoring, its request | The completed attempts of the delivery, counted in one index | The content of the test |
 | Rescoring, erasure, and deletion of a delivery, in the background | Those of the attempts, 10 at a time | Constant, or the content of the test |
 | The count of attempts in progress, every 5 seconds | Those not completed, through an index of them alone | Constant |
@@ -201,7 +202,7 @@ Every instance runs each worker on each database, and the three kinds that run o
 | Calls to CAT engines | `cat_engine_calls` | Once queued, 64 at once |
 | [Collection](#collection) of the object store | `leases` | Every day |
 | Deletion of expired idempotency keys, candidate session tokens, and [events](kernel-api/events.md#how-long-events-are-kept), 1,000 a transaction | `leases` | 30 minutes after the last deletion ended |
-| [Gauges](operating.md#logs-and-telemetry) | `leases` | Every 5 seconds |
+| [Gauges](operating.md#logs-and-telemetry), by instances that export | `leases` | Every 5 seconds |
 
 ### What is kept
 
@@ -237,6 +238,7 @@ flowchart LR
 
 - A row may be processed twice, so every step changes nothing when it is repeated.
 - A row that fails is logged as the warning `a queued row was not processed`, with the queue, the tenant, the row, its `failures` in a row, and the causes, and is counted by `provatia.queue.failures`. It is tried until it succeeds, beside the rows that have not failed, and holds up none of them: end the cause, and the work follows within 4 minutes.
+- A claim that fails is counted with them, and logged as the warning `a queue's rows were not claimed`: no row of the queue is processed until one succeeds.
 - A database server that is gone without closing its connections holds a worker up for [50 seconds](#limits), after which it claims and processes on a new one.
 
 ### Deadlines
@@ -292,7 +294,7 @@ Content never changes, so a cached version is never stale:
 
 | Cache | Holds at most |
 |---|---|
-| Test versions, each with its items as candidates see them | 64 MiB, at 10 bytes for each byte of XML: about 60 tests of 100 items of 1 kB. A larger test is kept in the place of the others, and tests share the items they have in common |
+| Test versions, each with its items as candidates see them | 128 MiB, at 10 bytes for each byte of XML: about 130 tests of 100 items of 1 kB. A larger test is kept in the place of the others, and tests share the items they have in common |
 | Stimuli | 16 MiB, counted alike |
 | The roots of a test's items, for asset requests | 4 MiB |
 | Tenants' asset keys | 4,096 |
@@ -312,8 +314,8 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Receiving a JSON body or a QTI document | 1 minute | `malformed_request` |
 | Receiving a package or a file | 10 minutes | `malformed_request` |
 | Sending an export | 10 minutes | The connection is closed before the length the response states |
-| A request to the object store | 10 seconds until a read, or the beginning of an upload, is answered; 10 minutes in all | `temporarily_unavailable`, with `Retry-After: 1`, and the cause in the log |
-| A call to a CAT engine or its token endpoint | 10 seconds to connect, 30 seconds for the answer | [CAT engines](#cat-engines) |
+| A request to the object store | 10 seconds until a read, a removal, or the beginning of an upload is answered; 2 minutes to store an asset or 5 MiB of one, to copy one, or to read one whole; 10 minutes for 5 MiB of a candidate's file, and for an asset that a browser receives | `temporarily_unavailable`, with `Retry-After: 1`, and the cause in the log |
+| A call to a CAT engine or its token endpoint | 10 seconds to look its host up, 10 seconds to connect, 30 seconds for the answer | [CAT engines](#cat-engines) |
 | An export of telemetry | 10 seconds | It is tried again |
 
 | Size | At most |
@@ -321,10 +323,12 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | A package, and one an export writes | 128 MiB; its files uncompressed, 100 MB each and 500 MB together |
 | Packages an instance works on at once | 1; a further request waits, and an instance holds at most 256 MiB of packages, those it receives and the exports it sends included. An import goes on when its client leaves, and a repeat with the same idempotency key is answered with what it stored |
 | The documents of a package, read | 256 MiB of memory less the length of the package, or of the files of an export ([below](#the-memory-of-a-packages-documents)) |
-| A QTI document, with what it includes | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 2 MiB when it is sent alone |
-| QTI documents sent alone that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
+| A QTI document, with what it includes | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB when it is sent alone |
+| QTI documents, sent alone or described, that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
 | The parts a document includes or names | 16 MiB, and as much for what the inclusions of one sent alone expand it by |
-| The documents a test sent alone refers to, read | 128 MiB of memory, counted as those of a package are; and as much text of sections held again at a further path |
+| The documents a test sent alone refers to, read | 128 MiB of memory, counted as those of a package are |
+| What the tests of one request lead to | 100,000 items, section documents, and stimuli, each counted for every reference and path that leads to it |
+| An item, with its stimuli at each reference to them | 8 MiB of text, all of which a candidate who opens it is sent |
 | A candidate file | 20 MB |
 | The responses of an attempt together, in JSON | 4 MiB, each value of a list counted as 150 bytes more; what ending it takes is under [Capacity](#capacity) |
 | A page of results | 8 MiB, or one result of more |
@@ -333,30 +337,35 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Item versions of an export | 100 |
 | A file of an adaptive section | 16 MiB |
 | The files of adaptive sections that an instance sends CAT engines at once | 48 MiB, those of one section at least; a further section waits, and after 10 seconds its delivery is refused with 503 and `Retry-After` |
-| A module resolution file an item names | 1 MiB |
+| The module resolution files that an item created through the API names, together | 1 MiB |
 | A path in a package or a root | 1,024 bytes |
-| What a QTI document nests, declares, names, and holds, and its patterns | `specs/qti/content-model` "Reader limits", "Length of a name", "Size of a document", "Length of an identifier or a title", "Depth of sections across documents", and "Bounds of a regular expression" |
+| What a QTI document nests, declares, names, and holds, and its patterns | `specs/qti/content-model` "Reader limits", "Length of a name", "Size of a document", "Assets of a document", "Length of an identifier or a title", "Depth of sections across documents", and "Bounds of a regular expression" |
 | Other bodies, their nesting, and the errors listed | [API conventions](kernel-api/conventions.md) |
 
 ### The memory of a package's documents
 
-Reading a document takes up to 200 times the memory of its text, and a ZIP archive may hold that text in a thousandth of its length. The kernel therefore counts what a document will take before it reads it, at no less than a release build was measured to take:
+Reading a document takes up to 150 times the memory of its text, and a ZIP archive may hold that text in a thousandth of its length. The kernel therefore counts what a document will take before it reads it:
 
-| Part of a document | Counted | Measured |
-|---|---|---|
-| An element or an attribute | 1,000 bytes while it is read | 250 to 860 |
-| One of the manifest | 500 bytes while it is read | 400 to 430 |
-| A test or a section document, which is held until the package is stored | Two thirds of what reading it took | Up to 620 bytes for an element |
-| An item or a stimulus, of which the kernel holds its references and variables | 2,000 bytes, and 300 for each reference or variable, with its text | |
+| Part of a document | Counted |
+|---|---|
+| An element | 1,300 bytes while it is read; 500 in the manifest |
+| An attribute | 250 bytes while it is read, and 1,000 more for a `role` or an `aria-` one; 450 in the manifest |
+| The text, markup included | 6 bytes for each of its bytes while it is read, and 100 more for each space |
+| A test or a section document, which is held until the package is stored | Two thirds of what reading it took |
+| An item or a stimulus, of which the kernel holds its references and variables | 2,000 bytes, and 300 for each variable, with its name |
+| A reference to a file or to another document | 600 bytes, with the reference and the path it names |
+
+Of 42,000 documents measured in a release build, each repeating one construct, none took more than 92 % of what is counted for it.
 
 A package of a test and 5,000 items of the `qti-examples` corpus, 109 elements and attributes each in the mean, takes:
 
 | The manifest, and the test | Counted for 5,000 items | Items one package may hold |
 |---|---|---|
-| Without metadata, references with an `identifier` and an `href` | 48 MB | 25,000 |
-| Without metadata, references with a category and a weight | 71 MB | 17,000, in two tests |
-| With LOM and QTI metadata for each item, and those references | 119 MB | 10,000 |
+| Without metadata, references with an `identifier` and an `href` | 38 MB | 32,500 |
+| Without metadata, references with a category and a weight | 53 MB | 25,500, in two tests |
+| With LOM and QTI metadata for each item, and those references | 192 MB | 6,500 |
+| The same metadata without line breaks and indentation | 145 MB | 9,000 |
 
 One test refers to at most 14,000 items with a category and a weight, or 33,000 without, since a document holds at most 100,000 elements and attributes. The largest package of that corpus that validates holds 55 files, and counts 0.8 MB.
 
-An export counts in the same way. It reads the manifests of the imports that its content came from one after the other, and keeps of each the resources of the files it holds, so that a test whose items come from many large banks takes no more than one from a few. Of seven exports at the limits, one of 120 MB of files and 45 MB of metadata took the most, 496 MiB of the 512 that a package and its documents are given [above](#capacity).
+An export counts in the same way. It reads the manifests of the imports that its content came from one after the other, and keeps of each the resources of the files it holds, so that a test whose items come from many large banks takes no more than one from a few. Of seven exports at the limits, one of 120 MB of files and 24 MB of metadata took the most, 440 MiB of the 512 that a package and its documents are given [above](#capacity).

@@ -14,7 +14,7 @@ Everything the player renders itself SHALL meet WCAG 2.2 level AA. The criteria 
 - **THEN** none fails
 
 ### Requirement: Keyboard and screen reader operation
-The player SHALL make every standard interaction and every control of its own operable by keyboard alone and by screen reader.
+The player SHALL make every standard interaction and every control of its own operable by keyboard alone and by screen reader. Where content names a control, a field, or a group, the name SHALL hold the formulas, superscripts, and subscripts of that content, a formula by its `alttext` or else as "Options that text alone shows" of `specs/player/rendering` writes it, and the formula SHALL keep its structure for a screen reader that walks through it.
 
 #### Scenario: Keyboard-only candidate
 - **WHEN** a candidate completes an attempt containing every standard interaction using only the keyboard
@@ -23,6 +23,10 @@ The player SHALL make every standard interaction and every control of its own op
 #### Scenario: Choice reached by a screen reader user
 - **WHEN** a screen reader user moves to a choice in a choice interaction
 - **THEN** the choice's content, its position in the set, and whether it is selected are announced
+
+#### Scenario: Choices that differ by a formula
+- **WHEN** a screen reader user moves through the choices "x = √2 cm" and "x = √5 cm", whose roots are MathML, and 10<sup>2</sup>
+- **THEN** they are announced as "x = √2 cm", "x = √5 cm", and "10²", and each root can be walked through where it stands
 
 #### Scenario: Pair reached by a screen reader user
 - **WHEN** a screen reader user moves to the control that undoes a pair of an associate or a graphic associate interaction
@@ -37,7 +41,7 @@ The player SHALL make every standard interaction and every control of its own op
 - **THEN** the focus is on the first control of the question, as the highlight of "Mars" before those words
 
 ### Requirement: A key pressed twice
-Where the player itself moves the focus to a control that a second press would undo, remove, or answer with, as to the next pair once one is undone, a masked choice once revealed, or the panel of a highlight, or back to what opened a dialog, it SHALL leave out Enter and the space bar there for 0.5 seconds, and while one is held down since before. Any other key pressed there SHALL end that. Any other control, as one that moves a choice up, or a highlight just made, SHALL take each press.
+Where the player itself moves the focus to a control that a second press would undo, remove, or answer with, as to the next pair once one is undone, a masked choice once revealed, or the panel of a highlight, or back to what opened a dialog, it SHALL leave out Enter and the space bar there for 0.5 seconds, and while one is held down since before. Any other key pressed SHALL end that. Any other control, as one that moves a choice up, or a highlight just made, SHALL take each press.
 
 #### Scenario: Pair undone by a key pressed twice
 - **WHEN** a candidate presses Enter twice on the control that undoes the first of two pairs of an associate interaction
@@ -50,6 +54,10 @@ Where the player itself moves the focus to a control that a second press would u
 #### Scenario: Masked choice revealed by a key pressed twice
 - **WHEN** answer masking is active, and a candidate presses the space bar twice at once on the control that reveals a choice, and once more after 0.5 seconds
 - **THEN** the second press does not select the choice, and the third does
+
+#### Scenario: Feedback closed by a key held down
+- **WHEN** a candidate holds Enter down for a second on the control that closes the feedback of a question
+- **THEN** the feedback closes, and the control that opened it, which has the focus again, is not pressed
 
 #### Scenario: Note opened on a highlight just made
 - **WHEN** a candidate who takes notes presses Enter twice at once on the words chosen
@@ -67,7 +75,7 @@ A choice, a hotspot, a gap, and an image that takes points SHALL answer Enter or
 - **THEN** the hottext is chosen, and stays so
 
 ### Requirement: The second of two presses
-Where a press has the player move the focus, as "A key pressed twice" says, or changes what the next would do, as on the control that plays and pauses media, that begins it anew, or that clears an answer, the player SHALL ignore the second of two presses at once: Enter or the space bar within 0.5 seconds, the click that the browser counts as the second of a double click, and a tap within 0.5 seconds of the first at the same place.
+Where a press has the player move the focus, as "A key pressed twice" says, leads to another question or page, or changes what the next would do, as on the controls that play and pause media, begin it anew, clear an answer, or flag a question, the player SHALL ignore the second of two presses at once, from when it goes down: Enter or the space bar within 0.5 seconds, the click that the browser counts as the second of a double click, and a tap within 0.5 seconds of the first at the same place.
 
 #### Scenario: Pair undone by a double click
 - **WHEN** a candidate double-clicks the control that undoes the first of two pairs of an associate interaction, or taps it twice at once
@@ -77,9 +85,33 @@ Where a press has the player move the focus, as "A key pressed twice" says, or c
 - **WHEN** a candidate taps the control that undoes a pair, and at once a choice elsewhere
 - **THEN** the pair is undone, and the choice is picked
 
+#### Scenario: Two keys at two controls
+- **WHEN** a candidate has gone on to question 3 by the space bar, goes back by it, and at once on again
+- **THEN** question 3 is open
+
+#### Scenario: Two keys at one control, with others between
+- **WHEN** a candidate goes on to question 2 by Enter, comes back to the control with Tab, and presses Enter again, all within 0.5 seconds
+- **THEN** question 3 is open
+
 #### Scenario: Masked choice revealed by a double click
 - **WHEN** answer masking is active, and a candidate double-clicks the control that reveals a choice
 - **THEN** the choice is shown, and is not selected
+
+#### Scenario: Question opened by a double click
+- **WHEN** a candidate double-clicks question 5 in the list of questions, where the list stands over a choice of question 2
+- **THEN** question 5 is opened, and the choice is not selected
+
+#### Scenario: Next question opened by a double click
+- **WHEN** a candidate at question 2 of 5 double-clicks the control that leads on
+- **THEN** question 3 is opened, and not question 4
+
+#### Scenario: Slider or drawing opened by a double click
+- **WHEN** the range of a slider, or the canvas of a drawing, comes to stand under the second press of a double click, or of two taps at once
+- **THEN** the question has no answer, and a press half a second later answers it
+
+#### Scenario: Question flagged by a double click
+- **WHEN** a candidate double-clicks the control that flags the question on screen
+- **THEN** the question is flagged, and stays so
 
 #### Scenario: Media played by a double click
 - **WHEN** a candidate double-clicks the control that plays the media of a media interaction
@@ -96,12 +128,19 @@ Where an item holds several gaps, typed or chosen from a list, the player SHALL 
 - **WHEN** a screen reader user moves to the second of four gaps, which its content does not name
 - **THEN** it is announced as "Answer 2 of 4", or "Jawaban 2 dari 4" where the player's language is Indonesian
 
+### Requirement: Question with a background of its own
+Where a stylesheet of the content gives a question a background and a colour of text, the player SHALL keep the text of its controls and messages at a contrast of at least 4.5:1 with what lies beneath it, in every variant of the theme (WCAG 2.2 success criterion 1.4.3), and that of an unavailable control at one of at least 3:1.
+
+#### Scenario: Question on a dark background
+- **WHEN** a stylesheet of the content shows a question in white on `#0A0C20`, and a candidate has selected a hottext, put a word in a gap, and chosen fewer answers than the question asks for
+- **THEN** in the light, the dark, and the high-contrast variant, "Clear my answer", the message, the hottext, and the word in the gap each have a contrast of at least 4.5:1 with what lies beneath them
+
 ### Requirement: Forced colours
-Where the candidate's system replaces the colours of a page with its own, the player SHALL still show which choice or control is selected and which is unavailable.
+Where the candidate's system replaces the colours of a page with its own, the player SHALL still show which choice or control is selected and which is unavailable, and SHALL keep the text of each legible.
 
 #### Scenario: Selection in forced colours
-- **WHEN** the system forces its colours and a candidate has paired a source with a target of a match interaction, or selected a choice
-- **THEN** the pair's control and the choice are shown in the system's colours of a selected item, and the others are not
+- **WHEN** the system forces its colours and a candidate has selected a choice, paired a source with a target of a match interaction, or picked a choice to pair or to put in a gap
+- **THEN** it stands apart from the others, and its text, also where the content gives it a colour, has a contrast of at least 4.5:1 with what the browser paints behind it
 
 #### Scenario: Display in forced colours
 - **WHEN** the system forces its colours and a candidate whose PNP document offers `text-appearance` opens "Display"
@@ -427,7 +466,7 @@ Read-aloud is active while `spoken` is active with the `reading-type` `computer-
 - **THEN** the player offers no read-aloud control and passes no text to speech synthesis
 
 ### Requirement: Text read aloud
-Read-aloud SHALL read what is shown in reading order, each block of text, cell of a table, and choice by itself, and the options of an inline choice where it stands in the text. It SHALL speak the alternative text of an image, the `alttext` of a formula, and the `aria-label` of a part of a line in their place.
+Read-aloud SHALL read what is shown in reading order and in its language, each block of text, cell of a table, and choice by itself, and the options of an inline choice where it stands in the text. It SHALL speak the alternative text of an image, the `alttext` of a formula, and the `aria-label` of a part of a line in their place. In a text in English or Indonesian it SHALL say a formula without `alttext`, a superscript, and a subscript in words.
 
 #### Scenario: Choices read aloud
 - **WHEN** a candidate has an order interaction of the choices "Mars" and "Venus" read aloud
@@ -440,6 +479,18 @@ Read-aloud SHALL read what is shown in reading order, each block of text, cell o
 #### Scenario: Options read aloud
 - **WHEN** a candidate has "Mars has" followed by an inline choice of "one moon" and "two moons" read aloud
 - **THEN** the player speaks "Mars has one moon, two moons"
+
+#### Scenario: Word of another language read aloud
+- **WHEN** a candidate has the Indonesian paragraph "Arti kata كتاب adalah buku", whose third word declares `xml:lang="ar"`, read aloud
+- **THEN** speech synthesis receives "Arti kata" in Indonesian, "كتاب" in Arabic, and "adalah buku" in Indonesian
+
+#### Scenario: Formulas read aloud
+- **WHEN** a candidate has 10<sup>2</sup>, H<sub>2</sub>O, and in MathML the fraction ½, the root of a+b, and the interval [0,1) read aloud in an English and in an Indonesian text
+- **THEN** speech synthesis receives "10 to the power of 2", "H 2 O", "1 over 2", "the square root of open bracket a+b close bracket", and "open square bracket 0,1 close bracket", and then "10 pangkat 2", "H 2 O", "1 per 2", "akar kuadrat dari buka kurung a+b tutup kurung", and "buka kurung siku 0,1 tutup kurung"
+
+#### Scenario: Options that are powers read aloud
+- **WHEN** a candidate has an inline choice of 10<sup>2</sup> and 10<sup>4</sup> read aloud in an English text
+- **THEN** the player speaks "10 to the power of 2, 10 to the power of 4"
 
 ### Requirement: Content not read aloud
 Read-aloud SHALL skip content whose `data-qti-suppress-tts` is `computer-read-aloud` or `all`, or whose author hides it by `aria-hidden`, SHALL skip MathML when the PNP document gives `spoken` the `restriction-type` `skip-math-equations`, and SHALL NOT read inside a portable custom interaction.
@@ -476,18 +527,22 @@ The player SHALL hide from assistive technology, while showing it, content whose
 - **THEN** the control that shows the entry is named in the accessibility tree and reached by the keyboard
 
 ### Requirement: Typing echo
-When read-aloud is active, the player SHALL speak, in text entry and extended text interactions, each character typed, each word completed, or both, as the PNP document's `typing-echo` is `characters`, `words`, or `characters-and-words`, and nothing when it is `none` or absent.
+When read-aloud is active, the player SHALL speak, in text entry and extended text interactions, each character typed, each word completed, or both, in the order typed, as the PNP document's `typing-echo` is `characters`, `words`, or `characters-and-words`, and nothing when it is `none` or absent.
 
 #### Scenario: Words echoed
 - **WHEN** read-aloud is active with the `typing-echo` `words` and the candidate types "red planet " into a text entry interaction
 - **THEN** speech synthesis receives "red" and then "planet"
+
+#### Scenario: Characters and words echoed in order
+- **WHEN** read-aloud is active with the `typing-echo` `characters-and-words` and the candidate types "red planet " into a text entry interaction as soon as it is shown
+- **THEN** speech synthesis receives "r", "e", "d", "red", "p", "l", "a", "n", "e", "t", and "planet", in this order
 
 #### Scenario: Words with apostrophes echoed
 - **WHEN** read-aloud is active with the `typing-echo` `words` and the candidate types "don't planets' " into a text entry interaction
 - **THEN** speech synthesis receives "don't" and then "planets"
 
 ### Requirement: Authored speech
-Read-aloud SHALL pass content's text to speech synthesis without applying its SSML or pronunciation hints. In place of the text of an element that references a `spoken` card, it SHALL play the card's recording as authored, or speak the text of a card that holds one.
+Read-aloud SHALL pass content's text to speech synthesis without applying its SSML or pronunciation hints. In place of the text of an element that references a `spoken` card, it SHALL play the card's recording as authored, or speak the text of a card that holds one. Where the recording does not play, it SHALL speak the element's text and go on.
 
 #### Scenario: SSML in a prompt
 - **WHEN** read-aloud is active and a prompt holds `<ssml:say-as interpret-as="characters">ABC</ssml:say-as>`
@@ -496,6 +551,10 @@ Read-aloud SHALL pass content's text to speech synthesis without applying its SS
 #### Scenario: Spoken card played as authored
 - **WHEN** read-aloud is active and a prompt references a `spoken` card holding an audio recording
 - **THEN** the player plays the recording for the prompt and synthesises no speech for it
+
+#### Scenario: Recording of a spoken card that does not load
+- **WHEN** read-aloud is active, the recording of a prompt's `spoken` card does not load, and the candidate has the question read, and once more after the connection is back
+- **THEN** speech synthesis receives the prompt and what follows it, and the second time the player plays the recording for the prompt
 
 #### Scenario: Spoken card of text
 - **WHEN** read-aloud is active and the angle "TPA" references a `spoken` card holding the text "Tea Pea A"

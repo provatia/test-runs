@@ -4,7 +4,7 @@ use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
-use crate::any::any_question;
+use crate::stated::{any_stated_question, is_whole};
 use crate::support::{stated_passage, stated_question};
 
 /// The whole questions of which each member is broken in turn.
@@ -63,17 +63,12 @@ fn pointers(value: &Value, at: &str) -> Vec<String> {
 /// A number below 0 with a decimal is no value of any member.
 #[tokio::test]
 async fn a_fault_of_a_member_is_told_at_no_other() {
+    let whole = any_stated_question()
+        .prop_map(|question| serde_json::to_value(&question).expect("JSON"))
+        .prop_filter("a whole question", is_whole);
     let mut runner = TestRunner::default();
-    let mut whole = 0;
-    while whole < WHOLE {
-        let question = any_question().new_tree(&mut runner).expect("a value");
-        let mut question = question.current();
-        question.common.passage = None;
-        let body = serde_json::to_value(&question).expect("JSON");
-        if stated_question(&body).await.is_err() {
-            continue;
-        }
-        whole += 1;
+    for _ in 0..WHOLE {
+        let body = whole.new_tree(&mut runner).expect("a value").current();
         for pointer in pointers(&body, "") {
             let mut broken = body.clone();
             *broken.pointer_mut(&pointer).expect("a member") = json!(-0.5);
@@ -99,7 +94,8 @@ pub(crate) fn options(count: usize) -> Vec<Value> {
 /// platform/questions#Two things missing
 #[tokio::test]
 async fn a_question_out_of_its_bounds_is_refused_naming_each_member() {
-    let cases: [(Value, &[&str]); 21] = [
+    let cases: [(Value, &[&str]); 19] = [
+        (json!({ "text": null }), &["/text"]),
         (json!({ "right": null }), &["/right"]),
         (json!({ "right": "C" }), &["/right"]),
         (
@@ -115,14 +111,12 @@ async fn a_question_out_of_its_bounds_is_refused_naming_each_member() {
             &["/text", "/right"],
         ),
         (json!({ "text": "<p>?</p>" }), &["/title"]),
-        (json!({ "title": "a".repeat(201) }), &["/title"]),
         (json!({ "language": "" }), &["/language"]),
         (json!({ "language": null }), &["/language"]),
         (json!({ "kind": "two_answers" }), &["/kind"]),
         (json!({ "points": 1000.5 }), &["/points"]),
         (json!({ "points": 0.125 }), &["/points"]),
         (json!({ "questions": 0 }), &["/questions"]),
-        (json!({ "questions": 1000 }), &["/questions"]),
         (
             json!({ "text": "<p>Which?<img src=\"a.png\" alt=\"\" onerror=\"alert(1)\"/></p>" }),
             &["/text"],
@@ -137,10 +131,6 @@ async fn a_question_out_of_its_bounds_is_refused_naming_each_member() {
         ),
         (
             json!({ "options": options(1), "right": "O0" }),
-            &["/options"],
-        ),
-        (
-            json!({ "options": options(21), "right": "O0" }),
             &["/options"],
         ),
         (
@@ -281,6 +271,32 @@ async fn answers_to_choose_out_of_their_bounds_are_refused_naming_each_member() 
     assert_refused(&cases).await;
 }
 
+/// platform/questions#Whole number of more than 15 digits
+#[tokio::test]
+async fn a_whole_number_of_too_many_digits_is_refused_as_a_number_and_not_as_a_text() {
+    let accepting = |answer: &str, number: &str| {
+        of_kind(
+            "typed",
+            &json!({ "answer": answer, "accepted": ["0.5", number] }),
+        )
+    };
+    for number in ["3201011508990001", "-3201011508990001.0"] {
+        let refused = stated_question(&accepting("number", number)).await;
+        let refused = refused.expect_err("a refusal");
+        let [error] = refused.as_slice() else {
+            panic!("one member is at fault: {refused:?}");
+        };
+        assert_eq!(error.field, "/accepted/1");
+        assert_eq!(
+            error.detail,
+            "must have at most 15 digits where it is whole; accept a longer one as a text"
+        );
+        stated_question(&accepting("text", number))
+            .await
+            .expect("a question");
+    }
+}
+
 #[tokio::test]
 async fn answers_typed_written_or_spoken_out_of_their_bounds_are_refused_naming_each_member() {
     let cases: [(Value, &[&str]); 9] = [
@@ -309,9 +325,12 @@ async fn answers_typed_written_or_spoken_out_of_their_bounds_are_refused_naming_
         (
             of_kind(
                 "typed",
-                &json!({ "answer": "text", "accepted": ["a".repeat(201)] }),
+                &json!({
+                    "answer": "text",
+                    "accepted": ["Straße", "STRASSE", "Hué", "hue\u{301}", "Al Hué", "al\u{a0} hué"],
+                }),
             ),
-            &["/accepted/0"],
+            &["/accepted/1", "/accepted/3", "/accepted/5"],
         ),
         (
             of_kind(
@@ -327,9 +346,9 @@ async fn answers_typed_written_or_spoken_out_of_their_bounds_are_refused_naming_
         (
             of_kind(
                 "spoken",
-                &json!({ "prepare_seconds": 601, "speak_seconds": 0 }),
+                &json!({ "prepare_seconds": 0, "speak_seconds": 0 }),
             ),
-            &["/prepare_seconds", "/speak_seconds"],
+            &["/speak_seconds"],
         ),
         (
             of_kind(

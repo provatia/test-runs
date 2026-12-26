@@ -11,7 +11,6 @@ use provatia_platform::kernel::Tenant;
 use provatia_platform::score_reports;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use crate::assembled_tests::imported_items;
 use crate::cohort_scores::{
@@ -21,11 +20,12 @@ use crate::corrected_scoring::KEYS;
 use crate::exchanged_questions::exchange;
 use crate::instance::{Answer, PlatformDatabase, SendChecked, Served};
 use crate::pass_marks::scored_package;
+use crate::result_of_attempt::score;
 use crate::score_board::{board, started, with_board};
 use crate::support::{
     EXECUTABLE, Published, Unserved, attempts, end, essay_package, examination_of, hold_next_page,
-    import_package, numbered_package, open_window, package_of, publish, taken_attempt,
-    timed_package, with_test, within,
+    import_package, numbered_package, open_window, package_of, publish, taken_attempt, the_attempt,
+    timed_package, with_test, within, work_done, write_essay_and_end,
 };
 use crate::tests_from_templates::{WITH_PAGES, filled, made};
 
@@ -468,7 +468,7 @@ async fn a_candidates_requests_send_as_many_statements_for_a_hundred_entries_as_
             ("session token", 10, 2),
             ("end page", 8, 0),
             ("result to choose", 8, 1),
-            ("choice", 28, 2),
+            ("choice", 25, 2),
             ("results", 9, 1),
             ("review", 8, 1),
             ("report", 5, 0),
@@ -505,6 +505,8 @@ async fn closed(entries: usize) -> (Counted, String) {
     published
         .completed(i64::try_from(entries).expect("a count"))
         .await;
+    // The count of right answers reads the results as well.
+    work_done(&published.instance, "right_answers").await;
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
@@ -987,6 +989,49 @@ async fn a_page_of_completions_is_applied_by_the_statements_of_one() {
     assert_eq!(page.requests, of_each(COMPLETIONS));
 }
 
+/// What an administrator's read of a result sends, whose `essays` essays have
+/// a score each, given one after the other, each a revision of it.
+async fn scored_result_read(essays: usize) -> Cost {
+    let counted = Counted::of_package(&package_of_essays(essays), 1).await;
+    let published = &counted.published;
+    let entry = published.codes[0].0;
+    let token = published.enter(entry).await;
+    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+    see_essays_and_end(published, &token, essays).await;
+    published.completed(1).await;
+    let attempt = the_attempt(published).await;
+    for essay in 1..=essays {
+        score(published, &attempt, &format!("I{essay}"), 4.0).await;
+    }
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/attempts/{attempt}/result");
+    let read = published.instance.get(&path, &administrator);
+    let (read, cost) = counted.cost_of(read).await;
+    let read: Value = read.json();
+    let revisions = read["revisions"].as_array().map(Vec::len);
+    assert_eq!(revisions, Some(essays + 1), "{read}");
+    cost
+}
+
+/// The kernel gives one revision of a result a request.
+#[tokio::test]
+async fn a_result_is_read_by_the_same_statements_for_three_scores_as_for_one() {
+    let [one, three] = [scored_result_read(1).await, scored_result_read(3).await];
+    assert_eq!(one.statements, three.statements);
+    let of = |earlier: usize| {
+        let mut requests = ["result", "result/answers"].map(str::to_owned).to_vec();
+        requests.extend((1..=earlier).map(|number| format!("result/revisions/{number}")));
+        requests
+            .iter()
+            .map(|path| format!("GET /v1/attempts/att/{path}"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(one.requests, of(1));
+    assert_eq!(three.requests, of(3));
+}
+
 /// platform/performance#Attempt of 36 responses to mark
 #[tokio::test]
 async fn a_completion_with_36_essays_is_applied_by_what_applies_one_with_a_single_essay() {
@@ -1026,8 +1071,10 @@ async fn a_page_of_completions_reads_the_outcomes_of_no_attempt_where_the_examin
     assert_eq!(reading, [""; 0]);
 }
 
+/// The topics of a test's items, whose scores its candidates read, are asked
+/// for together, and so are the points of the question sets of a page.
 #[tokio::test]
-async fn the_items_of_an_assembly_are_asked_of_the_kernel_one_a_request() {
+async fn a_test_of_five_items_is_assembled_by_the_requests_that_assemble_one_of_a_single_item() {
     let counted = Counted::with_entries(1).await;
     let published = &counted.published;
     let files = numbered_package("assembled", 1..=5);
@@ -1040,45 +1087,40 @@ async fn the_items_of_an_assembly_are_asked_of_the_kernel_one_a_request() {
         .filter(|content| content["kind"] == "item")
         .map(|item| json!({ "item": item["id"] }))
         .collect();
+    let assembly = |count: usize| {
+        json!({
+            "title": "Numbers",
+            "navigation_mode": "nonlinear",
+            "scores_shown": {
+                "total_label": "Total",
+                "each": "topic",
+                "without_topic_label": "Other",
+            },
+            "parts": [{
+                "title": "Numbers",
+                "sections": [{ "title": "Numbers", "items": items[..count] }],
+            }],
+        })
+    };
+    // The instance keeps the description of each item once it has read it.
+    instance
+        .post("/v1/tests", session, &assembly(5))
+        .await
+        .json_with(StatusCode::CREATED);
     let mut sent = Vec::new();
     for count in [1, 5] {
+        let assembly = assembly(count);
+        let request = instance.post("/v1/tests", session, &assembly);
+        let (_, assembled) = counted.count_of(request).await;
         let numbers = json!({ "title": "Numbers", "items": items[..count] });
-        let held = instance
+        instance
             .post("/v1/question-sets", session, &numbers)
             .await
             .json_with(StatusCode::CREATED);
-        let path = held["id"].as_str().expect("an identifier");
-        let path = format!("/v1/question-sets/{path}/items");
-        let (_, of_set) = counted.cost_of(instance.read(&path, session)).await;
-        assert_eq!(of_set.requests, vec!["GET /v1/content/itm"; count]);
-        let assembly = json!({
-            "title": "Numbers",
-            "navigation_mode": "nonlinear",
-            "parts": [{
-                "title": "Numbers",
-                "sections": [
-                    { "title": "Numbers", "items": items[..count] },
-                    { "question_set": held["id"] },
-                ],
-            }],
-        });
-        let test = instance
-            .post("/v1/tests", session, &assembly)
-            .await
-            .json_with(StatusCode::CREATED);
-        let path = format!(
-            "/v1/tests/{}/assembly/items",
-            test["id"].as_str().expect("an identifier")
-        );
-        let (named, cost) = counted.cost_of(instance.read(&path, session)).await;
-        assert_eq!(named["items"].as_array().map(Vec::len), Some(count));
-        let mut requests = vec!["GET /v1/content/itm"; count];
-        requests.push("GET /v1/content/sec");
-        assert_eq!(cost.requests, requests);
-        // A section more each time.
+        // A question set more each time.
         let path = "/v1/content?kind=section";
         let (_, listed) = counted.cost_of(instance.read(path, session)).await;
-        sent.push((of_set.statements, cost.statements, listed));
+        sent.push((assembled, listed));
     }
     assert_eq!(sent[0], sent[1]);
 }
@@ -1219,11 +1261,10 @@ async fn queued_work_sends_as_much_for_each_thing_that_is_due() {
             "INSERT INTO erasures
                  (organization_id, erasure_id, candidate_record_id, candidate, accepted_at)
              SELECT organization_id, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),
-                    $2 - interval '3 minutes'
+                    now() - interval '3 minutes'
              FROM organizations, generate_series(1, $1)",
         )
         .bind(count)
-        .bind(OffsetDateTime::now_utc())
         .execute(&instance.database.pool)
         .await
         .expect("the erasures");
@@ -1279,9 +1320,8 @@ async fn computation_of(entries: usize, scores: usize) -> (Cost, Vec<u32>) {
         .expect("the cohort scores are stated");
     sqlx::query(
         "INSERT INTO cohort_computations (organization_id, examination_id, due_at)
-         SELECT organization_id, examination_id, $1 FROM examinations",
+         SELECT organization_id, examination_id, now() FROM examinations",
     )
-    .bind(OffsetDateTime::now_utc())
     .execute(pool)
     .await
     .expect("a computation is due");
@@ -1309,7 +1349,7 @@ fn writes(cost: &Cost) -> usize {
     cost.requests.iter().filter(written).count()
 }
 
-// platform/performance#Cohort scores at two sizes
+/// platform/performance#Cohort scores at two sizes
 #[tokio::test]
 async fn a_computation_of_cohort_scores_sends_one_request_for_each_attempt() {
     let (one, _) = computation_of(1, 1).await;
@@ -1318,8 +1358,8 @@ async fn a_computation_of_cohort_scores_sends_one_request_for_each_attempt() {
     assert_eq!(one.statements, many.statements);
     assert_eq!(
         exceeding(&many, &one),
-        (0, MANY - 1),
-        "one page of results for each 100 attempts, and one request to score each"
+        (0, MANY / 20 - 1 + MANY - 1),
+        "one page of results for each 20 attempts, and one request to score each"
     );
 }
 
@@ -1406,6 +1446,31 @@ async fn the_examinations_of_a_question_cost_the_same_for_one_as_for_five() {
     assert_eq!(costs[0], costs[1]);
 }
 
+/// An examination read alone names every other that offers its questions.
+#[tokio::test]
+async fn an_examination_costs_the_same_beside_three_that_share_its_test_as_beside_one() {
+    let mut costs = Vec::new();
+    for others in [1, 3] {
+        let counted = Counted::with_entries(1).await;
+        let published = &counted.published;
+        let (instance, session) = (&published.instance, published.session.as_str());
+        let test = json!({ "id": published.read().await["test"], "version": 1 });
+        for _ in 1..others {
+            let other = examination_of(instance, session, (&test, 0), &open_window()).await;
+            publish(instance, session, &other)
+                .await
+                .json_with(StatusCode::OK);
+        }
+        let draft = examination_of(instance, session, (&test, 0), &open_window()).await;
+        let path = format!("/v1/examinations/{draft}");
+        let (read, cost) = counted.cost_of(instance.get(&path, session)).await;
+        let read: Value = read.json();
+        assert_eq!(read["shared_items"].as_array().map(Vec::len), Some(others));
+        costs.push(cost);
+    }
+    assert_eq!(costs[0], costs[1]);
+}
+
 /// What was corrected since an examination is asked for in one request, and
 /// who stored it in one statement, for one question as for two.
 #[tokio::test]
@@ -1435,6 +1500,46 @@ async fn what_was_corrected_costs_the_same_for_one_question_as_for_two() {
         assert_eq!(listed["data"].as_array().map(Vec::len), Some(corrected));
         costs.push(cost);
     }
+    assert_eq!(costs[0], costs[1]);
+}
+
+/// A page of what a rescoring changed costs the same for one result as for a
+/// hundred. The rows are stored without a rescoring, whose attempts would be
+/// a hundred too.
+#[tokio::test]
+async fn what_a_rescoring_changed_costs_the_same_for_one_result_as_for_a_hundred() {
+    let mut costs = Vec::new();
+    for changed in [1, MANY] {
+        let files = provatia_service_testing::content::files();
+        let counted = Counted::as_staff((&files, changed), &open_window(), &Role::ALL).await;
+        let published = &counted.published;
+        for stored in [
+            "INSERT INTO rescoring_comparisons (organization_id, examination_id, held_for, ended_at)
+             SELECT organization_id, examination_id, '{}', now() FROM examinations",
+            "INSERT INTO rescoring_changes
+                 (organization_id, examination_id, position, attempt_id, entry_id, rank_after)
+             SELECT organization_id, examination_id, row_number() OVER (),
+                    'att_' || lpad((row_number() OVER ())::text, 26, '0'), entry_id, 1
+             FROM entries",
+        ] {
+            sqlx::query(stored)
+                .execute(&published.instance.database.pool)
+                .await
+                .expect("the changes");
+        }
+        let (instance, session) = (&published.instance, published.session.as_str());
+        let path = format!(
+            "/v1/examinations/{}/rescoring/changes?limit=100",
+            published.examination
+        );
+        // The description of the test is asked for once, and kept.
+        instance.read(&path, session).await;
+        let (listed, cost) = counted.cost_of(instance.get(&path, session)).await;
+        let listed: Value = listed.json();
+        assert_eq!(listed["data"].as_array().map(Vec::len), Some(changed));
+        costs.push(cost);
+    }
+    assert_eq!(costs[0].requests, [] as [String; 0]);
     assert_eq!(costs[0], costs[1]);
 }
 
@@ -1495,7 +1600,7 @@ async fn a_page_of_the_board_sends_the_same_for_one_entry_as_for_a_hundred() {
     let results = vec!["GET /v1/deliveries/dlv/results".to_owned()];
     assert_eq!(
         sent[..3],
-        [(9, results.clone()), (3, Vec::new()), (9, results)]
+        [(8, results.clone()), (0, Vec::new()), (8, results)]
     );
 }
 
@@ -1562,8 +1667,10 @@ async fn staff_requests_to_the_kernel() -> Vec<(&'static str, usize, Vec<String>
     sent.push(("end of a preview", counted.count_of(ended).await.1));
     let examination = format!("/v1/examinations/{}", published.examination);
     let record = format!("{examination}/entries/{}/record", published.codes[0].0);
+    let annulment = format!("{examination}/annulments/{item}");
     sent.push(("examination", counted.count_of(get(examination)).await.1));
     sent.push(("entry record", counted.count_of(get(record)).await.1));
+    sent.push(("annulment", counted.count_of(get(annulment)).await.1));
     // The follower of the kernel's events asks it for what an attempt that
     // the close completed leaves, while the close is counted or after it.
     end(&candidate, &attempt).await;
@@ -1592,14 +1699,72 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("content object", 7, 1),
             ("version", 7, 1),
             ("description", 7, 1),
-            ("question", 12, 1),
-            ("question again", 11, 1),
-            ("export", 11, 1),
-            ("preview", 13, 2),
-            ("end of a preview", 16, 4),
+            ("question", 14, 1),
+            ("question again", 12, 1),
+            ("export", 12, 1),
+            ("preview", 14, 2),
+            ("end of a preview", 17, 4),
             ("examination", 18, 0),
             ("entry record", 16, 1),
-            ("close", 32, 4),
+            ("annulment", 8, 1),
+            ("close", 36, 4),
+        ],
+        "{sent:#?}"
+    );
+}
+
+/// What two markers send for one response, of whom the second settles it,
+/// and an administrator who then corrects its score. Each request asks the
+/// kernel for the result and the delivery, since a rescoring may have changed
+/// the range of the score, and one that gives the score for the result again.
+#[tokio::test]
+async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
+    let mut members = open_window();
+    members["marking"] = json!({ "markers": 2, "tolerance": 1, "resolution": "mean" });
+    let counted = Counted::of_members(&essay_package(), 1, &members).await;
+    let published = &counted.published;
+    let (entry, _) = published.codes[0];
+    let token = published.enter(entry).await;
+    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+    write_essay_and_end(published, &token).await;
+    within(Duration::from_secs(30), || async {
+        published.responses().await == 1
+    })
+    .await;
+    let session = async |email_address, role| published.staff_session(email_address, &[role]).await;
+    let first = session("ani@example.org", Role::Marker).await;
+    let second = session("budi@example.org", Role::Marker).await;
+    let administrator = session("dewi@example.org", Role::Administrator).await;
+
+    let [three, four] = [3, 4].map(|score| json!({ "SCORE": score }));
+    let mut sent = Vec::new();
+    let (answer, cost) = counted.count_of(published.take(&first)).await;
+    sent.push(("take", cost));
+    let reserved: Value = answer.json();
+    let response = reserved["id"].as_str().expect("an identifier");
+    let mark = counted.count_of(published.mark(&first, response, &three));
+    sent.push(("first mark", mark.await.1));
+    let take = counted.count_of(published.take(&second));
+    sent.push(("take by the second", take.await.1));
+    let mark = counted.count_of(published.mark(&second, response, &four));
+    sent.push(("second mark", mark.await.1));
+    let correction = json!({ "outcome": "SCORE", "value": 5, "reason": "Appeal upheld" });
+    let path = format!("/v1/responses/{response}/corrections");
+    let corrected = published.instance.post(&path, &administrator, &correction);
+    sent.push(("correction", counted.count_of(corrected).await.1));
+
+    let counts: Vec<(&str, usize, usize)> = sent
+        .iter()
+        .map(|(request, (statements, requests))| (*request, *statements, requests.len()))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("take", 20, 3),
+            ("first mark", 27, 2),
+            ("take by the second", 20, 3),
+            ("second mark", 39, 5),
+            ("correction", 40, 5),
         ],
         "{sent:#?}"
     );

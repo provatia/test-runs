@@ -12,15 +12,14 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use provatia_api::{BearerError, InvalidField, Members, RequestError, member, parameter};
 use provatia_kernel_client::{
-    AttemptId, AttemptState, EarlierTokens, ProblemCode, RequestError as KernelRequestError,
-    StartAttempt,
+    AttemptId, AttemptState, Client, EarlierTokens, ProblemCode,
+    RequestError as KernelRequestError, StartAttempt,
 };
 use provatia_qti::pnp::PnpDocument;
 use provatia_service::log;
 use provatia_service::transactions::Transaction;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::bearer::{
@@ -36,7 +35,7 @@ use crate::database::organization_transaction;
 use crate::examinations::entries::{self, EntryState, StartedAttempt};
 use crate::examinations::{self, ExaminationState};
 use crate::id::{self, EntryId, OrganizationId};
-use crate::invigilation::interventions::PersistentIntervention;
+use crate::invigilation::interventions::{self, Cause, Intervention};
 use crate::kernel::Tenant;
 use crate::notifications::Subject;
 use crate::records::event_type::EventType;
@@ -145,8 +144,7 @@ pub(crate) async fn enter(
         Actor::Candidate,
         Access::Own,
         async |transaction| {
-            let now = OffsetDateTime::now_utc();
-            let accepted = super::enter(transaction, (organization, entry), now).await?;
+            let accepted = super::enter(transaction, (organization, entry)).await?;
             // An access code that makes its entry wait, or admits it, comes
             // from Safe Exam Browser where the examination asks for it, and
             // one that does not changes nothing and suspends nothing
@@ -163,7 +161,6 @@ pub(crate) async fn enter(
                     Some(safe_exam_browser::endpoints::address(
                         &state,
                         (organization, &examination),
-                        now,
                     )),
                 ));
             }
@@ -171,10 +168,9 @@ pub(crate) async fn enter(
             let entered = entries::load(transaction, entry)
                 .await?
                 .ok_or_else(unknown)?;
-            let followed =
-                super::followed_of(transaction, accepted.token, &entered, examination, now)
-                    .await?
-                    .ok_or_else(unknown)?;
+            let followed = super::followed_of(transaction, accepted.token, &entered, examination)
+                .await?
+                .ok_or_else(unknown)?;
             let events = accepted.moved_to.map(|to| {
                 let mut moved = json!({ "examination": examination_id, "state": to });
                 if let Some(attempt) = &accepted.open_attempt {
@@ -310,8 +306,7 @@ pub(crate) async fn follow(
         let refused = (&entry, &examination);
         return Err(refuse_outside_safe_exam_browser(&state, organization, refused).await);
     }
-    let now = OffsetDateTime::now_utc();
-    let mut read = super::read_of(&mut transaction, token, &entry, examination, now)
+    let mut read = super::read_of(&mut transaction, token, &entry, examination)
         .await?
         .ok_or_else(invalid)?;
     transaction.commit().await?;
@@ -337,7 +332,7 @@ pub(crate) async fn follow(
         let mut transaction =
             organization_transaction(state.pool(), presented.organization).await?;
         let token = presented.token_or_end(&mut transaction).await?;
-        read = super::read(&mut transaction, token, OffsetDateTime::now_utc())
+        read = super::read(&mut transaction, token)
             .await?
             .ok_or_else(invalid)?;
         transaction.commit().await?;
@@ -447,7 +442,7 @@ pub(crate) async fn start(
     let started = match started {
         Ok(started) => started,
         Err(error) => {
-            let_go(&state, organization, entry).await;
+            let_go(&state, organization, entry, &error).await;
             return Err(start_refused(entry, &error));
         }
     };
@@ -479,9 +474,9 @@ pub(crate) async fn start(
             .ok_or_else(|| not_admitted(entry))?;
             entries::update_starting_until(transaction, entry, None).await?;
             let suspension = if recorded.new && examination.suspended {
-                let of = (offer.examination, entry, &attempt);
-                let stored =
-                    PersistentIntervention::suspension_of_started(transaction, organization, of);
+                let of = (entry, &attempt);
+                let (cause, actor) = (Cause::ExaminationSuspended, Actor::AssessmentPlatform);
+                let stored = interventions::insert_for(transaction, organization, of, cause, actor);
                 Some(stored.await?)
             } else {
                 None
@@ -511,8 +506,8 @@ pub(crate) async fn start(
 enum Starting {
     /// The entry's open attempt, which it takes.
     Open(OpenAttempt),
-    /// What the kernel starts the entry's attempt with, whose additional
-    /// seconds the start holds.
+    /// What the kernel starts the entry's attempt with, whose settings the
+    /// start holds.
     Held(Box<Candidacy>),
 }
 
@@ -520,26 +515,23 @@ enum Starting {
 struct OpenAttempt {
     /// The attempt.
     attempt: AttemptId,
-    /// A suspension of it the kernel has not answered for, made before the
-    /// candidate takes it.
-    suspension: Option<PersistentIntervention>,
+    /// What the assessment platform asked the kernel for in it, which has not
+    /// answered: it is asked again before the candidate takes the attempt.
+    awaited: Option<Intervention>,
 }
 
 impl OpenAttempt {
     /// `attempt`, of the organisation `transaction` acts for.
     async fn load(transaction: &mut Transaction, attempt: AttemptId) -> Result<Self, sqlx::Error> {
-        let suspension = PersistentIntervention::load_suspension(transaction, &attempt).await?;
-        Ok(Self {
-            attempt,
-            suspension,
-        })
+        let awaited = interventions::load_awaited(transaction, &attempt).await?;
+        Ok(Self { attempt, awaited })
     }
 }
 
 /// What the start of the entry of `token`, of `organization`, goes on with in
 /// `transaction`, and the organisation with a client to go on: its open
 /// attempt; or, for an admitted entry with none, what its attempt starts with,
-/// whose additional seconds it holds for [`MAX_START`].
+/// whose settings it holds for [`MAX_START`].
 ///
 /// # Errors
 ///
@@ -554,10 +546,9 @@ async fn hold(
 ) -> Result<(Starting, Tenant), ApiError> {
     let tenant = state.tenant(organization);
     let entry = token.entry;
-    // The entry is locked from before its additional seconds are read until
-    // the start holds them, so that a change of them either comes before the
-    // read or is refused (`specs/platform/entries` "Additional time of an
-    // entry").
+    // The entry is locked from before its settings are read until the start
+    // holds them, so that a change of them either comes before the read or is
+    // refused (`specs/platform/entries` "Settings changed before the start").
     let locked = entries::lock(&mut transaction, entry).await?;
     let locked = match super::taking_of(token, locked.as_ref()) {
         Taking::Open(attempt) => {
@@ -572,7 +563,7 @@ async fn hold(
     let candidacy = super::candidacy(&mut transaction, locked)
         .await?
         .ok_or_else(|| admission_closed(entry))?;
-    let now = OffsetDateTime::now_utc();
+    let now = candidacy.offer.read_at;
     let window = candidacy.offer.window;
     if window.closes_at() <= now {
         return Err(admission_closed(entry));
@@ -601,28 +592,34 @@ async fn hold(
     Ok((Starting::Held(Box::new(candidacy)), tenant))
 }
 
-/// The time a start holds its entry's additional seconds at most: as long as
-/// its request to the kernel takes at most with its repeats, the last of
-/// which begins within 30 seconds of the first and is answered within 30. A
-/// change of the seconds after it can miss a start that took all of it and
-/// still records its attempt. A start given up, as when its candidate's
-/// browser leaves, lets them go when it passes. Chosen, not measured.
+/// How long a start asks the kernel, after which it is an unanswered one: as
+/// long as its request takes at most with its repeats, the last of which
+/// begins within 30 seconds of the first and is answered within 30. One given
+/// up, as when its candidate's browser leaves, is so once it passes. Chosen,
+/// not measured.
 const MAX_START: Duration = Duration::from_mins(1);
 
-/// Lets the additional seconds of `entry`, of `organization`, go once its
-/// start has failed before the kernel started its attempt.
-async fn let_go(state: &ApiState, organization: OrganizationId, entry: EntryId) {
+/// Lets the settings of `entry`, of `organization`, go once the kernel has
+/// refused its start, or, where it failed otherwise with `error`, makes the
+/// start an unanswered one.
+async fn let_go(
+    state: &ApiState,
+    organization: OrganizationId,
+    entry: EntryId,
+    error: &KernelRequestError,
+) {
+    let holding = (!error.is_refusal()).then_some(Duration::ZERO);
     let released = async {
         let mut transaction = organization_transaction(state.pool(), organization).await?;
-        entries::update_starting_until(&mut transaction, entry, None).await?;
+        entries::update_starting_until(&mut transaction, entry, holding).await?;
         transaction.commit().await?;
         Ok::<_, sqlx::Error>(())
     };
     if let Err(error) = released.await {
-        // The start answers with the kernel's failure; its hold ends when
-        // `MAX_START` has passed.
+        // The start answers with the kernel's failure, and is an unanswered
+        // one when `MAX_START` has passed.
         log::warning(
-            "the additional seconds of an entry whose start failed are held until their time passes",
+            "the settings of an entry whose start failed are held until their time passes",
             [("error", json!(log::chain(&error)))],
         );
     }
@@ -717,60 +714,71 @@ pub(crate) async fn candidate_session_token(
 
 /// Has the kernel issue a new candidate session token of the open attempt the
 /// entry token `secret` of `tenant` takes, which revokes the earlier ones,
-/// once a suspension of it that waits is made.
+/// once the kernel has answered for what the assessment platform asked it for
+/// in the attempt.
 async fn take(
     state: &ApiState,
     tenant: &Tenant,
     secret: &str,
-    OpenAttempt {
-        attempt,
-        suspension,
-    }: OpenAttempt,
+    OpenAttempt { attempt, awaited }: OpenAttempt,
 ) -> Result<Json<AttemptAccess>, ApiError> {
-    if let Some(suspension) = suspension {
-        suspension.carry_out(tenant).await?;
+    if let Some(awaited) = awaited {
+        awaited.carry_out(tenant).await?;
     }
     let client = tenant.client().await?;
-    let issued = client
-        .issue_candidate_session_token(&attempt, EarlierTokens::Revoked)
-        .await
-        .map_err(|error| kernel::failure(&error))?;
-    // An attempt completed before the token was issued has had its tokens
-    // revoked already, by the follower of the kernel's events; this one is
-    // revoked here, so that a completed attempt keeps no token its
-    // candidate could review it with before the release.
-    let completed = client
-        .get_attempt(&attempt)
-        .await
-        .map_err(|error| kernel::failure(&error))?
-        .state
-        == AttemptState::Completed;
-    if completed {
-        client
-            .revoke_candidate_session_tokens(&attempt)
-            .await
-            .map_err(|error| kernel::failure(&error))?;
+    let issued = issue_token(client, &attempt).await;
+    let token = tenant
+        .read(async |transaction| entry_tokens::load(transaction, secret).await)
+        .await?;
+    let issued = match issued {
+        // The candidate was erased meanwhile, with the entry and the attempt.
+        Err(error) if token.is_none() && error.is_refused_with(&ProblemCode::NotFound) => {
+            return Err(unauthenticated(Some(BearerError::InvalidToken)));
+        }
+        issued => issued.map_err(|error| kernel::failure(&error))?,
+    };
+    let Some(candidate_session_token) = issued else {
         return Err(ApiError::new(
             Code::EntryNotAdmitted,
             format!("the attempt {attempt} is completed"),
         ));
-    }
+    };
     // Another browser readmitted while the kernel issued the token ended this
     // one's entry token, and the attempt would go on here as well. The kernel
     // revokes an attempt's tokens together, so the other asks for a new one.
-    let token = tenant
-        .read(async |transaction| entry_tokens::load(transaction, secret).await)
-        .await?;
     if token.is_none_or(|token| token.standing != Standing::Admitted) {
-        client
-            .revoke_candidate_session_tokens(&attempt)
-            .await
-            .map_err(|error| kernel::failure(&error))?;
-        return Err(unauthenticated(Some(BearerError::InvalidToken)));
+        return Err(
+            match client.revoke_candidate_session_tokens(&attempt).await {
+                Err(error) if !error.is_refused_with(&ProblemCode::NotFound) => {
+                    kernel::failure(&error)
+                }
+                _ => unauthenticated(Some(BearerError::InvalidToken)),
+            },
+        );
     }
     Ok(Json(AttemptAccess {
         kernel_url: state.kernel.url().as_url().to_string(),
         attempt,
-        candidate_session_token: issued.token,
+        candidate_session_token,
     }))
+}
+
+/// A new candidate session token of `attempt`, which revokes the earlier
+/// ones, or `None` once it is completed.
+async fn issue_token(
+    client: &Client,
+    attempt: &AttemptId,
+) -> Result<Option<String>, KernelRequestError> {
+    let issued = client
+        .issue_candidate_session_token(attempt, EarlierTokens::Revoked)
+        .await?;
+    if client.get_attempt(attempt).await?.state != AttemptState::Completed {
+        return Ok(Some(issued.token));
+    }
+    // An attempt completed before the token was issued has had its tokens
+    // revoked already, by the follower of the kernel's events; this one is
+    // revoked here, so that a completed attempt keeps no token its candidate
+    // could review it with before the release.
+    client.revoke_candidate_session_tokens(attempt).await?;
+    Ok(None)
 }

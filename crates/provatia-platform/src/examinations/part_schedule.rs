@@ -4,19 +4,14 @@
 //! checks its delivery's (`specs/kernel/deliveries` "Schedule of test parts"),
 //! kept with the examination as the API writes it, and given to its delivery.
 
-use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
-use provatia_kernel_client::{
-    ContentDescription, QtiIdentifier, ScheduledPart as Delivered, TestId,
-};
+use provatia_api::{InvalidField, Members, json_pointer, member};
+use provatia_kernel_client::{ContentDescription, QtiIdentifier, ScheduledPart as Delivered};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use time::{OffsetDateTime, UtcOffset};
 use utoipa::ToSchema;
 
-use super::held;
 use crate::api::problem::ApiError;
-use crate::id::OrganizationId;
-use crate::state::ApiState;
 
 /// The member that holds the schedule of an examination's test parts.
 const PART_SCHEDULE: &str = "part_schedule";
@@ -95,31 +90,6 @@ pub(crate) fn read_change(members: &mut Members<ApiError>) -> Option<Vec<Schedul
     read(members)
 }
 
-/// Checks `schedule` against the version `version` of `test`, of the
-/// tenant of `organization`, as [`unscheduled`] does.
-///
-/// # Errors
-///
-/// Refuses each fault with `invalid_request`, naming the member; answers as
-/// [`held::described`].
-pub(crate) async fn check(
-    state: &ApiState,
-    organization: OrganizationId,
-    (test, version): (&TestId, u32),
-    schedule: &[ScheduledPart],
-) -> Result<(), ApiError> {
-    if schedule.is_empty() {
-        return Ok(());
-    }
-    let described = held::described(state, organization, (test, version)).await?;
-    let faults = unscheduled(&described, schedule);
-    if faults.is_empty() {
-        Ok(())
-    } else {
-        Err(RequestError::Invalid(faults).into())
-    }
-}
-
 /// The fault of `schedule` unless it names each test part of the test
 /// `described` once, in the test's order, as the kernel refuses it: the
 /// first entry of a part the test does not hold, named as
@@ -194,7 +164,7 @@ mod tests {
             "context_variables": [],
             "adaptive_sections": [],
             "features": [],
-            "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
+            "items": [], "vendor_extensions": [], "plays_sound": false,
             "structure": { "time_limits": {}, "parts": [part("math"), part("english")] },
         }))
         .expect("a description")

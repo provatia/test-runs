@@ -24,6 +24,29 @@ export function soundsOf<Each extends Sound>(
   );
 }
 
+/** `sound` without what it states as `names`. */
+export function without<Each extends Sound, Name extends keyof Each>(
+  sound: Each,
+  ...names: readonly Name[]
+): Omit<Each, Name> {
+  return Object.fromEntries(
+    Object.entries(sound).filter(([name]) => !names.includes(name as Name)),
+  ) as Omit<Each, Name>;
+}
+
+/**
+ * What a question or a passage states of the sounds of `text`. Of one that
+ * tests listening, `sounds` keep the transcript for an author who thinks again.
+ */
+export function statedSounds(
+  text: string,
+  sounds: readonly Sound[],
+): readonly Sound[] {
+  return soundsOf(text, sounds).map((sound) =>
+    sound.tests_listening === true ? without(sound, "transcript") : sound,
+  );
+}
+
 /** Whether `text` plays what it, or one of the texts `before` it, plays. */
 function playsAgain(text: string, before: readonly string[]): boolean {
   return (["audio", "video"] as const).some((element) => {
@@ -60,7 +83,10 @@ export function textFaults(
   soundsOf(text, sounds).forEach(
     ({ tests_listening: isTested, transcript = "" }, index) => {
       const at = place(`sound-${String(index)}`);
-      if (isTested !== true && isBlank(transcript)) {
+      if (isTested === true) {
+        return;
+      }
+      if (isBlank(transcript)) {
         faults.push({ kind: "transcript", at });
       }
       if (hasUndescribed(transcript)) {

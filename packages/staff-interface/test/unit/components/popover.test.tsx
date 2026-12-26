@@ -1,6 +1,8 @@
+import "@provatia/tokens/tokens.css";
+import "../../../src/components/components.css";
 import { pressEnterAt } from "@provatia/browser-testing/keys";
 import { expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { Button, Popover } from "../../../src/components/index.ts";
 import { drawn, showScreen } from "../../support.tsx";
@@ -60,6 +62,63 @@ test("a popover that tells late that it is open leaves the focus with who has go
   await drawn();
   expect(document.activeElement).toBe(field);
 });
+
+/** platform/staff-interface/accessibility#Menu near the end of the screen */
+test.for([
+  { stands: "beneath", where: "it fits there", top: 300, entries: 5 },
+  { stands: "above", where: "it fits there alone", top: 480, entries: 5 },
+  { stands: "beside", where: "it fits on neither side", top: 300, entries: 9 },
+  {
+    stands: "over",
+    where: "a phone has no room beside",
+    top: 300,
+    entries: 9,
+    width: 320,
+  },
+])(
+  "a menu stands $stands its button where $where, and is seen whole",
+  async ({ stands, top, entries, width = 1024 }) => {
+    await page.viewport(width, 600);
+    const { host } = showScreen(
+      <div
+        style={{
+          paddingBlockStart: top,
+          textAlign: stands === "over" ? "end" : "start",
+        }}
+      >
+        <Popover label="More">
+          {Array.from({ length: entries }, (_, index) => (
+            <Button key={index} variant="text">
+              {`Entry ${String(index)}`}
+            </Button>
+          ))}
+        </Popover>
+      </div>,
+    );
+    const button = host.querySelector("button");
+    const menu = host.querySelector("[popover]");
+    if (button === null || menu === null) {
+      throw new Error("there is no menu");
+    }
+    button.click();
+    await drawn();
+    const at = button.getBoundingClientRect();
+    const seen = menu.getBoundingClientRect();
+    expect({
+      beneath: seen.top >= at.bottom,
+      above: seen.bottom <= at.top,
+      beside: seen.left >= at.right,
+    }).toEqual({
+      beneath: stands === "beneath",
+      above: stands === "above",
+      beside: stands === "beside",
+    });
+    expect(menu.scrollHeight).toBe(menu.clientHeight);
+    expect(seen.top).toBeGreaterThanOrEqual(0);
+    expect(seen.bottom).toBeLessThanOrEqual(600);
+    expect(seen.right).toBeLessThanOrEqual(width);
+  },
+);
 
 /** platform/staff-interface/actions#Menu gone through by keys pressed at once */
 test.for([

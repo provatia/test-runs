@@ -8,12 +8,12 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { DisplayOffer } from "../../../src/accessibility/display-offer.ts";
 import { initialSupports } from "../../../src/index.ts";
 import "../../../src/shell/display.ts";
-import { withoutModule } from "../../blocked-modules.ts";
+import { withoutFile } from "../../blocked-files.ts";
 import { partOf, placeInPage } from "../../placed-item.ts";
 
 /** player/accessibility#Display that does not load */
 test("choices that did not load are said not to be there yet, and are shown once they load, without another press", async () => {
-  const unblock = await withoutModule("/src/shell/display-panel");
+  const unblock = await withoutFile("/src/shell/display-panel");
   const supports = {
     active: [],
     offered: ["text-appearance"],

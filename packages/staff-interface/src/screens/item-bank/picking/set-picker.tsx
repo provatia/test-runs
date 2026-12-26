@@ -11,13 +11,14 @@ import { type ReactNode, useState } from "react";
 
 import { usePages } from "../../../api/lists.ts";
 import { useOperation } from "../../../api/operation.ts";
-import { RefusalNotice, RefusedGroup } from "../../../api/refusal.tsx";
+import { OfRows, RefusalNotice, RefusedGroup } from "../../../api/refusal.tsx";
 import { Button, Row } from "../../../components/index.ts";
 import { ANYTHING, contentPath } from "../../../lists/content-search.tsx";
 import { Listing } from "../../../lists/listing.tsx";
 import { SearchField } from "../../../lists/search-field.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
 import { itemBankStrings } from "../../../locales/part-strings.ts";
+import { useStableCallback } from "../../../stable-callback.ts";
 
 /** The question sets of the item bank, one of which `onAdd` is given. */
 export function SetPicker({
@@ -43,20 +44,30 @@ export function SetPicker({
   const found = usePages<ListedContent>(
     contentPath("section", { ...ANYTHING, title }),
   );
-  const reading = useOperation();
+  const reading = useOperation({ isOfRows: true });
+  /** Why the last set that was read cannot be added, if one cannot. */
   const [bar, setBar] = useState<string>();
+  // Another set may have been added since the button was pressed.
+  const take = useStableCallback(
+    (set: ListedContent, held: QuestionSetVersion) => {
+      const barred = barOf?.(set, held);
+      if (barred === undefined) {
+        onAdd(set, held);
+      } else {
+        setBar(barred);
+      }
+    },
+  );
   const add = async (set: ListedContent) => {
-    setBar(undefined);
+    if (!reading.isPending) {
+      setBar(undefined);
+    }
     const read = await reading.answerTo<QuestionSetVersion>(
       "GET",
       `/v1/question-sets/${set.id}`,
     );
     if (read?.ok === true) {
-      const barred = barOf?.(set, read.value);
-      if (barred === undefined) {
-        onAdd(set, read.value);
-      }
-      setBar(barred);
+      take(set, read.value);
     } else if (read?.problem?.code === "not_a_question_set") {
       // A section that a package brought is listed as a set is, and is none.
       setBar(words.isImported(set.title));
@@ -68,9 +79,9 @@ export function SetPicker({
       {bar === undefined ? (
         <RefusalNotice refusal={reading.refusal} isOfRows />
       ) : (
-        <div className="staff-refusal-of-rows">
+        <OfRows>
           <RefusedGroup>{bar}</RefusedGroup>
-        </div>
+        </OfRows>
       )}
       <Listing
         label={words.found}

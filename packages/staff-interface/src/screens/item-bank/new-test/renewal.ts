@@ -15,7 +15,7 @@ import {
 } from "react";
 
 import { request } from "../../../api/api.ts";
-import { listed, runsOf } from "../listed.ts";
+import { readListed } from "../listed.ts";
 import {
   type Chosen,
   chosenOf,
@@ -71,9 +71,13 @@ export function useRenewal(
       );
     };
     const renew = async (ids: readonly string[]) => {
-      const answer = await listed(ids, signal);
+      const answer = await readListed(ids.join(","), signal);
       if (answer.ok) {
-        const held = await Promise.all(answer.value.data.map(heldNow));
+        const held = await Promise.all(
+          [...answer.value.values()]
+            .filter((content) => content !== undefined)
+            .map(heldNow),
+        );
         if (!signal.aborted) {
           setFilled((before) =>
             renewed(
@@ -85,10 +89,8 @@ export function useRenewal(
         }
       }
     };
-    for (const ids of runsOf(idsIn(shown.current))) {
-      // request never rejects, so neither does renew.
-      void renew(ids);
-    }
+    // readListed never rejects, so neither does renew.
+    void renew(idsIn(shown.current));
     return () => controller.abort();
   }, [setFilled, last]);
 }

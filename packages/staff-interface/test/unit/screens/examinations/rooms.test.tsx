@@ -320,6 +320,39 @@ test("a room added by the name of another is refused beside its name, and nothin
   expect(changes).toEqual([]);
 });
 
+/** platform/staff-interface/examinations#Room of a name alone */
+test("a room added by its name alone is refused, and nothing is said to be saved", async () => {
+  const changes = answerFor(MARS, [member("Ani", "invigilator", "Bandung 1")]);
+  showScreen(
+    <Toasts>
+      <RoomScreen id="exm_1" me={ADMINISTRATOR} />
+    </Toasts>,
+  );
+  await userEvent.fill(page.getByLabelText(WORDS.name), "Bandung 3");
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+
+  await expect
+    .element(page.getByLabelText(WORDS.name))
+    .toHaveAccessibleDescription(WORDS.nameAloneRule);
+  expect(changes).toEqual([]);
+
+  await userEvent.click(page.getByRole("checkbox", { name: "Ani" }));
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+  await expect
+    .poll(() => changes)
+    .toEqual([
+      [
+        "/v1/staff-members/stf_Ani",
+        {
+          assignments: [
+            { examination: "exm_1", room: "Bandung 1" },
+            { examination: "exm_1", room: "Bandung 3" },
+          ],
+        },
+      ],
+    ]);
+});
+
 /** platform/staff-interface/examinations#Session cancelled on its page */
 test("everyone of a room that is not used moves to another once that is confirmed, and their slips are printed again there", async () => {
   runAt(7);

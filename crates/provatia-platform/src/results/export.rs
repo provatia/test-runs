@@ -84,7 +84,7 @@ pub(crate) struct ExportQuery {
     description = "The results of a published or closed examination as comma-separated values: a first line that \
                    names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, \
                    `started_at`, `completed_at`, `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a \
-                   row for each attempt. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. \
+                   row for each attempt. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed, and in every row while a rescoring goes on. The names of the groups the candidate is in stand with `;` between two. \
                    The sections a CAT engine's failure cut short are named by their QTI \
                    identifiers, with a space between two. An outcome that is \
                    a single value is written as it is, and any other in the JSON binding of QTI values, as is a \

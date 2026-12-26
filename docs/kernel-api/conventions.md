@@ -124,7 +124,7 @@ A request that is refused before its body has arrived is answered at once. The k
 
 A time is written with any offset, and is before the year 9999; the kernel answers in UTC. A member that holds a time is named for what happens then, followed by `_at`, such as `created_at` or `ends_at`.
 
-A JSON request body is an object. A request with faults is refused with an entry in `errors` for each missing, invalid, or unknown member, named by a JSON pointer such as `/test_version`.
+A JSON request body is an object. A request with faults is refused with an entry in `errors` for each missing, invalid, or unknown member, named by a JSON pointer such as `/test_version`, and for each query parameter that is invalid or that the endpoint does not take, named by its name. The URL of an asset may carry any query, which is ignored.
 
 The body of a `PATCH` is a JSON merge patch (RFC 7396):
 
@@ -302,7 +302,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 409 | `another_starts_attempts` | Another API credential of the tenant, which `detail` names, [starts attempts](operator.md#issuing-an-api-credential) already |
 | 409 | `path_in_use` | The path of the root already holds another content object or an asset |
 | 409 | `qti_identifier_in_use` | Content of the same kind already has the QTI identifier |
-| 409 | `content_in_use` | A delivery or a test version references a version of the content to delete, which `referenced_by` lists, or a delivery whose removal is in progress does |
+| 409 | `content_in_use` | A delivery, a test version, or the latest version of other content references the content to delete, which `referenced_by` lists, or a delivery whose removal is in progress does |
 | 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change |
 | 409 | `delivery_in_use` | An attempt of the delivery is open, so the delivery is not deleted |
 | 409 | `attempt_started` | An attempt of the delivery has started, so the schedule of its test parts does not change |
@@ -318,7 +318,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 409 | `answer_final` | The delivery makes the first option chosen the answer, and the item's answer is final, so it changes no more |
 | 409 | `move_not_available` | The move goes where the test part does not let the candidate go |
 | 409 | `minimum_time_not_elapsed` | The move or the end leaves a timed unit before its minimum time has passed; `seconds_until_allowed` gives the seconds, to the millisecond, until it has |
-| 409 | `items_unanswered` | The delivery's end waits for every answer, and items of the test part that the candidate can still answer are not answered; `unanswered_items` gives the numbers of their questions |
+| 409 | `items_unanswered` | The delivery's end waits for every answer, and questions the candidate can still answer are not answered; `unanswered_items` gives the numbers of those within their reach |
 | 409 | `simultaneous_submission` | The test part submits its items together when it ends, so an item is not submitted on its own |
 | 409 | `comment_not_allowed` | The item's session control allows no comment |
 | 409 | `attempt_not_completed` | The attempt is not completed, so it has no review |

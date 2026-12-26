@@ -1,12 +1,12 @@
 //! The rescoring of an examination, which the kernel carries out: a version of
 //! an item is put in the place of the one the examination's test presents, or
 //! the scoring of a version of the test, with the later versions of its items
-//! that it holds, in the place of what the one it offers has, and every
-//! completed attempt is evaluated again. Each is stored with
-//! who asks for it before the kernel is asked, and recorded once the kernel
-//! has accepted it, by the queue's worker, as work of the kind
-//! [`Kind::Rescorings`], when the kernel's answer was lost. The module owns
-//! the table `rescorings`.
+//! that it holds, in the place of what the one it offers has, or an item is
+//! annulled ([`super::annulments`]), and every completed attempt is evaluated
+//! again. Each is stored with who asks for it before the kernel is asked, and
+//! recorded once the kernel has accepted it, by the queue's worker, as work of
+//! the kind [`Kind::Rescorings`], when the kernel's answer was lost. The module
+//! owns the table `rescorings`.
 
 use axum::Json;
 use axum::extract::State;
@@ -24,6 +24,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::endpoints::published_or_closed;
+use super::rescoring_changes;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once};
@@ -33,7 +34,7 @@ use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
 use crate::examinations::endpoints::{RescoredExamination, found};
-use crate::examinations::{self};
+use crate::examinations::{self, withdrawals};
 use crate::id::{ExaminationId, ItemId, OrganizationId, RescoringId, TestId};
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError};
@@ -59,20 +60,26 @@ pub enum Replacement {
         /// The number of the version.
         version: i32,
     },
+    /// The points of an item its test presents, for everyone given it.
+    Annulment {
+        /// The item.
+        item: ItemId,
+    },
 }
 
-/// A [`Replacement`], as the table holds it.
+/// A [`Replacement`], as the table holds it: an annulment names no version.
 #[derive(sqlx::FromRow)]
 struct HeldReplacement {
     content_id: String,
-    version: i32,
+    version: Option<i32>,
 }
 
 impl From<Replacement> for HeldReplacement {
     fn from(replacement: Replacement) -> Self {
         let (content_id, version) = match replacement {
-            Replacement::Item { item, version } => (item.to_string(), version),
-            Replacement::Test { test, version } => (test.to_string(), version),
+            Replacement::Item { item, version } => (item.to_string(), Some(version)),
+            Replacement::Test { test, version } => (test.to_string(), Some(version)),
+            Replacement::Annulment { item } => (item.to_string(), None),
         };
         Self {
             content_id,
@@ -85,7 +92,10 @@ impl TryFrom<HeldReplacement> for Replacement {
     type Error = ResourceIdError;
 
     fn try_from(held: HeldReplacement) -> Result<Self, ResourceIdError> {
-        let version = held.version;
+        let Some(version) = held.version else {
+            let item = held.content_id.parse()?;
+            return Ok(Self::Annulment { item });
+        };
         if let Ok(item) = held.content_id.parse() {
             return Ok(Self::Item { item, version });
         }
@@ -105,6 +115,10 @@ impl Replacement {
             }),
             Self::Test { version, .. } => Rescoring::Test {
                 test_version: number(version),
+            },
+            Self::Annulment { item } => Rescoring::Annulment {
+                item: provatia_kernel_client::ItemId::from(item.to_string()),
+                annulled: true,
             },
         }
     }
@@ -216,8 +230,9 @@ pub(crate) async fn load_rescored(
 
 /// Stores that `actor` asks the kernel, now and under `kernel_key`, to
 /// rescore `examination`, of the organisation `organization`, which
-/// `transaction` acts for, with `replacement`. A repeat under the same key,
-/// as after an answer that was lost, is the same rescoring.
+/// `transaction` acts for, with `replacement`, an annulment for `reason`. A
+/// repeat under the same key, as after an answer that was lost, is the same
+/// rescoring.
 ///
 /// # Errors
 ///
@@ -226,33 +241,38 @@ pub async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     examination: ExaminationId,
-    replacement: Replacement,
+    (replacement, reason): (Replacement, Option<&str>),
     actor: Actor,
     kernel_key: &str,
 ) -> Result<RescoringId, sqlx::Error> {
-    let asked_at = OffsetDateTime::now_utc();
     let held = HeldReplacement::from(replacement);
-    let id: Uuid = sqlx::query_scalar(
+    let new = RescoringId::generate();
+    let (id, asked_at): (Uuid, OffsetDateTime) = sqlx::query_as(
         "INSERT INTO rescorings
-           (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
-            kernel_key, asked_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           (organization_id, rescoring_id, examination_id, content_id, version, reason, actor,
+            actor_id, kernel_key, asked_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())
          ON CONFLICT (organization_id, kernel_key) DO UPDATE SET asked_at = EXCLUDED.asked_at
-         RETURNING rescoring_id",
+         RETURNING rescoring_id, asked_at",
     )
     .bind(organization)
-    .bind(RescoringId::generate())
+    .bind(new)
     .bind(examination)
     .bind(held.content_id)
     .bind(held.version)
+    .bind(reason)
     .bind(actor.kind())
     .bind(actor.id())
     .bind(kernel_key)
-    .bind(asked_at)
     .fetch_one(&mut *transaction)
     .await?;
+    let id = RescoringId::from(id);
+    // The first request stored with it what stood before.
+    if id == new {
+        rescoring_changes::begin(transaction, examination, id).await?;
+    }
     queue::insert(transaction, Kind::Rescorings, asked_at + SETTLING_TIME).await?;
-    Ok(RescoringId::from(id))
+    Ok(id)
 }
 
 /// When the first of the unrecorded rescorings of the organisation
@@ -282,25 +302,31 @@ pub(crate) async fn delete(
 }
 
 /// Records that the kernel accepted `rescoring`, of `examination`, and
-/// returns the audit record of that, or `None` when it was recorded before.
+/// returns the audit records of that, none when it was recorded before: one of
+/// the examination and, where an item is annulled, one of the item.
 pub(crate) async fn record(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     rescoring: RescoringId,
-) -> Result<Option<AuditRecord>, sqlx::Error> {
-    let updated = sqlx::query(
-        "UPDATE rescorings SET recorded_at = $2
-         WHERE rescoring_id = $1 AND recorded_at IS NULL",
+) -> Result<Vec<AuditRecord>, sqlx::Error> {
+    let updated: Option<HeldReplacement> = sqlx::query_as(
+        "UPDATE rescorings SET recorded_at = clock_timestamp()
+         WHERE rescoring_id = $1 AND recorded_at IS NULL RETURNING content_id, version",
     )
     .bind(rescoring)
-    .bind(OffsetDateTime::now_utc())
-    .execute(&mut *transaction)
+    .fetch_optional(&mut *transaction)
     .await?;
-    if updated.rows_affected() == 0 {
-        return Ok(None);
-    }
+    let Some(recorded) = updated else {
+        return Ok(Vec::new());
+    };
     examinations::update_rescored(transaction, examination, None, None).await?;
-    Ok(Some(AuditRecord::new("examination.rescore", &examination)))
+    if recorded.version.is_some() {
+        return Ok(vec![AuditRecord::new("examination.rescore", &examination)]);
+    }
+    Ok(vec![
+        AuditRecord::new("examination.annul_item", &examination),
+        AuditRecord::new("examination.annul_item", &recorded.content_id),
+    ])
 }
 
 /// A rescoring the kernel was asked for, as the table holds it.
@@ -341,9 +367,10 @@ pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
 async fn list_to_settle(transaction: &mut PgConnection) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT examination_id FROM rescorings WHERE recorded_at IS NULL
-         GROUP BY examination_id HAVING max(asked_at) <= $1 ORDER BY examination_id",
+         GROUP BY examination_id HAVING max(asked_at) <= now() - make_interval(secs => $1)
+         ORDER BY examination_id",
     )
-    .bind(OffsetDateTime::now_utc() - SETTLING_TIME)
+    .bind(SETTLING_TIME.as_seconds_f64())
     .fetch_all(transaction)
     .await
 }
@@ -375,10 +402,10 @@ async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Tena
     let found = tenant
         .read(async |transaction| examinations::load(transaction, examination).await)
         .await?;
-    let Some(delivery) = found.and_then(|found| found.delivery) else {
+    let Some((delivery, read_at)) = found.and_then(|held| Some((held.delivery?, held.read_at)))
+    else {
         return Ok(());
     };
-    let read_at = OffsetDateTime::now_utc();
     let client = tenant.client().await?;
     let accepted = client.get_delivery(&delivery).await?.accepted_rescorings;
     let mut transaction = tenant.begin().await?;
@@ -418,22 +445,15 @@ async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Tena
             continue;
         }
         let audited = record(&mut transaction, examination, id).await?;
-        records::write(
-            &mut transaction,
-            tenant.organization,
-            actor,
-            audited.as_slice(),
-            &[],
-        )
-        .await?;
+        records::write(&mut transaction, tenant.organization, actor, &audited, &[]).await?;
         recorded.push(replacement);
     }
     transaction.commit().await?;
     Ok(())
 }
 
-/// A request to rescore an examination: with a version of an item, or with a
-/// version of its test.
+/// A request to rescore an examination: with a version of an item, with a
+/// version of its test, or with the points of an item for everyone.
 #[derive(Debug, ToSchema)]
 #[serde(untagged)]
 enum RescoreExamination {
@@ -452,6 +472,20 @@ enum RescoreExamination {
         #[schema(minimum = 1)]
         test_version: i32,
     },
+    /// By annulling an item: everyone given it has its points.
+    Annulment {
+        /// The item, which the examination's test presents.
+        item: ItemId,
+        /// Always `true`.
+        #[expect(
+            dead_code,
+            reason = "the schema of the member, which tells the request apart"
+        )]
+        annulled: bool,
+        /// Why, in 1 to 500 characters, none a control character.
+        #[schema(min_length = 1, max_length = 500)]
+        reason: String,
+    },
 }
 
 impl RescoreExamination {
@@ -462,6 +496,18 @@ impl RescoreExamination {
             return members.finish(test_version.map(|test_version| Self::Test { test_version }));
         }
         let item = members.required("item", member::identifier::<ItemId>);
+        let annulled = members.optional("annulled", |value| match value.as_bool() {
+            Some(true) => Ok(true),
+            _ => Err("must be true".to_owned()),
+        });
+        if let Some(annulled) = annulled {
+            let reason = members.required("reason", withdrawals::reason);
+            return members.finish(item.zip(reason).map(|(item, reason)| Self::Annulment {
+                item,
+                annulled,
+                reason,
+            }));
+        }
         let version = members.required("version", member::positive_integer);
         members.finish(
             item.zip(version)
@@ -470,14 +516,17 @@ impl RescoreExamination {
     }
 
     /// What it puts in the place of what an examination that offers `test` is
-    /// scored by.
-    const fn replacement(self, test: TestId) -> Replacement {
-        match self {
-            Self::Item { item, version } => Replacement::Item { item, version },
-            Self::Test { test_version } => Replacement::Test {
-                test,
-                version: test_version,
-            },
+    /// scored by, and why, where it annuls an item.
+    fn replacement(&self, test: TestId) -> (Replacement, Option<&str>) {
+        match *self {
+            Self::Item { item, version } => (Replacement::Item { item, version }, None),
+            Self::Test { test_version } => {
+                let version = test_version;
+                (Replacement::Test { test, version }, None)
+            }
+            Self::Annulment {
+                item, ref reason, ..
+            } => (Replacement::Annulment { item }, Some(reason)),
         }
     }
 }
@@ -493,7 +542,9 @@ impl RescoreExamination {
                    that of the one it offers, such as one whose conversion table is corrected, with the later \
                    versions of its items that this one holds, and score every completed attempt again, in the \
                    background. An item whose version gives other points at most goes with a version of the test that \
-                   holds it, where the test declares a highest score. Each result that other versions then score \
+                   holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: \
+                   every candidate given it has its points, whatever they answered, until a later rescoring with \
+                   the item takes the place of that. Each result that other versions then score \
                    gains a revision, and a released one is read as changed; marks stand. An item that the version \
                    cannot score \
                    keeps its score, and the result of the attempt says why with `not_rescored`. The \
@@ -505,7 +556,7 @@ impl RescoreExamination {
     responses(
         (status = 202, description = "The rescoring is accepted: the examination, with its progress", body = RescoredExamination),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one of an item that declares another response, one worth other points than the test counts, or one of the test that changes more than its scoring: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
+        (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one of an item that declares another response, one worth other points than the test counts, or one of the test that changes more than its scoring, or the item cannot be annulled, which `GET /v1/examinations/{examination}/annulments/{item}` says before: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
@@ -531,7 +582,7 @@ pub(crate) async fn rescore(
     )
     .await?;
     transaction.commit().await?;
-    let replacement = request.replacement(offered.settings.test);
+    let asked = request.replacement(offered.settings.test);
     let pool = state.pool();
     let mut asked_for = None;
     if once.earlier(pool, organization).await?.is_none() {
@@ -541,7 +592,7 @@ pub(crate) async fn rescore(
             &mut transaction,
             organization,
             examination,
-            replacement,
+            asked,
             actor,
             &kernel_key,
         )
@@ -549,10 +600,10 @@ pub(crate) async fn rescore(
         let client = kernel::client_in(&state, &mut transaction, organization).await?;
         transaction.commit().await?;
         asked_for = Some(rescoring);
-        let asked = client
-            .rescore_delivery(&delivery, &replacement.to_kernel(), &kernel_key)
+        let rescored = client
+            .rescore_delivery(&delivery, &asked.0.to_kernel(), &kernel_key)
             .await;
-        if let Err(error) = asked {
+        if let Err(error) = rescored {
             if error.is_refusal() {
                 let mut transaction = organization_transaction(pool, organization).await?;
                 delete(&mut transaction, rescoring).await?;
@@ -573,13 +624,10 @@ pub(crate) async fn rescore(
             // the kernel's answer, and the queue's worker settled it.
             let audited = match asked_for {
                 Some(rescoring) => record(transaction, examination, rescoring).await?,
-                None => None,
+                None => Vec::new(),
             };
             let rescored = found(transaction, examination).await?;
-            Ok(match audited {
-                Some(audited) => Changed::recorded(rescored, audited),
-                None => Changed::unchanged(rescored),
-            })
+            Ok(Changed::of_each(rescored, audited, Vec::new()))
         },
         async |transaction| found(transaction, examination).await,
     )

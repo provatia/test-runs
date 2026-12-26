@@ -12,7 +12,7 @@ import {
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { admissionRuns } from "../steps/delivery.ts";
-import { expectOptions } from "../steps/question-screen.ts";
+import { expectOptions, playsOnceRun } from "../steps/question-screen.ts";
 import { resultLaterRun, terminatedRuns } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
@@ -38,17 +38,8 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
   await enterCode(ani, codeOf(ANI));
   await ani.getByRole("button", { name: "Start" }).click();
 
-  // The recording of 10 seconds starts by itself, may be paused, and
-  // offers no second play once it has ended.
-  await runs.run("recording plays once", async () => {
-    await expect(ani.getByText(/Plays\s*1\s*\/\s*1/)).toBeVisible();
-    await expect(ani.getByRole("button", { name: "Pause" })).toBeVisible();
-    await expect(ani.getByRole("button", { name: "Play" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-      { timeout: 20_000 },
-    );
-  });
+  // The recording lasts 10 seconds.
+  await playsOnceRun(runs, ani);
   await runs.run("four options", async () => {
     await expectOptions(ani, "ABCD");
   });
@@ -61,9 +52,9 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
   await answer(ani, "A");
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
+  await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
     await expectResult(ani, codeOf(ANI), "320 of 677");

@@ -388,6 +388,28 @@ export function drawnHotspots(
 }
 
 /**
+ * The box in the viewport that the file of `image` is drawn in, within the
+ * border and the padding that a stylesheet of the content may give it.
+ */
+export function pictureBox(image: HTMLElement): DOMRect {
+  const { left, top, width, height } = image.getBoundingClientRect();
+  const style = getComputedStyle(image);
+  // `zoom` magnifies the box, and not the lengths that the style gives.
+  const scale = width / image.offsetWidth;
+  const inset = (side: "left" | "top" | "right" | "bottom") =>
+    scale *
+    ["border-$-width", "padding-$"]
+      .map((name) => style.getPropertyValue(name.replace("$", side)))
+      .reduce((sum, length) => sum + Number.parseFloat(length), 0);
+  return new DOMRect(
+    left + inset("left"),
+    top + inset("top"),
+    width - inset("left") - inset("right"),
+    height - inset("top") - inset("bottom"),
+  );
+}
+
+/**
  * The point of an image of `size`, shown in `box`, that the pointer at
  * `clientX` and `clientY` of the viewport marks, rounded to whole units, the
  * type of a QTI point's coordinates.

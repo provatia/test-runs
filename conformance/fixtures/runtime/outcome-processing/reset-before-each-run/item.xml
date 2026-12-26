@@ -8,6 +8,8 @@
     </qti-correct-response>
   </qti-response-declaration>
   <qti-outcome-declaration identifier="RUNS" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="ATTEMPTS" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="STATUS" cardinality="single" base-type="identifier"/>
   <qti-item-body>
     <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
       <qti-prompt>What is 2 + 1?</qti-prompt>
@@ -22,5 +24,7 @@
         <qti-base-value base-type="integer">1</qti-base-value>
       </qti-sum>
     </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ATTEMPTS"><qti-variable identifier="numAttempts"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="STATUS"><qti-variable identifier="completionStatus"/></qti-set-outcome-value>
   </qti-response-processing>
 </qti-assessment-item>

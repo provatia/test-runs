@@ -18,6 +18,7 @@ import {
   open,
   option,
   publishExamination,
+  questionShown,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
@@ -48,12 +49,12 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 const QUESTIONS = 100;
 
 /**
- * The number of the question shown, from its prompt: each candidate meets
- * the questions in an order of their own.
+ * The number of the question shown in the reference simulation: each
+ * candidate meets the questions in an order of their own.
  */
 async function shown(page: Page): Promise<number> {
-  const prompt = await page.getByText(/^Soal nomor \d+:/).textContent();
-  return Number(/\d+/.exec(prompt ?? "")?.[0]);
+  await expect.poll(() => questionShown(page)).toBeDefined();
+  return Number(/\d+/.exec((await questionShown(page)) ?? "")?.[0]);
 }
 
 /** The label of the correct option of question `number`. */

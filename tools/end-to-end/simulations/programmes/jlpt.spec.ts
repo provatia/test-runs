@@ -64,9 +64,9 @@ test("a candidate of JLPT N5 reads kanji with their readings, takes the three pa
   await endPart(ani);
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
+  await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
     await expectResult(ani, codeOf(ANI), "3 of 180");

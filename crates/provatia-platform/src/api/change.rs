@@ -53,12 +53,7 @@ pub(crate) struct Changed<T> {
 impl<T> Changed<T> {
     /// A change that answers with `value` and has `record` and `events`.
     pub(crate) fn new(value: T, record: AuditRecord, events: Vec<Event>) -> Self {
-        Self {
-            value,
-            records: vec![record],
-            events,
-            notifications: Vec::new(),
-        }
+        Self::of_each(value, vec![record], events)
     }
 
     /// A change that answers with `value` and has `record` and no event.
@@ -78,12 +73,7 @@ impl<T> Changed<T> {
     /// A candidate's change, which answers with `value` and has `events` and
     /// no audit record.
     pub(crate) const fn unrecorded(value: T, events: Vec<Event>) -> Self {
-        Self {
-            value,
-            records: Vec::new(),
-            events,
-            notifications: Vec::new(),
-        }
+        Self::of_each(value, Vec::new(), events)
     }
 
     /// A change of several resources, which answers with `value` and has
@@ -101,12 +91,7 @@ impl<T> Changed<T> {
     /// The answer `value` to a request that changed nothing, such as the
     /// repeat of an action already taken, which leaves no record.
     pub(crate) const fn unchanged(value: T) -> Self {
-        Self {
-            value,
-            records: Vec::new(),
-            events: Vec::new(),
-            notifications: Vec::new(),
-        }
+        Self::of_each(value, Vec::new(), Vec::new())
     }
 
     /// The change, which wakes the requests waiting for a change to each
@@ -297,6 +282,22 @@ pub(crate) async fn authorized(
     holding(pool, transaction, organization, actor, scope).await
 }
 
+/// As [`authorized`], in a transaction ([`organization_transaction`]) that
+/// may write, and each statement of which sees what committed before it.
+///
+/// # Errors
+///
+/// As [`authorized`].
+pub(crate) async fn authorized_transaction(
+    pool: &PgPool,
+    organization: OrganizationId,
+    actor: Actor,
+    scope: Scope,
+) -> Result<(Transaction, Vec<Scope>), ApiError> {
+    let transaction = organization_transaction(pool, organization).await?;
+    holding(pool, transaction, organization, actor, scope).await
+}
+
 /// `transaction`, which acts for `organization`, and every scope `actor`
 /// holds, once their roles give `scope`.
 async fn holding(
@@ -400,11 +401,16 @@ async fn require_administrator(
     if administrator {
         Ok(())
     } else {
-        Err(ApiError::new(
-            Code::AdministratorRequired,
-            "the operation is an administrator's",
-        ))
+        Err(administrator_required())
     }
+}
+
+/// The refusal of whoever is no administrator.
+pub(crate) fn administrator_required() -> ApiError {
+    ApiError::new(
+        Code::AdministratorRequired,
+        "the operation is an administrator's",
+    )
 }
 
 /// A transaction of the organisation `organization` for a change by
@@ -418,8 +424,7 @@ async fn begin(
     match access {
         Access::Own => Ok(organization_transaction(pool, organization).await?),
         Access::Scope(scope) => {
-            let transaction = organization_transaction(pool, organization).await?;
-            let (transaction, _) = holding(pool, transaction, organization, actor, scope).await?;
+            let (transaction, _) = authorized_transaction(pool, organization, actor, scope).await?;
             Ok(transaction)
         }
         Access::Administration => authorized_administrator(pool, organization, actor).await,

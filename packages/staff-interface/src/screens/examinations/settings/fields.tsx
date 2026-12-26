@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import type { Offered } from "../offered.ts";
-import { AdmissionField, SafeExamBrowserField } from "./admission.tsx";
+import { AdmissionFields, SafeExamBrowserField } from "./admission.tsx";
 import { type FieldsProps, SettingsGroup } from "./group.tsx";
 import { MarkingFields } from "./offer.tsx";
 import { QuestionScreenFields } from "./question-screen.tsx";
@@ -44,17 +44,14 @@ function ResultsFields({
 }: SettingsFieldsProps): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const { settings } = fields;
-  const releases = scopes.includes("results:release");
-  const byReleasers = releases ? undefined : words.releasedByReleasers;
   // What releases results, or solutions, changes in a draft alone.
-  const published =
-    examination === undefined || examination.state === "draft"
-      ? undefined
-      : words.publishedFixed;
-  const releasedFixedBy =
-    published ??
-    (mayRelease(settings, scopes) ? undefined : words.releasedForPractice);
-  const releaseFixedBy = published ?? byReleasers;
+  const isDraft = examination === undefined || examination.state === "draft";
+  const byReleasers = scopes.includes("results:release")
+    ? undefined
+    : words.releasedByReleasers;
+  const releasedFixedBy = mayRelease(settings, scopes)
+    ? undefined
+    : words.releasedForPractice;
   // What candidates read and the rank stay once a result is released.
   const readsFixedBy =
     examination?.first_released_at === undefined
@@ -62,14 +59,10 @@ function ResultsFields({
       : words.fixedByRelease;
   return (
     <SettingsGroup title={words.results}>
-      <ReleasedField
-        {...fields}
-        fixedBy={releasedFixedBy}
-        isPublished={published !== undefined}
-      />
-      {settings.reads === "nothing" || published !== undefined ? null : (
-        <CancelField {...fields} fixedBy={releaseFixedBy} />
-      )}
+      {isDraft ? <ReleasedField {...fields} fixedBy={releasedFixedBy} /> : null}
+      {isDraft && settings.reads !== "nothing" ? (
+        <CancelField {...fields} fixedBy={byReleasers} />
+      ) : null}
       {
         // The sentence that creates an examination states it.
         examination === undefined ? null : (
@@ -77,9 +70,9 @@ function ResultsFields({
             {...fields}
             fixedBy={readsFixedBy}
             withoutSolutions={
-              published !== undefined &&
+              !isDraft &&
               settings.released === "at_completion" &&
-              mayRelease(settings, scopes) &&
+              examination.candidates_read !== "score_responses_and_solutions" &&
               !mayRelease(
                 { ...settings, reads: "score_responses_and_solutions" },
                 scopes,
@@ -88,7 +81,7 @@ function ResultsFields({
           />
         )
       }
-      {settings.reads === "score_responses_and_solutions" ? (
+      {isDraft && settings.reads === "score_responses_and_solutions" ? (
         <SolutionsField {...fields} fixedBy={releasedFixedBy} />
       ) : null}
       <CommentsField {...fields} />
@@ -121,49 +114,55 @@ function CohortScoresGroup({
   );
 }
 
-/** The settings, each as far as the state of `examination` lets it change. */
+/** The settings that the state of `examination` lets change. */
 export function SettingsFields(props: SettingsFieldsProps): ReactNode {
   const { examination, offered, scopes, ...fields } = props;
   const state = examination?.state ?? "draft";
-  const isFixed = state !== "draft";
+  const isDraft = state === "draft";
+  const isInBrowser = examination?.safe_exam_browser === true;
   const readsContent = scopes.includes("content:read");
   return (
     <>
-      {state === "closed" ? null : <EndField {...fields} />}
-      <BreaksField {...fields} isFixed={isFixed} />
-      <SafeExamBrowserField
-        {...fields}
-        isFixed={isFixed}
-        {...(examination?.safe_exam_browser === true && state !== "closed"
-          ? {
-              saved: {
-                id: examination.id,
-                showsQuitPassword: scopes.includes("invigilation:write"),
-                ...(examination.config_key === undefined
-                  ? {}
-                  : { configKey: examination.config_key }),
-              },
+      {state === "closed" ? null : (
+        <>
+          <EndField {...fields} />
+          {isDraft ? <BreaksField {...fields} /> : null}
+          {isDraft || isInBrowser ? (
+            <SafeExamBrowserField
+              {...fields}
+              isFixed={!isDraft}
+              {...(isInBrowser
+                ? {
+                    saved: {
+                      id: examination.id,
+                      showsQuitPassword: scopes.includes("invigilation:write"),
+                      ...(examination.config_key === undefined
+                        ? {}
+                        : { configKey: examination.config_key }),
+                    },
+                  }
+                : {})}
+            />
+          ) : null}
+          {isDraft ? <AdmissionFields {...fields} /> : null}
+          <QuestionScreenFields
+            {...fields}
+            isDraft={isDraft}
+            isScheduleKept={
+              !isDraft && examination?.part_schedule !== undefined
             }
-          : {})}
-      />
-      <AdmissionField {...fields} isFixed={isFixed} />
-      <QuestionScreenFields
-        {...fields}
-        state={state}
-        offered={examination?.offered_needs ?? []}
-        {...(state === "closed" ? {} : { parts: offered.test?.parts ?? [] })}
-      />
-      {isFixed ? null : <MarkingFields {...fields} />}
+            parts={offered.test?.parts ?? []}
+          />
+          {isDraft ? <MarkingFields {...fields} /> : null}
+        </>
+      )}
       <ResultsFields {...props} />
       {examination !== undefined && readsContent ? (
         <CohortScoresGroup examination={examination} />
       ) : null}
-      <ScoreBoardField
-        {...fields}
-        id={examination?.id}
-        state={state}
-        scopes={scopes}
-      />
+      {isDraft || examination?.score_board === true ? (
+        <ScoreBoardField {...fields} id={examination?.id} scopes={scopes} />
+      ) : null}
     </>
   );
 }

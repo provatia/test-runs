@@ -124,6 +124,17 @@ export function textOf(
     .trim();
 }
 
+/** All that the shadow roots of `element` hold, markup and values. */
+export function held(element: HTMLElement): string {
+  return allThroughShadowRoots(element.shadowRoot ?? element, "*")
+    .map(
+      (part) =>
+        `${part.shadowRoot?.innerHTML ?? ""}${part instanceof HTMLTextAreaElement ? part.value : ""}`,
+    )
+    .concat(element.shadowRoot?.innerHTML ?? "")
+    .join("\n");
+}
+
 /**
  * Waits until the recording interaction of `element`, which records for 45
  * seconds, has done so for one. A recorder stopped as it starts hands nothing

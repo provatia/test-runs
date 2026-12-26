@@ -9,7 +9,6 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import type { AcceptedIncomplete } from "@provatia/browser-testing/wcag";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
 import type {
   CandidateRecord,
@@ -51,6 +50,7 @@ import {
 import { basename } from "node:path";
 
 import { ALL_ENGLISH, ALL_INDONESIAN, type AllStrings } from "../strings.ts";
+import { ACCEPTED_INCOMPLETE } from "../wcag.ts";
 import { recordOperations } from "./operations.ts";
 
 /** The archive `archive`, under the name `name`. */
@@ -148,17 +148,6 @@ export const DATA = {
   /** An access code. */
   accessCode: /^([0-9A-Z]{4} ){2}[0-9A-Z]{4}$/,
 } as const;
-
-/** The undecided results of axe-core the screens' tests accept. */
-const ACCEPTED_INCOMPLETE: readonly AcceptedIncomplete[] = [
-  {
-    rule: "color-contrast",
-    messageKey: "shortTextContent",
-    elements: ["text"],
-    holds:
-      "The number of a place on a picture is a numeral in text-default on a badge of surface-default, or the reverse, a pair the tests of @provatia/tokens hold to the contrast of text; axe-core measures no text of a drawing, and gives the length of the numeral as the reason.",
-  },
-];
 
 /**
  * The parts of the screen check that hold of whatever `page` shows, as

@@ -5,12 +5,37 @@ import { SCORE_STRINGS } from "./score.ts";
 /** The Indonesian strings, with those of the first load. */
 export const INDONESIAN: Strings = {
   ...FIRST,
+  toEntry: "Masukkan kode lagi",
+  refused: {
+    title: "Anda tidak diterima masuk",
+    explanation: "Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
+  },
+  waitingElsewhere: {
+    title: "Anda tidak lagi menunggu di sini",
+    explanation:
+      "Kode Anda sudah diganti, atau dimasukkan lagi di tab atau perangkat lain. Jika bukan Anda yang melakukannya, beri tahu pemberi kode Anda.",
+  },
+  admissionOver: {
+    title: "Ujian ini sudah tidak dibuka",
+    explanation:
+      "Jika Anda sudah mengerjakannya, jawaban Anda tersimpan. Jika belum, hubungi pemberi kode Anda.",
+  },
+  elsewhere: {
+    title: "Ujian Anda berlanjut di tempat lain",
+    explanation:
+      "Kode Anda sudah diganti, atau dimasukkan lagi di tab atau perangkat lain, jadi halaman ini tidak menampilkan ujian Anda lagi. Jika bukan Anda yang melakukannya, segera beri tahu pemberi kode Anda.",
+  },
+  closed: {
+    title: "Ujian ini sudah ditutup",
+    notReleased: "Hasilnya belum dirilis. Masukkan kode yang sama lagi nanti.",
+    notShown:
+      "Hasilnya tidak ditampilkan di sini. Pemberi kode Anda akan memberitahukannya.",
+  },
   attempt: {
     title: "Ujian Anda",
     end: "Akhiri ujian",
   },
   waiting: {
-    earlier: (time) => `Hasil Anda pada ${time}`,
     title: "Menunggu dimulai",
     heading: (name) => `Anda sudah masuk, ${name}.`,
     explanation:
@@ -116,12 +141,17 @@ export const INDONESIAN: Strings = {
   result: {
     ...SCORE_STRINGS.id,
     title: "Hasil Anda",
+    heading: (time) => `Hasil Anda pada ${time}`,
     completedAt: (time) => `Selesai pada ${time}`,
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
     rank: (rank, ranked) => `Peringkat ${rank} dari ${ranked}`,
     rankSoFar: (rank, ranked) => `Peringkat ${rank} dari ${ranked} sejauh ini`,
+    rankedBy: {
+      first: "Dari percobaan pertama tiap orang.",
+      last: "Dari percobaan terakhir tiap orang.",
+    },
     rankOpenUntil: (time) => `Bisa berubah sampai ujian ditutup, ${time}.`,
     rankToCome: "Peringkat Anda menyusul. Kode yang sama menampilkannya nanti.",
     withinCut: "Anda masuk dalam batas peringkat",
@@ -130,6 +160,8 @@ export const INDONESIAN: Strings = {
       "Batas peringkat menandai peringkat yang lolos ke tahap berikutnya menurut aturan program ujian ini. Ini bukan keputusan pemilik program ujian.",
     review: "Lihat jawaban saya",
     reviewWithSolutions: "Lihat jawaban dan pembahasan",
+    attemptsLeft: (left) =>
+      `Masih bisa Anda kerjakan ${String(left)} kali lagi, dengan kode yang sama.`,
     unavailable:
       "Jawaban Anda tidak bisa dibuka. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda.",
     report: "Buka laporan skor",

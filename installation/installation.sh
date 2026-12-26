@@ -391,7 +391,7 @@ restore() {
     fail "The backup was not restored. Nothing of it is left here."
   undo=
   echo "The databases and the files are as they stood on $day $month $year at $time."
-  echo "Whatever was ended since is back: suspended or deleted organisations, revoked credentials, erased candidates. End them again first; docs/operating.md#what-was-ended-since-a-backup names the commands."
+  echo "Whatever was ended since is back: suspended or deleted organisations, revoked credentials, sign-ins that were reset, erased candidates. End again first what you ended; docs/operating.md#what-was-ended-since-a-backup names the commands, and what the administrators end once the services answer."
   read -r -p "Press Enter to start the services: " ||
     fail "The services are not started. This starts them: installation/installation.sh compose up --detach"
   installation up --detach

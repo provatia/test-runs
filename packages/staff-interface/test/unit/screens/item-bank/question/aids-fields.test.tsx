@@ -200,7 +200,8 @@ test("a word with help that becomes a gap is a choice without that help, which w
     .toBe("red");
   text.focus();
   press(buttonOf(host, ENGLISH.makeGap));
-  await expect.poll(() => text.querySelector("[data-gap]")).not.toBeNull();
+  // The row of a gap follows the gap.
+  await expect.poll(() => host.textContent).toContain(ENGLISH.column(2));
   await userEvent.fill(textOf(ENGLISH.column(2)), "blue");
   press(buttonOf(host, ENGLISH.save));
   await expect.poll(sent).toBeDefined();
@@ -213,6 +214,7 @@ test("a word with help that becomes a gap is a choice without that help, which w
   await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_1");
 });
 
+/** platform/staff-interface/questions#Listening ticked by mistake */
 test("a video of a passage asks for its captions, or that nothing is said in it", async () => {
   const sent = storeFiles("mp4", "vtt");
   const { host, labelled, textOf } = await open("/item-bank/passages/new");
@@ -238,6 +240,10 @@ test("a video of a passage asks for its captions, or that nothing is said in it"
     labelled(videos.captionsLanguage),
     "Indonesian",
   );
+  const says = labelled(videos.saysNothing);
+  await userEvent.click(says);
+  expect(asked()?.textContent).not.toContain(videos.captionsLanguage);
+  await userEvent.click(says);
   press(buttonOf(host, ENGLISH.passage.save));
   await expect.poll(sent).toBeDefined();
   expect(sent()).toMatchObject({
@@ -253,7 +259,10 @@ test("a video of a passage asks for its captions, or that nothing is said in it"
   await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_1");
 });
 
-/** platform/staff-interface/questions#Picture of what is heard */
+/**
+ * platform/staff-interface/questions#Listening ticked by mistake
+ * platform/staff-interface/questions#Picture of what is heard
+ */
 test("a picture of what is heard asks what it shows, as one of the text does", async () => {
   const sent = storeFiles("mp3", "png");
   const { host, labelled, textOf } = await open("/item-bank/passages/new");
@@ -265,6 +274,11 @@ test("a picture of what is heard asks what it shows, as one of the text does", a
   const heard = () => host.querySelector("#question-sound-0");
   await expect.poll(heard).not.toBeNull();
   await userEvent.fill(textOf(ENGLISH.sounds.transcript), "Mars is dry.");
+  const tests = labelled(ENGLISH.sounds.testsListening);
+  await userEvent.click(tests);
+  expect(heard()?.textContent).not.toContain("Mars is dry.");
+  await userEvent.click(tests);
+  expect(textOf(ENGLISH.sounds.transcript).textContent).toBe("Mars is dry.");
   chooseFile(heard(), "mars.png");
   await expect.poll(() => heard()?.querySelector("img[src]")).not.toBeNull();
   press(buttonOf(host, ENGLISH.passage.save));
@@ -284,13 +298,17 @@ function insertAtOnce(text: string): void {
   document.execCommand("insertText", false, text);
 }
 
-test("what is typed of a word at the moment its video in a sign language is stored leaves both", async () => {
+/**
+ * A question a word of which has help, whose video in a sign language is
+ * stored once `stored` gives the answer.
+ */
+async function openHelped() {
   const stored = heldAnswer();
   answerRequests((path) =>
     path === "/v1/question-files" ? stored.answer : { data: [] },
   );
-  const { help } = ENGLISH;
-  const { host, textOf } = await open();
+  const shown = await open();
+  const { host, textOf } = shown;
   await userEvent.fill(textOf(ENGLISH.text), "red");
   await moveCursor(
     textOf(ENGLISH.text),
@@ -298,14 +316,38 @@ test("what is typed of a word at the moment its video in a sign language is stor
   );
   press(buttonOf(host, TEXT_EDITOR.insert));
   await drawn();
-  press(buttonOf(host, help.make));
-  await expect
-    .poll(() => host.querySelector("[id^=question-help-]"))
-    .not.toBeNull();
-  chooseFile(
-    host.querySelector("[id^=question-help-][id$=-signed]"),
-    "red.mp4",
-  );
+  press(buttonOf(host, ENGLISH.help.make));
+  const signed = () => host.querySelector("[id^=question-help-][id$=-signed]");
+  await expect.poll(signed).not.toBeNull();
+  return { ...shown, signed: signed(), stored };
+}
+
+/** platform/staff-interface/questions#Video in a sign language */
+test("the focus stays at the video of a word as it is stored, shown, and removed by the keys alone", async () => {
+  const { help, videos } = ENGLISH;
+  const { host, signed, stored } = await openHelped();
+  buttonOf(host, videos.choose).focus();
+  chooseFile(signed, "red.mp4");
+  await drawn();
+  expect(document.activeElement).toBe(buttonOf(host, videos.choose));
+  await stored.give({ root: "root_1", path: "red.mp4" }, { status: 201 });
+  await expect.poll(() => signed?.textContent).toContain(help.signs);
+  expect(document.activeElement).toBe(buttonOf(host, videos.choose));
+  buttonOf(host, videos.showOf(help.signed)).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => signed?.querySelector("video")).not.toBeNull();
+  expect(document.activeElement?.ariaLabel).toBe(help.signed);
+  expect(document.activeElement?.querySelector("video")).not.toBeNull();
+  buttonOf(host, help.removeSigned).focus();
+  await userEvent.keyboard("{Enter}");
+  await drawn();
+  expect(document.activeElement).toBe(buttonOf(host, videos.choose));
+});
+
+test("what is typed of a word at the moment its video in a sign language is stored leaves both", async () => {
+  const { help } = ENGLISH;
+  const { host, textOf, signed, stored } = await openHelped();
+  chooseFile(signed, "red.mp4");
   await drawn();
   textOf(help.explanation).focus();
   await stored.give({ root: "root_1", path: "red.mp4" }, { status: 201 });

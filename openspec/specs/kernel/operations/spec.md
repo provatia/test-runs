@@ -161,7 +161,7 @@ An instance SHALL serve only once each of its databases and its object store has
 - **THEN** it ends with status 1 and names the database
 
 ### Requirement: Loss of the object store
-The loss of the object store SHALL take no instance out of service ("Health reporting" in `specs/services/operations`): a request that reads or stores an asset or a file SHALL be refused with 503 and `temporarily_unavailable`, a read within 10 seconds, and a candidate SHALL go on answering.
+The loss of the object store SHALL take no instance out of service ("Health reporting" in `specs/services/operations`), and a candidate SHALL go on answering. A request that reads or stores an asset or a file SHALL be refused with 503 and `temporarily_unavailable`: within 10 seconds when the store does not begin to answer a read, within 11 minutes when it falls silent as it takes a candidate's file, and within 3 minutes otherwise, so that an import soon leaves its turn to the next.
 
 #### Scenario: Object store lost during an attempt
 - **WHEN** the object store stops answering during an attempt
@@ -170,6 +170,10 @@ The loss of the object store SHALL take no instance out of service ("Health repo
 #### Scenario: Image while the object store is silent
 - **WHEN** a browser asks for an image of an item, and the object store takes the request and does not answer it
 - **THEN** the kernel answers after 10 seconds with 503, `temporarily_unavailable`, and `Retry-After: 1`
+
+#### Scenario: Import while the object store is silent
+- **WHEN** an import stores an asset, and the object store takes the request and does not answer it
+- **THEN** the kernel gives the request up after 2 minutes, and answers 503 with `temporarily_unavailable`
 
 ### Requirement: Logs and telemetry contents
 Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a signed grant; an API credential's secret or the operator credential; a candidate session token; CAT engine credentials; a candidate identifier; a candidate's responses, comments, or files; a PNP document; or content bodies.
@@ -231,6 +235,13 @@ The kernel SHALL report how often it could not use data it had stored, by the ki
 #### Scenario: Stored data that cannot be used
 - **WHEN** a candidate requests the item of an attempt whose stored test session the kernel cannot restore
 - **THEN** the kernel answers 500, and the metric of unusable stored data counts 1 for the kind `attempt`
+
+### Requirement: Count of failing background work
+The kernel SHALL report the failures of background work by its queue: those of a row's processing, and those of a claim, without which no row of the queue is processed.
+
+#### Scenario: Queue whose rows cannot be claimed
+- **WHEN** the processing of an attempt's deadline fails, and the kernel's role has lost the right to claim bulk jobs
+- **THEN** the metric of failures counts the one for the queue `attempt_deadlines` and the other for `bulk_jobs`
 
 ### Requirement: Operator command line
 Every operation of the operator API but the reading of one tenant or one credential, which the lists hold, SHALL also be available as a command of the kernel's executable, run on the host without an operator credential.

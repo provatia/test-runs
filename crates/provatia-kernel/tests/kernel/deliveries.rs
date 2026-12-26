@@ -6,7 +6,9 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::support::documents::{ITEM_TYPE, TEST_TYPE, item, item_ref, package, test};
-use crate::support::{CANDIDATE, CandidateAttempt, SCOPES, Tenant};
+use crate::support::{
+    CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, delivery_uuid, poll, rows_passed_over,
+};
 
 /// A tenant that may import content and create deliveries, with `package`
 /// imported; returns the identifier of the package's test.
@@ -71,6 +73,33 @@ pub(crate) async fn logged(tenant: &Tenant, types: &str, count: usize) -> Vec<(V
         .collect()
 }
 
+/// The answer to a request of `tenant` for a delivery of version 1 of `test`,
+/// with the members of `members` besides, or in the place of the version.
+pub(crate) async fn create(tenant: &Tenant, test: &str, members: &Value) -> Checked {
+    let mut body = json!({ "test": test, "test_version": 1 });
+    let members = members.as_object().expect("the members are an object");
+    body.as_object_mut()
+        .expect("the body is an object")
+        .extend(members.clone());
+    tenant.client.post_json("/v1/deliveries", &body, None).await
+}
+
+/// The members that `refused`, a request refused as invalid, names.
+pub(crate) fn members_named(refused: &Checked) -> Vec<Value> {
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request")),
+        "{}",
+        refused.text()
+    );
+    refused.json()["errors"]
+        .as_array()
+        .expect("the problem lists the errors")
+        .iter()
+        .map(|error| error["field"].clone())
+        .collect()
+}
+
 /// The first page of the tenant's deliveries, which a refused creation leaves
 /// as it was.
 pub(crate) async fn deliveries(tenant: &Tenant) -> Value {
@@ -84,14 +113,7 @@ pub(crate) async fn deliveries(tenant: &Tenant) -> Value {
 #[tokio::test]
 async fn a_delivery_reports_its_title_pinned_test_version_and_open_state() {
     let (tenant, test) = planets().await;
-    let created = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
+    let created = create(&tenant, &test, &json!({})).await;
     assert_eq!(created.status, StatusCode::CREATED);
     let delivery = created.json();
     let id = delivery["id"]
@@ -134,24 +156,13 @@ async fn a_delivery_reports_its_title_pinned_test_version_and_open_state() {
 #[tokio::test]
 async fn a_delivery_takes_the_title_and_review_policy_its_request_gives() {
     let (tenant, test) = planets().await;
-    let created = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({
-                "test": test,
-                "test_version": 1,
-                "title": "Planets, spring examination",
-                "review_policy": "responses"
-            }),
-            None,
-        )
-        .await;
+    let given = json!({ "title": "Planets, spring examination", "review_policy": "responses" });
+    let created = create(&tenant, &test, &given).await;
     assert_eq!(created.status, StatusCode::CREATED);
     let delivery = created.json();
     assert_eq!(
         (&delivery["title"], &delivery["review_policy"]),
-        (&json!("Planets, spring examination"), &json!("responses"))
+        (&given["title"], &given["review_policy"])
     );
     let id = delivery["id"]
         .as_str()
@@ -159,138 +170,90 @@ async fn a_delivery_takes_the_title_and_review_policy_its_request_gives() {
     let retrieved = tenant.client.get(&format!("/v1/deliveries/{id}")).await;
     assert_eq!(retrieved.json(), delivery);
 
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1, "title": "", "review_policy": "all" }),
-            None,
-        )
-        .await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
-    );
-    let fields: Vec<Value> = refused.json()["errors"]
-        .as_array()
-        .expect("the problem lists the errors")
-        .iter()
-        .map(|error| error["field"].clone())
-        .collect();
-    assert_eq!(fields, [json!("/title"), json!("/review_policy")]);
+    let invalid = json!({ "title": "", "review_policy": "all" });
+    let refused = create(&tenant, &test, &invalid).await;
+    assert_eq!(members_named(&refused), ["/title", "/review_policy"]);
     assert_eq!(deliveries(&tenant).await["data"], json!([delivery]));
 }
 
+/// A delivery carries each setting its request states, and the default of
+/// one it leaves out.
+///
 /// kernel/deliveries#Delivery whose end waits
 /// kernel/deliveries#Delivery that states nothing of the end
-#[tokio::test]
-async fn a_delivery_carries_whether_the_end_waits_for_every_answer_false_unless_stated() {
-    let (tenant, test) = planets().await;
-    let mut carried = Vec::new();
-    for members in [
-        json!({ "test": test, "test_version": 1, "end_waits_for_answers": true }),
-        json!({ "test": test, "test_version": 1 }),
-    ] {
-        let created = tenant
-            .client
-            .post_json("/v1/deliveries", &members, None)
-            .await;
-        assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-        let id = created.json()["id"]
-            .as_str()
-            .expect("the delivery has an identifier")
-            .to_owned();
-        let retrieved = tenant.client.get(&format!("/v1/deliveries/{id}")).await;
-        carried.push(retrieved.json()["end_waits_for_answers"].clone());
-    }
-    assert_eq!(carried, [json!(true), json!(false)]);
-}
-
+/// kernel/deliveries#Delivery whose answers are final when chosen
+/// kernel/deliveries#Delivery that states nothing of final answers
 /// kernel/deliveries#Delivery that warns at one minute
 /// kernel/deliveries#Delivery that states no warning
-/// kernel/deliveries#Warning out of range
 #[tokio::test]
-async fn a_delivery_carries_its_warning_minutes_5_unless_stated_and_refuses_them_out_of_range() {
+async fn a_delivery_carries_the_settings_stated_and_the_defaults_of_the_others() {
     let (tenant, test) = planets().await;
-    let mut carried = Vec::new();
-    for members in [
-        json!({ "test": test, "test_version": 1, "time_warning_minutes": 1 }),
-        json!({ "test": test, "test_version": 1 }),
-    ] {
-        let created = tenant
-            .client
-            .post_json("/v1/deliveries", &members, None)
-            .await;
-        assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-        let id = created.json()["id"]
-            .as_str()
-            .expect("the delivery has an identifier")
-            .to_owned();
-        let retrieved = tenant.client.get(&format!("/v1/deliveries/{id}")).await;
-        carried.push(retrieved.json()["time_warning_minutes"].clone());
+    let defaults = json!({
+        "end_waits_for_answers": false,
+        "answers_final_when_chosen": false,
+        "time_warning_minutes": 5,
+    });
+    let stated = json!({
+        "end_waits_for_answers": true,
+        "answers_final_when_chosen": true,
+        "time_warning_minutes": 1,
+        "break_seconds": 0,
+    });
+    for (given, expected) in [(&json!({}), &defaults), (&stated, &stated)] {
+        let created = create(&tenant, &test, given).await;
+        let path = format!("/v1/deliveries/{}", created.created_id());
+        let delivery = tenant.client.get(&path).await.json();
+        let carried: Value = stated
+            .as_object()
+            .expect("the settings are an object")
+            .keys()
+            .filter_map(|setting| Some((setting.clone(), delivery.get(setting)?.clone())))
+            .collect();
+        assert_eq!(&carried, expected);
     }
-    assert_eq!(carried, [json!(1), json!(5)]);
-    let before = deliveries(&tenant).await;
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1, "time_warning_minutes": 61 }),
-            None,
-        )
-        .await;
-    assert_eq!(
-        (
-            refused.status,
-            refused.code(),
-            &refused.json()["errors"][0]["field"]
-        ),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            json!("invalid_request"),
-            &json!("/time_warning_minutes")
-        )
-    );
-    assert_eq!(deliveries(&tenant).await, before);
 }
 
+/// kernel/deliveries#Warning out of range
 /// kernel/deliveries#Limit out of range
 #[tokio::test]
-async fn a_delivery_carries_its_limit_of_breaks_and_refuses_one_out_of_range() {
+async fn a_delivery_takes_each_setting_at_its_bounds_and_refuses_it_past_them() {
     let (tenant, test) = planets().await;
-    let create = async |seconds: Option<i64>| {
-        let mut members = json!({ "test": test, "test_version": 1 });
-        if let Some(seconds) = seconds {
-            members["break_seconds"] = json!(seconds);
-        }
-        tenant
-            .client
-            .post_json("/v1/deliveries", &members, None)
-            .await
+    let keys = |count: usize| {
+        json!({
+            "config_key": "ab".repeat(32),
+            "browser_exam_keys": vec!["cd".repeat(32); count],
+        })
     };
-    for seconds in [Some(0), Some(86_400), None] {
-        let created = create(seconds).await;
-        assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-        let path = format!("/v1/deliveries/{}", created.created_id());
-        assert_eq!(
-            tenant.client.get(&path).await.json().get("break_seconds"),
-            seconds.map(Value::from).as_ref()
-        );
-    }
-    for seconds in [-1, 86_401] {
-        let refused = create(Some(seconds)).await;
-        assert_eq!(
-            (
-                refused.status,
-                refused.code(),
-                &refused.json()["errors"][0]["field"]
-            ),
-            (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                json!("invalid_request"),
-                &json!("/break_seconds")
-            )
-        );
+    for (setting, taken, refused, named) in [
+        (
+            "time_warning_minutes",
+            [json!(1), json!(60)],
+            [json!(0), json!(61)],
+            "/time_warning_minutes",
+        ),
+        (
+            "break_seconds",
+            [json!(0), json!(86_400)],
+            [json!(-1), json!(86_401)],
+            "/break_seconds",
+        ),
+        (
+            "safe_exam_browser",
+            [keys(1), keys(20)],
+            [keys(0), keys(21)],
+            "/safe_exam_browser/browser_exam_keys",
+        ),
+    ] {
+        for value in taken {
+            let created = create(&tenant, &test, &json!({ setting: value })).await;
+            assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+        }
+        let before = deliveries(&tenant).await;
+        for value in refused {
+            let refused = create(&tenant, &test, &json!({ setting: value })).await;
+            assert_eq!(members_named(&refused), [named]);
+        }
+        assert_eq!(deliveries(&tenant).await, before, "{setting}");
     }
 }
 
@@ -299,15 +262,7 @@ async fn a_delivery_carries_its_limit_of_breaks_and_refuses_one_out_of_range() {
 #[tokio::test]
 async fn a_client_changes_a_delivery_s_title_and_review_policy_and_nothing_else() {
     let (tenant, test) = planets().await;
-    let created = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await
-        .json();
+    let created = create(&tenant, &test, &json!({})).await.json();
     let path = format!(
         "/v1/deliveries/{}",
         created["id"]
@@ -363,29 +318,12 @@ async fn a_change_with_invalid_values_is_refused_naming_each_member() {
     let (_, delivery) = tenant.client.deliver_planets().await;
     let path = format!("/v1/deliveries/{delivery}");
     let before = tenant.client.get(&path).await.json();
-    for (change, invalid) in [
-        (
-            json!({ "title": "", "review_policy": "all" }),
-            vec![json!("/title"), json!("/review_policy")],
-        ),
-        (
-            json!({ "title": null, "review_policy": null }),
-            vec![json!("/title"), json!("/review_policy")],
-        ),
+    for change in [
+        json!({ "title": "", "review_policy": "all" }),
+        json!({ "title": null, "review_policy": null }),
     ] {
         let refused = tenant.client.merge_patch(&path, &change).await;
-        assert_eq!(
-            (refused.status, refused.code()),
-            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request")),
-            "{change}"
-        );
-        let fields: Vec<Value> = refused.json()["errors"]
-            .as_array()
-            .expect("the problem lists the errors")
-            .iter()
-            .map(|error| error["field"].clone())
-            .collect();
-        assert_eq!(fields, invalid, "{change}");
+        assert_eq!(members_named(&refused), ["/title", "/review_policy"]);
         assert_eq!(tenant.client.get(&path).await.json(), before, "{change}");
     }
 }
@@ -439,14 +377,7 @@ async fn a_change_is_made_on_the_delivery_as_it_was_read() {
     assert_eq!(now.json()["title"], "Planets, resit");
     assert_eq!(now.json()["review_policy"], read.json()["review_policy"]);
 
-    let closed = tenant
-        .client
-        .send(
-            tenant
-                .client
-                .request(Method::POST, &format!("{path}/close")),
-        )
-        .await;
+    let closed = tenant.client.close_delivery(&delivery, None).await;
     assert_eq!(closed.status, StatusCode::OK);
     let after_close = tenant
         .client
@@ -581,19 +512,8 @@ async fn an_attempt_delivers_the_test_version_of_its_delivery_after_a_newer_vers
 #[tokio::test]
 async fn a_test_version_that_does_not_exist_is_refused() {
     let (tenant, test) = planets().await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 2 }),
-            None,
-        )
-        .await;
-    assert_eq!(
-        (response.status, response.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
-    );
-    assert_eq!(response.json()["errors"][0]["field"], "/test_version");
+    let refused = create(&tenant, &test, &json!({ "test_version": 2 })).await;
+    assert_eq!(members_named(&refused), ["/test_version"]);
     assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
@@ -663,6 +583,109 @@ async fn a_list_by_test_returns_only_the_deliveries_of_that_test() {
     );
 }
 
+/// kernel/deliveries#Open deliveries of a title, the newest first
+#[tokio::test]
+async fn the_newest_deliveries_of_a_title_lead_and_a_page_repeats_nothing_when_more_are_created() {
+    let (tenant, test) = planets().await;
+    let deliver = async |title: &str| {
+        create(&tenant, &test, &json!({ "title": title }))
+            .await
+            .created_id()
+    };
+    let closed = deliver("Épreuve 0").await;
+    let response = tenant.client.close_delivery(&closed, None).await;
+    assert_eq!(response.status, StatusCode::OK);
+    for title in ["Épreuve 1", "Essay", "E\u{301}PREUVE 2", "Épreuve 3"] {
+        deliver(title).await;
+    }
+    let newest = tenant
+        .client
+        .follow_cursors(
+            "/v1/deliveries?state=open&title=épreuve&order=newest_first",
+            2,
+            async || {
+                deliver("Épreuve 4").await;
+            },
+        )
+        .await;
+    let titles: Vec<&str> = newest
+        .iter()
+        .filter_map(|delivery| delivery["title"].as_str())
+        .collect();
+    assert_eq!(titles, ["Épreuve 3", "E\u{301}PREUVE 2", "Épreuve 1"]);
+}
+
+/// 3,000 deliveries closed over the years, and as many ends to come, cost
+/// nothing to who looks for a title among the open ones, lists those of
+/// another test, or deletes one.
+#[tokio::test]
+async fn a_list_and_a_deletion_of_deliveries_read_no_others() {
+    let tenant =
+        Tenant::logging_plans(&["content:write", "deliveries:read", "deliveries:write"]).await;
+    let client = &tenant.client;
+    let database = tenant.database();
+    client.deliver_planets().await;
+    for statement in [
+        "INSERT INTO deliveries SELECT copy.* FROM deliveries AS copied
+         CROSS JOIN generate_series(1, 3000) AS number
+         CROSS JOIN LATERAL jsonb_populate_record(copied, jsonb_build_object(
+             'delivery_id', gen_random_uuid(), 'title', 'Planets ' || number, 'state', 'closed'
+         )) AS copy",
+        "INSERT INTO delivery_ends (tenant_id, delivery_id, due_at)
+         SELECT tenant_id, delivery_id, now() + interval '1 day' FROM deliveries",
+        "ANALYZE deliveries, delivery_ends",
+    ] {
+        sqlx::query(statement)
+            .execute(&database)
+            .await
+            .unwrap_or_else(|error| panic!("{statement}: {error}"));
+    }
+    let (import, other) = client
+        .deliver_with(
+            &package_of_items(&[item("q1", "Red planet", None)]),
+            &json!({ "title": "Comets" }),
+        )
+        .await;
+    let test = import["tests"][0]["id"]
+        .as_str()
+        .expect("the import holds a test");
+    for path in [
+        "/v1/deliveries?state=open&title=planets&order=oldest_first".to_owned(),
+        "/v1/deliveries?state=open&title=planets&order=newest_first".to_owned(),
+        format!("/v1/deliveries?test={test}"),
+    ] {
+        let (page, statements) = tenant.statements_of(client.get(&path)).await;
+        assert_eq!(
+            page.json()["data"].as_array().map(Vec::len),
+            Some(1),
+            "{path}"
+        );
+        let passed = rows_passed_over(&statements, 2);
+        assert!(passed.is_empty(), "{path}: {}", passed.join("\n\n"));
+    }
+    let removal = async {
+        let deleted = client.delete(&format!("/v1/deliveries/{other}")).await;
+        assert_eq!(deleted.status, StatusCode::ACCEPTED, "{}", deleted.text());
+        poll(
+            async || -> bool {
+                sqlx::query_scalar(
+                    "SELECT NOT EXISTS (SELECT FROM deliveries WHERE delivery_id = $1)",
+                )
+                .bind(delivery_uuid(&other))
+                .fetch_one(&database)
+                .await
+                .expect("the delivery is looked for")
+            },
+            |removed| *removed,
+        )
+        .await
+    };
+    let (removed, statements) = tenant.statements_of(removal).await;
+    assert!(removed, "the delivery is removed");
+    let passed = rows_passed_over(&statements, 2);
+    assert!(passed.is_empty(), "a deletion: {}", passed.join("\n\n"));
+}
+
 #[tokio::test]
 async fn a_list_of_deliveries_without_an_end_due_is_read_in_one_transaction() {
     let tenant =
@@ -683,21 +706,11 @@ async fn a_list_of_deliveries_without_an_end_due_is_read_in_one_transaction() {
 }
 
 #[tokio::test]
-async fn a_list_with_an_unknown_state_and_another_type_s_identifier_is_refused_naming_both() {
+async fn a_list_refuses_an_unknown_state_and_order_and_another_type_s_identifier_naming_each() {
     let tenant = Tenant::new(&["deliveries:read"]).await;
-    let response = tenant
+    let refused = tenant
         .client
-        .get("/v1/deliveries?state=archived&test=dlv_01m92q79rwft48nwwxbdjt2j29")
+        .get("/v1/deliveries?state=archived&test=dlv_01m92q79rwft48nwwxbdjt2j29&order=title")
         .await;
-    assert_eq!(
-        (response.status, response.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
-    );
-    let fields: Vec<Value> = response.json()["errors"]
-        .as_array()
-        .expect("the problem lists the errors")
-        .iter()
-        .map(|error| error["field"].clone())
-        .collect();
-    assert_eq!(fields, [json!("state"), json!("test")]);
+    assert_eq!(members_named(&refused), ["state", "test", "order"]);
 }

@@ -13,10 +13,9 @@ import {
   expectSaved,
   newPage,
   open,
-  TIME_ZONE,
 } from "../steps/simulation.ts";
 import { enterCode, expectPage, expectResult } from "../steps/candidate.ts";
-import { check, field, fillEach, writeQuestion } from "./questions.ts";
+import { field, fillEach, writeQuestion } from "./questions.ts";
 import {
   readReferenceTest,
   readScript,
@@ -34,15 +33,13 @@ import {
   releaseOnceScored,
 } from "../steps/staff.ts";
 
-test.use({ timezoneId: TIME_ZONE });
-
 const PROGRAMME = "utbk-snbt";
 
 /** The template of that testing programme. */
 const TEMPLATE = "university-entry-reasoning-and-literacy";
 
 /** The seconds a candidate may have used of a time limit when it is read. */
-const USED = 60;
+const MAX_USED_SECONDS = 60;
 
 /** The questions to write for a test, each of which gives a point. */
 interface Short {
@@ -93,10 +90,10 @@ async function writeAnswers(
   switch (kind) {
     case "one_answer":
       await fillEach(page, QUESTION.option, texts, QUESTION.add);
-      await check(
+      await field(
         page,
         QUESTION.isRight(Object.keys(entries).indexOf(right[0] ?? "") + 1),
-      );
+      ).check();
       break;
     case "statements":
       await page
@@ -113,7 +110,7 @@ async function writeAnswers(
             exact: true,
           })
           .getByRole("radio", { name: columns[column] ?? "", exact: true })
-          .check({ force: true });
+          .check();
       }
       break;
     case "typed":
@@ -214,7 +211,7 @@ async function expectTimes(
     for (const { title, seconds } of timed) {
       const left = shown.find((each) => each.title === title)?.seconds ?? 0;
       expect(left).toBeLessThanOrEqual(seconds);
-      expect(left).toBeGreaterThan(seconds - USED);
+      expect(left).toBeGreaterThan(seconds - MAX_USED_SECONDS);
     }
   }).toPass({ timeout: 30_000 });
 }
@@ -281,8 +278,7 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
     title: `Examination ${mark}`,
     test: title,
     group: mark,
-    timeZone: TIME_ZONE,
-    isAutomatic: true,
+    admitsByCode: true,
     markers: 1,
   });
   const codes = await publish(page, 2);
@@ -331,10 +327,13 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
   // Staff read the points that the script states.
   const { results } = EXAMINATIONS;
   const { SCORE: total, ...subtests } = script.scores;
-  const whole = parts
-    .flatMap(({ sections }) => sections)
-    .flatMap(({ questions }) => questions)
-    .reduce((sum, name) => sum + (points.get(name) ?? 1), 0);
+  /** The points of the subtest `name`, whose sections are named after it. */
+  const greatest = (name = "") =>
+    parts
+      .flatMap(({ sections }) => sections)
+      .filter(({ identifier }) => identifier.startsWith(name))
+      .flatMap(({ questions }) => questions)
+      .reduce((sum, each) => sum + (points.get(each) ?? 1), 0);
   await page.goto(`/examinations/${id}/results`);
   await page.getByRole("link", { name: ani.name }).click();
   const rowOf = (name: string, score: string) =>
@@ -343,11 +342,11 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
       .getByRole("listitem")
       .filter({ hasText: new RegExp(`^${name}${score}$`) });
   await expect(
-    rowOf(results.total, results.scoreOf(String(total), String(whole))),
+    rowOf(results.total, results.scoreOf(String(total), String(greatest()))),
   ).toBeVisible();
   for (const [outcome, score] of Object.entries(subtests)) {
     await expect(
-      rowOf(outcome, results.scoreOf(String(score), "\\d+")),
+      rowOf(outcome, results.scoreOf(String(score), String(greatest(outcome)))),
     ).toBeVisible();
   }
 

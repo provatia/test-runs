@@ -111,6 +111,14 @@ test("an examination leads to its marking and its cohort scores where it has any
     WORDS.settings,
   ]);
   const held = await rowsOf({
+    // A room that nobody sits in yet.
+    room_hours: [
+      {
+        room: "Lab 3",
+        opens_at: IN_ROOMS.opens_at,
+        closes_at: IN_ROOMS.closes_at,
+      },
+    ],
     responses_to_mark: 4,
     cohort_scores: [
       {
@@ -123,7 +131,7 @@ test("an examination leads to its marking and its cohort scores where it has any
     ],
   });
   expect(held).toEqual([
-    EXAMINATIONS.rooms.title,
+    `${EXAMINATIONS.rooms.title}1`,
     WORDS.accessCodes,
     marking,
     EXAMINATIONS.results.title,

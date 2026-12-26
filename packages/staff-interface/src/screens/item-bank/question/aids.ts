@@ -5,12 +5,21 @@
 import type { Passage } from "@provatia/platform-client";
 
 import type { Fault, Place } from "./answers/asked.ts";
-import { filesIn, hasUndescribed, isBlank, placesOf, rootOf } from "./words.ts";
+import {
+  filesIn,
+  hasUndescribed,
+  isBlank,
+  markedPlacesOf,
+  rootOf,
+} from "./words.ts";
 
 /** Help with words, as the API takes it. */
 type Help = NonNullable<Passage["help"]>[number];
 
-/** A video of a text, with its captions or that nothing is said in it. */
+/**
+ * A video of a text, with its captions, or that nothing is said in it, beside
+ * which captions are kept for an author who thinks again.
+ */
 export type DraftVideo = NonNullable<Passage["videos"]>[number];
 
 /** The words of a text in another language. */
@@ -133,7 +142,9 @@ export function aidFaults(
           ? [{ kind: "captions", at: place(`video-${String(index)}`) }]
           : [],
     ),
-    ...placesOf(text, "help").flatMap(({ id }) => helpFaults(aids, id, place)),
+    ...markedPlacesOf(text, "help").flatMap(({ id }) =>
+      helpFaults(aids, id, place),
+    ),
   ];
 }
 
@@ -157,10 +168,16 @@ export function aidMembers(
 ): Pick<Passage, "help" | "videos"> {
   const texts = textsIn(stated);
   const names = new Set(
-    texts.flatMap((text) => placesOf(text, "help").map(({ id }) => id)),
+    texts.flatMap((text) => markedPlacesOf(text, "help").map(({ id }) => id)),
   );
   const files = new Set(texts.flatMap((text) => filesIn(text, "video")));
-  const videos = aids.videos.filter(({ file }) => files.has(file));
+  const videos = aids.videos
+    .filter(({ file }) => files.has(file))
+    .map((video): DraftVideo =>
+      video.says_nothing === true
+        ? { file: video.file, says_nothing: true }
+        : video,
+    );
   const help = Object.keys(aids.help)
     .filter((id) => names.has(id))
     .map((id): Help => {

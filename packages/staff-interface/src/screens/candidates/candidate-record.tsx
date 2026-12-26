@@ -57,8 +57,10 @@ function DetailsSection({
   const rules = { ...words.rules, ...strings.problems };
   const say = useToast();
   const saving = useOperation();
-  const [name, setName] = useEntered(record.name);
-  const [reference, setReference] = useEntered(record.reference);
+  const [name, setName, changedName] = useEntered(record.name);
+  const [reference, setReference, changedReference] = useEntered(
+    record.reference,
+  );
   const save = async () => {
     const saved = await saving.send<CandidateRecord>(
       "PATCH",
@@ -89,7 +91,7 @@ function DetailsSection({
           isRequired
           value={name}
           onChange={setName}
-          {...errorAt(saving.refusal, rules, "/name")}
+          {...errorAt(saving.refusal, rules, "/name", changedName)}
         />
         <TextField
           label={words.reference}
@@ -99,7 +101,7 @@ function DetailsSection({
           isRequired
           value={reference}
           onChange={setReference}
-          {...errorAt(saving.refusal, rules, "/reference")}
+          {...errorAt(saving.refusal, rules, "/reference", changedReference)}
         />
         <Button type="submit">{strings.save}</Button>
       </Form>

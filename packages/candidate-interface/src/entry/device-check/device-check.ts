@@ -400,11 +400,17 @@ class ProvatiaDeviceCheck extends LitElement {
         this.#playBack();
       }
     });
+    try {
+      recorder.start();
+    } catch {
+      // As with a microphone just gone.
+      this.#fail("voiceNotHeard");
+      return;
+    }
     this.#recorder = recorder;
     const endsAt = beganAt + RECORDING_SECONDS * 1000;
     this.#left = RECORDING_SECONDS;
     this.phase = "recording";
-    recorder.start();
     this.#ticks = setInterval(() => {
       const left = Math.max(0, Math.ceil((endsAt - performance.now()) / 1000));
       if (left === 0) {

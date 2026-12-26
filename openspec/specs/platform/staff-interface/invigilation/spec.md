@@ -13,6 +13,10 @@ While its page is shown, the invigilation screen of an examination SHALL show a 
 - **WHEN** an invigilator has the invigilation screen open on a phone and a candidate enters an access code
 - **THEN** within 5 seconds the entry stands at the head of the screen as waiting, with the candidate's name and reference and the controls to admit and to refuse, both in view, and is announced
 
+#### Scenario: Candidate who comes again
+- **WHEN** an invigilator refuses a candidate, who enters the access code again 3 seconds later
+- **THEN** the candidate is announced again, and the controls to admit and to refuse stand beside them again
+
 #### Scenario: Examination closed meanwhile
 - **WHEN** another staff member closes the examination while an invigilator has its invigilation screen open
 - **THEN** within 5 seconds the screen says that the examination is over, without a reload
@@ -25,16 +29,31 @@ While its page is shown, the invigilation screen of an examination SHALL show a 
 - **WHEN** an invigilator leaves the tab of the invigilation screen for a minute and returns to it
 - **THEN** the page makes no request during the minute, and reads the observation as the tab is shown
 
+### Requirement: The invigilation screen reads what it shows
+Each reading of the invigilation screen SHALL ask for the counts it shows, for those who need the invigilator, and for the page of entries shown, and for no other entry.
+
+#### Scenario: Room of many
+- **WHEN** an invigilator has the invigilation screen open of an examination of 300 entries, of which 2 wait and the rest write
+- **THEN** each reading asks for the counts, for those who wait, and for the first 100 entries, and the screen says that 298 of 300 are writing
+
 ### Requirement: Entries on the invigilation screen
-The invigilation screen of an examination SHALL say in its heading how many need the invigilator, and SHALL show each of them first, those who wait for admission and those whose attempt is suspended, with the controls for it. It SHALL show every entry's state, an admitted entry with no open attempt as admitted and not started, its attempt's state, and its time remaining, up to 100 entries at a time, found by the start of the name or the reference, by room, and by where they stand.
+The invigilation screen SHALL say in its heading how many need the invigilator, and SHALL show each of them first, with the controls for it: those who wait for admission, and for how long, and those whose attempt is suspended. It SHALL show every entry's state, an admitted one with no open attempt as admitted and not started, its attempt's state, and its time remaining, up to 100 entries at a time, found by the start of the name or the reference, by room, and by where they stand.
 
 #### Scenario: Admission of all who wait to start
 - **WHEN** three candidates wait for admission and a fourth waits to go on at another computer
 - **THEN** the fourth stands apart, to be looked at, and the control that admits everyone stands under the other three and names 3
 
+#### Scenario: Candidate who waits on
+- **WHEN** a candidate has waited for 7 minutes while an invigilator has the screen open
+- **THEN** the screen says that they have waited for 7 minutes, and not that they just came
+
 #### Scenario: Admitted and not started
 - **WHEN** an invigilator admits three waiting entries, and the candidate of one of them presses Start
 - **THEN** within 5 seconds the screen shows two entries as admitted and not started, and one with its attempt in progress and its time remaining
+
+#### Scenario: Action whose answer is lost
+- **WHEN** an invigilator admits a candidate, pauses another on their screen, or pauses everyone, and the answer is lost on the way
+- **THEN** the screen says that there is no connection, and no more so once it reads that it was done
 
 #### Scenario: Candidate left out as everyone is paused
 - **WHEN** an invigilator pauses everyone, and the attempt of one who writes cannot be paused
@@ -44,19 +63,16 @@ The invigilation screen of an examination SHALL say in its heading how many need
 - **WHEN** an invigilator who has paused everyone looks for a candidate by their name
 - **THEN** the entry stands as paused, and not with a time left as one who writes has
 
-### Requirement: Common end on the invigilation screen
-Where an examination states when everyone stops, the invigilation screen and that of a candidate SHALL say when, and that neither a suspension nor a grant of time moves it, and SHALL lead whoever may change the examination to its settings.
+### Requirement: Photo beside the waiting entry
+Where the organisation holds photos, the invigilation screen SHALL show, during the window, each waiting entry's photo beside its candidate's name and reference and the controls to admit and to refuse, with a text alternative that names the photo as the candidate's, and SHALL say where an entry has no photo.
 
-#### Scenario: More time before a common end
-- **WHEN** an invigilator opens a candidate at 11:40, in an examination whose `ends_at` is 12:30, to give them 5 minutes
-- **THEN** the page says that everyone stops at 12:30, paused or given more time or not, and to a coordinator assigned to the whole examination it offers to change that
+#### Scenario: Candidate checked against the photo
+- **WHEN** a candidate waits at 08:03, and the invigilator looks at the invigilation screen in a viewport 360 CSS pixels wide and 640 high
+- **THEN** the entry stands at the head with the candidate's photo, name, and reference, and the controls to admit and to refuse, all in view
 
-### Requirement: The invigilation screen reads what it shows
-Each reading of the invigilation screen SHALL ask for the counts it shows, for those who need the invigilator, and for the page of entries shown, and for no other entry.
-
-#### Scenario: Room of many
-- **WHEN** an invigilator has the invigilation screen open of an examination of 300 entries, of which 2 wait and the rest write
-- **THEN** each reading asks for the counts, for those who wait, and for the first 100 entries, and the screen says that 298 of 300 are writing
+#### Scenario: Entry without a photo
+- **WHEN** a candidate whose record holds no photo waits
+- **THEN** the screen says beside the entry that no photo is held
 
 ### Requirement: Invigilation screen of one room
 With a room chosen, the invigilation screen SHALL list only that room's entries, and its controls that admit, suspend, resume, or grant time to everyone SHALL act on the entries of that room alone. The tab SHALL keep the room chosen of an examination, as long as an entry is in it. The screen SHALL give the hours of that room, or of the only one a staff member sees, where it has its own.
@@ -64,6 +80,10 @@ With a room chosen, the invigilation screen SHALL list only that room's entries,
 #### Scenario: Screen of one room
 - **WHEN** the invigilator of "Lab 2" chooses that room while entries of "Lab 2" and "Lab 3" wait
 - **THEN** the screen lists only the entries of "Lab 2", and the control that admits everyone names the number of those waiting in "Lab 2"
+
+#### Scenario: Every room chosen again
+- **WHEN** Ani waits in "Lab 2" since 08:00 and Budi in "Lab 3" since 08:04, and an invigilator who has "Lab 3" shown chooses every room
+- **THEN** Ani stands before Budi, and a screen reader does not announce that Ani has come
 
 #### Scenario: Screen of a room with hours of its own
 - **WHEN** the invigilator of "Bandung 2", whose hours are 13:00 to 13:30, opens the invigilation screen of an examination from 08:00 to 17:00
@@ -77,23 +97,19 @@ With a room chosen, the invigilation screen SHALL list only that room's entries,
 - **WHEN** the invigilator of "Lab 2" chooses that room, opens one of its candidates, and goes back
 - **THEN** the screen lists only the entries of "Lab 2"
 
+### Requirement: Room that is not read yet
+While the room chosen on the invigilation screen is awaited, the screen SHALL let nothing be done with the room before, and SHALL NOT say that all is well. Where it is refused, the screen SHALL show nothing of the room before.
+
+#### Scenario: Room chosen on a slow connection
+- **WHEN** an invigilator who has "Lab 2" shown chooses "Lab 3", and the answer takes 2 seconds and is a refusal
+- **THEN** meanwhile nobody of "Lab 2" can be admitted, and the whole room cannot be paused, and then nobody of "Lab 2" is shown, and every room can be chosen again
+
 ### Requirement: Invigilator without an assignment
 The invigilation screen SHALL say to a staff member whose assignments cover no entry of an examination with entries that no candidate there is theirs, and who assigns them to a room, and not that all is well.
 
 #### Scenario: Assignment forgotten
 - **WHEN** an invigilator with no assignment opens the invigilation screen of an open examination of 40 entries in "Lab 2" and "Lab 3"
 - **THEN** its heading says that no candidate here is theirs, and that an administrator assigns them to a room
-
-### Requirement: Photo beside the waiting entry
-Where the organisation holds photos, the invigilation screen SHALL show, during the window, each waiting entry's photo beside its candidate's name and reference and the controls to admit and to refuse, with a text alternative that names the photo as the candidate's, and SHALL say where an entry has no photo.
-
-#### Scenario: Candidate checked against the photo
-- **WHEN** a candidate waits at 08:03, and the invigilator looks at the invigilation screen in a viewport 360 CSS pixels wide and 640 high
-- **THEN** the entry stands at the head with the candidate's photo, name, and reference, and the controls to admit and to refuse, all in view
-
-#### Scenario: Entry without a photo
-- **WHEN** a candidate whose record holds no photo waits
-- **THEN** the screen says beside the entry that no photo is held
 
 ### Requirement: Start code on the invigilation screen
 In an examination that states a start code, the invigilation screen SHALL show, once it is released, the current code in text of at least 48 CSS pixels and the time it changes, replacing it as it changes without a reload, and SHALL offer the control that releases it to a staff member whose roles give `coordination:write`, and to no other.
@@ -117,9 +133,73 @@ The invigilation screen SHALL show an entry on a break as such, with how long it
 - **WHEN** an invigilator opens an entry that has been on a break for 4 minutes, with 6 minutes of breaks left
 - **THEN** the page says both times, and offers to end the break and to pause the candidate
 
+### Requirement: Pause that is not taken back
+The invigilation screen SHALL NOT offer to take back the pause of everyone where somebody was paused or on a break before it, nor the pause of a candidate on a break: resuming would let the first go on, and would not give the break back.
+
+#### Scenario: Everyone paused beside one who was paused before
+- **WHEN** an invigilator pauses everyone while one candidate is paused already, and in another examination a candidate who is on a break
+- **THEN** the screen says each time who is paused, and offers to take back neither
+
+### Requirement: Examination paused as a whole
+While an examination is suspended as a whole (`specs/platform/invigilation` "Attempt started in a suspension"), the invigilation screen SHALL say that nobody can start, and not that all is well, also once every attempt was resumed by itself. It SHALL offer to resume the examination for everyone, whichever room is chosen, to a staff member who may act on every room, and SHALL say to any other who may.
+
+#### Scenario: Attempts resumed one by one
+- **WHEN** a coordinator assigned to every room pauses an examination in which 28 write, resumes each of the 28 by itself, and chooses the room "Lab 2"
+- **THEN** the screen says that the examination is paused and that nobody can start, and its control that resumes for everyone ends the pause in every room
+
+#### Scenario: Invigilator of one room of a paused examination
+- **WHEN** the invigilator of "Lab 2" looks at the invigilation screen while the whole examination is suspended
+- **THEN** it says that nobody can start, and that an administrator or whoever is assigned to every room can resume it, and offers no control that does
+
+### Requirement: What more time is added to
+The invigilation screen and that of a candidate SHALL add the time given to the whole test where that has a limit, and otherwise to the test part, the section, or the question whose time runs. Where the time of several runs, they SHALL offer each, and that of the candidate SHALL show what is left of each. They SHALL name a unit by the title the test gives it.
+
+#### Scenario: Test whose parts alone have a limit
+- **WHEN** an invigilator gives 5 minutes to a candidate, or to everyone, in a test that limits the time of each part and not of the whole
+- **THEN** the part whose time runs lasts 5 minutes longer
+
+#### Scenario: Time of the whole test and of a section
+- **WHEN** an invigilator opens what gives more time while the time of the test "Physics" and that of its section "Mechanics" both run
+- **THEN** the screen offers "Physics" and "Mechanics", and adds the minutes to "Physics" unless "Mechanics" is chosen
+
+### Requirement: Time given told as it was given
+The record of an entry and the report of its examination SHALL say in minutes how much time was given, to the second, and alike.
+
+#### Scenario: Time of seven minutes and a half
+- **WHEN** an invigilator has given a candidate 7.5 minutes more, and staff read the record of the entry and the report of the examination
+- **THEN** each says 7.5 minutes, and neither 8
+
+### Requirement: Time given once though the answer is lost
+More time for everyone that is asked for again since its answer was lost SHALL be given once, and the invigilation screen SHALL say that it was given already.
+
+#### Scenario: Time asked for again after a lost answer
+- **WHEN** an invigilator gives everyone 5 minutes, the answer is lost, and they press the same button again
+- **THEN** everyone has 5 minutes more, and the screen says that it was given already, and not that it was given to nobody
+
+### Requirement: Common end on the invigilation screen
+Where an examination states when everyone stops, the invigilation screen and that of a candidate SHALL say when, and that neither a suspension nor a grant of time moves it, and SHALL lead whoever may change the examination to its settings.
+
+#### Scenario: More time before a common end
+- **WHEN** an invigilator opens a candidate at 11:40, in an examination whose `ends_at` is 12:30, to give them 5 minutes
+- **THEN** the page says that everyone stops at 12:30, paused or given more time or not, and to a coordinator assigned to the whole examination it offers to change that
+
 ### Requirement: Termination confirmed as the measure for misconduct
 The confirmation of a termination (`specs/platform/invigilation` "Terminating an attempt") SHALL say that termination is the measure for misconduct and leaves the attempt without a score report and without a rank, and SHALL offer in its place, for a candidate who cannot go on for another cause, such as illness, to move the entry to a make-up examination.
 
 #### Scenario: Candidate taken ill
 - **WHEN** an invigilator chooses to terminate the attempt of a candidate taken ill, in an examination whose `score_reports` is true
 - **THEN** the confirmation says that termination is for misconduct and gives no report and no rank, and offers to move the entry to a make-up examination, which the invigilator chooses in its place
+
+### Requirement: Who took the examination
+The report of an examination SHALL begin with how many of its candidates did not take it, or that all did, and SHALL count among them nobody who was withdrawn, or moved to another examination, before they began. The attendance list SHALL hold each of these too.
+
+#### Scenario: Candidate withdrawn before the examination
+- **WHEN** one of 40 candidates is withdrawn the day before, and the others take the examination
+- **THEN** its report says that 39 of 39 took it, and its attendance list holds 40, one as withdrawn
+
+### Requirement: Report signed as it was read
+Where a report has changed since the screen read it, the control that signs it SHALL sign nothing, and the screen SHALL show the report as it is now and say so. The next press SHALL sign that.
+
+#### Scenario: Incident recorded while the report is read
+- **WHEN** a colleague records an incident while an invigilator reads the report, and the invigilator presses the control that signs it
+- **THEN** nothing is signed, and the screen shows the incident and asks the invigilator to read the report again, which the next press signs

@@ -1,5 +1,5 @@
 /** How many right answers a question has. */
-import { placesOf } from "../words.ts";
+import { markedPlacesOf } from "../words.ts";
 import { type Asked, written } from "./asked.ts";
 import { rightIn } from "./marked-words.ts";
 import { rightOptions } from "./options.ts";
@@ -20,7 +20,7 @@ export function rightAnswers(asked: Asked): number {
     case "pairs":
       return writtenPairs(pairs).entries.flatMap(({ rights }) => rights).length;
     case "gaps":
-      return placesOf(text, "gap").length;
+      return markedPlacesOf(text, "gap").length;
     case "words":
       return rightIn(asked).length;
     case "places":

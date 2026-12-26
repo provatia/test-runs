@@ -47,8 +47,9 @@ pub(crate) struct ResultFilter {
     /// Only results with this status.
     #[param(value_type = Option<ResultStatus>, nullable = false)]
     status: Option<String>,
-    /// Whether each result holds its `items`, as it does unless this is
-    /// `false`: a client that needs none of them reads far less without.
+    /// Whether each result holds its `items` and `unopened_items`, as it does
+    /// unless this is `false`: a client that needs none of them reads far less
+    /// without.
     #[param(value_type = Option<bool>, nullable = false)]
     items: Option<String>,
 }

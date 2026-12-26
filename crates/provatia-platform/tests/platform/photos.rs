@@ -13,6 +13,7 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::id::{CandidateRecordId, ExaminationId, OrganizationId};
 use provatia_service::sealing::SealingKey;
 use provatia_service::sealing::SealingKeys;
+use provatia_service_testing::database_now;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -399,7 +400,7 @@ async fn a_photo_is_refused_before_the_day_before_and_without_admission() {
     let office = Office::open().await;
     let instance = &office.instance;
     office.store_photo(telephone_photo(640, 480, 1)).await;
-    let two_days_after = OffsetDateTime::now_utc() + time::Duration::days(2);
+    let two_days_after = database_now(&instance.database.pool).await + time::Duration::days(2);
     let created = instance.post("/v1/examinations", &office.invigilator, &json!({
             "title": "Planets, resit",
             "test": "tst_01m92px12yf8qvgv88322cfnjs",
@@ -521,6 +522,36 @@ async fn an_erased_record_takes_its_photo_with_it() {
         .await
         .expect("a count");
     assert_eq!(held, 0);
+}
+
+/// The photo waits for the erasure, and finds the record gone.
+#[tokio::test]
+async fn a_photo_of_a_record_that_is_being_erased_is_refused() {
+    let office = Office::open().await;
+    let pool = &office.instance.database.pool;
+    let mut erasing = organization_transaction(pool, office.organization)
+        .await
+        .expect("a transaction");
+    sqlx::query("DELETE FROM candidate_records")
+        .execute(&mut *erasing)
+        .await
+        .expect("the record is erased");
+
+    let (stored, ()) = tokio::join!(
+        store(
+            &office.instance,
+            &office.invigilator,
+            &office.record,
+            "image/jpeg",
+            telephone_photo(64, 48, 1),
+        ),
+        async {
+            wait_for_locks(pool, 1).await;
+            erasing.commit().await.expect("the erasure committed");
+        },
+    );
+
+    assert_eq!(stored.status(), StatusCode::NOT_FOUND, "{}", stored.text());
 }
 
 /// platform/candidates#Photos turned off
@@ -647,7 +678,7 @@ async fn a_photo_is_held_while_an_examination_of_its_record_is_not_closed() {
     turn_on(instance, &office.administrator, 1).await;
     let pool = &instance.database.pool;
 
-    let later = OffsetDateTime::now_utc() + time::Duration::days(2);
+    let later = database_now(pool).await + time::Duration::days(2);
     photos::erase_due(pool, office.organization, later)
         .await
         .expect("the photos due erased");
@@ -704,10 +735,9 @@ async fn a_photo_whose_entry_or_draft_is_deleted_is_looked_at_at_once() {
         let pool = &instance.database.pool;
         office.store_photo(telephone_photo(64, 48, 1)).await;
         turn_on(instance, &office.administrator, 30).await;
-        let now = OffsetDateTime::now_utc();
+        let now = database_now(pool).await;
         unpublish(&office, now + time::Duration::days(365)).await;
-        sqlx::query("UPDATE candidate_photos SET stored_at = $1 - interval '31 days'")
-            .bind(OffsetDateTime::now_utc())
+        sqlx::query("UPDATE candidate_photos SET stored_at = now() - interval '31 days'")
             .execute(pool)
             .await
             .expect("the storage");
@@ -728,7 +758,7 @@ async fn a_photo_whose_entry_or_draft_is_deleted_is_looked_at_at_once() {
 
         // The instance's own worker may have erased it already.
         if held_photos(pool, office.organization).await == 1 {
-            assert!(due_of(pool, office.organization).await <= OffsetDateTime::now_utc());
+            assert!(due_of(pool, office.organization).await <= database_now(pool).await);
         }
     }
 }

@@ -235,6 +235,23 @@ pub(crate) struct AwaitingEntries {
     pub(crate) unreleased: i64,
 }
 
+/// The condition on an entry, of the table `entries`, that it is completed and
+/// not released, and not every result of it is cancelled. Its attempts are
+/// read once, through their index: an OR of two subqueries would be read as a
+/// hash of every attempt of the organisation.
+macro_rules! unreleased {
+    () => {
+        "entries.state = 'completed' AND entries.released_at IS NULL
+         AND (SELECT NOT coalesce(bool_or(chosen = 'cancelled'), false)
+                     OR coalesce(bool_or(completed_at IS NOT NULL
+                                         AND chosen IS DISTINCT FROM 'cancelled'), false)
+              FROM entry_attempts AS attempt
+              WHERE attempt.organization_id = entries.organization_id
+                AND attempt.entry_id = entries.entry_id)"
+    };
+}
+pub(crate) use unreleased;
+
 /// The entries of each of `examinations`, of the organisation `transaction`
 /// acts for, that await something of the staff; an examination of none is
 /// left out.
@@ -242,24 +259,16 @@ pub(crate) async fn count_awaiting(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
 ) -> Result<HashMap<ExaminationId, AwaitingEntries>, sqlx::Error> {
-    // The entry's attempts are read once, through their index: an OR of two
-    // subqueries would be read as a hash of every attempt of the
-    // organisation.
-    let rows: Vec<(ExaminationId, i64, i64)> = sqlx::query_as(
+    let rows: Vec<(ExaminationId, i64, i64)> = sqlx::query_as(concat!(
         "SELECT examination_id, count(*) FILTER (WHERE state = 'waiting'),
-                count(*) FILTER (WHERE state = 'completed' AND (
-                    SELECT NOT coalesce(bool_or(chosen = 'cancelled'), false)
-                           OR coalesce(bool_or(completed_at IS NOT NULL
-                                               AND chosen IS DISTINCT FROM 'cancelled'),
-                                       false)
-                    FROM entry_attempts AS attempt
-                    WHERE attempt.organization_id = entries.organization_id
-                      AND attempt.entry_id = entries.entry_id))
+                count(*) FILTER (WHERE ",
+        unreleased!(),
+        ")
          FROM entries
          WHERE examination_id = ANY($1)
            AND (state = 'waiting' OR state = 'completed' AND released_at IS NULL)
          GROUP BY examination_id",
-    )
+    ))
     .bind(examinations)
     .fetch_all(transaction)
     .await?;

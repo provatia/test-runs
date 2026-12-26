@@ -12,7 +12,6 @@ import {
   newPage,
   open,
   option,
-  place,
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
@@ -21,6 +20,7 @@ import {
   answeredRuns,
   detailsRun,
   expectOptions,
+  flagRun,
   timeLeftRun,
 } from "../steps/question-screen.ts";
 import { reportRuns, scoresReadRun, shownScores } from "../steps/results.ts";
@@ -100,13 +100,13 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
   });
   await back.click();
   await timeLeftRun(runs, ani);
-  await runs.run("five options", async () => {
-    await expectOptions(ani, "ABCDE");
+  await runs.run("four options", async () => {
+    await expectOptions(ani, "ABCD");
   });
   await answer(ani, "A");
   await answeredRuns(runs, ani, "A");
   await runs.run("text size for every candidate", async () => {
-    const prompt = ani.getByText(/^Soal nomor 1\b/);
+    const prompt = ani.getByText("Pilih satu jawaban.");
     const size = () =>
       prompt.evaluate((shown) => parseFloat(getComputedStyle(shown).fontSize));
     const before = await size();
@@ -118,17 +118,7 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
     await ani.keyboard.press("Escape");
   });
   await open(ani, 2, VERBAL);
-  await runs.run("flag a question", async () => {
-    await ani
-      .getByRole("checkbox", { name: "Flag" })
-      .or(ani.getByRole("button", { name: "Flag" }))
-      .click();
-    await place(ani).click();
-    await expect(
-      ani.getByRole("button", { name: /^Question 2, .*\bflagged\b/ }),
-    ).toBeVisible();
-    await ani.keyboard.press("Escape");
-  });
+  await flagRun(runs, ani, 2);
   await open(ani, 3, VERBAL);
   await checkAnswers(ani);
   await runs.run("confirmation before end of a subtest", async () => {

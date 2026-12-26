@@ -69,7 +69,11 @@ async fn what_a_former_staff_member_did_names_them_and_only_their_signature_hold
         .await;
     assert_eq!(marked.status(), StatusCode::CREATED, "{}", marked.text());
     assert_eq!(published.close().await.status(), StatusCode::OK);
-    post(&session, &format!("{examination}/report/signatures")).await;
+    published.completed(4).await;
+    instance
+        .sign_report(&published.examination, &session, None)
+        .await
+        .json_with(StatusCode::OK);
     post(&administrator, &format!("{member}/deactivation")).await;
 
     let did = async || {
