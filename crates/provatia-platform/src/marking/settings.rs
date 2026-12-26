@@ -5,15 +5,12 @@
 use std::fmt;
 
 use provatia_api::{InvalidField, Members, json_pointer, member};
-use provatia_kernel_client::QtiValue;
-use provatia_qti::decimal;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use thiserror::Error;
 use utoipa::ToSchema;
 
 use crate::api::problem::ApiError;
-use crate::decimals::settled;
 
 /// The markers of a response at least.
 const MIN_MARKERS: i32 = 1;
@@ -31,27 +28,6 @@ provatia_api::named_values! {
         Higher = "higher",
         /// Their mean.
         Mean = "mean",
-    }
-}
-
-impl Resolution {
-    /// The score `first` and `second`, two marks of one outcome, give when
-    /// they differ by no more than `tolerance`; `None` when they differ by
-    /// more, and when the mean of two whole numbers is none.
-    pub(crate) fn resolve(
-        self,
-        tolerance: f64,
-        first: &QtiValue,
-        second: &QtiValue,
-    ) -> Option<QtiValue> {
-        let (one, other) = (first.number()?, second.number()?);
-        if settled(decimal::difference(one, other).abs()) > settled(tolerance) {
-            return None;
-        }
-        match self {
-            Self::Higher => Some(if one >= other { first } else { second }.clone()),
-            Self::Mean => mean(first, second),
-        }
     }
 }
 
@@ -231,23 +207,6 @@ impl fmt::Display for SettingsFault {
     }
 }
 
-/// The mean of `first` and `second`, two numbers of one base type, when the
-/// type holds it.
-fn mean(first: &QtiValue, second: &QtiValue) -> Option<QtiValue> {
-    if first == second {
-        return Some(first.clone());
-    }
-    let integer = |value: &QtiValue| value.0["base"]["integer"].as_i64();
-    if let (Some(one), Some(other)) = (integer(first), integer(second)) {
-        let whole = (one ^ other) & 1 == 0;
-        return whole
-            .then(|| QtiValue(json!({ "base": { "integer": i64::midpoint(one, other) } })));
-    }
-    let (one, other) = (first.number()?, second.number()?);
-    let mean = decimal::sum(&[one / 2.0, other / 2.0]);
-    Some(QtiValue(json!({ "base": { "float": mean } })))
-}
-
 /// The member of an examination that holds its marking settings.
 const MARKING: &str = "marking";
 
@@ -327,54 +286,6 @@ mod tests {
             tolerance,
             resolution,
         }
-    }
-
-    /// A mark of `number` for an outcome of base type `float`.
-    fn float(number: f64) -> QtiValue {
-        QtiValue(json!({ "base": { "float": number } }))
-    }
-
-    /// A mark of `number` for an outcome of base type `integer`.
-    fn integer(number: i64) -> QtiValue {
-        QtiValue(json!({ "base": { "integer": number } }))
-    }
-
-    /// platform/marking#One mark computed in two ways
-    #[test]
-    fn two_marks_within_the_tolerance_give_the_higher_or_the_mean() {
-        use Resolution::{Higher, Mean};
-        for (resolution, tolerance, marks, score) in [
-            (Higher, 0.0, (4.0, 4.0), Some(4.0)),
-            (Higher, 1.0, (3.0, 4.0), Some(4.0)),
-            (Higher, 1.0, (4.0, 3.0), Some(4.0)),
-            (Mean, 1.0, (3.0, 4.0), Some(3.5)),
-            (Mean, 1.0, (2.0, 5.0), None),
-            (Higher, 0.0, (4.0, 4.5), None),
-            // Their difference as floats is more than 0.1.
-            (Higher, 0.1, (4.3, 4.4), Some(4.4)),
-            (Higher, 0.1, (4.3, 4.41), None),
-            // The first is 0.1 added a hundred times.
-            (Higher, 0.0, (9.999_999_999_999_98, 10.0), Some(10.0)),
-            // Their mean as floats is 3.1500000000000004.
-            (Mean, 0.1, (3.1, 3.2), Some(3.15)),
-        ] {
-            let (one, other) = marks;
-            assert_eq!(
-                resolution.resolve(tolerance, &float(one), &float(other)),
-                score.map(float),
-                "{resolution:?} of {marks:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_mean_of_two_whole_numbers_is_a_score_when_it_is_one() {
-        let mean = |one, other| Resolution::Mean.resolve(2.0, &integer(one), &integer(other));
-        assert_eq!(mean(3, 5), Some(integer(4)));
-        assert_eq!(mean(-3, -5), Some(integer(-4)));
-        assert_eq!(mean(4, 4), Some(integer(4)));
-        assert_eq!(mean(3, 4), None);
-        assert_eq!(mean(-1, 0), None);
     }
 
     #[test]

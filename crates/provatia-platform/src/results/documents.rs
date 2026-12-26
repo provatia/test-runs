@@ -23,7 +23,8 @@ use provatia_qti::{
 };
 use serde_json::{Map, Value, json};
 
-use super::endpoints::{completed, held_attempt, is_cancelled, published_or_closed};
+use super::endpoints::published_or_closed;
+use super::of_attempt::{held_attempt, is_cancelled};
 use super::reference_of;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -186,14 +187,14 @@ impl Documents {
     ) -> Result<Option<AssessmentResult>, ApiError> {
         // The answers are read only where they are written.
         let read = if self.with_items {
-            let read = completed(self.client.get_result(attempt).await)?;
+            let read = kernel::if_held(self.client.get_result(attempt).await)?;
             read.map(|read| {
                 let revision = (read.scored_test_version, read.revised_at);
                 let outcomes = (read.test_outcomes, read.unsettled_outcomes);
                 (revision, outcomes, read.items)
             })
         } else {
-            let read = completed(self.client.get_result_scores(attempt).await)?;
+            let read = kernel::if_held(self.client.get_result_scores(attempt).await)?;
             read.map(|read| {
                 let revision = (read.scored_test_version, read.revised_at);
                 let outcomes = (read.test_outcomes, read.unsettled_outcomes);
@@ -242,8 +243,8 @@ impl Documents {
                 .map_err(|error| kernel::failure(&error))?;
             let ordered = self.ordered(item).await?;
             let mut responses = vec![
-                counted("numAttempts", Single::Integer(item.num_attempts.into())),
-                counted("duration", Single::Duration(item.duration)),
+                built_in("numAttempts", Single::Integer(item.num_attempts.into())),
+                built_in("duration", Single::Duration(item.duration)),
             ];
             responses.extend(variables(&item.responses, &ordered, attempt)?);
             written.push(ItemResult {
@@ -308,7 +309,7 @@ fn ordered_in(item: &AssessmentItem) -> HashSet<Identifier> {
 }
 
 /// The built-in variable `name`, of the value `value`.
-fn counted(name: &str, value: Single) -> Variable {
+fn built_in(name: &str, value: Single) -> Variable {
     Variable {
         identifier: name.parse().expect("the name of a built-in variable"),
         cardinality: Cardinality::Single,

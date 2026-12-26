@@ -13,12 +13,13 @@
 //! instance stops, lets a worker claim the row again, so every row is
 //! processed at least once. A row whose processing fails is due again after a
 //! wait that doubles with each failure in a row, from `FIRST_WAIT` up to
-//! `MAX_WAIT`, which work queued meanwhile does not shorten. Each time is
-//! PostgreSQL's clock, so that all instances agree when a row is due and when
-//! its lease ends. The module owns the table `queued_work`.
+//! [`LONGEST_RETRY_WAIT`], which work queued meanwhile does not shorten. Each
+//! time is PostgreSQL's clock, so that all instances agree when a row is due
+//! and when its lease ends. The module owns the table `queued_work`.
 
 use std::time::Duration;
 
+use provatia_service::LONGEST_RETRY_WAIT;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
@@ -44,10 +45,6 @@ pub(crate) const PROCESSING_TIMEOUT: Duration = LEASE.saturating_sub(Duration::f
 /// long as a worker that finds nothing due waits before it looks again.
 /// Chosen, not measured.
 const FIRST_WAIT: time::Duration = time::Duration::seconds(15);
-
-/// The longest wait before a row whose processing keeps failing is claimed
-/// again. Chosen, not measured.
-const MAX_WAIT: time::Duration = time::Duration::minutes(4);
 
 provatia_api::named_values! {
     /// A kind of work.
@@ -273,7 +270,7 @@ pub async fn update_finished(
 
 /// Counts in the row `claim` holds that it was not processed, ends the claim,
 /// and makes the row due after `FIRST_WAIT` doubled for each earlier time in a
-/// row, at most `MAX_WAIT`, while the claim holds it.
+/// row, at most [`LONGEST_RETRY_WAIT`], while the claim holds it.
 ///
 /// # Errors
 ///
@@ -292,7 +289,7 @@ pub async fn update_failure(pool: &PgPool, claim: &Claim) -> Result<(), sqlx::Er
     .bind(claim.kind)
     .bind(claim.held)
     .bind(FIRST_WAIT.as_seconds_f64())
-    .bind(MAX_WAIT.as_seconds_f64())
+    .bind(LONGEST_RETRY_WAIT.as_seconds_f64())
     .execute(&mut *transaction)
     .await?;
     transaction.commit().await

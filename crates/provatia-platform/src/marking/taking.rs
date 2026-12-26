@@ -17,7 +17,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::marks::endpoints::{described_item, markable, not_reserved, numbers};
+use super::outcome_values::{described_item, markable, numbers};
 use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, marks};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -505,4 +505,12 @@ pub(crate) async fn return_taken(
         },
     )
     .await
+}
+
+/// The refusal of a marker's request on a response not reserved to them.
+pub(crate) fn not_reserved(response: ResponseToMarkId) -> ApiError {
+    ApiError::new(
+        Code::ResponseNotReserved,
+        format!("the response {response} is not reserved to the marker"),
+    )
 }
