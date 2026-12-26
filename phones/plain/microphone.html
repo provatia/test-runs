@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mikrofon</title>
+<style>body { margin: 0; font: 18px/1.5 system-ui; } button { display: block; width: 90%; margin: 12px 5%; height: 56px; font: inherit; }</style>
+<button id="page">In the page</button>
+<button id="anew">In a frame made anew</button>
+<button id="kept">In a frame that is kept</button>
+<pre id="told"></pre>
+<script>
+const told = (window.__told = []);
+let keptFrame;
+const frame = async () => {
+  const made = document.createElement("iframe");
+  made.hidden = true;
+  made.setAttribute("sandbox", "allow-same-origin");
+  made.setAttribute("allow", "microphone");
+  made.srcdoc = "";
+  const loaded = new Promise((resolve) => made.addEventListener("load", resolve, { once: true }));
+  document.body.append(made);
+  await loaded;
+  return made;
+};
+const ask = async (name, from) => {
+  const begun = performance.now();
+  try {
+    const stream = await from.navigator.mediaDevices.getUserMedia({ audio: true });
+    const [track] = stream.getAudioTracks();
+    told.push(`${name}: given after ${Math.round(performance.now() - begun)} ms, "${track.label}"${track.muted ? " muted" : ""}`);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    for (const each of stream.getTracks()) each.stop();
+  } catch (error) {
+    told.push(`${name}: ${error.name} after ${Math.round(performance.now() - begun)} ms`);
+  }
+  document.getElementById("told").textContent = told.join("\n");
+};
+document.getElementById("page").addEventListener("click", () => ask("page", window));
+document.getElementById("anew").addEventListener("click", async () => {
+  const made = await frame();
+  await ask("anew", made.contentWindow);
+  made.remove();
+});
+document.getElementById("kept").addEventListener("click", async () => {
+  keptFrame ??= await frame();
+  await ask("kept", keptFrame.contentWindow);
+});
+</script>
+</html>

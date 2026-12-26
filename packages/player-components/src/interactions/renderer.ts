@@ -162,6 +162,11 @@ export interface PortableCustomInteractionComponent extends InteractionComponent
   /** The status of the item. */
   status: ItemStatus;
   /**
+   * Returns the seconds left until the first time limit that holds the item
+   * ends, by which an interaction that records has to have reported.
+   */
+  secondsLeft?: () => number;
+  /**
    * Whether the interaction records the candidate now, which `complete` ends;
    * one that records nothing has none.
    */

@@ -1,6 +1,9 @@
 /**
  * A stand-in for the kernel that answers the candidate endpoints for an
- * attempt at two items, as a test scripts it: it moves the candidate, ends
+ * attempt at two items as the requirements "Conflict detection" and "Saved
+ * responses" of kernel/candidate-session state them, with a revision for each
+ * item and every save identifier known again, and otherwise as a test scripts
+ * it: it records answers of another device, moves the candidate, ends
  * the attempt, can be offline, hold changes until released, refuse saves,
  * uploads, plays, comments, and waiting requests, have a proxy refuse
  * uploads, fail retrievals of the item and of the review, report the time
@@ -122,6 +125,15 @@ export const ITEM_NOT_OPEN = {
   detail: "the time limit of section S1 has elapsed",
 } as const;
 
+/** The refusal of a response longer than its interaction takes. */
+const TOO_LONG = {
+  type: "about:blank",
+  title: "Unprocessable Content",
+  status: 422,
+  code: "invalid_response",
+  detail: "the response is longer than its interaction takes",
+} as const;
+
 /** The refusal of a review of an attempt in progress. */
 const NOT_COMPLETED = {
   type: "about:blank",
@@ -192,6 +204,26 @@ interface ReceivedComment extends ReceivedChange {
   readonly comment: string;
 }
 
+/** What the stand-in keeps of an item. */
+interface KeptItem {
+  revision: number;
+  /** The identifiers of the changes applied. */
+  readonly saves: Set<string>;
+  readonly responses: Record<ResponseId, QtiValue>;
+  /** The states of portable custom interactions, by response. */
+  readonly states: Record<ResponseId, string>;
+  /** The candidate's comment, once one is saved. */
+  comment?: string;
+  /** Whether its time has ended. */
+  isClosed: boolean;
+}
+
+/** Responses the stand-in recorded for an item, in one change. */
+interface Applied {
+  readonly item: ItemKey;
+  readonly responses: Readonly<Record<ResponseId, QtiValue>>;
+}
+
 /** The value the JSON body of the request `init` describes holds. */
 function jsonBody(init: RequestInit | undefined): unknown {
   if (typeof init?.body !== "string") {
@@ -217,12 +249,16 @@ function problemResponse(problem: Problem): Response {
 export class ScriptedKernel {
   /** Every save request that reached the stand-in, in order. */
   readonly received: ReceivedSave[] = [];
+  /** What the saves applied recorded, in order, those from elsewhere too. */
+  readonly applied: Applied[] = [];
   /** Every upload that reached the stand-in, in order. */
   readonly uploads: ReceivedUpload[] = [];
   /** The item each move that reached the stand-in was made from, in order. */
   readonly movedFrom: ItemKey[] = [];
   /** The identifiers of the submissions made. */
   readonly submissions = new Set<SaveId>();
+  /** The identifiers of the moves made. */
+  readonly moves = new Set<SaveId>();
   /** The identifier of each move asked for, in order. */
   readonly movedAs: SaveId[] = [];
   /** Every play that reached the stand-in, in order. */
@@ -354,30 +390,20 @@ export class ScriptedKernel {
     { readonly part: AwaitedTestPart; readonly seconds: number } | undefined;
   /** The method and path of every request that reached the stand-in. */
   readonly routes: string[] = [];
-  /** The responses recorded, by item. */
-  readonly #responses: ReadonlyMap<ItemKey, Record<ResponseId, QtiValue>>;
   /**
-   * The states of portable custom interactions recorded, by item and then
-   * by the response each is bound to.
+   * Whether every response is that of a portable custom interaction, which an
+   * item view otherwise names once it has reported a state.
    */
-  readonly #states = new Map<ItemKey, Record<ResponseId, string>>([
-    [FIRST_ITEM, {}],
-    [SECOND_ITEM, {}],
-  ]);
+  isPortable = false;
+  readonly #items: ReadonlyMap<ItemKey, KeptItem>;
   /** The bytes of each candidate file the stand-in keeps, by identifier. */
   readonly #files = new Map<string, Blob>();
-  /** The candidate's comment on the first item, once one is saved. */
-  #comment: string | undefined;
-  #revision = 0;
-  #lastSave: string | undefined;
   #version = 1;
   #position = FIRST_ITEM;
   #positionChange: PositionChange = "started";
   #isSuspended = false;
   /** The break the candidate is on. */
   #break: SaveId | undefined;
-  /** The items whose time has ended. */
-  readonly #closed = new Set<ItemKey>();
   #isAwaitingStage = false;
   /**
    * The test part whose opening the attempt awaits, with the seconds until
@@ -392,26 +418,30 @@ export class ScriptedKernel {
   readonly #arrivals = new Set<{ count: number; arrived: () => void }>();
   /** Answers the waiting requests for the state that are open. */
   readonly #waiting = new Set<(response: Response) => void>();
-  /**
-   * Whether another connection has moved the candidate to another item and
-   * then ended the attempt.
-   */
-  #endedElsewhere = false;
 
   /**
    * A stand-in whose items declare the responses `declared`, each NULL
    * until a change records it.
    */
   constructor(declared: readonly ResponseId[] = [RESPONSE]) {
-    const unanswered = () =>
-      Object.fromEntries(
-        declared.map((identifier) => [identifier, { base: null }]),
-      );
-    this.#responses = new Map([
-      [FIRST_ITEM, unanswered()],
-      [SECOND_ITEM, unanswered()],
-    ]);
+    this.#items = new Map(
+      [FIRST_ITEM, SECOND_ITEM].map((item) => [
+        item,
+        {
+          revision: 0,
+          saves: new Set(),
+          responses: Object.fromEntries(
+            declared.map((identifier) => [identifier, { base: null }]),
+          ),
+          states: {},
+          isClosed: false,
+        },
+      ]),
+    );
   }
+
+  /** Whether it refuses a save of `value`, as one longer than allowed. */
+  refuses: (value: QtiValue) => boolean = () => false;
 
   /** The kernel's `fetch`, which the client sends its requests with. */
   readonly fetch = async (
@@ -462,7 +492,7 @@ export class ScriptedKernel {
     if (init?.method === "POST" && change !== null) {
       const [, item = "", kind = ""] = change;
       if (kind === "submission") {
-        return this.#submit(jsonBody(init) as SubmitItem);
+        return this.#submit(item as ItemKey, jsonBody(init) as SubmitItem);
       }
       return this.#changeItem(item as ItemKey, kind, url.searchParams, init);
     }
@@ -575,26 +605,73 @@ export class ScriptedKernel {
    * version, at the same position, and the item is closed.
    */
   closeItem(): void {
-    this.#closed.add(this.#position);
+    this.#kept(this.#position).isClosed = true;
     this.#advance();
   }
 
   /**
-   * Has a client suspend the attempt: the waiting requests open report it,
+   * Has the time of the first item end, once, as that of its section does: it
+   * is closed, and a candidate who is at it is moved to the second.
+   */
+  endTime(): void {
+    const first = this.#kept(FIRST_ITEM);
+    if (this.state === "in_progress" && !first.isClosed) {
+      first.isClosed = true;
+      if (this.#position === FIRST_ITEM) {
+        this.move(SECOND_ITEM, "time_limit_elapsed");
+      } else {
+        this.#advance();
+      }
+    }
+  }
+
+  /**
+   * Records `value`, with `state` where it is a portable custom
+   * interaction's, for the item at the candidate's position, as another
+   * device's save does: the item's revision advances, and nothing tells of it.
+   */
+  answerElsewhere(value: QtiValue, state?: string): void {
+    if (this.state === "in_progress") {
+      const kept = this.#kept(this.#position);
+      const responses = { [RESPONSE]: value };
+      Object.assign(kept.responses, responses);
+      Object.assign(
+        kept.states,
+        state === undefined ? {} : { [RESPONSE]: state },
+      );
+      kept.revision += 1;
+      this.applied.push({ item: this.#position, responses });
+    }
+  }
+
+  /**
+   * Has a client suspend an open attempt: the waiting requests open report it,
    * and every other request of the candidate is refused until
    * {@link ScriptedKernel.resume}. It takes a break of the candidate over.
    */
   suspend(): void {
-    this.#break = undefined;
-    this.#isSuspended = true;
-    this.#advance();
+    if (this.state === "in_progress" || this.isOnBreak) {
+      this.#break = undefined;
+      this.#isSuspended = true;
+      this.#advance();
+    }
   }
 
-  /** Has a client, or the limit of a break, resume the suspended attempt. */
+  /** Has a client, or the limit of a break, resume a suspended attempt. */
   resume(): void {
-    this.#break = undefined;
-    this.#isSuspended = false;
-    this.#advance();
+    if (this.state === "suspended") {
+      this.#break = undefined;
+      this.#isSuspended = false;
+      this.#advance();
+    }
+  }
+
+  /** Has a client end the attempt, which the waiting requests open report. */
+  terminate(): void {
+    if (!this.completed) {
+      this.completed = true;
+      this.#advance();
+    }
   }
 
   /**
@@ -643,17 +720,43 @@ export class ScriptedKernel {
 
   /**
    * Has another connection move the candidate to another item and then end
-   * the attempt: the waiting requests open report the move, and the item
-   * is refused from then on, since the attempt is not in progress.
+   * the attempt: the waiting requests open report the move, the next one the
+   * end, and the item is refused from then on.
    */
   endElsewhere(): void {
     this.move(SECOND_ITEM, "moved");
-    this.#endedElsewhere = true;
+    this.terminate();
   }
 
   /** The responses the stand-in recorded for the first item. */
   get recorded(): Record<ResponseId, QtiValue> {
-    return { ...this.#responses.get(FIRST_ITEM) };
+    return { ...this.#kept(FIRST_ITEM).responses };
+  }
+
+  /** Where the attempt stands. */
+  get state(): AttemptState {
+    if (this.completed) {
+      return "completed";
+    }
+    return this.#isSuspended ? "suspended" : "in_progress";
+  }
+
+  /** Whether `item` takes no answer any more. */
+  isClosed(item: ItemKey): boolean {
+    return this.completed || this.#kept(item).isClosed;
+  }
+
+  /** Whether the candidate is on a break. */
+  get isOnBreak(): boolean {
+    return this.#break !== undefined;
+  }
+
+  #kept(item: ItemKey): KeptItem {
+    const kept = this.#items.get(item);
+    if (kept === undefined) {
+      throw new Error(`the attempt has no item ${item}`);
+    }
+    return kept;
   }
 
   /**
@@ -680,31 +783,18 @@ export class ScriptedKernel {
     }
   }
 
-  /** Whether the attempt is completed, here or by another connection. */
-  get #isCompleted(): boolean {
-    return this.completed || this.#endedElsewhere;
-  }
-
-  /** Where the attempt stands. */
-  get #state(): AttemptState {
-    if (this.#isCompleted) {
-      return "completed";
-    }
-    return this.#isSuspended ? "suspended" : "in_progress";
-  }
-
   /** The attempt's status, which every answer carries. */
   #status() {
     return {
       attempt: ATTEMPT,
-      state: this.#state,
+      state: this.state,
       version: this.#version,
-      ...(this.#isCompleted ||
+      ...(this.completed ||
       this.#isAwaitingStage ||
       this.#awaitedPart !== undefined
         ? {}
         : { position: this.#position }),
-      position_change: this.#isCompleted ? "ended" : this.#positionChange,
+      position_change: this.completed ? "ended" : this.#positionChange,
       awaiting_stage: this.#isAwaitingStage,
       ...(this.#awaitedPart === undefined
         ? {}
@@ -717,10 +807,10 @@ export class ScriptedKernel {
         : { test_parts_closed_before_start: this.closedBeforeStart }),
       remaining_times: this.remainingTimes,
       time_warning_minutes: this.timeWarningMinutes,
-      ...(this.#isCompleted || this.untilDeliveryEnd === undefined
+      ...(this.completed || this.untilDeliveryEnd === undefined
         ? {}
         : { seconds_until_delivery_end: this.untilDeliveryEnd }),
-      ...(this.#isCompleted || this.secondsOfBreaks === undefined
+      ...(this.completed || this.secondsOfBreaks === undefined
         ? {}
         : {
             breaks: {
@@ -737,8 +827,8 @@ export class ScriptedKernel {
    */
   #takeBreak({ save }: TakeBreak): Response {
     if (this.#break === undefined && !this.breaks.includes(save)) {
-      if (this.#isSuspended) {
-        return problemResponse(SUSPENDED);
+      if (this.#halt !== undefined) {
+        return problemResponse(this.#halt);
       }
       if (this.secondsOfBreaks === 0) {
         return problemResponse({
@@ -761,34 +851,42 @@ export class ScriptedKernel {
   #returnFromBreak({ break: ended }: ReturnFromBreak): Response {
     if (this.#break === ended) {
       this.resume();
-    } else if (this.#isSuspended && this.#break === undefined) {
-      return problemResponse(SUSPENDED);
+    } else if (this.#halt !== undefined && !this.isOnBreak) {
+      return problemResponse(this.#halt);
     }
     return this.#acknowledge(jsonResponse(this.#status()));
   }
 
+  /** The refusal of a request that needs the attempt in progress. */
+  get #halt(): Problem | undefined {
+    if (this.completed) {
+      return NOT_IN_PROGRESS;
+    }
+    return this.#isSuspended ? SUSPENDED : undefined;
+  }
+
+  /** The refusal of a request that needs it to stand at an item, too. */
+  get #notAtItem(): Problem | undefined {
+    const awaiting = this.#isAwaitingStage ? AWAITING_STAGE : AWAITING_OPENING;
+    return (
+      this.#halt ??
+      (this.#isAwaitingStage || this.#awaitedPart !== undefined
+        ? awaiting
+        : undefined)
+    );
+  }
+
   /**
-   * The answer to a retrieval of the item: refused while the attempt is
-   * suspended and once it is completed, failed while
-   * {@link ScriptedKernel.failsRetrievals}, and otherwise the item view.
+   * The answer to a retrieval of the item: refused where the attempt shows
+   * none, failed while {@link ScriptedKernel.failsRetrievals}, and otherwise
+   * the item view.
    */
   #item(): Response {
-    if (this.#isSuspended) {
-      return problemResponse(SUSPENDED);
-    }
-    if (this.#isAwaitingStage) {
-      return problemResponse(AWAITING_STAGE);
-    }
-    if (this.#awaitedPart !== undefined) {
-      return problemResponse(AWAITING_OPENING);
-    }
-    if (this.#isCompleted) {
-      return problemResponse(NOT_IN_PROGRESS);
-    }
-    if (this.failsRetrievals) {
-      return problemResponse(INTERNAL_ERROR);
-    }
-    return jsonResponse(this.#view());
+    const problem =
+      this.#notAtItem ?? (this.failsRetrievals ? INTERNAL_ERROR : undefined);
+    return problem === undefined
+      ? jsonResponse(this.#view())
+      : problemResponse(problem);
   }
 
   /** `answer`, once {@link ScriptedKernel.itemsHeld} lets it go. */
@@ -806,74 +904,99 @@ export class ScriptedKernel {
   }
 
   /**
-   * The answer to a move from `from`: the next item's view, the state
-   * awaiting {@link ScriptedKernel.awaitedAfterMove}, or a refusal where
-   * no item is open or from another position than the candidate's.
+   * The answer to a move from `from`: the view of the item it leads to, the
+   * state awaiting {@link ScriptedKernel.awaitedAfterMove}, or a refusal where
+   * no item is open or from another position than the candidate's. One made
+   * before is not made again.
    */
-  #move({ save, from }: MoveCandidate): Response {
+  #move({ save, from, ...asked }: MoveCandidate): Response {
+    const isMade = this.moves.has(save);
     this.movedAs.push(save);
     this.movedFrom.push(from);
-    if (this.#isAwaitingStage) {
-      return problemResponse(AWAITING_STAGE);
+    const problem = this.#notAtItem;
+    if (problem !== undefined) {
+      return problemResponse(problem);
     }
-    if (this.#awaitedPart !== undefined) {
-      return problemResponse(AWAITING_OPENING);
+    if (!isMade) {
+      if (from !== this.#position) {
+        return problemResponse({
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          code: "stale_position",
+          detail: `the candidate is at ${this.#position}`,
+        });
+      }
+      const awaited = this.awaitedAfterMove;
+      if (awaited !== undefined) {
+        this.moves.add(save);
+        this.awaitTestPart(awaited.part, awaited.seconds);
+        return this.#acknowledge(jsonResponse(this.#status()));
+      }
+      const to = asked.move === "previous" ? FIRST_ITEM : SECOND_ITEM;
+      if (to === from || this.#kept(to).isClosed) {
+        return problemResponse({
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          code: "move_not_available",
+          detail: `no move leads from ${from} to ${to}`,
+        });
+      }
+      this.moves.add(save);
+      this.move(to, "moved");
     }
-    if (this.#isCompleted) {
-      return problemResponse(NOT_IN_PROGRESS);
-    }
-    if (from !== this.#position) {
-      return problemResponse({
-        type: "about:blank",
-        title: "Conflict",
-        status: 409,
-        code: "stale_position",
-        detail: `the candidate is at ${this.#position}`,
-      });
-    }
-    const awaited = this.awaitedAfterMove;
-    if (awaited !== undefined) {
-      this.awaitTestPart(awaited.part, awaited.seconds);
-      return this.#acknowledge(jsonResponse(this.#status()));
-    }
-    this.move(SECOND_ITEM, "moved");
     return this.#acknowledge(jsonResponse(this.#view()));
   }
 
   /**
-   * The answer to a submission stating `revision`, which advances the item
-   * session's, or a refusal for another than the current one; one made
-   * before is not made again.
+   * The answer to a submission of `item` stating `revision`, which advances
+   * the item session's, or a refusal as of a change; one made before is not
+   * made again.
    */
-  #submit({ save, revision }: SubmitItem): Response {
+  #submit(item: ItemKey, { save, revision }: SubmitItem): Response {
     if (!this.submissions.has(save)) {
-      if (revision !== this.#revision) {
-        return problemResponse(this.#staleRevision());
+      const problem = this.#refusal(item, revision);
+      if (problem !== undefined) {
+        return problemResponse(problem);
       }
-      this.#revision += 1;
+      this.#kept(item).revision += 1;
       this.submissions.add(save);
     }
     return this.#acknowledge(jsonResponse(this.#status()));
   }
 
-  /** The refusal of a change that states another revision than the current. */
-  #staleRevision(): Problem {
-    return {
-      type: "about:blank",
-      title: "Conflict",
-      status: 409,
-      code: "stale_revision",
-      detail: `the revision is ${this.#revision}`,
-      current_revision: this.#revision,
-    };
+  /**
+   * The refusal of a change to `item` that states `revision`, in the kernel's
+   * order: where the attempt is not in progress, the revision is another than
+   * the item's, or the item is open no more.
+   */
+  #refusal(item: ItemKey, revision: number): Problem | undefined {
+    if (this.#halt !== undefined) {
+      return this.#halt;
+    }
+    const kept = this.#kept(item);
+    if (revision !== kept.revision) {
+      return {
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        code: "stale_revision",
+        detail: `the revision is ${kept.revision}`,
+        current_revision: kept.revision,
+      };
+    }
+    return kept.isClosed || (item !== this.#position && !this.takesItemsLeft)
+      ? ITEM_NOT_OPEN
+      : undefined;
   }
 
   /** The answer to the end of the attempt, refused once it has ended. */
   #end(): Response {
-    if (this.completed) {
-      return problemResponse(NOT_IN_PROGRESS);
+    if (this.#halt !== undefined) {
+      return problemResponse(this.#halt);
     }
-    this.completed = true;
+    this.terminate();
     return this.#acknowledge(jsonResponse(this.#status()));
   }
 
@@ -882,6 +1005,12 @@ export class ScriptedKernel {
    * a grant numbered by the retrieval that issued it.
    */
   #view() {
+    const { revision, responses, states, comment, isClosed } = this.#kept(
+      this.#position,
+    );
+    const interactions = this.isPortable
+      ? Object.keys(responses)
+      : Object.keys(states);
     return {
       ...this.#status(),
       item: this.#position,
@@ -890,27 +1019,27 @@ export class ScriptedKernel {
       markup: `<qti-assessment-item><qti-item-body><img src="/v1/assets/grant-${this.retrievedAt.length}/rot_06hzp1s9q4d4m8qz7v3d5r8tvx/image.png" alt=""/></qti-item-body></qti-assessment-item>`,
       stimuli: [],
       rubric_blocks: [],
-      revision: this.#revision,
-      responses: { ...this.#responses.get(this.#position) },
-      // A portable custom interaction is bound to each response a state is
-      // recorded for.
-      portable_custom_interactions: Object.entries(
-        this.#states.get(this.#position) ?? {},
-      ).map(([identifier, state]) => ({
+      revision,
+      responses: { ...responses },
+      portable_custom_interactions: interactions.map((identifier) => ({
         response_identifier: identifier,
         properties: {},
         template_variables: {},
         context_variables: {},
         modules: {},
-        state,
+        state: states[identifier as ResponseId],
       })),
       moves: movesFrom(
         this.#position,
-        this.closesItemsLeft ? [] : [FIRST_ITEM, SECOND_ITEM],
+        this.closesItemsLeft
+          ? []
+          : [FIRST_ITEM, SECOND_ITEM].filter(
+              (item) => !this.#kept(item).isClosed,
+            ),
       ),
-      item_state: this.#closed.has(this.#position) ? "closed" : "interacting",
+      item_state: isClosed ? "closed" : "interacting",
       comments_allowed: true,
-      ...(this.#comment === undefined ? {} : { comment: this.#comment }),
+      ...(comment === undefined ? {} : { comment }),
       asset_urls_valid_seconds: this.assetValidSeconds,
     };
   }
@@ -933,7 +1062,7 @@ export class ScriptedKernel {
    * `responses`.
    */
   #review(): Response {
-    if (!this.#isCompleted) {
+    if (!this.completed) {
       return problemResponse(NOT_COMPLETED);
     }
     if (this.failsRetrievals) {
@@ -1034,9 +1163,10 @@ export class ScriptedKernel {
     this.received.push(request);
     this.receivedAt.push(Date.now());
     this.#notifyArrivals();
-    return this.#change(item, request, signal, (responses) => {
+    return this.#change(item, request, signal, ({ responses, states }) => {
       Object.assign(responses, request.responses);
-      Object.assign(this.#states.get(item) ?? {}, request.states);
+      Object.assign(states, request.states);
+      this.applied.push({ item, responses: request.responses });
     });
   }
 
@@ -1062,7 +1192,7 @@ export class ScriptedKernel {
       file: init.body,
     };
     this.uploads.push(upload);
-    return this.#change(item, upload, signal, (responses) => {
+    return this.#change(item, upload, signal, ({ responses }) => {
       this.#files.set(FILE, upload.file);
       responses[upload.response] = {
         base: {
@@ -1083,7 +1213,7 @@ export class ScriptedKernel {
     signal: AbortSignal | undefined,
   ): Promise<Response> {
     this.plays.push(request);
-    return this.#change(item, request, signal, (responses) => {
+    return this.#change(item, request, signal, ({ responses }) => {
       const counted = responses[request.response];
       const plays =
         counted !== undefined && "base" in counted
@@ -1098,25 +1228,23 @@ export class ScriptedKernel {
     request: ReceivedComment,
     signal: AbortSignal | undefined,
   ): Promise<Response> {
-    return this.#change(item, request, signal, () => {
-      this.#comment = request.comment;
+    return this.#change(item, request, signal, (kept) => {
+      kept.comment = request.comment;
     });
   }
 
   /**
    * Answers the change `request` to the item `item` once the changes held
-   * are released: refused once the attempt is completed, while it is
-   * suspended, when the
-   * candidate has left the item, and with {@link ScriptedKernel.refusal},
-   * or applied by `apply` to the item's responses unless it repeats the
-   * save identifier of the last change applied, and acknowledged unless
-   * the connection drops first.
+   * are released: applied by `apply` to what is kept of the item, unless it
+   * repeats a save identifier applied before or is refused, by
+   * {@link ScriptedKernel.refusal} too, and acknowledged unless the connection
+   * drops first.
    */
   async #change(
     item: ItemKey,
     request: ReceivedChange,
     signal: AbortSignal | undefined,
-    apply: (responses: Record<ResponseId, QtiValue>) => void,
+    apply: (kept: KeptItem) => void,
   ): Promise<Response> {
     await new Promise<void>((resolve, reject) => {
       const aborted = () => {
@@ -1130,30 +1258,23 @@ export class ScriptedKernel {
         resolve();
       });
     });
-    const responses = this.#responses.get(item);
     // The kernel looks at the session before the attempt.
-    const hasSession = this.refusal?.status !== 401;
-    const refusal =
-      hasSession && this.#isCompleted
-        ? NOT_IN_PROGRESS
-        : this.#isSuspended
-          ? SUSPENDED
-          : item === this.#position || this.takesItemsLeft
-            ? this.refusal
-            : ITEM_NOT_OPEN;
-    if (refusal !== undefined || responses === undefined) {
-      return problemResponse(refusal ?? ITEM_NOT_OPEN);
+    if (this.refusal?.status === 401) {
+      return problemResponse(this.refusal);
     }
-    if (
-      request.save !== this.#lastSave &&
-      request.revision !== this.#revision
-    ) {
-      return problemResponse(this.#staleRevision());
-    }
-    if (request.save !== this.#lastSave) {
-      apply(responses);
-      this.#revision = request.revision + 1;
-      this.#lastSave = request.save;
+    const kept = this.#kept(item);
+    if (!kept.saves.has(request.save)) {
+      const problem = this.#refusal(item, request.revision) ?? this.refusal;
+      if (problem !== undefined) {
+        return problemResponse(problem);
+      }
+      const { responses = {} } = request as Partial<ReceivedSave>;
+      if (Object.values(responses).some((value) => this.refuses(value))) {
+        return problemResponse(TOO_LONG);
+      }
+      apply(kept);
+      kept.revision += 1;
+      kept.saves.add(request.save);
     }
     if (!this.online || this.dropsAcknowledgments) {
       // The change is applied, and the connection drops before the
@@ -1163,9 +1284,9 @@ export class ScriptedKernel {
     return jsonResponse({
       ...this.#status(),
       item,
-      revision: this.#revision,
-      responses: { ...responses },
-      ...(this.#comment === undefined ? {} : { comment: this.#comment }),
+      revision: kept.revision,
+      responses: { ...kept.responses },
+      ...(kept.comment === undefined ? {} : { comment: kept.comment }),
     });
   }
 }
@@ -1178,4 +1299,11 @@ export function warmUp(seconds: number): RemainingTime[] {
 /** How many retrievals of the item reached `kernel`. */
 export function itemRetrievals(kernel: ScriptedKernel): number {
   return kernel.routes.filter((route) => route.endsWith("/item")).length;
+}
+
+/** How many requests for the state reached `kernel`, by whether they wait. */
+export function stateRequests(kernel: ScriptedKernel) {
+  const { routes, waitingRequests: waiting } = kernel;
+  const all = routes.filter((route) => route.endsWith("/state")).length;
+  return { atOnce: all - waiting, waiting };
 }

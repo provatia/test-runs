@@ -1156,6 +1156,7 @@ test.each([
   async ({ status, retryAfter, sentAfter, isBusy }) => {
     vi.useFakeTimers();
     const kernel = new ScriptedKernel();
+    kernel.endsWaits = true;
     const controller = await kernel.open(storeForEnvironment("turned-away"));
     try {
       kernel.proxy = {

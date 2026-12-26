@@ -6,6 +6,7 @@ import type {
 } from "@provatia/kernel-client";
 
 import { UnreadableSavesError } from "./errors.js";
+import { fileMember } from "./file-response.js";
 import type { HeldSave, HeldSaves, SaveStore } from "./save-store.js";
 import type { SaveState, Snapshot } from "./snapshot.js";
 import { StoreWait } from "./store-wait.js";
@@ -125,6 +126,13 @@ export class SaveQueue {
       unsentItems: [...new Set(unsent.map((answer) => answer.item))],
       hasRefused: answers.some(({ state }) => state === "refused"),
     } satisfies Partial<Snapshot>;
+  }
+
+  /** The versions held whose response is a file. */
+  get files(): readonly Version[] {
+    return this.answers
+      .flatMap(({ versions }) => versions)
+      .filter(({ save }) => fileMember(save.value, "data") !== undefined);
   }
 
   /**

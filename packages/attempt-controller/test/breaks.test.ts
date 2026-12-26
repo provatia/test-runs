@@ -1,23 +1,30 @@
+import type { ResponseId } from "@provatia/kernel-client";
 import { expect, test, vi } from "vitest";
 
-import { memoryStore } from "../src/index.ts";
+import { AttemptController, memoryStore } from "../src/index.ts";
 import { pass } from "./clock.ts";
 import { firstSnapshot } from "./first-snapshot.ts";
-import { CHOICE_B } from "./given-responses.ts";
+import { CHOICE_B, CHOICE_C, REPORT } from "./given-responses.ts";
 import { takeWholePauses } from "./retries.ts";
 import {
   ATTEMPT,
+  CANDIDATE_SESSION_TOKEN,
   FIRST_ITEM,
+  itemRetrievals,
   RESPONSE,
   ScriptedKernel,
+  SECOND_ITEM,
   warmUp,
 } from "./scripted-kernel.ts";
 
 takeWholePauses();
 
-/** A stand-in that grants 600 seconds of breaks, and an attempt opened there. */
-async function openWithBreaks() {
-  const kernel = new ScriptedKernel();
+/**
+ * A stand-in that grants 600 seconds of breaks, whose items declare the
+ * responses `declared`, and an attempt opened there.
+ */
+async function openWithBreaks(declared?: readonly ResponseId[]) {
+  const kernel = new ScriptedKernel(declared);
   kernel.secondsOfBreaks = 600;
   const controller = await kernel.open(memoryStore());
   await expect.poll(() => kernel.waitingRequests).toBe(1);
@@ -212,24 +219,107 @@ test("a break taken back that the kernel has started, its answer lost, ends as t
 });
 
 test("an item on its way when the page learns of a break of another page is not shown", async () => {
-  const { kernel, controller } = await openWithBreaks();
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.secondsOfBreaks = 600;
+  const controller = await kernel.open(memoryStore());
   try {
     const held = Promise.withResolvers<undefined>();
     kernel.itemsHeld = held.promise;
-    const moved = controller.navigate({ move: "next" });
-    await expect.poll(() => kernel.movedAs).toHaveLength(1);
+    // Half the time its asset URLs remain valid.
+    await pass(1_800_000);
+    expect(itemRetrievals(kernel)).toBe(2);
     await kernel.fetch(`https://kernel.example/v1/attempts/${ATTEMPT}/break`, {
       method: "POST",
       body: JSON.stringify({ save: "another-page" }),
     });
-    controller.reconnect();
     await firstSnapshot(
       controller,
       ({ breaks }) => breaks?.state === "running",
     );
     held.resolve(undefined);
-    await moved;
+    await pass(0);
     expect(controller.snapshot.item).toBeUndefined();
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Answer to the break that comes after the return */
+test("a break whose answer comes after the candidate has asked to return is over, and what they give is sent", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel([RESPONSE, REPORT]);
+  kernel.secondsOfBreaks = 600;
+  const late = Promise.withResolvers<undefined>();
+  const controller = await AttemptController.open(
+    {
+      baseUrl: "https://kernel.example",
+      candidateSessionToken: CANDIDATE_SESSION_TOKEN,
+      fetch: async (input, init) => {
+        const answer = await kernel.fetch(input, init);
+        if (input instanceof URL && input.pathname.endsWith("/break")) {
+          await late.promise;
+        }
+        return answer;
+      },
+    },
+    { store: memoryStore() },
+  );
+  try {
+    controller.takeBreak().catch(() => undefined);
+    await firstSnapshot(
+      controller,
+      ({ breaks }) => breaks?.state === "running",
+    );
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    kernel.itemsHeld = promise;
+    const returned = controller.returnFromBreak();
+    await expect.poll(() => itemRetrievals(kernel)).toBe(2);
+    late.resolve(undefined);
+    await pass(0);
+    resolve(undefined);
+    await returned;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await pass(1000);
+    expect(controller.snapshot).toMatchObject({
+      state: "in_progress",
+      breaks: { state: "none" },
+      saves: { [RESPONSE]: "saved" },
+    });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Break that ends while an answer waits for it */
+test("a break that starts as the kernel moves the candidate on ends as the kernel ends it, though an answer given before waits for that", async () => {
+  vi.useFakeTimers();
+  const { kernel, controller } = await openWithBreaks([RESPONSE, REPORT]);
+  try {
+    kernel.takesItemsLeft = true;
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    const asked = controller.takeBreak();
+    controller.respond(FIRST_ITEM, REPORT, CHOICE_C);
+    kernel.move(SECOND_ITEM, "time_limit_elapsed");
+    await pass(0);
+    kernel.release();
+    await asked;
+    expect(controller.snapshot.breaks?.state).toBe("running");
+    // The limit of the break.
+    kernel.resume();
+    await pass(0);
+    expect(controller.snapshot).toMatchObject({
+      state: "in_progress",
+      breaks: { state: "none" },
+      item: { item: SECOND_ITEM },
+      isHolding: false,
+    });
+    expect(kernel.recorded).toEqual({
+      [RESPONSE]: CHOICE_B,
+      [REPORT]: CHOICE_C,
+    });
   } finally {
     controller.close();
   }

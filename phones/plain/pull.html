@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarik</title>
+<style>body { margin: 0 20px; font: 18px/1.5 system-ui; }</style>
+<h1 id="rule"></h1>
+<p>Mars adalah planet keempat dari Matahari dan planet terkecil kedua di Tata Surya.</p>
+<div id="length"></div>
+<script>
+  const [rule, length] = location.search.slice(1).split("-");
+  document.documentElement.style.overscrollBehaviorY = rule;
+  document.getElementById("rule").textContent = `${rule}, ${length}`;
+  if (length === "long") document.getElementById("length").style.height = "1800px";
+</script>
+</html>

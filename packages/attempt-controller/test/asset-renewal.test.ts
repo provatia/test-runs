@@ -99,3 +99,22 @@ test("a retrieval of the item on screen that the kernel fails is sent again afte
     controller.close();
   }
 });
+
+/** player/attempt-controller#Suspended as the asset URLs are to be renewed */
+test("an item to be retrieved again while the attempt is suspended is retrieved as it goes on, and not before", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(
+    storeForEnvironment("renewal-suspended"),
+  );
+  try {
+    kernel.suspend();
+    await pass(3_600_000);
+    expect(itemRetrievals(kernel)).toBe(1);
+    kernel.resume();
+    await pass(0);
+    expect(itemRetrievals(kernel)).toBe(2);
+  } finally {
+    controller.close();
+  }
+});

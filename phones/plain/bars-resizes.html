@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Bars</title>
+<style>
+body { margin: 0; font: 16px sans-serif; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+#top, #foot { position: sticky; background: #ffe; padding: 12px; border: 1px solid #888; }
+#top { top: 0; } #foot { bottom: 0; }
+main { flex: 1; padding: 12px; }
+textarea { width: 100%; box-sizing: border-box; height: 220px; font-size: 16px; }
+</style>
+<div id="top">time 1.28.26</div>
+<main><p>Six lines of a question.</p><p>Two</p><p>Three</p><p>Four</p><textarea id="field"></textarea><p>After</p></main>
+<div id="foot">one minute left <button id="next">Next</button></div>
+</html>

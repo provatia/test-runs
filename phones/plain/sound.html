@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suara</title>
+<style>body { margin: 0; font: 18px/1.5 system-ui; } button { display: block; width: 90%; margin: 12px 5%; height: 56px; font: inherit; }</style>
+<button id="start">Start</button>
+<button id="touch">A touch, as of an answer</button>
+<pre id="told"></pre>
+<script>
+const told = (window.__told = []);
+const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** A tone of `seconds` as a file of its own. */
+const tone = (seconds) => {
+  const rate = 8000, count = rate * seconds;
+  const view = new DataView(new ArrayBuffer(44 + count * 2));
+  const word = (at, text) => [...text].forEach((letter, index) => view.setUint8(at + index, letter.charCodeAt(0)));
+  word(0, "RIFF"); view.setUint32(4, 36 + count * 2, true); word(8, "WAVEfmt "); view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true); word(36, "data"); view.setUint32(40, count * 2, true);
+  for (let at = 0; at < count; at += 1) view.setInt16(44 + at * 2, Math.sin((at / rate) * 2 * Math.PI * 440) * 8000, true);
+  return URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
+};
+const say = async (name, media) => {
+  const begun = performance.now();
+  await media.play().then(() => told.push(`${name}: plays`), (error) => told.push(`${name}: ${error.name}`));
+  document.getElementById("told").textContent = told.join("\n");
+  await rest(2600);
+  media.pause();
+};
+document.getElementById("start").addEventListener("click", async () => {
+  const [one, two] = [tone(2), tone(2)];
+  const pressed = new Audio(one);
+  const loaded = new Audio();
+  loaded.load();
+  const context = new AudioContext();
+  context.resume();
+  told.push(`the context at the press: ${context.state}`);
+  await say("1 the element of the press, at the press", pressed);
+  await rest(12000);
+  await say("2 a new element, 12 s after it ended", new Audio(two));
+  pressed.src = two;
+  await say("3 the element of the press, with another file", pressed);
+  loaded.src = two;
+  await say("4 an element loaded at the press and never played", loaded);
+  const root = document.body.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
+  root.append(pressed);
+  pressed.src = one;
+  await say("5 the element of the press, moved into another place of the page", pressed);
+  await say("6 a new element, 3 s after another ended", new Audio(two));
+  told.push(`the context: ${context.state}, its clock ${context.currentTime.toFixed(1)}`);
+  told.push("done");
+});
+document.getElementById("touch").addEventListener("click", async () => {
+  await rest(2000);
+  await say("7 a new element, 2 s after a touch", new Audio(tone(2)));
+  await rest(4000);
+  await say("8 a new element, 9 s after a touch", new Audio(tone(2)));
+  told.push("touched");
+});
+</script>
+</html>

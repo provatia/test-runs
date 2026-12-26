@@ -252,10 +252,9 @@ export interface Snapshot {
    * status 401 is the kernel's refusal of the candidate session token, which a
    * new candidate session token from the launching client resolves. Any other
    * `ProblemError` is the kernel's refusal of the waiting request for the
-   * attempt's state, or of the item at the position it reported, after which
-   * the controller no longer follows the attempt, of the item on screen
-   * retrieved again before its asset URLs expire, or of the review of the
-   * completed attempt. An `UnexpectedResponseError` is an intermediary's
+   * attempt's state, after which the controller no longer follows the attempt,
+   * of the item at the candidate's position, or of the review of the completed
+   * attempt. An `UnexpectedResponseError` is an intermediary's
    * refusal of a save, as of a proxy that takes no upload of a file's size,
    * which stays held. An `UnreadableSavesError` reports saves on the device
    * that the store cannot read. Any other error is a failure of the store,

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layar</title>
+<style>body { margin: 0; font: 18px/1.5 system-ui; } button { display: block; width: 90%; margin: 12px 5%; height: 56px; font: inherit; }</style>
+<button id="hold">Keep the screen on</button>
+<pre id="told"></pre>
+<script>
+const told = (window.__told = []);
+document.getElementById("hold").addEventListener("click", async () => {
+  try {
+    window.__lock = await navigator.wakeLock.request("screen");
+    told.push("held");
+    window.__lock.addEventListener("release", () => told.push("released"));
+  } catch (error) {
+    told.push(`${error.name}: ${error.message}`);
+  }
+});
+</script>
+</html>

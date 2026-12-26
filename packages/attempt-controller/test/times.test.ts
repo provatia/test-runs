@@ -10,6 +10,7 @@ import {
   FIRST_ITEM,
   RESPONSE,
   ScriptedKernel,
+  stateRequests,
   warmUp,
 } from "./scripted-kernel.ts";
 
@@ -50,9 +51,6 @@ test("a device whose clock stood still is given the time left at the host's word
   const controller = await kernel.open(storeForEnvironment("slept"));
   try {
     kernel.remainingTimes = warmUp(20);
-    const asked = () =>
-      kernel.routes.filter((route) => /\/state(\?|$)/.test(route)).length;
-    const before = asked();
     controller.reconnect();
     controller.reconnect();
     await firstSnapshot(
@@ -60,7 +58,8 @@ test("a device whose clock stood still is given the time left at the host's word
       ({ timers }) => (timers[0]?.seconds ?? Infinity) <= 20,
     );
     expect(controller.snapshot.timers).toEqual(warmUp(20));
-    expect(asked()).toBe(before + 1);
+    await pass(0);
+    expect(stateRequests(kernel)).toEqual({ atOnce: 1, waiting: 2 });
   } finally {
     controller.close();
   }

@@ -205,11 +205,15 @@ The attempt controller SHALL take the state of a portable custom interaction wit
 - **THEN** the answer stays held, and the attempt opened again sends it
 
 ### Requirement: Time that ends while a file is sent
-The attempt controller SHALL show the item that the kernel moves the candidate to without waiting for a file being sent, and SHALL send the file no more once its item takes no answer: what comes after it would wait for minutes, while the time of the next question runs. It SHALL then ask the kernel whether the file was recorded, and expose the refusal where it was not.
+The attempt controller SHALL show the item that the kernel moves the candidate to without waiting for a file that it sends or holds, and SHALL send none any more whose item takes no answer: what comes after it would wait for minutes, while the time of the next question runs. It SHALL then ask the kernel whether the file was recorded, and expose the refusal where it was not.
 
 #### Scenario: Question whose time ends while its file is sent
 - **WHEN** the time of a question ends while a file given to it is being sent
 - **THEN** the attempt controller shows the next question at once, ends the upload, exposes the kernel's refusal of the file, and sends the answers to the next question
+
+#### Scenario: Files that wait as the time ends
+- **WHEN** the time of a question ends while two files given to it wait behind an answer being sent
+- **THEN** the attempt controller shows the next question at once, sends neither file, and exposes the kernel's refusal of each
 
 ### Requirement: File given again
 The attempt controller SHALL end the upload of a file once the candidate has given its response again, with another file or none, and SHALL go on at once with what was given after it: a file takes minutes over a slow connection, for which every later answer, a move, and the end would wait.
@@ -281,6 +285,13 @@ Where the answer to a failed request carries a `Retry-After` the page may read, 
 - **WHEN** the kernel answers a save with 503 `temporarily_unavailable` and `Retry-After: 10`
 - **THEN** the attempt controller exposes that the kernel cannot take it for now, sends the save again more than 10.5 seconds later, and at most 11, and exposes it no more once the save is saved
 
+### Requirement: Pauses before the time ends
+While a time limit or the delivery's end is ahead, the attempt controller SHALL draw each pause, with the time of a `Retry-After`, from a ceiling of at most half the time left until the first of them, or 1 second, so that an answer still held as the connection returns is sent before the time ends.
+
+#### Scenario: Connection back shortly before the time ends
+- **WHEN** a candidate answers without a connection, which returns 12 seconds before the item's time ends, and the device says nothing of it
+- **THEN** the attempt controller sends the answer before the time ends
+
 ### Requirement: Tenant suspended during an attempt
 While the operator suspends the tenant, for which the kernel refuses every request with `tenant_suspended`, the attempt controller SHALL hold the responses given, SHALL send each request again as "Pauses between retries" states, and SHALL expose that the tenant is suspended, and no refusal.
 
@@ -289,11 +300,31 @@ While the operator suspends the tenant, for which the kernel refuses every reque
 - **THEN** the attempt controller reports the response as held and the tenant as suspended, and the response as saved within a minute of the reinstatement
 
 ### Requirement: Pauses end when the connection returns
-Once the connection was lost and one request is answered, or the host says that the device is online, the attempt controller SHALL end the pauses of the others.
+Once the connection was lost and one request is answered, or the host says that the device is online, the attempt controller SHALL end the pauses of the others, and SHALL give up and send again those on their way, which may hang on a connection that is gone, but for the transfer of a file. After a request for the state that failed or was given up, it SHALL send one that the kernel answers at once, as that alone tells that the connection is back.
 
 #### Scenario: Connection back
 - **WHEN** a save waits 4 seconds to be sent again and the waiting request is answered first
 - **THEN** the attempt controller sends the save at once
+
+#### Scenario: Connection back while nothing is sent
+- **WHEN** the waiting request gets no answer, the connection returns, and nothing happens in the attempt
+- **THEN** the attempt controller exposes the connection as the next request is answered, and not only at the end of its wait
+
+#### Scenario: Item whose time ended without a connection
+- **WHEN** an item's time ends while the connection is lost and an answer to it is held, and the first request answered once it returns reports the next item
+- **THEN** the attempt controller sends the answer at once, and shows the next item
+
+#### Scenario: Save that hangs as the connection returns
+- **WHEN** a save is on its way as the connection is lost, gets no answer, and another request is answered
+- **THEN** the attempt controller sends the save again at once, under its save identifier
+
+#### Scenario: Waiting request from before the connection was lost
+- **WHEN** a save gets no answer, is sent again, and is saved, while a waiting request from before is on its way
+- **THEN** the attempt controller gives the waiting request up, and asks at once where the attempt stands
+
+#### Scenario: File on its way as the page is shown again
+- **WHEN** a file is on its way as the page is shown again
+- **THEN** the attempt controller goes on sending it, and does not begin it anew
 
 ### Requirement: Refused responses are reported
 When the kernel refuses a held response, the attempt controller SHALL remove it from the device and SHALL expose the refusal and its reason, unless the candidate has given the response again since.
@@ -363,7 +394,7 @@ On opening an attempt that is already open, the attempt controller SHALL expose 
 - **THEN** the attempt controller exposes choice `B` as held and sends it to the kernel
 
 ### Requirement: Kernel authority
-While the attempt is open, the attempt controller SHALL keep a waiting request for the attempt's state open, and SHALL adopt the kernel's state, position, item, and timers wherever they differ from its own.
+While the attempt is open, the attempt controller SHALL keep a waiting request for the attempt's state open, whatever else it sends or holds, and SHALL adopt the kernel's state, position, item, and timers wherever they differ from its own.
 
 #### Scenario: Section ended by the kernel
 - **WHEN** the kernel reports that the current section has ended while the candidate was typing
@@ -372,6 +403,14 @@ While the attempt is open, the attempt controller SHALL keep a waiting request f
 #### Scenario: Item closed while the candidate stays at it
 - **WHEN** the time of the item on screen, in a part navigated in nonlinear mode, ends without the candidate's position changing
 - **THEN** the attempt controller exposes the item closed
+
+#### Scenario: Time that ends while an answer hangs
+- **WHEN** the time of an item ends while the save of an answer to it is on its way and gets no answer
+- **THEN** the attempt controller exposes the next item at once
+
+#### Scenario: Break that ends while an answer waits for it
+- **WHEN** the kernel moves the candidate on as their break starts, an answer given before waits for the end of the break, and the break reaches its limit
+- **THEN** the attempt controller exposes the next item and the break as over, and sends the answer
 
 #### Scenario: Suspension by a client
 - **WHEN** a client suspends the attempt
@@ -393,7 +432,7 @@ Between responses from the kernel, the attempt controller SHALL count each activ
 - **THEN** the attempt controller exposes none
 
 ### Requirement: Asset URLs renewed before expiry
-While an item is on screen, the attempt controller SHALL retrieve it again once half the time its asset URLs remain valid has passed, counted from the arrival of the item view, SHALL send a failed retrieval again as "Pauses between retries" states, and SHALL expose the new URLs.
+While an item is on screen, the attempt controller SHALL retrieve it again once half the time its asset URLs remain valid has passed, counted from the arrival of the item view, or as the attempt goes on where it is suspended then. It SHALL send a failed retrieval again as "Pauses between retries" states, and SHALL expose the new URLs.
 
 #### Scenario: Item on screen until half its asset URLs' time has passed
 - **WHEN** an item view states that its asset URLs remain valid for 3,600 seconds, and the item stays on screen for 1,800 seconds after the view arrived
@@ -402,6 +441,10 @@ While an item is on screen, the attempt controller SHALL retrieve it again once 
 #### Scenario: Answers given meanwhile
 - **WHEN** an item view states that its asset URLs remain valid for 3,600 seconds, and a response to the item is saved 1,000 seconds after the view arrived
 - **THEN** the attempt controller retrieves the item again 1,800 seconds after the view arrived
+
+#### Scenario: Suspended as the asset URLs are to be renewed
+- **WHEN** a client suspends the attempt for an hour, in which half the time that the item's asset URLs remain valid passes
+- **THEN** the attempt controller retrieves the item again as the attempt resumes, and does not ask for it before
 
 #### Scenario: Device clock behind the kernel's
 - **WHEN** the device's clock is 10 minutes behind the kernel's and an item view states that its asset URLs remain valid for 600 seconds
@@ -482,6 +525,10 @@ The attempt controller SHALL expose whether the candidate may take a break, the 
 #### Scenario: Break given up
 - **WHEN** a candidate asks for a break while the kernel answers no request, and takes the request back before it does
 - **THEN** no break starts once the kernel answers, and one that the kernel had started, its answer lost, ends as the attempt controller learns of it
+
+#### Scenario: Answer to the break that comes after the return
+- **WHEN** the answer to the request for a break arrives after the candidate has asked to return from it
+- **THEN** the attempt controller exposes the break as over, and sends the answers given since
 
 #### Scenario: Suspended before the break starts
 - **WHEN** a client suspends the attempt after a candidate has asked for a break and before it starts, and resumes it later

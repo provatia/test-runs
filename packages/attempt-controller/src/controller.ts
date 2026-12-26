@@ -36,6 +36,7 @@ import {
   isRefusedChange,
   isRefusedRetrieval,
   MAX_TIMER_MILLISECONDS,
+  pause,
   refusalCode,
   RepeatedRequests,
 } from "./repeated-requests.js";
@@ -56,6 +57,13 @@ import type { Breaks, Snapshot } from "./snapshot.js";
  * otherwise (`specs/kernel/deliveries` "Time warning minutes").
  */
 const DEFAULT_WARNING_MINUTES = 5;
+
+/**
+ * How long an item that is due waits for the answer to a move, which may bring
+ * it: the kernel sends both at the same moment, and the item takes longer over
+ * a slow network.
+ */
+const MOVE_WAIT_MILLISECONDS = 3000;
 
 /**
  * A move the candidate asks for.
@@ -161,13 +169,17 @@ export class AttemptController {
   readonly #listeners = new Set<SnapshotListener>();
   /** Aborted by {@link AttemptController.close}. */
   readonly #closing = new AbortController();
-  readonly #requests = new RepeatedRequests(this.#closing.signal, (outcome) => {
-    this.#update({
-      isConnected: outcome !== "unanswered",
-      isUnavailable: outcome === "unavailable",
-      isTenantSuspended: outcome === "tenant_suspended",
-    });
-  });
+  readonly #requests = new RepeatedRequests(
+    this.#closing.signal,
+    (outcome) => {
+      this.#update({
+        isConnected: outcome !== "unanswered",
+        isUnavailable: outcome === "unavailable",
+        isTenantSuspended: outcome === "tenant_suspended",
+      });
+    },
+    () => this.#countdown.untilNextZero,
+  );
   readonly #countdown = new Countdown(() => this.#update());
   /** The latest revision known of each presented item's session. */
   readonly #revisions = new Map<ItemKey, number>();
@@ -178,6 +190,8 @@ export class AttemptController {
   #version = -1;
   /** The operations given so far, which run one after another. */
   #operations: Promise<void> = Promise.resolve();
+  /** The last move or submission, until it is answered. */
+  #moving: Promise<void> | undefined;
   /** The answer being sent, in which version, and what ends that. */
   #delivery:
     | {
@@ -189,11 +203,15 @@ export class AttemptController {
   /**
    * Whether the kernel last told of a suspension, a client's or a break, until
    * whose end it refuses every change. The snapshot may show it for longer:
-   * until the item is retrieved, which waits for the changes held.
+   * until the item is retrieved.
    */
   #isSuspended = false;
-  /** The item on screen as it was retrieved, whatever was changed since. */
-  #retrieved: ItemView | undefined;
+  /**
+   * The version as of which the item at the candidate's position has yet to be
+   * shown, if it has, and the retrieval of it under way.
+   */
+  #due: number | undefined;
+  #retrieval: Promise<void> | undefined;
   /** The timer of the next retrieval of the item on screen. */
   #renewal: ReturnType<typeof setTimeout> | undefined;
   /** The operations on the highlights, once asked for. */
@@ -209,8 +227,6 @@ export class AttemptController {
    */
   #breakAskedFor:
     { readonly save: SaveId; readonly isTakenBack: boolean } | undefined;
-  /** Whether {@link AttemptController.reconnect} asks for the state. */
-  #isReturning = false;
 
   private constructor(client: CandidateClient, store: SaveStore) {
     this.#client = client;
@@ -292,6 +308,15 @@ export class AttemptController {
   }
 
   /**
+   * The seconds left now until the first time limit that holds the item on
+   * screen ends, or the delivery does, `Infinity` where neither has an end: a
+   * snapshot has the times as they stood when it was made.
+   */
+  get secondsLeft(): number {
+    return this.#countdown.secondsLeft;
+  }
+
+  /**
    * Tells `listener` of every snapshot from now on, until the returned
    * function is called.
    */
@@ -335,7 +360,9 @@ export class AttemptController {
       { item, response, value, state },
       this.#snapshot.state !== "completed",
     );
-    this.#endUpload((upload) => upload === answer);
+    if (this.#upload === answer) {
+      this.#delivery?.ending.abort();
+    }
     this.#update(
       view?.item === item
         ? {
@@ -419,6 +446,7 @@ export class AttemptController {
       bytes = this.#requests.send(
         (signal) => this.#client.file(file, { signal }),
         isRefusedChange,
+        this.#closing.signal,
       );
       this.#files.set(file, bytes);
       bytes.catch(() => this.#files.delete(file));
@@ -467,7 +495,7 @@ export class AttemptController {
     const from = this.#snapshot.item?.item;
     const save = saveIdentifier();
     let isRepeated = false;
-    return this.#repeat(async (signal) => {
+    return this.#bring(async (signal) => {
       if (from === undefined) {
         throw new ItemNotOnScreenError();
       }
@@ -483,10 +511,8 @@ export class AttemptController {
         );
         if ("item" in outcome) {
           this.#present(outcome);
-        } else if (outcome.state === "completed") {
-          this.#complete(outcome);
         } else {
-          this.#await(outcome);
+          await this.#adopt(outcome);
         }
       } catch (error) {
         this.#showBrokenConstraints(error);
@@ -510,7 +536,7 @@ export class AttemptController {
   submit(interaction?: ResponseId): Promise<void> {
     const item = this.#snapshot.item?.item;
     const save = saveIdentifier();
-    return this.#repeat(async (signal) => {
+    return this.#bring(async (signal) => {
       this.#requireSent(item);
       try {
         await this.#client.submit(
@@ -545,7 +571,7 @@ export class AttemptController {
         throw new UnsentResponseError();
       }
       try {
-        this.#complete(await this.#client.end({ signal }));
+        await this.#adopt(await this.#client.end({ signal }));
       } catch (error) {
         // Ended before, as by a request whose answer was lost.
         if (!OVERTAKEN.has(refusalCode(error))) {
@@ -635,26 +661,13 @@ export class AttemptController {
   }
 
   /**
-   * Sends again at once what waits to be sent again, and asks where the attempt
-   * stands, as a host does when the device says that it is online, or shows its
-   * page again: the clock the times are counted by may have stood still while
-   * the device slept, and the waiting request tells of no change.
+   * Sends again at once what waits for its pause, or, but for a file, for its
+   * answer, and asks where the attempt stands. A host calls it when the device
+   * says that it is online, or shows its page again: the clock the times are
+   * counted by may have stood still while the device slept.
    */
   reconnect(): void {
     this.#requests.resume();
-    if (!this.#isReturning && this.#snapshot.state !== "completed") {
-      this.#isReturning = true;
-      this.#requests
-        .send(async (signal) => {
-          await this.#adopt(await this.#client.state(undefined, { signal }));
-        }, isRefusedRetrieval)
-        .catch((error: unknown) => {
-          this.#fail(error);
-        })
-        .finally(() => {
-          this.#isReturning = false;
-        });
-    }
   }
 
   /**
@@ -709,7 +722,7 @@ export class AttemptController {
   }
 
   /**
-   * Runs `operation`, given the signal that closing aborts, after the
+   * Runs `operation`, given the signal to send its requests with, after the
    * operations given before it.
    */
   #enqueue(operation: (signal: AbortSignal) => Promise<void>): Promise<void> {
@@ -718,7 +731,7 @@ export class AttemptController {
         throw new ControllerClosedError();
       }
       try {
-        await operation(this.#closing.signal);
+        await operation(this.#requests.resuming);
       } catch (error) {
         throw this.#isClosed() ? new ControllerClosedError() : error;
       }
@@ -737,6 +750,20 @@ export class AttemptController {
    */
   #repeat(operation: (signal: AbortSignal) => Promise<void>): Promise<void> {
     return this.#requests.send(() => this.#enqueue(operation), isAnswer);
+  }
+
+  /** Runs `operation`, which brings an item, as {@link #repeat} does. */
+  #bring(operation: (signal: AbortSignal) => Promise<void>): Promise<void> {
+    const bringing = this.#repeat(operation);
+    const moving = bringing
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.#moving === moving) {
+          this.#moving = undefined;
+        }
+      });
+    this.#moving = moving;
+    return bringing;
   }
 
   /**
@@ -799,7 +826,9 @@ export class AttemptController {
                     ? {}
                     : { states: { [response]: state } }),
                 },
-                { signal },
+                // Not the signal of the delivery, which spares a file from
+                // being sent anew as the connection returns.
+                { signal: this.#requests.resuming },
               )
             : this.#client.upload(
                 item,
@@ -820,10 +849,6 @@ export class AttemptController {
     } catch (error) {
       const sent = delivery.version;
       if (delivery.ending.signal.aborted && !this.#isClosed()) {
-        if (newest(answer) === sent) {
-          // Its item, or the attempt, has closed.
-          sent.save = emptied(sent.save);
-        }
         return;
       }
       if (error instanceof UnexpectedResponseError) {
@@ -874,17 +899,16 @@ export class AttemptController {
     if (recorded === undefined || save.order !== answer.order) {
       this.#update();
     } else if (isFromEarlierPage || saved.revision !== stated + 1) {
-      const retrieved = this.#retrieved;
+      const { item: view } = this.#snapshot;
       if (
-        retrieved?.item === item &&
-        retrieved.portable_custom_interactions.some(
+        view?.item === item &&
+        view.portable_custom_interactions.some(
           ({ response_identifier }) => response_identifier === response,
         )
       ) {
         // The acknowledgement carries no state, without which the
-        // interaction would show its own answer beside the later one. #renew
-        // reports its failure in the snapshot.
-        void this.#renew(retrieved);
+        // interaction would show its own answer beside the later one.
+        this.#renew();
         this.#update();
         return;
       }
@@ -908,10 +932,19 @@ export class AttemptController {
       : undefined;
   }
 
-  /** Ends the upload under way, if any, where `isOver` holds of its answer. */
-  #endUpload(isOver: (answer: Answer) => boolean = () => true): void {
-    if (this.#upload && isOver(this.#upload)) {
+  /**
+   * Gives up the files held for other items than `open`, which take no answer
+   * any more: of each remains the identifier of its save, by which the kernel
+   * tells whether it took it.
+   */
+  #giveUpFiles(open: readonly ItemKey[]): void {
+    if (this.#upload !== undefined && !open.includes(this.#upload.item)) {
       this.#delivery?.ending.abort();
+    }
+    for (const version of this.#saves.files) {
+      if (!open.includes(version.save.item)) {
+        version.save = emptied(version.save);
+      }
     }
   }
 
@@ -929,9 +962,7 @@ export class AttemptController {
     let revision = this.#revisions.get(item) ?? 0;
     return this.#requests.send(
       async (signal) => {
-        while (this.#isSuspended && !this.#isClosed()) {
-          await this.#requests.resumed();
-        }
+        await this.#untilResumed();
         for (;;) {
           try {
             const saved = await send(revision, signal);
@@ -953,6 +984,13 @@ export class AttemptController {
       isRefusedChange,
       ending,
     );
+  }
+
+  /** Resolves once the attempt is not suspended, or the controller is closed. */
+  async #untilResumed(): Promise<void> {
+    while (this.#isSuspended && !this.#isClosed()) {
+      await this.#requests.resumed();
+    }
   }
 
   /**
@@ -1007,22 +1045,28 @@ export class AttemptController {
 
   /**
    * Keeps a waiting request for the attempt's state open until the attempt
-   * is completed, and adopts each state the kernel reports. It waits on the
-   * version these requests told of last: the answer to a save may tell of a
-   * later one, whose item is still to be retrieved.
+   * is completed, and adopts each state the kernel reports, without waiting
+   * for its item, which may wait for the end of a suspension that only the next
+   * request tells of. It waits on the version these requests told of last: the
+   * answer to a save may tell of a later one, whose item is still to be
+   * retrieved. After a request that failed or was given up, one asks without
+   * waiting, whose answer tells that the connection is back, and what time is
+   * left.
    */
   async #follow(): Promise<void> {
-    let seen = this.#version;
+    let seen: number | undefined = this.#version;
     try {
       while (this.#snapshot.state !== "completed") {
-        await this.#requests.send(async (signal) => {
-          const status = await this.#client.state(
-            { seen, seconds: MAX_WAIT_SECONDS },
-            { signal },
-          );
-          await this.#adopt(status);
-          seen = status.version;
+        const status = await this.#requests.send((signal) => {
+          const wait =
+            seen === undefined
+              ? undefined
+              : { seen, seconds: MAX_WAIT_SECONDS };
+          seen = undefined;
+          return this.#client.state(wait, { signal });
         }, isRefusedRetrieval);
+        seen = status.version;
+        this.#adopt(status).catch((error: unknown) => this.#fail(error));
       }
     } catch (error) {
       this.#fail(error);
@@ -1031,12 +1075,11 @@ export class AttemptController {
 
   /**
    * Adopts the state and the position `status` reports. A new position is
-   * adopted by presenting its item, after the operations given before but for
-   * a file being sent, and so is a change at the position on screen, which may
-   * have closed its item.
+   * adopted by presenting its item, and so is a change at the position on
+   * screen, which may have closed its item.
    */
   async #adopt(status: AttemptStatus): Promise<void> {
-    if (status.version < this.#version) {
+    if (status.version < (this.#due ?? this.#version)) {
       return;
     }
     const wasSuspended = this.#isSuspended;
@@ -1050,21 +1093,11 @@ export class AttemptController {
       // It awaits a stage of an adaptive section, or a test part's opening.
       this.#await(status);
     } else if (status.state === "in_progress" && !this.#shows(status)) {
-      const show = async (signal: AbortSignal) => {
-        // The answer to a move given before may have brought the item.
-        if (this.#shows(status)) {
-          this.#update(this.#adopted(status));
-        } else {
-          this.#present(await this.#client.item({ signal }));
-        }
-      };
-      await (this.#upload === undefined
-        ? this.#enqueue(show)
-        : show(this.#closing.signal));
+      await this.#retrieve(status.version);
     } else {
       this.#update(this.#adopted(status));
       if (status.breaks?.current !== undefined) {
-        this.#scheduleRenewal(undefined);
+        this.#retrieveNone();
         await this.#beginBreak(status.breaks.current);
       }
     }
@@ -1153,18 +1186,21 @@ export class AttemptController {
 
   /**
    * Shows `view` as the item on screen, the responses not yet saved over
-   * those the kernel recorded, unless the kernel has reported since that the
-   * attempt shows none, as on a break.
+   * those the kernel recorded, unless it is out of date: the attempt has gone
+   * on since to another item, or to none, as on a break, or the kernel has
+   * saved a response that the view lacks.
    */
   #present(view: ItemView): void {
+    const { item } = view;
+    const { item: shown, status, breaks } = this.#snapshot;
     if (
-      view.version < this.#version &&
-      (this.#snapshot.status?.position === undefined ||
-        this.#snapshot.breaks?.state === "running")
+      view.version < (shown?.version ?? 0) ||
+      view.revision < (this.#revisions.get(item) ?? 0) ||
+      (view.version < this.#version &&
+        (status?.position === undefined || breaks?.state === "running"))
     ) {
       return;
     }
-    const { item } = view;
     this.#revisions.set(item, view.revision);
     const { responses, states } = presented(
       view,
@@ -1179,6 +1215,9 @@ export class AttemptController {
       comment: view.comment,
       ...(this.#snapshot.item?.item === item ? {} : { brokenConstraints: {} }),
     });
+    if (this.#due !== undefined && view.version >= this.#due) {
+      this.#due = undefined;
+    }
     this.#scheduleRenewal(view);
     const isClosed = view.item_state === "closed";
     const open = [item, ...view.moves.items].filter(
@@ -1186,7 +1225,7 @@ export class AttemptController {
     );
     this.#saves.keepOpen(open);
     if (isClosed || view.position_change === "time_limit_elapsed") {
-      this.#endUpload((upload) => !open.includes(upload.item));
+      this.#giveUpFiles(open);
     }
   }
 
@@ -1196,7 +1235,7 @@ export class AttemptController {
    */
   #await(status: AttemptStatus): void {
     this.#update({ ...this.#adopted(status), ...NO_ITEM });
-    this.#scheduleRenewal(undefined);
+    this.#retrieveNone();
   }
 
   /** Shows the attempt completed, and its review once it arrives. */
@@ -1210,9 +1249,9 @@ export class AttemptController {
       state: "completed",
     });
     this.#highlights = [];
-    this.#scheduleRenewal(undefined);
+    this.#retrieveNone();
     this.#saves.keepOpen([]);
-    this.#endUpload();
+    this.#giveUpFiles([]);
     // Both report their failures in the snapshot.
     void this.#saves.clear();
     // A device that keeps a highlight it cannot remove removes it as the
@@ -1236,46 +1275,67 @@ export class AttemptController {
   }
 
   /**
-   * Schedules the retrieval of `view`, the item just arrived, if one is on
-   * screen, for when half the time its asset URLs remain valid has passed, in
-   * place of the one scheduled before. A timer counts that time, so no clock
-   * of the device is compared with the kernel's.
+   * Retrieves the item at the candidate's position until it is shown as of
+   * `version`, or none is to be shown.
    */
-  #scheduleRenewal(view: ItemView | undefined): void {
+  #retrieve(version: number): Promise<void> {
+    this.#due = Math.max(version, this.#due ?? 0);
+    this.#retrieval ??= this.#retrieveDue();
+    return this.#retrieval;
+  }
+
+  /**
+   * Retrieves the item while it is due. It waits for no change, which may hang
+   * or take minutes while the time of the next question runs.
+   */
+  async #retrieveDue(): Promise<void> {
+    try {
+      while (this.#due !== undefined) {
+        await this.#requests.send(async (signal) => {
+          await this.#untilResumed();
+          await Promise.race([
+            this.#moving,
+            pause(MOVE_WAIT_MILLISECONDS, [this.#closing.signal]),
+          ]);
+          if (this.#due !== undefined) {
+            this.#present(await this.#client.item({ signal }));
+          }
+        }, isRefusedRetrieval);
+      }
+    } finally {
+      this.#retrieval = undefined;
+    }
+  }
+
+  /** Has no item retrieved, as none is to be shown. */
+  #retrieveNone(): void {
     clearTimeout(this.#renewal);
-    this.#retrieved = view;
-    if (view === undefined || this.#isClosed()) {
+    this.#due = undefined;
+  }
+
+  /** Retrieves the item on screen again, for what a retrieval alone brings. */
+  #renew(): void {
+    this.#retrieve(this.#version).catch((error: unknown) => this.#fail(error));
+  }
+
+  /**
+   * Schedules the renewal of `view`, the item just arrived, for when half the
+   * time its asset URLs remain valid has passed, in place of the one scheduled
+   * before. A timer counts that time, so no clock of the device is compared
+   * with the kernel's.
+   */
+  #scheduleRenewal(view: ItemView): void {
+    clearTimeout(this.#renewal);
+    if (this.#isClosed()) {
       return;
     }
     this.#renewal = setTimeout(
-      () => {
-        // #renew reports its failure in the snapshot.
-        void this.#renew(view);
-      },
+      () => this.#renew(),
       Math.min(
         (view.asset_urls_valid_seconds * 1000) / 2,
         MAX_TIMER_MILLISECONDS,
       ),
     );
-  }
-
-  /** Retrieves the item on screen again, unless it was since `view`. */
-  async #renew(view: ItemView): Promise<void> {
-    try {
-      // Each retrieval waits its turn among the operations, and the pauses
-      // between them do not, so that no save or move waits for a pause.
-      await this.#requests.send(
-        () =>
-          this.#enqueue(async (signal) => {
-            if (this.#retrieved === view) {
-              this.#present(await this.#client.item({ signal }));
-            }
-          }),
-        isRefusedRetrieval,
-      );
-    } catch (error) {
-      this.#fail(error);
-    }
   }
 
   /** Shows `error` as the failure, unless closing caused it. */

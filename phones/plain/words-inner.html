@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examination</title>
+<style>body { margin: 90px 20px 0; font: 18px/1.5 system-ui; }</style>
+<p id="light">The library opens at eight every morning.</p>
+<div id="host"></div>
+<script>
+// The words as a component draws them, and a clock whose text it goes on writing.
+const root = document.getElementById("host").attachShadow({ mode: "open" });
+root.innerHTML = `<div translate="no"><p>Mars looks red from Earth because the dust on its surface holds iron.</p><p>Time left: <span id="clock"></span></p><button>End the examination</button></div>`;
+const text = document.createTextNode("29.59");
+root.getElementById("clock").append(text);
+let left = 1799;
+setInterval(() => { left -= 1; text.data = `${Math.floor(left / 60)}.${String(left % 60).padStart(2, "0")}`; }, 1000);
+</script>
+</html>

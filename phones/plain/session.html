@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekaman</title>
+<style>body { margin: 0 20px; font: 18px/1.5 system-ui; } button { display: block; width: 100%; margin: 12px 0; height: 56px; font: inherit; }</style>
+<h1 id="kept"></h1>
+<button id="start">Putar</button>
+<audio id="audio"></audio>
+<script>
+  // How a recording is kept from being taken back: "none", by "handlers" of
+  // the page's own that do nothing, or by "going back" to where it was.
+  const kept = location.search.slice(1);
+  document.getElementById("kept").textContent = kept;
+  const audio = document.getElementById("audio");
+  const asked = (window.__asked = []);
+  const rate = 8000, count = rate * 90;
+  const view = new DataView(new ArrayBuffer(44 + count * 2));
+  const word = (at, text) => [...text].forEach((letter, index) => view.setUint8(at + index, letter.charCodeAt(0)));
+  word(0, "RIFF"); view.setUint32(4, 36 + count * 2, true); word(8, "WAVEfmt "); view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true); word(36, "data"); view.setUint32(40, count * 2, true);
+  for (let at = 0; at < count; at += 1) view.setInt16(44 + at * 2, Math.sin((at / rate) * 2 * Math.PI * 440) * 8000, true);
+  audio.src = URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
+  let heard = 0;
+  audio.addEventListener("timeupdate", () => { if (!audio.seeking) heard = Math.max(heard, audio.currentTime); });
+  audio.addEventListener("seeking", () => {
+    asked.push(`seeking to ${audio.currentTime.toFixed(1)} from ${heard.toFixed(1)}`);
+    if (kept === "back" && Math.abs(audio.currentTime - heard) > 0.5) audio.currentTime = heard;
+  });
+  for (const kind of ["play", "pause"]) audio.addEventListener(kind, () => asked.push(`${kind} at ${audio.currentTime.toFixed(1)}`));
+  if (kept === "handlers") {
+    for (const action of ["seekto", "seekbackward", "seekforward", "pause", "stop"]) {
+      try {
+        navigator.mediaSession.setActionHandler(action, () => asked.push(`the system asks for ${action}`));
+      } catch (error) {
+        asked.push(`${action}: ${error.name}`);
+      }
+    }
+  }
+  document.getElementById("start").addEventListener("click", () => audio.play());
+</script>
+</html>
