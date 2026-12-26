@@ -27,9 +27,9 @@ Before writing, read the spec, for a screen the [design](docs/interface-design.m
 - Show that a new test fails without the code it covers, then restore the code.
 - State nothing from memory. Read the standard, the dependency's source, or its release page.
 - Call a cause a cause once a measurement shows it. Before that it is a guess, and is written as one.
-- Tick a task of `tasks.md` when its check has passed. A part that only a later task can check moves to that task.
+- Tick a task of a change when its check has passed.
 - As many agents work at once as there are parts of the code that do not meet, each on a branch and in a worktree of its own, both removed once the branch has joined `main`. Who changes what is written down before they begin. What two of them share, such as an endpoint, a table, or a name, the specs state before either writes it, and whoever must change another's part tells that agent first.
-- What is left to do stands in `tasks.md` alone, or it is lost with the agent that knew it.
+- What is left to do stands in the `tasks.md` of its change, and what waits for a release in [Releasing](docs/releasing.md#release-state), or it is lost with the agent that knew it.
 - Start, stop, and delete only what is yours. Ask before a push, a release, a message to a person or a service, or anything that cannot be undone.
 - A commit has no trailer, `Co-Authored-By:` and `Signed-off-by:` included, even when a tool asks for one. No file and no commit message says that an assistant, a session, or a named person wrote or decided something: the repository reads as one team's work.
 

@@ -152,9 +152,10 @@ CREATE TABLE platform_credentials (
         cardinality(scopes) > 0
         AND scopes <@ ARRAY[
             'content:read', 'content:write', 'candidates:read', 'candidates:write',
-            'examinations:read', 'examinations:write', 'admission:write', 'invigilation:read',
-            'invigilation:write', 'coordination:write', 'marks:read', 'marks:write', 'results:read',
-            'results:release', 'results:write', 'records:delete', 'events:read', 'audit:read'
+            'examinations:read', 'examinations:write', 'entries:write', 'admission:write',
+            'invigilation:read', 'invigilation:write', 'coordination:write', 'marks:read',
+            'marks:write', 'results:read', 'results:release', 'results:write', 'records:delete',
+            'events:read', 'audit:read'
         ]
     ),
     secret_digest          bytea       NOT NULL UNIQUE,

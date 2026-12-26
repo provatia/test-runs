@@ -1,8 +1,7 @@
 //! Cohort scores: the scores an examination states over its completed
 //! attempts, a standardised score or an ability, computed after it closes
 //! and before its results are released, and written to the kernel as
-//! external scores (design decision "Scores over a cohort are written as
-//! external scores", `specs/platform/cohort-scoring`). The module owns the
+//! external scores (`specs/platform/cohort-scoring`). The module owns the
 //! table `cohort_computations`; an examination's row holds its settings.
 //!
 //! A computation is due when the examination closes, when an attempt that the
