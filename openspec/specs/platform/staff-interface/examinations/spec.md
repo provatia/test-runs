@@ -447,8 +447,8 @@ The candidates of an examination SHALL be saved as a file with the number, name,
 - **WHEN** an administrator enters a list of 1,001 candidates, the last of whom is registered under another name
 - **THEN** the screen shows the fault at line 1,002, and enters nobody
 
-### Requirement: Who still lacks a score
-The list of the candidates of an examination SHALL say how many who are not withdrawn have none of each score that its test needs from elsewhere, and SHALL show them alone on request. The screen that publishes the examination SHALL say it too, and how many candidates take how many of the parts they choose, and SHALL offer the publication all the same.
+### Requirement: Who still lacks a score or a part
+The list of the candidates of an examination SHALL say how many who are not withdrawn have none of each score that its test needs from elsewhere, and, where the test has no part but those that candidates choose, how many have chosen none, and SHALL show them alone on request. The screen that publishes the examination SHALL say it too, and how many candidates take how many of the parts they choose, and SHALL offer the publication all the same.
 
 #### Scenario: Two candidates without the score
 - **WHEN** an administrator opens the list of 4 candidates, of whom one has 398 as "Nilai SKD", two have none, and one, withdrawn, has none either, has those without it shown alone, and saves the list
@@ -457,6 +457,10 @@ The list of the candidates of an examination SHALL say how many who are not with
 #### Scenario: Publication before every score is there
 - **WHEN** an administrator opens a draft with 500 candidates, of whom 12 have no "Nilai SKD", 485 take 2 parts, 3 take 1, and 12 chose none
 - **THEN** the screen says so in those numbers, and publishes the examination when asked to
+
+#### Scenario: Two candidates without a part
+- **WHEN** an administrator opens the list of 3 candidates of a test whose every part is one that they choose, of whom two have chosen none, has those shown alone, and then opens the screen that publishes the examination
+- **THEN** the list says that 2 have chosen no part yet and that the test has no other, and holds those two, and the other screen says the same
 
 ### Requirement: One candidate of an examination
 The list of the candidates of an examination SHALL lead from each to a screen of their own. It SHALL take, until the examination is closed, their room, the parts they choose, by their titles, and the time of their own, and each score that the test needs from elsewhere (`specs/platform/access` "What a test needs of each candidate"), by its label and with its range, and SHALL save them with one press. It SHALL ask for nothing that the test does not need.

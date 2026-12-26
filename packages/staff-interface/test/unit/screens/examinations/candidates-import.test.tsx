@@ -449,3 +449,26 @@ test("who has no score yet is counted and shown alone, in the list and in the fi
   await userEvent.click(buttonOf(host, WORDS.showEveryone));
   await expect.poll(names).toHaveLength(4);
 });
+
+/** platform/staff-interface/examinations#Two candidates without a part */
+test("who has chosen no part of a test that has no other is counted and shown alone", async () => {
+  const chosen = (...identifier: readonly string[]) => ({
+    context_values: { CHOSEN: { list: { identifier } } },
+  });
+  const { host } = showCandidates(
+    [ANI, entryOf("P002", "Budi", chosen()), CITRA, DIAN],
+    undefined,
+    [],
+    {
+      scores: [],
+      parts: [{ identifier: "PSI", title: "Psikotes", variable: "CHOSEN" }],
+      every_part_chosen: true,
+    },
+  );
+  const names = () =>
+    [...host.querySelectorAll("li a")].map((link) => link.textContent);
+  await expect.poll(names).toEqual(["Ani", "Budi", "Citra", "Dian"]);
+  expect(host.querySelector("mark")?.textContent).toBe(WORDS.withoutPart(2));
+  await userEvent.click(buttonOf(host, WORDS.showThemOnly));
+  await expect.poll(names).toEqual(["Budi", "Citra"]);
+});

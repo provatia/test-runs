@@ -27,25 +27,43 @@ use uuid::Uuid;
 
 use super::roots::{self, PathHolder};
 use super::{Location, LocationQuery, documents};
-use provatia_api::{RequestError, fingerprint};
+use provatia_api::{MAX_BODY_READ_TIME, RequestError, fingerprint, held_length};
 
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{AssetId, RootId, TenantId};
-use crate::storage::{AssetObject, Naming, Staged, Storage, StoredAsset, Upload};
+use crate::storage::{
+    AssetObject, Naming, Staged, Storage, StoredAsset, UPLOAD_PART_BYTES, Upload,
+};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
+use crate::turns::Turns;
 
 /// The maximum size of an asset uploaded through the API, in bytes: 100 MB, the
 /// limit `specs/qti/content-packages` "Archive limits" sets for one file of a
 /// package, so that an asset may be as large as one a package brings.
 pub(crate) const MAX_ASSET_BYTES: usize = 100_000_000;
+/// The most bytes an instance holds of the files and assets that arrive at
+/// once: 256 MiB, a part of each of 51, or the whole of more that are smaller.
+/// Whoever sends slowly keeps its room for as long as it sends.
+const MAX_HELD_UPLOAD_BYTES: usize = 256 * 1024 * 1024;
 /// The references of a document whose assets one statement looks for, each
 /// a path of at most 1,024 bytes.
 const NAMED_AT_ONCE: usize = 1000;
 /// The optional whitespace of RFC 9110, section 5.6.3: spaces and tabs.
 const WHITESPACE: [char; 2] = [' ', '\t'];
+
+/// The room of the files and assets that arrive, [`MAX_HELD_UPLOAD_BYTES`],
+/// of which each takes the bytes [`write()`] holds of it.
+#[derive(Debug, Clone)]
+pub(crate) struct UploadRoom(pub(crate) Turns);
+
+impl Default for UploadRoom {
+    fn default() -> Self {
+        Self(Turns::new(MAX_HELD_UPLOAD_BYTES))
+    }
+}
 
 /// An asset, at a path in a root.
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -85,7 +103,7 @@ pub(crate) struct Asset {
         (status = 201, description = "The asset created, or created by the first request with the idempotency key", body = Asset),
         (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The path holds a content object or another asset: `path_in_use`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 100 MB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "The body is longer than 100 MB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The root, path, or idempotency key is invalid: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
@@ -94,7 +112,7 @@ pub(crate) struct Asset {
 )]
 pub(crate) async fn create(
     credential: Credential,
-    State(storage): State<Storage>,
+    (State(storage), State(UploadRoom(room))): (State<Storage>, State<UploadRoom>),
     idempotency_key: IdempotencyKey,
     location: Result<Query<LocationQuery>, QueryRejection>,
     headers: HeaderMap,
@@ -122,7 +140,9 @@ pub(crate) async fn create(
     let repeated = idempotency_key.used_for(&mut transaction).await?;
     roots::require_free(&mut transaction, &location, repeated).await?;
     transaction.commit().await?;
+    let arriving = room.room_for(held_length(&body, UPLOAD_PART_BYTES)).await?;
     let staged = stage(&storage, credential.tenant, &mut body).await?;
+    drop(arriving);
     let uploaded = Uploaded {
         location,
         media_type,
@@ -300,7 +320,7 @@ impl Uploaded {
         roots::require_free(&mut transaction, location, None).await?;
         let held = load_objects_by_digest(&mut transaction, &[&self.staged.digest]).await?;
         transaction.commit().await?;
-        let naming = Naming::begin();
+        let naming = Naming::begin(MAX_BODY_READ_TIME);
         if !held.is_empty() {
             return Ok(Kept::New {
                 fingerprint,
@@ -446,7 +466,8 @@ async fn stage(
     provatia_api::require_length(body, MAX_ASSET_BYTES)?;
     let (upload, staged) = storage.begin_upload(tenant).await?;
     let mut passing = Passing::default();
-    let size = write(upload, body, MAX_ASSET_BYTES, |chunk| passing.pass(chunk)).await?;
+    let bounds = (MAX_ASSET_BYTES, MAX_BODY_READ_TIME);
+    let size = write(upload, body, bounds, |chunk| passing.pass(chunk)).await?;
     let (digest, image) = passing.finish();
     Ok(StagedUpload {
         staged,
@@ -458,20 +479,19 @@ async fn stage(
 
 /// Writes `body` to `upload` as it arrives, passing each chunk, of the size
 /// the connection reads, to `each` first, so that no more of it is held in
-/// memory than the parts being sent, and returns its length in bytes.
+/// memory than one part of it, and returns its length in bytes.
 ///
 /// # Errors
 ///
 /// Refuses a body longer than `max_bytes`, that cannot be read, or that is not
-/// received within `provatia_api::MAX_BODY_READ_TIME`, abandoning the upload
-/// and the parts it sent.
+/// received within `deadline`, abandoning the upload and the parts it sent.
 pub(crate) async fn write(
     mut upload: Upload,
     body: &mut Body,
-    max_bytes: usize,
+    (max_bytes, deadline): (usize, Duration),
     mut each: impl FnMut(&[u8]),
 ) -> Result<i64, ApiError> {
-    let read = provatia_api::received(provatia_api::MAX_BODY_READ_TIME, async {
+    let read = provatia_api::received(deadline, async {
         let mut size: usize = 0;
         while let Some(chunk) = provatia_api::next_chunk(body).await {
             let chunk = chunk?;
@@ -480,7 +500,7 @@ pub(crate) async fn write(
                 return Err(RequestError::TooLarge.into());
             }
             each(&chunk);
-            upload.write(chunk).await?;
+            upload.write(&chunk).await?;
         }
         Ok(size)
     })

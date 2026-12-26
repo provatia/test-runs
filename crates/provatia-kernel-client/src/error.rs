@@ -76,6 +76,9 @@ problem_codes! {
     /// The delivery is closed, so it starts no new attempt, and its end and
     /// its keys of Safe Exam Browser do not change.
     DeliveryClosed = "delivery_closed",
+    /// The attempt would present no item with the context values given, so it
+    /// does not start.
+    NothingPresented = "nothing_presented",
     /// The attempt is completed.
     AttemptNotInProgress = "attempt_not_in_progress",
     /// The attempt is suspended, so it accepts no change but its resumption,

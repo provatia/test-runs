@@ -445,7 +445,7 @@ impl fmt::Debug for PreviewAccess {
         (status = 201, description = "The preview, and its attempt's access", body = PreviewAccess),
         (status = 403, description = "the staff session or the platform credential lacks `content:read`, or, to preview a question, `content:write`: `missing_scope`"),
         (status = 404, description = "No item of the item bank has the identifier that a change of a question names, or it has no version of the number it changes: `not_found`"),
-        (status = 409, description = "The version that a change of a question names holds what a question does not, which `errors` names: `question_not_editable`"),
+        (status = 409, description = "The version that a change of a question names holds what a question does not, which `errors` names: `question_not_editable`; or the test presents nothing with the context values given: `nothing_presented`"),
         (status = 422, description = "The body is invalid, names a version the item bank lacks, a context the kernel refuses, or lacks the credentials of a CAT engine: `invalid_request`; the kernel refused the document of the question: `invalid_content`; the test uses a feature the kernel does not deliver: `content_not_deliverable`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; or its item pool differs from the section's: `item_pool_mismatch`"),
         (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`"),
         KernelProblems,

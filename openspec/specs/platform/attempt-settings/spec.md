@@ -161,3 +161,10 @@ Where a context variable chooses test parts (`specs/platform/access` "What a tes
 #### Scenario: Variable that chooses no part
 - **WHEN** staff give the identifier `biologi` for `INTERESTS`, a variable that the test declares and by which no part is chosen
 - **THEN** the assessment platform takes it
+
+### Requirement: Entry without a part
+A start of an entry to which the test would present nothing (`specs/kernel/attempts` "Start of an attempt that would present nothing"), as where candidates choose every test part and the entry names none, SHALL be refused with 409 and `nothing_presented`, and SHALL leave the entry `admitted` without an attempt, so that it uses up none and staff can still give it a part.
+
+#### Scenario: Entry that names no part
+- **WHEN** a candidate whose entry gives no `SUBJECTS` presses Start in an examination of one attempt, whose test parts `physics`, `chemistry`, and `biology` are each chosen by it, and presses it again once staff have given the entry `chemistry`
+- **THEN** the first start is refused with 409 and `nothing_presented`, the entry staying `admitted` with no attempt, and the second starts the attempt at the item of `chemistry`

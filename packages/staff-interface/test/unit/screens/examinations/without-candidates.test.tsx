@@ -100,6 +100,29 @@ test("a draft says before its publication who has no score yet and how many part
     .toContain(`/v1/examinations/${DRAFT.id}/publication`);
 });
 
+/** platform/staff-interface/examinations#Two candidates without a part */
+test("a draft says before its publication how many have no part of a test that has no other", async () => {
+  const { host } = pageOf({
+    ...DRAFT,
+    entries: 3,
+    candidate_needs: {
+      scores: [],
+      parts: [{ identifier: "PSI", title: "Psikotes", variable: "CHOSEN" }],
+      every_part_chosen: true,
+      parts_taken: [
+        { parts: 1, entries: 1 },
+        { parts: 0, entries: 2 },
+      ],
+    },
+  });
+  await expect
+    .poll(() => host.querySelector("mark")?.textContent)
+    .toBe(WORDS.withoutPart(2));
+  expect(host.textContent).toContain(
+    `${WORDS.chosenParts}: ${WORDS.taking(1, 1)}.`,
+  );
+});
+
 /** platform/staff-interface/examinations#Practice test published while it is open */
 test("an open examination whose candidates enter alone leads to its codes until one of them has entered", async () => {
   const open = {

@@ -13,9 +13,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::{Router, middleware};
-use provatia_api::{
-    MAX_DOCUMENT_READ_TIME, cors, read_limited, refuse_invalid_query, refuse_method,
-};
+use provatia_api::{cors, read_short, refuse_invalid_query, refuse_method};
 use provatia_service::transactions::end_silent;
 use provatia_service::{headers, telemetry};
 use utoipa::openapi::OpenApi as Description;
@@ -417,7 +415,7 @@ fn candidate_endpoints() -> OpenApiRouter<ApiState> {
 /// one of more than [`MAX_STRANGER_BODY_BYTES`]: anybody may send it.
 async fn limit_stranger(request: Request, next: Next) -> Response {
     let (head, body) = request.into_parts();
-    match read_limited(body, MAX_STRANGER_BODY_BYTES, MAX_DOCUMENT_READ_TIME).await {
+    match read_short(body, MAX_STRANGER_BODY_BYTES).await {
         Ok(body) => next.run(Request::from_parts(head, body.into())).await,
         Err(refused) => ApiError::from(refused).into_response(),
     }

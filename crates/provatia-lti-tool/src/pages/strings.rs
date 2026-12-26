@@ -168,6 +168,9 @@ texts! {
     AssessmentClosed:
         "The assessment is closed, so it can no longer be taken. Ask your teacher if you still have to take it.",
         "Asesmen ini sudah ditutup, jadi tidak dapat dikerjakan lagi. Tanyakan kepada pengajar jika Anda masih harus mengerjakannya.";
+    NothingPresented:
+        "This assessment has no part for you. Tell your teacher, who can link another.",
+        "Asesmen ini tidak memiliki bagian untuk Anda. Beri tahu pengajar, yang dapat menautkan asesmen lain.";
     AssessmentNotStarted:
         "The assessment cannot be started now. Launch again in a moment.",
         "Asesmen tidak dapat dimulai sekarang. Luncurkan lagi sebentar lagi.";

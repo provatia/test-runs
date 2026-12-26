@@ -427,6 +427,13 @@ Where a preview is refused, the interface SHALL say why. It SHALL ask for contex
 - **WHEN** an author previews an essay that declares no context variable, and then a test with an item that declares `COHORT`
 - **THEN** the first preview offers to start again, and the second to set the context too
 
+### Requirement: Preview of a test whose parts are chosen
+The interface SHALL begin the preview of a test with every part that candidates choose among, which would otherwise be left out, and SHALL offer the author the context variables that name them, with these parts entered, so that the author can take some out.
+
+#### Scenario: Test of two parts to choose from
+- **WHEN** an author previews a test whose parts `LISTENING` and `READING` are each chosen by `CHOSEN_PARTS`, and then asks to set the context
+- **THEN** the preview begins with both parts, and the form holds `LISTENING READING` as the identifiers of `CHOSEN_PARTS`
+
 ### Requirement: Refused question
 When a question cannot be saved, the interface SHALL keep what was entered, say at the top how many things are missing with a link to each, and say beside each what to do.
 

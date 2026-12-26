@@ -36,8 +36,9 @@ import { FixedByPublication } from "./settings/fixed.tsx";
 import { SharedItems } from "./shared-items.tsx";
 
 /**
- * Who lacks a score that the test needs, and how many candidates take how many
- * of the parts they choose: it may still come, and keeps nothing back.
+ * Who lacks a score that the test needs, or a part where it has no other than
+ * those candidates choose, and how many take how many of these: both may still
+ * come, and keep nothing back.
  */
 function Lacking({
   examination: { candidate_needs: needs },
@@ -47,6 +48,10 @@ function Lacking({
   const words = examinationsStrings.useStrings().examinations;
   const list = new Intl.ListFormat(useLanguage());
   const taken = needs?.parts_taken ?? [];
+  const without = needs?.every_part_chosen
+    ? taken.find(({ parts }) => parts === 0)
+    : undefined;
+  const told = taken.filter((each) => each !== without);
   return (
     <>
       {(needs?.scores ?? []).map((score) =>
@@ -58,11 +63,16 @@ function Lacking({
           </p>
         ),
       )}
-      {taken.length === 0 ? null : (
+      {without === undefined ? null : (
+        <p>
+          <Highlight>{words.withoutPart(without.entries)}</Highlight>
+        </p>
+      )}
+      {told.length === 0 ? null : (
         <p>
           {words.chosenParts}:{" "}
           {list.format(
-            taken.map(({ entries, parts }) => words.taking(entries, parts)),
+            told.map(({ entries, parts }) => words.taking(entries, parts)),
           )}
           .
         </p>

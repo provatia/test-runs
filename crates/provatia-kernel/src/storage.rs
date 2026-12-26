@@ -37,15 +37,9 @@ use crate::id::{AttemptId, FileId, TenantId};
 
 /// The size of the parts an upload is staged in, in bytes: 5 MiB, the least
 /// a part but the last of an S3 multipart upload may hold (Amazon S3 User
-/// Guide, "Amazon S3 multipart upload limits").
+/// Guide, "Amazon S3 multipart upload limits"). An upload holds one at most,
+/// since it begins to fill the next once that is stored.
 pub(crate) const UPLOAD_PART_BYTES: usize = 5 * 1024 * 1024;
-/// The parts of an upload sent to the object store at once, beyond which
-/// the upload reads no more of its body, so that an upload holds at most
-/// one more part in memory.
-const UPLOAD_PARTS_IN_FLIGHT: usize = 2;
-/// The most bytes an upload holds in memory: the part being filled, and
-/// those being sent.
-pub(crate) const MAX_UPLOAD_BYTES: usize = (UPLOAD_PARTS_IN_FLIGHT + 1) * UPLOAD_PART_BYTES;
 /// The prefix whose listing shows that the service of a bucket answers and
 /// has the bucket. No object is under it, since every object lies under
 /// `tenants/`.
@@ -56,7 +50,7 @@ const PROBE: &str = "probe";
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 /// The longest an S3-compatible service takes to store an asset or a part of
 /// one, to copy one, or to send one that the kernel holds whole: 2 minutes, in
-/// which the 16 parts of 5 MiB that an import sends at once need 5.6 Mbit/s,
+/// which the 8 parts of 5 MiB that an import sends at once need 2.8 Mbit/s,
 /// so that one held up by a silent service soon leaves its turn to the next.
 /// The parts of candidates' files, which thousands may send at once, have
 /// [`TOTAL_TIMEOUT`].
@@ -77,14 +71,9 @@ const REPEATS: RetryConfig = RetryConfig {
 /// reference device of `specs/player/performance` at its 1.6 Mbit/s, since
 /// an asset is read from the store as the candidate's browser receives it.
 pub(crate) const TOTAL_TIMEOUT: Duration = Duration::from_secs(600);
-/// How long a request has, from starting to write an object, to commit the row
-/// that names it: 10 minutes for the write, as long as receiving an upload's
-/// body may take (`provatia_api::MAX_BODY_READ_TIME`) and as one request to an
-/// S3-compatible service may ([`TOTAL_TIMEOUT`]), and 5 minutes, chosen, for
-/// the transaction. A request past it commits nothing, so that an object last
-/// written longer ago that no row names will never be named
-/// (`specs/kernel/operations` "Object store collection").
-pub(crate) const NAMING_DEADLINE: Duration = Duration::from_mins(15);
+/// How long a request has to commit the row that names an object, beyond the
+/// time it may take to write it: 5 minutes. Chosen, not measured.
+const NAMING_TIME: Duration = Duration::from_mins(5);
 
 /// Where the object store holds an asset's bytes: their SHA-256 digest, and
 /// the object of the write that stored them, as the columns `digest` and
@@ -108,15 +97,18 @@ impl AssetObject {
     }
 }
 
-/// The deadline of the transaction that names what a request wrote,
-/// [`NAMING_DEADLINE`] after the request began to write.
+/// The deadline of the transaction that names what a request wrote. A request
+/// past it commits nothing, so that an object that no row names, last written
+/// longer ago, will never be named (`specs/kernel/operations` "Object store
+/// collection").
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Naming(tokio::time::Instant);
 
 impl Naming {
-    /// The deadline of a request that begins to write now.
-    pub(crate) fn begin() -> Self {
-        Self(tokio::time::Instant::now() + NAMING_DEADLINE)
+    /// The deadline of a request that begins to write now and may take
+    /// `writing` to do so: [`NAMING_TIME`] after that.
+    pub(crate) fn begin(writing: Duration) -> Self {
+        Self(tokio::time::Instant::now() + writing + NAMING_TIME)
     }
 
     /// The result of `naming`, the transaction that names what the request
@@ -569,6 +561,17 @@ impl Storage {
     }
 }
 
+#[cfg(test)]
+impl Storage {
+    /// An object store in the memory of the process.
+    pub(crate) fn in_memory() -> Self {
+        Self {
+            store: Arc::new(object_store::memory::InMemory::new()),
+            directory: None,
+        }
+    }
+}
+
 impl fmt::Debug for Storage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Storage({})", self.store)
@@ -584,16 +587,16 @@ pub(crate) struct Upload {
 }
 
 impl Upload {
-    /// Adds `bytes` to the upload, waiting, once [`UPLOAD_PARTS_IN_FLIGHT`]
-    /// parts are being sent, until one is sent.
+    /// Adds a copy of `bytes` to the upload, waiting, once they fill a part,
+    /// until it is stored. They are copied since a slice of what a connection
+    /// read, however short, keeps all of the buffer that it was read into.
     ///
     /// # Errors
     ///
-    /// Returns the object store's error of a part sent.
-    pub(crate) async fn write(&mut self, bytes: Bytes) -> Result<(), object_store::Error> {
-        self.writer.put(bytes);
-        let sent = self.writer.wait_for_capacity(UPLOAD_PARTS_IN_FLIGHT);
-        within(self.limit, sent).await
+    /// Returns the object store's error of the part.
+    pub(crate) async fn write(&mut self, bytes: &[u8]) -> Result<(), object_store::Error> {
+        self.writer.write(bytes);
+        within(self.limit, self.writer.wait_for_capacity(0)).await
     }
 
     /// Completes the upload, whose object then holds every byte written.
@@ -809,17 +812,15 @@ mod tests {
     /// answered.
     #[tokio::test(start_paused = true)]
     async fn a_transaction_that_has_not_committed_by_the_deadline_is_late() {
-        let naming = Naming::begin();
-        let in_time = naming.within(async { Ok::<_, NamingLate>(()) }).await;
-        assert!(in_time.is_ok());
-        let naming = Naming::begin();
-        let late = naming
-            .within(async {
-                tokio::time::sleep(NAMING_DEADLINE + Duration::from_secs(1)).await;
+        let writing = Duration::from_mins(10);
+        for (seconds, in_time) in [(15 * 60 - 1, true), (15 * 60 + 1, false)] {
+            let naming = Naming::begin(writing);
+            let named = naming.within(async {
+                tokio::time::sleep(Duration::from_secs(seconds)).await;
                 Ok::<_, NamingLate>(())
-            })
-            .await;
-        assert!(late.is_err());
+            });
+            assert_eq!(named.await.is_ok(), in_time, "{seconds} s");
+        }
     }
 
     /// The bucket `assets` of the service at `address`.
@@ -905,11 +906,11 @@ mod tests {
 
         let stored = storage.insert(tenant, &object, bytes.clone());
         assert_eq!(failed_after(stored).await, limit);
-        let parts = vec![0; UPLOAD_PARTS_IN_FLIGHT * UPLOAD_PART_BYTES];
+        let part = vec![0; UPLOAD_PART_BYTES];
         let mut upload = begin().await;
-        assert_eq!(failed_after(upload.write(parts.into())).await, limit);
+        assert_eq!(failed_after(upload.write(&part)).await, limit);
         let mut upload = begin().await;
-        upload.write(bytes).await.expect("less than a part waits");
+        upload.write(&bytes).await.expect("less than a part waits");
         assert_eq!(failed_after(upload.finish()).await, limit);
         let staged = Staged(object_path(tenant, &object));
         let kept = storage.keep(tenant, &staged, &object);

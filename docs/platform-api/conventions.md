@@ -225,6 +225,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 403 | `organization_suspended` | Any operation that needs the kernel, while the operator [suspends the organisation](../operating.md#suspending-an-organisation); once they reinstate it, the request may be repeated |
 | 404 | `not_found` | No resource of the organisation, or no endpoint, has the path |
 | 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
+| 408 | `request_timeout` | Nothing of the body arrived for 1 minute, or a JSON body, a QTI document, or a list was not whole within 1 minute; the request may be sent again |
 | 409 | `password_not_set` | An enrolment before the sign-in link set a password |
 | 409 | `enrollment_not_started` | A confirmation before the enrolment |
 | 409 | `email_address_in_use` | Another staff member of the installation has the email address, compared without regard to case |
@@ -271,6 +272,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `attempt_not_started` | A candidate session token for an admitted entry whose candidate has not started the attempt |
 | 409 | `examination_suspended` | A start of an attempt while every attempt of the examination is suspended |
 | 409 | `examination_settings_refused` | A start of an attempt the kernel refuses for the settings of the examination or of the entry |
+| 409 | `nothing_presented` | A start of an attempt, or of a [preview](item-bank.md#previewing-content), to which the test would present no question: its candidate has chosen none of its [parts](examinations.md#context-of-the-attempts), or those they chose have closed |
 | 409 | `entry_moved` | The access code or the reinstatement of an entry [moved](examinations.md#moving-an-entry) to another examination, whose `examination_title` and `opens_at` the refusal of the code gives |
 | 409 | `entry_withdrawn` | The access code of an entry [withdrawn](examinations.md#withdrawal) |
 | 409 | `entry_exists` | A move into an examination in which the candidate record has an entry |
@@ -291,6 +293,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 410 | `position_expired` | A read of the [event log](events.md#how-long-events-are-kept) after a position whose next events are deleted; `position` is the one to go on after |
 | 412 | `precondition_failed` | A [change](#changes) of a resource or of a score, or a signature of a [report](invigilation.md#report-of-an-examination), changed since its `ETag` was read; read it again |
 | 413 | `body_too_large` | A body over the [limit](../platform.md#limits) of its endpoint |
+| 413 | `body_too_slow` | A package, a photo, or a file of a question not whole within 10 minutes, so that it is too long for the connection |
 | 415 | `unsupported_media_type` | A body of another media type than the endpoint takes |
 | 422 | `invalid_request` | A member, parameter, or identifier is not valid, or none that the endpoint takes, as `errors` names |
 | 422 | `too_many_rows` | An import of a file of more than 10,000 rows |

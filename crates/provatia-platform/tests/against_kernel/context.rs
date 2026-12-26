@@ -397,7 +397,10 @@ pub(crate) fn subjects_package() -> Vec<(String, Vec<u8>)> {
             parts,
             r#"<qti-test-part identifier="{subject}" navigation-mode="nonlinear" submission-mode="individual">
     <qti-pre-condition>
-      <qti-member><qti-base-value base-type="identifier">{subject}</qti-base-value><qti-variable identifier="SUBJECTS"/></qti-member>
+      <qti-and>
+        <qti-not><qti-is-null><qti-variable identifier="SUBJECTS"/></qti-is-null></qti-not>
+        <qti-member><qti-base-value base-type="identifier">{subject}</qti-base-value><qti-variable identifier="SUBJECTS"/></qti-member>
+      </qti-and>
     </qti-pre-condition>
     <qti-assessment-section identifier="S{number}" title="{subject}" visible="true"><qti-assessment-item-ref identifier="I{number}" href="items/{subject}.xml"/></qti-assessment-section>
   </qti-test-part>"#
@@ -461,6 +464,30 @@ async fn a_candidate_is_presented_the_test_parts_of_the_subjects_their_entry_nam
     assert_eq!(first["position"], "I1");
     assert_eq!(second["position"], "I3", "{second}");
     assert_eq!(last["state"], "completed", "{last}");
+}
+
+/// platform/attempt-settings#Entry that names no part
+#[tokio::test]
+async fn a_start_of_an_entry_without_a_part_is_refused_until_staff_give_it_one() {
+    let published = Published::of_package(&subjects_package(), 1).await;
+    let entry = published.entry();
+    let entry_token = published.enter(entry).await;
+    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+
+    let refused = published.start(&entry_token).await;
+
+    assert_eq!(refused.conflict(), "nothing_presented");
+    let listed = published.entries().await;
+    assert_eq!(listed[0]["state"], "admitted", "{listed:?}");
+    assert_eq!(listed[0]["attempt_count"], 0, "{listed:?}");
+    let chosen = json!({ "SUBJECTS": { "list": { "identifier": ["chemistry"] } } });
+    entry_context(&published, entry, &chosen).await;
+    let access = (published.start(&entry_token).await).json_with(StatusCode::OK);
+    let token = access["candidate_session_token"].as_str().expect("a token");
+    let attempt = access["attempt"].as_str().expect("an attempt");
+    let path = ["v1", "attempts", attempt, "item"];
+    let first = provatia_kernel_testing::send_as_candidate(token, Method::GET, &path, None).await;
+    assert_eq!(first["position"], "I2", "{first}");
 }
 
 /// The package of a test of two parts, `P1` of 7,200 seconds and `P2` of
