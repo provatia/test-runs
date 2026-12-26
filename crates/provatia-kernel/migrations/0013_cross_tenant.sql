@@ -170,7 +170,7 @@ CREATE FUNCTION provatia_attempts_in_progress() RETURNS bigint
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
     AS $$
         SELECT count(*) FROM public.attempts
-        WHERE state = 'in_progress' AND removal IS NULL
+        WHERE state = 'in_progress' AND removal_job IS NULL
     $$;
 
 -- The attempts whose deadline passed by `checked_at`, the kernel's time, and
@@ -206,19 +206,19 @@ CREATE FUNCTION provatia_event_lags(checked_at timestamptz) RETURNS TABLE (tenan
         ) AS unread ON true
     $$;
 
--- The calls to CAT engines queued and not yet answered, and the failures
--- in a row of each, summed.
-CREATE FUNCTION provatia_cat_engine_calls() RETURNS TABLE (pending bigint, failed bigint)
+-- The failures in a row of the calls to CAT engines queued and not yet
+-- answered, summed.
+CREATE FUNCTION provatia_cat_engine_failures() RETURNS bigint
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
     AS $$
-        SELECT count(*), coalesce(sum(failures), 0) FROM public.cat_engine_calls
+        SELECT coalesce(sum(failures), 0) FROM public.cat_engine_calls
     $$;
 
 GRANT CREATE ON SCHEMA public TO provatia_metrics;
 ALTER FUNCTION provatia_attempts_in_progress OWNER TO provatia_metrics;
 ALTER FUNCTION provatia_attempts_overdue OWNER TO provatia_metrics;
 ALTER FUNCTION provatia_event_lags OWNER TO provatia_metrics;
-ALTER FUNCTION provatia_cat_engine_calls OWNER TO provatia_metrics;
+ALTER FUNCTION provatia_cat_engine_failures OWNER TO provatia_metrics;
 REVOKE CREATE ON SCHEMA public FROM provatia_metrics;
 
 -- provatia_expiry reads and deletes every tenant's expired idempotency keys,
@@ -318,7 +318,7 @@ REVOKE ALL ON FUNCTION
     provatia_attempts_in_progress,
     provatia_attempts_overdue,
     provatia_event_lags,
-    provatia_cat_engine_calls,
+    provatia_cat_engine_failures,
     provatia_delete_expired_idempotency_keys,
     provatia_delete_expired_candidate_session_tokens,
     provatia_delete_expired_events
@@ -331,7 +331,7 @@ GRANT EXECUTE ON FUNCTION
     provatia_attempts_in_progress,
     provatia_attempts_overdue,
     provatia_event_lags,
-    provatia_cat_engine_calls,
+    provatia_cat_engine_failures,
     provatia_delete_expired_idempotency_keys,
     provatia_delete_expired_candidate_session_tokens,
     provatia_delete_expired_events

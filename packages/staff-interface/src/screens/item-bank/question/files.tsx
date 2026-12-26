@@ -3,15 +3,7 @@
  * them, and the storing of another beside them.
  */
 import type { QuestionFile } from "@provatia/platform-client";
-import {
-  createContext,
-  type ReactNode,
-  use,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, type ReactNode, use, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 
 import { type Operation, useOperation } from "../../../api/operation.ts";
@@ -127,11 +119,9 @@ export function FilesOf({
   const made = useStableCallback(onRoot);
   /** The root the last file was stored in, which the next one waits for. */
   const last = useRef(Promise.resolve(root));
-  const [underway, setUnderway] = useState(0);
-  const isStoring = underway > 0;
-  useEffect(() => {
-    onStoring(isStoring);
-  }, [onStoring, isStoring]);
+  /** How many files are on their way. */
+  const underway = useRef(0);
+  const told = useStableCallback(onStoring);
   const files = useMemo<Files>(
     () => ({
       addressOf: (source) =>
@@ -141,9 +131,9 @@ export function FilesOf({
         last.current = Promise.all([last.current, storing]).then(
           ([before, stored]) => stored?.root ?? before,
         );
-        setUnderway((count) => count + 1);
+        underway.current += 1;
+        told(true);
         const stored = await storing;
-        setUnderway((count) => count - 1);
         if (stored !== undefined) {
           // React draws what an answer changes later than what typing does,
           // and what is typed until then would take the file back.
@@ -152,9 +142,11 @@ export function FilesOf({
             take(nameFrom(path, stored.path));
           });
         }
+        underway.current -= 1;
+        told(underway.current > 0);
       },
     }),
-    [root, path, made],
+    [root, path, made, told],
   );
   return <FilesContext value={files}>{children}</FilesContext>;
 }

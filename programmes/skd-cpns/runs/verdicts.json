@@ -59,6 +59,10 @@
     "verdict": "met",
     "runs": ["browser: score board"]
   },
+  "neighbours-see-different-items": {
+    "verdict": "met",
+    "runs": ["order-seed-1.json", "order-seed-2.json"]
+  },
   "overall-from-part-scores": {
     "verdict": "met",
     "runs": ["scores.json"]

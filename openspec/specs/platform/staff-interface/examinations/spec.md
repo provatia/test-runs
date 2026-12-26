@@ -276,6 +276,17 @@ The settings of an examination SHALL name each score a rank compares, and the ou
 - **WHEN** an author assembles a test of the sections "Reading" and "Listening" without scores for candidates, and it is offered
 - **THEN** the settings offer "Reading" and "Listening" to rank by, and no identifier such as `S1`
 
+### Requirement: Rank that is full
+Where the rank of an examination compares as many scores as it may, or every score of the test, its settings SHALL say so beside the button that adds one, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
+
+#### Scenario: Fifth score of a rank
+- **WHEN** an invigilator adds a fifth score to a rank, of a test that declares six
+- **THEN** "Rank by 5 scores at most." stands beside the button, which has the focus, and no score is offered
+
+#### Scenario: Every score of the test in the rank
+- **WHEN** an invigilator adds both scores of a test that declares two to a rank
+- **THEN** "Every score of the test is in the rank." stands beside the button, which has the focus
+
 ### Requirement: Quit password in the staff interface
 The invigilation screen of an examination taken in Safe Exam Browser, and its settings beside the configuration, SHALL show the quit password (`specs/platform/safe-exam-browser` "Reading the quit password") to a staff member whose roles give `invigilation:write`, once they ask for it, and SHALL say before that that the audit trail names who reads it. It SHALL be shown as the browser takes it, and SHALL be hidden again at a press.
 
@@ -484,11 +495,18 @@ The time of their own on the screen of a candidate SHALL be taken for the test a
 - **THEN** "Moons: 7:30" is shown, and there is no field for it
 
 ### Requirement: Rooms of an examination
-Until the close, the page of an examination SHALL lead whoever may change it to its rooms: those of its entries, those with hours of their own, and those staff are assigned to, in the order they open, each with the number of its candidates, its hours, and, for an administrator, who watches over it. A room with candidates that nobody watches over SHALL stand out, and so SHALL how many candidates have no room where others have one.
+Until the close, the page of an examination SHALL lead whoever may change it to its rooms: those of its entries, those with hours of their own, and those staff are assigned to, in the order they open, each with the number of its candidates and its hours. How many candidates have no room SHALL stand out where others have one.
 
 #### Scenario: Rooms of two sessions
 - **WHEN** an administrator opens the rooms of an examination of 340 candidates, where "Bandung 2" has 158 of them, the hours 13:00 to 13:30, and nobody assigned, and "Bandung 1" 180, the hours 08:00 to 08:30, and "Ani"
-- **THEN** "Bandung 1" stands first with 180, 08:00 – 08:30, and "Ani", and "Bandung 2" after it with 158, 13:00 – 13:30, and that it has no invigilator yet, and 2 candidates are said to have no room yet
+- **THEN** "Bandung 1" stands first with 180, 08:00 – 08:30, and "Ani", and "Bandung 2" after it with 158, 13:00 – 13:30, and that it has no invigilator of its own yet, and 2 candidates are said to have no room yet
+
+### Requirement: Staff of the rooms of an examination
+To an administrator, each room of an examination SHALL show who is assigned to the room itself, and a room with candidates that nobody is assigned to itself SHALL stand out. Whoever is assigned to the whole examination SHALL be named once, above the rooms.
+
+#### Scenario: Rooms of who created the examination
+- **WHEN** an administrator opens the rooms "Bandung 1", to which "Ani" is assigned, and "Bandung 2" of an examination that the coordinator "Citra" created
+- **THEN** "Citra" is named once, as assigned to the whole examination, and "Bandung 2" still stands out as without an invigilator of its own
 
 ### Requirement: Page of a room
 The page of a room SHALL change its hours, saying when the last of its candidates finishes by the time of the test, and, for an administrator, who is assigned to it, leaving their other assignments as they are. Once it has changed the hours of a room with candidates in a published examination, it SHALL say what the slips printed before say, and lead to printing that room's again.

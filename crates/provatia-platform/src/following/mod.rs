@@ -18,12 +18,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use provatia_kernel_client::{EventPosition, EventQuery, EventType, EventWait};
-use provatia_service::log;
 use provatia_service::transactions::unless_server_gone;
+use provatia_service::{Background, log};
 use serde_json::json;
 use sqlx::PgConnection;
-use time::OffsetDateTime;
-use tokio::task::JoinSet;
 
 use self::applying::{apply, opened};
 use self::effects::effects;
@@ -32,7 +30,7 @@ use crate::examinations;
 use crate::id::OrganizationId;
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
-use crate::kernel::{Kernel, Tenant, TenantError};
+use crate::kernel::{Kernel, Tenant, TenantError, with_cause};
 use crate::metrics::{Lag, Lags, log_unmeasured};
 use crate::organizations;
 use crate::results::releases;
@@ -81,8 +79,7 @@ pub struct Following {
 /// every [`ORGANIZATIONS_READ_INTERVAL`], and stops following one removed; the
 /// followers stop with this task.
 pub async fn follow_every_organization(following: Following) {
-    // Each follower is alone in its set, which ends it when it is dropped.
-    let mut followers: HashMap<OrganizationId, JoinSet<()>> = HashMap::new();
+    let mut followers: HashMap<OrganizationId, Background> = HashMap::new();
     loop {
         match unless_server_gone(organizations::list(following.database.pool())).await {
             Ok(listed) => {
@@ -90,23 +87,10 @@ pub async fn follow_every_organization(following: Following) {
                     .into_iter()
                     .map(|organization| organization.id)
                     .collect();
-                followers.retain(|organization, follower| {
-                    // It ends by itself after a panic alone, and begins anew.
-                    let ended = follower.try_join_next().and_then(Result::err);
-                    if let Some(error) = &ended {
-                        log::error(
-                            "following the kernel ended in a panic",
-                            [
-                                ("organization", json!(organization.to_string())),
-                                ("error", json!(log::chain(error))),
-                            ],
-                        );
-                    }
-                    ended.is_none() && listed.contains(organization)
-                });
+                followers.retain(|organization, _| listed.contains(organization));
                 for organization in listed {
                     followers.entry(organization).or_insert_with(|| {
-                        JoinSet::from_iter([follow(following.clone(), organization)])
+                        Background::start(follow(following.clone(), organization))
                     });
                 }
             }
@@ -117,12 +101,12 @@ pub async fn follow_every_organization(following: Following) {
 }
 
 /// Follows the kernel for `organization` until aborted, waiting after each
-/// failure, which is logged, longer the more follow one another. When a
-/// reader kept from an earlier read fails, the read is repeated at once with
-/// one made anew, whose failure is logged: the organisation's API credential
-/// may have been replaced since. The suspension of the organisation in the
-/// kernel is no failure: it is logged once, and the lag, which would grow
-/// until the reinstatement, is forgotten.
+/// failure, which is logged and from which on the lag grows, longer the more
+/// follow one another. When a reader kept from an earlier read fails, the read
+/// is repeated at once with one made anew, whose failure is logged: the
+/// organisation's API credential may have been replaced since. The suspension
+/// of the organisation in the kernel is no failure: it is logged once, and the
+/// lag, which would grow until the reinstatement, is forgotten.
 async fn follow(following: Following, organization: OrganizationId) {
     let lag = following.lags.of(organization);
     let mut delay = MIN_RETRY_DELAY;
@@ -132,13 +116,13 @@ async fn follow(following: Following, organization: OrganizationId) {
         let is_kept = kept.is_some();
         // A page's effects are a large future, kept on the heap.
         let reading = Box::pin(read_and_apply(&following, &lag, organization, kept.take()));
-        match unless_server_gone(reading).await {
+        match with_cause(unless_server_gone(reading)).await {
             Ok(reader) => {
                 kept = reader;
                 delay = MIN_RETRY_DELAY;
                 is_suspended = false;
             }
-            Err(error) if error.is_suspension() => {
+            Err(None) => {
                 lag.forget();
                 if !is_suspended {
                     log::info(
@@ -149,13 +133,14 @@ async fn follow(following: Following, organization: OrganizationId) {
                 is_suspended = true;
                 tokio::time::sleep(MAX_RETRY_DELAY).await;
             }
-            Err(_) if is_kept => {}
-            Err(error) => {
+            Err(Some(_)) if is_kept => {}
+            Err(Some(cause)) => {
+                lag.record_failure();
                 log::warning(
                     "following the kernel failed",
                     [
                         ("organization", json!(organization.to_string())),
-                        ("error", json!(log::chain(&error))),
+                        ("error", json!(cause)),
                     ],
                 );
                 tokio::time::sleep(delay).await;
@@ -222,14 +207,7 @@ async fn read_and_apply(
             return Ok(None);
         }
     };
-    // Read up to the log's end when the page is empty, and otherwise up
-    // to the first event it returned.
-    let first = page.data.first();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the lag is counted from the time the kernel gives an event, which this database does not keep"
-    )]
-    lag.record(first.map_or_else(OffsetDateTime::now_utc, |event| event.occurred_at));
+    lag.record(page.data.first().map(|event| event.occurred_at));
     let (effects, failure) = effects(following, &tenant, &page.data).await?;
     // A read that skips events of types not followed moves the position on
     // past the last event it returned.

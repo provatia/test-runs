@@ -19,7 +19,7 @@ Why Provatia is built as it is. `proposal.md` says what it is for; `specs/` says
 
 **Goals**
 
-- Each client reaches a service through its public API alone, and a test proves it; a platform credential does what a staff member does, but administer staff and credentials.
+- Each client reaches a service through its public API alone, and a test proves it; a platform credential does what a staff member does, but sign a report and administer staff, credentials, and the organisation's own settings.
 - The QTI runtime has no I/O, clock, or global state, and no correct response reaches a browser before the review policy allows it.
 - An automated check decides whether QTI 3.0.1 is implemented whole.
 - A candidate's name is held in one database, the assessment platform's.
@@ -151,7 +151,7 @@ The layers are held by checks:
 | What carries Apache-2.0 (the QTI libraries, the player, its tokens and components, and the clients of both APIs) depends on nothing under AGPL-3.0 | `scripts/check-licences.ts` |
 | `@provatia/candidate-interface` depends on neither React nor the staff interface, so a candidate's page loads Lit, the player, and the QR code's drawing alone | Its manifest, and the first-load budget of `specs/platform/candidate-interface` "First load of the candidate interface" |
 
-`provatia-service` and `provatia-api` depend on no other Provatia crate, and the library crates use neither outside their tests. Idempotency keys and authentication stay in each service: they own tables, and a crate that owned tables would be a shared schema. Notifications own none, so their outbox, their listener, and the waiting requests they wake are in `provatia-service`.
+Outside their tests, `provatia-service` and `provatia-api` depend on no other Provatia crate, and the library crates on neither. Idempotency keys and authentication stay in each service: they own tables, and a crate that owned tables would be a shared schema. Notifications own none, so their outbox, their listener, and the waiting requests they wake are in `provatia-service`.
 
 The crates and packages of the assessment platform sit in the same Cargo and pnpm workspaces as the rest. Their names, their dependency rules, guides of their own, and the spec group `platform/` keep a move to a directory of their own a matter of moving directories.
 
@@ -159,9 +159,9 @@ The crates and packages of the assessment platform sit in the same Cargo and pnp
 
 ### QTI
 
-#### All of QTI 3.0.1, checked by a coverage matrix
+#### All of QTI 3.0.1, each element and attribute in a fixture
 
-The runtime executes and the player renders every construct of the QTI 3.0.1 assessment test, section, and item information model, but `qti-custom-interaction` and `qti-custom-operator`, whose behaviour QTI leaves to a vendor; those are modelled, stored, and exported, and `specs/kernel/deliveries` "Deliverable content" refuses to deliver them. An `xi:include` with an `xpointer` is rejected (`specs/qti/content-packages` "Unresolvable inclusions"): QTI admits it, and no public document says which XPointer schemes content uses.
+The runtime executes and the player renders every construct of the QTI 3.0.1 assessment test, section, and item information model, but what it leaves to a vendor: `qti-custom-interaction`, `qti-custom-operator`, and a `qti-selection` or a `qti-ordering` that a vendor extends (interpretation INT-132). Those are modelled, stored, and exported, and `specs/kernel/deliveries` "Deliverable content" refuses to deliver them. An `xi:include` with an `xpointer` is rejected (`specs/qti/content-packages` "Unresolvable inclusions"): QTI admits it, and no public document says which XPointer schemes content uses.
 
 `provatia-conformance check` fails on an element or attribute of the XSD that no document of a fixture holds, unless `conformance/coverage-exclusions.tsv` says why (`specs/qti/conformance-suite` "Every element and attribute covered"). QTI 3.0.1 content depends on three other specifications, implemented too: the portable custom interaction API, CAT 1.0, and the QTI 3 profile of AccessForAll PNP 3.0.
 
@@ -169,13 +169,15 @@ The runtime executes and the player renders every construct of the QTI 3.0.1 ass
 
 #### The model is typed, and reading validates
 
-`provatia-qti` represents QTI as Rust types that cannot hold an invalid document: required attributes are fields, enumerations are enums, content models are sum types. Reading XML into the model is the validation; referential and type checks run once on the whole document, and diagnostics carry source positions. `specs/qti/content-model` "Lossless round trip" defines what a write keeps.
+`provatia-qti` represents QTI as Rust types that follow the XSD: required attributes are fields, enumerations are enums, content models are sum types. One statement after each struct says what each field holds of its element, and reading, writing, and the walk over content follow from it. Reading XML into the model is the validation, but for what `specs/qti/content-model` "What reading leaves to a validator" names; referential and type checks run once on the whole document, and diagnostics carry source positions. A model built in code is written as it is, and judged where it is read. `specs/qti/content-model` "Lossless round trip" defines what a write keeps.
 
-The XSD is used in tests alone: the writer's output is validated against it with `xmllint`, and `provatia-conformance model` fails on an element or attribute of it, or of the PNP profile's, that the model lacks. MathML 3 and SSML 1.1 content is kept as written and checked against declarations in `provatia-qti` of their schemas, with the W3C notices of those schemas; a test fails where the declarations and `xmllint` judge an element differently. The schemas and the `1EdTech/qti-examples` corpus are fetched by pinned URL and checksum, and not redistributed.
+The XSD is used in tests alone: the writer's output is validated against it with `xmllint`, and `provatia-conformance check` fails on an element or attribute of it, or of the PNP profile's, that the model lacks. MathML 3 and SSML 1.1 content is kept as written and checked against declarations in `provatia-qti` of their schemas, with the W3C notices of those schemas; a test fails where the declarations and `xmllint` judge an element differently. The schemas and the `1EdTech/qti-examples` corpus are fetched by pinned URL and checksum, and not redistributed.
 
 The crate also holds what `specs/qti/content-inspection` defines, so the rule for what a candidate may see is tested beside the model it applies to.
 
 *Alternative: validate against the XSD at run time.* `libxml2` would be a C dependency of every user of the crate, beside the typed model.
+
+*Alternative: `serde`.* It stops at the first fault of a document, and its errors name no line.
 
 #### The runtime is a pure state machine
 
@@ -189,7 +191,7 @@ The crate also holds what `specs/qti/content-inspection` defines, so the rule fo
 
 #### Outcome processing runs where something reads the outcomes
 
-Outcome processing "takes place each time the candidate submits the responses for an item (when in individual submission mode)" (QTI 3.0.1 information model, section 2.9), and reads every item. Each run starts from the outcomes' defaults, so the last alone decides the result; the earlier runs matter only to what reads the outcomes meanwhile, and to the random source and outcomes one run leaves the next (interpretation INT-054). A test is therefore examined when its content is built: where nothing reads its outcomes before it ends, a submission needs its own item alone, and outcome processing runs when the part ends (`specs/qti/test-processing` "Restoring some of the items" and "Submission with some of the items"). A session that holds every item processes its outcomes at each submission, and the conformance suite runs such sessions.
+Outcome processing "takes place each time the candidate submits the responses for an item (when in individual submission mode)" (QTI 3.0.1 information model, section 2.9), and reads every item. Each run starts from the outcomes' defaults, so the last alone decides the result; the earlier runs matter only to what reads the outcomes meanwhile, to a rule that draws a random number, and where a run may take more work than one may, since it then leaves the outcomes of the run before (interpretation INT-054). A test is therefore examined when its content is built: where nothing reads its outcomes before it ends, a submission needs its own item alone, and outcome processing runs when the part ends (`specs/qti/test-processing` "Restoring some of the items" and "Submission with some of the items"). A session that holds every item processes its outcomes at each submission, and the conformance suite runs such sessions.
 
 The session of an item the candidate never reached follows from the seed of its instance, so it is derived when read and never stored (`specs/qti/test-processing` "Session of an item never reached").
 
@@ -197,7 +199,7 @@ The session of an item the candidate never reached follows from the seed of its 
 
 #### A conformance suite written from public documents
 
-No official suite is available without membership, so `conformance/` is built here, as `specs/qti/conformance-suite` specifies: fixtures that are data only, each citing the public passage it derives from and written before the code it checks; the coverage matrix; and a record of each ambiguity with the reading taken, `conformance/interpretations.md`. The runner and its adapter protocol come first, since every later QTI task checks against fixtures.
+No official suite is available without membership, so `conformance/` is built here, as `specs/qti/conformance-suite` specifies: fixtures that are data only, each citing the public passage it derives from, and a record of each ambiguity with the reading taken, `conformance/interpretations.md`.
 
 The runner compares the values an adapter reports with a fixture's as JSON, and reads durations, which have several forms, with its own reader. It does not depend on `provatia-qti-runtime`, which `deny.toml` holds, so a fault there cannot hide a mismatch.
 
@@ -210,6 +212,12 @@ The runner compares the values an adapter reports with a fixture's as JSON, and 
 An installation runs PostgreSQL 17 or later and an object store, a directory or an S3-compatible service, of which the tests use SeaweedFS and no other was tried; a delivery whose content names one needs a CAT engine. There is no broker and no cache service: PostgreSQL holds the queues of work and the event logs beside the data, so a change commits together with its event and with the work it leaves, and `LISTEN` and `NOTIFY` wake the requests that wait for a change.
 
 *Alternative: a message broker for events and a cache for sessions.* Two more services, and a change and its event would not commit together.
+
+#### A service has one clock, that of its database
+
+What a service times goes by PostgreSQL's clock, which every instance reads with the rows it acts on: the time of an attempt, a lease, the window of an examination, an expiry, and the order of the audit trail (`specs/platform/operations` "One clock for every instance"). `docs/installing.md` "Clocks" lists what still goes by the computer of an instance, and how far that may be off.
+
+*Alternative: the clock of each instance's computer.* The runtime counts on from the last moment it was given, so where two computers differ by 2 seconds, each pair of requests they answer in turn takes 2 seconds from the candidate, and the difference must be watched and bounded for as long as the service runs.
 
 #### A script keeps an installation on one machine
 
@@ -241,12 +249,7 @@ A list of identifiers joined as a table, `unnest($1)`, is as unknown to planning
 
 #### API shape and identifiers
 
-Both APIs are JSON over HTTP under `/v1`, with QTI documents as XML, on the rules of `specs/services/api-conventions`. Identifiers are UUIDv7 values written `<prefix>_<base32>`, so they sort by creation time, which gives a list a stable order, and an identifier sent to an endpoint of another type is refused:
-
-| Service | Prefixes |
-|---|---|
-| Kernel | `ten`, `crd` (API credential), `itm`, `tst`, `sec`, `stm`, `ast`, `rot` (root), `dlv`, `att`, `fil` (candidate file), `res`, `ers` (erasure) |
-| Assessment platform | `org`, `stf`, `ses` (staff session), `pcr` (platform credential), `cnd` (candidate record), `grp`, `exm`, `ent`, `inc`, `rsp` (response to mark), `mrk`, `cor` (correction), `aud`, `prv` (preview), `pbl` (publication), `rsc` (rescoring), `krq` (request to the kernel), `int` (intervention); and the kernel's `tst`, `itm`, `sec`, `stm`, `rot`, `att`, `fil`, and `ers` for what it names there |
+Both APIs are JSON over HTTP under `/v1`, with QTI documents as XML, on the rules of `specs/services/api-conventions`. Identifiers are UUIDv7 values written `<prefix>_<base32>`, so they sort by creation time, which gives a list a stable order, and an identifier sent to an endpoint of another type is refused.
 
 A repeated request is answered from the resource it made or acted on, which its idempotency key names beside a digest of the request, so a secret shown once is never stored.
 
@@ -254,9 +257,17 @@ The OpenAPI document of each API is generated from its handlers, served, committ
 
 Content of every kind stands at one set of endpoints, `/v1/content`: the root element of a document and the prefix of an identifier say its kind, and the description gives each kind a type of its own, told apart by `kind`.
 
-*Alternative: endpoints for each kind of content.* 25 operations would do what seven do, and a client would pass the kind beside the identifier that states it.
+*Alternative: endpoints for each kind of content.* Four sets of them would do the same, and a client would pass the kind beside the identifier that states it.
 
 *Alternative: bare UUIDs.* An identifier of another type could not be refused, and a log would not show what an identifier names.
+
+#### An answer goes out before the rest of its request is read
+
+A service may refuse a request whose body still comes, as an upload with a credential that was revoked. It answers at once, then reads what still comes and drops it, for 30 seconds at most and 5 without a byte, nginx's defaults for the same, so that the client learns why and the connection serves its next request.
+
+*Alternative: close the connection with the answer.* The reset that follows can take the answer from a client that still sends (RFC 9112, section 9.6): a page that sends 30 MB learns in Firefox of a failed network alone.
+
+*Alternative: read the body first.* A person would wait for a whole upload to learn that it is refused.
 
 #### Secrets are random, and stored as digests unless they must be read back
 
@@ -272,7 +283,7 @@ Content of every kind stands at one set of endpoints, `/v1/content`: the root el
 | The quit password of an examination in Safe Exam Browser | Read back for the invigilator who types it | Sealed as the row above; its SHA-256 stands in the examination's configuration |
 | The LTI tool's API credential of a registration, and the private part of its signing key | Read back to call the kernel, and to sign | Sealed as the row above, under a key of the tool's configuration |
 
-Each credential, token, session, and link that a service issues begins with its tenant or organisation, so a request is routed before any row is read; an access code, which a person types, is found by its digest. A credential's prefix names its kind when it leaks. Issuing a new candidate session token is how a launch tool resumes an attempt or opens a completed one for review.
+Each credential, token, session, and link that a service issues begins with its tenant or organisation, so a request is routed before any row is read; an access code, which a person types, is found by its digest. A credential's prefix names its kind when it leaks. What is sealed keeps the rules of `specs/services/secrets`. Issuing a new candidate session token is how a launch tool resumes an attempt or opens a completed one for review.
 
 A client reads the tenant and scopes of its own API credential (`specs/kernel/access` "Reading the API credential of a request"), so the assessment platform checks the nine scopes an organisation needs without provoking a refusal on each operation.
 
@@ -284,7 +295,7 @@ A client reads the tenant and scopes of its own API credential (`specs/kernel/ac
 
 Such work is a row of a queue. A worker claims one with `SKIP LOCKED` and a lease, so that one instance does it at a time, and another takes up what the first left undone once the lease ends. A lease can end while its worker still runs, so every step is idempotent. A row that fails waits, longer each time up to a bound. No transaction stays open across an outbound call.
 
-The kernel has four queues, `attempt_deadlines`, `delivery_ends`, `bulk_jobs`, and `cat_engine_calls`, whose rows a worker claims through a function that names their tenant, and then processes in transactions of that tenant. Their lease is of 60 seconds, extended only by an update that names it, and a row that fails waits 1 second at first and 16 at most, so it costs 4 tries a minute and a deadline is still applied within seconds of its cause ending. Every change to an attempt locks its record first. A bulk job processes 10 attempts a claim and is released, so the jobs of every tenant take turns. What is done once for the installation, the gauges, the collection of the object store, and the deletion of expired records, runs in the instance that holds a lease on the database `main`; another takes it when the lease ends.
+The kernel has four queues, `attempt_deadlines`, `delivery_ends`, `bulk_jobs`, and `cat_engine_calls`, whose rows a worker claims through a function that names their tenant, and then processes in transactions of that tenant. A worker looks every second, and that of the calls to CAT engines, for which a candidate waits, at once when its own instance has queued one. Their lease is of 60 seconds, extended only by an update that names it. A row that fails waits 1 second at first and 4 minutes at most, and is then tried beside those that did not fail, so that it holds up none of them. Every change to an attempt locks its record first. A bulk job processes 10 attempts a claim and is released, so the jobs of every tenant take turns. What is done once for the installation, the gauges, the collection of the object store, and the deletion of expired records, runs in the instance that holds a lease on the database `main`; another takes it when the lease ends.
 
 *Alternative: a transaction held open for as long as the work runs.* No lease to extend; each call to a CAT engine and each bulk job would keep a connection, and hold back what a vacuum may remove from every table of the database.
 
@@ -306,11 +317,7 @@ A position is the event's number encrypted as one AES-256 block under a key of t
 
 #### An event is kept for 90 days, and what it told is read again after
 
-| What | Kept |
-|---|---|
-| An event of either log | 90 days, the longest a client may stop and go on as if it had not |
-| An attempt with its responses, its activity trail, and its result | Until its candidate is erased or its delivery deleted |
-| The audit trail, and the record of each entry's admissions | As long as the organisation, and as long as the entry |
+An event of either log is kept for 90 days, the longest a client may stop and go on as if it had not. What it told of is kept longer: an attempt until its candidate is erased or its delivery deleted (`specs/kernel/operations` "Attempts kept"), an entry's admissions as long as the entry, and the audit trail as long as the organisation.
 
 Events are deleted in the order of the log, so each log is whole from its first event. A read after a position whose next events are gone is refused, with the position of the log's end: the client reads the resources and then the events after that position, so a change made meanwhile is in one or the other, as the Kubernetes API answers a watch that begins too early (Kubernetes documentation, "Efficient detection of changes"). The kernel deletes expired events 1,000 a transaction in the instance that holds the lease, and the assessment platform as work of its queue. The LTI tool and the assessment platform do as their guides tell a client when their stored position is refused.
 
@@ -352,7 +359,7 @@ The kernel starts an attempt for whoever holds an API credential with `attempts:
 
 Reading a package expands each entry once, to check its size and its CRC-32, and keeps its place in the archive; whoever needs a file's bytes expands it anew, so an import holds the archive and the files it works on. An instance holds 256 MiB of packages at once, two of the greatest size, exports included; one beyond that waits 10 seconds for that room and 10 for its turn, and is then refused with the time after which to ask again, before Provatia's client gives up at 30 seconds. A document sent alone takes a turn of its own, since an import keeps its turn while it stores assets.
 
-The documents of a package are bounded apart: a document can take 200 times its text once read, and a ZIP archive can hold that text in a thousandth of its length. An import drops the model of an item or a stimulus once it is checked, keeping its references and variables, and counts what the rest will take from the text before it is parsed (`docs/kernel.md`, "The memory of a package's documents"): the documents of a package take at most 256 MiB less the package's length (`specs/kernel/content-repository` "Memory of a package's documents"), and a package at most 128 MiB ("Package size").
+The documents of a package are bounded apart: a document can take 150 times its text once read, and a ZIP archive can hold that text in a thousandth of its length. An import drops the model of an item or a stimulus once it is checked, and keeps its references and variables. It counts from the text of a document what reading it will take, before it reads it (`docs/kernel.md` "The memory of a package's documents"). The documents of a package take at most 256 MiB less the package's length (`specs/kernel/content-repository` "Memory of a package's documents"), and a package at most 128 MiB ("Package size"). An export counts in its own limit what it takes from the manifests of the imports its content came from, and reads them one after the other ("Manifests of an export").
 
 *Alternative: the body staged in the object store and read by ranges.* An import would hold no archive; each file read would be a request to the store, and the package library would become asynchronous.
 
@@ -382,20 +389,13 @@ A browser loads an asset from `/v1/assets/<grant>/<root>/<path>`, which the kern
 
 #### A delivery's end is the kernel's
 
-A delivery may state `ends_at`, at which the kernel closes it and completes every open attempt (`specs/kernel/deliveries` "End of a delivery"): the kernel measures time by its own clock, while a client ends attempts only as often as it looks and while it runs; the candidate reads the time left from the kernel, which shows only an end it holds; and a last response is accepted or refused at one moment for every candidate. A request after `ends_at` finds the end applied, as one after a time limit does, and the worker of `delivery_ends` completes the attempts no request touches within the bound of `specs/kernel/performance` "Simultaneous end", which also bounds attempts started together under one time limit. A changed `ends_at` reaches a candidate with the next response, at most one longest wait later.
+A delivery may state `ends_at`, at which the kernel closes it and completes every open attempt (`specs/kernel/deliveries` "End of a delivery"). A client would end attempts only as often as it looks, and while it runs. The candidate reads the time left from the kernel, which shows only an end it holds, and a last response is accepted or refused at one moment for every candidate. A request after `ends_at` finds the end applied, as one after a time limit does, and the worker of `delivery_ends` completes the attempts no request touches within the bound of `specs/kernel/performance` "Simultaneous end", which also bounds attempts started together under one time limit. A changed `ends_at` reaches a candidate with the next response, at most one longest wait later.
 
 *Alternative: the client terminates the open attempts at the end.* Attempts would end up to a minute apart, run on while the client is stopped, and the player would show 20 minutes to a candidate whose attempt ends in 5.
 
 #### Rules of an examination are settings of the delivery
 
-An examination states rules of its attempts that QTI has no attribute for, and the kernel holds them as settings of the delivery, which it enforces and the player shows. The same package then serves examinations that differ in them.
-
-| Setting | Stated in |
-|---|---|
-| The end waits until every question that holds an interaction is answered | `specs/kernel/deliveries` "End that waits for every answer" |
-| The time warns at the minutes stated before the end | "Time warning minutes" |
-| An answer is final once chosen | "Answers final when chosen" |
-| Test parts open and close at times of day | "Schedule of test parts" |
+An examination states rules of its attempts that QTI has no attribute for, such as an end that waits until every question is answered, answers that are final once chosen, or test parts that open and close at times of day. The kernel holds them as settings of the delivery (`specs/kernel/deliveries`), which it enforces and the player shows. The same package then serves examinations that differ in them.
 
 A schedule may be changed after the publication, as the window may, but only until the first attempt starts, so that an examination moved to another day keeps its parts in step. Every candidate's attempt also carries the supports the examination offers to all, such as contrast and text size, beside those of their own PNP document.
 
@@ -423,7 +423,11 @@ A test's selection draws different items for different candidates, each item as 
 
 A request is routed by the identifier its token begins with, and opens its transaction, takes its role, and sets its tenant in one round trip. Every write to an attempt, by the candidate, a client, or a worker, then locks the attempt record first, so a save never interleaves with a termination. A request restores what it reads or changes: a save, a play, a file, or a comment its item and the current one; a move or a submission the items it leaves and reaches; one that can end a part, or a test whose outcomes are read before it ends (decision "Outcome processing runs where something reads the outcomes"), every item. An answer that lists the moves available, as that to a move and the item view do, reads the key of every plan row beside them. The save identifier is the sender's and is stored in the activity trail, so a repeat is applied once. The `candidate` view of an item version is cached in each instance, bounded by bytes, since a version never changes.
 
+An attempt whose stored order of items or stored position its test cannot give is not repaired, since nothing says which of the two is wrong. It ends as of its last input, with the answers it holds, when a client terminates it and at its delivery's end (`specs/kernel/attempts` "Attempt that cannot continue").
+
 *Alternative: one serialised session per attempt, rewritten at each save.* The bytes of a save would grow with the test.
+
+*Alternative: go on from the order that the seed gives again.* A candidate would meet questions in the place of others they had answered.
 
 *Alternative: plan rows, item sessions, and the activity trail each hash-partitioned by attempt.* Partitions help when the rows in heavy use sit in one of them, when a scan of one replaces a scan of the table, or when dropping one deletes in bulk (PostgreSQL 17 documentation, "Table Partitioning"). A hash of the attempt spreads the attempts in progress over all of them, and no tenant and no age has a partition to drop. With eight partitions of each table the database spent more CPU on every operation of a candidate, and on removing attempts and on vacuum. They were ahead in one case: 8 connections that stored starts without pause stored 2,450 a second, and 1,850 in plain tables, a rate that the starts budgeted for 25 instances reach.
 
@@ -435,9 +439,7 @@ For each item a candidate retrieves, the kernel sends the `candidate` view of `p
 
 #### The kernel measures time, and a disconnection does not pause it
 
-The runtime computes durations from the timestamps it is given, and the kernel gives its own clock, which is PostgreSQL's: the statement that locks an attempt for a request reads the time with it. A candidate who disconnects is treated as present; `specs/kernel/candidate-session` "Kernel-enforced time" lists the intervals the clock stops for. A response given before a limit and delivered after it is refused unless the test sets `allow-late-submission`, since a timestamp from the device would let a candidate extend their own time. A person grants time or suspends the attempt.
-
-*Alternative: each instance's computer gives the time.* A runtime counts on from the last moment it was given, so where two computers differ by 2 seconds, each pair of requests they answer in turn takes 2 seconds from the candidate, and the difference must be watched and bounded for as long as the kernel runs.
+The runtime computes durations from the timestamps it is given, and the kernel gives those of its own clock: the statement that locks an attempt for a request reads the time with it (decision "A service has one clock, that of its database"). A candidate who disconnects is treated as present; `specs/kernel/candidate-session` "Kernel-enforced time" lists the intervals the clock stops for. A response given before a limit and delivered after it is refused unless the test sets `allow-late-submission`, since a timestamp from the device would let a candidate extend their own time. A person grants time or suspends the attempt.
 
 *Alternative: pause while the candidate is disconnected.* It helps a candidate on a poor network, and lets any candidate stop the clock by disconnecting.
 
@@ -496,12 +498,7 @@ Other tools can be built on the player's tool interface, so by decision "The ker
 
 The kernel suspends the attempt with the reason `break` at a request with a candidate session token, and resumes it at another. A suspension already stops the time of every timed unit, keeps every response, moves the close of a scheduled test part, and leaves the delivery's `ends_at` where it is; the trail, the events, waiting requests, and the restart of a player work for a break as they do for it.
 
-| Suspension | Its candidate ends it | A client ends it |
-|---|---|---|
-| Reason `break` | Yes | Yes |
-| By a client, or for `safe_exam_browser_required` | No | Yes |
-
-A client that suspends an attempt on a break takes the suspension over: the break ends there, which the trail records as that one suspension, and the candidate waits for the client.
+Its candidate ends a break, and no other suspension; a client ends either. One that suspends an attempt on a break takes the suspension over: the break ends there, which the trail records as that one suspension, and the candidate waits for the client.
 
 The request for a break carries an identifier, `save`, as a move does, and the return names the break it ends by it. A browser that repeats a request whose answer was lost, or a copy that arrives late, then neither starts a second break nor ends one the candidate has taken since. The state gives the identifier of the break, so that another browser can end it.
 
@@ -519,40 +516,19 @@ Without a limit a candidate may be out of the invigilator's sight for as long as
 
 *Alternative: keep the attempt suspended until an invigilator resumes it.* The limit would limit nothing where nobody invigilates.
 
-#### What a break stops, and what it does not
+#### A break does not move the end of the delivery
 
-| Clock | During a break |
-|---|---|
-| The test, a test part, a section, an item | Stands still |
-| A test part on a schedule | Closes later by the length of the break |
-| The delivery's `ends_at` | Runs on; the break ends with the attempt |
-| The stage a CAT engine is asked for | The call goes on; the stage waits for the candidate |
-| The preparation of a recording | Starts again on return |
-| A recording under way | Ends, and what it holds is the answer |
-
-An end that moved for one candidate would hold the room, the results, and the score board for all. The assessment platform instead tells staff, before a publication, how many candidates' breaks do not fit before the end, and they set a later one. It names none of them: an entry has no number before the publication, and a name would tell the need.
+A break stops the time of the test, its parts, sections, and items, and moves the close of a scheduled part, as any suspension does (`specs/kernel/breaks` "Break and the clocks"); the delivery's `ends_at` runs on. The assessment platform tells staff, before a publication, how many candidates' breaks do not fit before the end, and they set a later one. It names none of them: an entry has no number before the publication, and a name would tell the need. A recording under way ends with what it holds, as the player says first (`specs/player/rendering` "Break during a recording").
 
 The CAT engine learns nothing of a break: CAT 1.0 has no word for one, and INT-115 of the interpretation record keeps what an engine is told to what it needs. An engine that ends an idle session fails the next call, which `specs/kernel/adaptive-delivery` handles.
 
-*Alternative: refuse a break during a recording.* The need may not wait. The player says first that the recording will end.
+*Alternative: an end that moves for whoever took a break.* It would hold the room, the results, and the score board for all.
+
+*Alternative: refuse a break during a recording.* The need may not wait.
 
 #### A break is hidden, bounded, and recorded, and known to those who hold the examination
 
-Time is part of what an examination measures, and the candidate has read the question; that a candidate may take breaks tells of a disability. So both directions of misuse are answered:
-
-| Misuse | What answers it |
-|---|---|
-| Pausing without a grant, through the API | The kernel refuses by the attempt's own PNP document |
-| Reading a question, and looking the answer up during the break | The questions leave the page and the kernel gives none; the limit; the invigilator sees the break as it starts, and at which item |
-| Many short breaks at each hard question | The limit is on their sum; the trail holds each with its item |
-| Ending a suspension that an invigilator or Safe Exam Browser's check made | The candidate ends only a break |
-| Stopping a recording's preparation to gain time | Remains: a reload gains the same (`specs/player/rendering` "Recording lost with the page") |
-| Resuming everyone starts the time of a candidate who is away | Resuming an examination leaves breaks as they are |
-| An invigilator ends a break, or holds the candidate after it | The act is recorded with its actor, in the record and the report |
-| An examination too short for the breaks granted | Staff are told before the publication |
-| A reader of results learns that the candidate took breaks | No result, export, score board, or score report says it |
-
-No system keeps a candidate from thinking of a question during a break; the limit bounds it.
+Time is part of what an examination measures, and the candidate has read the question; that a candidate may take breaks tells of a disability. So the questions leave the page during a break and the kernel gives none, the limit is on the sum of the breaks, the trail holds each with its item and whoever ended it, and no result, export, score board, or score report says that there was one. `docs/threat-model.md` "Breaks" lists each misuse, of a candidate and of staff, with what answers it. Two remain. A break taken before a recording gives its preparation anew, as a reload does (`specs/player/rendering` "Recording lost with the page"), and nothing keeps a candidate from thinking of a question during a break, which the limit bounds.
 
 *Alternative: leave the question on the screen, as a pause of a video does.* A break without a limit would then be time without a limit.
 
@@ -591,13 +567,17 @@ An outcome that a scorer sets holds a value before anyone has scored it, so the 
 
 #### Rescoring adds an override and re-evaluates
 
-A rescoring is accepted only for a version that item processing accepts for re-evaluation, that declares the same externally scored outcomes, and that is not the one delivered. It records an override on the delivery, and a bulk job re-evaluates the item in each completed attempt after the last it visited, writes a result revision where the outcomes change, counts as skipped an attempt whose stored state cannot be used, and records `delivery.rescored` when every attempt is visited.
+A rescoring is accepted only for a version that item processing accepts for re-evaluation, that declares the same externally scored outcomes, and that is not the one delivered, but in the place of an annulment. It records an override on the delivery, and a bulk job re-evaluates the item in each completed attempt after the last it visited, writes a result revision where another version then scores the item or it is left out, and records `delivery.rescored` when every attempt is visited.
 
-An attempt that completes while the job runs is evaluated against the override at completion, under the same lock, and one the job reaches twice finds its outcomes unchanged, so each attempt gains at most one revision. Open attempts keep their plans; later attempts pin the replacement. Since the externally scored outcomes stay the same, a result's status never changes with a rescoring. What anyone is shown of a rescored item is the markup and assets of the version delivered, with the re-evaluated outcomes. The delivery lists each rescoring it accepted, so a client whose request went unanswered learns whether it took effect (`specs/kernel/results` "Rescoring progress and replacements").
+An attempt that completes while the job runs is evaluated against the override at completion, under the same lock, and one the job reaches twice already reflects the latest rescoring, so each attempt gains at most one revision. Open attempts keep their plans; later attempts pin the replacement. Since the externally scored outcomes stay the same, a result's status never changes with a rescoring. What anyone is shown of a rescored item is the markup and assets of the version delivered, with the re-evaluated outcomes. The delivery lists each rescoring it accepted, so a client whose request went unanswered learns whether it took effect (`specs/kernel/results` "Rescoring progress and replacements").
 
 An answer is scored by what its candidate was shown. The replacement's template processing runs from the seed of the item session. Where a variable that it only draws comes out otherwise, as from a wider range or after one draw more, it runs again with the values the session holds in the place of those drawn, and computes the others from them. The first run comes first because only it gives again what a rule made of a variable's own draw, such as twice it, or decided by a draw.
 
 A replacement that would still have shown the candidate something else is left out of the attempt's rescoring. The runtime tells by presenting the delivered version with both sets of values, so whatever a presentation can show is compared: printed text, MathML, object parameters, template blocks and inlines, and choices. The values given to a portable custom interaction all count, since what its module does with them cannot be told. Feedback does not count: it answers the candidate, and the answer it prints is what a rescoring corrects.
+
+What cannot be scored again keeps its score, and is named: the event of the end names each attempt skipped, whose stored state cannot be used (`specs/kernel/results` "Attempts that cannot be re-evaluated"), each result names the items left out of it, and staff are told of how many results that is so before they release them (`specs/platform/rescoring` "Results with a score a rescoring left").
+
+*Alternative: a rescoring that ends at the first attempt it cannot score.* One attempt would keep a corrected key from every other candidate.
 
 *Alternative: replace the pinned version in every plan.* Open attempts would see an item change under them, and a completed attempt's content could not be reproduced.
 
@@ -607,7 +587,7 @@ A replacement that would still have shown the candidate something else is left o
 
 #### A faulty item is annulled by a rescoring that names no version
 
-A question found without a right answer gives everyone who was given it the points it gives at most (`specs/kernel/results` "Annulling an item"). The rescoring says `annulled` in the place of a version, and the kernel derives what scores by: the item in force, whose response processing gives each numeric outcome its `normal-maximum`. The question itself gains no version, so the item bank holds none that gives points for nothing, and no later test takes one.
+A question found without a right answer gives everyone who was given it the points it gives at most (`specs/kernel/results` "Annulling an item"). The rescoring says `annulled` in the place of a version, and the kernel derives what scores by: the item in force, whose response processing gives each numeric outcome that it sets the `normal-maximum` of that outcome. The question itself gains no version, so the item bank holds none that gives points for nothing, and no later test takes one.
 
 The points go to who was given the item, one never opened too. Outcome processing reads every item of the plan, so a version that gives points for any answer also gives them to whom a pre-condition or a branch rule led past it; the runtime alone knows who that is, and scores them by the item as it was. The rescoring keeps the version whose points it gave, so that one who still writes then has the same points in the end as one who had finished.
 
@@ -627,19 +607,21 @@ What may differ is named, member by member of the model, and anything else is re
 
 A completed attempt keeps its items' outcomes, and runs the test's outcome processing over them again. An item's re-evaluation against the version it has, which the runtime also offers, would draw again what its response processing draws at random, and change a score the correction has nothing to do with.
 
-The kernel says what was corrected since a delivery in one request: each item whose latest version has another document than the one that scores the delivery, and the test where the scoring of its latest version differs from the one in force. An import gives each document of a package a new version, changed or not, so a list of the later versions would name every question of a package imported again for its table. An item is listed also when only its wording changed: to tell would read and parse both versions of each item, and a rescoring with it changes nothing.
-
-Each item of which that version pins a later one with another document is replaced by it in the same rescoring, since an outcome of the test may count the points of its items: a test assembled here declares the sum of their greatest scores, and one out of 100 divides by it. An item whose greatest score changes is therefore refused alone where the test declares a greatest score of its own, and goes with a version of the test that pins it. The kernel refuses it, where it also says what was corrected, so that the list and the refusal are one comparison and every client has both.
-
 A result names the version of the test and of each item that scored it, so an attempt whose score stays gains a revision too: "4 of 5" and "4 of 10" are the same points and another result, and an appeal is judged by the range the result names. It costs an attempt whose score stays what one whose score changes costs, three statements of the kernel, in the background; an attempt that never had the item gains none.
-
-*Alternative: refuse such an item in the assessment platform.* An LTI tool and a customer's own client rescore through the kernel, and would read "4 of 2".
-
-*Alternative: compute the test's greatest score anew from its items.* The kernel would write a number that the test's author declared, and could not tell a sum from a scale that only happens to equal it.
 
 *Alternative: run the corrected test as it is.* A picture replaced under the same path would change for whoever starts later, and the root of the corrected version would have to join those a delivery serves.
 
 *Alternative: name what may not differ, and take the rest.* A member that QTI or the model gains would pass unseen.
+
+#### The kernel says what was corrected, and refuses an item without the test that counts its points
+
+The kernel says what was corrected since a delivery in one request: each item whose latest version has another document than the one that scores the delivery, and the test where the scoring of its latest version differs from the one in force. An import gives each document of a package a new version, changed or not, so a list of the later versions would name every question of a package imported again for its table. An item is listed also when only its wording changed: to tell would read and parse both versions of each item, and a rescoring with it changes nothing.
+
+Each item of which that version pins a later one with another document is replaced by it in the same rescoring, since an outcome of the test may count the points of its items: a test assembled here declares the sum of their greatest scores, and one out of 100 divides by it. An item whose greatest score changes is therefore refused alone where the test declares a greatest score of its own, and goes with a version of the test that pins it. The kernel refuses it, where it also says what was corrected, so that the list and the refusal are one comparison and every client has both.
+
+*Alternative: refuse such an item in the assessment platform.* An LTI tool and a customer's own client rescore through the kernel, and would read "4 of 2".
+
+*Alternative: compute the test's greatest score anew from its items.* The kernel would write a number that the test's author declared, and could not tell a sum from a scale that only happens to equal it.
 
 *Alternative: the assessment platform makes the list.* It would ask the kernel for each item of the test, some hundreds of requests, and compare in a second place what the kernel compares before a rescoring.
 
@@ -688,7 +670,7 @@ A move, a submission, and the end are sent again like a save until answered. A m
 
 #### What is typed is saved once for a pause
 
-A field that takes text gives it to the attempt controller once no key follows for 1 second, and every 5 seconds while keys follow, so an essay typed at 4 characters a second makes one request every 5 seconds where saving each key would make 20; 1,000 candidates typing at 3 keys a second would otherwise ask 3,000 saves a second of a kernel budgeted for 500 an instance (`specs/kernel/performance` "Kernel performance budget"). Both times are chosen; the second is the most a candidate types again after a fault of the device. The text is given at once before anything that could lose it (`specs/player/rendering` "What is typed is given before it can be lost"). The attempt controller holds each response it is given, so an interface of a host's own decides when it gives one, and sends the newest version of an answer first: half an hour of typing without a connection leaves 360 versions on the device, 1.3 MB of a text that grows to 7 kB, of which the kernel keeps the last it takes, and the time may end while the others are on their way.
+A field that takes text gives it to the attempt controller once no key follows for 1 second, and every 5 seconds while keys follow. An essay typed at 4 characters a second thus makes one request every 5 seconds, where saving each key would make 20. 1,000 candidates typing at 3 keys a second would ask 3,000 saves a second of a kernel budgeted for 500 an instance (`specs/kernel/performance` "Kernel performance budget"). Both times are chosen; the second is the most a candidate types again after a fault of the device. The text is given at once before anything that could lose it (`specs/player/rendering` "What is typed is given before it can be lost"). The attempt controller holds each response it is given, so an interface of a host's own decides when it gives one. It sends the newest version of an answer first. Half an hour of typing without a connection leaves 360 versions on the device, 1.3 MB of a text that grows to 7 kB; the kernel keeps the last it takes, and the time may end while the others are on their way.
 
 *Alternative: the attempt controller delays sending and holds each key on the device.* The device would write the whole text at each key, and a choice, which needs no pause, would wait for one.
 
@@ -721,15 +703,19 @@ The kernel numbers the questions of an attempt from `data-questions`. A page of 
 
 The design tokens name a font family for Japanese, one for Korean, and one for Arabic, each from the fonts that the systems `docs/player.md` supports install, and the player sets content of those languages in them, as it lays right-to-left content out right to left (`specs/player/design-system` "Fonts of Japanese, Korean, and Arabic"). So kanji take their Japanese forms, and a package states its text in its own language with nothing downloaded. Furigana over kanji, which the samples of JLPT print, are the HTML `ruby` that QTI 3 content holds and the player passes to the browser.
 
-A formula needs a font with mathematics tables, without which a root is drawn too small. On a device that has none, as one with Android, the player loads its own, cut to the characters of formulas, with the first formula (`specs/player/rendering` "Font of formulas").
-
 *Alternative: fonts of every script served with the player.* Every candidate would download fonts of scripts that few of them read, and the player would carry their licences.
+
+#### The player draws the mathematics that browsers leave out
+
+QTI 3 content holds MathML 3, of which browsers draw the part that MathML Core names. Left to them, one shows each `menclose` as a long division and another without its lines, and the numbers of a sum in columns run together into one. So the player draws the rest with what every browser has (`specs/player/rendering` "Mathematics that browsers do not draw"), and `docs/player.md` "Limits" lists what is still not drawn. A formula needs a font with mathematics tables, without which a root is drawn too small. On a device that has none, as one with Android, the player loads its own, cut to the characters of formulas, with the first formula ("Font of formulas").
+
+*Alternative: a library that typesets formulas, such as MathJax.* It would draw by code of its own what every browser draws already, and bring that code and its fonts to every candidate whose test holds a formula.
 
 #### Content runs in the direction of its language
 
 An imported question may state that it is in Arabic and not that it runs from right to left: the default of `dir` is `auto`, by which QTI leaves the direction to the rendering system. The player takes it from the language, for a body and for each element that states a language of its own (`specs/player/rendering` "Direction of content that states none", INT-139), and the staff interface shows the fields of a question by the same function. What the assessment platform writes states `dir` all the same, for a player that infers nothing.
 
-*Alternative: `auto` as HTML reads it.* It is the direction of the first letter that has one. An Arabic question that begins with "DNA" runs from left to right by it, with its full stop at the wrong end, and an Indonesian one that begins with an Arabic word from right to left.
+*Alternative: `auto` as HTML reads it.* The first letter that has a direction would decide, and turn an Arabic question that begins with "DNA".
 
 *Alternative: the direction of the body alone, which what stands in it inherits.* Two Arabic words in an Indonesian sentence, each marked with its language alone, change places in every browser, and the rubric blocks and feedback of a test, which has no language, could state one for their paragraphs in vain.
 
@@ -760,7 +746,9 @@ A recording under way is in memory alone. A reload loses it, and the interaction
 
 #### A shared stimulus keeps playing across the questions that share it
 
-The player keeps a shared stimulus in place while the candidate moves between items that refer to it, so its recording plays on, as one recording of IELTS Listening does across its 40 questions in four parts, as the format sheet of IELTS Academic cites from the IELTS partners. When the candidate moves to an item that does not share it, the stimulus leaves and its recording stops, as any media does.
+The player keeps a shared stimulus in place while the candidate moves between items that refer to it, so its recording plays on, as one recording of IELTS Listening does across its 40 questions in four parts, as the format sheet of IELTS Academic cites from the IELTS partners. When the candidate moves to an item that does not share it, the stimulus leaves and its recording stops, as any media does; when they return it is as they left it, and a recording that plays once goes on from where it stopped. A rubric block that is heard, such as directions, is kept alike.
+
+*Alternative: the stimulus drawn anew at each return.* A recording that plays once would be heard as often as the candidate goes and comes back.
 
 *Alternative: one item that holds forty questions.* The list could count them, by `data-questions`, and none could be flagged or reached by itself.
 
@@ -814,18 +802,18 @@ Scores are published beside the reads of the event log, a bounded number at once
 
 #### A request that changes both services asks the kernel first
 
-The assessment platform holds what the kernel leaves to its clients, admission, personal data, and staff, and of what the kernel holds only copies: of a test version, which never changes, its outline and the identifiers of its items; of an attempt, its times and breaks, and the title and number of each item to mark; of a result, the numeric test outcomes and those that await a score, so that a rank is computed without the kernel, and what a score report shows, so that a report stays as issued. Content, responses, and results are read from the kernel when needed. Whatever of the kernel an examination needs is reached through it, so an institution needs no second client (`specs/platform/organisations` "Built on the public API").
+The assessment platform holds what the kernel leaves to its clients: admission, personal data, and staff. Of what the kernel holds it keeps copies alone: of a test version, which never changes, the outline and the identifiers of its items; of an attempt, its times and breaks, and the title and number of each item to mark; of a result, the numeric test outcomes and those that await a score, so that a rank is computed without the kernel, and what a score report shows, so that a report stays as issued. Content, responses, and results are read from the kernel when needed. Whatever of the kernel an examination needs is reached through it, so an institution needs no second client (`specs/platform/organisations` "Built on the public API").
 
-Some requests change both: a start starts an attempt, a publication creates a delivery, a release revokes tokens and may change a review policy, a settled response supplies scores, an erasure removes a candidate. No transaction spans the two. Each asks the kernel first and commits its own change after the answer, and what it asks is something a repeat does not double:
+Some requests change both: a start starts an attempt, a publication creates a delivery, a release revokes tokens and may change a review policy, a mark or a correction supplies scores, an erasure removes a candidate. No transaction spans the two. Each asks the kernel first and commits its own change after the answer, and what it asks is something a repeat does not double:
 
 | Request to the kernel | A repeat |
 |---|---|
 | Starting an attempt | Returns the open one (`specs/kernel/attempts` "Starting an attempt") |
 | Creating a delivery | Carries an idempotency key derived from the examination and a digest, keyed by the sealing key, of what the delivery is made from, so a draft changed after a failed publication makes another delivery; the queue deletes the one no examination names once the kernel's idempotency window is over |
-| Scores of a settled response | Each request, of up to 100 outcomes, carries the key `<rsp>-<place>`, the place of those outcomes among the response's, and sends only those the result still awaits |
+| Scores that marks and corrections give | Each request, of up to 100 outcomes, carries a key derived from the scores and from when the response was last marked or corrected, and sends only those the result does not hold |
 | Any other that creates or acts | Carries a key derived from the idempotency key of the request served, or from the work it belongs to, such as an erasure or a preview |
 
-An erasure, a close, a change of `ends_at`, and the deletion of an examination are stored with who asked before the kernel is asked, so the queue completes or drops one whose answer was lost (`specs/platform/api-conventions` "Kernel failures"). A score from elsewhere is stored first too, since the entry holds it whether or not there is a result yet (decision "A score from elsewhere is held with the entry"). The assessment platform follows each organisation's tenant's event log from a stored position, and applies a page of events in the transaction that advances it (`specs/platform/operations` "Following the kernel").
+An erasure, a close, a change of `ends_at`, the deletion of an examination, a mark, and a correction are stored with who asked before the kernel is asked, so the queue completes or drops one whose answer was lost (`specs/platform/api-conventions` "Kernel failures"). A score from elsewhere is stored first too, since the entry holds it whether or not there is a result yet (decision "A score from elsewhere is held with the entry"). The assessment platform follows each organisation's tenant's event log from a stored position, and applies a page of events in the transaction that advances it (`specs/platform/operations` "Following the kernel").
 
 *Alternative: a kernel extension loaded as a module.* It could reach past the API.
 
@@ -833,19 +821,25 @@ An erasure, a close, a change of `ends_at`, and the deletion of an examination a
 
 Work that no request triggers, such as ending admission at `closes_at`, closing, removing previews, completing an erasure, or deleting expired records, is a row of `queued_work` for each organisation and kind, claimed with a lease, so two instances close an examination once. The transaction that creates work queues its kind, due when the work is, and the worker deletes the row when none is left; the row of expired records stays, due when the first record expires, so an organisation without work costs one run in 90 days, and an idle instance's statements do not grow with its organisations. A worker looks every 15 seconds, a time chosen, and takes two rows of any kind at once, and a third that is a close, a change of an end, an intervention, or a rank, so none of these four waits for long work such as cohort scores, whoever's it is (`specs/platform/examinations` "Closes beside long work"). Of one organisation it takes at most one of the four and one of the rest, so one organisation's thousands of erasures leave room for every other.
 
+A run goes on past a resource on which the kernel refuses the work, or fails (`specs/platform/operations` "Work due on one resource"), and ends at a failure that every other would meet, such as a kernel that does not answer. One examination whose close is refused would otherwise keep the others of its organisation open.
+
 *Alternative: a worker that scans every organisation at an interval.* Its work would grow with the organisations of an installation, busy or not.
+
+*Alternative: a row for each resource.* The failure of one would hold up no other. An organisation's thousands of erasures would be as many rows, each claimed and deleted, beside the erasures themselves.
 
 *Alternative: one of the two places kept for closes.* Cohort scores and score reports, each promised within 60 seconds, would then be made for one organisation at a time on an instance.
 
 #### Events and audit records are two tables of rows that nothing changes
 
-Both are append-only rows, written in the transaction of their change; a refused request's audit record is written in a transaction of its own. They are two tables because they answer two readers: an event tells a client that a state changed, and an audit record tells an administrator who asked for what, a refusal and a sign-in included. Neither holds a name or a secret. Both name people by identifier, which makes them personal data ([Data protection](../../../../docs/data-protection.md#what-is-kept)); an erasure leaves them, and leaves nothing that says whose identifier it was. A staff member's name and address stand in their own row alone, so removing both leaves every record as it was; the row stays, because signatures refer to it, and because an administrator still finds under it what the former staff member did. The signature of a report holds the name its signer had, because the report shows who vouched for the examination. A client reads events as often as it chooses; no read waits for the next one, since no screen needs it.
+Both (`specs/platform/events`, `specs/platform/audit`) are append-only rows, written in the transaction of their change; a refused request's audit record is written in a transaction of its own. They are two tables because they answer two readers: an event tells a client that a state changed, and an audit record tells an administrator who asked for what, a refusal and a sign-in included. Neither holds a name or a secret. Both name people by identifier, which makes them personal data ([Data protection](../../../../docs/data-protection.md#what-is-kept)); an erasure leaves them, and leaves nothing that says whose identifier it was. A staff member's name and address stand in their own row alone, so removing both leaves every record as it was; the row stays, because signatures refer to it, and because an administrator still finds under it what the former staff member did. The signature of a report holds the name its signer had, because the report shows who vouched for the examination. A client reads events as often as it chooses; no read waits for the next one, since no screen needs it.
 
 *Alternative: one table for events and audit records.* Every client with `events:read` would read who signed in and what was refused.
 
 *Alternative: delete the row of a staff member who left.* The signatures that refer to it would go with it, and nobody could tell the identifier of a former staff member in a mark from a wrong one.
 
 #### Staff sign in with a password and a time-based one-time password
+
+What `specs/platform/sign-in` requires rests on these:
 
 | Rule | Value | Source |
 |---|---|---|
@@ -854,7 +848,7 @@ Both are append-only rows, written in the transaction of their change; a refused
 | Blocklist | A committed list, and what is made of nothing but the names of the product, the organisation, and the staff member, or their email address | The same section, which names "the name of the service, the username, and derivatives thereof", and compares the entire password, not words it holds |
 | One-time password | TOTP, HMAC-SHA-1, 6 digits, 30-second step, 160-bit secret; the current step and the one before; each code once | RFC 6238, sections 4.1 and 5.2; RFC 4226, section 4 |
 | Failed sign-ins | Counted for each device cookie, and once for browsers without one; 15 minutes' refusal after 10 in a row, and until a reset after 100 | NIST SP 800-63B-4, section 3.2.2, bounds it at 100; 10 and 15 minutes are chosen. OWASP, "Slow Down Online Guessing Attacks with Device Cookies": nobody locks a staff member out of their own browser |
-| Device cookie | Issued at each sign-in and at an invitation or reset link, valid 90 days | The same page; 90 days is chosen |
+| Device cookie | Issued at each sign-in and at an invitation or reset link, valid 90 days; a browser holds those of the 10 staff members who signed in there last | The same page; both numbers are chosen |
 | Staff session | Ends after 1 hour without a request and after 12 in all; the last request is written at most once a minute | NIST SP 800-63B-4, section 2, AAL2: at most 1 hour inactive and 24 in all; 12 is one working day |
 | Confirmation | Password and code within the last 10 minutes, before a change of who signs in | OWASP ASVS 5.0.0, 7.5.1 and 7.5.2, which state no time, nor does NIST SP 800-63B-4; 10 minutes are chosen: long enough to add ten colleagues, shorter than the hour of an unattended session |
 | Cookie | `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` | OWASP Session Management Cheat Sheet |
@@ -872,7 +866,7 @@ The code that completes an enrolment signs in. The staff member has just set the
 
 #### No name or reference starts as a formula does
 
-Two files hold names beside generated values as comma-separated values: the results of an examination, and the invitation links of an import of staff members. OWASP's "CSV Injection" (https://owasp.org/www-community/attacks/CSV_Injection) lists the leading characters a spreadsheet reads as a formula and states that no escaping is safe for every program. So those characters are refused at the start of a name, a reference, a group, or a room where they enter (`specs/platform/candidates` "Names and references are not formulas"), and a text outcome that starts with one is written in the JSON binding of QTI values (`specs/platform/results` "Exported outcomes are not formulas").
+Two files hold names beside generated values as comma-separated values: the results of an examination, and the invitation links of an import of staff members. OWASP's ["CSV Injection"](https://owasp.org/www-community/attacks/CSV_Injection) lists the leading characters a spreadsheet reads as a formula and states that no escaping is safe for every program. So those characters are refused at the start of a name, a reference, a group, or a room where they enter (`specs/platform/candidates` "Names and references are not formulas"), and a text outcome that starts with one is written in the JSON binding of QTI values (`specs/platform/results` "Exported outcomes are not formulas").
 
 *Alternative: a quote before a formula's first character on export.* The prefix becomes data for a program that imports the file, and Excel can remove it on a save.
 
@@ -884,7 +878,7 @@ An organisation that numbers the candidates of each year from 001 imports this y
 
 #### A copy of a person's data is one file of one request
 
-A candidate may ask the organisation for what it holds about them. In Indonesia it owes them the copy, with the trail of what was done to their data, within 3 × 24 hours of the request (Law 27 of 2022, articles 7 and 32, https://jdih.komdigi.go.id/produk_hukum/view/id/832/t/undang-undang-nomor-27-tahun-2022). So the screen of the candidate saves it: an archive of what the API gives of that person part by part, and of the files they uploaded. The request needs every scope that reads a part, so it shows nobody more than they could read before, and the audit trail records it. Results that await their release are left out and named, since the copy would tell them before the examination does; where no release follows, the close ends the wait. Of the photo it says that one is held, since the organisation has the original.
+A candidate may ask the organisation for what it holds about them. In Indonesia it owes them the copy, with the trail of what was done to their data, within 3 × 24 hours of the request ([Law 27 of 2022](https://jdih.komdigi.go.id/produk_hukum/view/id/832/t/undang-undang-nomor-27-tahun-2022), articles 7 and 32). So the screen of the candidate saves it: an archive of what the API gives of that person part by part, and of the files they uploaded. The request needs every scope that reads a part, so it shows nobody more than they could read before, and the audit trail records it. Results that await their release are left out and named, since the copy would tell them before the examination does; where no release follows, the close ends the wait. Of the photo it says that one is held, since the organisation has the original.
 
 *Alternative: a script in the guide that gathers the parts.* It needs a terminal and a credential with every scope, which whoever receives the request seldom has, and a kind of data added later is missing from it until somebody thinks of it.
 
@@ -930,7 +924,7 @@ A question is stored in a root made for it, and a question about a passage in th
 
 #### A save is a version, and there are no drafts on the server
 
-What is unsent stays in the author's browser, as for an assembled test: a new question outlives the browser, and a change of a saved one is held by its page. The browser keeps one draft of a screen for all its tabs, which no tab but the one that wrote it overwrites or deletes, and asks before another tab that holds one is closed. A saved question has passed every check and can be used. Two authors who change one question make two versions, and the second is told. The browser thus holds the right answer of an unsent question; it is deleted at the sign-out and at another's sign-in, and `docs/threat-model.md` says so.
+What is unsent stays in the author's browser, as for an assembled test: a new question outlives the browser, and a change of a saved one is held by its page. The browser keeps one draft of a screen for all its tabs, which no tab but the one that wrote it overwrites or deletes, and asks before another tab that holds one is closed; the test of a template, whose sections are screens of their own, is one draft of all tabs (`specs/platform/staff-interface/actions` "Drafts of two tabs"). A saved question has passed every check and can be used. Two authors who change one question make two versions, and the second is told. The browser thus holds the right answer of an unsent question; it is deleted at the sign-out and at another's sign-in, and `docs/threat-model.md` says so.
 
 *Alternative: drafts in the assessment platform, with the states "draft" and "ready".* They need a table, a lock or a merge, a rule for who sees them, and their removal, to save an author from one thing: continuing on another computer. The picker would have to hide what is not ready; here nothing unready is in it.
 
@@ -944,18 +938,9 @@ An item is read as a question, written back, and the two models are compared. Wh
 
 *Alternative: mark the items written here, and open those alone.* An organisation that arrives with a package of plain choice items could correct none of them.
 
-#### What a question may carry, and who may change it
+#### Whoever writes questions uses them, and no second person approves
 
-| Threat | What prevents it |
-|---|---|
-| A text carries a script, an event handler, or a scripting URL to candidates | The library refuses them in every document (`specs/qti/content-model` "Markup restricted to the QTI HTML subset"), and the question admits less still |
-| A picture is a document that runs | Files are recognised by their bytes; pictures are JPEG or PNG and are encoded anew, one at a time in an instance and within 96 MiB, by the size their header states; the kernel sends files with a sandbox policy |
-| A photograph tells where it was taken | Encoding anew leaves the metadata out. Of a sound and a video it is kept, and the staff guide says so |
-| Questions are read before the examination | `content:read` is held by authors and administrators alone, and staff who release results read the questions of a result once its examination is closed; a preview is opened by a token given to whoever started it; the browser forgets unsent questions at the sign-out |
-| A question is changed under an examination | Examinations pin versions; a correction reaches one only by a rescoring, which needs `results:write` |
-| Nobody knows who changed a right answer | `content.write` names the actor and the version, and versions are immutable |
-
-Whoever holds `content:write` writes and uses a question; there is no scope for reviewing.
+Whoever holds `content:write` writes and uses a question; there is no scope for reviewing. The audit trail names who wrote each version, and `docs/threat-model.md` "Content of the item bank" lists what a question could carry or give away, with what answers it.
 
 *Alternative: a second person approves before a question can be used.* A school of one author could hold no examination, and no demand of a simulated programme asks for it. Its smallest form would be one fact on a version, "checked by", shown in the picker and warned of at the publication; nothing here stands in its way.
 
@@ -1045,39 +1030,24 @@ QTI's HTML subset and shared classes are far more than a teacher asks for. The e
 
 #### Many questions are pasted
 
-Teachers have questions in documents. The form with numbered questions, lettered options, and an answer line is an established one ([Aiken](https://docs.moodle.org/en/Aiken_format)), and is nearly how such documents are written; cells copied from a spreadsheet arrive as rows of text. The page reads both in the browser, shows what it read, and saves each question by the operation for one, with a key of its own, so that an interruption repeats nothing. A formula, a table, or a picture that cannot be read is left out, and the page names the question it belonged to, since a question that has lost its picture reads as whole. Once saved it stays in a list on the page, which the browser keeps, until its author has opened it or put it aside: only the author knows whether the question needs the picture.
-
-The line of an answer is found by the words teachers begin it with. Behind "Answer", "Jawaban", and "Kunci" a colon is enough, since candidates would read what stands there as the end of the last option; "Jawab", "Key", and "Ans" also begin instructions, "Jawab soal berikut:", so with words between them and the colon they need a letter. What names no one option is shown beside the question.
-
-*Alternative: any last line that ends in a letter.* An option may end so, "vitamin C".
-
-Documents often hold their keys together at the end. Two or more numbers there, each with a letter, are the answers of the questions with these numbers, and what follows the keys of one part begins the next, whose questions may count from 1 again. Before the options of a question such lines are of its text: a question may list the elements C, N, and O.
-
-*Alternative: keys matched by their order.* It would serve questions without numbers. One question that was not read would give each after it the key of another, and nothing on the page would show it.
-
-A picture is a mark with its number in the text, `[picture 1]`, which its author moves, deletes, and takes back as a word. Its file is stored beside the questions as one that is chosen in the editor is, and its description begins with what the document says of it, unless that names a file. Word and LibreOffice Writer name in `text/html` a file of the author's computer, which no page may read, and hold its bytes in `text/rtf`. Nothing but the order says which picture of the one is which of the other, so they are taken where both hold as many. Safari gives a page no `text/rtf` and names each picture by an address that the content security policy keeps the page from reading, so there a picture comes along when it is copied on its own.
-
-*Alternative: a field that shows the pictures.* It would hold the document's lists too, whose numbers and letters are no text in the HTML of every program, and the page reads questions by these.
-
-The options keep the letters of the document, since an explanation names them, where a question that is written here has none until its author asks for them.
-
-A row for each question opens it as candidates will see it: the item renderer of the player draws the one interaction that a pasted question has, and only in the rows that were opened, so that 110 questions are looked through without storing one.
-
-*Alternative: a preview attempt for each question.* It would store an item for every question that is looked at, and remove it again. What a preview shows beyond the question, such as the time, belongs to a test.
-
-*Alternative: every question open.* The few that lack something would be lost among the others, and each would be drawn at every paste.
-
-Points of each option stand on the answer line, `A5 B4 C3 D2 E1`, so that the options stay as they were written: a number in parentheses behind an option could be a part of its text.
-
-An explanation goes through the options by their letters and counts its steps, so neither a letter nor every number ends it. The next number does, and a line before options that have an answer of their own. Where questions have no numbers, an empty line does. The page shows each explanation with its question, where its author sees one that took too much.
-
-A question without options is an essay where words stand in the place of the letter, or where it has an explanation: a heading has neither, and one whose answer is a letter, or the number of a line in its text, had options that were not read. The words are its guide for markers, since candidates read an explanation where their review shows it, and what a teacher writes for whoever marks is not always meant for them.
-
-*Alternative: every question without options is an essay.* Each heading, and each question whose options were not read, would be saved as something to write.
+Teachers have their questions in documents, nearly always numbered, with lettered options and an answer line, an established form ([Aiken](https://docs.moodle.org/en/Aiken_format)), or in a spreadsheet, whose cells arrive as rows of text. The page reads both in the browser, shows what it read, and saves each question by the operation for one, with a key of its own, so that an interruption repeats nothing (`specs/platform/staff-interface/questions` "Pasted questions" and those after it).
 
 *Alternative: a template to fill and upload.* It moves the work into a file whose headings must not be changed, and shows errors by row number.
 
 *Alternative: an operation for many questions.* It needs an answer for a part that succeeded, and saves requests that no one waits for.
+
+What a reading gets wrong must show, since a wrong key reads as a right one, and a question that has lost its picture as whole:
+
+| Choice | Not taken |
+|---|---|
+| The line of an answer begins with a word that names it | Any last line that ends in a letter: an option may end so, "vitamin C" |
+| Letters that a comma or "and" joins are right together, `Answer: A, C`, as documents write a key of several answers | "A or C", "A/C", and "A C" too: either may count, or the line may come from an answer sheet, so the page asks |
+| Keys at the end of a document are matched by the number of their question | By their order, which would serve questions without numbers: one question that was not read would give each after it the key of another, and nothing on the page would show it |
+| The points of each option stand on the answer line, `A5 B4 C3 D2 E1` | In parentheses behind each option: such a number could be a part of its text |
+| A question without options is an essay where it has a model answer or an explanation, and the model answer is its guide for markers | Every question without options: each heading, and each question whose options were not read, would be saved as something to write. The model answer as the explanation, which candidates read: what a teacher writes for whoever marks is not always meant for them |
+| A picture is a mark with its number in the text, `[picture 1]`, which its author moves and deletes as a word | A field that shows the pictures: it would hold the lists of the document too, whose numbers and letters are no text in the HTML of every program, and the page reads questions by these |
+| What was left out of a question stays in a list until its author has opened the question or put it aside | A notice as it is saved: only the author knows whether the question needs its picture |
+| Each question is a row, which opens it as candidates will see it, drawn by the player's item renderer | A preview attempt for each: it would store an item for every question that is looked at. Every question open: the few that lack something would be lost among the others |
 
 #### A question that will not work is imported, and its author is told
 
@@ -1169,7 +1139,7 @@ In points, a selection of unequal questions ranks two candidates by what each wa
 
 Where candidates read the scores by topic, each item reference of an assembled test names its topic by a QTI `category`, and outcome processing sums `testVariables` with `include-category`. Candidates read these outcomes as they read a section's. Items without a topic are summed in one more, by `exclude-category`, so that these scores add up to the total. The pass mark is a boolean test outcome `PASS`, as the reference simulation of SKD CPNS declares it, which candidates' pages show as "Yes" or "No".
 
-Beside the total, candidates read the sections or the topics, by one choice of the author: both divide the same points, and each score has a name already, the title of its section or its topic.
+Beside the total, candidates read the sections or the topics, by one choice of the author: both divide the same points, and each score has a name already, the title of its section or its topic. Of a test with a pass mark the author may show none of these scores, and only whether the candidate passed (`specs/platform/test-assembly` "Scores shown to candidates").
 
 *Alternative: sums made by the assessment platform when a result is read.* A second place where scores are computed, which exports, reports, and rescoring would each have to call.
 
@@ -1177,7 +1147,7 @@ Beside the total, candidates read the sections or the topics, by one choice of t
 
 #### A programme's form comes from a template
 
-A template holds the QTI document of a reference simulation's test, or of those of its parts that candidates take together, without its questions and without sections that do not count, such as a survey. A test made from it is that document with the references of each section replaced; it keeps its parts, times, rules, and outcome processing. It serves every programme, since in no template does the scoring name a single question: it sums `SCORE` by section. A section therefore asks for the points its document counts on, in any number of questions, and only where a reference carries a weight or a time of its own does it ask for one question to a place. The questions stand in a root of the test's own, as those of an assembled test do.
+A template holds the QTI document of a reference simulation's test, or of those of its parts that candidates take together, without its questions and without sections that do not count, such as a survey. A test made from it is that document with the references of each section replaced; it keeps its parts, times, rules, and outcome processing (`specs/platform/test-templates`). It serves every programme, since in no template does the scoring name a single question: it sums `SCORE` by section. A section therefore asks for the points its document counts on, in any number of questions, and only where a reference carries a weight or a time of its own does it ask for one question to a place. The questions stand in a root of the test's own, as those of an assembled test do.
 
 | Choice | Reason |
 |---|---|
@@ -1199,37 +1169,32 @@ The item bank describes an imported test the same way, its parts and sections wi
 
 The [QTI 3 Conformance Certification Guide](https://www.imsglobal.org/spec/qti/v3p0/conf), Final Release 2.0 of 2023-06-01, names in section 3.1 and Appendix A what a product that authors has to create or change:
 
-| Feature | Level | Written by |
-|---|---|---|
-| Q-2 choice, Q-5 extended text, Q-20 text entry | Basic | Question |
-| Q-13 match | Advanced | Question: a table of statements, or pairs |
-| Q-6 gap match, Q-11 hot text, Q-12 inline choice | Advanced | Question, places in a text |
-| Q-8 graphic gap match, Q-10 hotspot | Advanced | Question, places on a picture |
-| Q-15 order | Elective | Import: PTE Academic alone asks for it, in two questions, and pairs whose matches are the places 1 to n ask the same |
-| I-0 root, I-1 and I-2 declarations, I-7 body, I-9b templates | Basic | Question |
-| I-8 HTML subset | Basic | Text editor; what has no button is kept |
-| I-4 shared stimulus, P-11 | Advanced | Passage |
-| I-9a full response processing | Advanced | Question, from its points |
-| I-11 rubric block | Advanced | Question, for markers and for candidates |
-| I-14 catalogue, A-15 glossary | Advanced | Question, help with words |
-| I-17 composite | Advanced | Question in parts, and several gaps |
-| I-18 MathML | Advanced | Formula |
-| I-19 shared vocabulary | Basic a part, Advanced all | Question, its look |
-| I-20 shared CSS classes | Advanced | Text editor, which keeps them |
-| A-1 alternative text | Basic | Picture |
-| A-13b captions | Advanced | Video |
-| T-4, T-7, S-0, S-7 part, section, items | Basic | Assembly |
-| T-1, T-9 outcomes and their processing | Advanced | Assembly, from its scores |
-| T-12 several sections, S-3 selection, S-4 ordering | Advanced | Assembly |
-| T-2 time limits | Advanced | Assembly, the greatest and the least of the test |
-| T-5, S-1 item session control | Advanced | Assembly, its rules |
-| T-13, S-5 rubric blocks of test and section | Advanced | Assembly, its instructions |
-| S-9 section reference | Advanced | Question set |
-| P-1, P-4 packages of tests and items | Basic | Export |
-| P-7 QTI metadata | Advanced | Export, computed |
-| T-14, A-30a, A-42a | Both | Of delivery alone |
+| Written by | Features |
+|---|---|
+| Question | Q-2, Q-5, Q-13, and Q-20; Q-6, Q-11, and Q-12 as places in a text; Q-8 and Q-10 as places on a picture; I-0, I-1, I-2, I-7, I-8, I-9a, I-9b, I-11, I-14, I-17, I-18, I-19, I-20, A-1, A-13b, and A-15 |
+| Passage | I-4 and P-11 |
+| Assembly | T-1, T-2, T-4, T-5, T-7, T-9, T-12, T-13, S-0, S-1, S-3, S-4, S-5, and S-7 |
+| Question set | S-9 |
+| Export | P-1, P-4, and P-7 |
 
-The row of section 3.1.5 that names "S-2 Item Session Control in Sections" is read as S-1, as interpretation INT-024 reads it. Section time limits, Appendix A's S-2, are written either way. A test of the assessment platform writes content through the API alone and holds the features that the kernel's inventory finds in it against this list.
+Q-15, order, is elective: of the simulated programmes PTE Academic alone asks for it, in two questions, which are imported, and pairs whose matches are the places 1 to n ask the same. T-14, A-30a, and A-42a are of delivery alone. The row of section 3.1.5 that names "S-2 Item Session Control in Sections" is read as S-1, as interpretation INT-024 reads it. Section time limits, Appendix A's S-2, are written either way. A test of the assessment platform writes content through the API alone and holds the features that the kernel's inventory finds in it against this list.
+
+The guide can be read in two ways. Its section 3.1.1 says that "Advanced systems need to support the required and optional elements and attributes for interactions", less templates, feedback, and shuffling. Its section 2.2 asks of a product that authors that it create or modify "content that aligns with QTI features, which could include any of the required features of the certification levels". The second is taken as the measure of the editor. A question does not state these attributes:
+
+| Attribute | Of |
+|---|---|
+| `base`, `format`, `pattern-mask`, `placeholder-text`, `string-identifier` | Text entry and extended text |
+| `expected-length`, `max-strings`, `min-strings` | Extended text |
+| `min-associations` | Gap match and graphic gap match |
+| `match-group`, `match-min` | A word or a picture put in a gap, a place on a picture, a statement, and a column; `match-group` of a gap too |
+| `min-choices`, `required` | Inline choice; `required` of a gap too |
+| `left`, `object-label`, `top` | A picture put in a gap |
+| `orientation` | Choice, whose options a class of the shared vocabulary puts in columns |
+| The classes and `data-` attributes of the shared vocabulary, such as `data-prompt` | A list and a field in a text |
+
+An item in which one of them says something is imported, previewed, and delivered as it is, and is not opened as a question. An assessor who holds the editor to section 3.1.1 finds these missing.
+
+*Alternative: a member for each of them.* Every author would meet it, and no demand of a testing programme needs one. The dashes that stand for the missing letters of a word are a setting of a question's gaps.
 
 *Alternative: write what the simulated programmes use, and no more.* None of them uses a place on a picture; an author who needs one would have to learn QTI, and the certificate of the Advanced level could not be applied for.
 
@@ -1256,7 +1221,7 @@ sequenceDiagram
   participant I as Invigilator or proctoring service
   participant K as Kernel
   C->>P: Access code
-  P-->>C: Entry token; the entry waits
+  P-->>C: Entry token, and the entry waits
   C->>P: Entry state, with a wait
   I->>P: Admit the entry
   P-->>C: Admitted: the start page
@@ -1278,19 +1243,19 @@ The assessment platform never stores a candidate session token: each request of 
 
 An entry whose access code is entered within the window waits for an invigilator, or is admitted at once, as the examination says (`specs/platform/admission` "Admission by an invigilator or automatic"). Automatic admission is how a simulation is sold, a candidate taking it when they choose; admission by an invigilator is how a room is held.
 
-Automatic admission gives up one defence. Under an invigilator, a person who enters a candidate's access code while the attempt is open waits, and the invigilator refuses them (`specs/platform/admission` "Readmission"); under automatic admission they take the attempt at once, and the candidate's browser only says that the attempt continues in another. The risk is accepted for simulations, whose access code the candidate holds alone, and stated in `docs/threat-model.md`; an examination that needs the defence is admitted by an invigilator.
+Automatic admission gives up one defence: whoever enters a candidate's code takes the open attempt over at once, where an invigilator would have refused them (`docs/threat-model.md` "Limits"). The risk is accepted for simulations, whose code the candidate holds alone; an examination that needs the defence is admitted by an invigilator.
 
 *Alternative: a client that admits each waiting entry with a platform credential.* No setting; every simulation would need a process beside it, and its candidates would wait for that process's next pass.
 
 #### A new examination starts with the device check that fits its test
 
-Of the twenty reference tests eleven play sounds, some of them once, and the check was `none` unless somebody found its setting: whoever forgot it let a candidate find a dead headset in the first recording. The kernel says of a test whether it plays a sound, since it alone reads every item and shared stimulus that the test pins; the assessment platform names the check that fits beside the title of the test; and the screen that creates an examination proposes it, for a person to change. A portable custom interaction may play what its document does not name, which is one reason why the check stays a setting.
+Of the twenty reference tests eleven play sounds, some of them once, and whoever overlooked the setting would let a candidate find a dead headset in the first recording. The kernel says of a test whether it plays a sound, since it alone reads every item and shared stimulus that the test pins; the assessment platform names the check that fits beside the title of the test; and the screen that creates an examination proposes it, for a person to change. A portable custom interaction may play what its document does not name, which is one reason why the check stays a setting.
 
 *Alternative: the API sets the check of an examination whose request names none.* Every client would gain it. The same request would create different examinations as a test changes, and creating one would wait for the kernel.
 
 #### A proctoring service is a client of the assessment platform
 
-The gate fits the 1EdTech Proctoring Services Specification 1.0 (https://www.imsglobal.org/spec/proctoring/v1p0), so an adapter of it is a client with `examinations:read`, `admission:write`, `invigilation:read`, and `invigilation:write`:
+The gate fits the [1EdTech Proctoring Services Specification 1.0](https://www.imsglobal.org/spec/proctoring/v1p0), so an adapter of it is a client with `examinations:read`, `admission:write`, `invigilation:read`, and `invigilation:write`:
 
 | Proctoring Services | Assessment platform |
 |---|---|
@@ -1309,7 +1274,7 @@ An access code is 12 symbols of an alphabet of 32, 60 bits. With 10,000 entries 
 
 #### Identity is checked by people, from a photo the organisation chooses to hold
 
-An organisation holds its candidates' photos only once an administrator turns them on, for a retention it sets, each as a small copy without the file's metadata (`specs/platform/candidates` "Photos held by choice" and those after it). A photo is returned to who may admit its entry from 24 hours before the opening, so that slips are printed the day before as TKA's login cards are, until the close ("When a photo is shown").
+An organisation holds its candidates' photos only once an administrator turns them on, for a retention it sets, each as a small copy without the file's metadata (`specs/platform/candidates` "Photos held by choice" and those after it). A photo is returned to who may admit its entry from 24 hours before the opening, so that slips are printed the day before with the photo that a login card of TKA bears, until the close ("When a photo is shown").
 
 *Alternative: recognition of faces.* It holds biometric data, which a platform of examinations does not need to prove who sits when an invigilator looks.
 
@@ -1321,7 +1286,9 @@ Staff state a candidate's needs in a form of the staff interface, and offer supp
 
 #### Staff of a room act on that room alone
 
-An administrator assigns each invigilator and coordinator to an examination or to one room of it, and in an examination that has rooms they act on and read only the entries their assignments cover (`specs/platform/assignments` "Operations within the assignments", "Operations on an examination within the assignments", and "Lists within the assignments"), and what reaches every room, as closing the examination, asks for an assignment to the whole of it ("Operations on the whole of an examination"). A national programme thus stays one organisation, and one room's staff neither read nor act on another's candidates. An examination without rooms binds no one, so that an organisation that sells simulations, where one invigilator creates the tryout and prints its slips, needs no assignment. A staff member gives an entry only a room they are assigned to, so that no one gives themselves another's candidate, and enters no candidate record that their assignments keep from them, which an examination of their own would otherwise show them (`specs/platform/assignments` "Entering candidates within the assignments").
+An administrator assigns each invigilator and coordinator to an examination or to one room of it. In an examination that has rooms they act on and read only the entries their assignments cover (`specs/platform/assignments` "Operations within the assignments", "Operations on an examination within the assignments", and "Lists within the assignments"). What reaches every room, as closing the examination, asks for an assignment to the whole of it ("Operations on the whole of an examination"). A national programme thus stays one organisation, and one room's staff neither read nor act on another's candidates. An examination without rooms binds no one, so that an organisation that sells simulations, where one invigilator creates the tryout and prints its slips, needs no assignment. Whoever creates an examination is assigned to the whole of it by that ("Assignment of who creates an examination"): they would otherwise wait for an administrator between their draft and its first room. An administrator who wants them in one room alone takes it back. A staff member gives an entry only a room they are assigned to, so that no one gives themselves another's candidate, and enters no candidate record that their assignments keep from them, which an examination of their own would otherwise show them (`specs/platform/assignments` "Entering candidates within the assignments").
+
+*Alternative: whoever gives an examination its first room is assigned to the whole of it.* An invigilator could then take an examination that is not theirs from everyone else, by typing a room.
 
 *Alternative: an organisation for each school.* Each school's staff would read only its candidates, but one programme's examinations, items, and results would be split across hundreds of organisations.
 
@@ -1333,9 +1300,15 @@ An examination that several places hold, some of them twice a day, stays one: on
 
 *Alternative: a delivery for each session within one examination.* The kernel would hold the hours, but the cohort and the results would each have to be gathered over the deliveries.
 
+#### A signature vouches for the report its signer read
+
+Who signs the report of an examination or of a room names it as they read it, by its `ETag`, so that one that changed before the press is left unsigned. The signature keeps the digest of what was signed and stays for good, and the report says of each whether what was signed still stands (`specs/platform/invigilation` "Signature of what was read" and "Signatures of the report").
+
+*Alternative: a change of the report takes its signatures away.* An incident recorded in the evening would undo the signatures of staff who have gone home, and nobody could tell what they had vouched for.
+
 #### A start code announced in the room opens the examination
 
-An examination may state a start code, which a coordinator releases, the invigilator announces, and the candidate types beside Start, so that an access code alone does not start an attempt before the examination or outside the room (`specs/platform/admission` "Releasing a start code" and "Start with a start code"). The coordinator is a role of its own, the invigilator's scopes and `coordination:write`, because the owner of TKA separates who releases the code from who watches the room (BSKAP, Keputusan Kepala BSKAP Nomor 059/H/M/2025, pp. 39–40); the glossary keeps "proctor" for the person of a proctoring service.
+An examination may state a start code, which a coordinator releases, the invigilator announces, and the candidate types beside Start, so that an access code alone does not start an attempt before the examination or outside the room (`specs/platform/admission` "Releasing a start code" and "Start with a start code"). The coordinator is a role of its own, the invigilator's scopes and `coordination:write`, because the owner of TKA separates who releases the code from who watches the room (Keputusan Kepala BKPDM Nomor 017/F/AN/2026, pp. 36 and 37, as the journey sheet of TKA cites); the glossary keeps "proctor" for the person of a proctoring service.
 
 *Alternative: a changing code for each entry.* An invigilator announces one code to a room, and could not hand forty to their desks as they change.
 
@@ -1397,25 +1370,18 @@ An administrator may give closed examinations a retention, after which they are 
 
 #### Marking is blind, by item, with one or two marks
 
-```mermaid
-stateDiagram-v2
-  [*] --> awaiting_first: attempt completed
-  awaiting_first --> settled: one marker
-  awaiting_first --> awaiting_second: two markers
-  awaiting_second --> settled: resolved
-  awaiting_second --> awaiting_adjudication: not resolved
-  awaiting_adjudication --> settled: adjudicated
-  settled --> settled: score corrected
-```
+`docs/platform-api/marking.md` draws the states of a response.
 
 - A marker asks for the next response of an item and receives one chosen at random among those that await their mark, so the order tells nothing of the candidates. It carries an identifier of its own, `rsp_…`, and nothing that names the candidate, the entry, or the attempt.
 - A taken response is reserved for 30 minutes, a time chosen, so two markers never hold one, and an abandoned one returns to the queue.
-- Marks stay in the assessment platform until a response is settled; the kernel then receives one score per outcome, with the response's identifier as the scorer identifier, and its result stays `pending_external_scoring` meanwhile, which is true for every other client.
+- Marks stay in the assessment platform until they give the scores of a response; the kernel then receives one score per outcome, with the response's identifier as the scorer identifier, and its result stays `pending_external_scoring` meanwhile, which is true for every other client. From then until the kernel holds the scores the response is `settling`, and takes no other mark and no correction. A mark whose scores the kernel refuses, as when a rescoring has narrowed their range, is kept with the reason and counts no more (`specs/platform/marking` "Scores that wait for the kernel" and "Scores that the kernel refuses").
 - With two marks, the tolerance and the resolution of `specs/platform/marking` "Resolution of two marks" settle what they can; a mean an integer outcome cannot hold goes to adjudication, since the kernel refuses a value of another base type. Any marker who gave neither mark adjudicates.
 - What is left is counted for the marker who asks: a response they have marked awaits another. So the list of a marker with nothing to do is empty, and a program that marks until its list is empty ends.
 - Whether a candidate reads the last comment of the marks that made their score is the examination's choice, off at first, and may change at any time. Of two markers who agree, the second often writes nothing, and the comment of the first is then the one read; beside an adjudicator's score, the comments of the marks it replaced would mislead, so none of them is. The response keeps what its marker was told as they took it, and the mark keeps it after them, so a comment written before the choice never comes with a result, whatever the examination states later.
 
 *Alternative: every difference goes to adjudication.* On a scale of 0 to 10, marks a point apart would send much of an examination to a third marker.
+
+*Alternative: a mark is refused while the kernel does not answer.* Its marker would give it again, without knowing which of the two holds.
 
 *Alternative: the counts of the organisation alone.* Whoever had given the first mark of every response would be told that all of them are left, and be refused the next.
 
@@ -1433,6 +1399,16 @@ Who releases results need not be who can change them. So releasing them, with wh
 
 *Alternative: one scope for both, and a role that holds it.* Whoever sends out the results of a school could change them, and only the audit trail would tell.
 
+#### A score is replaced on what was read
+
+Two administrators answer the same appeal, or put the same score right, and neither knows of the other. Each decides on a score they read, so a correction, an outcome a CAT engine left out, and a score from elsewhere are conditional, as a `PATCH` is (`specs/platform/results` "Scores replaced as they were read"): the second is refused, and reads who gave the first and why before they decide again. The condition is on what holds the score, which is the marks of the response, the result, or the entry; the tag of a result is of the outcomes that staff give, so that a mark refuses nobody. The kernel has no condition on a result. The assessment platform names its request by the revision and the outcome alone, so that of two sent at the same moment the kernel takes the first and refuses the other as a key used again. A program whose register is right whatever an entry holds sends `If-Match: *`.
+
+A list of candidates and a photo stay without a condition: the list comes from the register, and its answer gives each entry it changed as it was before, and a photo is nobody's decision.
+
+*Alternative: the last score stands, and the audit trail tells.* The first administrator would have answered the candidate with a score that no longer stands, and an audit record holds no score (`specs/platform/audit` "Audit records hold no secret and no name").
+
+*Alternative: a score from elsewhere without a condition.* Staff type one by hand too, from a letter that two of them may read differently, and `*` asks no second request of a program.
+
 #### A candidate reads the outcomes the test declares for candidates
 
 A candidate reads the test outcomes whose QTI `view` names `candidate`, in the order of their declaration, each labelled by its `interpretation`; a test that names none for candidates gives `SCORE` alone (`specs/platform/results-release` "Outcomes candidates read", entry INT-102 of the interpretation record). The candidate's result, the board, and the reports list them in that order. A final result and its report leave out those without a value, and hold 20 at most: a test may declare the score of every subject to choose from, of which each candidate takes a few, and a report is one page, which holds 20 lines of the longest labels. QTI states the audience and the meaning of an outcome, so the package states them, and an examination has no setting for them: a practice test that shows every part and an examination that shows only a pass are two versions of the test. Staff who assemble a test choose the label of its score, and whether candidates read after it the score of each section or of each topic, by its name, which the assembly writes as those declarations (`specs/platform/test-assembly` "Scores shown to candidates"); an imported package keeps what it declares.
@@ -1443,11 +1419,11 @@ A candidate reads the test outcomes whose QTI `view` names `candidate`, in the o
 
 *Alternative: every outcome the test declares.* QTI treats an outcome without a view as relevant to every view, and a test declares working variables, such as a raw count before its lookup, that mean nothing to a candidate.
 
-#### What stands beside a score is read from the version that scores the examination
+#### What stands beside a score is read from the version that gave it
 
-A label, a range, and a pass mark come from the description of a version of the test, which is the one delivered until a rescoring with a corrected test has ended, and the corrected one from then on, for every result of the examination at once: what candidates read, the export, the QTI documents, the score board, and the cohort scores. A report is of one result, and is issued again as that result is revised, which in an examination of many is long before the rescoring ends: it takes its labels and maxima from the version its result names, so that no candidate holds a new score with an old label, and none is issued twice. The numbering of the questions, the settings of Safe Exam Browser, the entries, and the publication stay with the version delivered, which is what the candidates took.
+A label, a maximum, and a pass mark come from the version of the test that scored the result, which each result names (`specs/platform/rescoring` "Results while a rescoring goes on"). A rescoring with a corrected test revises the results of an examination one after the other, and skips those it cannot score, so for a while, and of those skipped for good, some have the scores of the version before. The columns of the export and of the board, which hold every result, are named as the version in force names them, and the board gives a maximum only where all it shows have the same (`specs/platform/score-board` "Maximum of an outcome on the board"). The numbering of the questions, the settings of Safe Exam Browser, the entries, and the publication stay with the version delivered, which is what the candidates took.
 
-*Alternative: the version each result names, everywhere.* While a rescoring runs, two candidates with 57 would read two pass marks on one list.
+*Alternative: one version for every result at once, the corrected one from the end of the rescoring on.* A candidate would read 4 of 2 until then, and one whose attempt was skipped 2 of 4 for good.
 
 #### A result may be released when the attempt ends
 
@@ -1461,7 +1437,9 @@ A release at completion changes the kernel first and records the release last: i
 
 Solutions as each result is released serve a practice test, whose candidates want the explanations as soon as they finish. Sellers of such tests promise three things together: explanations at once, several attempts, and a rank among everybody. So nothing refuses them together. What rewards having read the solutions is taken away instead: the first attempt alone decides the rank and the row of the board (`specs/platform/ranks` "Rank by the first attempt"). That whoever has finished can tell the others the answers no setting prevents, and the settings say so beside the choice, since an examination that counts must not be given it unawares (`specs/platform/staff-interface/results` "Solutions with the result"). The kernel holds a review policy for each attempt, so that a candidate who finishes on the first day of a window open for a month reads the explanations that day, and one still answering reads none (`specs/kernel/review` "Review policy of an attempt").
 
-An explanation is item feedback, which the kernel shows as QTI 3.0.1 states: after the end of an item's last attempt only where `show-feedback` is true, in the review as well (information model, section 7.19.2). In a test part with individual submission, the last attempt ends at the item's submission, so `show-feedback="true"` would give the explanation, and the answer with it, during the attempt (`specs/kernel/candidate-session` "Feedback during an attempt"). In a part with simultaneous submission, responses are processed only when the part ends, after which the candidate cannot return to it, and QTI states that "feedback cannot be seen during the test" (section 2.8.2); the kernel gives no feedback and no item of the part until the attempt is completed (`specs/kernel/review` "No feedback of a part that submits simultaneously"). So a test that keeps its explanations for the review submits its parts simultaneously with `show-feedback="true"`, and the reference simulations do. They declare `show-solution="true"` as well, all of them, also where the programme's owner shows no answers after its own examination: a tenant sits them as practice tests, and the examination, not its test, says whether and from when candidates read the solutions. A review gives explanations of the items the attempt presented, so a candidate who ran out of time reads none of the questions never reached; the review names them.
+An explanation is item feedback, which QTI shows after the end of an item's last attempt only where `show-feedback` is true (information model, section 7.19.2; `specs/kernel/review` "Explanation of each question"). In a test part with individual submission the last attempt ends as the item is submitted, so `show-feedback="true"` would give the answer during the attempt. In a part with simultaneous submission nothing is shown until the attempt is completed (`specs/kernel/review` "No feedback of a part that submits simultaneously"). So a test that keeps its explanations for the review submits its parts simultaneously with `show-feedback="true"`, as the reference simulations do.
+
+They declare `show-solution="true"` as well, also where the programme's owner shows no answers after its own examination: a tenant sits them as practice tests, and the examination, not its test, says whether and from when candidates read the solutions. A candidate who ran out of time reads no explanation of the questions never reached, and the review names them.
 
 *Alternative: refuse a second attempt, a rank, and a board beside such solutions.* It would keep every rank clean of answers passed on, and leave no practice test of the kind that is sold.
 
@@ -1469,7 +1447,7 @@ An explanation is item feedback, which the kernel shows as QTI 3.0.1 states: aft
 
 #### Scores over a cohort are written as external scores
 
-Cohort scoring runs after an examination's window ends and before its results are released, but for an ability where results are released as each attempt ends, as UKBI Adaptif shows its score: an ability needs no other attempt, so it is computed for each attempt as it is completed, and the entry is released with it (`specs/platform/cohort-scoring` "Abilities at completion"); a standardised score, which needs the cohort, keeps the release by staff.
+Cohort scoring runs once an examination is closed, the end of every attempt is known, and none awaits a mark, and before its results are released. An ability needs no other attempt, so where results are released as each attempt ends, as UKBI Adaptif shows its score, it is computed as the attempt is completed, and the entry is released with it (`specs/platform/cohort-scoring` "Abilities at completion"). A standardised score, which needs the cohort, keeps the release by staff.
 
 It reads, for each attempt, the outcomes it is told of, and writes its results through the kernel's external scoring (`specs/kernel/results` "External scoring"), so that a result, its release, its review, and its export treat them as any outcome. It computes either a standardised score, the mean and standard deviation of which the examination states, or the ability that a two-parameter logistic model estimates from the item parameters the items carry as default values of two outcome variables, transformed to the stated scale.
 
@@ -1526,6 +1504,7 @@ The kernel gives the answers of an attempt in one request (`specs/kernel/results
 *Alternative: `content:read` for the role Results.* It would read the questions of examinations still to come.
 
 *Alternative: the questions as the item bank holds them.* A shuffled choice has another letter there, and a question drawn from a template other numbers, than the candidate answered.
+
 #### A score from elsewhere is held with the entry
 
 SKB CPNS weighs the score of SKD, which its candidates took months before. QTI has a place for a score that is made outside: the test declares a test outcome `external-scored="externalMachine"`, with its label and its range. The examination can then name what it needs of each candidate, and a result without the score waits and is not released, so that no final score is signed without it. The entry holds the score, since it belongs to the person in the examination and may be there before the attempt or come after it. The assessment platform gives it to the kernel as each attempt is completed, before the entry is released, and again when it changes. A mistyped score is put right after the release, with its reason, in the place where it was entered.
@@ -1548,11 +1527,11 @@ Where an examination offers it, the end page shows the outcomes, and the candida
 
 A rank orders an examination's entries, each by its last completed attempt that is not cancelled, or by its first where candidates read the solutions with each result, by the outcomes the examination names, in order, each later one breaking the ties of those before; equal entries share a rank. An entry whose last attempt was terminated for misconduct has no rank and no row of the board, as it has no report, whether or not the result is cancelled, and no earlier attempt takes its place (`specs/platform/ranks` "No rank of a terminated attempt"). Staff see the rank in the results, and candidates where the examination says so: with a result released as they end it is the rank so far, and says until when it may change, since a practice test is open for months.
 
-One result can move every rank, so a computation reads every attempt of the examination and writes each rank that moved: 0.2 seconds in the database at 10,000 entries and 1.4 to 2.2 at 100,000, measured with 100 new results before each. A change therefore queues it, at most once every 15 seconds for an examination, a time chosen, and a rank is up to 30 seconds old while results change. The close, a change of the rank, a release, the end of a rescoring, and an export compute at once what is due, since a rank published or handed on from before a change would mislead (`specs/platform/ranks` "Ranks computed at once").
+One result can move every rank, so a computation reads every attempt of the examination and writes each rank that moved: 0.2 seconds in the database at 10,000 entries and 1.4 to 2.2 at 100,000, measured with 100 new results before each. A change therefore queues it, at most once every 15 seconds for an examination, a time chosen, and a rank is up to 30 seconds old while results change. The close, a change of the rank, a release, the end of a rescoring, and an export compute at once what is due, since a rank published or handed on from before a change would mislead (`specs/platform/ranks` "Ranks computed at once"). While a rescoring goes on nobody is shown a rank, since some scores are of the corrected version and others not yet ("No rank while a rescoring goes on").
 
 A score comes from the kernel as it is now, and a rank from the last computation, so for those 30 seconds a corrected score of 100 of 100 would stand beside "3 of 4, outside the cut", which a candidate believes. Each rank is therefore kept with the values it was computed from, and is returned only beside a result that still holds them (`specs/platform/ranks` "Rank beside its result"). Another entry's rank may be a place off for as long, which nothing beside it contradicts.
 
-A rank may state a cut, as the programmes that pass a multiple of their places to the next stage do: an entry is within it when fewer entries outrank it than the places times the multiple, so every entry tied at the cut passes, as Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13, rules for Seleksi Kedinasan, and an outcome such as the pass of every threshold may bound it (`specs/platform/ranks` "Cut by rank"). A candidate reads it beside their rank with its label and the words that it applies the programme's rule and is no decision of its owner, since a simulation passes nobody to a stage.
+A rank may state a cut, as the programmes that pass a multiple of their places to the next stage do. Every entry tied at the cut passes, as Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13, rules for Seleksi Kedinasan (`specs/platform/ranks` "Cut by rank"). A candidate reads it beside their rank with its label and the words that it applies the programme's rule and is no decision of its owner, since a simulation passes nobody to a stage.
 
 *Alternative: a rank dropped as its result's event is read.* It needs no kept values, but the score is read from the kernel before the event is, so the two would still disagree for as long as the assessment platform is behind.
 
@@ -1562,7 +1541,7 @@ A rank may state a cut, as the programmes that pass a multiple of their places t
 
 The score board is off by default and shows entry numbers, never names: a simulation sells on candidates comparing themselves, and their names are not needed for that. Only a staff member who may release results turns it on, since the board publishes them, and only before the publication, so that every candidate's start page has said, before Start, that their number and released scores appear on it (`specs/platform/score-board` "Score board setting" and "Score board turned on before the publication"; `specs/platform/score-board` "What the board shows"). The entry numbers are drawn at random for each examination, so that the order of a class list does not tell who holds which row.
 
-The board shows no value of an attempt in progress because a candidate could read it. BKN's board shows each answer as it is given, which works where candidates sit in a supervised room without another device; a simulation is taken at home, where a candidate who changes an answer and sees their row move in a second tab learns whether the answer is right, before the review policy allows it (`CONTRIBUTING.md`, "The kernel decides content, scoring, and time"). The demand `live-score-board` is met with this exception, which the coverage matrix shows (`specs/programmes/coverage` "Demands met with an exception").
+The board shows no value of an attempt in progress because a candidate could read it. BKN's board shows each answer as it is given, which works where candidates sit in a supervised room without another device; a simulation is taken at home, where a candidate who changes an answer and sees their row move in a second tab learns whether the answer is right, before the review policy allows it (`CONTRIBUTING.md` "Principles"). The demand `live-score-board` is met with this exception, which the coverage matrix shows (`specs/programmes/coverage` "Demands met with an exception").
 
 *Alternative: values of attempts in progress where an invigilator admits the entries.* It would keep BKN's behaviour for a supervised room, but would rest the safety of correct responses on a room the assessment platform cannot see, and would need the kernel to compute outcomes of attempts in progress for a client.
 
@@ -1570,7 +1549,7 @@ The board shows no value of an attempt in progress because a candidate could rea
 
 #### A score report is signed, numbered, and verified by its number
 
-A released result may be issued as a report: a random number of 16 symbols, the outcomes its candidates read, a signature under the organisation's report key, rotated as the LTI tool's key is, and a QR code that holds the address of a public page showing what the report shows, with the signature in its fragment, which a reader verifies against the organisation's published keys without that page. The signed statement holds the number, the examination's identifier and title, the name, the entry number, the dates, and each outcome's label, value, and maximum, so that a real report cannot be reprinted under another title or maximum; a statement too long for a QR code at the error correction level M leaves the code with the page's address alone (`specs/platform/score-reports` "Report whose statement a QR code cannot hold"). The public page shows no reference, which an organisation may draw from an identity number; the candidate's own document shows it. A report is issued once its result is final, withdrawn and issued again under a new number when a value it shows changes, the name and the title included, withdrawn with its entry, erased with its candidate record, and never issued for an attempt an invigilator terminated (`specs/platform/score-reports`).
+A released result may be issued as a report: a random number of 16 symbols, the outcomes its candidates read, a signature under the organisation's report key, rotated as the LTI tool's key is, and a QR code that holds the address of a public page showing what the report shows, with the signature in its fragment, which a reader verifies against the organisation's published keys without that page. The signed statement holds the number, the examination's identifier and title, the name, the entry number, the dates, and each outcome's label, value, and maximum, so that a real report cannot be reprinted under another title or maximum; a statement too long for a QR code at the error correction level M leaves the code with the page's address alone (`specs/platform/score-reports` "Report whose statement a QR code cannot hold"). The public page shows no reference, which an organisation may draw from an identity number; the candidate's own document shows it. A report is issued once its result is final and its candidate can no longer cancel it, withdrawn and issued again under a new number when a value it shows changes, the name and the title included, withdrawn with its entry, erased with its candidate record, and never issued for an attempt an invigilator terminated (`specs/platform/score-reports`).
 
 Termination is the measure for misconduct: a candidate taken ill is moved to a make-up examination, which completes their attempt without terminating it, and the attempt they take there is reported (`specs/platform/entries` "Moving an entry whose attempt is open"). An operator revokes a key whose private part leaked: every report it signed is signed again under the current key and keeps its number, and only a QR code printed before fails offline.
 
@@ -1578,7 +1557,7 @@ Termination is the measure for misconduct: a candidate taken ill is moved to a m
 
 #### Results leave as QTI documents
 
-A system of the institution reads a result without knowing Provatia as an `assessmentResult` of QTI Results Reporting 3.0, which `provatia-qti` writes from the stored result, whose scores a marker or a rescoring may have changed since the attempt ended.
+A system of the institution reads a result without knowing Provatia as an `assessmentResult` of QTI Results Reporting 3.0, which `provatia-qti` writes from the stored result, whose scores a marker or a rescoring may have changed since the attempt ended (`specs/platform/results-documents`).
 
 | Question | Decision | Why |
 |---|---|---|
@@ -1643,35 +1622,19 @@ The staff interface is a single-page application of React components that calls 
 
 #### An act asks first only where the API cannot take it back
 
-Everything of an examination is reached from its page (`docs/interface-design.md`, "Where things are"). How a press answers follows from what the API can take back:
-
-| Act | Taken back by the API | So the interface |
-|---|---|---|
-| Suspending, resuming, withdrawing, removing from a draft or a group | Yes | Acts at once, and offers to undo |
-| Admitting, refusing | No; someone waits | Acts at once, and says so beside the name |
-| A mark | No | Shows the mark on the button that records it, so the second press confirms |
-| Closing, releasing, erasing, deleting, revoking | No | Asks once, naming the act and how many it concerns |
-| Withdrawing or reinstating after the close | Yes, but not what was read meanwhile | Has a screen of its own, which names what follows and asks why |
+Everything of an examination is reached from its page (`docs/interface-design.md` "Where things are"). What the API can take back is done at once, with an offer to undo it. What it cannot is asked once, or is named on its button where it recurs a hundred times or someone waits for it (`docs/interface-design.md` "Patterns"). Withdrawing or reinstating a candidate after the close can be taken back, but not what was read meanwhile, so it has a screen of its own, which names what follows and asks why.
 
 *Alternative: a question before each act.* An invigilator who suspends ten candidates would answer ten, and answer the one that matters as quickly.
 
 #### An interface loads a part of itself when the part is first shown, and asks only for what is seen
 
-| Loaded | When |
-|---|---|
-| The sign-in screen, the shell, React, and the controls | With the page |
-| The strings of one language | With the page, as the browser prefers, and again for another chosen |
-| An area of the staff interface, with the words that it alone uses | When a link to a screen of it is pointed at or focused, or the screen is first shown |
-| The player | For a preview; for a candidate, while they wait to be admitted |
-| The item renderer | For a response to mark, a result, or the page of a question or a passage |
-| The sign-in link's screen, the QR code's drawing | When each is first shown |
-| The text editor, with its words | When a question, a passage, or the instructions of a test are first written |
-| The formula editor, with its words | When a formula is first opened |
-| Each kind of question beyond the first six | When it is first chosen |
+With the page come the sign-in screen, the shell, React, the controls, and the strings of one language. An area comes when a link to a screen of it is pointed at or focused, the player while a candidate waits to be admitted, and an editor, a formula, or a rarer kind of question when it is first opened.
 
 A part is a dynamic `import()`, which the build gives a file of its own. Each first load has a budget, held as the player's is (`specs/platform/staff-interface/loading` "First load of the staff interface", `specs/platform/candidate-interface` "First load of the candidate interface"). A file's name derives from its content, so a page that misses a part after a release says so, and loading it again gives the new release.
 
 A request on a timer is due only while its page is shown, and at once when it is shown again, through one function of `@provatia/platform-client`; the candidate's waiting request stays open in a hidden page, since an admission answers it. A table renders a row again only when the row or its columns change, and shows 100 entries at a time, but the list of those who wait, which stays whole so that nobody is missed. The names of those who act are read once a staff session. The end page of a terminated attempt waits for the close with the waiting request for its entry, which the close answers as an admission does: it wakes the requests of the entries it changes and of those whose attempt is completed.
+
+*Alternative: a router library, such as React Router, for the addresses of the screens.* It would add to the first load, and the focus on the heading, the list as it was left, and the parts still to come would have to be written all the same.
 
 *Alternative: raise the limit of the first load for the editor.* An invigilator on a phone would pay for the editor of an author.
 
@@ -1698,17 +1661,25 @@ The access codes and the results of an examination are saved so too, made of wha
 
 ProseMirror states in a schema what a text may hold, so nothing else can be typed, pasted, or saved. With the extensions for the markup of `specs/platform/questions` "Texts of a question" it is 67 kB, bundled and minified by esbuild and compressed with Brotli on 2026-12-22, as the sizes below are.
 
-| Not taken | Because |
-|---|---|
-| Quill 2.0.3, 54 kB | Its tables hold `td` alone (`packages/quill/src/formats/table.ts` of `slab/quill` v2.0.3), and those of a question have header cells |
-| Tiptap 3.35.3, 124 kB | ProseMirror with a layer on top that this editor would not use |
-| Lexical 0.54.0, 130 kB | Twice the size, before a first stable version, and no schema |
-| CKEditor 5, 224 kB; TinyMCE, 361 kB | GPL-2.0-or-later or commercial, neither of which is on the list of `deny.toml` |
-| `contenteditable` alone | Each browser writes markup and handles input methods in its own way, which is most of what ProseMirror is |
+*Alternative: Quill 2.0.3, 54 kB.* Its tables hold `td` alone (`table.ts` of `slab/quill` v2.0.3), and those of a question have header cells.
 
-ProseMirror's own guide says nothing of accessibility, and of right-to-left text only that placing the cursor in it is hard, so the toolbar, the names, and the state read out are the staff interface's own. These were tried in the three browser engines on macOS, on 2026-12-22 and 2026-12-23, and hold in each: Japanese composed in an empty text, amid text, amid bold, over a selection, after bold is chosen, and right behind a marked place; Korean, two syllables on end and one after Enter; Arabic typed, its direction, and text put in two characters to the right; a word selected and marked with the keyboard alone; and a marked place deleted with the whole text and brought back by undoing. The End key does nothing in Firefox and WebKit, nor does it in a plain `contenteditable`; Command with an arrow reaches the end of the line. Chromium composed through its own input method interface; the drivers of Firefox and WebKit have none, so there a script made the events of an input method, and a real one is not tried. Chromium's accessibility tree has the field as a text box of several lines with its name and description, reads the text of a marked place amid its sentence, and has its number and its word together in the list below the text.
+*Alternative: Tiptap 3.35.3, 124 kB.* It is ProseMirror with a layer on top that this editor would not use.
+
+*Alternative: Lexical 0.54.0, 130 kB.* It has twice the size, no stable version yet, and no schema.
+
+*Alternative: CKEditor 5, 224 kB, or TinyMCE, 361 kB.* They are under GPL-2.0-or-later or a commercial licence, neither of which is on the list of `deny.toml`.
+
+*Alternative: `contenteditable` alone.* Each browser writes markup and handles input methods in its own way, which is most of what ProseMirror is.
+
+ProseMirror's own guide says nothing of accessibility, and of right-to-left text only that placing the cursor in it is hard, so the toolbar, the names, and the state read out are the staff interface's own. Tests in Chromium compose Japanese and Korean, write Arabic, and undo (`specs/platform/staff-interface/questions` "Writing in any script"). The drivers of Firefox and WebKit have no input method: there a script made its events by hand, and the same held in both. A real input method is not tried.
 
 A teacher writes a formula in MathLive (186 kB) without knowing LaTeX, and Temml (42 kB) turns what was written into MathML, which the player shows. MathLive converts too, but gives `\frac{l}{g}` an `mfrac` of three children, which is not valid, and leaves `\overline{AB}` empty; Temml converted each of the 35 formulas tried. The MathML holds the LaTeX in an annotation, by which the formula is opened again.
+
+What is written of a formula is in the value of its text at each letter, and in ProseMirror's document once its author goes on there. So nothing that saves or keeps the value misses it, and one undo takes it away whole. LaTeX that Temml cannot read is kept in an `merror`, which the forms look for before they send anything, since the API takes it as the valid MathML it is.
+
+*Alternative: the formula put in the text as its field is left.* What stands below the field moves at that moment, and the press on "Save" by which it was left misses the button.
+
+*Alternative: a dialog, behind which nothing can be saved.* Each formula takes one step more, and a page that is closed still loses it.
 
 #### Arabic letters give their language away
 
@@ -1740,16 +1711,7 @@ A demand of a format sheet or a journey sheet holds for the real examination as 
 
 #### The same behaviour, not the same look
 
-A journey sheet states what a candidate can do and what happens, and never how a screen looks. Where the owner's behaviour would shut out someone who uses a keyboard or a screen reader, or take time or an answer from a candidate, the demand is met with an exception: `programmes/demands.json` states what holds instead and why, and the coverage matrix shows both.
-
-| The owner's rule | Here |
-|---|---|
-| A recording starts by itself, and nothing stops it | It keeps a control that pauses it, or one of its volume where it plays on across the questions that share it |
-| A part closes at its time of day | It closes later for a candidate by their additional time, by the time their attempt was suspended or granted in it, and by as long as they stayed in earlier parts past their close: a time limit extends for who needs it (WCAG 2.2, 2.2.1). Whoever comes late still loses the parts that closed |
-| An answer locks at the touch | It locks once the candidate confirms it, since what cannot be changed is confirmed first (WCAG 2.2, 3.3.4) |
-| A warning comes with 10 seconds left | The last comes with a minute left, since a person has at least 20 seconds to act on one (WCAG 2.2, 2.2.1); from then on the time is shown and counts each second |
-| A part ends early only once no question is flagged | The page before the end lists the questions flagged and opens each, and the candidate may still end: a flag is their own note, which their device sends to nobody |
-| A silence ends a recording | The recording ends at its time, or when the candidate goes on: a silence may be a candidate who thinks or who stutters, and an answer is recorded once |
+A journey sheet states what a candidate can do and what happens, and never how a screen looks. Where the owner's behaviour would shut out someone who uses a keyboard or a screen reader, or take time or an answer from a candidate, the demand is met with an exception: `programmes/demands.json` states what holds instead and why, and the coverage matrix lists them under "Exceptions". So is one whose behaviour would tell a candidate whether an answer is right, or publish a name, as a score board that moves with each answer does (decision "The score board shows entry numbers and released results alone").
 
 *Alternative: screens that copy the owner's.* They would take the owner's design and marks, and bind Provatia's interface to one a third party changes at will.
 
@@ -1757,7 +1719,7 @@ A journey sheet states what a candidate can do and what happens, and never how a
 
 #### What Provatia leaves out, and why
 
-Each of these is recorded `outside` in `programmes/demands.json`, with its reason:
+Each of these is recorded `outside` in `programmes/demands.json`, which names its row here:
 
 | Left out | Because |
 |---|---|
@@ -1808,7 +1770,7 @@ The sheets and the runs of a programme change together, so they sit together in 
 
 #### A reference simulation is written from its format sheet when it is taken
 
-The repository holds the sheets alone, and whatever takes a reference simulation has a command write it first: for each kind of question the sheet names, one item written for this repository, repeated to the sheet's count with its number in the prompt, and a tone or a drawn image where the programme plays a recording or shows a figure. Each item is a file of its own, and its best option moves from A on, so that a run knows the best answer to each without the package telling the candidate. The format sheet and the writer hold what the programmes need, such as weights for each option or a lookup table, each with a test of the writer. Where an owner keeps a table to itself, such as the scaled scores of TOEFL ITP or the routing cut of TOEFL iBT, the package carries a placeholder that the format sheet marks as one, with its reason (`specs/programmes/coverage` "Placeholder values"), and whoever has the table replaces it in the package before the import, since an imported test has no assembly to change (`specs/platform/test-assembly` "Imported test").
+The repository holds the sheets alone, and whatever takes a reference simulation has a command write it first: for each kind of question the sheet names, one item written for this repository, repeated to the sheet's count with its number in the title, and a tone or a drawn image where the programme plays a recording or shows a figure. Each item is a file of its own, and its best option moves from A on, so that a run knows the best answer to each without the package telling the candidate. The format sheet and the writer hold what the programmes need, such as weights for each option or a lookup table, each shown by a script of a programme or by a test of the writer. Where an owner keeps a table to itself, such as the scaled scores of TOEFL ITP or the routing cut of TOEFL iBT, the package carries a placeholder that the format sheet marks as one, with its reason (`specs/programmes/coverage` "Placeholder values"). Whoever has the table replaces it in the package before the import, since an imported test has no assembly to change (`specs/platform/test-assembly` "Imported test").
 
 *Alternative: the reference simulations in the repository.* They are 3,000 files that nobody edits, to write again whenever a sheet or the writer changes, and one left behind would be older than its sheet.
 
@@ -1826,7 +1788,7 @@ The repository holds the sheets alone, and whatever takes a reference simulation
 
 #### A verdict is recorded, and the check holds it both ways
 
-`runs/verdicts.json` gives each demand `met` or `unmet`, and for `unmet` what was observed. Every run is run, and fails the check when it disagrees with its verdict, so the change that meets a demand records it as met in the same commit. The two halves run where their needs are met: `pnpm check`, which needs neither a database, a browser, nor a running kernel (`scripts/check.sh`), reads the sheets and the list of demands, and checks their citations, that each reference simulation can be written from its format sheet, and that the committed matrix is the one generated from the committed verdicts; the suite `simulations` of `tools/end-to-end`, which CI runs with the kernel, the assessment platform, and Chromium, runs every run of both kinds and fails on a disagreement.
+`runs/verdicts.json` gives each demand `met` or `unmet`, and for `unmet` what was observed. Every run is run, and fails the check when it disagrees with its verdict, so the change that meets a demand records it as met in the same commit. The two halves run where their needs are met. `pnpm check`, which needs neither a database, a browser, nor a running kernel (`scripts/check.sh`), reads the sheets and the list of demands, and checks their citations, that each reference simulation can be written from its format sheet, and that the committed matrix is the one generated from the committed verdicts. The suite `simulations` of `tools/end-to-end`, which CI runs with the kernel, the assessment platform, and Chromium, runs every run of both kinds and fails on a disagreement.
 
 The suite records the result of each run in a browser and gives them to `provatia-programmes run`, which judges every verdict in one place, and fails on a run that did not run. The check fails on a demand that a sheet names, or a practice demand, without a verdict, so that no programme leaves the matrix unseen. A run of an unmet demand looks for what the spec that meets it states, and fails once its expectation has waited in vain; the commit that meets the demand changes the run where the spec's words differ.
 
@@ -1838,7 +1800,7 @@ The suite records the result of each run in a browser and gives them to `provati
 
 | Unit | Check |
 |---|---|
-| `provatia-qti` | The writer's output against the XSDs with `xmllint`; the model check; the MathML and SSML declarations against `xmllint`; the round trip over the pinned `qti-examples` corpus, less the documents `conformance/corpus-exclusions.tsv` lists with a reason |
+| `provatia-qti` | The writer's output against the XSDs with `xmllint`; `provatia-conformance check`, which holds the model to the elements and attributes of the XSD; the MathML and SSML declarations against `xmllint`; the round trip over the pinned `qti-examples` corpus, less the documents `conformance/corpus-exclusions.tsv` lists with a reason |
 | `provatia-qti-runtime` | Conformance fixtures; property tests of determinism and restore; a committed corpus of serialised sessions every later build restores unchanged |
 | `provatia-qti-package` | Export then import equality; hostile archives built by its tests |
 | The three services | A test per spec scenario, which acts, asserts, and arranges through the public surface (`CONTRIBUTING.md`, "Tests"); every response validated against the generated description; every endpoint called with another tenant's or organisation's identifiers; a staff endpoint's test makes the request that its screen makes; tests that count statements and requests at two sizes of what they serve (`CONTRIBUTING.md`, "Efficiency") |
@@ -1846,7 +1808,7 @@ The suite records the result of each run in a browser and gives them to `provati
 | The LTI tool | `provatia-test-learning-platform`, built from `provatia-lti`; a run against saLTIre ([Checks by hand](../../../../docs/testing.md#lti-tool-against-saltire)) |
 | The attempt controller | Tests against a scripted kernel and a real one, with and without a DOM, offline, refused, and with the tab closed |
 | Components and interfaces | Rendering fixtures in a browser against a kernel; visual tests over each gallery; checks that styles use tokens alone and each gallery shows every state; axe-core, a keyboard-only run, and a screen reader run; for each screen, the screen check of `docs/testing.md` "What shows that a part is done" |
-| The whole | `tools/end-to-end`: a launch through the LTI tool, attempts through the API alone, and an examination through both interfaces, from a package to a released result |
+| The whole | `tools/end-to-end`: a launch through the LTI tool; attempts that a client starts through the API and a candidate takes in the player; an examination through both interfaces, from a package to a released result; and each reference simulation, as its candidates take it, and by the keyboard alone and by touch |
 | Budgets | The checks of `performance/` |
 
 `scripts/check-scenario-coverage.ts` fails on a scenario of a spec that no file outside `openspec/` names as `<spec>#<title>`.
@@ -1862,10 +1824,11 @@ The budgets are requirements: `specs/kernel/performance`, `specs/platform/perfor
 | Kernel latencies | The 100 ms in which a person perceives a response as immediate (Jakob Nielsen, *Usability Engineering*, 1993, chapter 5), but starting and completing, which happen once an attempt and do the most work |
 | Kernel rates | The proportion in which an attempt makes each request: retrieving and saving at every item, moving and submitting less often, starting and completing once |
 | A waiting read of the event log, 1 second | The limit within which a person's flow of thought is not interrupted (Nielsen, as above) |
+| The import of a package's largest documents, 10 seconds | The time that another import waits for its turn before it is refused (`specs/kernel/content-repository` "Waiting for content's turn") |
 | Access codes accepted, 75 a second for 60 seconds | The rate at which an instance starts attempts, so entry is not the narrower step; the 99th percentile of 50 ms is a navigation's, a request of like work |
 | 1,000 entries admitted, each shown the start page within 15 seconds, and their starts, made within 10 seconds, each answered within 5 | Two kernel instances start 150 attempts a second, more than 1,000 starts within 10 seconds ask; 15 and 5 seconds are chosen |
 | The same room finished together, by `ends_at` or a close, each end page and each entry within 60 seconds | The 60 seconds in which `specs/kernel/performance` "Simultaneous end" completes the attempts, so the assessment platform, which learns each completion from the kernel's log, adds no wait a person would notice |
-| The player's reference device | Lighthouse's fourfold slowdown of a mid-tier mobile device, calibrated by measurement on a faster host (`specs/player/performance` "Calibration rate"; Lighthouse, `docs/throttling.md`) |
+| The player's reference device | Lighthouse's fourfold slowdown of a mid-tier mobile device, calibrated by measurement on a faster host (`specs/player/performance` "Calibration rate"; Lighthouse, `throttling.md`) |
 | First item shown in 2.5 s; next paint within 200 ms | What Core Web Vitals rates good for Largest Contentful Paint and Interaction to Next Paint |
 | Code loaded first, and each later part | Chosen at 60 kB and 20 kB, 0.3 s and 0.1 s at the device's 1.6 Mbit/s, leaving most of 2.5 s to round trips and the slowed processor; held at the size measured and 1 %, rounded up to 100 bytes, which a change of a file's hash may shift and no component fits in |
 
@@ -1884,7 +1847,7 @@ Each container of the reference environment (`specs/kernel/performance` "Referen
 | Assessment platform instance | 0.5 | 256 MiB | 1,000 waiting candidates, and the 19 MiB of each password hashed |
 | The assessment platform's PostgreSQL | 0.5 | 512 MiB | 4,500 entries in a minute |
 
-Two instances of each service and both databases are pinned to the cores of a machine of 4 CPUs of one core type, which k6 and nginx share (`performance/README.md`), so a development machine reproduces it; on cores of mixed types a run cannot be repeated. PostgreSQL's write-ahead log is kept in memory, since the disk of a development machine's virtual machine can stall a flush for up to 1.44 s (`performance/environment/compose.yaml`); `docs/installing.md` says how an operator measures the flush of their storage. An operator gives a kernel instance more: the 778 MiB that its bounds add up to where it only delivers, and 1,830 MiB where it also takes content (`docs/kernel.md` "Capacity").
+Two instances of each service and both databases are pinned to the cores of a machine of 4 CPUs of one core type, which k6 and nginx share (`performance/README.md`), so a development machine reproduces it; on cores of mixed types a run cannot be repeated. PostgreSQL's write-ahead log is kept in memory, since the disk of a development machine's virtual machine can stall a flush for up to 1.44 s (`performance/environment/compose.yaml`); `docs/installing.md` says how an operator measures the flush of their storage. An operator gives a kernel instance more, as `docs/kernel.md` "Capacity" adds up.
 
 *Alternative: a machine of a cloud provider, named by its type.* Whoever repeats a measurement would need an account with that provider, and pay for each run.
 

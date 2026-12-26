@@ -3,16 +3,20 @@
  * take from it: a package of the workspace that its code imports, which is then
  * found among the root's, while scripts/changed-parts.ts starts no test of that
  * code for its change; or that another manifest names a dependency too, whose
- * version then stands in the catalog of pnpm-workspace.yaml.
+ * version then stands in the catalog of pnpm-workspace.yaml. Fails too when
+ * docs/dependencies.md names other dependencies than the manifests, that of the
+ * crates among them.
  */
 import { dirname } from "node:path/posix";
 
 import {
   type Finding,
   placeOf,
+  read,
   report,
   type RepositoryFile,
   repositoryFiles,
+  without,
 } from "./lib/workspace.ts";
 
 type Versions = Readonly<Record<string, string>>;
@@ -56,16 +60,21 @@ export function importFindings(
     }));
 }
 
+/** The packages that `manifests` take from others, each by who names it. */
+function takenBy(manifests: readonly Manifest[]) {
+  return manifests.flatMap(({ path, dependencies, devDependencies }) =>
+    Object.entries({ ...dependencies, ...devDependencies })
+      .filter(([, version]) => !version.startsWith("workspace:"))
+      .map(([name, version]) => ({ path, name, version })),
+  );
+}
+
 /**
  * The dependencies whose version one of `manifests` holds and another names
  * too, and those that a manifest takes from the catalog alone.
  */
 export function versionFindings(manifests: readonly Manifest[]): Finding[] {
-  const named = manifests.flatMap(({ path, dependencies, devDependencies }) =>
-    Object.entries({ ...dependencies, ...devDependencies })
-      .filter(([, version]) => !version.startsWith("workspace:"))
-      .map(([name, version]) => ({ path, name, version })),
-  );
+  const named = takenBy(manifests);
   return named.flatMap(({ path, name, version }) => {
     const isShared = named.filter((other) => other.name === name).length > 1;
     if (isShared === (version === "catalog:")) {
@@ -78,12 +87,63 @@ export function versionFindings(manifests: readonly Manifest[]): Finding[] {
   });
 }
 
+/** The crates that `manifest`, the Cargo.toml of the workspace, takes from others. */
+export function cratesOf(manifest: string): string[] {
+  const [, table = ""] =
+    /^\[workspace\.dependencies\]\n((?:.+\n)*)/m.exec(manifest) ?? [];
+  return Array.from(
+    table.matchAll(/^([\w-]+) = (?!\{ path)/gm),
+    ([, name = ""]) => name,
+  );
+}
+
+/**
+ * The names under "Taken" in `page` that are none of `dependencies`, and those
+ * of `dependencies` that it leaves out. Prose may name a family, such as
+ * Storybook, in place of its packages. What is only run stands in no manifest.
+ */
+export function pageFindings(
+  page: RepositoryFile,
+  dependencies: readonly string[],
+): Finding[] {
+  const [compared = ""] = page.text.split("\n## To run\n");
+  const families = new Set(
+    without(/`[^`\n]*`/g, compared)
+      .match(/\b[A-Z]\w+/g)
+      ?.map((family) => family.toLowerCase()),
+  );
+  return [
+    ...Array.from(compared.matchAll(/^\|[^|]*\|([^|]*)\|/gm)).flatMap(
+      ({ index, 1: taken = "" }) =>
+        Array.from(taken.matchAll(/`((?:@[\w-]+\/)?[\w-]+)`/g))
+          .filter(([, name = ""]) => !dependencies.includes(name))
+          .map(([, name = ""]) => ({
+            place: placeOf(page, index),
+            message: `no manifest names ${name}`,
+          })),
+    ),
+    ...dependencies
+      .filter(
+        (name) =>
+          !compared.includes(`\`${name}\``) &&
+          !families.has(/[a-z]+/.exec(name)?.[0] ?? ""),
+      )
+      .map((name) => ({ place: page.path, message: `no row names ${name}` })),
+  ];
+}
+
 if (import.meta.main) {
   const manifests = repositoryFiles(/(?:^|\/)package\.json$/).map(
     ({ path, text }) => ({ ...(JSON.parse(text) as Manifest), path }),
   );
   report([
     ...versionFindings(manifests),
+    ...repositoryFiles(/^docs\/dependencies\.md$/).flatMap((page) =>
+      pageFindings(page, [
+        ...cratesOf(read("Cargo.toml")),
+        ...takenBy(manifests).map(({ name }) => name),
+      ]),
+    ),
     ...repositoryFiles(/\.(?:css|js|tsx?)$/).flatMap((file) =>
       importFindings(file, manifests),
     ),

@@ -55,6 +55,7 @@ async fn a_database_whose_migration_was_edited_is_refused() {
     );
 }
 
+/// platform/organisations#Transaction that names no organisation
 #[tokio::test]
 async fn the_organization_role_reads_no_row_without_the_setting() {
     let database = PlatformDatabase::create().await;
@@ -139,33 +140,7 @@ async fn no_foreign_key_holds_up_the_deletion_of_the_row_it_names() {
     assert!(refusing.is_empty(), "{refusing:?}");
 }
 
-#[tokio::test]
-async fn the_directory_role_counts_the_entries_waiting_of_every_organization() {
-    let database = PlatformDatabase::create().await;
-    let mut transaction = database.pool.begin().await.expect("a transaction begins");
-    // Entries without the examinations and candidate records they refer to,
-    // which the count does not read.
-    for statement in [
-        "SET LOCAL session_replication_role = replica",
-        "INSERT INTO entries (organization_id, entry_id, examination_id, candidate_record_id, state)
-         SELECT gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), state
-         FROM unnest(ARRAY['waiting', 'waiting', 'admitted', 'completed']) AS state",
-    ] {
-        sqlx::query(statement)
-            .execute(&mut *transaction)
-            .await
-            .expect("the entries are stored");
-    }
-    database::act_for_directory(&mut transaction)
-        .await
-        .expect("the directory's role is taken");
-    let waiting: i64 = sqlx::query_scalar("SELECT provatia_platform_entries_waiting()")
-        .fetch_one(&mut *transaction)
-        .await
-        .expect("the entries waiting are counted");
-    assert_eq!(waiting, 2);
-}
-
+/// platform/organisations#Transaction that names no organisation
 #[tokio::test]
 async fn the_directory_role_cannot_read_an_organizations_table() {
     let database = PlatformDatabase::create().await;

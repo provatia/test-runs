@@ -59,7 +59,6 @@ async function deleting(
         outcomes: [],
         vendor_extensions: [],
         companion_materials: [],
-        misfit_rules: [],
       };
     }
     if (path.startsWith("/v1/examinations")) {

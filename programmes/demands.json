@@ -21,11 +21,11 @@
   },
   "biometric-identity": {
     "statement": "A finger scan or a match of the face confirms who the candidate is.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out fingerprints and the recognition of faces: an invigilator checks who sits against the photo the organisation holds."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under fingerprints and faces."
   },
   "booked-slot": {
     "statement": "The candidate books a session of a day, each of which holds a set number of candidates.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves the booking of a session in each owner's portal."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under booking."
   },
   "cancel-scores-at-end": {
     "statement": "After seeing their scores at the end, the candidate chooses to keep or cancel the result."
@@ -69,7 +69,7 @@
   },
   "examiner-interview": {
     "statement": "An examiner interviews the candidate face to face.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out an interview that a person holds in a room: the simulations of IELTS hold no Speaking."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under an interview that a person holds."
   },
   "explanation-of-each-question": {
     "statement": "After the attempt, the candidate reads an explanation of each question.",
@@ -106,11 +106,11 @@
   },
   "identity-typed-at-start": {
     "statement": "After signing in, the candidate types their name and birth date, and a mismatch stops the start.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out a birth date typed at the start: the platform holds no birth date, and an invigilator checks who sits against the photo."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under a birth date typed at the start; the platform holds none to compare it with."
   },
   "in-person-practical": {
     "statement": "A practical test, a test of health or fitness, or an interview is held by a person, face to face or by video.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out an interview held by video inside Provatia and a test that a person holds in a room, whose score enters as a context value of the entry."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under a practical test or an interview that a person holds."
   },
   "instructions-before-the-next-part": {
     "statement": "After a part ends, the candidate reads the instructions of the next for a set time, and its own time runs only once they go on from them."
@@ -169,7 +169,7 @@
   },
   "offline-delivery": {
     "statement": "Each candidate's device holds the test and answers it with no server reachable, and the answers are uploaded later.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out delivery without a connection to the installation: its answer key and clock would sit on a machine in the room, where whoever takes or watches the examination can read and change them."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under delivery without a connection."
   },
   "overall-from-part-scores": {
     "statement": "The total is computed from the scores of the parts or sections by the programme's rule."
@@ -222,7 +222,7 @@
   },
   "registration-and-payment": {
     "statement": "The candidate registers with a photo and an identity card, chooses a package and a session, and pays before the test.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves registration, payment, and documents in each owner's portal, from which candidates are imported."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under registration and payment."
   },
   "remaining-time-shown": {
     "statement": "The question screen shows the time left, counting down."
@@ -244,7 +244,7 @@
   },
   "retake-after-a-wait": {
     "statement": "A candidate takes the test again only a set number of days after the last.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves who may register again, and when, to each owner's portal."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under who may register again."
   },
   "scaled-ability-at-completion": {
     "statement": "When the attempt ends, an ability is estimated from the items' parameters, on the programme's scale."
@@ -314,7 +314,7 @@
   },
   "time-held-while-a-question-opens": {
     "statement": "The time stands still while the candidate goes from one question to another, until the question has opened.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out a clock that waits for the candidate's browser: whoever holds the browser could hold the time. An invigilator gives a candidate whose connection failed more time."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under a clock that stands still."
   },
   "time-limit-of-a-part": {
     "statement": "A part ends at its time limit, and the answers given before it count."
@@ -345,7 +345,7 @@
   },
   "video-proctoring-in-provatia": {
     "statement": "The candidate's camera and screen are recorded during the attempt, and watched for behaviour to flag.",
-    "outside": "The design decision \"What Provatia leaves out, and why\" leaves out recordings of the candidate's camera or screen: a programme that proctors at home links a proctoring service of its own."
+    "outside": "The design decision \"What Provatia leaves out, and why\", under recordings of the candidate's camera or screen."
   },
   "volume-control": {
     "statement": "The candidate sets the volume of a recording on the screen."

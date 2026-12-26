@@ -174,7 +174,6 @@ export function WhereUsed({
   const pages = usePages<ReferringContent>(
     `/v1/content/${content.id}/references`,
   );
-  const isWriter = scopes.includes("content:write");
   const isQuestion = content.kind === "item";
   const isPassage = content.kind === "stimulus";
   const isSet = content.kind === "section";
@@ -214,7 +213,6 @@ export function WhereUsed({
                   <Link to={`/item-bank/${holder.id}`}>{holder.title}</Link>
                 }
                 actions={
-                  isWriter &&
                   isKept(holder) &&
                   holder.kind !== "item" &&
                   sets.length === 0 ? (
@@ -249,7 +247,7 @@ export function WhereUsed({
             );
           }}
         </Listing>
-        {isWriter && !isPassage ? (
+        {isPassage ? null : (
           <div>
             <ActionLink
               to={`/item-bank/assembly?${isSet ? "question_set" : "item"}=${content.id}`}
@@ -257,7 +255,7 @@ export function WhereUsed({
               {itemBank.putInNewTest}
             </ActionLink>
           </div>
-        ) : null}
+        )}
       </section>
     </>
   );

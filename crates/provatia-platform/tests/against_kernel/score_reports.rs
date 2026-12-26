@@ -523,13 +523,10 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
         .find_map(|item| item["response"].as_str())
         .expect("the response to mark")
         .to_owned();
+    let correction = json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" });
     let corrected = published
         .instance
-        .post(
-            &format!("/v1/responses/{response}/corrections"),
-            &administrator,
-            &json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" }),
-        )
+        .correct(&response, &administrator, &correction)
         .await;
     assert!(corrected.status().is_success(), "{}", corrected.text());
 

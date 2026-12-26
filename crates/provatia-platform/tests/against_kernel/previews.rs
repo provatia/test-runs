@@ -468,10 +468,10 @@ async fn an_adaptive_test_is_previewed_with_its_engines_credentials_and_refused_
 #[tokio::test]
 async fn an_item_version_a_later_one_replaced_at_its_path_is_previewed() {
     let (instance, session, credential) = signed_in(&[Role::Author]).await;
-    let package = |title: &str| {
+    let package = |question: &str| {
         let path = "items/q1.xml".to_owned();
         let item = format!(
-            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="q1" title="{title}" adaptive="false" time-dependent="false"/>"#
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="q1" title="Question 1" adaptive="false" time-dependent="false"><qti-item-body><p>{question}</p></qti-item-body></qti-assessment-item>"#
         );
         package_of("replaced", &[(path, item)])
     };
@@ -499,7 +499,7 @@ async fn an_item_version_a_later_one_replaced_at_its_path_is_previewed() {
         .expect("the kernel answers");
     assert_eq!(replaced.status(), StatusCode::CREATED);
 
-    for (version, title) in [(1, "First"), (2, "Second")] {
+    for (version, question) in [(1, "First"), (2, "Second")] {
         let (_, attempt, token) = started(
             &instance,
             &session,
@@ -508,7 +508,7 @@ async fn an_item_version_a_later_one_replaced_at_its_path_is_previewed() {
         .await;
         let shown = move_to_item(&token, &attempt, "I1").await;
         let markup = shown["markup"].as_str().expect("the item's markup");
-        assert!(markup.contains(title), "{markup}");
+        assert!(markup.contains(question), "{markup}");
     }
     let refused = start(&instance, &session, &json!({ "item": item, "version": 3 })).await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);

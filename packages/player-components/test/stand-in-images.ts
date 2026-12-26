@@ -51,7 +51,7 @@ export async function standInImages(
       }
       const loaded = nextEvent(image, "load");
       image.src = imageOf(size);
-      return Promise.all([loaded, image.decode()]);
+      return loaded.then(() => image.decode());
     }),
   );
   await component.updateComplete;

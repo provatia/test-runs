@@ -495,7 +495,12 @@ async fn a_stored_name_the_release_does_not_know_is_told_to_the_operator_alone()
         .send_checked()
         .await;
     assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(refused.json::<Value>()["code"], "internal_error");
+    let told: Value = refused.json();
+    assert_eq!(told["code"], "internal_error");
+    assert_eq!(
+        told["detail"],
+        "the assessment platform could not complete the request"
+    );
     assert!(!refused.text().contains("eo"), "{}", refused.text());
     let log = served.log();
     assert!(

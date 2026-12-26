@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { expect, test } from "vitest";
 
-import { useEntered } from "../../../src/forms/form.tsx";
+import { useEntered, useEnteredTexts } from "../../../src/forms/form.tsx";
 import { ENGLISH } from "../../../src/locales/english.ts";
 import { showScreen } from "../../support.tsx";
 
@@ -99,4 +99,34 @@ test("what is taken away stays away, though all that is left is stored", async (
   await enter({ time: "none", supports: {} });
   read({ time: "half", supports: { signs: "id" } });
   expect(shown.value).toStrictEqual({ time: "half", supports: {} });
+});
+
+/** platform/staff-interface/actions#Score from elsewhere changed by two people */
+test("of several texts, each changed over a colleague's says to what, until it is the same", async () => {
+  const shown: { texts?: object; says?: object } = {};
+  let enter: ReturnType<typeof useEnteredTexts>[1] = () => undefined;
+  function Fields({
+    now,
+  }: {
+    readonly now: Readonly<Record<string, string>>;
+  }): ReactNode {
+    const [texts, setTexts, says] = useEnteredTexts(now);
+    shown.texts = texts;
+    shown.says = says;
+    enter = setTexts;
+    return null;
+  }
+  const { show } = showScreen(<Fields now={{ SKD: "350", SKB: "60" }} />);
+  enter({ SKD: "355", SKB: "61", TIU: "7:30" });
+  await expect.poll(() => shown.texts).toMatchObject({ SKD: "355" });
+  show(<Fields now={{ SKD: "450", SKB: "60", TIU: "10:00" }} />);
+  expect(shown).toStrictEqual({
+    texts: { SKD: "355", SKB: "61", TIU: "7:30" },
+    says: {
+      SKD: ENGLISH.changedMeanwhile("450"),
+      TIU: ENGLISH.changedMeanwhile("10:00"),
+    },
+  });
+  show(<Fields now={{ SKB: "60", TIU: "7:30" }} />);
+  expect(shown.says).toStrictEqual({ SKD: ENGLISH.changedMeanwhile("") });
 });

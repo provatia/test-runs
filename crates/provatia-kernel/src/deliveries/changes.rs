@@ -163,7 +163,7 @@ pub(crate) async fn update(
     // Locked as the update locks it, so that no other change, and no closing,
     // comes between what is read here and the change.
     let read: Delivery = sqlx::query_as(select_deliveries!(
-        "WHERE delivery_id = $1 AND removal IS NULL FOR NO KEY UPDATE"
+        "WHERE delivery_id = $1 AND removal_job IS NULL FOR NO KEY UPDATE"
     ))
     .bind(id.uuid())
     .fetch_optional(&mut *transaction)
@@ -197,7 +197,7 @@ pub(crate) async fn update(
              part_schedule = coalesce($6, part_schedule),
              safe_exam_browser_config_key = coalesce($7, safe_exam_browser_config_key),
              safe_exam_browser_browser_exam_keys = coalesce($8, safe_exam_browser_browser_exam_keys)
-         WHERE delivery_id = $1 AND removal IS NULL
+         WHERE delivery_id = $1 AND removal_job IS NULL
            AND (coalesce($2, title), coalesce($3, review_policy),
                 CASE WHEN $4 THEN $5 ELSE ends_at END, coalesce($6, part_schedule),
                 coalesce($7, safe_exam_browser_config_key),

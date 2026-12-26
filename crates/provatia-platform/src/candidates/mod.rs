@@ -573,9 +573,13 @@ fn push_within_assignments(
             "entry.room = assignment.room",
             " ORDER BY entry.examination_id, entry.room, entry.candidate_record_id",
         ),
+        // The records of an examination without rooms are among the first. A
+        // condition on the entries that names none of them is asked before
+        // one is read, whatever the plan.
         (
             "assignment.room = ''",
-            "true",
+            "(SELECT has_rooms FROM examinations
+              WHERE examination_id = assignment.examination_id)",
             " ORDER BY entry.examination_id, entry.candidate_record_id",
         ),
     ] {

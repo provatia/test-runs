@@ -15,6 +15,7 @@ use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
 
+use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::Transaction;
 use crate::id::AttemptId;
@@ -163,6 +164,15 @@ pub(super) async fn load_pnp_document(
         .await
 }
 
+/// `text`, an attempt's stored PNP document, as read, off the asynchronous
+/// runtime's workers; `None` without a document.
+pub(super) async fn read_stored(text: Option<String>) -> Result<Option<PnpDocument>, ApiError> {
+    match text {
+        Some(text) => blocking::run(move || stored(&text)).await.map(Some),
+        None => Ok(None),
+    }
+}
+
 /// `text`, a PNP document the kernel stored, as read.
 ///
 /// # Errors
@@ -170,7 +180,7 @@ pub(super) async fn load_pnp_document(
 /// Fails when the document no longer reads, which storing it checked,
 /// naming the place of each violation alone, since a violation's message
 /// quotes the document.
-pub(super) fn stored(text: &str) -> Result<PnpDocument, ApiError> {
+fn stored(text: &str) -> Result<PnpDocument, ApiError> {
     PnpDocument::read(text).map_err(|error| {
         let places: Vec<String> = error
             .diagnostics()

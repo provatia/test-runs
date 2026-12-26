@@ -10,8 +10,8 @@ const WORDS = EXAMINATIONS.results;
 
 const COUNTED: Mark = {
   id: "mrk_1",
-  marker: "stf_ani",
-  recorded_at: "2027-01-17T02:00:00Z",
+  marked_by: "stf_ani",
+  marked_at: "2027-01-17T02:00:00Z",
   values: { SCORE: 3 },
 };
 

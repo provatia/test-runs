@@ -539,7 +539,7 @@ export const INDONESIAN: typeof ENGLISH = {
     mayStart: "Bisa mulai",
     candidates: (count) => `${shown(count)} peserta`,
     watchedBy: (names) => `diawasi ${names}`,
-    unwatched: "belum ada pengawas",
+    unwatched: "belum punya pengawas sendiri",
     withoutRoom: (count) => `${shown(count)} peserta belum punya ruang`,
     name: "Nama ruang",
     nameRule:
@@ -1144,6 +1144,8 @@ export const INDONESIAN: typeof ENGLISH = {
         "Isi skor lain dari yang sekarang, di dalam rentangnya, dengan paling banyak 2 desimal, dan tulis seribu sebagai 1000.",
       "/reason": "Isi alasan dengan 1 sampai 2.000 karakter.",
     },
+    changedFirst: (who, score, reason) =>
+      `${who} ${score === undefined ? "meniadakan skor ini" : `mengubah skor ini menjadi ${score}`} setelah Anda membukanya${reason === undefined ? "" : `: “${reason}”`}. Isian Anda belum disimpan. Periksa, lalu tekan lagi untuk menggantikannya.`,
     engine: {
       heading: "Skor yang belum masuk",
       awaited: (names) =>

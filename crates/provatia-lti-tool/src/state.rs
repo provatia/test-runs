@@ -7,7 +7,7 @@ use axum::Router;
 use provatia_kernel_client::{ApiCredential, Client, HttpClient};
 use provatia_lti::{AccessTokenCache, KeySet, KeySetCache, SigningKey};
 use provatia_service::Service;
-use provatia_service::frame_scripts::{self, FrameScriptHashes, FrameScriptsError};
+use provatia_service::frame_scripts::{self, FrameScriptHashes, FrameScriptsFailure};
 use provatia_service::health::reachable;
 use provatia_service::sealing::SealingKeys;
 use sqlx::PgPool;
@@ -108,7 +108,7 @@ impl ToolState {
 pub enum StateError {
     /// The directory of the player bundle is not one.
     #[error(transparent)]
-    Bundle(#[from] FrameScriptsError),
+    Bundle(#[from] FrameScriptsFailure),
     /// The signing key cannot be generated, stored, or read.
     #[error(transparent)]
     SigningKey(#[from] SigningKeyError),

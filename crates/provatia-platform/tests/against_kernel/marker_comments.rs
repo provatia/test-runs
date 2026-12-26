@@ -96,13 +96,10 @@ async fn a_candidate_reads_the_comment_of_their_marker_with_their_released_resul
     assert!(!names_any(&results.to_string(), "stf_"), "{results}");
 
     let response = taken["id"].as_str().expect("an identifier");
+    let correction = json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal upheld" });
     let corrected = published
         .instance
-        .post(
-            &format!("/v1/responses/{response}/corrections"),
-            &administrator,
-            &json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal upheld" }),
-        )
+        .correct(response, &administrator, &correction)
         .await;
     assert_eq!(corrected.status(), StatusCode::CREATED);
     let results = read_results(&published, &entry_token).await;

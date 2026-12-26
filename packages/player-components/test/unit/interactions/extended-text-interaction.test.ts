@@ -833,14 +833,15 @@ test("what is typed after a pause of a second is a run of its own, which Undo ta
 
 test("Cut and Copy are available while text of the box is selected by the pointer, and not once the selection is gone", async () => {
   const { field, control } = await placeKept("Hello");
-  await userEvent.tripleClick(field);
+  // On the text: Firefox selects none of it by a press beside it.
+  await userEvent.tripleClick(field, { position: { x: 24, y: 24 } });
   expect(field.selectionEnd - field.selectionStart).toBe(5);
   for (const name of ["Cut", "Copy"]) {
     await expect
       .poll(() => control(name).getAttribute("aria-disabled"))
       .toBe("false");
   }
-  await userEvent.keyboard("{End}");
+  await userEvent.keyboard("{ArrowRight}");
   for (const name of ["Cut", "Copy"]) {
     await expect
       .poll(() => control(name).getAttribute("aria-disabled"))

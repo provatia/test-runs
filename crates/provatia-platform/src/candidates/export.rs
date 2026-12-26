@@ -31,7 +31,7 @@ use crate::examinations::{self, CandidatesRead, Examination, ExaminationQuery, E
 use crate::id::{AttemptId, CandidateRecordId, EntryId, ExaminationId};
 use crate::invigilation::entry_record::{self, EntryRecord};
 use crate::records::{self, AuditQuery, AuditRecord, RecordedAudit};
-use crate::results::endpoints::{self as results, ResultOfOneAttempt};
+use crate::results::of_attempt::{self as results, ResultOfOneAttempt};
 use crate::results::ranks::Placed;
 use crate::results::rescoring_changes;
 use crate::score_reports::endpoints::{self as score_reports, ListedReport};
@@ -244,7 +244,7 @@ async fn read_entry(
             )
         })?;
         let reading = results::get(State(state.clone()), authenticated, PathId(id));
-        let Json(result) = Box::pin(reading).await?;
+        let result = Box::pin(reading).await?.into_view();
         read.attempts.push(result.without_right_answers());
     }
     read.rank = read

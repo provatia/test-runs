@@ -135,10 +135,26 @@ export function renewActorNames(): void {
 const STAFF_MEMBER = "stf_";
 
 /**
- * The name of `actor`: in `names`, in the words of the locale, as a
- * colleague whose name the staff member may not read, or, as a platform
- * credential, by the identifier.
+ * The name of `actor` in `names`, in the words `actors` of the locale, or as a
+ * colleague whose name the staff member may not read; `undefined` for a
+ * platform credential that `names` lacks.
  */
+export function actorName(
+  actor: string,
+  names: ReadonlyMap<string, string>,
+  actors: Strings["actors"],
+): string | undefined {
+  return (
+    names.get(actor) ??
+    (isNamed(actors, actor)
+      ? actors[actor]
+      : actor.startsWith(STAFF_MEMBER)
+        ? actors.colleague
+        : undefined)
+  );
+}
+
+/** The name of `actor`, or, of a platform credential without, its identifier. */
 export function ActorName({
   actor,
   names,
@@ -147,14 +163,5 @@ export function ActorName({
   readonly names: ReadonlyMap<string, string>;
 }): ReactNode {
   const { actors } = useStrings();
-  return (
-    names.get(actor) ??
-    (isNamed(actors, actor) ? (
-      actors[actor]
-    ) : actor.startsWith(STAFF_MEMBER) ? (
-      actors.colleague
-    ) : (
-      <code>{actor}</code>
-    ))
-  );
+  return actorName(actor, names, actors) ?? <code>{actor}</code>;
 }

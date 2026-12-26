@@ -32,7 +32,8 @@ pub(crate) struct RemainingTime {
     identifier: Identifier,
     /// The unit's title: the test's, the test part's where it declares one,
     /// the section's, and for an item reference that of the item it
-    /// references.
+    /// references, which the candidate is not told, since it may tell the
+    /// answer.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     title: Option<String>,
@@ -134,12 +135,19 @@ impl Timers {
     }
 
     /// The time left at `now` in each unit the candidate sees, which leaves
-    /// out a section whose `visible` is false.
+    /// out a section whose `visible` is false, and the title of an item, which
+    /// may tell the answer.
     pub(super) fn shown_at(&self, now: OffsetDateTime) -> Vec<RemainingTime> {
         self.0
             .iter()
             .filter(|timer| timer.visible)
-            .map(|timer| timer.remaining_at(timestamp(now)))
+            .map(|timer| {
+                let mut shown = timer.remaining_at(timestamp(now));
+                if timer.kind == UnitKind::Item {
+                    shown.title = None;
+                }
+                shown
+            })
             .collect()
     }
 
@@ -270,19 +278,19 @@ enum StoredTimer {
     Remaining(u64),
 }
 
+/// The seconds from `now` until `end`, to the millisecond, 0 once `end`
+/// has passed.
+pub(super) fn seconds_until(end: OffsetDateTime, now: OffsetDateTime) -> f64 {
+    let left = Duration::try_from(end - now).unwrap_or(Duration::ZERO);
+    Duration::from_millis(milliseconds(left)).as_secs_f64()
+}
+
 /// The time `left` after `now`, or the latest a timestamp holds when that is
 /// earlier.
 fn after(now: Timestamp, left: Duration) -> Timestamp {
     let since_epoch = now.since(Timestamp::from_unix_milliseconds(0));
     let milliseconds = milliseconds(since_epoch.saturating_add(left));
     Timestamp::from_unix_milliseconds(i64::try_from(milliseconds).unwrap_or(i64::MAX))
-}
-
-/// The seconds from `now` until `end`, to the millisecond, 0 once `end`
-/// has passed.
-pub(super) fn seconds_until(end: OffsetDateTime, now: OffsetDateTime) -> f64 {
-    let left = Duration::try_from(end - now).unwrap_or(Duration::ZERO);
-    Duration::from_millis(milliseconds(left)).as_secs_f64()
 }
 
 /// `duration` in whole milliseconds, the precision of the runtime's time.
@@ -422,13 +430,17 @@ mod tests {
     }
 
     #[test]
-    fn the_candidate_is_shown_no_invisible_section() {
+    fn the_candidate_is_shown_no_invisible_section_and_no_title_of_an_item() {
         let at = OffsetDateTime::from_unix_timestamp(1_767_603_600).expect("a time");
+        let item = RemainingTime {
+            title: None,
+            ..remaining(UnitKind::Item, "I1", "Red planet", 90.5)
+        };
         assert_eq!(
             planets(at).shown_at(at),
             [
                 remaining(UnitKind::Test, "planets", "The planets", 1_200.0),
-                remaining(UnitKind::Item, "I1", "Red planet", 90.5),
+                item,
             ]
         );
     }

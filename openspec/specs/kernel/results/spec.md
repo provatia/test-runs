@@ -163,11 +163,15 @@ The kernel SHALL return to a client each item a completed attempt was given, in 
 - **THEN** the answers name B as chosen and A as right
 
 ### Requirement: Right answers
-An answer to an item with a declared correct response SHALL be right when its score is the greatest the item declares or, where it declares none, when it matches that response. While its score is awaited, or once the item is annulled, the kernel SHALL say neither that it is right nor that it is not.
+An answer to an item with a declared correct response SHALL be right when its score is the greatest the item declares or, where it declares none above 0, when it matches that response. While its score is awaited, or once the item is annulled, the kernel SHALL say neither that it is right nor that it is not.
 
 #### Scenario: Another spelling that earns every point
 - **WHEN** a candidate answers `mars` to a question whose correct response is `Mars` and whose scoring gives `mars` its greatest score
 - **THEN** the answer is right
+
+#### Scenario: Trial question that counts for nothing
+- **WHEN** a candidate answers the first of three questions worth 0 points right and the second wrong, and the attempt ends before they open the third
+- **THEN** the first answer is right, and the other two are not
 
 #### Scenario: Answer that a person marks
 - **WHEN** a candidate gives the correct response to a question that a person marks out of 5 points, and completes the attempt

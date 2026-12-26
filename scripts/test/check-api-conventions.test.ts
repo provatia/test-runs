@@ -87,6 +87,11 @@ test("a path parameter's name holds values of one schema", () => {
   ).toEqual(["{item}: a path parameter's name holds one kind of value"]);
 });
 
+/** A reference to the schema `name`. */
+function schemaOf(name: string) {
+  return { $ref: `#/components/schemas/${name}` };
+}
+
 /** services/api-conventions#Location of what a request created */
 test("a 201 names in Location what a GET reads", () => {
   const paths = (headers: object) => ({
@@ -99,6 +104,39 @@ test("a 201 names in Location what a GET reads", () => {
   expect(found({ paths: paths({ Location: {} }) })).toEqual([]);
   expect(found({ paths: paths({}) })).toEqual([
     "/v1/groups: the 201 of a creation names what it created in Location",
+  ]);
+});
+
+/** services/api-conventions#Location of what a request created */
+test("a 201 names in Location what a GET of another path reads within what holds it", () => {
+  const schema = (name: string) => ({
+    content: { "application/json": { schema: schemaOf(name) } },
+  });
+  const description = (headers: object) => ({
+    paths: {
+      "/v1/responses/{response}/corrections": {
+        post: { responses: { "201": { headers, ...schema("Correction") } } },
+      },
+      "/v1/responses/{response}/marks": {
+        get: { responses: { "200": schema("Marks") } },
+        post: { responses: { "201": schema("Mark") } },
+      },
+      "/v1/previews": {
+        post: { responses: { "201": schema("Preview") } },
+      },
+    },
+    components: {
+      schemas: {
+        Marks: { properties: { marks: { items: schemaOf("Mark") } } },
+        Mark: { properties: { corrected: schemaOf("Correction") } },
+        Correction: {},
+        Preview: {},
+      },
+    },
+  });
+  expect(found(description({ Location: {} }))).toEqual([]);
+  expect(found(description({}))).toEqual([
+    "/v1/responses/{response}/corrections: the 201 of a creation names what it created in Location",
   ]);
 });
 

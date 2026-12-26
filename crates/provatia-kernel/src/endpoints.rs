@@ -21,7 +21,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::api::problem::{ApiError, Problem};
-use crate::attempts::authentication::CANDIDATE_SESSION_TOKEN_SCHEME;
+use crate::attempts::candidate::authentication::CANDIDATE_SESSION_TOKEN_SCHEME;
 use crate::id::FileId;
 use crate::instance::Instance;
 use crate::tenancy::authentication::{API_CREDENTIAL_SCHEME, OPERATOR_CREDENTIAL_SCHEME};
@@ -127,15 +127,15 @@ fn endpoints() -> OpenApiRouter<Instance> {
             deliveries::deletion::delete
         ))
         .routes(routes!(
-            attempts::observation::list,
-            attempts::starting::start
+            attempts::management::observation::list,
+            attempts::management::starting::start
         ))
-        .routes(routes!(attempts::interventions::grant_time))
-        .routes(routes!(attempts::result::scoring::supply))
-        .routes(routes!(attempts::rescoring::rescore))
-        .routes(routes!(attempts::corrected_content::list))
-        .routes(routes!(attempts::annulment::get))
-        .routes(routes!(attempts::erasure::erase))
+        .routes(routes!(attempts::management::interventions::grant_time))
+        .routes(routes!(attempts::management::result::scoring::supply))
+        .routes(routes!(attempts::management::rescoring::rescore))
+        .routes(routes!(attempts::management::corrected_content::list))
+        .routes(routes!(attempts::management::annulment::get))
+        .routes(routes!(attempts::management::erasure::erase))
         .routes(routes!(
             tenancy::tenants::list_tenants,
             tenancy::tenants::create_tenant
@@ -145,22 +145,24 @@ fn endpoints() -> OpenApiRouter<Instance> {
             tenancy::credentials::issue_credential
         ))
         .routes(routes!(deliveries::close))
-        .routes(routes!(attempts::observation::get))
-        .routes(routes!(attempts::interventions::suspend))
-        .routes(routes!(attempts::interventions::resume))
-        .routes(routes!(attempts::interventions::terminate))
+        .routes(routes!(attempts::management::observation::get))
+        .routes(routes!(attempts::management::interventions::suspend))
+        .routes(routes!(attempts::management::interventions::resume))
+        .routes(routes!(attempts::management::interventions::terminate))
         .routes(routes!(
-            attempts::candidate_session_tokens::issue,
-            attempts::candidate_session_tokens::revoke
+            attempts::management::candidate_session_tokens::issue,
+            attempts::management::candidate_session_tokens::revoke
         ))
-        .routes(routes!(attempts::review::set_review_policy))
-        .routes(routes!(attempts::trail::get))
-        .routes(routes!(attempts::result::get))
-        .routes(routes!(attempts::result::get_revision))
-        .routes(routes!(attempts::result::listing::list))
-        .routes(routes!(attempts::result::views::get_item))
-        .routes(routes!(attempts::result::answers::get))
-        .routes(routes!(attempts::files::download))
+        .routes(routes!(
+            attempts::management::review_policy::set_review_policy
+        ))
+        .routes(routes!(attempts::management::trail::get))
+        .routes(routes!(attempts::management::result::get))
+        .routes(routes!(attempts::management::result::get_revision))
+        .routes(routes!(attempts::management::result::listing::list))
+        .routes(routes!(attempts::management::result::views::get_item))
+        .routes(routes!(attempts::management::result::answers::get))
+        .routes(routes!(attempts::management::files::download))
         .routes(routes!(events::list))
         .routes(routes!(tenancy::tenants::get_tenant))
         .routes(routes!(tenancy::tenants::suspend_tenant))
@@ -222,20 +224,20 @@ const CANDIDATE_REQUEST_HEADERS: &str = concat!(
 /// The candidate endpoints, callable from a browser on any origin.
 fn candidate_endpoints() -> OpenApiRouter<Instance> {
     OpenApiRouter::new()
-        .routes(routes!(attempts::candidate::session))
-        .routes(routes!(attempts::candidate::item))
-        .routes(routes!(attempts::responses::save))
-        .routes(routes!(attempts::responses::play))
-        .routes(routes!(attempts::comments::comment))
-        .routes(routes!(attempts::files::upload))
-        .routes(routes!(attempts::files::download_by_candidate))
-        .routes(routes!(attempts::moves::move_candidate))
-        .routes(routes!(attempts::submission::submit))
-        .routes(routes!(attempts::breaks::take))
-        .routes(routes!(attempts::breaks::end))
-        .routes(routes!(attempts::completion::end))
-        .routes(routes!(attempts::review::review))
-        .routes(routes!(attempts::following::state))
+        .routes(routes!(attempts::candidate::view::session))
+        .routes(routes!(attempts::candidate::view::item))
+        .routes(routes!(attempts::candidate::responses::save))
+        .routes(routes!(attempts::candidate::responses::play))
+        .routes(routes!(attempts::candidate::comments::comment))
+        .routes(routes!(attempts::candidate::files::upload))
+        .routes(routes!(attempts::candidate::files::download_by_candidate))
+        .routes(routes!(attempts::candidate::moves::move_candidate))
+        .routes(routes!(attempts::candidate::submission::submit))
+        .routes(routes!(attempts::candidate::breaks::take))
+        .routes(routes!(attempts::candidate::breaks::end))
+        .routes(routes!(attempts::candidate::completion::end))
+        .routes(routes!(attempts::candidate::review::review))
+        .routes(routes!(attempts::candidate::following::state))
         .route_layer(middleware::from_fn(end_silence))
         .route_layer(middleware::from_fn(refuse_invalid_query::<ApiError>))
         // A candidate endpoint may take a JSON body, and the hashes of Safe

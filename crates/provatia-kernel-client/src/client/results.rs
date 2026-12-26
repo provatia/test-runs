@@ -12,7 +12,8 @@ use time::OffsetDateTime;
 
 use super::{Client, Download, joined};
 use crate::error::RequestError;
-use crate::identifiers::{AttemptId, Cursor, DeliveryId, FileId, ItemId, Page, QtiIdentifier};
+use crate::identifiers::{AttemptId, Cursor, DeliveryId, FileId, ItemId, QtiIdentifier};
+use crate::lists::Page;
 
 /// Maximum result the client reads with its responses, in bytes. A larger one
 /// is refused as [`RequestError::OversizedBody`]. Chosen, not measured.
@@ -301,18 +302,6 @@ pub struct ChosenItem {
 #[serde(from = "SingleValue")]
 pub struct Choice(pub Option<String>);
 
-/// What [`Choice`] reads of a value.
-#[derive(Deserialize)]
-struct SingleValue {
-    base: Option<SingleIdentifier>,
-}
-
-/// What [`Choice`] reads of a single value.
-#[derive(Deserialize)]
-struct SingleIdentifier {
-    identifier: Option<String>,
-}
-
 impl From<SingleValue> for Choice {
     fn from(value: SingleValue) -> Self {
         Self(value.base.and_then(|base| base.identifier))
@@ -455,12 +444,6 @@ impl Client {
         self.send_passing_over(self.results(delivery, query)).await
     }
 
-    /// The request for a page of the results of `delivery`.
-    fn results(&self, delivery: &DeliveryId, query: &ResultQuery<'_>) -> RequestBuilder {
-        self.get(&["deliveries", delivery.as_str(), "results"])
-            .query(query)
-    }
-
     /// The result of the completed attempt `attempt`, with the scores of its
     /// items and without their responses. Needs the scope `results:read`.
     ///
@@ -570,6 +553,24 @@ impl Client {
         let url = self.url(&["files", file.as_str()]);
         self.download(self.http.downloads.get(url)).await
     }
+
+    /// The request for a page of the results of `delivery`.
+    fn results(&self, delivery: &DeliveryId, query: &ResultQuery<'_>) -> RequestBuilder {
+        self.get(&["deliveries", delivery.as_str(), "results"])
+            .query(query)
+    }
+}
+
+/// What [`Choice`] reads of a value.
+#[derive(Deserialize)]
+struct SingleValue {
+    base: Option<SingleIdentifier>,
+}
+
+/// What [`Choice`] reads of a single value.
+#[derive(Deserialize)]
+struct SingleIdentifier {
+    identifier: Option<String>,
 }
 
 #[cfg(test)]

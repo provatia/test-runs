@@ -127,6 +127,11 @@ export function hasUndescribed(markup: string): boolean {
   );
 }
 
+/** Whether `markup` holds a formula that cannot be read, as it was written. */
+export function hasUnreadFormula(markup: string): boolean {
+  return markup.includes("<merror");
+}
+
 /** The files that the elements `element` of `markup` play, in its order. */
 export function playedIn(
   markup: string,

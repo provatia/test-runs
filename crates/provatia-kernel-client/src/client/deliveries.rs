@@ -6,12 +6,11 @@ use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
-use super::content::{ContentKind, ListQuery};
+use super::content::ContentKind;
 use super::{Client, MAX_ATTEMPT_PAGE_BYTES, MERGE_PATCH_MEDIA_TYPE, Tagged};
 use crate::error::RequestError;
-use crate::identifiers::{
-    Cursor, DeliveryId, ItemId, ListOrder, Page, QtiIdentifier, ResourceId, RootId, TestId,
-};
+use crate::identifiers::{Cursor, DeliveryId, ItemId, QtiIdentifier, ResourceId, RootId, TestId};
+use crate::lists::{ListOrder, ListQuery, Page};
 
 /// A delivery: one test version made available to candidates.
 #[derive(Debug, Deserialize)]

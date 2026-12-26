@@ -198,7 +198,7 @@ impl TestContent {
             branch_rules,
             template_defaults,
             time_limits,
-            prints_outcome,
+            blocks_read_outcomes,
             adaptive,
             ..
         } = walked;
@@ -227,7 +227,7 @@ impl TestContent {
             || !template_defaults.is_empty()
             || !adaptive.is_empty();
         let outcomes_wait = !read_by_rules
-            && !prints_outcome
+            && !blocks_read_outcomes
             && !read_during(&test)
             && !submitted_late(&test, &time_limits)
             && repeatable(&outcome_rules, &outcome_scope, plan::max_items(&parts));
@@ -468,9 +468,9 @@ impl TestContent {
     /// part ends, so that a session restored with only some of its items
     /// takes the submission and the outcomes of the ended test stay the
     /// same. It may where nothing reads the outcomes before: no test
-    /// feedback with access `during`, rubric block that prints one,
-    /// pre-condition, branch rule, template default, adaptive section, or
-    /// time limit that allows late submission.
+    /// feedback with access `during`, rubric block that prints one or holds
+    /// feedback that one shows, pre-condition, branch rule, template default,
+    /// adaptive section, or time limit that allows late submission.
     /// And each run must depend on the item sessions alone, as it does
     /// unless a rule draws a random number, or may take more than the work
     /// of one run, which leaves the outcomes of the run before

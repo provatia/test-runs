@@ -16,15 +16,17 @@ GET /v1/events?after=<position>&wait=55
 |---|---|
 | `after` | Returns the tenant's events after this position; without it, from the first event [kept](#how-long-events-are-kept). A position the tenant's log did not return is refused with `invalid_request` |
 | `limit` | At most this many events, from 1 to 100; 100 by default |
-| `types` | Only these event types, separated by commas |
-| `wait` | Up to 55 seconds: a read that finds no later event stays open until one is recorded or the wait elapses, when it returns an empty list and the position described below |
+| `types` | Only these event types, separated by commas, of the first 10,000 events after `after` |
+| `wait` | Up to 55 seconds: a read that finds no later event, 10,000 at a time where `types` is given, stays open until one is recorded or the wait elapses, when it returns an empty list and the position described below |
 
 Events come in the order they were recorded, and reading from one position always yields the same events, none omitted. A client stores the answer's `position` and reads after it next:
 
 | A read that | Answers with the `position` of |
 |---|---|
 | Returns its `limit` | The last event returned |
-| Returns fewer, or none | The last event visible, whether or not `types` names its type, so that the next read does not examine it again; in a log without an event, the log's beginning |
+| Returns fewer, or none | The last event it examined, whether or not `types` names its type, so that the next read does not examine it again: the last visible or, with `types`, the 10,000th after `after` where more follow. In a log without an event, the log's beginning |
+
+A client stands at the log's end when a read answers with the very position it was given. An empty `data` does not say so: with `types`, the events asked for may follow behind 10,000 of others.
 
 A position is opaque, and reveals nothing of other tenants ([Event positions](../kernel.md#event-positions)).
 

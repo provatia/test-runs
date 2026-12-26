@@ -528,8 +528,7 @@ pub(super) fn complete_words(
         let begun = before.rsplit(' ').next().unwrap_or_default();
         let letters = missing.len();
         let attributes = format!(
-            r#" placeholder-text="{}" aria-label="{}, kata {} dari {}, kurang {letters} huruf""#,
-            "-".repeat(letters),
+            r#" data-length-hint="dashes" aria-label="{}, kata {} dari {}""#,
             begun,
             place + 1,
             words.len(),
@@ -894,7 +893,7 @@ mod tests {
                 "11",
                 vec![
                     r#"title="Soal nomor 11 sampai 20""#,
-                    r#"give bi<qti-text-entry-interaction response-identifier="G5" expected-length="3" placeholder-text="---" aria-label="bi, kata 5 dari 10, kurang 3 huruf"/> a sa<"#,
+                    r#"give bi<qti-text-entry-interaction response-identifier="G5" expected-length="3" data-length-hint="dashes" aria-label="bi, kata 5 dari 10"/> a sa<"#,
                 ],
             ),
             (

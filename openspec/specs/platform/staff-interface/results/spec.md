@@ -46,6 +46,17 @@ The screen that corrects a mark SHALL show, above the field of the new value, wh
 - **WHEN** an administrator corrects the mark of an essay for which a marker gave 6 in the outcome `BAND`, and which computes a score of 12 from it
 - **THEN** the screen shows 6 in `BAND`, and not the 12
 
+### Requirement: Score that a colleague changed first
+Where a correction, or a score for a CAT engine, is refused since the score has changed since the screen read it, the screen SHALL say with the refusal the score it has now, who gave it, and why, where they said so, SHALL keep what was entered, and SHALL give the score entered once asked again.
+
+#### Scenario: Score corrected by two people
+- **WHEN** two administrators open the correction of a score of 3, the first corrects it to 4 with the reason "Appeal 2027-014 upheld", and the second then enters 5 and presses Correct the score
+- **THEN** the screen of the second says that the score is 4 now, given by the first for that reason, keeps the 5, and corrects the score to 5 once they press again
+
+#### Scenario: Ability given by two people
+- **WHEN** two administrators open a result that awaits "Ability", the first gives 0.7, and the second then enters 0.9 and presses Give this score
+- **THEN** the screen of the second says that "Ability" is 0.7 now, given by the first, keeps the 0.9, and gives it once they press again
+
 ### Requirement: Who reads a marker's comment
 The screen of a taken response SHALL say beside the comment's field, before anything is written in it, whether the candidate may read the comment with their result, as the response says it.
 

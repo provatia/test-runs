@@ -571,8 +571,12 @@ async fn every_endpoint_that_changes_what_was_read_needs_the_version_it_was_read
     let mut departures = Vec::new();
     for operation in &promising("precondition_required") {
         let stand = match operation.template.as_str() {
-            // The kernel holds the content and its version.
-            "/v1/content/{content}" => continue,
+            // The kernel is asked first, for the content and its version, or for
+            // what the score may be.
+            "/v1/content/{content}"
+            | "/v1/responses/{response}/corrections"
+            | "/v1/attempts/{attempt}/result/outcomes/{outcome}"
+            | "/v1/examinations/{examination}/entries/{entry}/outcomes/{outcome}" => continue,
             // Only a closed examination has a report.
             "/v1/examinations/{examination}/report/signatures" => &closed,
             _ => &published,

@@ -93,18 +93,25 @@ export function TextShown({
   markup,
   language,
   place,
-  right,
+  right = [],
 }: {
   readonly markup: string;
   readonly language: string | undefined;
   readonly place: Place;
-  /** The right one of the options it asks to choose from, if one is known. */
-  readonly right?: string | undefined;
+  /** The right ones of the options it asks to choose from, if any is known. */
+  readonly right?: readonly string[];
 }): ReactNode {
   const { root, path } = place;
+  // Each render of a pasted question brings a list of its own.
+  const chosen = right.join(" ");
   const answered = useMemo<Answered>(() => {
+    const areSeveral = chosen.includes(" ");
+    // Without it the renderer takes one alone.
+    const declared = areSeveral
+      ? `<qti-response-declaration identifier="${RESPONSE}" cardinality="multiple" base-type="identifier"/>`
+      : "";
     const document = new DOMParser().parseFromString(
-      `<qti-assessment-item xmlns="${QTI}" identifier="text" title="" adaptive="false" time-dependent="false"><qti-item-body><div xmlns="${XHTML}">${markup}</div></qti-item-body></qti-assessment-item>`,
+      `<qti-assessment-item xmlns="${QTI}" identifier="text" title="" adaptive="false" time-dependent="false">${declared}<qti-item-body><div xmlns="${XHTML}">${markup}</div></qti-item-body></qti-assessment-item>`,
       "application/xml",
     );
     if (language !== undefined) {
@@ -115,11 +122,15 @@ export function TextShown({
       markup: withFiles(document, { root, path }),
       stimuli: [],
       responses:
-        right === undefined
+        chosen === ""
           ? {}
-          : { [RESPONSE]: { base: { identifier: right } } },
+          : {
+              [RESPONSE]: areSeveral
+                ? { list: { identifier: chosen.split(" ") } }
+                : { base: { identifier: chosen } },
+            },
     };
-  }, [markup, language, root, path, right]);
+  }, [markup, language, root, path, chosen]);
   return <ItemShown answered={answered} />;
 }
 

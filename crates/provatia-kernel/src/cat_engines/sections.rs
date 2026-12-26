@@ -206,7 +206,7 @@ pub(crate) async fn end_if_finished(
     // (PostgreSQL, "Read Committed Isolation Level").
     let open: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM attempts
-                        WHERE delivery_id = $1 AND state <> 'completed' AND removal IS NULL)",
+                        WHERE delivery_id = $1 AND state <> 'completed' AND removal_job IS NULL)",
     )
     .bind(delivery.uuid())
     .fetch_one(&mut **transaction)

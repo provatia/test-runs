@@ -4,6 +4,7 @@
 
 use provatia_platform::access::Role;
 use provatia_platform::candidates::groups::{self, GroupName, Member, StorageError};
+use provatia_service::transactions::Transaction;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -157,6 +158,49 @@ async fn a_group_is_renamed_and_deleted_and_its_members_stay() {
         .filter(|action| ["group.update", "group.delete"].contains(&action.as_str()))
         .collect();
     assert_eq!(actions, ["group.update", "group.delete"]);
+}
+
+/// The records of an addition are locked in the order of their identifiers,
+/// whatever the order of their rows, so that a deletion of the same records
+/// waits for it, or it for the deletion, and neither for the other.
+#[tokio::test]
+async fn records_added_to_a_group_are_locked_in_one_order() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let budi = record(&instance, &session, "Budi Santoso", "2027-0042").await;
+    let sari = record(&instance, &session, "Sari Dewi", "2027-0043").await;
+    let year = group(&instance, &session, "Year 12").await;
+    // Budi's row, written again, stands after Sari's, and a table of two rows
+    // is read in the order in which they stand.
+    sqlx::raw_sql(
+        "UPDATE candidate_records SET name = name WHERE reference = '2027-0042';
+         ANALYZE candidate_records",
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("Budi's row is written again");
+    let (mut first, _) = transaction_of_the_organization(&instance).await;
+    let (mut second, _) = transaction_of_the_organization(&instance).await;
+    let lock = async |transaction: &mut Transaction, reference: &'static str| {
+        sqlx::query("SELECT FROM candidate_records WHERE reference = $1 FOR UPDATE NOWAIT")
+            .bind(reference)
+            .execute(&mut **transaction)
+            .await
+    };
+    lock(&mut first, "2027-0042")
+        .await
+        .expect("Budi's record is held");
+    let path = format!("/v1/groups/{year}/members");
+    let both = json!({ "candidate_records": [sari, budi] });
+
+    let (added, ()) = tokio::join!(instance.post(&path, &session, &both), async {
+        wait_for_locks(&instance.database.pool, 1).await;
+        let later = lock(&mut second, "2027-0043").await;
+        first.commit().await.expect("Budi's record is free");
+        drop(second);
+        later.expect("the addition that waits for Budi's record holds no later one");
+    });
+
+    assert_eq!(added.status(), StatusCode::OK, "{}", added.text());
 }
 
 /// The addition waits for the deletion, and finds the group gone.

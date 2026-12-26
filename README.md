@@ -109,7 +109,7 @@ Each crate, package, and directory with a README describes itself there.
 | Build on it | The HTTP APIs of the [kernel](docs/kernel-api/README.md) and of the [assessment platform](docs/platform-api/README.md), and the [player](docs/player.md) |
 | Judge how it protects an examination and its people | The [threat model](docs/threat-model.md), [Data protection](docs/data-protection.md), and [how to report a vulnerability](SECURITY.md) |
 | Know what a release holds and may change | [Releasing](docs/releasing.md), and [Dependencies](docs/dependencies.md) |
-| Change it | [Contributing](CONTRIBUTING.md), the [glossary](docs/glossary.md), [Testing](docs/testing.md), and how the [kernel](docs/kernel.md), the [assessment platform](docs/platform.md), and the [LTI tool](docs/lti-tool.md) work; an AI agent reads [AGENTS.md](AGENTS.md) besides |
+| Change it | [Contributing](CONTRIBUTING.md), the [glossary](docs/glossary.md), [Testing](docs/testing.md), and how the [kernel](docs/kernel.md), the [assessment platform](docs/platform.md), and the [LTI tool](docs/lti-tool.md) work, and the [interfaces](docs/interface-design.md) look; an AI agent reads [AGENTS.md](AGENTS.md) besides |
 
 ## Licence
 

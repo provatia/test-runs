@@ -507,22 +507,19 @@ async fn others_than_its_writers_are_served_the_configuration_from_30_minutes_be
             .send_checked()
     };
     assert_eq!(download().await.status(), StatusCode::OK);
-    // The day before: the window a day later, as no test may wait for it.
+    // 35 minutes before the opening: the window 10 minutes later, as no test
+    // may wait for it.
     sqlx::query(
         "UPDATE examinations
-         SET opens_at = opens_at + interval '24 hours', closes_at = closes_at + interval '24 hours'",
+         SET opens_at = opens_at + interval '10 minutes', closes_at = closes_at + interval '10 minutes'",
     )
     .execute(&published.instance.database.pool)
     .await
-    .expect("the window a day later");
+    .expect("the window 10 minutes later");
     let refused = download().await;
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     assert_eq!(refused.json::<Value>()["code"], "configuration_not_served");
-    pass(
-        &published.instance,
-        time::Duration::hours(24) + time::Duration::minutes(26),
-    )
-    .await;
+    pass(&published.instance, time::Duration::minutes(36)).await;
     let entered = published
         .enter_from(published.entry(), Some((&config_key, BROWSER_EXAM_KEY)))
         .await;

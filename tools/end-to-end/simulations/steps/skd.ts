@@ -1,6 +1,7 @@
 /**
- * SKD, which SKD CPNS and Seleksi Kedinasan hold with the same questions:
- * its options, its question screen, and its scores.
+ * SKD, which SKD CPNS and Seleksi Kedinasan hold with the same questions, in
+ * another order for each candidate: its options, its question screen, and its
+ * scores.
  */
 import { expect, type Page } from "@playwright/test";
 
@@ -9,6 +10,8 @@ import {
   answeredRuns,
   beforeEndRuns,
   expectOptions,
+  keyShown,
+  optionOf,
   timeLeftRun,
 } from "./question-screen.ts";
 import type { Runs } from "./runs.ts";
@@ -27,23 +30,11 @@ export const COLUMNS = [
 ] as const;
 
 /**
- * The label of the option that scores most in question `number`: `A` in the
- * first of a section, `B` in the second, and so on round, as the reference
- * simulations are written.
- */
-export function best(number: number): string {
-  const first =
-    number >= FIRST_TKP ? FIRST_TKP : number >= FIRST_TIU ? FIRST_TIU : 1;
-  return "ABCDE"[(number - first) % 5] ?? "";
-}
-
-/**
- * The label of the option that scores least in question `number`: one that
+ * The label of the option that scores least in the question `key`: one that
  * is not correct in TWK and TIU, and the one of weight 1 in TKP.
  */
-export function least(number: number): string {
-  const shift = number >= FIRST_TKP ? 4 : 1;
-  return "ABCDE"[("ABCDE".indexOf(best(number)) + shift) % 5] ?? "";
+export function least(key: string): string {
+  return optionOf(key, key.startsWith("TKP") ? 4 : 1);
 }
 
 /**
@@ -56,7 +47,13 @@ export async function questionRuns(runs: Runs, page: Page): Promise<void> {
   await timeLeftRun(runs, page);
   await runs.run("five options and a figure", async () => {
     await expectOptions(page, "ABCDE");
-    await open(page, FIRST_TIU + 1, QUESTIONS);
+    // Every second question of TIU shows a figure, wherever its candidate
+    // meets it.
+    let number = FIRST_TIU;
+    do {
+      await open(page, number, QUESTIONS);
+      number += 1;
+    } while (!/[02468]$/.test(await keyShown(page)));
     await expect(
       page.getByRole("img", {
         name: "Empat persegi, makin besar dari kiri ke kanan",
@@ -64,35 +61,22 @@ export async function questionRuns(runs: Runs, page: Page): Promise<void> {
     ).toBeVisible();
     await open(page, 1, QUESTIONS);
   });
-  await answer(page, best(1));
-  await answeredRuns(runs, page, best(1));
+  const first = optionOf(await keyShown(page));
+  await answer(page, first);
+  await answeredRuns(runs, page, first);
 
   // The candidate moves across the sections, and changes an answer.
   await runs.run("any question in any order", async () => {
     await open(page, FIRST_TKP, QUESTIONS);
-    await answer(page, "B");
+    const key = await keyShown(page);
+    await answer(page, least(key));
     await open(page, 2, QUESTIONS);
-    await answer(page, best(2));
+    await answer(page, optionOf(await keyShown(page)));
     await open(page, FIRST_TKP, QUESTIONS);
-    await expect(option(page, "B")).toBeChecked();
-    await answer(page, best(FIRST_TKP));
+    await expect(option(page, least(key))).toBeChecked();
+    await answer(page, optionOf(key));
   });
   await beforeEndRuns(runs, page, QUESTIONS - 3);
-}
-
-/** Answers each question on `page` from the first, with the option `chosen` gives it. */
-export async function answerEach(
-  page: Page,
-  chosen: (number: number) => string,
-): Promise<void> {
-  await open(page, 1, QUESTIONS);
-  for (let number = 1; number <= QUESTIONS; number += 1) {
-    await expectPlace(page, number, QUESTIONS);
-    await answer(page, chosen(number));
-    if (number < QUESTIONS) {
-      await page.locator('[part="next"]').click();
-    }
-  }
 }
 
 /** Expects the result on `page` to state the most of each section. */

@@ -36,6 +36,7 @@ import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
 import type { Contents } from "../listed.ts";
 import { SetPicker } from "../picking/set-picker.tsx";
+import { savedPage } from "../saved-page.ts";
 import { useContents } from "./contents.ts";
 import {
   asChangeOf,
@@ -50,7 +51,7 @@ import {
 import { useItemMoves } from "./items.tsx";
 import { paperPointsOf } from "./paper-points.ts";
 import { hasNoField, refusedMembers, refusedPointers } from "./refused.ts";
-import { assemblyOf } from "./request.ts";
+import { assemblyOf, unreadInstructions } from "./request.ts";
 import { SectionEditor, titleField } from "./section.tsx";
 import { TestSettings } from "./test-settings.tsx";
 
@@ -207,12 +208,8 @@ export function AssemblyEditor({
     { id, version }: StoredVersion,
     { changes: changed }: Draft,
   ) => {
-    say(
-      changed === undefined || version === changed.version + 1
-        ? words.saved
-        : words.savedAfter(version),
-    );
-    navigate(`/item-bank/${id}/versions/${String(version)}`);
+    say(words.saved);
+    navigate(savedPage(id, version, changed?.version));
   };
 
   const settings = (value: Partial<Omit<Draft, "sections">>) => {
@@ -365,7 +362,12 @@ export function AssemblyEditor({
         variant="primary"
         onPress={() => {
           setSent(draft);
-          save(showSaved);
+          const unread = unreadInstructions(draft);
+          if (unread.length > 0) {
+            sending.refuse(...unread);
+          } else {
+            save(showSaved);
+          }
         }}
       >
         {submitLabel}

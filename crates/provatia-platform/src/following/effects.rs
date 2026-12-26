@@ -118,7 +118,7 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
         Self {
             revision: result.revision,
             is_final: result.status == ResultStatus::Final,
-            numeric: ranks::numeric(&result.test_outcomes),
+            numeric: ranks::numeric_outcomes(&result.test_outcomes),
             awaiting: names(&result.awaiting_scores),
             processing_stopped: result.outcome_processing_stopped
                 || (result.items.iter()).any(|item| item.stopped_processing.is_some()),
@@ -482,7 +482,7 @@ async fn rescoring(
         .unwrap_or(delivered.test_version);
     let of = (&delivered.test, scored_by);
     let described = descriptions.of_test(client, organization, of).await?;
-    let scores = rescoring_changes::compared(&described);
+    let scores = rescoring_changes::score_identifiers(&described);
     Ok(Effect::Rescoring(Rescoring {
         delivery,
         rescored,

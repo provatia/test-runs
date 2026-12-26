@@ -81,8 +81,8 @@ pub(crate) struct Demand {
     statement: String,
     /// Where it comes from, where not from the sheets that name it.
     source: Option<Source>,
-    /// The decision that leaves it out of a simulation, and its reason. It
-    /// then needs no run and no verdict.
+    /// The decision that leaves it out of a simulation and says why. It then
+    /// needs no run and no verdict.
     pub(crate) outside: Option<String>,
     /// The part of it that Provatia does not meet, by a decision, which the
     /// coverage matrix shows beside each verdict on it.

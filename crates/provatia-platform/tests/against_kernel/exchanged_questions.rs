@@ -174,15 +174,19 @@ async fn a_question_exchanged_stands_in_the_next_version_and_not_in_an_open_exam
         ),
         (&test, &json!(2), &json!([]))
     );
-    let before = ["Question 0", "Question 1", "Question 2"];
-    let after = ["Question 3", "Question 1", "Question 2"];
+    let before = ["q0", "q1", "q2"];
+    let after = ["q3", "q1", "q2"];
     let previewed = PreviewAttempt::start(instance, session, &json!({ "id": test }), 2).await;
-    assert_eq!(previewed.titles().await, after);
+    assert_eq!(previewed.item_identifiers().await, after);
     let entered = published.enter(published.entry()).await;
     published.admit(published.entry()).await;
     let (token, attempt) = taken_attempt(&published, &entered).await;
     let presented = PreviewAttempt { attempt, token };
-    assert_eq!(presented.titles().await, before, "the open examination");
+    assert_eq!(
+        presented.item_identifiers().await,
+        before,
+        "the open examination"
+    );
     let documents =
         [1, 2].map(async |version| without_paths(instance, session, (id, version)).await);
     let [first, next] = documents;

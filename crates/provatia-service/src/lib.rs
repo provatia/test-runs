@@ -21,7 +21,7 @@ pub mod telemetry;
 pub mod transactions;
 mod unread_body;
 
-pub use background::Background;
+pub use background::{Background, LONGEST_RETRY_WAIT};
 pub use command::{RefusalError, read_secret_line, refused_if, run_command};
 pub use configuration::{
     ConfigurationError, ConfigurationFailure, Configured, DatabaseUrl, Variables,

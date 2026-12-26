@@ -2,10 +2,11 @@
  * The ways a candidate operates the player that the tests act in: the
  * pointer of a mouse, touch, the keyboard alone, and taps without dragging.
  */
-import { cdp, commands, page, userEvent } from "vitest/browser";
+import { commands, page, server, userEvent } from "vitest/browser";
 
 import type { Action } from "./fixture-actions.ts";
 import type {} from "./frame-fields.ts";
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import { nextEvent } from "@provatia/browser-testing/events";
 import { focusedElement } from "@provatia/browser-testing/shadow-roots";
 
@@ -15,13 +16,14 @@ import { focusedElement } from "@provatia/browser-testing/shadow-roots";
  */
 export type Modality = "pointer" | "touch" | "keyboard" | "tapping";
 
-/** Every modality, in the order a fixture runs in them. */
-export const MODALITIES: readonly Modality[] = [
-  "pointer",
-  "touch",
-  "keyboard",
-  "tapping",
-];
+/**
+ * Every modality, in the order a fixture runs in them, but the two that only
+ * Chromium's protocol can act in where another browser runs the tests.
+ */
+export const MODALITIES: readonly Modality[] =
+  server.browser === "chromium"
+    ? ["pointer", "touch", "keyboard", "tapping"]
+    : ["pointer", "keyboard"];
 
 /** The interactions whose components drag, by element name. */
 const DRAGGING = new Set([
@@ -91,7 +93,7 @@ const REST_BEFORE_LIFT_MILLISECONDS = 100;
 
 /** The session that touches the screen, its touch emulated. */
 async function touchScreen() {
-  const session = cdp();
+  const session = chromiumProtocol();
   if (!isTouchEmulated) {
     await session.send("Emulation.setTouchEmulationEnabled", {
       enabled: true,
@@ -225,10 +227,16 @@ export async function reach(element: Element): Promise<boolean> {
     // A candidate leaves a control by a key, which ends what the player leaves
     // out there as the second of two presses; blur alone does not.
     await userEvent.keyboard("{Shift}");
-    left.blur();
   }
+  // Firefox and WebKit go on from where the focus was last, and at the end of
+  // the page out of it for good.
+  const start = document.createElement("span");
+  start.tabIndex = -1;
+  document.body.prepend(start);
+  start.focus();
   for (let presses = 0; presses < MAX_TAB_PRESSES; presses += 1) {
     await userEvent.tab();
+    start.remove();
     const focused = focusedElement();
     if (focused !== null && isWithin(focused, element)) {
       return true;
@@ -358,7 +366,8 @@ export async function draw(
     }
     return;
   }
-  const session = modality === "touch" ? await touchScreen() : cdp();
+  const session =
+    modality === "touch" ? await touchScreen() : chromiumProtocol();
   const send = async (
     type: "start" | "move" | "end",
     at: { x: number; y: number },

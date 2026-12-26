@@ -98,7 +98,7 @@ api "$PROVATIA_URL/v1/attempts/$answered/result/answers" \
 | `version` | The number of the item version that scored it or, of one not opened, would have |
 | `opened` | Whether the candidate opened it: the result lists an item opened among its `items`, and any other among its `unopened_items` |
 | `maximum_score` | The greatest value that version declares its `SCORE` normally takes, where it does |
-| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none is declared, its responses match the correct ones; absent for an item without a correct response, for one annulled, and while its `SCORE` is awaited |
+| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none above 0 is declared, its responses match the correct ones; absent for an item without a correct response, for one annulled, and while its `SCORE` is awaited |
 | `chosen_labels`, `correct_labels` | The labels of the choices chosen and of the right ones, as the candidate saw them, of an item opened whose only interaction is a choice with labels |
 | `correct_responses` | The correct response of each response variable of an item opened, NULL where it has none |
 

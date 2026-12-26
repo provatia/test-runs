@@ -7,7 +7,7 @@ import { Fragment, type ReactNode, useState } from "react";
 
 import { Highlight, Select, TextField } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
-import { useStrings } from "../../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../../locales/localization.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import { isPoints, twinOf } from "../answers/asked.ts";
 import { TextShown } from "../shown.tsx";
@@ -23,7 +23,7 @@ import {
   type PlainQuestion,
   titleOf,
 } from "./plain-question.ts";
-import type { Block, LeftOut } from "./reading.ts";
+import { type Block, type LeftOut, OR } from "./reading.ts";
 
 /** A question that was saved, which may have changed here since. */
 interface SavedQuestion {
@@ -98,9 +98,11 @@ function joined(copies: Copies): Asking {
   ];
   const lines = (of: (question: PlainQuestion) => string | undefined) =>
     said(({ question }) => of(question)).join("\n") || undefined;
-  const answers = said(({ question, unclear }) => question.right ?? unclear);
-  const [right] =
-    answers.length > 1 ? [] : said(({ question }) => question.right);
+  const answers = said(
+    ({ question, unclear }) => question.right.join(", ") || unclear,
+  );
+  const answered = copies.find(({ question }) => question.right.length > 0);
+  const right = answers.length > 1 ? [] : (answered?.question.right ?? []);
   return {
     ...first,
     question: {
@@ -113,7 +115,7 @@ function joined(copies: Copies): Asking {
       guide: lines(({ guide }) => guide),
       explanation: lines(({ explanation }) => explanation),
     },
-    unclear: right === undefined ? answers.join(", ") || undefined : undefined,
+    unclear: right.length === 0 ? answers.join(OR) || undefined : undefined,
     leftOut: [...new Set(copies.flatMap(({ leftOut }) => leftOut))],
   };
 }
@@ -143,7 +145,11 @@ export function foundOf(
     const isByOption = read.options.some((each) => each.points !== undefined);
     const question = isByOption
       ? { ...read, options: scored, right: bestOf(scored) }
-      : { ...read, right: read.right ?? rights[words] };
+      : {
+          ...read,
+          right:
+            read.right.length > 0 ? read.right : [rights[words] ?? []].flat(),
+        };
     const points = isByOption
       ? undefined
       : (ownPoints[words] ?? entered.points);
@@ -225,6 +231,7 @@ export function FoundNote({
   const { questionKinds } = useStrings().content;
   const { paste: words } = questionStrings.useStrings();
   const { options, right, guide, explanation } = question;
+  const list = new Intl.ListFormat(useLanguage());
   const lacking = points === undefined ? withoutPoints(question) : [];
   const given = options.filter((option) => !lacking.includes(option));
   const wanting = [
@@ -241,14 +248,14 @@ export function FoundNote({
         )
       ) : isEssay(question) ? (
         questionKinds.essay
-      ) : right === undefined ? (
+      ) : right.length === 0 ? (
         <Highlight>
           {block.unclear === undefined
             ? words.noAnswer
             : words.unclearAnswer(block.unclear)}
         </Highlight>
       ) : (
-        words.isRight(right)
+        words.areRight(list.format(right), right.length)
       )}
       {guide === undefined ? null : words.withGuide}
       {explanation === undefined ? null : words.withExplanation}
@@ -359,9 +366,10 @@ function FoundFields({
             ...options.map(({ id, text }) => ({
               value: id,
               label: `${id}. ${text}`,
+              language,
             })),
           ]}
-          value={right ?? ""}
+          value={right[0] ?? ""}
           onChange={(chosen) => {
             onChange({
               rights: {
@@ -370,7 +378,7 @@ function FoundFields({
               },
             });
           }}
-          {...(isChecked && right === undefined
+          {...(isChecked && right.length === 0
             ? { errorMessage: words.chooseRule }
             : {})}
         />

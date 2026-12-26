@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { layoutFailures } from "@provatia/browser-testing/layout";
 import {
   type AcceptedIncomplete,
+  shownParts,
   type WcagFinding,
   wcagFindings,
   wcagResults,
@@ -211,7 +212,8 @@ export async function wcagFailures(
   await page.setViewportSize({ ...viewport, height: await heightOfAll(page) });
   for (const variant of VARIANTS) {
     await showVariant(page, variant);
-    const found = wcagFindings(await wcagResults(page), accepted);
+    const results = await wcagResults(page);
+    const found = wcagFindings(results, accepted, await shownParts(page));
     if (found.length > 0) {
       failures[variant] = found;
     }

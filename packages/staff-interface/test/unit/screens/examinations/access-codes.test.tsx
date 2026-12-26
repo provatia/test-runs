@@ -103,6 +103,28 @@ test("the link copied beside a code is the one of the slip's QR code", async () 
 });
 
 /** platform/staff-interface/candidates#Codes to be sent one by one */
+test.for([
+  [["Bandung 1"], true],
+  [["Bandung 1", null], false],
+] as const)(
+  "whoever is given the rooms %j of an examination is told that others print the rest: %s",
+  async ([rooms, isTold]) => {
+    const host = showCodes(
+      { room: "Bandung 1" },
+      {
+        rooms: ["Bandung 1", "Bandung 2"].map((name) => ({ name, entries: 1 })),
+      },
+      {
+        assignments: rooms.map((room) => ({ examination: DRAFT.id, room })),
+      },
+    );
+    await expect
+      .poll(() => host.querySelector(".staff-slips img"))
+      .not.toBeNull();
+    expect(host.textContent.includes(WORDS.otherRoomsPrinted)).toBe(isTold);
+  },
+);
+
 test("the codes are saved as a workbook, each with whose it is", async () => {
   const saved = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:codes");
   const host = showCodes({ reference: "0042", room: "Lab 1" }, {}, {}, "id");

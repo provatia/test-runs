@@ -19,7 +19,10 @@ test.each([
   expect(partFindings(file)).toHaveLength(wears ? 0 : 1);
 });
 
-const TOKENS = new Set(["--provatia-semantic-color-text"]);
+const TOKENS = new Set([
+  "--provatia-semantic-color-link",
+  "--provatia-semantic-color-text",
+]);
 
 /** A stylesheet and a module, each with `declaration` on its third line. */
 function styled(declaration: string) {
@@ -41,6 +44,7 @@ test.each([
   "grid-template-columns: repeat(3, 1fr)",
   "line-height: 0",
   "outline: none",
+  "--provatia-semantic-color-link: var(--provatia-semantic-color-text)",
 ])("a component may hold the style %s", (declaration) => {
   for (const file of styled(declaration)) {
     expect(styleFindings(file, TOKENS)).toEqual([]);
@@ -61,6 +65,7 @@ test.each([
   "color: var(--provatia-semantic-color-none)",
   "color: var(--provatia-semantic-color-text, 0)",
   "--provatia-semantic-color-text: inherit",
+  "--own: var(--provatia-semantic-color-text)",
   "outline: auto",
 ])("a component does not hold the style %s", (declaration) => {
   for (const file of styled(declaration)) {

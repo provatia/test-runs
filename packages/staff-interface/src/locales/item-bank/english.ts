@@ -227,6 +227,8 @@ export const ENGLISH = {
       "qti-ordering": "The order of a section's questions",
       "qti-selection": "The choice of a section's questions",
     },
+    extensionAt: (extension: string, place: string, title?: string) =>
+      `${extension} ${place}${title === undefined ? "" : ` in “${title}”`}`,
     outcomes: "Scores",
     outcome: "Score",
     minimum: "Lowest",
@@ -528,8 +530,6 @@ export const ENGLISH = {
     submitRevision: (version: number) => `Save version ${String(version)}`,
     sending: "Saving.",
     saved: "The test is saved.",
-    savedAfter: (version: number) =>
-      `Yours is version ${String(version)}: another was saved while you worked. Both are kept.`,
     rules: {
       settings: {
         "/title": "Enter a title of 1 to 200 characters.",
@@ -538,7 +538,7 @@ export const ENGLISH = {
         "/least_time_seconds":
           "Enter minutes, as 10, or minutes and seconds, as 0:25, no more than the time limit, or leave it empty.",
         "/instructions":
-          "Use words, lists, tables, and formulas alone, or shorten the instructions.",
+          "Use words, lists, tables, and complete formulas alone, or shorten the instructions.",
         "/pass_score":
           "Enter the points as a number with at most 2 decimals, and no more than the test has, or leave it empty.",
         "/score_scale":
@@ -559,7 +559,7 @@ export const ENGLISH = {
       sectionPassScore:
         "Enter the points as a number with at most 2 decimals, and no more than the section has, or leave it empty.",
       instructions:
-        "Use words, lists, tables, and formulas alone, or shorten the instructions.",
+        "Use words, lists, tables, and complete formulas alone, or shorten the instructions.",
       items: "Add one question at least.",
       select:
         "Enter a whole number from 1 to the number of questions in the section, or leave it empty.",

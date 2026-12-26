@@ -13,6 +13,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::assembled_tests::imported_items;
+use crate::candidate_exports::{document, exported};
 use crate::cohort_scores::{
     PU_STD, cohort_package, computation_at_work, standardised, standardised_to,
 };
@@ -683,6 +684,48 @@ async fn an_act_on_every_attempt_sends_as_much_for_each_however_many_they_are() 
         assert_eq!(two_more.1, 2, "one request for each attempt");
         assert_eq!(exceeding(&sent[2][act], &sent[1][act]), two_more);
     }
+}
+
+/// What the copy of a candidate record entered in `examinations`
+/// examinations sends, and then its erasure.
+async fn copied_and_erased(examinations: usize) -> [(usize, Vec<String>); 2] {
+    let counted = Counted::as_staff(
+        (&provatia_service_testing::content::files(), 1),
+        &open_window(),
+        &[Role::Administrator],
+    )
+    .await;
+    let published = &counted.published;
+    let (instance, session) = (&published.instance, &published.session);
+    let record = published.entries().await[0]["candidate_record"].clone();
+    for number in 1..examinations {
+        let title = format!("Other {number}");
+        published.another_examination(&title, &[&record]).await;
+    }
+    let record = record.as_str().expect("a record");
+    let held = document(&exported(published, session, record).await);
+    let held = held["examinations"].as_array().map(Vec::len);
+    assert_eq!(held, Some(examinations));
+    let path = format!("/v1/candidate-records/{record}");
+    let (_, copied) = counted
+        .count_of(instance.get(&format!("{path}/export"), session))
+        .await;
+    let (erasure, erased) = counted.count_of(instance.delete(&path, session)).await;
+    assert_eq!(erasure.status(), StatusCode::ACCEPTED);
+    [copied, erased]
+}
+
+#[tokio::test]
+async fn a_copy_of_a_candidate_sends_as_much_for_each_entry_and_an_erasure_the_same_for_all() {
+    let [copied, erased] = copied_and_erased(1).await;
+    let [copied_of_two, _] = copied_and_erased(2).await;
+    let [copied_of_three, erased_of_three] = copied_and_erased(3).await;
+
+    assert_eq!(
+        copied_of_three.0 - copied_of_two.0,
+        copied_of_two.0 - copied.0
+    );
+    assert_eq!(erased_of_three, erased);
 }
 
 #[tokio::test]
@@ -1749,8 +1792,14 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     let mark = counted.count_of(published.mark(&second, response, &four));
     sent.push(("second mark", mark.await.1));
     let correction = json!({ "outcome": "SCORE", "value": 5, "reason": "Appeal upheld" });
-    let path = format!("/v1/responses/{response}/corrections");
-    let corrected = published.instance.post(&path, &administrator, &correction);
+    let response = format!("/v1/responses/{response}");
+    let instance = &published.instance;
+    let read = instance
+        .tag_of(&format!("{response}/marks"), &administrator)
+        .await;
+    let path = format!("{response}/corrections");
+    let request = (Method::POST, path.as_str());
+    let corrected = instance.replace_score(request, &administrator, read.as_deref(), &correction);
     sent.push(("correction", counted.count_of(corrected).await.1));
 
     let counts: Vec<(&str, usize, usize)> = sent

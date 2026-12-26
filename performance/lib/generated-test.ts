@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
 
 /** The namespace and schema attributes of a QTI 3 document's root. */
-const QTI = `xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+export const QTI = `xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"`;
 
 /** A test to generate. */
@@ -24,8 +24,11 @@ export interface GeneratedTest {
   readonly media?: { readonly files: number; readonly bytes: number };
 }
 
+/** The files of a package, by path. */
+type Files = Iterable<readonly [path: string, content: string | Uint8Array]>;
+
 /** `line` for each number from 1 to `count`. */
-function lines(count: number, line: (number: number) => string): string {
+export function lines(count: number, line: (number: number) => string): string {
   return Array.from({ length: count }, (_, index) => line(index + 1)).join(
     "\n",
   );
@@ -89,7 +92,8 @@ ${lines(items, (number) => `      <qti-assessment-item-ref identifier="I${String
 `;
 }
 
-function manifestDocument(items: number, mediaFiles: number): string {
+/** The manifest of a package whose resources are `resources`, as XML. */
+export function manifestDocument(resources: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -101,38 +105,59 @@ function manifestDocument(items: number, mediaFiles: number): string {
   </metadata>
   <organizations/>
   <resources>
-    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
-      <file href="test.xml"/>
-${lines(items, (number) => `      <dependency identifierref="item-${String(number)}"/>`)}
-    </resource>
-${lines(items, (number) => `    <resource identifier="item-${String(number)}" type="imsqti_item_xmlv3p0" href="items/${String(number)}.xml"><file href="items/${String(number)}.xml"/></resource>`)}
-${lines(mediaFiles, (number) => `    <resource identifier="clip-${String(number)}" type="webcontent" href="media/${String(number)}.mp4"><file href="media/${String(number)}.mp4"/></resource>`)}
+${resources}
   </resources>
 </manifest>
 `;
+}
+
+/** The resources of the items 1 to `items` of a package, as XML. */
+export function itemResources(items: number): string {
+  return lines(
+    items,
+    (number) =>
+      `    <resource identifier="item-${String(number)}" type="imsqti_item_xmlv3p0" href="items/${String(number)}.xml"><file href="items/${String(number)}.xml"/></resource>`,
+  );
+}
+
+/** The files of the content package of `test`, by path. */
+function* filesOf(test: GeneratedTest): Files {
+  const { files, bytes } = test.media ?? { files: 0, bytes: 0 };
+  yield [
+    "imsmanifest.xml",
+    manifestDocument(`    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+${lines(test.items, (number) => `      <dependency identifierref="item-${String(number)}"/>`)}
+    </resource>
+${itemResources(test.items)}
+${lines(files, (number) => `    <resource identifier="clip-${String(number)}" type="webcontent" href="media/${String(number)}.mp4"><file href="media/${String(number)}.mp4"/></resource>`)}`),
+  ];
+  yield ["test.xml", testDocument(test)];
+  for (let number = 1; number <= test.items; number += 1) {
+    yield [`items/${String(number)}.xml`, itemDocument(number)];
+  }
+  for (let number = 1; number <= files; number += 1) {
+    yield [`media/${String(number)}.mp4`, randomBytes(bytes)];
+  }
+}
+
+/** The content package of `files`, as an archive. */
+export function packageOf(files: Files): ReturnType<typeof packageArchive> {
+  const directory = mkdtempSync(join(tmpdir(), "provatia-package-"));
+  try {
+    for (const [path, content] of files) {
+      mkdirSync(dirname(join(directory, path)), { recursive: true });
+      writeFileSync(join(directory, path), content);
+    }
+    return packageArchive(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 /** The content package of `test`, as an archive. */
 export function generatedPackage(
   test: GeneratedTest,
 ): ReturnType<typeof packageArchive> {
-  const { files, bytes } = test.media ?? { files: 0, bytes: 0 };
-  const directory = mkdtempSync(join(tmpdir(), "provatia-package-"));
-  const write = (path: string, content: string | Uint8Array) => {
-    mkdirSync(dirname(join(directory, path)), { recursive: true });
-    writeFileSync(join(directory, path), content);
-  };
-  try {
-    write("imsmanifest.xml", manifestDocument(test.items, files));
-    write("test.xml", testDocument(test));
-    for (let number = 1; number <= test.items; number += 1) {
-      write(`items/${String(number)}.xml`, itemDocument(number));
-    }
-    for (let number = 1; number <= files; number += 1) {
-      write(`media/${String(number)}.mp4`, randomBytes(bytes));
-    }
-    return packageArchive(directory);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  return packageOf(filesOf(test));
 }

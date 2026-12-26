@@ -227,7 +227,6 @@ fn presented(view: &Value) -> String {
 struct Balancer {
     routes: Mutex<Vec<Route>>,
     turn: AtomicUsize,
-    /// The requests answered.
     answered: AtomicUsize,
     /// Set once the successor's migration is applied.
     migrated: AtomicBool,

@@ -1,4 +1,4 @@
-//! The identifiers the API writes, and a page of a list.
+//! The identifiers that the API writes and reads.
 
 use std::borrow::Borrow;
 use std::fmt;
@@ -122,23 +122,3 @@ impl ContentIdentifier for TestId {}
 impl ContentIdentifier for SectionId {}
 impl ContentIdentifier for StimulusId {}
 impl ContentIdentifier for ResourceId {}
-
-/// Which resource of a list leads.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ListOrder {
-    /// The one created first.
-    #[default]
-    OldestFirst,
-    /// The one created last.
-    NewestFirst,
-}
-
-/// A page of a list.
-#[derive(Debug, Deserialize)]
-pub struct Page<T> {
-    /// The resources of the page.
-    pub data: Vec<T>,
-    /// The cursor of the next page, when more resources follow.
-    pub next_cursor: Option<Cursor>,
-}

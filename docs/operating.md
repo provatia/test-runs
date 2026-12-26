@@ -261,6 +261,19 @@ A database restored to an earlier moment than the others, as after an [upgrade](
 | That of the LTI tool | It reads the events since again: it deletes the attempts erased since, and sends again the scores of the attempts it knows. The score of an attempt first launched since is published when the learner launches its link again. Registrations, links, choices in the picker, new credentials, and rotations of the key made since are gone, and are made again. A link whose choice was made since answers 404 until an instructor chooses again, or `link bind` binds it |
 | That of the kernel | Entries and links name attempts and deliveries the kernel does not hold: a launch of such a link answers 404, and the score of such an attempt is deleted. Both services miss the kernel's new events unless its positions were moved on, as above. Of several databases of the kernel, the one restored gives its tenants the state and the API credentials of that moment, whatever `main` shows: [end again](#what-was-ended-since-a-backup) what was |
 
+The scores that markers, corrections, cohorts, and lists of scores gave since are missing from the results of a kernel restored alone, and the assessment platform takes them for sent: such a result would await them for ever. Once the kernel answers, give the platform's database this, as a superuser, and the platform sends the kernel each score that it lacks, one response after another. Its events tell of every settled response and corrected score anew:
+
+```sql
+UPDATE entry_attempts SET result_revision = 1 WHERE result_revision > 1;
+UPDATE responses SET state = 'settling', scores_due_at = now() WHERE state = 'settled';
+UPDATE entries SET outcomes_due_at = now() WHERE outcomes <> '{}';
+UPDATE cohort_computations SET due_at = now() WHERE ended_at IS NOT NULL;
+INSERT INTO queued_work (organization_id, kind, due_at)
+  SELECT organization_id, kind, now()
+  FROM organizations, unnest(ARRAY['marks', 'given_scores', 'cohort_scores']) AS kind
+  ON CONFLICT (organization_id, kind) DO UPDATE SET due_at = now();
+```
+
 ### Other servers
 
 | Where PostgreSQL is | One moment for every database is |
@@ -291,7 +304,7 @@ No command undoes a migration, so [back up](#backup) before `migrate`. When an u
 
 ### An installation by Compose
 
-An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 1,894 MiB of a second kernel meanwhile:
+An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 1,894 MiB of a second kernel meanwhile. The metric `provatia.attempts.in_progress` says how many candidates of every customer sit an examination now, so that you can choose a quiet hour:
 
 ```sh
 installation/installation.sh upgrade
@@ -454,6 +467,8 @@ Each service writes one JSON object a line on standard output, which `installati
 | `engine`, `call`, `attempt` | A failed call to a CAT engine | The engine's URL, the call, and the attempt that waits |
 | `dependency` | What readiness finds not reachable | `database <name>`, or `signing key` |
 
+An installation by Compose keeps the last 20 files of 100 MB of each service's records, which whoever may use Docker on the machine can read. To keep them for longer, send them on.
+
 No record, metric, or trace holds a request's path, a secret, a token, a candidate's name or identifier, responses, comments, files, or PNP document, or content.
 
 What some records of the assessment platform mean:
@@ -485,25 +500,23 @@ With its [`OTLP_ENDPOINT`](installing.md#of-every-service) set, a service export
 | Signal of the kernel | Name | Attributes |
 |---|---|---|
 | Span of a database transaction | `transaction` | `db.system.name`, `db.namespace`, `provatia.db.role`, `provatia.db.outcome`, `provatia.tenant` |
-| Histogram of transactions, in seconds | `provatia.db.transaction.duration` | `db.namespace`, `provatia.db.role`, `provatia.db.outcome` |
 | Counter of test versions read into the cache | `provatia.test_content.builds` | None |
 | Counter of stored data that could not be used | `provatia.stored_data.unusable` | `provatia.stored_data`, the kind of data, such as `attempt` or `content` |
 | Gauge of attempts in progress | `provatia.attempts.in_progress` | `db.client.connection.pool.name`, `db.namespace` |
 | Gauge of attempts whose deadline, such as the end of a maximum time or of a break, has passed and is not yet applied | `provatia.attempts.overdue` | The same |
-| Gauges of calls to CAT engines queued, and of their failures in a row | `provatia.cat_engine.calls.pending`, `provatia.cat_engine.calls.failed` | The same |
+| Gauge of the failures in a row of the calls that wait for a CAT engine | `provatia.cat_engine.calls.failed` | The same |
 | Gauge of the seconds since the first event was recorded that a tenant's slowest reader has not read, 0 once it has read all; a suspended tenant reports nothing | `provatia.events.lag` | `provatia.tenant` |
 
 | Signal of the assessment platform | Is |
 |---|---|
 | `provatia.platform.sign_ins` | Sign-ins, by `outcome`: `accepted`, `refused`, or `failed` |
-| `provatia.platform.entries.waiting` | The entries waiting, over every organisation, read every 5 seconds by each instance |
 | `provatia.platform.event_log.lag` | Seconds each `organization`'s follower is behind the kernel's event log; a quiet log reports up to the 55 s of a waiting read, and a suspended organisation nothing |
 
 | Signal of the LTI tool | Is |
 |---|---|
 | `provatia.lti.launches` | Launches whose ID token was looked at, by `provatia.lti.launch.outcome`: `accepted`, or the check that failed, such as `nonce_mismatch` |
 | `provatia.lti.score.publications` | Attempts to publish a score, by `provatia.lti.publication.outcome`: `published`, `not_scored`, `refused`, `retried`, or `expired` |
-| `provatia.lti.scores.pending`, `provatia.lti.scores.pending.oldest_age` | The scores that wait, and the seconds since the oldest one's result changed. Every instance reports the same values, read every 5 seconds |
+| `provatia.lti.scores.pending.oldest_age` | The seconds since the result of the oldest score that waits changed, 0 when none waits. Every instance reports the same value, read every 5 seconds |
 
 - One instance of the kernel reads its gauges for the installation, but for the connections, which each reports of its own.
 - A request's span continues the trace its `traceparent` header names, and a request of the service to another carries it on. The client's sampled flag decides whether the spans are recorded.
@@ -534,12 +547,12 @@ Of the kernel:
 |---|---|---|---|
 | `provatia.attempts.overdue` | The deadline worker fails, or a database is slow | Above 0 for 3 minutes, in which an instance completes the 4,500 attempts of its budget | Read the log for `a queued row was not processed` and `a deadline is still due` |
 | `provatia.queue.failures` | Work in the background fails | An increase of one queue in each of 2 spans of 6 minutes. A row that keeps failing is tried again within that time, and a passing cause is over by the second | End the cause that the log names; the work follows by itself ([Queues](kernel.md#queues)) |
-| `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses, and `provatia.cat_engine.calls.pending` grows with it | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented | Read the warnings that name the engine, and call whoever runs it |
+| `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented | Read the warnings that name the engine, and call whoever runs it |
 | `provatia.events.lag` of a tenant | Its reader stopped, or a transaction of the kernel that recorded an event stays open | Above 120 seconds. The assessment platform and the LTI tool read an event as it is recorded, and again within a minute of a failure | Look at the reader's log, then for the transaction ([Event visibility](kernel.md#event-visibility)) |
 | `provatia.test_content.builds` | The instance serves more tests than its cache holds | Still rising 10 minutes after an examination began, by when each instance has read its test | Route the candidates of one delivery to the same instances |
 | `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 to every request, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff press "End their examination", which scores the answers stored, and give the candidate one more attempt with "Move to another examination" |
 
-Of the assessment platform, whose `provatia.platform.entries.waiting` needs no alarm, since candidates wait until an invigilator admits them:
+Of the assessment platform:
 
 | Measure | Rises when | Alarm at, because | Do |
 |---|---|---|---|
@@ -575,7 +588,7 @@ flowchart LR
   instances -- "a database of the kernel is the limit" --> databases["Add a database, and create new tenants on it"]
 ```
 
-[Capacity](kernel.md#capacity) says how much one instance of the kernel serves, and [Databases](installing.md#databases) how many connections each instance holds, which bound the instances that one server takes. A single tenant that needs more than one database is beyond this design.
+[Capacity](kernel.md#capacity) says how much one instance of the kernel serves, the metric `provatia.attempts.in_progress`, summed over the databases, how many candidates sit an examination now, and [Databases](installing.md#databases) how many connections each instance holds, which bound the instances that one server takes. A single tenant that needs more than one database is beyond this design.
 
 Connections waiting to be accepted are bounded by the host's `net.core.somaxconn`, up to 4,096. Raise a lower one before an examination's start, since a connection beyond it waits for its client to try again.
 

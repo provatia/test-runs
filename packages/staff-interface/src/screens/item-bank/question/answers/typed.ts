@@ -100,22 +100,34 @@ export function acceptedFaults(
 }
 
 /**
- * What the platform scores `text` by: "Straße" as "STRASSE", an accent however
- * it is written, and a curly apostrophe as a straight one. The dotless "ı" of
- * Turkish is no "i", though both have the capital "I".
+ * What the platform scores `text` by: "Straße" as "STRASSE", and an accent
+ * however it is written. The dotless "ı" of Turkish is no "i", though both have
+ * the capital "I".
  */
 function scoredAs(text: string): string {
   return text
     .normalize("NFD")
-    .replaceAll(/[\u2018\u2019]/g, "'")
     .replaceAll(/[^\u0131]+/g, (part) => part.toLowerCase().toUpperCase());
 }
 
-/** `accepted` without each that is scored as one before it. */
+/**
+ * What the platform scores as `text`: itself, and the forms that it adds, as a
+ * keyboard types an apostrophe, straight or curly, and a dash.
+ */
+function scoredWith(text: string): readonly string[] {
+  const straight = text
+    .replaceAll(/[\u2018\u2019]/g, "'")
+    .replaceAll(/[\u2010\u2011\u2013\u2014\u2212]/g, "-");
+  return [text, straight, straight.replaceAll("'", "\u2019")].map(scoredAs);
+}
+
+/** `accepted` without each that is scored with one before it. */
 export function acceptedOnce(accepted: readonly string[]): readonly string[] {
-  const counted = accepted.map(scoredAs);
   return accepted.filter(
-    (_, index) => counted.indexOf(counted[index] ?? "") === index,
+    (text, index) =>
+      !accepted
+        .slice(0, index)
+        .some((before) => scoredWith(before).includes(scoredAs(text))),
   );
 }
 

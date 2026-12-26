@@ -54,11 +54,11 @@ async fn a_rank_by_a_text_outcome_is_refused() {
     let published = Published::of_package(&package, 1).await;
 
     let refused = published
-        .change(&json!({ "rank": { "outcomes": ["LEVEL"], "shown_to_candidates": true } }))
+        .change(&json!({ "rank": { "outcomes": ["SCORE", "LEVEL"], "shown_to_candidates": true } }))
         .await;
 
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(faults(&refused.json()), ["/rank/outcomes/0"]);
+    assert_eq!(faults(&refused.json()), ["/rank/outcomes/1"]);
     assert!(published.read().await.get("rank").is_none());
 }
 
@@ -249,13 +249,10 @@ async fn a_corrected_score_stands_beside_no_rank_until_one_is_computed_from_it()
         everywhere([(2.0, json!([2, false])), (3.0, json!([1, true]))])
     );
 
+    let correction = json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld" });
     let corrected = published
         .instance
-        .post(
-            &format!("/v1/responses/{}/corrections", responses[1]),
-            &published.session,
-            &json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld" }),
-        )
+        .correct(&responses[1], &published.session, &correction)
         .await;
 
     assert_eq!(corrected.status(), StatusCode::CREATED);

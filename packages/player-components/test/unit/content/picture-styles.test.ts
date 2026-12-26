@@ -6,6 +6,7 @@ import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { type ActiveSupports, NO_SUPPORTS } from "../../../src/index.ts";
+import { pressMouse } from "../../mouse.ts";
 import { bodyRoot, partOf, placeInteraction } from "../../placed-item.ts";
 import { turnedOn } from "../../supports.ts";
 
@@ -91,18 +92,7 @@ test.each(DARK)(
     );
     item.setAttribute("data-provatia-variant", variant);
     const choice = partOf(component, '[data-choice-identifier="IMG"]', "image");
-    const { left, top } = choice.getBoundingClientRect();
-    choice.dispatchEvent(
-      new PointerEvent("pointerdown", {
-        bubbles: true,
-        pointerId: 1,
-        pointerType: "mouse",
-        isPrimary: true,
-        buttons: 1,
-        clientX: left + 2,
-        clientY: top + 2,
-      }),
-    );
+    pressMouse(choice);
     const pictures = [
       ...bodyRoot(item).querySelectorAll("img"),
       partOf(component, ".drag-preview img", "copy of the image"),

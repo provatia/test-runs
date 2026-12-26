@@ -570,7 +570,7 @@ export const ENGLISH = {
     mayStart: "May start",
     candidates: (count: number) => counted(count, "candidate"),
     watchedBy: (names: string) => `watched over by ${names}`,
-    unwatched: "no invigilator yet",
+    unwatched: "no invigilator of its own yet",
     withoutRoom: (count: number) =>
       `${counted(count, "candidate")} ${count === 1 ? "has" : "have"} no room yet`,
     name: "Name of the room",
@@ -1207,6 +1207,12 @@ export const ENGLISH = {
         "Enter another score than the one now, within its range, with at most 2 decimals, and write a thousand as 1000.",
       "/reason": "Enter a reason of 1 to 2,000 characters.",
     },
+    /**
+     * Of the score of a form that `who` changed after it was opened, to
+     * `score`, or so that the result goes without it.
+     */
+    changedFirst: (who: string, score?: string, reason?: string) =>
+      `${who} ${score === undefined ? "took this score out" : `changed this score to ${score}`} after you opened it${reason === undefined ? "" : `: “${reason}”`}. Yours was not saved. Check it, and press again to put it in place of theirs.`,
     engine: {
       heading: "Score that did not arrive",
       awaited: (names: string) =>

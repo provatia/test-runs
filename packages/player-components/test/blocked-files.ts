@@ -1,6 +1,6 @@
 /** Files that the browser does not load for a while, as without a connection. */
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import { onTestFinished } from "vitest";
-import { cdp } from "vitest/browser";
 
 /**
  * Has the browser load no file whose path holds `path` until the returned
@@ -10,8 +10,8 @@ export async function withoutFile(
   path: string,
 ): Promise<() => Promise<unknown>> {
   const block = (urls: readonly string[]) =>
-    cdp().send("Network.setBlockedURLs", { urls: [...urls] });
-  await cdp().send("Network.enable");
+    chromiumProtocol().send("Network.setBlockedURLs", { urls: [...urls] });
+  await chromiumProtocol().send("Network.enable");
   await block([`*${path}*`]);
   const unblock = () => block([]);
   onTestFinished(async () => {

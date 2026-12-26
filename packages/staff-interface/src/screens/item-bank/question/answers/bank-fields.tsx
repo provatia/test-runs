@@ -9,7 +9,7 @@ import {
 import { Select } from "../../../../components/index.ts";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import type { Faults } from "../faults.ts";
-import { nameOf } from "../words.ts";
+import { useNamed } from "../said.tsx";
 import type { DraftBank, Place } from "./asked.ts";
 import { MAX_WORDS, shownWords, withWord } from "./bank.ts";
 import { Lines } from "./lines.tsx";
@@ -80,12 +80,12 @@ export function Bank({
 /** Which word of `bank` is right in the place that is called `label`. */
 export function RightWord({
   bank,
+  language,
   label,
   value,
   errorMessage,
   onChange,
-}: {
-  readonly bank: DraftBank;
+}: Pick<BankProps, "bank" | "language"> & {
   readonly label: string;
   /** The `id` of the word, if one is chosen. */
   readonly value: string | undefined;
@@ -94,15 +94,13 @@ export function RightWord({
 }): ReactNode {
   const words = questionStrings.useStrings();
   const written = shownWords(bank);
+  const named = useNamed(language);
   return (
     <Select
       label={label}
       options={[
         { value: "", label: words.noWord },
-        ...written.map(({ id, text }) => ({
-          value: id,
-          label: nameOf(text) || words.picture,
-        })),
+        ...written.map(({ id, text }) => ({ value: id, ...named(text) })),
       ]}
       value={written.some(({ id }) => id === value) ? (value ?? "") : ""}
       onChange={(chosen) => onChange(chosen === "" ? undefined : chosen)}
