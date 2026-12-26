@@ -39,10 +39,10 @@ pub use self::attempts::{
     TrailKind,
 };
 pub use self::content::{
-    AdaptiveSectionDescription, BaseType, Cardinality, CompanionMaterialDescription,
+    AdaptiveSectionDescription, AnswerScores, BaseType, Cardinality, CompanionMaterialDescription,
     CompanionMaterialKind, ContentDescription, ContentKind, ContentObject, ContentQuery,
     ContentSummary, ContextVariableDescription, DeliveryOfItem, DescribedItem, ExportContent,
-    ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, ListQuery, NavigationMode,
+    ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, NavigationMode,
     OutcomeDescription, PartStructure, PinnedItem, PlacedItem, PlacedSection, ReferringContent,
     ReferringSection, Root, SectionStructure, SectionToPlace, SubmissionMode, TestQuery,
     TestStructure, TestSummary, TimeLimits, Topic, UnmatchedKeyDescription,
@@ -60,9 +60,10 @@ pub use self::events::{
 };
 use self::repeats::Repeats;
 pub use self::results::{
-    AttemptResult, Choice, ChosenItem, ItemAnswer, ItemProcessing, LeftOut, LeftOutReason,
-    OutcomeScore, PresentedStimulus, QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus,
-    RevisionChange, RevisionReason, RoleView, ScoredItem, ScoredOutcome, SupplyScores,
+    AttemptResult, Choice, ChosenItem, HeldFile, ItemAnswer, ItemProcessing, LeftOut,
+    LeftOutReason, OutcomeScore, PresentedStimulus, QtiValue, RecordedItem, ResultItem,
+    ResultQuery, ResultStatus, RevisionChange, RevisionReason, RoleView, ScoredItem, ScoredOutcome,
+    SupplyScores,
 };
 use crate::connection::{ApiCredential, KernelUrl};
 use crate::error::{Problem, RequestError};
@@ -165,12 +166,11 @@ impl HttpClient {
     /// Unavailable, as when it is overloaded: one whose repeat has the effect
     /// of one request, that is a read, a request with an `Idempotency-Key`,
     /// the start of an attempt, or the issue of a candidate session token
-    /// that revokes the earlier ones. It waits the time of the answer's
-    /// `Retry-After`, in seconds or until its date, and then a pause drawn
-    /// from above half a ceiling up to it, from 1 s doubling to 8 s, so that
-    /// clients told the same time send apart; and it sends the request again
-    /// only while that begins within [`HttpClient::REQUEST_TIMEOUT`] of the
-    /// first send.
+    /// that revokes the earlier ones. It waits the seconds of the answer's
+    /// `Retry-After`, and then a pause drawn from above half a ceiling up to
+    /// it, from 1 s doubling to 8 s, so that clients told the same time send
+    /// apart; and it sends the request again only while that begins within
+    /// [`HttpClient::REQUEST_TIMEOUT`] of the first send.
     #[must_use]
     pub fn repeating(mut self) -> Self {
         self.repeats = true;
@@ -312,12 +312,19 @@ impl Client {
         request: RequestBuilder,
     ) -> Result<Tagged<T>, RequestError> {
         let answer = self.exchange(request, MAX_BODY_BYTES, false).await?;
-        let value = answer.read()?;
-        let tag = answer.tag.ok_or_else(|| RequestError::UnexpectedResponse {
-            status: answer.status,
-            excerpt: "an answer without the ETag the API describes".to_owned(),
-        })?;
-        Ok(Tagged { value, tag })
+        Tagged::of(answer.read()?, answer.status, answer.tag)
+    }
+
+    /// [`Client::send_passing_over`] of a request whose answer carries the
+    /// `ETag` of the resource it holds.
+    async fn send_tagged_passing_over<T: DeserializeOwned + Send + 'static>(
+        &self,
+        request: RequestBuilder,
+    ) -> Result<Tagged<T>, RequestError> {
+        let (value, status, tag) = self
+            .exchange_passing_over(request, MAX_PASSED_OVER_BYTES)
+            .await?;
+        Tagged::of(value, status, tag)
     }
 
     /// Sends `request` and reads a successful answer of at most
@@ -338,9 +345,21 @@ impl Client {
         request: RequestBuilder,
         limit: usize,
     ) -> Result<T, RequestError> {
+        let (value, ..) = self.exchange_passing_over(request, limit).await?;
+        Ok(value)
+    }
+
+    /// What [`Client::send_passing_over_within`] returns, with the status of
+    /// the answer and its `ETag`, if any.
+    async fn exchange_passing_over<T: DeserializeOwned + Send + 'static>(
+        &self,
+        request: RequestBuilder,
+        limit: usize,
+    ) -> Result<(T, StatusCode, Option<String>), RequestError> {
         Self::counted(async {
             let mut response = self.respond(request, false).await?;
             let status = response.status();
+            let tag = entity_tag(&response);
             if length(&response).is_some_and(|length| length > limit) {
                 return Err(RequestError::OversizedBody { status });
             }
@@ -362,7 +381,9 @@ impl Client {
             }
             drop(sender);
             match reading.await {
-                Ok(read) => read.map_err(|error| RequestError::MalformedBody { status, error }),
+                Ok(read) => read
+                    .map(|value| (value, status, tag))
+                    .map_err(|error| RequestError::MalformedBody { status, error }),
                 // The task is aborted by no one, so its error is a panic.
                 Err(error) => resume_unwind(error.into_panic()),
             }
@@ -393,14 +414,9 @@ impl Client {
         Self::counted(async {
             let mut response = self.respond(request, repeatable).await?;
             let room = self.http.room_for(length(&response).unwrap_or(limit)).await;
-            let tag = response
-                .headers()
-                .get(ETAG)
-                .and_then(|tag| tag.to_str().ok())
-                .map(str::to_owned);
             Ok(Answer {
                 status: response.status(),
-                tag,
+                tag: entity_tag(&response),
                 body: read_whole(&mut response, limit).await?,
                 _room: room,
             })
@@ -475,28 +491,6 @@ impl Client {
     }
 }
 
-/// The body of an answer, read on a blocking thread as its chunks arrive. It
-/// ends with them, or once whoever sends them has gone.
-struct Arriving {
-    chunks: mpsc::Receiver<Bytes>,
-    /// What is left of the chunk that came last.
-    chunk: Bytes,
-}
-
-impl Read for Arriving {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        while self.chunk.is_empty() {
-            match self.chunks.blocking_recv() {
-                Some(chunk) => self.chunk = chunk,
-                None => return Ok(0),
-            }
-        }
-        let length = buffer.len().min(self.chunk.len());
-        self.chunk.copy_to_slice(&mut buffer[..length]);
-        Ok(length)
-    }
-}
-
 /// A file or a package as the kernel sends it, to pass on as it arrives.
 #[derive(Debug)]
 pub struct Download {
@@ -522,6 +516,40 @@ pub struct Tagged<T> {
     pub value: T,
     /// Its `ETag`, quoted, as the header holds it.
     pub tag: String,
+}
+
+impl<T> Tagged<T> {
+    /// `value`, as an answer of the status `status` held it, with the `tag`
+    /// that the API describes beside it.
+    fn of(value: T, status: StatusCode, tag: Option<String>) -> Result<Self, RequestError> {
+        let tag = tag.ok_or_else(|| RequestError::UnexpectedResponse {
+            status,
+            excerpt: "an answer without the ETag the API describes".to_owned(),
+        })?;
+        Ok(Self { value, tag })
+    }
+}
+
+/// The body of an answer, read on a blocking thread as its chunks arrive. It
+/// ends with them, or once whoever sends them has gone.
+struct Arriving {
+    chunks: mpsc::Receiver<Bytes>,
+    /// What is left of the chunk that came last.
+    chunk: Bytes,
+}
+
+impl Read for Arriving {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        while self.chunk.is_empty() {
+            match self.chunks.blocking_recv() {
+                Some(chunk) => self.chunk = chunk,
+                None => return Ok(0),
+            }
+        }
+        let length = buffer.len().min(self.chunk.len());
+        self.chunk.copy_to_slice(&mut buffer[..length]);
+        Ok(length)
+    }
 }
 
 /// The media type of a JSON merge patch (RFC 7396), the body of a change.
@@ -565,6 +593,12 @@ fn transport(mut error: reqwest::Error) -> RequestError {
 /// The length of the body of `response`, if it is declared.
 fn length(response: &Response) -> Option<usize> {
     usize::try_from(response.content_length()?).ok()
+}
+
+/// The value of the `ETag` header of `response`, if it has one.
+fn entity_tag(response: &Response) -> Option<String> {
+    let tag = response.headers().get(ETAG)?;
+    tag.to_str().ok().map(str::to_owned)
 }
 
 /// The value of the `Content-Type` header of `response`, if it has one.

@@ -5,31 +5,31 @@
   <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Overall, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="6"/>
   <qti-outcome-declaration identifier="READING_SCALED" view="candidate" interpretation="Reading, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="1" normal-maximum="6">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="33.25" target-value="6"/>
-      <qti-interpolation-table-entry source-value="29.75" target-value="5.5"/>
-      <qti-interpolation-table-entry source-value="26.25" target-value="5"/>
-      <qti-interpolation-table-entry source-value="22.75" target-value="4.5"/>
-      <qti-interpolation-table-entry source-value="19.25" target-value="4"/>
-      <qti-interpolation-table-entry source-value="15.75" target-value="3.5"/>
-      <qti-interpolation-table-entry source-value="12.25" target-value="3"/>
-      <qti-interpolation-table-entry source-value="8.75" target-value="2.5"/>
-      <qti-interpolation-table-entry source-value="5.25" target-value="2"/>
-      <qti-interpolation-table-entry source-value="1.75" target-value="1.5"/>
+      <qti-interpolation-table-entry source-value="34" target-value="6"/>
+      <qti-interpolation-table-entry source-value="30" target-value="5.5"/>
+      <qti-interpolation-table-entry source-value="27" target-value="5"/>
+      <qti-interpolation-table-entry source-value="23" target-value="4.5"/>
+      <qti-interpolation-table-entry source-value="20" target-value="4"/>
+      <qti-interpolation-table-entry source-value="16" target-value="3.5"/>
+      <qti-interpolation-table-entry source-value="13" target-value="3"/>
+      <qti-interpolation-table-entry source-value="9" target-value="2.5"/>
+      <qti-interpolation-table-entry source-value="6" target-value="2"/>
+      <qti-interpolation-table-entry source-value="2" target-value="1.5"/>
       <qti-interpolation-table-entry source-value="0" target-value="1"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="LISTENING_SCALED" view="candidate" interpretation="Listening, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="1" normal-maximum="6">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="33.25" target-value="6"/>
-      <qti-interpolation-table-entry source-value="29.75" target-value="5.5"/>
-      <qti-interpolation-table-entry source-value="26.25" target-value="5"/>
-      <qti-interpolation-table-entry source-value="22.75" target-value="4.5"/>
-      <qti-interpolation-table-entry source-value="19.25" target-value="4"/>
-      <qti-interpolation-table-entry source-value="15.75" target-value="3.5"/>
-      <qti-interpolation-table-entry source-value="12.25" target-value="3"/>
-      <qti-interpolation-table-entry source-value="8.75" target-value="2.5"/>
-      <qti-interpolation-table-entry source-value="5.25" target-value="2"/>
-      <qti-interpolation-table-entry source-value="1.75" target-value="1.5"/>
+      <qti-interpolation-table-entry source-value="34" target-value="6"/>
+      <qti-interpolation-table-entry source-value="30" target-value="5.5"/>
+      <qti-interpolation-table-entry source-value="27" target-value="5"/>
+      <qti-interpolation-table-entry source-value="23" target-value="4.5"/>
+      <qti-interpolation-table-entry source-value="20" target-value="4"/>
+      <qti-interpolation-table-entry source-value="16" target-value="3.5"/>
+      <qti-interpolation-table-entry source-value="13" target-value="3"/>
+      <qti-interpolation-table-entry source-value="9" target-value="2.5"/>
+      <qti-interpolation-table-entry source-value="6" target-value="2"/>
+      <qti-interpolation-table-entry source-value="2" target-value="1.5"/>
       <qti-interpolation-table-entry source-value="0" target-value="1"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>

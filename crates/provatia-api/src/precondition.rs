@@ -1,7 +1,10 @@
 //! Changes made on the resource as its client read it (RFC 9110, section
 //! 13.1.1): the entity tag a `GET` and a `PATCH` answer with, and the
 //! `If-Match` every `PATCH` carries (`specs/services/api-conventions`
-//! "Changes made on what was read").
+//! "Changes made on what was read"), and each request that replaces a score
+//! (`specs/platform/results` "Scores replaced as they were read"). One that
+//! supplies the kernel with scores may carry it (`specs/kernel/results`
+//! "Scores supplied on what was read").
 //!
 //! The tag of what a `PATCH` changes is the digest of the members it changes,
 //! as its answer writes them, so that a member derived from other resources,
@@ -27,11 +30,14 @@ use crate::RequestError;
 
 /// The entity tag of a resource, as a header holds it: quoted, of 22
 /// characters, the first 128 bits of a SHA-256 digest.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct EntityTag(String);
 
 impl EntityTag {
-    /// The tag of `view`, of the members of the merge patch `Change`.
+    /// The tag of `view`, of the members of the merge patch `Change` that it
+    /// holds. One that no view holds, such as a secret, is not in it: the tag
+    /// of its resource is made with [`of_value`](Self::of_value), of this one
+    /// and of what changes with that member.
     ///
     /// # Panics
     ///
@@ -52,8 +58,19 @@ impl EntityTag {
             .keys()
             .filter_map(|name| members.remove_entry(name))
             .collect();
-        let changed = serde_json::to_vec(&changed).expect("members are written as JSON");
-        Self::of_digest(&Sha256::digest(changed).into())
+        Self::of_value(&changed)
+    }
+
+    /// The tag of a resource of which a request changes `value`, which holds
+    /// no map without an order.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `value` is not written as JSON, which every view is.
+    #[must_use]
+    pub fn of_value(value: &impl Serialize) -> Self {
+        let written = serde_json::to_vec(value).expect("a view is written as JSON");
+        Self::of_digest(&Sha256::digest(written).into())
     }
 
     /// The tag of a resource whose SHA-256 digest is `digest`.
@@ -82,6 +99,12 @@ impl<T: Serialize> Tagged<T> {
     pub const fn new(tag: EntityTag, view: T) -> Self {
         Self { tag, view }
     }
+
+    /// The view without its tag, for who reads it and changes nothing.
+    #[must_use]
+    pub fn into_view(self) -> T {
+        self.view
+    }
 }
 
 impl<T: Serialize> IntoResponse for Tagged<T> {
@@ -91,7 +114,8 @@ impl<T: Serialize> IntoResponse for Tagged<T> {
     }
 }
 
-/// The entity tags of a request's `If-Match`, which a `PATCH` needs.
+/// The entity tags of a request's `If-Match`, which a conditional request
+/// needs.
 #[derive(Debug, utoipa::IntoParams)]
 #[into_params(parameter_in = Header)]
 pub struct IfMatch {
@@ -103,6 +127,12 @@ pub struct IfMatch {
 }
 
 impl IfMatch {
+    /// The condition, if the request has one, where it may be made without.
+    #[must_use]
+    pub fn given(self) -> Option<Self> {
+        self.tags.is_some().then_some(self)
+    }
+
     /// Refuses unless the request's `If-Match` names `current`, the tag of
     /// the resource as it is now; with `precondition_required` when it has
     /// none. A weak tag names none, as strong comparison has it (RFC 9110,
@@ -120,6 +150,21 @@ impl IfMatch {
             Ok(())
         } else {
             Err(RequestError::PreconditionFailed)
+        }
+    }
+
+    /// As [`check`](Self::check), for a `PUT` that `is_carried_out` when the
+    /// resource holds already what it puts there: whoever got no answer sends
+    /// it again with the tag it was made on, and is answered as at first
+    /// (RFC 9110, section 13.1.1).
+    ///
+    /// # Errors
+    ///
+    /// As [`check`](Self::check).
+    pub fn check_put(&self, current: &EntityTag, is_carried_out: bool) -> Result<(), RequestError> {
+        match self.check(current) {
+            Err(RequestError::PreconditionFailed) if is_carried_out => Ok(()),
+            checked => checked,
         }
     }
 }
@@ -188,6 +233,17 @@ mod tests {
             assert!(matches!(refused, Err(RequestError::PreconditionFailed)));
         }
         let refused = if_match(None).check(&current);
+        assert!(matches!(refused, Err(RequestError::PreconditionRequired)));
+    }
+
+    #[test]
+    fn a_put_that_is_carried_out_already_needs_a_tag_but_not_the_current_one() {
+        let current = EntityTag::of_value(&"0.7");
+        let before = if_match(Some(&EntityTag::of_value(&"0.4").0));
+        assert!(before.check_put(&current, true).is_ok());
+        let refused = before.check_put(&current, false);
+        assert!(matches!(refused, Err(RequestError::PreconditionFailed)));
+        let refused = if_match(None).check_put(&current, true);
         assert!(matches!(refused, Err(RequestError::PreconditionRequired)));
     }
 }

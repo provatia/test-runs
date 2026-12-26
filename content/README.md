@@ -49,6 +49,7 @@ Navigation is nonlinear and submission individual where the table names no other
 | `adaptive-planets`, linear | `A1`, then `A2` and `A3` | [Adaptive](#adaptive-tests), whose engine sets the ability `THETA` |
 | `templates-mars`, linear | The [items](#items-of-templates) `SUM`, `MOONS`, `PRODUCT`, `LARGER`, and `ESSAY` | A branch rule skips `MOONS` once `SUM` is right, which moving on, by submitting the item, lets it read |
 | `templates-adaptive`, linear | `MOONS`, then `LARGER` | [Adaptive](#adaptive-tests), whose engine sets the ability `THETA`, in a section with a `max-time` of 600 s; outcome processing records the durations of the test and of the section |
+| `templates-adaptive-nonlinear` | `INSTRUCTIONS`, `MOONS`, then `LARGER`, and `PRODUCT` behind them | [Adaptive](#adaptive-tests), as `templates-adaptive`, in a section without a time, between two that are not |
 | `examination-mars` | Two choice items, an essay, and an upload of a PDF document or a PNG image | A marker gives the last two a `SCORE` of at most 5, with a rubric block of the `scorer` view; the test sums the scores to at most 12 and has a time limit of 90 minutes |
 
 ### Adaptive tests
@@ -82,3 +83,4 @@ The [test CAT engine](../tools/provatia-test-cat-engine/README.md), which the te
 | `PRODUCT` | A template variable drawn from 2 to 9 that it prints, asking for twice it |
 | `LARGER` | A choice, alone in a section whose `max-time` of 2 s ends while the player is open |
 | `ESSAY` | A `SCORE` a person gives from 0 to 5 |
+| `INSTRUCTIONS` | A page that stands for no question |

@@ -14,9 +14,10 @@ use time::OffsetDateTime;
 use super::{Client, Download, MERGE_PATCH_MEDIA_TYPE, Tagged, joined};
 use crate::error::RequestError;
 use crate::identifiers::{
-    ContentIdentifier, Cursor, DeliveryId, ItemId, ListOrder, Page, QtiIdentifier, ResourceId,
-    RootId, SectionId, StimulusId, TestId,
+    ContentIdentifier, Cursor, DeliveryId, ItemId, QtiIdentifier, ResourceId, RootId, SectionId,
+    StimulusId, TestId,
 };
+use crate::lists::{ListOrder, ListQuery, Page};
 
 /// The media type of a content package's archive.
 const ZIP_MEDIA_TYPE: &str = "application/zip";
@@ -100,6 +101,17 @@ pub enum ContentKind {
     Stimulus,
 }
 
+/// What one answer to an item gives its outcome variable `SCORE`, such as an
+/// option chosen or a gap filled, from the worst to the best.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct AnswerScores {
+    /// What the worst answer gives: less than 0 where it takes something
+    /// away, and more than 0 where every answer gives something.
+    pub minimum: f64,
+    /// What the best answer gives.
+    pub maximum: f64,
+}
+
 /// A content object as a list of content shows it.
 #[derive(Debug, Deserialize)]
 pub struct ContentSummary {
@@ -123,6 +135,11 @@ pub struct ContentSummary {
     /// The maximum an item's latest version declares for its outcome
     /// variable `SCORE`, if any.
     pub maximum_score: Option<f64>,
+    /// What one answer to an item's latest version gives, each range once;
+    /// empty where its document does not show it, and for content of another
+    /// kind.
+    #[serde(default)]
+    pub answer_scores: Vec<AnswerScores>,
     /// The topic of an item that has one.
     pub topic: Option<String>,
     /// When it was created.
@@ -183,16 +200,6 @@ pub struct DeliveryOfItem {
     pub annulled: bool,
 }
 
-/// The page of a list that is not narrowed.
-#[derive(Debug, Default, Serialize)]
-pub struct ListQuery<'a> {
-    /// The entries of a page, from 1 to 100, or `None` for 100.
-    pub limit: Option<u16>,
-    /// The `next_cursor` of the page read before this one, or `None` for
-    /// the first page.
-    pub cursor: Option<&'a Cursor>,
-}
-
 /// A content object as of one of its versions, the latest unless another was
 /// asked for, identified by an identifier of the type `I`.
 #[derive(Debug, Clone, Deserialize)]
@@ -243,6 +250,10 @@ pub struct ContentDescription {
     pub path: String,
     /// The outcome variables it declares.
     pub outcomes: Vec<OutcomeDescription>,
+    /// What one answer to an item gives, as
+    /// [`ContentSummary::answer_scores`].
+    #[serde(default)]
+    pub answer_scores: Vec<AnswerScores>,
     /// Each kind of interaction it uses, named as in
     /// [`ContentSummary::interactions`], in order of first use.
     pub interactions: Vec<String>,
@@ -258,7 +269,9 @@ pub struct ContentDescription {
     /// The identifiers of the features of the QTI 3 Conformance
     /// Certification Guide its document uses, such as `Q-2`.
     pub features: Vec<String>,
-    /// Each element of its document whose behaviour QTI leaves to a vendor.
+    /// Each element of its document whose behaviour QTI leaves to a vendor,
+    /// and the first in each item and section document that a test version
+    /// pins, or that a section document's references name.
     pub vendor_extensions: Vec<VendorExtensionDescription>,
     /// What is wrong with the key of an item, if anything is.
     pub key_fault: Option<KeyFault>,
@@ -289,6 +302,13 @@ impl ContentDescription {
         self.outcomes
             .iter()
             .find(|outcome| outcome.identifier.as_str() == identifier)
+    }
+
+    /// Whether it describes a test of whose questions a review can show a
+    /// solution.
+    #[must_use]
+    pub fn shows_solutions(&self) -> bool {
+        (self.structure.as_ref()).is_some_and(|test| test.shows_solutions)
     }
 }
 
@@ -342,6 +362,8 @@ pub enum ExternalScored {
 pub struct TestStructure {
     /// The test's own time limits.
     pub time_limits: TimeLimits,
+    /// Whether a review can show the solution of any of its questions.
+    pub shows_solutions: bool,
     /// Its test parts.
     pub parts: Vec<PartStructure>,
 }
@@ -431,6 +453,10 @@ pub enum SubmissionMode {
 pub struct VendorExtensionDescription {
     /// The element's name, such as `qti-custom-interaction`.
     pub kind: String,
+    /// The path within the root of the document that holds it.
+    pub path: String,
+    /// The title of that document.
+    pub title: String,
     /// The line it is at, counted from 1.
     pub line: u32,
     /// The column it is at, counted from 1 in characters.
@@ -951,20 +977,6 @@ impl Client {
         self.store_document(request, place, document).await
     }
 
-    /// Sends `document` with `request`, to be stored at `path` of `root`.
-    async fn store_document<I: ContentIdentifier>(
-        &self,
-        request: RequestBuilder,
-        (root, path): (&RootId, &str),
-        document: String,
-    ) -> Result<ContentObject<I>, RequestError> {
-        let request = request
-            .query(&[("root", root.as_str()), ("path", path)])
-            .header(CONTENT_TYPE, XML_MEDIA_TYPE)
-            .body(document);
-        self.send(request).await
-    }
-
     /// Stores `file`, of `media_type`, as an asset at `path` of `root`, which
     /// the root's documents then refer to. A request repeated with the same
     /// `idempotency_key` within 24 hours stores nothing. Needs the scope
@@ -996,5 +1008,19 @@ impl Client {
         let url = self.url(&["roots", root.as_str(), "file"]);
         let request = self.http.downloads.get(url).query(&[("path", path)]);
         self.download(request).await
+    }
+
+    /// Sends `document` with `request`, to be stored at `path` of `root`.
+    async fn store_document<I: ContentIdentifier>(
+        &self,
+        request: RequestBuilder,
+        (root, path): (&RootId, &str),
+        document: String,
+    ) -> Result<ContentObject<I>, RequestError> {
+        let request = request
+            .query(&[("root", root.as_str()), ("path", path)])
+            .header(CONTENT_TYPE, XML_MEDIA_TYPE)
+            .body(document);
+        self.send(request).await
     }
 }

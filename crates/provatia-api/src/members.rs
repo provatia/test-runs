@@ -29,6 +29,9 @@ pub struct Members<E> {
     /// The JSON pointer of the object within the body, empty for the body's
     /// own.
     pointer: String,
+    /// Whether the object is what a merge patch gives of one: a member it
+    /// leaves out may be held, and `null` removes one.
+    is_patch: bool,
     taken: Vec<&'static str>,
     errors: Vec<InvalidField>,
     error: PhantomData<fn() -> E>,
@@ -37,10 +40,11 @@ pub struct Members<E> {
 impl<E: From<RequestError>> Members<E> {
     /// The members of `object`, none read, which `pointer` names within
     /// the body.
-    const fn of(object: Map<String, Value>, pointer: String) -> Self {
+    pub(crate) const fn of(object: Map<String, Value>, pointer: String) -> Self {
         Self {
             object,
             pointer,
+            is_patch: false,
             taken: Vec::new(),
             errors: Vec::new(),
             error: PhantomData,
@@ -57,6 +61,7 @@ impl<E: From<RequestError>> Members<E> {
         self.taken.push(name);
         let read = match self.object.get(name) {
             Some(value) => read(value),
+            None if self.is_patch => return None,
             None => Err("is required".to_owned()),
         };
         read.map_err(|detail| self.push_fault(&[name], detail)).ok()
@@ -69,7 +74,7 @@ impl<E: From<RequestError>> Members<E> {
         name: &'static str,
         read: impl FnOnce(&Value) -> Result<T, String>,
     ) -> Option<T> {
-        if self.object.contains_key(name) {
+        if self.gives(name) {
             self.required(name, read)
         } else {
             self.taken.push(name);
@@ -87,7 +92,7 @@ impl<E: From<RequestError>> Members<E> {
         read: impl FnOnce(&mut Self) -> Option<T>,
     ) -> Option<T> {
         let object = self.optional(name, members_of)?;
-        self.read_nested(object, &[name], read)
+        self.read_nested(object, &[name], self.is_patch, read)
     }
 
     /// What `read` reads of the members of the member `name`, as
@@ -98,7 +103,7 @@ impl<E: From<RequestError>> Members<E> {
         read: impl FnOnce(&mut Self) -> Option<T>,
     ) -> Option<T> {
         let object = self.required(name, members_of)?;
-        self.read_nested(object, &[name], read)
+        self.read_nested(object, &[name], self.is_patch, read)
     }
 
     /// The values of the member `name`, an object of values by names the
@@ -144,33 +149,16 @@ impl<E: From<RequestError>> Members<E> {
         count: impl RangeBounds<usize>,
         mut read: impl FnMut(&Value) -> Result<T, String>,
     ) -> Option<Vec<T>> {
-        self.taken.push(name);
-        let entries = match self.object.get(name) {
-            Some(Value::Array(entries)) if count.contains(&entries.len()) => entries,
-            Some(_) => {
-                let detail = format!("must be an array of {} values", counted(&count));
-                self.push_fault(&[name], detail);
-                return None;
-            }
-            None => {
-                self.push_fault(&[name], "is required".to_owned());
-                return None;
-            }
-        };
+        let entries = self.required_array(name, &count, "values")?;
         let mut values = Vec::with_capacity(entries.len());
-        let mut faults = Vec::new();
+        let faults = self.errors.len();
         for (index, entry) in entries.iter().enumerate() {
             match read(entry) {
                 Ok(value) => values.push(value),
-                Err(detail) => {
-                    let place = index.to_string();
-                    faults.push(InvalidField::new(self.pointer_to(&[name, &place]), detail));
-                }
+                Err(detail) => self.push_fault(&[name, &index.to_string()], detail),
             }
         }
-        let valid = faults.is_empty();
-        self.errors.append(&mut faults);
-        valid.then_some(values)
+        (self.errors.len() == faults).then_some(values)
     }
 
     /// The values of the member `name`, as [`Self::required_list`] reads
@@ -181,7 +169,7 @@ impl<E: From<RequestError>> Members<E> {
         count: impl RangeBounds<usize>,
         read: impl FnMut(&Value) -> Result<T, String>,
     ) -> Option<Vec<T>> {
-        if self.object.contains_key(name) {
+        if self.gives(name) {
             self.required_list(name, count, read)
         } else {
             self.taken.push(name);
@@ -199,13 +187,7 @@ impl<E: From<RequestError>> Members<E> {
         count: impl RangeBounds<usize>,
         mut read: impl FnMut(&mut Self) -> Option<T>,
     ) -> Option<Vec<T>> {
-        let entries = self.required(name, |value| {
-            value
-                .as_array()
-                .filter(|entries| count.contains(&entries.len()))
-                .cloned()
-                .ok_or_else(|| format!("must be an array of {} objects", counted(&count)))
-        })?;
+        let entries = self.required_array(name, &count, "objects")?;
         let mut values = Vec::with_capacity(entries.len());
         let faults = self.errors.len();
         for (index, entry) in entries.into_iter().enumerate() {
@@ -214,7 +196,7 @@ impl<E: From<RequestError>> Members<E> {
                 self.push_fault(&[name, &index], "must be an object".to_owned());
                 continue;
             };
-            values.extend(self.read_nested(object, &[name, &index], &mut read));
+            values.extend(self.read_nested(object, &[name, &index], false, &mut read));
         }
         (self.errors.len() == faults).then_some(values)
     }
@@ -227,12 +209,35 @@ impl<E: From<RequestError>> Members<E> {
         count: impl RangeBounds<usize>,
         read: impl FnMut(&mut Self) -> Option<T>,
     ) -> Option<Vec<T>> {
-        if self.object.contains_key(name) {
+        if self.gives(name) {
             self.required_each(name, count, read)
         } else {
             self.taken.push(name);
             None
         }
+    }
+
+    /// The entries of the member `name`, which must be an array of as many
+    /// `entries` as `count` holds.
+    fn required_array(
+        &mut self,
+        name: &'static str,
+        count: &impl RangeBounds<usize>,
+        entries: &str,
+    ) -> Option<Vec<Value>> {
+        self.required(name, |value| {
+            value
+                .as_array()
+                .filter(|array| count.contains(&array.len()))
+                .cloned()
+                .ok_or_else(|| format!("must be an array of {} {entries}", counted(count)))
+        })
+    }
+
+    /// Whether the object gives the member `name`, which `null` in a merge
+    /// patch removes.
+    fn gives(&self, name: &str) -> bool {
+        (self.object.get(name)).is_some_and(|value| !(self.is_patch && value.is_null()))
     }
 
     /// Takes the members not read so far as read, once a member at fault
@@ -274,7 +279,7 @@ impl<E: From<RequestError>> Members<E> {
 
     /// Records a fault of the member `name` of the object `object`, which
     /// may be absent, that depends on other members.
-    pub fn fault_within(&mut self, object: &'static str, name: &'static str, detail: &str) {
+    pub fn fault_within(&mut self, object: &'static str, name: &str, detail: &str) {
         self.push_fault(&[object, name], detail.to_owned());
     }
 
@@ -294,14 +299,19 @@ impl<E: From<RequestError>> Members<E> {
     }
 
     /// What `read` reads of the members of `object`, at `path` of this one,
-    /// with each fault of them recorded.
-    fn read_nested<T>(
+    /// with each fault of them recorded; `is_patch` says whether a merge
+    /// patch gives them.
+    pub(crate) fn read_nested<T>(
         &mut self,
         object: Map<String, Value>,
         path: &[&str],
+        is_patch: bool,
         read: impl FnOnce(&mut Self) -> Option<T>,
     ) -> Option<T> {
-        let mut nested = Self::of(object, self.pointer_to(path));
+        let mut nested = Self {
+            is_patch,
+            ..Self::of(object, self.pointer_to(path))
+        };
         let value = read(&mut nested);
         nested.refuse_unread();
         self.errors.append(&mut nested.errors);
@@ -390,7 +400,7 @@ where
 }
 
 /// The members of `value`, which must be an object.
-fn members_of(value: &Value) -> Result<Map<String, Value>, String> {
+pub(crate) fn members_of(value: &Value) -> Result<Map<String, Value>, String> {
     let object = value.as_object().cloned();
     object.ok_or_else(|| "must be an object".to_owned())
 }
