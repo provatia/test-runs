@@ -1,0 +1,1 @@
+cargo build --quiet --package provatia-programmes --package provatia-runtime-adapter; target/debug/provatia-programmes check 2>&1 | grep -i ielts | cut -c1-400 | head -70; for p in ielts-academic ielts-general-training ielts-for-ukvi; do target/debug/provatia-programmes run $p -- target/debug/provatia-runtime-adapter 2>&1 | cut -c1-1500 | tail -60; done
