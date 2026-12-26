@@ -113,6 +113,14 @@ export interface InteractionComponent extends HTMLElement {
    */
   finalOnceChosen?: boolean;
   /**
+   * Whether the component shows an answer that it did not give, as text that
+   * is no number where one is asked for, and says beside itself that it is not
+   * saved. The complete player then says so of the answers as a whole, and
+   * keeps the candidate at the item where that is so only since they asked to
+   * leave it, until they ask again.
+   */
+  readonly isUnsaved?: boolean;
+  /**
    * Reports the response with a `ResponseChangedEvent` now, where the
    * component has told by a `ResponseDelayedEvent` that it reports a change
    * later, as the built-in text interactions do while the candidate types.
@@ -161,6 +169,11 @@ export interface PortableCustomInteractionComponent extends InteractionComponent
   state: string | undefined;
   /** The status of the item. */
   status: ItemStatus;
+  /**
+   * Returns the seconds left until the first time limit that holds the item
+   * ends, by which an interaction that records has to have reported.
+   */
+  secondsLeft?: () => number;
   /**
    * Whether the interaction records the candidate now, which `complete` ends;
    * one that records nothing has none.

@@ -15,14 +15,7 @@ import {
 } from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import type { ResponseId } from "@provatia/kernel-client";
-import {
-  defaultRegistry,
-  interactionRenderer,
-  MediaPlayedEvent,
-  Registry,
-  RenderingFailedEvent,
-  UnreadableResponseError,
-} from "@provatia/player-components";
+import { MediaPlayedEvent } from "@provatia/player-components";
 import { ENGLISH, ENGLISH_LATER } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
 import { commands } from "vitest/browser";
@@ -498,34 +491,6 @@ test("what content fixes to the screen, above all else, covers none of the moves
   );
 });
 
-/** player/portable-custom-interactions#Answer that cannot be read */
-test("an answer that cannot be read as the candidate goes on keeps them at the question once, and then lets them go", async () => {
-  customElements.define(
-    "unreadable-interaction",
-    class extends HTMLElement {
-      readResponse(): Promise<void> {
-        this.dispatchEvent(
-          new RenderingFailedEvent(new UnreadableResponseError("broken")),
-        );
-        return Promise.resolve();
-      }
-    },
-  );
-  const player = await openPlayer(PLANETS);
-  player.registry = new Registry(defaultRegistry);
-  player.registry.define(
-    "qti-choice-interaction",
-    interactionRenderer("unreadable-interaction", () => Promise.resolve()),
-  );
-  const requests = recordRequests();
-  const moves = () => requests().filter(({ url }) => url.endsWith("/moves"));
-  await press(player, '[part="next"]');
-  await expect.poll(() => focusedElement()?.getAttribute("part")).toBe("item");
-  expect(moves()).toEqual([]);
-  await press(player, '[part="next"]');
-  await expect.poll(() => moves().length).toBe(1);
-});
-
 /** player/shell#Question whose constraints ask for an answer */
 test("a question whose constraints ask for an answer says at once what it needs, and offers no way on without one", async () => {
   const player = await openPlayer(OPERATIONS_LINEAR);
@@ -651,7 +616,7 @@ test("a move that a minimum time holds back leaves the question on screen, told 
   await press(player, '[part="next"]');
   await expect
     .poll(() => textOf(player, '[role="status"] [data-notice="minimum-time"]'))
-    .toBe(STRINGS.notices.moveAfterMinimumTime(45, "second"));
+    .toBe(STRINGS.notices.moveAfterMinimumTime("45 seconds"));
   expect(noticesOf(player)).not.toContain(STRINGS.notices.held);
   await expectQuestion(player, "Which planet is known as the red planet?");
 });
@@ -679,7 +644,7 @@ test("a next part that a minimum time holds back keeps the candidate on the page
   await press(player, '[part="end-test-part"]');
   await expect
     .poll(() => textOf(player, '[role="status"] [data-notice="minimum-time"]'))
-    .toBe(STRINGS.notices.partAfterMinimumTime(45, "second"));
+    .toBe(STRINGS.notices.partAfterMinimumTime("45 seconds"));
   expect(page.checkVisibility()).toBe(true);
 });
 
@@ -751,7 +716,7 @@ test("an end that a minimum time holds back keeps the candidate on the page befo
   (await whenShown(page, '[part="end-test"]')).click();
   await expect
     .poll(() => textOf(player, '[role="status"] [data-notice="minimum-time"]'))
-    .toBe(STRINGS.notices.endAfterMinimumTime(20, "minute"));
+    .toBe(STRINGS.notices.endAfterMinimumTime("20 minutes"));
   expect(page.checkVisibility()).toBe(true);
   expect(findThroughShadowRoots(page, '[part="end-test"]')).toBeDefined();
   const client = await candidateClient(candidateSessionToken);

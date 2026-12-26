@@ -17,7 +17,7 @@ import { LATE_PARTS } from "../../scripts/bundles/late-parts.ts";
  * file, which names no other for the browser to ask for next.
  */
 const INITIAL_MODULES =
-  /\/player\/src\/index\.ts$|\/player-components\/dist\/(?:content\/response-values|interactions\/(?:aria|choice-selection|interaction-element|label-styles|vertical-writing-styles|vocabulary))\.js$|\/lit(?:-html)?\/directives\/ref\.js$/;
+  /\/player\/src\/index\.ts$|\/player-components\/dist\/(?:content\/response-values|interactions\/(?:aria|choice-selection|interaction-element|label-styles|on-render|vertical-writing-styles|vocabulary))\.js$/;
 
 // The bundle a page loads with one script element, as the LTI tool's
 // player page does: the entry module, which names what the bundle exports,

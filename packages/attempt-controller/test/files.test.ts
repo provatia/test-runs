@@ -1,3 +1,4 @@
+import type { ResponseId } from "@provatia/kernel-client";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
 import { expect, test, vi } from "vitest";
 
@@ -15,9 +16,13 @@ import {
   RESPONSE,
   ScriptedKernel,
   SECOND_ITEM,
+  stateRequests,
 } from "./scripted-kernel.ts";
 
 takeWholePauses();
+
+/** The response of a second upload interaction of an item. */
+const SECOND_REPORT = "REPORT2" as ResponseId;
 
 /** How often `kernel` was asked for the file {@link FILE}. */
 function downloads(kernel: ScriptedKernel): number {
@@ -127,6 +132,39 @@ test("an answer to another question does not end the upload of a file", async ()
   }
 });
 
+/** player/attempt-controller#File on its way as the page is shown again */
+test("a file on its way to the kernel, or from it, as the page is shown again goes on, and is not sent from its start again", async () => {
+  const kernel = new ScriptedKernel([REPORT]);
+  const controller = await kernel.open(storeForEnvironment("file-goes-on"));
+  try {
+    kernel.hold();
+    controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
+    await expect.poll(() => kernel.uploads).toHaveLength(1);
+    controller.reconnect();
+    await expect.poll(() => stateRequests(kernel).waiting).toBe(2);
+    kernel.release();
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    expect(kernel.uploads).toHaveLength(1);
+
+    const shown = Promise.withResolvers<undefined>();
+    const send = kernel.fetch;
+    vi.spyOn(kernel, "fetch").mockImplementation(async (input, init) => {
+      const answer = await send(input, init);
+      await shown.promise;
+      init?.signal?.throwIfAborted();
+      return answer;
+    });
+    const bytes = controller.file(FILE);
+    await expect.poll(() => downloads(kernel)).toBe(1);
+    controller.reconnect();
+    shown.resolve(undefined);
+    await bytes;
+    expect(downloads(kernel)).toBe(1);
+  } finally {
+    controller.close();
+  }
+});
+
 /** player/attempt-controller#File taken back while it is sent */
 test("a file taken back while it is sent is sent no more, and the kernel records that the response is empty", async () => {
   const kernel = new ScriptedKernel([REPORT]);
@@ -229,6 +267,63 @@ test("a question whose time ends while its file is sent gives way at once to the
     });
     expect(kernel.uploads).toHaveLength(1);
     expect((await store.list(controller.snapshot.attempt)).saves).toEqual([]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Files that wait as the time ends */
+test("files that wait behind an answer as the time of their question ends are not sent, and neither the next question nor its answers wait for them", async () => {
+  const kernel = new ScriptedKernel([RESPONSE, REPORT, SECOND_REPORT]);
+  const store = storeForEnvironment("files-waiting");
+  const controller = await kernel.open(store);
+  try {
+    kernel.closesItemsLeft = true;
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
+    controller.respond(FIRST_ITEM, SECOND_REPORT, REPORTED_PDF);
+    await kernel.receiving(1);
+    kernel.move(SECOND_ITEM, "time_limit_elapsed");
+    kernel.release();
+    // An upload would take minutes.
+    kernel.hold();
+    await firstSnapshot(controller, ({ item }) => item?.item === SECOND_ITEM);
+    controller.respond(SECOND_ITEM, RESPONSE, CHOICE_B);
+    kernel.release();
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    expect(kernel.uploads).toEqual([]);
+    expect(controller.snapshot).toMatchObject({
+      saves: { [RESPONSE]: "saved" },
+      refusals: [
+        { response: RESPONSE, problem: { code: "item_not_open" } },
+        { response: REPORT, problem: { code: "item_not_open" } },
+        { response: SECOND_REPORT, problem: { code: "item_not_open" } },
+      ],
+    });
+  } finally {
+    controller.close();
+  }
+});
+
+test("an item retrieved before the kernel has saved the file being sent, and arriving after it, is retrieved again", async () => {
+  const kernel = new ScriptedKernel([REPORT]);
+  const controller = await kernel.open(memoryStore());
+  try {
+    kernel.hold();
+    controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
+    await expect.poll(() => kernel.uploads).toHaveLength(1);
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    kernel.itemsHeld = promise;
+    // A new version at the same item, as when the candidate is given more time.
+    kernel.move(FIRST_ITEM, "moved");
+    await expect.poll(() => itemRetrievals(kernel)).toBe(2);
+    kernel.release();
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    resolve(undefined);
+    await expect.poll(() => itemRetrievals(kernel)).toBe(3);
+    await firstSnapshot(controller, ({ item }) => item?.version === 2);
+    expect(fileMember(controller.snapshot.responses[REPORT], "id")).toBe(FILE);
   } finally {
     controller.close();
   }

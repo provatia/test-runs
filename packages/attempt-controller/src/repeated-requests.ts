@@ -20,7 +20,7 @@ const MAX_RETRY_AFTER_SECONDS = 60;
 export const MAX_TIMER_MILLISECONDS = 2 ** 31 - 1;
 
 /** Resolves once `milliseconds` have elapsed or one of `signals` aborts. */
-function pause(
+export function pause(
   milliseconds: number,
   signals: readonly AbortSignal[],
 ): Promise<void> {
@@ -50,116 +50,134 @@ export function refusalCode(error: unknown): ProblemCode | undefined {
 }
 
 /**
- * Whether `error` refuses a request only because the operator has suspended
- * the tenant. The kernel refuses every request then, whatever it asks, and
- * takes it once the tenant is reinstated.
+ * Whether the kernel refused a request with `error`. Nothing else settles what
+ * became of the request: that no answer came, that the kernel failed, or what
+ * an intermediary says in its place.
  */
-function isOfSuspendedTenant(error: unknown): boolean {
-  return refusalCode(error) === "tenant_suspended";
-}
-
-/**
- * Whether `error` refuses a change, or a file, for good. A refusal while the
- * attempt is suspended ends with the suspension; an intermediary's answer
- * that is not temporary, as 413 to an upload larger than it takes, would come
- * again.
- */
-export function isRefusedChange(error: unknown): boolean {
-  return error instanceof ProblemError
-    ? error.status < 500 && error.problem.code !== "attempt_suspended"
-    : error instanceof UnexpectedResponseError && !error.isTemporary;
-}
-
-/**
- * Whether `error` is the answer to a request, such as the kernel's refusal of
- * a move, or one the controller throws itself. The others leave open whether
- * the kernel carried the request out, or ask for it later: no answer came, the
- * kernel failed, or an intermediary could not pass it on.
- */
-export function isAnswer(error: unknown): boolean {
-  return error instanceof ProblemError
-    ? error.status < 500
-    : error instanceof UnexpectedResponseError
-      ? !error.isTemporary
-      : !(error instanceof TypeError || error instanceof DOMException);
+export function isRefusal(error: unknown): error is ProblemError {
+  return error instanceof ProblemError && error.status < 500;
 }
 
 /**
  * Whether `error` refuses a retrieval for good. A conflict, 409, ends as the
- * attempt's state changes, which the waiting request reports; and asking
- * again past an intermediary repeats nothing that costs the candidate.
+ * attempt's state changes, which the waiting request reports.
  */
 export function isRefusedRetrieval(error: unknown): boolean {
-  return (
-    error instanceof ProblemError && error.status < 500 && error.status !== 409
-  );
+  return isRefusal(error) && error.status !== 409;
+}
+
+/**
+ * Whether `error` refuses a change, or a file, for good. A refusal while the
+ * attempt is suspended ends with the suspension; that of an intermediary, as
+ * 413 to an upload larger than it takes, would come again, and keep the
+ * changes after it waiting.
+ */
+export function isRefusedChange(error: unknown): boolean {
+  return error instanceof UnexpectedResponseError
+    ? !error.isTemporary
+    : isRefusal(error) && error.problem.code !== "attempt_suspended";
+}
+
+/** Whether `error` says that the signal of a request was aborted. */
+function isAborted(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
 }
 
 /** What came of the latest request sent. */
 export type RequestOutcome =
   /** An answer, other than those below. */
   | "answered"
-  /** No answer: no connection, or none within the request's timeout. */
+  /**
+   * No answer: no connection, none within the request's timeout, or, in place
+   * of the kernel's, the page of a network that the device has yet to join.
+   */
   | "unanswered"
   /** A 429 or a 503: the kernel, or an intermediary, takes none for now. */
   | "unavailable"
-  /** The refusal of every request while the tenant is suspended. */
+  /**
+   * The kernel's refusal of every request, whatever it asks, while the
+   * operator suspends the tenant.
+   */
   | "tenant_suspended";
 
 /**
  * Sends requests again until each is answered, after the pause of
- * `pauseBeforeRetry`. A `Retry-After`, the kernel's or an intermediary's,
- * comes before that pause, so that those told the same time send apart too.
+ * `pauseBeforeRetry`.
  */
 export class RepeatedRequests {
   /** Aborted as the controller is closed. */
   readonly #closing: AbortSignal;
   /** Told as what came of a request differs from what came of the last. */
   readonly #onOutcome: (outcome: RequestOutcome) => void;
-  /** Ends the pauses under way. */
+  /** The seconds until the next time limit ends, `Infinity` without one. */
+  readonly #secondsLeft: () => number;
   #resuming = new AbortController();
   #outcome: RequestOutcome = "answered";
 
   constructor(
     closing: AbortSignal,
     onOutcome: (outcome: RequestOutcome) => void,
+    secondsLeft = () => Infinity,
   ) {
     this.#closing = closing;
     this.#onOutcome = onOutcome;
+    this.#secondsLeft = secondsLeft;
+    closing.addEventListener("abort", () => this.#resuming.abort());
   }
 
   /**
-   * The result of `request`, which is given `ending`, once it succeeds.
-   * Rejects with an error that `isRefused` holds of, but for the refusal of a
-   * suspended tenant's requests, and with a {@link ControllerClosedError}
-   * once the controller is closed, or `ending` is aborted, by which a request
-   * is given up before.
+   * Aborted at the next {@link resume}, and as the controller is closed: a
+   * request given it is given up then, and sent again at once.
+   */
+  get resuming(): AbortSignal {
+    return this.#resuming.signal;
+  }
+
+  /**
+   * The result of `request`, which is given `ending`, or {@link resuming}
+   * where there is none, once it succeeds. Rejects with an error that
+   * `isRefused` holds of, but for the refusal of a suspended tenant's
+   * requests, and with a {@link ControllerClosedError} once the controller is
+   * closed, or `ending` is aborted, by which a request is given up before.
    */
   async send<T>(
     request: (signal: AbortSignal) => Promise<T>,
     isRefused: (error: unknown) => boolean,
-    ending = this.#closing,
+    ending?: AbortSignal,
   ): Promise<T> {
-    const isEnded = () => this.#closing.aborted || ending.aborted;
+    const isEnded = () => this.#closing.aborted || ending?.aborted === true;
     let failures = 0;
     let retryAfter: number;
     while (!isEnded()) {
+      const { resuming } = this;
       try {
-        const result = await request(ending);
+        const result = await request(ending ?? resuming);
         this.#showOutcome("answered");
         return result;
       } catch (error) {
         if (isEnded()) {
           break;
         }
-        const isAnswered =
+        if (resuming.aborted && isAborted(error)) {
+          continue;
+        }
+        const answer =
           error instanceof ProblemError ||
-          error instanceof UnexpectedResponseError;
-        const isOfTenant = isOfSuspendedTenant(error);
+          error instanceof UnexpectedResponseError
+            ? error
+            : undefined;
+        if (
+          answer === undefined &&
+          !(error instanceof TypeError || error instanceof DOMException)
+        ) {
+          // The controller's own, as of a move that it does not send.
+          throw error;
+        }
+        const isOfTenant = refusalCode(error) === "tenant_suspended";
         this.#showOutcome(
-          !isAnswered
+          answer === undefined || answer.status < 400
             ? "unanswered"
-            : error.status === 429 || error.status === 503
+            : answer.status === 429 || answer.status === 503
               ? "unavailable"
               : isOfTenant
                 ? "tenant_suspended"
@@ -168,40 +186,40 @@ export class RepeatedRequests {
         if (!isOfTenant && isRefused(error)) {
           throw error;
         }
-        retryAfter = isAnswered
-          ? Math.min(error.retryAfterSeconds ?? 0, MAX_RETRY_AFTER_SECONDS)
-          : 0;
+        retryAfter = Math.min(
+          answer?.retryAfterSeconds ?? 0,
+          MAX_RETRY_AFTER_SECONDS,
+        );
       }
       failures += 1;
-      await pause(retryAfter * 1000 + pauseBeforeRetry(failures), [
-        this.#closing,
-        ending,
-        this.#resuming.signal,
-      ]);
+      await pause(
+        pauseBeforeRetry(failures, retryAfter, this.#secondsLeft()),
+        ending === undefined ? [this.resuming] : [this.resuming, ending],
+      );
     }
     throw new ControllerClosedError();
   }
 
   /**
-   * Ends the pauses under way: as the attempt resumes, whose suspension may
-   * be what the requests were refused for, or as the connection may be back.
+   * Sends again at once what waits to be sent again: as the attempt resumes,
+   * whose suspension may be what the requests were refused for, or as the
+   * connection may be back, on which a request from before may hang.
    */
   resume(): void {
     this.#resuming.abort();
-    this.#resuming = new AbortController();
+    if (!this.#closing.aborted) {
+      this.#resuming = new AbortController();
+    }
   }
 
   /** Resolves at the next {@link resume}, or as the controller is closed. */
   resumed(): Promise<void> {
-    return pause(MAX_TIMER_MILLISECONDS, [
-      this.#closing,
-      this.#resuming.signal,
-    ]);
+    return pause(MAX_TIMER_MILLISECONDS, [this.resuming]);
   }
 
   /**
    * Notes what came of a request. The first answer after the connection
-   * was lost ends the pauses of the others.
+   * was lost has the others sent again.
    */
   #showOutcome(outcome: RequestOutcome): void {
     const before = this.#outcome;

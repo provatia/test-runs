@@ -5,13 +5,16 @@ import { storedSaves } from "@provatia/player-testing/indexed-db";
 import { ENGLISH } from "../../src/locales/english.ts";
 import { expectPage, PAGES } from "../page.ts";
 import {
+  admit,
   answerFirst,
   CANDIDATE_NAME,
   completion,
   enterCode,
   entryOf,
+  pressStart,
   publishedExamination,
   readmit,
+  refuseOpening,
   startAttempt,
   test,
 } from "./support.ts";
@@ -38,6 +41,22 @@ test("a reload shows the item the candidate was on, with the responses saved bef
   await expect(page.getByText("1 of 4", { exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Two" })).toBeChecked();
   expect((await entryOf(examination)).attempt_count).toBe(1);
+});
+
+/** platform/candidate-interface#Attempt that the kernel refuses to open */
+test("an attempt that the kernel refuses to open is told as not loaded, and opened as the candidate tries again", async ({
+  page,
+}) => {
+  const examination = await publishedExamination("nothing");
+  const open = await refuseOpening(page);
+  await enterCode(page, examination.accessCode);
+  await admit(examination);
+  await pressStart(page);
+
+  await expectPage(page, ENGLISH.unanswered.title);
+  await open();
+  await page.getByRole("button", { name: ENGLISH.entry.retry }).click();
+  await expect(itemOf(page)).toBeVisible();
 });
 
 /** platform/candidate-interface#Next candidate at the same computer */

@@ -9,10 +9,14 @@ import {
   enterCode,
   pressStart,
   publishedExamination,
+  refuseOpening,
   test,
 } from "./support.ts";
 
-/** platform/candidate-interface#Answers of the first attempt before the second */
+/**
+ * platform/candidate-interface#Answers of the first attempt before the second
+ * platform/candidate-interface#Review that the kernel refuses to open
+ */
 test("a candidate with attempts left opens the answers of the first from the start page, comes back to it, and starts the second", async ({
   page,
 }) => {
@@ -31,7 +35,12 @@ test("a candidate with attempts left opens the answers of the first from the sta
   await expectPage(page, ENGLISH.start.heading(CANDIDATE_NAME));
   const start = page.getByRole("button", { name: ENGLISH.start.start });
   await expect(start).toBeVisible();
-  await page.getByRole("button", { name: ENGLISH.result.review }).click();
+  const review = page.getByRole("button", { name: ENGLISH.result.review });
+  const open = await refuseOpening(page);
+  await review.click();
+  await expect(page.getByText(ENGLISH.result.unavailable)).toBeVisible();
+  await open();
+  await review.click();
   await expectPage(page, ENGLISH.review.title);
   await expect(
     page.locator("provatia-review").getByRole("radio", { name: "Two" }),

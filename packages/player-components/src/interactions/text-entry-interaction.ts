@@ -1,6 +1,5 @@
 import { FIELD } from "@provatia/tokens/parts/field";
 import { css, html, nothing, type PropertyValues } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { INPUT_WIDTH_CHARACTERS } from "../content/shared-css.js";
 import { exposeAria } from "./aria.js";
@@ -10,6 +9,7 @@ import {
   placeMessages,
 } from "./inline-interaction.js";
 import { INTERACTION_STYLES } from "./interaction-element.js";
+import { onRender } from "./on-render.js";
 import { charactersIn, TextInteraction } from "./text-interaction.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
 import { numberedClass } from "./vocabulary.js";
@@ -94,7 +94,10 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
   ];
 
   /** Looks again when the page or its text changes in size. */
-  readonly #resizes = new ResizeObserver(() => this.#lookForRoom());
+  readonly #resizes = new ResizeObserver(() => {
+    this.#lookForRoom();
+    placeMessages(this);
+  });
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -165,7 +168,11 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    for (const part of this.renderRoot.querySelectorAll(".dashed, .left")) {
+    const root = this.getRootNode();
+    for (const part of [
+      ...(root instanceof ShadowRoot ? [root.host] : []),
+      ...this.renderRoot.querySelectorAll(".dashed, .left"),
+    ]) {
       this.#resizes.observe(part);
     }
     this.#lookForRoom();
@@ -195,10 +202,8 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
       autocorrect=${this.checksSpelling() ? "on" : "off"}
       autocapitalize="off"
       ?readonly=${this.readOnly}
-      ${ref((field) => {
-        if (field !== undefined) {
-          exposeAria(this.interaction, field, this, FIELD_STATES);
-        }
+      ${onRender((field) => {
+        exposeAria(this.interaction, field, this, FIELD_STATES);
       })}
       .value=${this.texts[0] ?? ""}
       @input=${(event: Event) => {

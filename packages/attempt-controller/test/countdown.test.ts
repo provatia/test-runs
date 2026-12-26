@@ -1,7 +1,10 @@
-import type { RemainingTime } from "@provatia/kernel-client";
+import type { RemainingTime, SaveId } from "@provatia/kernel-client";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Countdown } from "../src/countdown.ts";
+
+/** The save identifier of the request that started a break. */
+const BREAK = "b7b2a2f0-2c4c-4c0a-9a35-0d8a4f6f5a11" as SaveId;
 
 /** The time left in a section and an item, in seconds. */
 function timers(section: number, item?: number): RemainingTime[] {
@@ -31,7 +34,7 @@ test("a running countdown tells each time a timer reaches a whole second, and st
   const countdown: Countdown = new Countdown(() => {
     told.push(countdown.timers);
   });
-  countdown.report(timers(2.5, 1), undefined);
+  countdown.report({ remaining_times: timers(2.5, 1) }, false);
   countdown.run(true);
   vi.advanceTimersByTime(4000);
   expect(told).toEqual([
@@ -45,7 +48,7 @@ test("a running countdown tells each time a timer reaches a whole second, and st
 test("a stopped countdown keeps the seconds its timers had left, and counts on from them once it runs again", () => {
   vi.useFakeTimers();
   const countdown = new Countdown(() => undefined);
-  countdown.report(timers(60), undefined);
+  countdown.report({ remaining_times: timers(60) }, false);
   countdown.run(true);
   vi.advanceTimersByTime(10_000);
   countdown.run(false);
@@ -62,7 +65,10 @@ test("the time until the delivery's end counts down while the timers stand still
   const countdown: Countdown = new Countdown(() => {
     told.push(countdown.untilDeliveryEnd);
   });
-  countdown.report(timers(60), 1200);
+  countdown.report(
+    { remaining_times: timers(60), seconds_until_delivery_end: 1200 },
+    false,
+  );
   vi.advanceTimersByTime(2000);
   expect(countdown.timers).toEqual(timers(60));
   expect(countdown.untilDeliveryEnd).toBe(1198);
@@ -72,8 +78,68 @@ test("the time until the delivery's end counts down while the timers stand still
   expect(told).toEqual([1199, 1198]);
 });
 
+test("the seconds left are those until the first of its times ends, to the millisecond between two whole seconds, and without end where it has none", () => {
+  vi.useFakeTimers();
+  const countdown = new Countdown(() => undefined);
+  expect(countdown.secondsLeft).toBe(Infinity);
+  countdown.report(
+    { remaining_times: timers(60, 45), seconds_until_delivery_end: 50 },
+    false,
+  );
+  countdown.run(true);
+  vi.advanceTimersByTime(400);
+  expect(countdown.secondsLeft).toBe(44.6);
+  countdown.report(
+    { remaining_times: timers(60), seconds_until_delivery_end: 49.5 },
+    false,
+  );
+  vi.advanceTimersByTime(400);
+  expect(countdown.secondsLeft).toBe(49.1);
+});
+
+/** player/attempt-controller#Answer that took long to arrive */
+test("of two answers under one version of the attempt, each time takes the lesser", () => {
+  vi.useFakeTimers();
+  const countdown = new Countdown(() => undefined);
+  const reported = (section: number, breaks: number) => ({
+    remaining_times: timers(section),
+    breaks: { current: BREAK, seconds_left: breaks },
+  });
+  countdown.report(reported(60, 300), false);
+  countdown.run(true);
+  vi.advanceTimersByTime(10_000);
+  countdown.report(reported(58, 298), true);
+  expect(countdown.timers).toEqual(timers(50));
+  expect(countdown.leftForBreaks).toBe(290);
+  countdown.report(reported(49, 289), true);
+  expect(countdown.timers).toEqual(timers(49));
+  expect(countdown.leftForBreaks).toBe(289);
+  countdown.report(reported(660, 300), false);
+  expect(countdown.timers).toEqual(timers(660));
+  expect(countdown.leftForBreaks).toBe(300);
+});
+
+/** player/attempt-controller#Delivery put off */
+test("the times until the delivery's end and until a part opens go up only by more than an answer takes to arrive", () => {
+  vi.useFakeTimers();
+  const countdown = new Countdown(() => undefined);
+  const reported = (end: number, opening: number) => ({
+    remaining_times: [],
+    seconds_until_delivery_end: end,
+    seconds_until_opening: opening,
+  });
+  countdown.report(reported(1200, 600), false);
+  vi.advanceTimersByTime(10_000);
+  countdown.report(reported(1199, 599), false);
+  expect(countdown.untilDeliveryEnd).toBe(1190);
+  expect(countdown.untilOpening).toBe(590);
+  countdown.report(reported(1490, 890), true);
+  expect(countdown.untilDeliveryEnd).toBe(1490);
+  expect(countdown.untilOpening).toBe(890);
+});
+
 test("a countdown without a delivery's end exposes none", () => {
   const countdown = new Countdown(() => undefined);
-  countdown.report(timers(60), undefined);
+  countdown.report({ remaining_times: timers(60) }, false);
   expect(countdown.untilDeliveryEnd).toBeUndefined();
 });
