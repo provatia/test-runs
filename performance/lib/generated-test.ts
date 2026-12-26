@@ -22,6 +22,8 @@ export interface GeneratedTest {
   readonly cohortOutcome?: string;
   /** Media files that no item refers to, of random bytes, which no archive shortens. */
   readonly media?: { readonly files: number; readonly bytes: number };
+  /** The right choice of the first item, `ChoiceA` when omitted. */
+  readonly firstKey?: string;
 }
 
 /** The files of a package, by path. */
@@ -34,13 +36,13 @@ export function lines(count: number, line: (number: number) => string): string {
   );
 }
 
-function itemDocument(number: number): string {
+function itemDocument(number: number, key = "ChoiceA"): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item ${QTI}
     identifier="generated-item-${String(number)}" title="Item ${String(number)}" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
     <qti-correct-response>
-      <qti-value>ChoiceA</qti-value>
+      <qti-value>${key}</qti-value>
     </qti-correct-response>
   </qti-response-declaration>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
@@ -134,7 +136,8 @@ ${lines(files, (number) => `    <resource identifier="clip-${String(number)}" ty
   ];
   yield ["test.xml", testDocument(test)];
   for (let number = 1; number <= test.items; number += 1) {
-    yield [`items/${String(number)}.xml`, itemDocument(number)];
+    const key = number === 1 ? test.firstKey : undefined;
+    yield [`items/${String(number)}.xml`, itemDocument(number, key)];
   }
   for (let number = 1; number <= files; number += 1) {
     yield [`media/${String(number)}.mp4`, randomBytes(bytes)];

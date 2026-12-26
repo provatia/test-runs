@@ -89,7 +89,9 @@ const revision = execFileSync(
   { encoding: "utf8" },
 ).trim();
 const condition = `${new Date().toISOString().slice(0, 10)}, ${revision}, ${cpus()[0]?.model ?? "unknown"}`;
-await build();
+if (process.env["PERFORMANCE_IMAGES_BUILT"] === undefined) {
+  await build();
+}
 for (const [name, check] of checks) {
   console.log(`\n${name}`);
   try {

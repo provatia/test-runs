@@ -1,0 +1,13 @@
+# Gives what the first instance measures to a collector, which writes it down.
+services:
+  kernel-1:
+    environment:
+      PROVATIA_OTLP_ENDPOINT: http://collector:4318
+      OTEL_METRIC_EXPORT_INTERVAL: "1000"
+  collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: [--config=/etc/collector.yaml]
+    user: "0"
+    volumes:
+      - ../../capacity/collector.yaml:/etc/collector.yaml:ro
+      - ${COLLECTED:-/tmp/collected}:/out

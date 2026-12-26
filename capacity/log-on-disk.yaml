@@ -1,0 +1,9 @@
+# Keeps PostgreSQL's write-ahead log on the disk of the machine, where the
+# reference environment keeps it in memory.
+services:
+  postgres:
+    tmpfs: !reset []
+    volumes:
+      - log:/var/lib/postgresql/wal
+volumes:
+  log:

@@ -1,0 +1,46 @@
+# What the runs of capacity/ change of performance/environment/compose.yaml.
+services:
+  postgres:
+    image: ${PG_IMAGE:-postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9}
+    command: >-
+      postgres -c shared_buffers=${PG_SHARED_BUFFERS:-192MB}
+      -c effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-576MB}
+      -c max_wal_size=${PG_MAX_WAL_SIZE:-128MB} -c min_wal_size=32MB
+      -c max_connections=${PG_MAX_CONNECTIONS:-100}
+      -c shared_preload_libraries=${PG_LIBRARIES:-}
+      -c pg_stat_statements.track_planning=on
+      -c track_io_timing=${PG_TRACK_IO:-off} -c track_wal_io_timing=${PG_TRACK_IO:-off}
+      -c log_checkpoints=on -c log_lock_waits=on -c deadlock_timeout=1s
+
+  platform-postgres:
+    command: >-
+      postgres -c shared_buffers=${PLATFORM_PG_SHARED_BUFFERS:-128MB}
+      -c effective_cache_size=${PLATFORM_PG_EFFECTIVE_CACHE_SIZE:-384MB}
+      -c max_connections=${PG_MAX_CONNECTIONS:-100}
+      -c shared_preload_libraries=${PG_LIBRARIES:-}
+      -c pg_stat_statements.track_planning=on
+      -c log_checkpoints=on -c log_lock_waits=on -c deadlock_timeout=1s
+
+  # Each candidate who waits is a connection, and Docker 29 leaves a container
+  # 1,024 open files.
+  kernel-1: &files
+    ulimits:
+      nofile: 1048576
+  kernel-2: *files
+  platform: *files
+  platform-2: *files
+  nginx: *files
+
+  # Further instances of the kernel, as many as --scale says.
+  kernel-more:
+    <<: *files
+    image: provatia-kernel:performance
+    environment:
+      PROVATIA_DATABASE_URL: postgres://provatia:provatia@postgres/provatia?sslmode=disable&application_name=kernel-more
+      PROVATIA_OBJECT_STORE_URL: file:///var/lib/provatia
+      PROVATIA_OPERATOR_CREDENTIAL: performance-performance-performance-performance
+    volumes:
+      - objects:/var/lib/provatia
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
