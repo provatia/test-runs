@@ -158,6 +158,7 @@ fn every_operation_that_creates_or_acts_takes_an_idempotency_key_but_those_named
         [
             "/v1/candidate-records/import",
             "/v1/examinations/{examination}/entries/import",
+            "/v1/examinations/{examination}/results/reports",
             "/v1/exports",
             "/v1/groups/{group}/members",
             "/v1/me/confirmation",
@@ -165,6 +166,7 @@ fn every_operation_that_creates_or_acts_takes_an_idempotency_key_but_those_named
             "/v1/me/staff-sessions/end-others",
             "/v1/previews",
             "/v1/previews/{preview}/end",
+            "/v1/reports/{report_number}/document",
             "/v1/staff-members/import",
         ]
     );

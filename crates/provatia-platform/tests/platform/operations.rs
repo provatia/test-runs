@@ -103,6 +103,8 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
             ("GET", "/v1/examinations/{examination}/results"),
             ("GET", "/v1/examinations/{examination}/results/documents"),
             ("GET", "/v1/examinations/{examination}/results/export"),
+            ("POST", "/v1/examinations/{examination}/results/reports"),
+            ("POST", "/v1/reports/{report_number}/document"),
             ("GET", "/v1/examinations/{examination}/release"),
             ("GET", "/v1/examinations/{examination}/rescoring/changes"),
         ],

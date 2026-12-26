@@ -15,12 +15,13 @@ use provatia_service::sealing::SealingKey;
 use provatia_service::sealing::SealingKeys;
 use provatia_service_testing::database_now;
 use reqwest::header::CONTENT_TYPE;
-use reqwest::{Method, StatusCode};
+use reqwest::{Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::instance::{Answer, Instance, SendChecked, sealing_key, wait_for_locks};
+use crate::kernel::enter;
 use crate::support::{KERNEL, audit_trail, published_entries};
 
 /// The bytes of a JPEG of `width` by `height` pixels of a pattern that
@@ -455,6 +456,127 @@ async fn a_photo_is_refused_before_the_day_before_and_without_admission() {
         "{}",
         proctoring.text()
     );
+}
+
+/// platform/candidates#One of two who wait has a photo
+/// platform/candidates#Observer without admission
+#[tokio::test]
+async fn whether_who_waits_has_a_photo_is_said_to_who_admits_and_to_no_other() {
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 2).await;
+    let administrator = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+    let invigilator = instance
+        .staff_session(organization, "sari@example.org", &[Role::Invigilator])
+        .await;
+    assert_eq!(
+        turn_on(&instance, &administrator, 365).await.status(),
+        StatusCode::OK
+    );
+    let record = id_of(&listed(&instance, &administrator).await, "2027-0042");
+    let photo = telephone_photo(64, 48, 1);
+    let stored = store(&instance, &invigilator, &record, "image/jpeg", photo).await;
+    assert_eq!(stored.status(), StatusCode::OK, "{}", stored.text());
+    let credential = instance
+        .platform_credential(&administrator, &["invigilation:read"])
+        .await;
+    let path = format!("/v1/examinations/{examination}/observation");
+    let observed = async |request: RequestBuilder| -> Vec<(bool, Option<Value>)> {
+        let answer = request.send_checked().await;
+        assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+        answer.json::<Value>()["data"]
+            .as_array()
+            .expect("the entries")
+            .iter()
+            .map(|entry| {
+                let is_of_record = entry["candidate_record"] == record;
+                (is_of_record, entry.get("has_photo").cloned())
+            })
+            .collect()
+    };
+    let by_invigilator = || instance.with_session(Method::GET, &path, &invigilator);
+
+    assert_eq!(
+        observed(by_invigilator()).await,
+        [(true, None), (false, None)],
+        "nobody waits"
+    );
+    for (_, code) in &entries {
+        enter(&instance, code).await;
+    }
+    assert_eq!(
+        observed(by_invigilator()).await,
+        [(true, Some(json!(true))), (false, Some(json!(false)))]
+    );
+    let by_credential = instance
+        .request(Method::GET, &path)
+        .bearer_auth(credential["secret"].as_str().expect("a secret"));
+    assert_eq!(observed(by_credential).await, [(true, None), (false, None)]);
+    let trail = audit_trail(&instance).await;
+    assert!(
+        trail
+            .iter()
+            .all(|(_, action, _)| action != "entry.view_photo"),
+        "{trail:?}"
+    );
+}
+
+/// platform/candidates#Slips of candidates with and without a photo
+#[tokio::test]
+async fn an_access_code_is_disclosed_with_whether_there_is_a_photo_for_its_slip() {
+    let office = Office::open().await;
+    let instance = &office.instance;
+    let created = instance
+        .post(
+            "/v1/candidate-records",
+            &office.invigilator,
+            &json!({ "name": "Citra Dewi", "reference": "2027-0099" }),
+        )
+        .await;
+    assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
+    let citra = created.json::<Value>()["id"]
+        .as_str()
+        .expect("an identifier")
+        .to_owned();
+    let photo = telephone_photo(64, 48, 1);
+    let stored = store(instance, &office.invigilator, &citra, "image/jpeg", photo).await;
+    assert_eq!(stored.status(), StatusCode::OK, "{}", stored.text());
+    let path = format!("/v1/examinations/{}", office.examination);
+
+    let added = instance
+        .post(
+            &format!("{path}/entries"),
+            &office.invigilator,
+            &json!({ "candidate_records": [citra] }),
+        )
+        .await;
+    let added: Value = added.json();
+    assert!(added["added"][0]["access_code"].is_string(), "{added}");
+    assert_eq!(added["added"][0]["has_photo"], true, "{added}");
+
+    let listed = async |request: RequestBuilder| -> Vec<Option<Value>> {
+        let answer = request.send_checked().await;
+        assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+        answer.json::<Value>()["data"]
+            .as_array()
+            .expect("the codes")
+            .iter()
+            .map(|code| code.get("has_photo").cloned())
+            .collect()
+    };
+    let codes = format!("{path}/access-codes");
+    let by_invigilator = instance.with_session(Method::GET, &codes, &office.invigilator);
+    assert_eq!(
+        listed(by_invigilator).await,
+        [Some(json!(false)), Some(json!(true))]
+    );
+    let credential = instance
+        .platform_credential(&office.administrator, &["examinations:write"])
+        .await;
+    let by_credential = instance
+        .request(Method::GET, &codes)
+        .bearer_auth(credential["secret"].as_str().expect("a secret"));
+    assert_eq!(listed(by_credential).await, [None, None]);
 }
 
 /// platform/candidates#Photo removed at the candidate's request
