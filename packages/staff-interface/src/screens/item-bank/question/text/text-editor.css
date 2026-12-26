@@ -168,6 +168,12 @@
   vertical-align: bottom;
 }
 
+/* A formula that cannot be read, in the colours of the page. */
+.staff-text merror {
+  border-color: var(--provatia-semantic-color-status-error);
+  background: none;
+}
+
 /* What is kept and not written here, named under it. */
 .staff-text-kept {
   padding: var(--provatia-semantic-space-gap-small);

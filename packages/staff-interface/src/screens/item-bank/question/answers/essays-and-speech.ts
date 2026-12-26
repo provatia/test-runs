@@ -1,8 +1,9 @@
 /** The answers that markers mark: essays, and what is spoken. */
-import { hasUndescribed, isBlank } from "../words.ts";
+import { isBlank } from "../words.ts";
 import {
   type Asked,
   type Fault,
+  heldFaults,
   isWithin,
   type Place,
   type Stated,
@@ -11,9 +12,7 @@ import {
 
 /** What the guide of `asked` lacks. */
 function guideFaults({ guide }: Asked, place: Place): readonly Fault[] {
-  return hasUndescribed(guide)
-    ? [{ kind: "description", at: place("guide") }]
-    : [];
+  return heldFaults(guide, place("guide"));
 }
 
 /** The member of the guide of `asked`, if it has one. */

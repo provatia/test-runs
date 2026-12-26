@@ -6,7 +6,7 @@
 import type { PlayedSound, Question } from "@provatia/platform-client";
 
 import { enteredDecimal } from "../../../../language/entered-number.ts";
-import { hasUndescribed, isBlank } from "../words.ts";
+import { hasUndescribed, hasUnreadFormula, isBlank } from "../words.ts";
 import { freeIdentifier } from "./identifiers.ts";
 import type { Shape } from "./shapes.ts";
 
@@ -267,6 +267,7 @@ export interface Fault {
     | "title"
     | "text"
     | "description"
+    | "formula"
     | "long"
     | "playedTwice"
     | "playedLate"
@@ -325,17 +326,6 @@ export type Place = (name: string) => string;
 /** The place of the field `name` of a question. */
 export function placeOf(name: string): string {
   return `question-${name}`;
-}
-
-/** `list` with what stands at `from` moved to `to`. */
-export function withMoved<Item>(
-  list: readonly Item[],
-  from: number,
-  to: number,
-): readonly Item[] {
-  return list
-    .toSpliced(from, 1)
-    .toSpliced(to, 0, ...list.slice(from, from + 1));
 }
 
 /**
@@ -406,16 +396,25 @@ export function columnOf({ takes, ...column }: DraftColumn): DraftColumn {
   return { ...lineOf(column), ...(takes === undefined ? {} : { takes }) };
 }
 
-/** The faults of a picture in each of `lines`, whose places begin with `name`. */
-export function undescribed(
+/**
+ * What `text`, whose field is at `at`, holds that is not whole: a picture that
+ * is not described, or a formula that cannot be read.
+ */
+export function heldFaults(text: string, at: string): readonly Fault[] {
+  return [
+    ...(hasUndescribed(text) ? [{ kind: "description", at } as const] : []),
+    ...(hasUnreadFormula(text) ? [{ kind: "formula", at } as const] : []),
+  ];
+}
+
+/** {@link heldFaults} of each of `lines`, whose places begin with `name`. */
+export function heldFaultsIn(
   lines: readonly DraftOption[],
   name: string,
   place: Place,
 ): readonly Fault[] {
   return lines.flatMap(({ id, text }) =>
-    hasUndescribed(text)
-      ? [{ kind: "description", at: place(`${name}-${id}`) }]
-      : [],
+    heldFaults(text, place(`${name}-${id}`)),
   );
 }
 
@@ -431,7 +430,7 @@ export function lineFaults(
 ): readonly Fault[] {
   const twins = lines.filter((_, index) => twinOf(lines, index) !== undefined);
   return [
-    ...undescribed(lines, name, place),
+    ...heldFaultsIn(lines, name, place),
     ...twins.map(({ id }) => ({ kind: twin, at: place(`${name}-${id}`) })),
   ];
 }

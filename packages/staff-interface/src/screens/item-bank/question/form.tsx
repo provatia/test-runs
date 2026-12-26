@@ -36,9 +36,15 @@ export interface Missing {
 
 /** Gives the focus to the field that `fault` is of. */
 function leadTo({ kind, at }: Fault): void {
-  const field = document
-    .getElementById(at)
-    ?.querySelector<HTMLElement>(
+  const place = document.getElementById(at);
+  // A formula that is still being written has a field of its own.
+  const formula =
+    kind === "formula"
+      ? place?.querySelector<HTMLElement>("math-field")
+      : undefined;
+  const field =
+    formula ??
+    place?.querySelector<HTMLElement>(
       kind === "description"
         ? ".staff-text-description [aria-invalid='true']"
         : "[data-invalid] button, [contenteditable='true'], input:not([type='file']), select, .provatia-row-actions button:not([aria-disabled='true'])",

@@ -34,6 +34,14 @@
   margin: 0;
 }
 
+/*
+ * It keeps its room while nothing is seen, so that a button below stays under
+ * the pointer that leaves the field by pressing it.
+ */
+.staff-formula-seen:not(:has(math)) {
+  visibility: hidden;
+}
+
 .staff-formula-actions {
   display: flex;
   flex-wrap: wrap;

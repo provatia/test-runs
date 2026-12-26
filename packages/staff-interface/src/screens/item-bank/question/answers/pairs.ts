@@ -8,13 +8,13 @@ import {
   type DraftPair,
   type DraftPairs,
   type Fault,
+  heldFaultsIn,
   inOrder,
   lineFaults,
   lineOf,
   type Place,
   pointsForOf,
   type Stated,
-  undescribed,
   withDrawn,
   withTimes,
   written,
@@ -164,7 +164,7 @@ export function pairFaults(asked: Asked, place: Place): readonly Fault[] {
   return [
     ...faults,
     ...lineFaults(entries, "entry", place),
-    ...undescribed(matches, "match", place),
+    ...heldFaultsIn(matches, "match", place),
     ...chooseFaults(
       asked,
       // An entry takes one match where none has several right ones.

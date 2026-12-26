@@ -27,6 +27,7 @@ import {
   OrderedList,
   Row,
   Rows,
+  withMoved,
 } from "../../../components/index.ts";
 import { useDraft } from "../../../forms/drafts.tsx";
 import { measuredAs } from "../../../in-place.ts";
@@ -111,10 +112,7 @@ function ChosenList({
       moveUpLabel={order.moveUp}
       moveDownLabel={order.moveDown}
       movedText={order.movedTo}
-      onMove={(from, to) => {
-        const moved = chosen.slice(from, from + 1);
-        onChange(chosen.toSpliced(from, 1).toSpliced(to, 0, ...moved));
-      }}
+      onMove={(from, to) => onChange(withMoved(chosen, from, to))}
     >
       {(each, index) => {
         const before = placesTaken(chosen.slice(0, index));
