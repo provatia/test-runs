@@ -9,11 +9,11 @@ Data has the level of the most sensitive thing it holds:
 | Level | Is | At rest | In a log or a trace | Over a network |
 |---|---|---|---|---|
 | Secret | Whatever lets its holder act as somebody | A digest when it is only compared; sealed with AES-256-GCM for its row when it is read back; [exceptions](#secrets-kept-as-they-are) | Never | TLS |
-| Personal | Whatever tells of a candidate or a staff member | In the rows of one tenant, organisation, or registration, under row-level security; a photo sealed too | An identifier of Provatia's own at most | TLS |
-| Confidential | Content, right answers included, and the settings of an examination | In the rows of one tenant or organisation, under row-level security | An identifier at most | TLS |
+| Personal | Whatever tells of a candidate or a staff member | In the rows of one tenant, organisation, or registration, under row-level security, a photo sealed too; the files of candidates in the object store | An identifier of Provatia's own at most | TLS |
+| Confidential | Content, right answers included, and the settings of an examination | In the rows of one tenant or organisation, under row-level security; the pictures and recordings of questions in the object store | An identifier at most | TLS |
 | Public | Key sets, API descriptions, the files of the interfaces | As it is | As it is | TLS |
 
-Row-level security keeps tenants apart, and does not keep out whoever reads the disk. Encrypt the volumes of the databases, of the object store, and of their backups, which Provatia leaves to the operator, since it is the same work for every program on them.
+Row-level security keeps tenants apart. In the object store the kernel alone does, whose credential opens the files of every tenant. Neither keeps out whoever reads the disk: encrypt the volumes of the databases, of the object store, and of their backups, which Provatia leaves to the operator, since it is the same work for every program on them.
 
 ## What is kept
 

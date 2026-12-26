@@ -187,6 +187,10 @@ The loss of the object store SHALL take no instance out of service ("Health repo
 - **WHEN** an import stores an asset, and the object store takes the request and does not answer it
 - **THEN** the kernel gives the request up after 2 minutes, and answers 503 with `temporarily_unavailable`
 
+#### Scenario: Adaptive delivery without the object store
+- **WHEN** the directory of the object store is unmounted, and a client creates a delivery of a test with one adaptive section
+- **THEN** the request is answered 503 with `temporarily_unavailable`, and no section is created on the CAT engine; once the directory is mounted again, the same request creates the delivery
+
 ### Requirement: Logs and telemetry contents
 Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a signed grant; an API credential's secret; a candidate session token; CAT engine credentials; a candidate identifier; a candidate's responses, comments, or files; a PNP document; or content bodies.
 
@@ -207,7 +211,7 @@ The kernel SHALL report request rate, errors, and latency per operation; attempt
 
 #### Scenario: Request metrics
 - **WHEN** a candidate makes 10 saves and 2 of them are refused
-- **THEN** the metrics of the save operation count 10 requests and 2 errors, and its latency histogram holds 10 values
+- **THEN** the metrics of the save operation count 10 requests and 2 errors, and its latency histogram holds 10 values, in buckets from 5 ms to 10 s
 
 #### Scenario: Attempts in progress
 - **WHEN** 1,000 attempts are in progress

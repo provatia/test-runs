@@ -7,7 +7,7 @@ Defines what the kernel, the LTI tool, and the assessment platform do alike as s
 ## Requirements
 
 ### Requirement: Release image
-Each service SHALL be distributed as a container image that runs its executable, serves the player's or the interfaces' files from the image, and takes its configuration only from the environment variables of "Configuration from the environment".
+Each service SHALL be distributed as a container image that runs its executable, serves the player's or the interfaces' files from the image, takes its configuration only from the environment variables of "Configuration from the environment", and holds the licences, the notices, and the software bill of materials of what its executable is built from.
 
 #### Scenario: Kernel run from its image
 - **WHEN** an operator on a machine with only a container runtime starts PostgreSQL, runs the image's migration command against it, and then runs the image with the database URL and a filesystem object store directory
@@ -20,6 +20,10 @@ Each service SHALL be distributed as a container image that runs its executable,
 #### Scenario: Assessment platform run from its image
 - **WHEN** an operator runs the image's migration command against an empty database, creates an organisation and an administrator with the image's commands, and runs the image
 - **THEN** the administrator opens the invitation link at the image's address and signs in to the staff interface
+
+#### Scenario: What an image is built from
+- **WHEN** an operator copies `/usr/share/doc/provatia-<service>` out of the image of a service
+- **THEN** its notices and its software bill of materials name, with their versions, the crates that the executable is built from, musl, and the certificate authorities
 
 ### Requirement: Installation that runs unattended
 The Compose files of the release SHALL have each of their services started again when it stops by itself and when its host has started again, and SHALL bound what is kept of its log, so that no log fills the disk that the databases write to.
@@ -91,11 +95,15 @@ Each service SHALL apply the migrations of its schema through its command `migra
 - **THEN** the command exits with status 2, naming `SQL_ASCII` and `ENCODING 'UTF8'`, and no database holds a table
 
 ### Requirement: Installation by one command
-One command SHALL install PostgreSQL, the kernel, the assessment platform, and the proxy on a host with Docker, given a domain. It SHALL make every secret itself, keep them in one file that only its owner can read, and print none. It SHALL end once the platform answers at its public address. Where an installation exists it SHALL change nothing, and say so.
+One command SHALL install PostgreSQL, the kernel, the assessment platform, and the proxy on a host with Docker, given a domain. It SHALL make every secret itself, keep them in one file that only its owner can read, and print none. It SHALL end once the platform answers at its public address. Where an installation exists it SHALL change nothing, and say so. The code of a dependency SHALL run in containers alone, those that build it included.
 
 #### Scenario: New host
 - **WHEN** an operator gives the command on a host to which the names `kernel` and `exams` of the domain lead
 - **THEN** `https://exams.<domain>/health/ready` answers 200, and the file of the secrets belongs to the operator with the mode 600
+
+#### Scenario: Host without the tools that build
+- **WHEN** an operator installs, and later upgrades, on a host that has Docker, and neither Rust, Node.js, nor pnpm
+- **THEN** both commands end well
 
 #### Scenario: Given twice
 - **WHEN** the operator gives it again
@@ -210,6 +218,17 @@ One command SHALL write a backup beside the last one, and then upgrade an instal
 - **WHEN** an operator gives the command, and no backup was written before
 - **THEN** it changes nothing, and names the command that writes one
 
+### Requirement: Faults of an installation by one command
+One command SHALL print what is wrong with an installation, a line for each, and end with status 1, or print nothing and end with status 0. It SHALL find a service that has not answered for 1 minute, a certificate that ends within 10 days, no backup from the last 26 hours, a disk more than 90 % full, a clock that no time server sets, a deadline of an attempt not applied for 3 minutes, a score not published for 1 hour, and a failure that the log still tells of after 12 minutes.
+
+#### Scenario: Installation that is well
+- **WHEN** an operator gives the command after an upgrade, which wrote a backup
+- **THEN** it prints nothing, and ends with status 0
+
+#### Scenario: Installation with faults
+- **WHEN** the assessment platform is stopped, the last backup is 27 hours old, the disk is 91 % full, no time server sets the clock, a deadline passed 4 minutes ago and is not applied, a score has waited for 2 hours, and the log has told for 18 minutes that following the kernel failed
+- **THEN** the command names each of the seven, and ends with status 1
+
 ### Requirement: One command at a time
 While a command makes an installation, backs it up, restores it, upgrades it, or adds to it, another such command SHALL refuse, and change nothing.
 
@@ -235,6 +254,13 @@ Each service SHALL serve two endpoints that take no credential: `/health/live`, 
 #### Scenario: Database that gives no connection
 - **WHEN** an instance waits in vain for a connection to a database, because the server refuses one or because the instance's own are all in use
 - **THEN** the log says which, and with what words the server refuses
+
+### Requirement: Instance that hangs
+An instance that serves and has carried out nothing for 30 seconds, as when its threads all wait for one another, SHALL log that it hangs and end with status 1 within 45 seconds of its last work, since Docker starts a container again that exits, and none that only answers no more (its documentation, "Start containers automatically").
+
+#### Scenario: Instance that hangs
+- **WHEN** every thread on which an instance answers requests waits for good
+- **THEN** the log says that the instance hangs, and the process ends with status 1
 
 ### Requirement: Stopping
 From a termination signal on, an instance SHALL accept requests for 5 seconds more, since Kubernetes stops routing to a pod while it signals it (its documentation, "Termination of Pods"), each answer closing its connection. It SHALL then accept no connection, answer a request arriving within 1 second on an open one, answer each request that waits for a change as if its wait had elapsed, complete those in progress within 20 seconds, and exit with status 0 within the 30 seconds Kubernetes grants.
@@ -362,7 +388,7 @@ The LTI tool and the assessment platform SHALL follow no redirect that the kerne
 - **THEN** nothing is sent to the other address, and the request fails
 
 ### Requirement: Requests through a database failure
-A request whose database server is gone SHALL be answered with 503 within 1 minute of the server's last answer, by an API with the code `temporarily_unavailable` and by the LTI tool with a page that tells the user to try again in a moment, and the instance SHALL serve requests again within 1 minute once another server answers in its place. A request that waits for a change SHALL hold no connection meanwhile, and SHALL NOT be ended so for its wait.
+A request whose database server is gone, or lacks disk or memory, SHALL be answered with 503 within 1 minute of the server's last answer, by an API with the code `temporarily_unavailable` and by the LTI tool with a page that tells the user to try again in a moment, and the instance SHALL serve requests again within 1 minute once another server answers in its place. A request that waits for a change SHALL hold no connection meanwhile, and SHALL NOT be ended so for its wait.
 
 #### Scenario: Database server gone during requests
 - **WHEN** the server is gone while every connection of an instance serves a request, and the database answers on new connections
@@ -371,6 +397,10 @@ A request whose database server is gone SHALL be answered with 503 within 1 minu
 #### Scenario: Database server stopped during requests
 - **WHEN** the server ends the connection of a request it serves, as it does when it stops, and answers on new connections
 - **THEN** the request is answered with 503, and the instance then serves the next
+
+#### Scenario: Full disk of the database server
+- **WHEN** a statement of a request needs more room on the disk of the database server than is left, which the server answers with `disk_full`
+- **THEN** the request is answered with 503
 
 #### Scenario: Database server gone between requests
 - **WHEN** the server is gone while no connection of an instance serves a request, and the database answers on new connections
@@ -411,11 +441,15 @@ The record of a request SHALL name, once the request is authenticated, who it ca
 - **THEN** the records of the two requests hold the refusals' codes, and the identifiers of the marker and of the credential
 
 ### Requirement: Metrics and traces
-Each service SHALL export through OpenTelemetry, to the endpoint its configuration sets, a trace and the duration of each request, the share of its connections to each database in use, and the metrics its own specification names, and SHALL attempt no export, and read nothing from its database for one, when no endpoint is set.
+Each service SHALL export through OpenTelemetry, to the endpoint its configuration sets, a trace and the duration of each request, the share of its connections to each database in use, and the metrics its own specification names, and SHALL attempt no export, and read nothing from its database for one, when no endpoint is set. Of the exports of a signal that fail in a row it SHALL log the first, with the reason, and then the first that the collector takes.
 
 #### Scenario: Collector configured
 - **WHEN** an OpenTelemetry endpoint is configured and a candidate saves a response
 - **THEN** the collector receives a trace of the request, and the request counters and latency histogram include it
+
+#### Scenario: Collector that refuses exports
+- **WHEN** the collector answers 404 to three exports of metrics in a row, and then takes the fourth
+- **THEN** the log holds one record of the level `error` with the collector's address and the 404, and after it one that says that the metrics are exported again
 
 #### Scenario: No endpoint configured
 - **WHEN** the kernel runs with no OpenTelemetry endpoint configured, a collector listens on `127.0.0.1:4318`, the default OTLP/HTTP address, and a candidate saves a response

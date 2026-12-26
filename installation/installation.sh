@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs Provatia on one machine with the Compose files beside this script,
-# and keeps it: customers, backups, upgrades. docs/installing.md and
-# docs/operating.md say what each command does, in which order, and why, for
-# who has several machines and does it by hand.
+# and keeps it: customers, backups, upgrades, and what is wrong.
+# docs/installing.md and docs/operating.md say what each command does, in which
+# order, and why, for who has several machines and does it by hand.
 #
 # It ends with status 2 where it refused and changed nothing, and with 1
 # where something failed.
@@ -21,6 +21,7 @@ installation/installation.sh <command>
   restore <backup>                           installs with what a backup holds
   upgrade                                    goes on to the release of this checkout
   add-lti-tool                               adds the tool for learning platforms
+  check                                      prints what is wrong now, and else nothing
   compose <arguments>                        gives docker compose the installation
 END
   exit 2
@@ -81,7 +82,7 @@ read_settings() {
 }
 
 # Compose finds the settings in its environment. No other program that this
-# script starts does, such as those that build the bundles.
+# script starts does.
 # shellcheck disable=SC2034 # The function exports it.
 COMPOSE_PROGRESS=quiet
 installation() (
@@ -177,7 +178,7 @@ obtain_first_certificate() {
 # Refuses a machine that lacks what this script gives its work to.
 check_tools() {
   local tool
-  for tool in docker pnpm curl openssl flock; do
+  for tool in docker curl openssl flock; do
     command -v "$tool" >/dev/null || refuse "$(id -un) has no $tool to run. Nothing was changed."
   done
   authorities >/dev/null ||
@@ -205,18 +206,10 @@ has_volumes() {
   [ -n "$held" ]
 }
 
-# Builds the images of the services named, or of every one, after the bundles
-# that they hold.
+# Builds the images of the services named, or of every one.
 build() {
-  local log
-  echo "Building the images, which takes some minutes."
-  # Node.js can leave the input that it is given non-blocking, and what the
-  # script asks afterwards would then go unanswered.
-  log=$({ pnpm --dir "$root" install --frozen-lockfile && pnpm --dir "$root" build; } </dev/null 2>&1) || {
-    echo "$log" >&2
-    return 1
-  }
-  build_images "$@"
+  echo "Building the images, which takes 4 processors half an hour."
+  build_images "$@" </dev/null
 }
 
 # Brings the databases to the release of the images.
@@ -568,10 +561,12 @@ upgrade_others() {
   local service database began=$SECONDS
   undo=start_earlier
   installation stop "${others[@]}"
+  # Most of the platform's bytes are sealed photos, which nothing makes smaller,
+  # and which gzip, the default, reads 13 times as long: 12 s for 100 MB.
   for service in "${others[@]}"; do
     database=provatia_${service%-tool}
-    installation exec --no-TTY postgres pg_dump --username=postgres --format=custom "$database" </dev/null \
-      >"$backup/$database.dump" || fail "The database $database was not copied."
+    installation exec --no-TTY postgres pg_dump --username=postgres --format=custom --compress=zstd:1 "$database" \
+      </dev/null >"$backup/$database.dump" || fail "The database $database was not copied."
   done
   undo=return_to_earlier
   migrate "${others[@]}" || fail "A database was not migrated. It is put back as it was."
@@ -638,12 +633,53 @@ END
   echo "Two of its secrets are in $settings now: renew the copy that you keep."
 }
 
+# The failures that the log tells of in the time given to Compose.
+failures() {
+  installation logs --no-color --no-log-prefix "$@" |
+    sed -nE 's/.*"level":"(warning|error)".*"message":"([^"]*)".*/\2/p' | sort --unique
+}
+
+# Prints what is wrong now, a line each. docs/operating.md, "What to watch",
+# says why at these bounds.
+faults() {
+  local url fault urls=("$PROVATIA_PLATFORM_PUBLIC_URL" "$PROVATIA_KERNEL_PUBLIC_URL") names=(exams kernel)
+  if has lti-tool; then
+    urls+=("$PROVATIA_LTI_PUBLIC_URL")
+    names+=(lti)
+  fi
+  for url in "${urls[@]}"; do
+    answers "$url" || echo "${url%/} does not answer." &
+  done
+  wait
+  fault=$(fault_of_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" "${names[@]}")
+  if [ -n "$fault" ]; then
+    echo "$fault"
+  elif ! openssl x509 -in "$PROVATIA_CERTIFICATE_DIRECTORY/fullchain.pem" -noout -checkend 864000 >/dev/null; then
+    echo "The certificate in $PROVATIA_CERTIFICATE_DIRECTORY ends within 10 days."
+  fi
+  [ -n "$(find "$directory/backups/" -maxdepth 1 -name '????-??-??T????' -mmin -1560 2>/dev/null)" ] ||
+    echo "There is no backup from the last 26 hours."
+  df --output=pcent,target "$(docker info --format '{{.DockerRootDir}}')" "$directory/backups/" 2>/dev/null |
+    awk '$1 + 0 > 90 && !told[$2]++ { print "The disk at " $2 " is full to " $1 "." }'
+  [ "$(timedatectl show --property=NTPSynchronized --value 2>/dev/null)" != no ] ||
+    echo "No time server sets the clock of this machine."
+  query provatia <<<"SELECT 'Attempts whose deadline passed 3 minutes ago and is not applied: ' || overdue
+    FROM provatia_attempts_overdue(now() - interval '3 minutes') AS overdue WHERE overdue > 0"
+  ! has lti-tool || query provatia_lti <<<"SELECT 'Scores that have waited an hour for their learning platform: ' || count(*)
+    FROM pending_scores WHERE occurred_at < now() - interval '1 hour' HAVING count(*) > 0"
+  comm -12 <(failures --since 18m --until 12m) <(failures --since 6m) | sed 's/^/The log has said for 12 minutes: /'
+}
+
+check() {
+  ! { faults || true; } 2>&1 | grep . >&2 || fail "What to do: docs/operating.md, \"What to watch\"."
+}
+
 (($# > 0)) || usage
 command=$1
 shift
 case $command in
 install) install_provatia "$@" ;;
-new-customer | backup | restore | upgrade | add-lti-tool | compose)
+new-customer | backup | restore | upgrade | add-lti-tool | check | compose)
   [ -r "$settings" ] ||
     refuse "There is no installation to read in $settings. Nothing was changed. On a new machine, put the copy of its secrets there."
   read_settings
@@ -653,6 +689,7 @@ new-customer | backup | restore | upgrade | add-lti-tool | compose)
   restore) restore "$@" ;;
   upgrade) upgrade ;;
   add-lti-tool) add_lti_tool ;;
+  check) check ;;
   compose)
     unset COMPOSE_PROGRESS
     installation "$@"
