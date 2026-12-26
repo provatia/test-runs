@@ -27,6 +27,7 @@ import {
   enteredDecimal,
   enteredNumber,
 } from "../../../language/entered-number.ts";
+import { haveHours } from "../rooms/rooms.ts";
 
 /** When one test part opens and closes, as it is entered. */
 export interface EnteredPart {
@@ -538,21 +539,21 @@ function roomsMoved(
   { opensAt, closesAt }: Settings,
   examination: Examination,
 ): Members {
-  const hours = examination.room_hours ?? [];
   const moved = Date.parse(opensAt) - Date.parse(examination.opens_at);
   const isWhole =
     moved === Date.parse(closesAt) - Date.parse(examination.closes_at);
-  if (hours.length === 0 || moved === 0 || !isWhole) {
+  if (!haveHours(examination) || moved === 0 || !isWhole) {
     return {};
   }
   const after = (instant: string) =>
     new Date(Date.parse(instant) + moved).toISOString();
   return {
-    room_hours: hours.map(({ room, opens_at: opens, closes_at: closes }) => ({
-      room,
-      opens_at: after(opens),
-      closes_at: after(closes),
-    })),
+    rooms: examination.rooms.map(
+      ({ name, opens_at: opens, closes_at: closes }) =>
+        opens === undefined || closes === undefined
+          ? { name }
+          : { name, opens_at: after(opens), closes_at: after(closes) },
+    ),
   };
 }
 

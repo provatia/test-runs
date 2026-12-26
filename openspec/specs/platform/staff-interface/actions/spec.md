@@ -282,6 +282,10 @@ Before it terminates an attempt, closes an examination, releases results, erases
 - **WHEN** an administrator chooses to release the results of an examination with 29 final results and 1 awaiting marking
 - **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
 
+#### Scenario: Closing while candidates write
+- **WHEN** an administrator chooses to close an examination in which 38 candidates write, 1 is on a break, and 1 is paused, and then one in which nobody has the test open
+- **THEN** the interface says of the first that 40 are taking it, and that it ends for them at once with their saved answers, and of the second that nobody is taking it
+
 #### Scenario: Deleting an examination with score reports
 - **WHEN** an administrator chooses to delete a closed examination of whose results 28 are issued as score reports
 - **THEN** the interface says that whoever checks one of the 28 by its number no longer finds it, and deletes the examination only when the administrator confirms

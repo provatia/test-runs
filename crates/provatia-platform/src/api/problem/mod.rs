@@ -395,6 +395,8 @@ pub(crate) enum Code {
     /// A candidate in the room may still start an attempt, or has not
     /// finished one, and the operation needs the room to be over.
     RoomNotFinished,
+    /// Fewer entries can be given another room than the request names.
+    TooFewEntries,
     /// An attempt of the entry has a result that awaits a mark or a cohort
     /// score, or is in progress, so its results are not released; or, of a
     /// computation of cohort scores, an attempt awaits a mark.
@@ -609,6 +611,7 @@ impl Code {
             | Self::ExaminationNotPublished
             | Self::ExaminationNotClosed
             | Self::RoomNotFinished
+            | Self::TooFewEntries
             | Self::ResultNotFinal
             | Self::CohortScoringInProgress
             | Self::NoCohortScores

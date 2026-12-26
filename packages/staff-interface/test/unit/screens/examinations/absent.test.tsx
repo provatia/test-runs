@@ -19,7 +19,14 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { absentEntry, COORDINATOR, DRAFT, issued, listed } from "./support.ts";
+import {
+  absentEntry,
+  COORDINATOR,
+  DRAFT,
+  issued,
+  listed,
+  roomWith,
+} from "./support.ts";
 
 const WORDS = EXAMINATIONS.absences;
 const CODES = EXAMINATIONS.examinations;
@@ -74,7 +81,7 @@ function showAbsent({
   onTestFinished(() => {
     vi.useRealTimers();
   });
-  const inRooms = rooms.map((name) => ({ name, entries: 1 }));
+  const inRooms = rooms.map((name) => roomWith(name, 1));
   const asked: Asked[] = [];
   answerRequests((path, body, headers) => {
     if (body !== undefined) {
@@ -269,10 +276,7 @@ test("of several rooms one is asked for before anybody is entered", async () => 
   const { host, asked } = showAbsent({
     makeUp: {
       ...from(8),
-      room_hours: [
-        { room: "Lab 2", ...from(8) },
-        { room: "Lab 3", ...from(13) },
-      ],
+      rooms: [roomWith("Lab 2", 0, from(8)), roomWith("Lab 3", 0, from(13))],
     },
     enter: () => ({ added: ADDED }),
   });

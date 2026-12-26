@@ -1,6 +1,6 @@
 /** What is asked of the fields of the settings. */
 
-import type { RoomHours } from "@provatia/platform-client";
+import type { ExaminationRoom } from "@provatia/platform-client";
 
 import type { FieldRules } from "../../../api/refusal.tsx";
 import type { ExaminationsStrings } from "../../../locales/part-strings.ts";
@@ -13,7 +13,7 @@ import type { Settings } from "./settings.ts";
 export function settingsRules(
   settings: Settings,
   areaStrings: ExaminationsStrings,
-  rooms: readonly RoomHours[] = [],
+  rooms: readonly ExaminationRoom[] = [],
 ): FieldRules {
   const { rankRules, roomOutside, scheduleRules } = areaStrings.examinations;
   return {
@@ -36,10 +36,10 @@ export function settingsRules(
       ]),
     ),
     ...Object.fromEntries(
-      rooms.flatMap(({ room }, index) =>
+      rooms.flatMap(({ name }, index) =>
         ["opens_at", "closes_at"].map((time) => [
-          `/room_hours/${String(index)}/${time}`,
-          roomOutside(room),
+          `/rooms/${String(index)}/${time}`,
+          roomOutside(name),
         ]),
       ),
     ),

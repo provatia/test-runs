@@ -188,10 +188,11 @@ async fn in_rooms(rooms: &[&str]) -> Published {
     let opens_at = published.read().await["opens_at"].clone();
     let [one, two] = [1, 2].map(|hours| from_now(time::Duration::hours(hours)));
     let hours = json!([
-        { "room": "Lab 2", "opens_at": opens_at, "closes_at": one },
-        { "room": "Lab 3", "opens_at": opens_at, "closes_at": two },
+        { "name": "Lab 2", "opens_at": opens_at, "closes_at": one },
+        { "name": "Lab 3", "opens_at": opens_at, "closes_at": two },
+        { "name": "Lab 4" },
     ]);
-    let given = published.change(&json!({ "room_hours": hours })).await;
+    let given = published.change(&json!({ "rooms": hours })).await;
     assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
     published
 }

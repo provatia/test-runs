@@ -150,6 +150,8 @@ export const ENGLISH = {
     report_not_printable:
       "Some letters of this report cannot be printed. Write the name or the title in Latin letters, and another report is issued.",
     reports_off: "This examination issues no score reports.",
+    too_few_entries:
+      "Nobody was given a room, since fewer are left to divide than that. The numbers are for those who are.",
     room_not_finished:
       "A candidate in this room may still start, or has not finished. The report is there once everyone has.",
     examination_not_published:

@@ -351,10 +351,11 @@ test("one who writes on as everyone is paused is named, and not by an identifier
 
 /**
  * platform/staff-interface/invigilation#Screen of a room with hours of its own
+ * platform/staff-interface/invigilation#Only one room to see
  * platform/staff-interface/invigilation#Assignment forgotten
  * platform/staff-interface/examinations#Room over before the others
  */
-test("whoever watches over one room reads its hours, and then where its report is, and whoever has none that nobody is theirs", async () => {
+test("whoever watches over one room reads its name and hours, and then where its report is, and whoever has none that nobody is theirs", async () => {
   const words = EXAMINATIONS.invigilation;
   const at = (hour: number, minute = 0) =>
     new Date(2027, 0, 16, hour, minute).toISOString();
@@ -393,11 +394,16 @@ test("whoever watches over one room reads its hours, and then where its report i
                       { name: "Lab 2", entries: 20 },
                       { name: "Lab 3", entries: 20 },
                     ]
-                  : [{ name: room, entries: 20 }],
-              room_hours:
-                room === null
-                  ? []
-                  : [{ room, opens_at: at(13), closes_at: at(13, 30) }],
+                  : [
+                      {
+                        name: room,
+                        opens_at: at(13),
+                        closes_at: at(13, 30),
+                        entries: 20,
+                      },
+                      // Named beforehand, and nobody is in it to watch over.
+                      { name: "Bandung 3", entries: 0 },
+                    ],
             },
     );
     const { host, show } = showScreen(
@@ -418,6 +424,10 @@ test("whoever watches over one room reads its hours, and then where its report i
     expect(host.textContent.includes("13:00 – 13:30")).toBe(
       room !== null && link === null,
     );
+    expect(host.querySelector("select") === null).toBe(room !== null);
+    if (room !== null) {
+      expect(host.querySelector(".staff-lead")?.textContent).toContain(room);
+    }
     expect(host.textContent.includes(words.askForRoom)).toBe(room === null);
     expect(
       host.querySelector("a[href*=report]")?.getAttribute("href") ?? null,
@@ -882,6 +892,27 @@ const INVIGILATION = (
     arePhotosHeld={false}
   />
 );
+
+/** platform/staff-interface/accessibility#Ten rooms */
+test("the rooms to look at stand by their names, a number in one by its value", async () => {
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? {
+          id: "exm_1",
+          title: "Planets",
+          state: "published",
+          rooms: ["Lab 1", "Lab 10", "Lab 2"].map((name) => ({
+            name,
+            entries: 20,
+          })),
+        }
+      : room([])(path),
+  );
+  const { host } = showScreen(INVIGILATION);
+  await expect
+    .poll(() => [...host.querySelectorAll("option")].map(({ value }) => value))
+    .toEqual(["", "Lab 1", "Lab 2", "Lab 10"]);
+});
 
 /** platform/staff-interface/invigilation#Room chosen on a slow connection */
 test("nothing is done with the room before while the one chosen is awaited, and nothing of it stays once that is refused", async () => {

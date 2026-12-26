@@ -33,9 +33,10 @@
 -- for no limit, which its delivery is created with; part_schedule holds
 -- when each test part of its test opens and closes, as the API writes it,
 -- an empty array for none, which its delivery is created with and changed
--- to until an attempt starts; room_hours holds the hours of its rooms, as
--- the API writes them, and has_rooms whether one of its entries has a room, as
--- the triggers on entries keep it. Its candidates start only
+-- to until an attempt starts; rooms holds the rooms it names, each with
+-- hours of its own or none, as a request gives them, and has_rooms whether one
+-- of its entries has a room, named here or not, as the triggers on entries
+-- keep it. Its candidates start only
 -- with its start code (`start_codes`) where it states start_code_minutes,
 -- the minutes after which the code changes. offered_supports is the PNP document of
 -- the supports it offers every candidate as options, which each attempt
@@ -81,7 +82,7 @@ CREATE TABLE examinations (
     break_minutes   integer     CHECK (break_minutes BETWEEN 0 AND 1440),
     start_code_minutes integer CHECK (start_code_minutes BETWEEN 5 AND 120),
     part_schedule   jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(part_schedule) = 'array'),
-    room_hours      jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(room_hours) = 'array'),
+    rooms           jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(rooms) = 'array'),
     time_warning_minutes integer NOT NULL DEFAULT 5
                          CHECK (time_warning_minutes BETWEEN 1 AND 60),
     offered_supports text  CHECK (octet_length(offered_supports) <= 8192),
@@ -178,7 +179,7 @@ GRANT SELECT, INSERT, DELETE,
               candidates_may_cancel, state, delivery_id, end_changes, rescorings_ended,
               scored_test_version, suspended, has_rooms, context_values, cohort_scores, rank,
               score_board, score_reports, marker_comments_shown, answers_final_when_chosen,
-              break_minutes, part_schedule, room_hours, device_check, safe_exam_browser,
+              break_minutes, part_schedule, rooms, device_check, safe_exam_browser,
               browser_exam_keys, safe_exam_browser_configuration, safe_exam_browser_config_key,
               start_code_minutes, closed_at)
     ON examinations TO provatia_platform_organization;

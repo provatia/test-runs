@@ -39,13 +39,13 @@ pub(crate) use self::query::{
     list_attempted_by_reference, list_used, unreleased,
 };
 pub(crate) use self::storage::{
-    EntrySettings, count_in_room, delete, end_unanswered_start, list_access_codes, list_by_attempt,
-    list_by_references, list_first, list_numbers, list_rooms, list_settings, list_starting,
+    EntrySettings, count_by_room, count_in_room, delete, end_unanswered_start, list_access_codes,
+    list_by_attempt, list_by_references, list_first, list_numbers, list_settings, list_starting,
     list_unanswered_starts, list_unreleased, list_with_open_attempt, load_by_access_code,
     load_by_attempt, load_first_release, load_id_by_candidate, load_releaser, lock,
-    lock_by_references, lock_each, lock_existing, lock_in_state, update_additional_seconds,
-    update_context_values, update_room, update_rooms, update_settings, update_starting_until,
-    update_state, update_stated,
+    lock_by_references, lock_each, lock_existing, lock_first_in_room, lock_in_state, rename_rooms,
+    update_additional_seconds, update_context_values, update_room, update_rooms, update_settings,
+    update_starting_until, update_state, update_stated,
 };
 pub use self::storage::{insert, load, update_access_code, update_numbers, update_released};
 
@@ -147,14 +147,16 @@ pub struct Entry {
     pub(crate) created_at: OffsetDateTime,
 }
 
-/// A room of an examination's entries.
-#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
-pub(crate) struct RoomOfEntries {
-    /// Its name.
-    name: String,
-    /// The entries in it, without those withdrawn.
+/// The entries of an examination in one room, or in none.
+#[derive(Debug, Default, Serialize, ToSchema, sqlx::FromRow)]
+pub(crate) struct RoomEntries {
+    /// How many there are, without those withdrawn.
     #[schema(minimum = 0)]
     entries: i64,
+    /// How many of them have no attempt, nor one that is starting, and so are
+    /// given another room by a change of rooms.
+    #[schema(minimum = 0)]
+    without_attempt: i64,
 }
 
 impl Entry {

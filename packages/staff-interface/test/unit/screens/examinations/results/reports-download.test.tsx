@@ -8,15 +8,13 @@ import { INDONESIAN } from "../../../../../src/locales/indonesian.ts";
 import { LocaleContext } from "../../../../../src/locales/localization.tsx";
 import { ReportsDownload } from "../../../../../src/screens/examinations/results/reports-download.tsx";
 import { showScreen } from "../../../../support.tsx";
+import { DRAFT, roomWith } from "../support.ts";
 
-/** An examination in two rooms. */
-const EXAMINATION = {
-  id: "exm_1",
-  rooms: [
-    { name: "Lab 1", entries: 20 },
-    { name: "Lab 2", entries: 20 },
-  ],
-} as unknown as ExaminationInFull;
+/** An examination in two rooms, which names a third that nobody is in. */
+const EXAMINATION: ExaminationInFull = {
+  ...DRAFT,
+  rooms: [roomWith("Lab 1", 20), roomWith("Lab 2", 20), roomWith("Lab 3", 0)],
+};
 
 /** platform/staff-interface/results#Reports of one room */
 test("the button does not say in Indonesian that it downloads every report while a room is chosen", async () => {
@@ -26,6 +24,9 @@ test("the button does not say in Indonesian that it downloads every report while
     </LocaleContext>,
   );
   const rooms = page.getByLabelText(EXAMINATIONS.results.reportsOf);
+  expect(
+    [...host.querySelectorAll("option")].map(({ value }) => value),
+  ).toEqual(["", "Lab 1", "Lab 2"]);
   await rooms.selectOptions("Lab 2");
   await expect.element(rooms).toHaveValue("Lab 2");
   expect(host.querySelector("button")?.textContent).toBe("Unduh laporan skor");

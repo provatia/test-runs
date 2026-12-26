@@ -25,7 +25,7 @@ import {
   settle,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { DRAFT, roomWith } from "./support.ts";
 
 vi.mock(import("../../../../src/qr-code.ts"), { spy: true });
 
@@ -115,7 +115,7 @@ test.for([
     const host = showCodes(
       { room: "Bandung 1" },
       {
-        rooms: ["Bandung 1", "Bandung 2"].map((name) => ({ name, entries: 1 })),
+        rooms: [roomWith("Bandung 1", 1), roomWith("Bandung 2", 1)],
       },
       {
         assignments: rooms.map((room) => ({ examination: DRAFT.id, room })),
@@ -187,6 +187,34 @@ const ADMITTING: Partial<Me> = {
   photos_held: true,
   scopes: ["admission:write", "entries:write"],
 };
+
+/** platform/staff-interface/accessibility#Candidates numbered from 1 */
+test("the slips stand by the candidates' numbers, by their value", async () => {
+  answerRequests((path) =>
+    path.includes("/access-codes")
+      ? {
+          data: ["10", "100", "9"].map((reference) => ({
+            ...BUDI,
+            entry: `ent_${reference}`,
+            reference,
+          })),
+        }
+      : { ...DRAFT, state: "published" },
+  );
+  const me = { assignments: [], roles: [], scopes: [] };
+  const { host } = showScreen(
+    <Toasts>
+      <AccessCodeScreen id={DRAFT.id} me={me as unknown as Me} />
+    </Toasts>,
+  );
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(".staff-slips strong + span")].map(
+        ({ textContent }) => textContent,
+      ),
+    )
+    .toEqual(["9", "10", "100"]);
+});
 
 /** The addresses of the photos the page has asked for, each as often. */
 function photosAsked(): readonly string[] {
@@ -379,9 +407,8 @@ test("a slip says to come when its room opens, and by when to start there", asyn
     {
       opens_at: at(8),
       closes_at: at(17),
-      rooms: [{ name: "Bandung 2", entries: 1 }],
-      room_hours: [
-        { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+      rooms: [
+        roomWith("Bandung 2", 1, { opens_at: at(13), closes_at: at(13, 30) }),
       ],
     },
   );

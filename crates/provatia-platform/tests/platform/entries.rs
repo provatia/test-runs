@@ -90,7 +90,7 @@ async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again(
 }
 
 /// The identifiers of `count` new candidate records.
-async fn records(instance: &Instance, session: &str, count: usize) -> Vec<Value> {
+pub(crate) async fn records(instance: &Instance, session: &str, count: usize) -> Vec<Value> {
     let mut records = Vec::with_capacity(count);
     for number in 1..=count {
         let record: Value = instance
@@ -327,7 +327,7 @@ async fn a_change_of_rooms_the_close_overtakes_is_refused() {
         closing.commit().await.expect("the close");
     };
     let path = format!("/v1/examinations/{examination}/room-change");
-    let rooms = json!({ "from": "Lab 2", "to": "Lab 3" });
+    let rooms = json!({ "from": "Lab 2", "to": [{ "room": "Lab 3", "entries": 1 }] });
 
     let (refused, ()) = tokio::join!(instance.post(&path, &session, &rooms), commit);
 

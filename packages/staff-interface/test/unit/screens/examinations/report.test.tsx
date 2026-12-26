@@ -20,6 +20,7 @@ import {
   refused,
   showScreen,
 } from "../../../support.tsx";
+import { roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.report;
 
@@ -418,16 +419,15 @@ test.each([
             state: "published",
             opens_at: "2027-01-12T01:00:00Z",
             closes_at: "2027-01-20T09:00:00Z",
-            room_hours:
-              opens === undefined
-                ? []
-                : [
-                    {
-                      room: "Bandung 1",
-                      opens_at: opens,
-                      closes_at: "2027-01-16T07:00:00Z",
-                    },
-                  ],
+            rooms: [
+              roomWith(
+                "Bandung 1",
+                20,
+                opens === undefined
+                  ? {}
+                  : { opens_at: opens, closes_at: "2027-01-16T07:00:00Z" },
+              ),
+            ],
           },
     );
     history.replaceState(null, "", "?room=Bandung+1");

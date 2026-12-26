@@ -131,6 +131,8 @@ export const INDONESIAN: Strings = {
     report_not_printable:
       "Ada huruf di laporan ini yang tidak bisa dicetak. Tulis nama atau judulnya dengan huruf Latin, lalu laporan baru terbit.",
     reports_off: "Ujian ini tidak menerbitkan laporan skor.",
+    too_few_entries:
+      "Belum ada yang mendapat ruang, karena yang masih perlu dibagi sudah tidak sebanyak itu. Angkanya untuk mereka yang tersisa.",
     room_not_finished:
       "Masih ada peserta di ruang ini yang bisa mulai atau belum selesai. Berita acaranya ada setelah semuanya selesai.",
     examination_not_published:

@@ -89,13 +89,11 @@ async fn read(instance: &Instance, session: &str, examination: &str) -> Value {
 
 /// The examination `answered`, as the request that created or changed it
 /// was answered, as its retrieval answers an invigilator, which lists what
-/// its rescorings replaced as well, nothing, and counts its entries, none,
-/// in no room.
+/// its rescorings replaced as well, nothing, and counts its entries, none.
 fn retrieved(mut answered: Value) -> Value {
     answered["replacements"] = json!([]);
     answered["entries"] = json!(0);
     answered["entries_absent"] = json!(0);
-    answered["rooms"] = json!([]);
     answered["codes_used"] = json!(false);
     answered["entries_waiting"] = json!(0);
     answered
@@ -369,6 +367,7 @@ async fn a_list_of_examinations_reads_no_context_values() {
 
 /// platform/examinations#Window that closes before it opens
 /// platform/examinations#End before the end of admission
+/// platform/admission#One time of a room without the other
 /// platform/attempt-settings#Warning out of range
 /// platform/attempt-settings#Examination that activates a support
 /// platform/attempt-settings#Supports document too long
@@ -420,24 +419,31 @@ async fn a_creation_is_refused_naming_each_member_outside_its_bounds() {
             &["/part_schedule/1/opens_at"],
         ),
         (
-            json!({ "room_hours": [
-                { "room": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T08:30:00Z" },
-                { "room": "Lab 2", "opens_at": "2047-01-11T09:00:00Z", "closes_at": "2047-01-11T09:30:00Z" },
+            json!({ "rooms": [
+                { "name": "Lab 2" },
+                { "name": "Lab 2", "opens_at": "2047-01-11T09:00:00Z", "closes_at": "2047-01-11T09:30:00Z" },
             ] }),
-            &["/room_hours/1/room"],
+            &["/rooms/1/name"],
         ),
         (
-            json!({ "room_hours": [
-                { "room": "Lab 2", "opens_at": "2047-01-11T09:00:00Z", "closes_at": "2047-01-11T09:00:00Z" },
+            json!({ "rooms": [
+                { "name": "Lab 1", "opens_at": "2047-01-11T09:00:00Z" },
+                { "name": "Lab 2", "closes_at": "2047-01-11T09:00:00Z" },
             ] }),
-            &["/room_hours/0/closes_at"],
+            &["/rooms/0/closes_at", "/rooms/1/opens_at"],
         ),
         (
-            json!({ "room_hours": [
-                { "room": "Lab 2", "opens_at": "2047-01-11T07:59:59Z", "closes_at": "2047-01-11T09:00:00Z" },
-                { "room": "Lab 3", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T12:00:01Z" },
+            json!({ "rooms": [
+                { "name": "Lab 2", "opens_at": "2047-01-11T09:00:00Z", "closes_at": "2047-01-11T09:00:00Z" },
             ] }),
-            &["/room_hours/0/opens_at", "/room_hours/1/closes_at"],
+            &["/rooms/0/closes_at"],
+        ),
+        (
+            json!({ "rooms": [
+                { "name": "Lab 2", "opens_at": "2047-01-11T07:59:59Z", "closes_at": "2047-01-11T09:00:00Z" },
+                { "name": "Lab 3", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T12:00:01Z" },
+            ] }),
+            &["/rooms/0/opens_at", "/rooms/1/closes_at"],
         ),
         (
             json!({ "offered_supports": format!(
@@ -682,14 +688,14 @@ async fn a_change_that_makes_no_window_or_names_no_member_of_one_is_refused() {
     assert_eq!(changes_recorded(&instance).await, (0, 0));
 
     let hours = json!([
-        { "room": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T11:30:00Z" },
+        { "name": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T11:30:00Z" },
     ]);
-    let given = json!({ "room_hours": hours });
+    let given = json!({ "rooms": hours });
     let given = patch(&instance, &session, &examination, &given).await;
-    assert_eq!(given.json::<Value>()["room_hours"], hours);
+    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
     let earlier = json!({ "closes_at": "2047-01-11T11:00:00Z" });
     let refused = patch(&instance, &session, &examination, &earlier).await;
-    assert_eq!(invalid_fields(&refused), ["/room_hours/0/closes_at"]);
+    assert_eq!(invalid_fields(&refused), ["/rooms/0/closes_at"]);
 }
 
 /// platform/examinations#Test version changed
@@ -779,7 +785,6 @@ async fn a_score_board_is_not_turned_on_once_its_examination_is_closed() {
 #[tokio::test]
 async fn a_closed_examination_takes_its_title_and_until_a_release_what_candidates_read() {
     let (instance, session, examination) = published().await;
-    let held = read(&instance, &session, &examination).await;
     // A close asks a kernel, which this suite runs without.
     sqlx::query("UPDATE examinations SET state = 'closed'")
         .execute(&instance.database.pool)
@@ -788,9 +793,7 @@ async fn a_closed_examination_takes_its_title_and_until_a_release_what_candidate
 
     for change in [
         json!({ "closes_at": "2047-01-11T13:00:00Z", "opens_at": "2047-01-11T08:00:00Z" }),
-        json!({ "room_hours": [
-            { "room": "Lab 2", "opens_at": held["opens_at"], "closes_at": held["closes_at"] },
-        ] }),
+        json!({ "rooms": [{ "name": "Lab 2" }] }),
         json!({ "attempt_limit": 2 }),
     ] {
         let refused = patch(&instance, &session, &examination, &change).await;

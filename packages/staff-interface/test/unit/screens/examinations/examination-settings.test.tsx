@@ -32,7 +32,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, refusal } from "./support.ts";
+import { DRAFT, refusal, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -199,12 +199,11 @@ test("a time that leaves out one of a room is refused at its field, with the roo
         ? {
             ...DRAFT,
             id: "exm_rooms",
-            room_hours: [
-              {
-                room: "Bandung 2",
+            rooms: [
+              roomWith("Bandung 2", 0, {
                 opens_at: "2027-01-11T09:00:00Z",
                 closes_at: "2027-01-11T09:30:00Z",
-              },
+              }),
             ],
           }
         : Response.json(
@@ -216,7 +215,7 @@ test("a time that leaves out one of a room is refused at its field, with the roo
               detail: "",
               errors: [
                 {
-                  field: "/room_hours/0/closes_at",
+                  field: "/rooms/0/closes_at",
                   detail: "must not be after the examination's closes_at",
                 },
               ],

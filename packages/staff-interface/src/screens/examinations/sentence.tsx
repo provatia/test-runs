@@ -23,6 +23,7 @@ import {
   Popover,
 } from "../../components/index.ts";
 import { CommittedField } from "../../forms/committed-field.tsx";
+import { byName } from "../../language/by-name.ts";
 import { SearchField } from "../../lists/search-field.tsx";
 import { useSteady } from "../../lists/steady.tsx";
 import { useLanguage } from "../../locales/localization.tsx";
@@ -231,13 +232,14 @@ export function TestChoice({
   );
 }
 
-/** What `children` makes of the groups, once every one is read. */
+/** What `children` makes of the groups by their names, once all are read. */
 function EveryGroup({
   children,
 }: {
   readonly children: (groups: readonly Group[]) => ReactNode;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
+  const language = useLanguage();
   const {
     entries: groups,
     isRead,
@@ -250,7 +252,7 @@ function EveryGroup({
       {!isRead ? null : groups.length === 0 ? (
         <p>{words.noGroup}</p>
       ) : (
-        children(groups)
+        children(byName(groups, ({ name }) => name, language))
       )}
     </>
   );

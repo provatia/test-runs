@@ -528,8 +528,14 @@ export const INDONESIAN: typeof ENGLISH = {
     testNamed: (title) => `Tes: ${title}`,
     close: "Tutup ujian",
     closeTitle: (title) => `Tutup ${title}?`,
+    closeEnds: (count) =>
+      count === undefined
+        ? "Ujian semua yang masih mengerjakan langsung berakhir, dengan jawaban yang sudah tersimpan."
+        : count === 0
+          ? "Saat ini tidak ada yang sedang mengerjakan."
+          : `${shown(count)} peserta masih mengerjakan. Ujian mereka langsung berakhir, dengan jawaban yang sudah tersimpan.`,
     closeConsequences:
-      "Ujian ini tertutup sendiri saat waktunya habis. Bila ditutup sekarang, semua yang masih mengerjakan langsung berakhir, dan ujian ini tidak bisa dibuka lagi.",
+      "Ujian ini tertutup sendiri saat waktunya habis. Bila ditutup sekarang, ujian ini tidak bisa dibuka lagi.",
     isClosed: (title) => `${title} sudah ditutup.`,
     delete: "Hapus ujian",
     deleteTitle: (title) => `Hapus ${title}?`,
@@ -558,7 +564,11 @@ export const INDONESIAN: typeof ENGLISH = {
     title: "Ruang",
     sameTest: "Semua ruang mendapat tes yang sama.",
     add: "Tambah ruang",
-    none: "Belum ada peserta yang punya ruang. Ruang yang ditambahkan di sini bisa punya jam dan pengawas sendiri.",
+    added: (room) => `${room} sudah ditambahkan.`,
+    remove: "Hapus",
+    removeRoom: (room) => `Hapus ${room}`,
+    removed: (room) => `${room} sudah dihapus.`,
+    none: "Belum ada ruang. Tambahkan semuanya, lalu bagi pesertanya.",
     count: (rooms, candidates) =>
       `${shown(rooms)} ruang, ${shown(candidates)} peserta`,
     mayStart: "Bisa mulai",
@@ -566,11 +576,10 @@ export const INDONESIAN: typeof ENGLISH = {
     watchedBy: (names) => `diawasi ${names}`,
     unwatched: "belum punya pengawas sendiri",
     withoutRoom: (count) => `${shown(count)} peserta belum punya ruang`,
+    divide: (count) => `Bagi ${shown(count)} peserta`,
     name: "Nama ruang",
     nameRule:
       "Ketik nama 1 sampai 100 karakter yang tidak diawali tanda dan belum dipakai ruang lain.",
-    nameAloneRule:
-      "Ruang tidak tersimpan dari namanya saja. Beri jam atau pengawas sendiri, atau ketik namanya saat menambahkan peserta pertamanya.",
     opens: "Dibuka",
     closes: "Tidak ada yang mulai setelah",
     hoursRule: (window) =>
@@ -580,18 +589,32 @@ export const INDONESIAN: typeof ENGLISH = {
     asExamination: "Kosongkan keduanya bila jamnya sama dengan ujiannya.",
     staff: "Pengawas",
     watchEverywhere: (names) => `${names}: ditugaskan ke seluruh ujian.`,
-    printedBefore: (time) => `Kartu yang sudah dicetak masih menulis ${time}.`,
-    printedElsewhere: (room) =>
-      `Kartu yang datang dari ${room} masih menulis ruang itu.`,
+    printedBefore: (said) => `Kartu yang sudah dicetak masih menulis ${said}.`,
+    printedNoRoom: "Kartu yang sudah dicetak belum menulis ruangnya.",
     printAgain: (count) => `Cetak lagi ${shown(count)} kartu`,
+    isGone: "Ujian ini tidak punya ruang dengan nama ini.",
     unused: "Ruang ini batal dipakai?",
-    moveTo: "Pindahkan pesertanya ke",
-    move: (count) => `Pindahkan ${shown(count)} peserta`,
-    moveTitle: (count, room) => `Pindahkan ${shown(count)} peserta ke ${room}?`,
-    moveConsequences: (room, count) =>
-      `${room} sekarang berisi ${shown(count)} peserta. Kode akses mereka tetap berlaku, dan yang sudah mulai tetap di sini. Untuk memisahkan mereka lagi, peserta dipindah satu per satu.`,
-    moved: (count, left, room) =>
-      `${count === 0 ? "Tidak ada lagi yang perlu dipindahkan." : `${shown(count)} peserta dipindahkan.`}${left === 0 ? "" : ` ${shown(left)} tetap di ${room} karena sudah mulai.`}`,
+    divideElsewhere: (count) =>
+      `Bagi ${shown(count)} pesertanya ke ruang yang lain`,
+    division: "Bagi peserta",
+    divisionOf: (room) => `Bagi peserta ${room}`,
+    inOrder: (count) =>
+      `${shown(count)} peserta, menurut urutan di daftarnya: yang teratas masuk ke ruang pertama.`,
+    begun: (count, room) =>
+      `${shown(count)} sudah mulai, jadi tetap ${room === undefined ? "tanpa ruang" : `di ${room}`}.`,
+    there: (count) =>
+      count === 0 ? "belum ada peserta" : `sudah ${shown(count)} peserta`,
+    shareOf: (room) => `Peserta untuk ${room}`,
+    shareRule: (count) =>
+      `Isi bilangan bulat yang jumlahnya paling banyak ${shown(count)}.`,
+    everyonePlaced: "Semua mendapat ruang.",
+    stay: (count, room) =>
+      `${shown(count)} peserta tetap ${room === undefined ? "tanpa ruang" : `di ${room}`}.`,
+    tooMany: (count) => `Kelebihan ${shown(count)}.`,
+    divided: (count, left, room) =>
+      `${shown(count)} peserta sudah dibagi.${left === 0 ? "" : ` ${shown(left)} masih ${room === undefined ? "tanpa ruang" : `di ${room}`}.`}`,
+    nobodyLeft: "Tidak ada lagi yang perlu dibagi.",
+    noRoomLeft: "Tidak ada ruang lain tempat mereka masih bisa mulai.",
     startWindow: (window) => `Peserta di sini bisa mulai: ${window}`,
   },
   marking: {
@@ -850,8 +873,9 @@ export const INDONESIAN: typeof ENGLISH = {
     title: "Pengawasan",
     startCode: {
       title: "Token",
+      awaitedBy: (count) => [`${shown(count)} orang`, "menunggu token"],
       byCoordinator:
-        "Koordinator merilis token. Token tampil di sini setelahnya, untuk Anda umumkan.",
+        "Koordinator belum merilis token. Token tampil di sini setelahnya, untuk Anda umumkan.",
       toRelease:
         "Rilis token mulai 30 menit sebelum ujian dibuka. Token tampil di sini setelahnya, untuk diumumkan pengawas.",
       release: "Rilis token",

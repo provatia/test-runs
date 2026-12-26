@@ -23,7 +23,7 @@ import { saveFile } from "../../forms/file-button.tsx";
 import { grouped } from "../../language/grouped.ts";
 import { Listing } from "../../lists/listing.tsx";
 import { SearchField } from "../../lists/search-field.tsx";
-import { useStrings } from "../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   examinationsStrings,
   listEntryStrings,
@@ -34,7 +34,7 @@ import { writeWorkbook } from "../../spreadsheets/workbook.ts";
 import { useStableCallback } from "../../stable-callback.ts";
 import { useToast } from "../../toast.tsx";
 import { useFiltered } from "./filtered.ts";
-import { hoursOf } from "./rooms/rooms.ts";
+import { filled, hoursOf } from "./rooms/rooms.ts";
 import {
   entryAddress,
   handedOut,
@@ -162,6 +162,7 @@ export function AccessCodeScreen({
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const { headings } = listEntryStrings.useStrings();
+  const language = useLanguage();
   const path = `/v1/examinations/${id}`;
   const examination = useLoaded<ExaminationInFull>(path);
   const disclosed = useEvery<DisclosedAccessCode>(`${path}/access-codes`);
@@ -188,6 +189,7 @@ export function AccessCodeScreen({
   const { value: read } = examination;
   const codes = handedOut(
     disclosed.entries.filter((code) => room === null || code.room === room),
+    language,
   );
   const save = async () => {
     const workbook = await writeWorkbook(
@@ -216,7 +218,7 @@ export function AccessCodeScreen({
   );
   const isBound =
     !me.roles.includes("administrator") &&
-    examination.value.rooms.length > 0 &&
+    filled(examination.value).length > 0 &&
     ofExamination.length > 0 &&
     ofExamination.every(({ room }) => room !== null);
   return (

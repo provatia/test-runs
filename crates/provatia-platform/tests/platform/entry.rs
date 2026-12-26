@@ -340,16 +340,17 @@ async fn a_code_before_the_hours_of_its_room_is_refused_with_them_and_the_room()
     assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
 
     for from in [30, 40] {
-        let hours = json!([{
-            "room": "Lab 2",
-            "opens_at": minutes_from_now(from),
-            "closes_at": read["closes_at"],
-        }]);
+        let hours = json!([
+            { "name": "Lab 2", "opens_at": minutes_from_now(from), "closes_at": read["closes_at"] },
+        ]);
         let changed = instance
-            .patch(&path, &administrator, &json!({ "room_hours": hours }))
+            .patch(&path, &administrator, &json!({ "rooms": hours }))
             .await;
         assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
-        assert_eq!(changed.json::<Value>()["room_hours"], hours);
+        assert_eq!(
+            changed.json::<Value>()["rooms"][0]["opens_at"],
+            hours[0]["opens_at"]
+        );
 
         let (code, problem) = refused(&instance, &entries[0].1).await;
 

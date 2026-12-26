@@ -9,7 +9,7 @@ use sqlx::types::Json;
 use sqlx::{PgConnection, QueryBuilder};
 use time::OffsetDateTime;
 
-use super::{Entry, EntryState, GivenScores, RoomOfEntries, unreleased};
+use super::{Entry, EntryState, GivenScores, RoomEntries, unreleased};
 use crate::candidates;
 use crate::examinations::access_codes::IssuedCode;
 use crate::examinations::context::ContextValues;
@@ -800,66 +800,132 @@ pub(crate) async fn update_room(
     Ok(updated.rows_affected() > 0)
 }
 
-/// Gives each entry in the room `from` of `examination`, of the organisation
-/// `transaction` acts for, the room `to`, but one that has an attempt or
-/// whose start is under way, and returns those it gave it to, each with its
-/// state.
-pub(crate) async fn update_rooms(
+/// Whether an entry has no attempt, nor one that is starting, in SQL: a change
+/// of rooms leaves any other in its room, whose report tells of its attempt.
+macro_rules! has_not_begun {
+    () => {
+        "(attempt_id IS NULL AND coalesce(starting_until <= now(), true))"
+    };
+}
+
+/// Locks the first `count` entries of `examination`, of the organisation
+/// `transaction` acts for, in `room`, or in none, that a change of rooms gives
+/// another, in the order in which they were entered, and returns them: fewer
+/// when there are not as many.
+pub(crate) async fn lock_first_in_room(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-    (from, to): (&Room, &Room),
-) -> Result<Vec<(EntryId, EntryState)>, sqlx::Error> {
-    sqlx::query_as(
-        "UPDATE entries AS entry SET room = $3
-         WHERE examination_id = $1 AND room = $2 AND room <> $3
-           AND coalesce(starting_until <= now(), true)
-           AND NOT EXISTS (SELECT FROM entry_attempts AS attempt
-                           WHERE attempt.organization_id = entry.organization_id
-                             AND attempt.entry_id = entry.entry_id)
-         RETURNING entry_id, state",
+    room: Option<&Room>,
+    count: i64,
+) -> Result<Vec<EntryId>, sqlx::Error> {
+    sqlx::query_scalar(concat!(
+        "SELECT entry_id FROM entries
+         WHERE examination_id = $1 AND room IS NOT DISTINCT FROM $2 AND state <> 'withdrawn'
+           AND ",
+        has_not_begun!(),
+        " ORDER BY entry_id LIMIT $3 FOR UPDATE"
+    ))
+    .bind(examination)
+    .bind(room.map(Room::as_str))
+    .bind(count)
+    .fetch_all(transaction)
+    .await
+}
+
+/// Gives each of `entries`, of the organisation `transaction` acts for, the
+/// room beside it in `rooms`.
+pub(crate) async fn update_rooms(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+    rooms: &[&str],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE entries AS entry SET room = given.room
+         FROM unnest($1::uuid[], $2::text[]) AS given (entry_id, room)
+         WHERE entry.entry_id = given.entry_id",
+    )
+    .bind(entries)
+    .bind(rooms)
+    .execute(transaction)
+    .await?;
+    Ok(())
+}
+
+/// Gives every entry of `examination`, of the organisation `transaction` acts
+/// for, that is in the first room of one of `names` the second, and returns
+/// those entries. The rows are locked in order of identifier, as
+/// [`update_state`] locks them.
+pub(crate) async fn rename_rooms(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    names: &[(&Room, &Room)],
+) -> Result<Vec<EntryId>, sqlx::Error> {
+    let (from, to): (Vec<&str>, Vec<&str>) =
+        (names.iter().map(|(from, to)| (from.as_str(), to.as_str()))).unzip();
+    sqlx::query_scalar(
+        "WITH held AS (
+             SELECT entry.entry_id, renamed.new_name
+             FROM entries AS entry
+             JOIN unnest($2::text[], $3::text[]) AS renamed (name, new_name) ON entry.room = renamed.name
+             WHERE entry.examination_id = $1
+             ORDER BY entry.entry_id FOR UPDATE OF entry
+         )
+         UPDATE entries AS entry SET room = held.new_name
+         FROM held WHERE entry.entry_id = held.entry_id
+         RETURNING entry.entry_id",
     )
     .bind(examination)
-    .bind(from.as_str())
-    .bind(to.as_str())
+    .bind(from)
+    .bind(to)
     .fetch_all(transaction)
     .await
 }
 
 /// How many entries of `examination`, of the organisation `transaction` acts
-/// for, are in `room`, without those withdrawn.
+/// for, are in `room`, or in none, without those withdrawn.
 pub(crate) async fn count_in_room(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-    room: &Room,
+    room: Option<&Room>,
 ) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT count(*) FROM entries
-         WHERE examination_id = $1 AND room = $2 AND state <> 'withdrawn'",
+         WHERE examination_id = $1 AND room IS NOT DISTINCT FROM $2 AND state <> 'withdrawn'",
     )
     .bind(examination)
-    .bind(room.as_str())
+    .bind(room.map(Room::as_str))
     .fetch_one(transaction)
     .await
 }
 
-/// The rooms of the entries of `examination`, of the organisation
-/// `transaction` acts for, in order of their names, of those in `rooms`
+/// The entries of `examination`, of the organisation `transaction` acts for,
+/// that are not withdrawn, by the room each is in, or none; those of `rooms`
 /// alone when given.
-pub(crate) async fn list_rooms(
+pub(crate) async fn count_by_room(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     rooms: Option<&[String]>,
-) -> Result<Vec<RoomOfEntries>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT room AS name, count(*) FILTER (WHERE state <> 'withdrawn') AS entries
+) -> Result<BTreeMap<Option<String>, RoomEntries>, sqlx::Error> {
+    #[derive(sqlx::FromRow)]
+    struct Counted {
+        room: Option<String>,
+        #[sqlx(flatten)]
+        entries: RoomEntries,
+    }
+    let counted: Vec<Counted> = sqlx::query_as(concat!(
+        "SELECT room, count(*) AS entries, count(*) FILTER (WHERE ",
+        has_not_begun!(),
+        ") AS without_attempt
          FROM entries
-         WHERE examination_id = $1 AND room IS NOT NULL
+         WHERE examination_id = $1 AND state <> 'withdrawn'
            AND ($2::text[] IS NULL OR room = ANY($2))
-         GROUP BY room
-         ORDER BY room",
-    )
+         GROUP BY room"
+    ))
     .bind(examination)
     .bind(rooms)
     .fetch_all(transaction)
-    .await
+    .await?;
+    Ok((counted.into_iter())
+        .map(|Counted { room, entries }| (room, entries))
+        .collect())
 }

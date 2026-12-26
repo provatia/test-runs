@@ -28,7 +28,7 @@ export function WindowFields({
       .filter(
         (pointer) =>
           pointer === `/${name}` ||
-          (pointer.startsWith("/room_hours/") && pointer.endsWith(name)),
+          (pointer.startsWith("/rooms/") && pointer.endsWith(name)),
       )
       .map((pointer) => errorAt(refusal, rules, pointer))
       .find(({ errorMessage }) => errorMessage !== undefined);

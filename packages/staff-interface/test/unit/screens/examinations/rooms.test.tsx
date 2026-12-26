@@ -1,4 +1,8 @@
-import type { ExaminationInFull, StaffMember } from "@provatia/platform-client";
+import type {
+  ExaminationInFull,
+  StaffMember,
+  UpdateExamination,
+} from "@provatia/platform-client";
 import { page, userEvent } from "vitest/browser";
 import { expect, onTestFinished, test, vi } from "vitest";
 
@@ -11,10 +15,10 @@ import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
   drawn,
-  settle,
+  heldAnswer,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, refusal } from "./support.ts";
+import { DRAFT, refusal, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.rooms;
 
@@ -54,13 +58,10 @@ const MARS: ExaminationInFull = {
   maximum_seconds: 6_000,
   entries: 340,
   rooms: [
-    { name: "Bandung 1", entries: 180 },
-    { name: "Bandung 2", entries: 158 },
+    roomWith("Bandung 2", 158, { opens_at: at(13), closes_at: at(13, 30) }),
+    roomWith("Bandung 1", 180, { opens_at: at(8), closes_at: at(8, 30) }),
   ],
-  room_hours: [
-    { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
-    { room: "Bandung 1", opens_at: at(8), closes_at: at(8, 30) },
-  ],
+  without_room: { entries: 2, without_attempt: 2 },
 };
 
 const ADMINISTRATOR: Reach = {
@@ -71,6 +72,28 @@ const ADMINISTRATOR: Reach = {
 
 /** The changes the screen asked for, each with its path and its body. */
 type Changes = (readonly [string, unknown])[];
+
+/** `examination` as the platform answers the change `rooms` of its rooms. */
+function withRooms(
+  examination: ExaminationInFull,
+  rooms: NonNullable<UpdateExamination["rooms"]>,
+): ExaminationInFull {
+  return {
+    ...examination,
+    rooms: rooms.map(
+      ({ name, opens_at: opens, closes_at: closes, renamed_from: former }) => {
+        const { entries = 0, without_attempt = 0 } =
+          examination.rooms.find((room) => room.name === (former ?? name)) ??
+          {};
+        const hours =
+          opens == null || closes == null
+            ? {}
+            : { opens_at: opens, closes_at: closes };
+        return { name, ...hours, entries, without_attempt };
+      },
+    ),
+  };
+}
 
 /**
  * Answers for the examination `examination`, which takes its changes, and for
@@ -92,12 +115,8 @@ function answerFor(
         isRefused = false;
         return Response.json(...refusal(503, "service_unavailable"));
       }
-      held = {
-        ...held,
-        ...(path.includes("/examinations/")
-          ? (JSON.parse(body) as object)
-          : {}),
-      };
+      const { rooms } = JSON.parse(body) as UpdateExamination;
+      held = rooms === undefined ? held : withRooms(held, rooms);
     }
     const one = members.find(({ id }) => path.endsWith(id));
     return path.includes("/examinations/") ? held : (one ?? { data: members });
@@ -150,6 +169,30 @@ test("the rooms stand in the order they open, each with its candidates, its hour
     [...host.querySelectorAll("mark")].map((mark) => mark.textContent),
   ).toEqual([WORDS.withoutRoom(2), WORDS.unwatched]);
   expect(host.querySelector("h2")?.textContent).toBe("2 rooms, 338 candidates");
+});
+
+/** platform/staff-interface/accessibility#Staff to choose from */
+test("whoever may watch over a room is offered, and named beside it, by their names", async () => {
+  answerFor(
+    MARS,
+    ["Joko", "Citra", "Ani"].map((name) =>
+      member(name, "invigilator", "Bandung 1"),
+    ),
+  );
+  const { host, show } = showScreen(
+    <RoomsScreen id="exm_1" me={ADMINISTRATOR} />,
+  );
+  await expect
+    .poll(() => host.textContent)
+    .toContain("watched over by Ani, Citra, and Joko");
+  show(<RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />);
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("[type=checkbox]")].map(
+        (box) => (box as HTMLInputElement).labels?.[0]?.textContent,
+      ),
+    )
+    .toEqual(["Ani", "Citra", "Joko"]);
 });
 
 /** platform/staff-interface/examinations#Rooms of who created the examination */
@@ -210,14 +253,14 @@ test("a room's page says when its last candidate finishes, and which slips are o
 
   await expect
     .poll(() => host.textContent)
-    .toContain(WORDS.printedBefore("08:00"));
+    .toContain(WORDS.printedBefore("08:00 – 08:30"));
   expect(changes).toEqual([
     [
       "/v1/examinations/exm_1",
       {
-        room_hours: [
-          { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
-          { room: "Bandung 1", opens_at: at(14), closes_at: at(14, 30) },
+        rooms: [
+          { name: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+          { name: "Bandung 1", opens_at: at(14), closes_at: at(14, 30) },
         ],
       },
     ],
@@ -258,6 +301,7 @@ test("whoever is ticked on a room's page is assigned to it, and keeps every othe
 
   await expect.poll(() => changes).toHaveLength(2);
   expect(changes).toEqual([
+    ["/v1/staff-members/stf_Ani", { assignments: [] }],
     [
       "/v1/staff-members/stf_Joko",
       {
@@ -267,14 +311,13 @@ test("whoever is ticked on a room's page is assigned to it, and keeps every othe
         ],
       },
     ],
-    ["/v1/staff-members/stf_Ani", { assignments: [] }],
   ]);
   await drawn();
-  expect(host.textContent).not.toContain(WORDS.printedBefore("08:00"));
+  expect(host.textContent).not.toContain("printed before");
 });
 
-/** platform/staff-interface/examinations#Assignment refused after the hours are changed */
-test("hours that are stored are said to be, though an assignment after them is refused, and only that is sent again", async () => {
+/** platform/staff-interface/examinations#Assignment refused */
+test("hours are not changed while an assignment is refused, and both are sent once they are saved again", async () => {
   const changes = answerFor(
     MARS,
     [{ ...member("Joko", "invigilator", null), assignments: [] }],
@@ -294,28 +337,69 @@ test("hours that are stored are said to be, though an assignment after them is r
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
     .toBeTruthy();
-  await expect
-    .poll(() => host.textContent)
-    .toContain(WORDS.printedBefore("08:00"));
+  expect(changes.map(([path]) => path)).toEqual(["/v1/staff-members/stf_Joko"]);
 
   await userEvent.click(save);
 
-  await expect.poll(() => changes).toHaveLength(3);
   await expect.poll(() => host.textContent).toContain(ENGLISH.saved);
   expect(changes.map(([path]) => path)).toEqual([
+    "/v1/staff-members/stf_Joko",
+    "/v1/staff-members/stf_Joko",
     "/v1/examinations/exm_1",
-    "/v1/staff-members/stf_Joko",
-    "/v1/staff-members/stf_Joko",
   ]);
-  expect(host.textContent).toContain(WORDS.printedBefore("08:00"));
 });
+
+test.for([
+  { isStored: false, sent: 2 },
+  { isStored: true, sent: 1 },
+])(
+  "hours taken from a room are sent $sent times where the first answer was lost, and they were stored: $isStored",
+  async ({ isStored, sent }) => {
+    let held = MARS;
+    let changes = 0;
+    answerRequests((path, body) => {
+      if (body === undefined) {
+        return path.includes("/examinations/") ? held : { data: [] };
+      }
+      changes += 1;
+      if (isStored || changes > 1) {
+        const { rooms = [] } = JSON.parse(body) as UpdateExamination;
+        held = withRooms(held, rooms);
+      }
+      return changes === 1
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : held;
+    });
+    const { host } = showScreen(
+      <Toasts>
+        <RoomScreen id="exm_1" name="Bandung 2" me={ADMINISTRATOR} />
+      </Toasts>,
+    );
+    await expect.poll(() => host.querySelector("form")).not.toBeNull();
+    for (const label of [WORDS.opens, WORDS.closes]) {
+      const parts = page.getByRole("group", { name: label });
+      for (const part of parts.getByRole("textbox").elements()) {
+        await userEvent.fill(part, "");
+      }
+    }
+    const save = page.getByRole("button", { name: ENGLISH.save });
+    await userEvent.click(save);
+    await expect.poll(() => host.querySelector("[role=alert]")).not.toBeNull();
+    await userEvent.click(save);
+
+    await expect.poll(() => host.textContent).toContain(ENGLISH.saved);
+    expect(changes).toBe(sent);
+    expect(held.rooms[0]).toEqual(roomWith("Bandung 2", 158));
+  },
+);
 
 /** platform/staff-interface/examinations#Room with one time alone */
 test("a room with one of its times alone is refused beside the other, and nothing is sent", async () => {
-  const changes = answerFor(MARS, []);
-  const { host } = showScreen(<RoomScreen id="exm_1" me={ADMINISTRATOR} />);
+  const changes = answerFor({ ...MARS, rooms: [roomWith("Lab 9", 0)] }, []);
+  const { host } = showScreen(
+    <RoomScreen id="exm_1" name="Lab 9" me={ADMINISTRATOR} />,
+  );
   await expect.poll(() => host.querySelector("form")).not.toBeNull();
-  await userEvent.fill(page.getByLabelText(WORDS.name), "Lab 9");
   await enterTime(WORDS.opens, "09", "00");
   await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
 
@@ -326,11 +410,44 @@ test("a room with one of its times alone is refused beside the other, and nothin
   expect(changes).toEqual([]);
 });
 
-/** platform/staff-interface/examinations#Room whose name is taken */
-test("a room added by the name of another is refused beside its name, and nothing is sent", async () => {
-  const changes = answerFor(MARS, [member("Ani", "invigilator", "Bandung 1")]);
-  const { host } = showScreen(<RoomScreen id="exm_1" me={ADMINISTRATOR} />);
-  await expect.poll(() => host.querySelector("form")).not.toBeNull();
+/** platform/staff-interface/examinations#Room renamed on its page */
+test("a room typed wrongly is given its name on its page, which is then that of the new name", async () => {
+  const lab = roomWith("Lab Komuter 1", 20);
+  const changes = answerFor({ ...MARS, rooms: [...MARS.rooms, lab] }, []);
+  const { host } = showScreen(
+    <RoomScreen id="exm_1" name={lab.name} me={ADMINISTRATOR} />,
+  );
+  await expect.element(page.getByLabelText(WORDS.name)).toHaveValue(lab.name);
+  await userEvent.fill(page.getByLabelText(WORDS.name), " Lab Komputer 1");
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe("/examinations/exm_1/rooms/Lab%20Komputer%201");
+  expect(changes).toEqual([
+    [
+      "/v1/examinations/exm_1",
+      {
+        rooms: [
+          { name: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+          { name: "Bandung 1", opens_at: at(8), closes_at: at(8, 30) },
+          {
+            name: "Lab Komputer 1",
+            opens_at: null,
+            closes_at: null,
+            renamed_from: "Lab Komuter 1",
+          },
+        ],
+      },
+    ],
+  ]);
+  expect(host.textContent).toContain(WORDS.printedBefore("Lab Komuter 1"));
+});
+
+/** platform/staff-interface/examinations#Room renamed as another */
+test("a room given the name of another is refused beside its name, and nothing is sent", async () => {
+  const changes = answerFor(MARS, []);
+  showScreen(<RoomScreen id="exm_1" name="Bandung 2" me={ADMINISTRATOR} />);
   await userEvent.fill(page.getByLabelText(WORDS.name), "Bandung 1 ");
   await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
 
@@ -340,80 +457,150 @@ test("a room added by the name of another is refused beside its name, and nothin
   expect(changes).toEqual([]);
 });
 
-/** platform/staff-interface/examinations#Room of a name alone */
-test("a room added by its name alone is refused, and nothing is said to be saved", async () => {
-  const changes = answerFor(MARS, [member("Ani", "invigilator", "Bandung 1")]);
-  showScreen(
-    <Toasts>
-      <RoomScreen id="exm_1" me={ADMINISTRATOR} />
-    </Toasts>,
+/** platform/staff-interface/examinations#Rooms made before anybody is in one */
+test("rooms are added one after another by their names alone, and the candidates are then to be divided", async () => {
+  const changes = answerFor(
+    {
+      ...MARS,
+      entries: 60,
+      rooms: [],
+      without_room: { entries: 60, without_attempt: 60 },
+    },
+    [],
   );
-  await userEvent.fill(page.getByLabelText(WORDS.name), "Bandung 3");
-  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+  const { host } = showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  await expect.poll(() => host.textContent).toContain(WORDS.none);
+  expect(page.getByRole("link", { name: WORDS.divide(60) }).query()).toBeNull();
+
+  const name = page.getByLabelText(WORDS.name);
+  for (const [before, room] of ["Lab 1", "Lab 2", "Lab 3"].entries()) {
+    await userEvent.fill(name, room);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => rows(host)).toHaveLength(before + 1);
+    await expect.element(name).toHaveFocus();
+    await expect.element(name).toHaveValue("");
+  }
+
+  expect(rows(host).map((row) => row?.slice(0, 17))).toEqual([
+    "Lab 10 candidates",
+    "Lab 20 candidates",
+    "Lab 30 candidates",
+  ]);
+  expect(changes.at(-1)).toEqual([
+    "/v1/examinations/exm_1",
+    {
+      rooms: ["Lab 1", "Lab 2", "Lab 3"].map((each) => ({
+        name: each,
+        opens_at: null,
+        closes_at: null,
+      })),
+    },
+  ]);
+  await expect
+    .element(page.getByRole("link", { name: WORDS.divide(60) }))
+    .toHaveAttribute("href", "/examinations/exm_1/room-division");
+});
+
+/** platform/staff-interface/examinations#Room whose name is taken */
+test("a room added by the name of another is refused beside its name, and nothing is sent", async () => {
+  const changes = answerFor(MARS, [member("Ani", "invigilator", "Bandung 1")]);
+  showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  for (const typed of ["Bandung 1 ", " "]) {
+    await userEvent.fill(page.getByLabelText(WORDS.name), typed);
+    await userEvent.click(page.getByRole("button", { name: WORDS.add }));
+    await expect
+      .element(page.getByLabelText(WORDS.name))
+      .toHaveAccessibleDescription(WORDS.nameRule);
+    await expect.element(page.getByLabelText(WORDS.name)).toHaveValue(typed);
+  }
+  expect(changes).toEqual([]);
+});
+
+test("a room that the platform refuses to add stays in its field", async () => {
+  answerRequests((path, body) =>
+    body !== undefined
+      ? Response.json(
+          ...refusal(422, "invalid_request", [
+            { field: "/rooms/2/name", detail: "refused" },
+          ]),
+        )
+      : path.includes("/examinations/")
+        ? MARS
+        : { data: [] },
+  );
+  showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  await userEvent.fill(page.getByLabelText(WORDS.name), "=Lab 9");
+  await userEvent.click(page.getByRole("button", { name: WORDS.add }));
 
   await expect
     .element(page.getByLabelText(WORDS.name))
-    .toHaveAccessibleDescription(WORDS.nameAloneRule);
-  expect(changes).toEqual([]);
-
-  await userEvent.click(page.getByRole("checkbox", { name: "Ani" }));
-  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
-  await expect
-    .poll(() => changes)
-    .toEqual([
-      [
-        "/v1/staff-members/stf_Ani",
-        {
-          assignments: [
-            { examination: "exm_1", room: "Bandung 1" },
-            { examination: "exm_1", room: "Bandung 3" },
-          ],
-        },
-      ],
-    ]);
+    .toHaveAccessibleDescription(WORDS.nameRule);
+  await expect.element(page.getByLabelText(WORDS.name)).toHaveValue("=Lab 9");
 });
 
-/** platform/staff-interface/examinations#Session cancelled on its page */
-test("everyone of a room that is not used moves to another once that is confirmed, and their slips are printed again there", async () => {
-  runAt(7);
-  const sent: unknown[] = [];
+test("a room typed while another is added waits in its field", async () => {
+  const adding = heldAnswer();
+  const changes: string[] = [];
   answerRequests((path, body) => {
     if (body !== undefined) {
-      sent.push([path, JSON.parse(body)]);
-      return { changed: 156, left: 2 };
+      changes.push(body);
+      return adding.answer;
     }
     return path.includes("/examinations/") ? MARS : { data: [] };
   });
+  const { host } = showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  const name = page.getByLabelText(WORDS.name);
+  for (const room of ["Lab 4", "Lab 5"]) {
+    await userEvent.fill(name, room);
+    await userEvent.keyboard("{Enter}");
+  }
+  await adding.give({ ...MARS, rooms: [...MARS.rooms, roomWith("Lab 4", 0)] });
+
+  await expect.poll(() => rows(host)).toHaveLength(3);
+  await expect.element(name).toHaveValue("Lab 5");
+  expect(changes).toHaveLength(1);
+});
+
+/** platform/staff-interface/examinations#Room that nobody needs */
+test("a room that nobody is in leaves the list at the first press, and is back with its hours at the second", async () => {
+  const lab = roomWith("Lab 4", 0, {
+    opens_at: at(13),
+    closes_at: at(13, 30),
+  });
+  const changes = answerFor({ ...MARS, rooms: [...MARS.rooms, lab] }, []);
   const { host } = showScreen(
     <Toasts>
-      <RoomScreen id="exm_1" name="Bandung 2" me={ADMINISTRATOR} />
+      <RoomsScreen id="exm_1" me={ADMINISTRATOR} />
     </Toasts>,
   );
-  const move = page.getByRole("button", { name: WORDS.move(158) });
-  await expect.element(move).toBeVisible();
+  await expect.poll(() => rows(host)).toHaveLength(3);
+  const before = rows(host);
+  expect(
+    page.getByRole("button", { name: /^Remove / }).elements(),
+  ).toHaveLength(1);
 
-  await userEvent.click(move);
-
-  const dialog = page.getByRole("alertdialog");
-  await expect
-    .element(dialog)
-    .toHaveAccessibleName(WORDS.moveTitle(158, "Bandung 1"));
-  expect(dialog.element().textContent).toContain("180 candidates now");
-  expect(sent).toEqual([]);
-  settle();
-  await userEvent.click(dialog.getByRole("button", { name: WORDS.move(158) }));
-  await expect
-    .poll(() => host.textContent)
-    .toContain("156 candidates moved. 2 stayed in Bandung 2, having begun.");
-  expect(sent).toEqual([
-    [
-      "/v1/examinations/exm_1/room-change",
-      { from: "Bandung 2", to: "Bandung 1" },
-    ],
-  ]);
-  expect(`${location.pathname}${location.search}`).toBe(
-    "/examinations/exm_1/rooms/Bandung%201?from=Bandung+2",
+  await userEvent.click(
+    page.getByRole("button", { name: WORDS.removeRoom("Lab 4") }),
   );
+  await expect.poll(() => rows(host)).toHaveLength(2);
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.undo }));
+
+  await expect.poll(() => rows(host)).toEqual(before);
+  expect(changes.map(([, change]) => change)).toEqual([
+    {
+      rooms: [
+        { name: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+        { name: "Bandung 1", opens_at: at(8), closes_at: at(8, 30) },
+      ],
+    },
+    {
+      rooms: [
+        { name: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+        { name: "Bandung 1", opens_at: at(8), closes_at: at(8, 30) },
+        { name: "Lab 4", opens_at: at(13), closes_at: at(13, 30) },
+      ],
+    },
+  ]);
 });
 
 /** platform/staff-interface/examinations#Session cancelled once the other is over */
@@ -425,4 +612,13 @@ test("no candidates are offered a room that is over", async () => {
   );
   await expect.poll(() => host.querySelector("form")).not.toBeNull();
   expect(host.textContent).not.toContain(WORDS.unused);
+});
+
+test("the page of a room that the examination has no more says so", async () => {
+  answerFor(MARS, []);
+  const { host } = showScreen(
+    <RoomScreen id="exm_1" name="Bandung 3" me={ADMINISTRATOR} />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.isGone);
+  expect(host.querySelector("form")).toBeNull();
 });

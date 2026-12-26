@@ -19,7 +19,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { DRAFT, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -254,9 +254,9 @@ test("the room of a candidate is one of those of the examination, offered with t
       says: {
         opens_at: at(8),
         closes_at: at(8, 30),
-        rooms: [{ name: "Bandung 1", entries: 180 }],
-        room_hours: [
-          { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+        rooms: [
+          roomWith("Bandung 1", 180),
+          roomWith("Bandung 2", 0, { opens_at: at(13), closes_at: at(13, 30) }),
         ],
       },
     },
