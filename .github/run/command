@@ -1,0 +1,1 @@
+scripts/test-with-kernel.sh scripts/test-platform-api-guide.ts crates/provatia-platform packages/player packages/staff-interface packages/candidate-interface tools/end-to-end/examination
