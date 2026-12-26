@@ -114,6 +114,13 @@ On the reference environment, each instance SHALL complete the attempts that fal
 - **WHEN** 4,500 attempts per instance, started at 75 per second for 60 seconds in a test with one maximum time, reach it with no candidate connected, and the load suite saves responses in another delivery at 500 per second per instance meanwhile
 - **THEN** every one of those attempts is completed with its result within 180 seconds after the first of them elapses, the 99th percentile save latency is within the budget, and no save fails
 
+### Requirement: A score writes what it changes
+The rows that an external score of one item writes, and their stored size, SHALL NOT grow with the other items of the attempt, with what the candidate answered, or with the scores given before, by the measure of "Saving a response has constant cost".
+
+#### Scenario: Essays marked one by one
+- **WHEN** the essays of 2,000 characters of a test of 10 and of a test of 40 are each given a score in a request of its own
+- **THEN** the last score of the 40 writes as many rows as the last of the 10, of less than 10 % more bytes
+
 ### Requirement: Rows read by a candidate's request
 A request for an item, and a request that changes one, SHALL read the plan rows and item sessions of only the items it returns or changes, and at most the keys of the others, which list the moves, whatever other attempts the database holds and whichever tenants its statistics were gathered from. A move or submission that ends a test part, asks for a stage, or is of a test that reads its outcomes before it ends (`specs/qti/test-processing` "Restoring some of the items") reads those of every item.
 
@@ -138,3 +145,10 @@ An instance SHALL import or export one package at a time, the later ones waiting
 #### Scenario: Four packages imported at once
 - **WHEN** four packages of 120 MB, each of 12 media files of 10 MB, are imported at once on one instance, and each refused with `Retry-After` is sent again after it
 - **THEN** each import is answered with 201, and the instance was not ended for its memory
+
+### Requirement: Import of the largest documents
+On the reference environment, an instance that works on nothing else SHALL answer the import of a package whose documents are near the size that `specs/qti/content-model` "Size of a document" allows within 10 seconds, the time that another import waits for its turn (`specs/kernel/content-repository` "Waiting for content's turn"), though each document names every one of its elements.
+
+#### Scenario: Largest documents of a package
+- **WHEN** a client imports a package of three items, each of 90,000 elements and attributes: a table of 45,000 header cells, one cell of which names each of them five times; a choice interaction of 15,000 choices; and a match interaction of 9,000 choices on each side, the last two with every right answer in their key and their mapping
+- **THEN** the import is answered with 201 within 10 seconds

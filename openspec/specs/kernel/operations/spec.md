@@ -195,7 +195,7 @@ Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a s
 - **THEN** the log record of the second request holds the tenant identifier, and neither request's record or trace contains the operator credential
 
 ### Requirement: Operational metrics
-The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose deadline, such as the end of a maximum time or of a break, has passed and is not yet applied; pending and failed CAT engine calls; and for each active tenant whose event log a client follows, the largest lag of such a client: the seconds since the first event was recorded that an API credential neither revoked nor expired has not read, and 0 once each has read all.
+The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose deadline, such as the end of a maximum time or of a break, has passed and is not yet applied; failed CAT engine calls; and for each active tenant whose event log a client follows, the largest lag of such a client: the seconds since the first event was recorded that an API credential neither revoked nor expired has not read, and 0 once each has read all.
 
 #### Scenario: Request metrics
 - **WHEN** a candidate makes 10 saves and 2 of them are refused
@@ -207,7 +207,7 @@ The kernel SHALL report request rate, errors, and latency per operation; attempt
 
 #### Scenario: CAT engine calls
 - **WHEN** a CAT engine has failed 3 calls for one attempt's stage and the call is still being retried
-- **THEN** the metrics report 1 pending CAT engine call and 3 failed ones
+- **THEN** the metric of failed CAT engine calls reports 3
 
 #### Scenario: Overdue attempts
 - **WHEN** the maximum time of 2 attempts has elapsed and neither is completed
@@ -257,6 +257,20 @@ Every operation of the operator API but the reading of one tenant or one credent
 #### Scenario: Tenant suspended from the command line
 - **WHEN** an operator suspends a tenant from the command line, and then reinstates it
 - **THEN** every instance refuses the tenant's requests once the command has exited, and accepts them again once it is reinstated
+
+### Requirement: Loss of the key of CAT engine credentials
+The kernel SHALL record, at the operator's command `provatia-kernel replace-lost-key`, the key of `PROVATIA_CAT_CREDENTIAL_KEY` in the place of one that is lost, SHALL print how many CAT engines need their credentials anew, with the tenant, the delivery, and the engine reference of each, and SHALL then start with the new key. An engine whose sections of the delivery have all ended, or whose delivery was deleted, needs none.
+
+#### Scenario: Kernel that goes on under another key
+- **WHEN** a candidate is at the first stage of an adaptive section, the operator, who has lost the key, records another and starts the kernel, the candidate submits the stage, and a client then gives the delivery its CAT engine credentials anew
+- **THEN** the command prints that 1 CAT engine needs its credentials anew, and names it with its tenant and its delivery, the candidate receives the next stage, and the command, run again, prints 0
+
+### Requirement: Start without a key
+The kernel SHALL start without `PROVATIA_CAT_CREDENTIAL_KEY` while each adaptive section it created on a CAT engine has ended, and SHALL refuse otherwise with exit status 2, naming the variable.
+
+#### Scenario: Key left out of the configuration
+- **WHEN** an operator starts the kernel without the key while a delivery with an adaptive section is open, and again once that delivery is closed and its section ended
+- **THEN** the first start exits with status 2, naming `PROVATIA_CAT_CREDENTIAL_KEY`, and the second serves
 
 ### Requirement: Local start in one command
 The kernel SHALL provide one documented command that starts a complete local installation with a tenant, an API credential, sample content covering every standard interaction, and an example host page that runs the sample content in the complete player.

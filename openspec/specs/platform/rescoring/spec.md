@@ -7,7 +7,7 @@ Defines how an examination is scored again with a corrected question, the correc
 ## Requirements
 
 ### Requirement: Rescoring an examination
-A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal. A final result whose processing stops with that version SHALL be final no more until a later rescoring scores it.
+A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal.
 
 #### Scenario: Wrong answer key
 - **WHEN** an administrator rescores a closed examination of 30 completed attempts with version 2 of the item `q7`, whose correct response differs from version 1's, and the rescoring ends
@@ -20,10 +20,6 @@ A request with `results:write` SHALL rescore a published or closed examination, 
 #### Scenario: Question worth other points
 - **WHEN** the first of two questions of 1 point each is corrected to be worth 3, the test of a closed examination is changed to hold it, and an administrator asks to rescore the examination with the question, and then with the test
 - **THEN** the first request is refused, and after the second a candidate with both answers right has 4 of 4, and before it 2 of 2
-
-#### Scenario: Final result that awaits its score again
-- **WHEN** an administrator rescores a closed examination that ranks its entries with a version of `q7` whose response processing stops at the kernel's bound on its work (`specs/kernel/results` "Processing that stopped"), and then with one whose processing ends
-- **THEN** after the first rescoring an entry that answered `q7` has no rank and a release that names it is refused with `result_not_final`, and after the second it is ranked and released
 
 #### Scenario: Replacement the kernel refuses
 - **WHEN** an administrator rescores an examination with a version of `q7` that declares another response
@@ -40,6 +36,17 @@ A request with `results:write` SHALL rescore a published or closed examination, 
 #### Scenario: Rescoring the kernel never received
 - **WHEN** a request to rescore an examination with the version of `q7` that an earlier rescoring put in place is lost before the kernel receives it
 - **THEN** the audit trail holds the record of the earlier rescoring alone
+
+### Requirement: Final result that a rescoring opens again
+A result that was final SHALL be so no more where the processing of the version that a rescoring puts in place stops, until a later rescoring scores it, and where that version does not allow the points of a mark, until the response is marked again or a later version allows them (`specs/platform/marking` "Scores that a rescoring lets go").
+
+#### Scenario: Final result that awaits its score again
+- **WHEN** an administrator rescores a closed examination that ranks its entries with a version of `q7` whose response processing stops at the kernel's bound on its work (`specs/kernel/results` "Processing that stopped"), and then with one whose processing ends
+- **THEN** after the first rescoring an entry that answered `q7` has no rank and a release that names it is refused with `result_not_final`, and after the second it is ranked and released
+
+#### Scenario: Essay worth fewer points
+- **WHEN** the test of a closed examination counts a question of 2 points, one of 5 twice, and an essay of 10 points, one candidate has 22 of 22 with the mark 10, another 18 of 22 with the mark 8, both released and ranked, and an administrator rescores the examination with a version of the test whose essay is worth 8
+- **THEN** the second is ranked first with 18 of 20, and the first has no rank and awaits a mark, their total without a value for staff and for the candidate, until the essay is marked 8 and they are first with 20 of 20
 
 ### Requirement: Annulling a question
 A request with `results:write` SHALL annul a question of a published or closed examination, through the kernel (`specs/kernel/results` "Annulling an item"), with a reason of 1 to 500 characters, so that everyone who was given it has its points. The audit trail SHALL name who annulled which question, and the result of each attempt that has its points SHALL give who annulled it, when, and why, also once a later rescoring took its place.
@@ -152,7 +159,7 @@ Once a rescoring that a request asked for has ended, an examination SHALL name i
 - **THEN** the examination names the first once the cohort scores are computed
 
 ### Requirement: What a rescoring changed
-A request with `results:read` SHALL list each result whose score, or by which the rank of its entry, was not at the end what it was when the rescoring was asked for, with both before and after: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a final result holds for `SCORE` and for the outcomes its candidates read. The rows of an entry SHALL go when it is withdrawn or its candidate erased.
+A request with `results:read` SHALL list each result not cancelled at the end whose score, or by which the rank of its entry, was then not what it was when the rescoring was asked for, with both: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a final result holds for `SCORE` and for the outcomes its candidates read. The rows of an entry SHALL go when it is withdrawn or its candidate erased.
 
 #### Scenario: Scores and ranks before and after
 - **WHEN** an examination ranks Ana with 4 points, and Budi, Citra, and Dedi with 3 each, and an administrator rescores it with a corrected answer key that gives Budi a point and takes one from Dedi
@@ -165,6 +172,10 @@ A request with `results:read` SHALL list each result whose score, or by which th
 #### Scenario: Mark given while a rescoring runs
 - **WHEN** the result of an entry awaits a mark as the rescoring is asked for, and is final at its end
 - **THEN** the list does not hold it
+
+#### Scenario: Result cancelled while a rescoring runs
+- **WHEN** a rescoring takes a point from Ana and gives half a point to Budi, and Ana cancels their result before it ends
+- **THEN** the list holds Budi and not Ana
 
 #### Scenario: Candidates gone since
 - **WHEN** Budi's candidate record is erased, and Citra's entry is withdrawn
@@ -185,8 +196,15 @@ A request with `results:write` SHALL list what was corrected since a published o
 - **WHEN** an administrator asks for what was corrected since a draft
 - **THEN** the assessment platform refuses with `examination_not_published`, as it refuses to rescore a draft
 
+### Requirement: Marks that a corrected version does not allow
+Each version that "What was corrected since an examination" lists, and that a rescoring could take, SHALL say how many responses have a score, by their marks or a correction, outside the range it gives their outcome (`specs/platform/marking` "Range of a score"). The staff interface SHALL show that number before the rescoring is asked for.
+
+#### Scenario: Maximum mistyped
+- **WHEN** the version of the test corrected since holds an essay whose maximum of 50 was lowered to 5 by mistake, and of four responses two are marked above 5, one 5, and one above 5 with a correction to 4
+- **THEN** the test is listed with 2 such responses, and the staff interface says so beside the button that rescores with it
+
 ### Requirement: Scores a rescoring left
-Where a rescoring leaves an item out of a result (`specs/kernel/results` "Items a rescoring leaves out"), the result of the attempt SHALL name with the item the version it was not scored with and the reason, `tried_more_than_once`, `shown_otherwise`, or `score_out_of_range`, until a later rescoring scores the item.
+Where a rescoring leaves an item out of a result (`specs/kernel/results` "Items a rescoring leaves out"), the result of the attempt SHALL name with the item the version it was not scored with and the reason, `tried_more_than_once` or `shown_otherwise`, until a later rescoring scores the item.
 
 #### Scenario: Item tried more than once
 - **WHEN** an administrator rescores an examination with a new version of an adaptive item, which one of two candidates tried twice and the other once, and the rescoring ends
@@ -195,10 +213,6 @@ Where a rescoring leaves an item out of a result (`specs/kernel/results` "Items 
 #### Scenario: Item the version shows otherwise
 - **WHEN** an administrator rescores an examination with a version of an item that prints another number than the one a candidate answered
 - **THEN** the result of the candidate keeps its score and names that version and `shown_otherwise` with the item
-
-#### Scenario: Mark above what the version allows
-- **WHEN** an administrator rescores an examination with a version of an essay that allows 12 points at most, and the essay of a candidate holds 15
-- **THEN** the result of the candidate keeps the 15 and names that version and `score_out_of_range` with the essay
 
 #### Scenario: Item scored again by a later rescoring
 - **WHEN** that examination is then rescored with a version of the item that is not adaptive

@@ -159,7 +159,7 @@ Listing and reading the tests of the item bank, with their outlines, SHALL requi
 - **THEN** the test is returned with its title, its version, and its outline, as the list of tests shows it to an invigilator
 
 ### Requirement: Tests named without their content
-A request with `examinations:write` and without `content:read` SHALL list the tests of the item bank, newest first, by identifier, title, and version, each with the identifier, label, base type, cardinality, and maximum of each outcome variable of the test itself, the QTI identifiers and titles of its test parts and sections, each time limit it states, what it needs of each candidate, and which device check fits it. It SHALL receive no item, no document, and nothing else of a test's description.
+A request with `examinations:write` and without `content:read` SHALL list the tests of the item bank, newest first, by identifier, title, and version, each with the identifier, label, base type, cardinality, and maximum of each test-level outcome, the QTI identifiers and titles of its parts and sections, its time limits, what it needs of each candidate, which device check fits it, and whether it shows solutions. It SHALL receive no item, no document, and nothing else of a test's description.
 
 #### Scenario: Invigilator choosing a test
 - **WHEN** a staff member holding only the invigilator role lists the tests available for an examination

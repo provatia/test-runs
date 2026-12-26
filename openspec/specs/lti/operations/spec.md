@@ -35,15 +35,15 @@ Beside its database, an instance of the tool SHALL be ready ("Health reporting" 
 - **THEN** `/health/ready` answers 503 and `/health/live` still answers 200
 
 ### Requirement: Metrics of the tool
-The tool SHALL export its launches and score publications by outcome, the number of scores waiting to be published, and the age of the oldest, and SHALL count those that wait only while it exports.
+The tool SHALL export its launches and score publications by outcome, and the age of the oldest score waiting to be published, 0 when none waits, which it SHALL read only while it exports.
 
 #### Scenario: Telemetry exported
 - **WHEN** the tool exports to a collector, a learner's launch is validated, and a waiting score's publication fails
-- **THEN** the collector receives the launch counted as accepted, the publication counted as retried, the duration of the request to `/launch`, and the gauges of the scores waiting
+- **THEN** the collector receives the launch counted as accepted, the publication counted as retried, the duration of the request to `/launch`, and the age of the score waiting
 
 #### Scenario: Tool without a collector
 - **WHEN** the tool runs with no OpenTelemetry endpoint configured
-- **THEN** it does not count the scores waiting in its database
+- **THEN** it reads nothing of the scores waiting in its database
 
 ### Requirement: Log contents
 The tool's log SHALL NOT contain an ID token, an access token, a client assertion, a candidate session token, an API credential, a subject claim, or a name or email claim.

@@ -70,7 +70,7 @@ The list of deliveries SHALL be filterable by title as that of content is (`spec
 - **THEN** the first page holds "Épreuve 3" and "ÉPREUVE 2", and the second "Épreuve 1"
 
 ### Requirement: Updating a delivery
-The kernel SHALL let a client change a delivery's title, review policy, `ends_at`, `part_schedule` ("Schedule changed before the first start"), and keys of Safe Exam Browser (`specs/kernel/safe-exam-browser` "Keys of a delivery"), and nothing else of it, each change made on the delivery as it was read (`specs/services/api-conventions` "Changes made on what was read").
+The kernel SHALL let a client change a delivery's title, review policy, `ends_at`, `part_schedule` ("Schedule changed before the first start"), keys of Safe Exam Browser (`specs/kernel/safe-exam-browser` "Keys of a delivery"), and CAT engine credentials (`specs/kernel/adaptive-delivery` "CAT engine credentials given anew"), and nothing else of it, each change made on the delivery as it was read (`specs/services/api-conventions` "Changes made on what was read").
 
 #### Scenario: Changing the title
 - **WHEN** a client changes a delivery's title
@@ -162,6 +162,10 @@ A request that arrives after a delivery's `ends_at` SHALL find the end applied: 
 #### Scenario: Delivery read while its attempts are completed
 - **WHEN** a client retrieves at 12:30:05 a delivery whose `ends_at` is 12:30:00, which the kernel has closed, while an attempt of it is being completed
 - **THEN** the kernel returns the delivery without waiting for the attempt
+
+#### Scenario: Deliveries listed after an end
+- **WHEN** a client lists at 12:30:01 the deliveries, those in the state open, and those in the state closed, where the `ends_at` of one is 12:30:00
+- **THEN** the first list holds that delivery as closed, the second does not hold it, and the third holds it
 
 #### Scenario: Creation repeated after the end
 - **WHEN** a client creates a delivery whose `ends_at` is 12:30:00 with an idempotency key, and repeats the request at 12:30:01

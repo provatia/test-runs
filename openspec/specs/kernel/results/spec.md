@@ -21,6 +21,13 @@ When an attempt is completed, the kernel SHALL produce a result containing the t
 - **WHEN** an attempt containing a candidate file is completed
 - **THEN** the item's result references the file, and a client can retrieve it
 
+### Requirement: Moment an attempt completed
+The result of an attempt and its `attempt.completed` event SHALL give the moment the attempt completed: that of the request that ended it, or, where the end of its time or of its delivery did, that end, however late the kernel comes to it.
+
+#### Scenario: Time and end that passed while the kernel did not run
+- **WHEN** a delivery ends 15 minutes after an attempt of a test of 10 minutes started, a second attempt started 8 minutes after the first, and the kernel does not run from then until 30 minutes after the first started
+- **THEN** the result and the event of the first say that it completed 10 minutes after it started, and those of the second at the delivery's end
+
 ### Requirement: Items never opened
 Beside the items presented, the result SHALL hold, by its key, the outcome variables of each item the attempt was given ("Answers of an attempt") and its candidate never opened, as its processing leaves them without a response, so that a client counts every item given from one result. They SHALL be left out where a client lists results without their items.
 
@@ -46,7 +53,7 @@ stateDiagram-v2
   pending_external_scoring --> pending_external_scoring: score accepted with another still missing, or rescored, result.revised
   pending_external_scoring --> final: last missing score accepted, or last processing that stopped rescored, result.finalized
   final --> final: score corrected or rescored, result.revised
-  final --> pending_external_scoring: rescored with a version whose processing stops, result.revised
+  final --> pending_external_scoring: rescored with a version whose processing stops or whose range lets an external score go, result.revised
 ```
 
 #### Scenario: Test with an essay item
@@ -103,11 +110,15 @@ Where the template or response processing of an item presented, or the test's ou
 - **THEN** the result has the status `pending_external_scoring`, says that outcome processing stopped, names every test outcome as not settled, and holds the score of each item
 
 ### Requirement: Result revisions
-Every change to a result SHALL create a new revision recording what changed, when, and its reason: `external_score` for scores a client supplies, `external_score_corrected` where one of them replaces a score already supplied, or `rescored` for rescoring. Earlier revisions SHALL remain retrievable and unchanged.
+Every change to a result SHALL create a new revision recording what changed, when, and its reason: `external_score` for scores a client supplies, `external_score_corrected` where one of them replaces a score already supplied, or `rescored` for rescoring. Earlier revisions SHALL remain retrievable and unchanged. The time of a revision SHALL be that at which the kernel recorded it, the same as its event's, so that a client that reads both knows them for one revision.
 
 #### Scenario: External score corrected
 - **WHEN** a client replaces an external score of 3 already supplied with 4
 - **THEN** the result gains a new revision with the score 4 and the reason `external_score_corrected`, and the earlier revision still shows the score 3
+
+#### Scenario: Revision of an attempt whose end the kernel came to late
+- **WHEN** the kernel completes an attempt 20 minutes after its time ran out
+- **THEN** the first revision of its result and the `result.created` event give the same time, 20 minutes after the moment at which the attempt completed ("Moment an attempt completed")
 
 ### Requirement: Retrieving and listing results
 The kernel SHALL return the current revision of an attempt's result, and SHALL list the results of a delivery, filterable by candidate identifier, by up to 100 attempts, and by status, leaving out the results of preview attempts, and each result's items where the client asks for none. A page of results SHALL end, with a cursor for the next, before its results take more than 8 MiB, or with one result that takes more.
@@ -163,11 +174,15 @@ The kernel SHALL return to a client each item a completed attempt was given, in 
 - **THEN** the answers name B as chosen and A as right
 
 ### Requirement: Right answers
-An answer to an item with a declared correct response SHALL be right when its score is the greatest the item declares or, where it declares none, when it matches that response. While its score is awaited, or once the item is annulled, the kernel SHALL say neither that it is right nor that it is not.
+An answer to an item with a declared correct response SHALL be right when its score is the greatest the item declares or, where it declares none above 0, when it matches that response. While its score is awaited, or once the item is annulled, the kernel SHALL say neither that it is right nor that it is not.
 
 #### Scenario: Another spelling that earns every point
 - **WHEN** a candidate answers `mars` to a question whose correct response is `Mars` and whose scoring gives `mars` its greatest score
 - **THEN** the answer is right
+
+#### Scenario: Trial question that counts for nothing
+- **WHEN** a candidate answers the first of three questions worth 0 points right and the second wrong, and the attempt ends before they open the third
+- **THEN** the first answer is right, and the other two are not
 
 #### Scenario: Answer that a person marks
 - **WHEN** a candidate gives the correct response to a question that a person marks out of 5 points, and completes the attempt
@@ -178,11 +193,15 @@ An answer to an item with a declared correct response SHALL be right when its sc
 - **THEN** its answer is given with the right one, and is said to be neither right nor wrong
 
 ### Requirement: External scoring
-The kernel SHALL accept from a client, in one request, the values one scorer, named by an opaque identifier, gives 1 to 100 outcomes of a result, each of an item or of the test, declared `human` or `externalMachine`, and named once. It SHALL refuse a value for any other outcome, one that does not match the outcome's base type, a float that is not finite (`NaN`, `INF`, `-INF`), and one outside its declared minimum and maximum.
+The kernel SHALL accept from a client, in one request, the values one scorer, named by an opaque identifier, gives 1 to 100 outcomes of a result, each of an item or of the test, declared `human` or `externalMachine`, and named once. It SHALL refuse a value for any other outcome, one that does not match the outcome's base type, a float that is not finite (`NaN`, `INF`, `-INF`), and one outside the outcome's range (`specs/qti/item-processing` "Range of an externally scored outcome").
 
 #### Scenario: Score above the declared maximum
 - **WHEN** a client supplies 7 for an outcome whose declared maximum is 5
 - **THEN** the kernel refuses the score
+
+#### Scenario: Score below 0
+- **WHEN** a client supplies -1 for two outcomes that declare the maximum 5 and no minimum, one `human` and one `externalMachine`, which may be an ability
+- **THEN** the kernel refuses the first and accepts the second
 
 #### Scenario: Score that is not finite
 - **WHEN** a client supplies the float `NaN` or `-INF` for an externally scored outcome
@@ -234,6 +253,17 @@ The kernel SHALL take the scores of a request all or none. Taken, they SHALL cre
 #### Scenario: Scores sent twice
 - **WHEN** a client sends a request of two scores again with its idempotency key
 - **THEN** the kernel answers with the result, which has gained one revision
+
+### Requirement: Scores supplied on what was read
+A request that supplies scores MAY carry `If-Match`, compared strongly with the `ETag` that its answer and that to a `GET` of the result SHALL carry, which changes with each revision. One whose `If-Match` names another revision than the last SHALL be refused with 412 and `precondition_failed`, changing nothing, so that no score replaces one its client has not read. Without `If-Match` the scores SHALL be taken on any revision, since a service that supplies a first score has read nothing.
+
+#### Scenario: Score on an earlier revision
+- **WHEN** two clients read a result that awaits `PU_STD`, the first supplies 541.29, and the second then 612.40, each with the `ETag` it read as `If-Match`
+- **THEN** the second is refused with 412 and `precondition_failed`, and the result holds 541.29
+
+#### Scenario: Score sent again after a lost answer
+- **WHEN** a client supplies 541.29 for `PU_STD` with an idempotency key and the `ETag` it read, gets no answer, and sends the same request again
+- **THEN** the second is answered with the result, which has gained one revision
 
 ### Requirement: Finalisation
 The transition of "Result status" from `pending_external_scoring` to `final` SHALL take place in the revision that leaves no score missing and no processing stopped.
@@ -396,11 +426,19 @@ The kernel SHALL leave an item out of the rescoring of an attempt with a session
 - **THEN** the item keeps its score and template values, and the result names the new version and that its values are others
 
 ### Requirement: External scores outside a replacement's range
-The kernel SHALL in the same way leave out of the rescoring of an attempt an item with a session that holds an external score outside the range the replacement declares for its outcome.
+A rescoring SHALL let go an external score of an item that lies outside the range of its outcome in the replacement: the replacement scores the item, the outcome awaits another score, and the result is not final until it has one. The revisions that held the score SHALL stay as they were.
 
 #### Scenario: Replacement with a lower maximum
 - **WHEN** a delivery is rescored with a version of an essay that declares a maximum of 5, and the essays of two attempts hold the external scores 8 and 4
-- **THEN** the first keeps its 8, its result names the new version and that the score is out of its range, and the second is scored with the new version and keeps its 4
+- **THEN** the replacement scores both, the first awaits a score, its result has the status `pending_external_scoring`, and it takes a 5 and refuses an 8, and the second keeps its 4 and is final
+
+#### Scenario: Two versions that do not allow a score
+- **WHEN** a delivery is rescored with a version of an essay that declares a maximum of 5, where an attempt holds the external score 8, and then with one that declares 4
+- **THEN** the result has gained a revision for each version, the last of which names the second, and a `result.revised` event for each, and it still awaits a score
+
+#### Scenario: Total of a test whose essay is worth less
+- **WHEN** a test counts a question of 2 points, one of 5 twice, and an essay of 10 points, one candidate has everything right and the mark 10, another misses the first question and has the mark 8, and the delivery is rescored with a version of the test whose essay is worth 8
+- **THEN** the total of 22 of the first rests on an awaited score and is 20 of 20 once the essay is given 8, and that of the second stays 18, now of 20, and final
 
 ### Requirement: Replacement stimuli
 The kernel SHALL refuse to rescore a delivery with an item version that refers to a stimulus the delivery's test version does not pin, which no candidate could be shown.
@@ -410,7 +448,7 @@ The kernel SHALL refuse to rescore a delivery with an item version that refers t
 - **THEN** the kernel refuses, naming the version, and no result changes
 
 ### Requirement: Rescoring progress and replacements
-A delivery SHALL report the progress of its rescoring until it ends, and SHALL list the item versions its rescorings put in the place of those its test version pins, the items annulled, the version of its test whose scoring one put in place, and each rescoring accepted, in their order, so that a client whose request was not answered learns whether it took effect.
+A delivery SHALL report the progress of its rescoring until it ends, and SHALL list the item versions its rescorings put in the place of those its test version pins, the version of its test whose scoring one put in place, and each rescoring accepted, in their order, so that a client whose request was not answered learns whether it took effect.
 
 #### Scenario: Progress during rescoring
 - **WHEN** a client retrieves a delivery while it is being rescored
@@ -426,7 +464,7 @@ A delivery SHALL report the progress of its rescoring until it ends, and SHALL l
 
 #### Scenario: Annulment listed
 - **WHEN** a client retrieves a delivery rescored with version 2 of one of its items, which was then annulled
-- **THEN** the delivery lists version 2 among its replacements, the item among those annulled, and both among the rescorings accepted
+- **THEN** the delivery lists version 2 among its replacements, and both among the rescorings accepted
 
 #### Scenario: Corrected scoring listed
 - **WHEN** a client retrieves a delivery of version 1 of a test, rescored with version 3 of the test
@@ -437,11 +475,15 @@ A delivery SHALL report the progress of its rescoring until it ends, and SHALL l
 - **THEN** the delivery lists the rescoring with version 2 of the test and then that with version 2 of the item, so that each client finds its own
 
 ### Requirement: Attempts that cannot be re-evaluated
-An attempt whose stored state cannot be re-evaluated SHALL be skipped by a rescoring and counted in its progress. The rescoring SHALL still end, and the event of its end SHALL name the attempts skipped, the first 1,000 of them.
+An attempt whose stored state cannot be re-evaluated SHALL be skipped by a rescoring and counted in its progress. The rescoring SHALL still end, and the event of its end SHALL name the attempts skipped, the first 1,000 of them. An attempt that a failure of the database or a lack of room keeps from being re-evaluated SHALL be tried again, and not skipped.
 
 #### Scenario: Attempt that cannot be re-evaluated
 - **WHEN** a delivery is rescored and the stored state of one of its completed attempts cannot be re-evaluated
 - **THEN** that attempt is skipped and counted as skipped, every other completed attempt is re-evaluated, and the end of the rescoring is recorded with that attempt named
+
+#### Scenario: Rescoring that finds no room
+- **WHEN** a rescoring re-evaluates an attempt whose test finds no room to be read for 10 seconds
+- **THEN** the kernel tries the attempt again later, and does not count it as skipped
 
 ### Requirement: Rescoring does not alter what was presented
 Rescoring SHALL change outcomes only, and SHALL NOT change which items an attempt presented, their order, or the path taken through pre-conditions, branch rules, and adaptive sections. An item of a rescored attempt SHALL be shown in a role's view ("Content for scorers and other roles") and in the candidate's review (`specs/kernel/review`) as the candidate saw it, with the asset locations of the version the attempt was delivered, and the outcomes of its re-evaluation.
@@ -453,6 +495,10 @@ Rescoring SHALL change outcomes only, and SHALL NOT change which items an attemp
 #### Scenario: Route of a corrected test
 - **WHEN** an attempt took the easier second stage by a weight that a version of the test corrects, and the delivery is rescored with that version
 - **THEN** its result has the corrected score and the items of the easier stage
+
+#### Scenario: Question of a CAT engine rescored
+- **WHEN** a CAT engine gave a candidate three questions in two stages, with an exposure rate of the first and an ability, and the delivery is rescored with another key of the first
+- **THEN** the result has the corrected score of that question beside the same three questions, the exposure rate, and the ability, the engine is sent nothing, and it is told the corrected score of whoever starts afterwards
 
 #### Scenario: Rescored item viewed
 - **WHEN** a scorer retrieves, or the candidate reviews, an item of an attempt rescored with a reworded replacement stored at another path
