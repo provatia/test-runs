@@ -25,6 +25,28 @@ import { numberedClass } from "./vocabulary.js";
 const MAX_COLUMNS = 5;
 
 /**
+ * As many columns as the content asks for, or as a narrow screen has room for,
+ * each wide enough for a word beside its control.
+ */
+const COLUMN_STYLES = [2, 3, 4, 5].map(
+  (columns) => css`
+    .choices[data-columns="${columns}"] {
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(
+          max(
+            0.38 * var(--provatia-semantic-size-column),
+            (100% - ${columns - 1} * var(--provatia-semantic-space-gap-small)) /
+              ${columns}
+          ),
+          1fr
+        )
+      );
+    }
+  `,
+);
+
+/**
  * The states of a choice's checkbox that the component sets: those of
  * {@link SELECTION_STATES}, and its descriptions, to which its place in the
  * set belongs.
@@ -143,6 +165,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
     FRAME,
     LABEL_STYLES,
     VERTICAL_WRITING_STYLES,
+    ...COLUMN_STYLES,
     css`
       :host {
         display: block;
@@ -155,56 +178,6 @@ class ProvatiaChoiceInteraction extends InteractionElement {
       }
       .choices {
         counter-reset: choice-label;
-      }
-      /* As many columns as the content asks for, or as a narrow screen has
-         room for, each wide enough for a word beside its control. */
-      .choices[data-columns="2"] {
-        grid-template-columns: repeat(
-          auto-fill,
-          minmax(
-            max(
-              0.38 * var(--provatia-semantic-size-column),
-              (100% - var(--provatia-semantic-space-gap-small)) / 2
-            ),
-            1fr
-          )
-        );
-      }
-      .choices[data-columns="3"] {
-        grid-template-columns: repeat(
-          auto-fill,
-          minmax(
-            max(
-              0.38 * var(--provatia-semantic-size-column),
-              (100% - 2 * var(--provatia-semantic-space-gap-small)) / 3
-            ),
-            1fr
-          )
-        );
-      }
-      .choices[data-columns="4"] {
-        grid-template-columns: repeat(
-          auto-fill,
-          minmax(
-            max(
-              0.38 * var(--provatia-semantic-size-column),
-              (100% - 3 * var(--provatia-semantic-space-gap-small)) / 4
-            ),
-            1fr
-          )
-        );
-      }
-      .choices[data-columns="5"] {
-        grid-template-columns: repeat(
-          auto-fill,
-          minmax(
-            max(
-              0.38 * var(--provatia-semantic-size-column),
-              (100% - 4 * var(--provatia-semantic-space-gap-small)) / 5
-            ),
-            1fr
-          )
-        );
       }
       .choice {
         display: flex;
@@ -246,6 +219,19 @@ class ProvatiaChoiceInteraction extends InteractionElement {
               )
           )
           var(--provatia-semantic-color-selected-border);
+      }
+      /* Its edge, and the band beneath the ring of the part \`frame\`. */
+      .provatia-frame:has(input:checked:focus-visible) {
+        box-shadow:
+          inset 0 0 0
+            calc(
+              var(--provatia-semantic-size-border-selected) - var(
+                  --provatia-semantic-size-border-default
+                )
+            )
+            var(--provatia-semantic-color-selected-border),
+          0 0 0 var(--provatia-semantic-size-halo-default)
+            var(--provatia-semantic-color-surface-default);
       }
       .choice:has(input[aria-disabled="true"]) {
         background: var(--provatia-semantic-color-surface-disabled);

@@ -422,6 +422,24 @@ export function withSpokenAnnotations(ruby: HTMLElement): HTMLElement {
 }
 
 /**
+ * A copy of `content` with each annotation of a ruby in brackets, but for a
+ * ruby that brings its own, as `rp`: for where text alone stands for the
+ * content (`specs/player/rendering` "Reading of ruby").
+ */
+export function withBracketedAnnotations(content: Element): Element {
+  const copy = content.cloneNode(true) as Element;
+  for (const annotation of copy.querySelectorAll(
+    "ruby:not(:has(rp)) > :is(rt, rtc)",
+  )) {
+    if (annotation.textContent.trim() !== "") {
+      annotation.prepend("(");
+      annotation.append(")");
+    }
+  }
+  return copy;
+}
+
+/**
  * The element that shows `object`, a QTI `object` element, if the subset
  * shows it. It is an `img` for an image type, with the fallback text as
  * `alt`, or an `audio` or `video` element with the browser's controls,
@@ -444,7 +462,9 @@ export function objectMedia(
   if (kind === undefined || type === "image/svg+xml" || source === undefined) {
     return undefined;
   }
-  const text = object.textContent.replaceAll(/\s+/g, " ").trim();
+  const text = withBracketedAnnotations(object)
+    .textContent.replaceAll(/\s+/g, " ")
+    .trim();
   const media = document.createElement(kind === "image" ? "img" : kind);
   if (kind === "image") {
     media.setAttribute("alt", text);

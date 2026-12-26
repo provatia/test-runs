@@ -24,7 +24,7 @@ import {
   InteractionElement,
 } from "./interaction-element.js";
 import { CURSOR_STYLES, KeyboardCursor } from "./keyboard-cursor.js";
-import { textAlternativeOf } from "./text-alternative.js";
+import { textNameOf } from "./text-alternative.js";
 
 /**
  * The media types a canvas encodes, by the extension of an image's file,
@@ -598,7 +598,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
                 height=${size.height}
                 tabindex="0"
                 role="application"
-                aria-label=${source === undefined ? "" : textAlternativeOf(source)}
+                aria-label=${source === undefined ? "" : textNameOf(source, this)}
                 aria-describedby=${this.hasPrompt ? "prompt keys" : "keys"}
                 aria-disabled=${this.#mayDraw ? nothing : "true"}
                 @pointerdown=${(event: PointerEvent) => this.#press(event)}

@@ -4,7 +4,7 @@ import type { InteractionComponent } from "../interactions/renderer.js";
 import { textAlternativeOf } from "../interactions/text-alternative.js";
 import { languageOf } from "./languages.js";
 import { speak } from "./speech.js";
-import { spokenIn } from "./spoken-formula.js";
+import { spokenIn, withNamedLetters } from "./spoken-formula.js";
 import { type SpokenSettings, spokenSettings } from "./spoken-settings.js";
 
 /**
@@ -47,11 +47,18 @@ function isShown(element: Element): boolean {
   );
 }
 
-/** What `element` shows of its children: of closed details, their summary. */
+/**
+ * What `element` shows of its children, in reading order: of closed details,
+ * their summary, and of a component, what its slots hold, which it may place
+ * otherwise than its children stand, as the headings of a table.
+ */
 function childrenShown(element: Element): Iterable<Node> {
-  return element.matches("details:not([open])")
-    ? element.querySelectorAll(":scope > summary")
-    : element.childNodes;
+  const slots = [...(element.shadowRoot?.querySelectorAll("slot") ?? [])];
+  return slots.length > 0
+    ? slots.flatMap((slot) => slot.assignedNodes())
+    : element.matches("details:not([open])")
+      ? element.querySelectorAll(":scope > summary")
+      : element.childNodes;
 }
 
 /**
@@ -176,7 +183,7 @@ function readSegments(
   spoken: SpokenSettings,
   unplayable = "[data-download]",
 ): ReadSegment[] {
-  const segments: ReadSegment[] = [];
+  let segments: ReadSegment[] = [];
   let text = "";
   let textLanguage: string | undefined;
   const flush = () => {
@@ -193,6 +200,16 @@ function readSegments(
       textLanguage = language;
     }
     text += more;
+  };
+  /** What `reading`, in `language`, reads, apart from what was read before. */
+  const apart = (language: string | undefined, reading: () => void) => {
+    const before = { segments, text, textLanguage };
+    [segments, text, textLanguage] = [[], "", language];
+    reading();
+    flush();
+    const said = segments;
+    ({ segments, text, textLanguage } = before);
+    return said;
   };
   const read = (node: Node, around: string | undefined) => {
     if (node instanceof Text) {
@@ -227,13 +244,25 @@ function readSegments(
       return;
     }
     if (node.localName === "sup" || node.localName === "sub") {
-      const start = text.length;
-      for (const child of node.childNodes) {
-        read(child, language);
+      const kind = node.localName;
+      const script = apart(language, () => {
+        for (const child of node.childNodes) {
+          read(child, language);
+        }
+      });
+      // In two languages, it is said to be a script with its first words.
+      for (const [index, part] of script.entries()) {
+        if ("recording" in part) {
+          flush();
+          segments.push(part);
+        } else {
+          const said =
+            index === 0
+              ? spokenIn(part.language).script(kind, part.text, text)
+              : ` ${part.text}`;
+          add(said, part.language);
+        }
       }
-      const script = text.slice(start);
-      text = text.slice(0, start);
-      add(spokenIn(language).script(node.localName, script, text), language);
       return;
     }
     // An empty one, as of messages still to come, breaks no line.
@@ -258,7 +287,12 @@ function readSegments(
     }
     flush();
   }
-  return segments;
+  // After the scripts, since one of a single letter is said without brackets.
+  return segments.map((segment) =>
+    "text" in segment
+      ? { ...segment, text: withNamedLetters(segment.text, segment.language) }
+      : segment,
+  );
 }
 
 /**

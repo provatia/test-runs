@@ -94,3 +94,23 @@ export const Invalid: Story = {
     brokenConstraints: { RESPONSE: ["min_choices"] },
   },
 };
+
+/**
+ * Of the class `qti-orientation-horizontal`, the choices stand side by side,
+ * and are moved to the sides.
+ */
+export const Horizontal: Story = {
+  args: {
+    body: `<qti-order-interaction class="qti-orientation-horizontal" response-identifier="RESPONSE"><qti-prompt>Arrange the planets by their distance from the Sun, nearest first.</qti-prompt>${PLANETS}</qti-order-interaction>`,
+  },
+};
+
+/** On a phone they have no room side by side, and are moved up and down. */
+export const HorizontalNarrow: Story = { args: Horizontal.args ?? {} };
+
+/** Right to left, the first stands at the right, and moves to the left. */
+export const HorizontalRightToLeft: Story = {
+  args: {
+    body: `<div dir="rtl" lang="ar"><qti-order-interaction class="qti-orientation-horizontal" response-identifier="RESPONSE"><qti-prompt>رتّب الكواكب حسب بعدها عن الشمس.</qti-prompt><qti-simple-choice identifier="A">الأرض</qti-simple-choice><qti-simple-choice identifier="B">المريخ</qti-simple-choice><qti-simple-choice identifier="C">الزهرة</qti-simple-choice></qti-order-interaction></div>`,
+  },
+};

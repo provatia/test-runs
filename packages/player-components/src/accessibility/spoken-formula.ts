@@ -6,10 +6,28 @@
  */
 import {
   formulaOnOneLine,
+  ON_ONE_LINE,
   scriptOnOneLine,
+  type Writing,
 } from "../content/formula-on-one-line.js";
-import { ON_ONE_LINE, type Writing } from "../interactions/text-alternative.js";
 import { localeOf } from "./languages.js";
+
+/**
+ * The alphabets of mathematics that a listener is to tell from the plain one,
+ * each with its letters: a bold 𝐯 is a vector, and v its length. A letter that
+ * is only slanted, or without serifs, is said as a plain one, as by MathCAT.
+ */
+const ALPHABETS = [
+  [
+    "bold",
+    "\\u{1d400}-\\u{1d433}\\u{1d468}-\\u{1d49b}\\u{1d5d4}-\\u{1d607}\\u{1d63c}-\\u{1d66f}\\u{1d6a8}-\\u{1d6e1}\\u{1d71c}-\\u{1d7d7}\\u{1d7ec}-\\u{1d7f5}",
+  ],
+  ["script", "ℊℋℐℒℛℬℯ-ℱℳℴ\\u{1d49c}-\\u{1d4cf}"],
+  ["boldScript", "\\u{1d4d0}-\\u{1d503}"],
+  ["fraktur", "ℌℑℜℨℭ\\u{1d504}-\\u{1d537}"],
+  ["boldFraktur", "\\u{1d56c}-\\u{1d59f}"],
+  ["doubleStruck", "ℂℍℕℙℚℝℤ\\u{1d538}-\\u{1d56b}\\u{1d7d8}-\\u{1d7e1}"],
+] as const;
 
 /** What the signs of a formula, and what it gives by place alone, are called. */
 interface Words {
@@ -21,9 +39,14 @@ interface Words {
   /** Between a whole number and the fraction beside it. */
   readonly and: string;
   readonly signs: Readonly<Record<string, string>>;
+  /** A letter of each alphabet, where `%` is the plain one. */
+  readonly letters: Readonly<Record<(typeof ALPHABETS)[number][0], string>>;
 }
 
-/** The words by language. The Indonesian ones are those of MathCAT. */
+/**
+ * The words by language: the Indonesian ones, and those of the alphabets, are
+ * MathCAT's, but for "tebal", which it says of a heavy sign alone.
+ */
 const WORDS: Readonly<Record<string, Words>> = {
   en: {
     power: "to the power of",
@@ -41,6 +64,14 @@ const WORDS: Readonly<Record<string, Words>> = {
       "[": "open square bracket",
       "]": "close square bracket",
       "|": "vertical bar",
+    },
+    letters: {
+      bold: "bold %",
+      script: "script %",
+      boldScript: "bold script %",
+      fraktur: "fraktur %",
+      boldFraktur: "bold fraktur %",
+      doubleStruck: "double struck %",
     },
   },
   id: {
@@ -60,11 +91,19 @@ const WORDS: Readonly<Record<string, Words>> = {
       "]": "tutup kurung siku",
       "|": "garis vertikal",
     },
+    letters: {
+      bold: "% tebal",
+      script: "aksara %",
+      boldScript: "aksara % tebal",
+      fraktur: "fraktur %",
+      boldFraktur: "fraktur % tebal",
+      doubleStruck: "struck ganda %",
+    },
   },
 };
 
-/** The letters of mathematics, such as 𝐯 and ℝ, of which few voices know. */
-const LETTERS = /[\u2102-\u2134\u{1d400}-\u{1d7ff}]/gu;
+/** The letters of every alphabet of mathematics, of which few voices know. */
+const LETTERS = /[ℂℊ-ℓℕℙ-ℝℤℨℬℭℯ-ℱℳℴ\u{1d400}-\u{1d7ff}]+/gu;
 
 /** The characters that Unicode has for superscripts, and for subscripts. */
 const RAISED = "\\u00b2\\u00b3\\u00b9\\u2070-\\u207f";
@@ -125,22 +164,61 @@ function said(line: string, before: string, words: Words): string {
   });
 }
 
+/** The words of `language`, where there are some. */
+function wordsOf(language: string | undefined): Words | undefined {
+  return WORDS[(language && localeOf(language)?.language) ?? ""];
+}
+
+/** `text` with plain letters in the place of those of mathematics. */
+function inPlainLetters(text: string): string {
+  return text.replaceAll(LETTERS, (letters) => letters.normalize("NFKC"));
+}
+
+/**
+ * `text` with its letters of mathematics as they are said in `language`: 𝐯 as
+ * "bold v", and several of one alphabet in a row as one word. Where there are
+ * no words for them, they stay.
+ */
+export function withNamedLetters(
+  text: string,
+  language: string | undefined,
+): string {
+  const words = wordsOf(language);
+  if (words === undefined) {
+    return text;
+  }
+  const beside = "[\\p{L}\\p{N}]";
+  return inPlainLetters(
+    ALPHABETS.reduce<string>(
+      (named, [alphabet, letters]) =>
+        named.replaceAll(
+          new RegExp(`(?<=(${beside})?)[${letters}]+(?=(${beside})?)`, "gu"),
+          (run: string, before?: string, after?: string) =>
+            (before === undefined ? "" : " ") +
+            words.letters[alphabet].replace("%", inPlainLetters(run)) +
+            (after === undefined ? "" : " "),
+        ),
+      text,
+    ),
+  );
+}
+
 /**
  * How a formula and a script are said in `language`: as they are on one line,
- * where there are no words for it.
+ * where there are no words for it, and with the letters that
+ * {@link withNamedLetters} names, where there are.
  */
 export function spokenIn(language: string | undefined): Writing {
-  const words = WORDS[(language && localeOf(language)?.language) ?? ""];
-  const lineOf = (formula: Element) =>
-    formulaOnOneLine(formula).replaceAll(LETTERS, (letter) =>
-      letter.normalize("NFKC"),
-    );
+  const words = wordsOf(language);
   if (words === undefined) {
-    return { ...ON_ONE_LINE, formula: lineOf };
+    return {
+      ...ON_ONE_LINE,
+      formula: (formula) => inPlainLetters(formulaOnOneLine(formula)),
+    };
   }
   return {
     formula: (formula) => {
-      const line = lineOf(formula);
+      const line = formulaOnOneLine(formula);
       return said(
         formula.querySelector("mn + mfrac") === null
           ? line

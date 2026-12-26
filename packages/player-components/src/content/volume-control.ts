@@ -1,4 +1,5 @@
 import { FOCUS } from "@provatia/tokens/parts/focus";
+import { FRAME } from "@provatia/tokens/parts/frame";
 import { css, html, LitElement, type PropertyValues } from "lit";
 
 import { LocalizedElement } from "../localized-element.js";
@@ -41,6 +42,7 @@ class ProvatiaVolumeControl extends LocalizedElement {
 
   static override styles = [
     FOCUS,
+    FRAME,
     css`
       :host {
         display: inline-flex;
@@ -59,6 +61,7 @@ class ProvatiaVolumeControl extends LocalizedElement {
         display: none;
       }
       input {
+        display: block;
         inline-size: calc(3 * var(--provatia-semantic-size-target));
         min-height: var(--provatia-semantic-size-target);
         margin: 0;
@@ -103,26 +106,28 @@ class ProvatiaVolumeControl extends LocalizedElement {
     );
     return html`<label for="volume" lang=${language}
         >${strings.media.volume}</label
-      ><input
-        id="volume"
-        part="volume"
-        type="range"
-        min="0"
-        max="100"
-        step=${STEP_PERCENT}
-        lang=${language}
-        .value=${String(percent)}
-        aria-valuetext=${shown}
-        @input=${(event: Event) => {
-          const volume = Number((event.target as HTMLInputElement).value) / 100;
-          keepVolume(volume);
-          if (this.media !== undefined) {
-            this.media.volume = volume;
-            this.media.muted = false;
-          }
-          this.requestUpdate();
-        }}
-      /><span part="value" aria-hidden="true">${shown}</span>`;
+      ><span class="provatia-frame"
+        ><input
+          id="volume"
+          part="volume"
+          type="range"
+          min="0"
+          max="100"
+          step=${STEP_PERCENT}
+          lang=${language}
+          .value=${String(percent)}
+          aria-valuetext=${shown}
+          @input=${(event: Event) => {
+            const volume =
+              Number((event.target as HTMLInputElement).value) / 100;
+            keepVolume(volume);
+            if (this.media !== undefined) {
+              this.media.volume = volume;
+              this.media.muted = false;
+            }
+            this.requestUpdate();
+          }} /></span
+      ><span part="value" aria-hidden="true">${shown}</span>`;
   }
 }
 

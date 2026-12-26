@@ -6,6 +6,7 @@
  * `crates/provatia-authoring/tests/formulas.json` holds both to one form.
  */
 import { fenced } from "./fences.js";
+import { lettersOf } from "./math-letters.js";
 
 /** The elements that only hold others side by side. */
 const ROWS = "mrow, mstyle, mpadded";
@@ -49,6 +50,12 @@ const RAISED_END =
 
 /** A kind of script, by the name of its element in HTML. */
 export type ScriptKind = keyof typeof WRITTEN;
+
+/** How text gives a formula, and a script of the kind `kind` after `before`. */
+export interface Writing {
+  readonly formula: (formula: Element) => string;
+  readonly script: (kind: ScriptKind, text: string, before: string) => string;
+}
 
 /** A part of a formula. */
 interface Part {
@@ -148,7 +155,10 @@ export function scriptOnOneLine(
   return sign + inBrackets(script);
 }
 
-/** `formula`, a `math` element or a part of one, on one line. */
+/**
+ * `formula`, a `math` element or a part of one, on one line, its letters in the
+ * alphabet that a `mathvariant` gives them.
+ */
 export function formulaOnOneLine(formula: Element): string {
   const held = [...formula.children];
   const partsOf = (elements: readonly Element[]) =>
@@ -244,7 +254,13 @@ export function formulaOnOneLine(formula: Element): string {
     ? sideBySide(partsOf(held))
     : // Signs that show nothing stand between a function and what it is of,
       // and between two factors.
-      formula.textContent
+      (formula.matches("mi, mn") ? lettersOf(formula) : formula.textContent)
         .replaceAll("\u2061", " ")
         .replaceAll(/[\u2062-\u2064]/g, "");
 }
+
+/** The writing of a line that is shown. */
+export const ON_ONE_LINE: Writing = {
+  formula: formulaOnOneLine,
+  script: scriptOnOneLine,
+};

@@ -6,12 +6,14 @@ import type { HighlightId } from "@provatia/attempt-controller";
  * holds, as a field; what an interaction shows in a slot, as a choice in its
  * control or what an answer lacks, but for its prompt and its passage; what
  * shows no text, as the source of a formula, the brackets of ruby, and the
- * reading of ruby that a screen reader alone is given; and the card of a
- * support, which comes and goes with the support, and would move the text
- * after it.
+ * reading of ruby that a screen reader alone is given; what is hidden from a
+ * screen reader, as the annotation of ruby and content whose speech is
+ * suppressed, where the control of a highlight would have no name (WCAG 2.2,
+ * 4.1.2); and the card of a support, which comes and goes with the support, and
+ * would move the text after it.
  */
 const NOT_TEXT =
-  'button, input, select, textarea, label, script, style, annotation, annotation-xml, rp, .qti-visually-hidden, [data-response-identifier] > [slot]:not([slot="prompt"], [slot="passage"]), [data-provatia-card], [contenteditable], [role=button]:not([data-provatia-highlight]), [role=checkbox], [role=radio], [role=option], [role=slider], [role=textbox], [role=listbox], [role=combobox]';
+  'button, input, select, textarea, label, script, style, annotation, annotation-xml, rp, .qti-visually-hidden, [aria-hidden=true], [data-response-identifier] > [slot]:not([slot="prompt"], [slot="passage"]), [data-provatia-card], [contenteditable], [role=button]:not([data-provatia-highlight]), [role=checkbox], [role=radio], [role=option], [role=slider], [role=textbox], [role=listbox], [role=combobox]';
 
 /** What marks the elements the highlights add to the content. */
 export const ADDED = "data-provatia-highlight";

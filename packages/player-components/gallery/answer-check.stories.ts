@@ -21,6 +21,8 @@ interface Arguments {
   readonly moves: Partial<AvailableMoves>;
   /** Whether the end waits for every answer. */
   readonly endWaits: boolean;
+  /** Whether questions may follow that the moves do not hold. */
+  readonly questionsFollow: boolean;
   /** Whether the attempt is being ended. */
   readonly busy: boolean;
   /** Whether the control that ends has the focus. */
@@ -42,6 +44,7 @@ function render(story: Arguments): HTMLElement {
   check.questions = story.questions;
   check.position = "I4" as ItemKey;
   check.endWaits = story.endWaits;
+  check.questionsFollow = story.questionsFollow;
   check.busy = story.busy;
   check.dir = story.direction;
   if (story.focused) {
@@ -77,6 +80,7 @@ const META: Meta<Arguments> = {
     questions: {},
     moves: {},
     endWaits: false,
+    questionsFollow: false,
     busy: false,
     focused: false,
     direction: "ltr",
@@ -93,6 +97,20 @@ export const Default: Story = {};
  * no end, and says when it comes.
  */
 export const Waits: Story = { args: { endWaits: true } };
+
+/**
+ * The end waits for every answer, each question is answered, and a stage of an
+ * adaptive section is still to come: the page leads to it.
+ */
+export const StageToCome: Story = {
+  args: {
+    answered: ["I1", "I2", "I3", "I4"],
+    flagged: [],
+    endWaits: true,
+    questionsFollow: true,
+    moves: { next: true, end_test: false },
+  },
+};
 
 /**
  * On a phone, two flagged items: one stands for ten questions, of which one is
