@@ -20,7 +20,7 @@ use super::item_summary::ItemSummary;
 use super::objects::Hold;
 use super::roots::{self, PathHolder};
 use super::{Location, modules, referrers, topics};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TenantId};
 use crate::tenancy::authentication::Credential;
@@ -48,8 +48,6 @@ pub(crate) struct VersionPath {
     ),
     responses(
         (status = 200, description = "The version's QTI document", body = String, content_type = "application/xml"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such content object or version, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),
@@ -633,7 +631,7 @@ pub(super) async fn load(
     let missing = || {
         ApiError::not_found(format!(
             "the {} {id} has no version {}",
-            id.kind.noun(),
+            id.kind.name(),
             path.version
         ))
     };
@@ -676,7 +674,7 @@ fn identifier_in_use(kind: ContentKind, identifier: &str) -> ApiError {
         Code::QtiIdentifierInUse,
         format!(
             "the QTI identifier {identifier} is in use by another {}",
-            kind.noun()
+            kind.name()
         ),
     )
 }

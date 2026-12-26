@@ -8,7 +8,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::{ends, not_found};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::cat_engines;
 use crate::database::Transaction;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
@@ -24,16 +24,15 @@ use crate::tenancy::scope::Scope;
     tag = "deliveries",
     summary = "Delete a delivery",
     description = "Deletes the delivery, whose attempts must all be completed, with every attempt, response, \
-                   candidate file, activity trail, and result of it. The delivery and its attempts are no longer \
-                   retrievable once the request is accepted, which the event `delivery.deleted` records; their data \
-                   is removed in the background, in a time that grows with the number of attempts and files, and \
-                   the event `delivery.removed` about the delivery records when it is.",
+                   candidate file, activity trail, and result of it. Once the request is accepted, which the event \
+                   `delivery.deleted` records, the delivery and its attempts are no longer retrievable, and its \
+                   asset URLs open nothing. Their data is removed in the background, in a time that grows with the \
+                   number of attempts and files, and the event `delivery.removed` about the delivery records when \
+                   it is.",
     params(("delivery" = DeliveryId, Path, description = "The delivery")),
     responses(
         (status = 202, description = "The deletion is accepted; the event `delivery.removed` marks its end"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "An attempt of the delivery is open: `delivery_in_use`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "An attempt of the delivery is open: `delivery_in_use`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),

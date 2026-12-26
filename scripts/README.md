@@ -11,7 +11,8 @@ What checks, starts, and releases the repository as a whole, run from its root. 
 | `gallery-image/` | The container image the galleries' screenshots are taken in |
 | `compose.yaml` | The checks that run from an image: the shell scripts, and every commit for secrets |
 | `serve-local.sh` | The [local start](../README.md#run-the-whole-system-locally) |
-| `build-release.ts`, `crate-notices.sh` | The [release build](../docs/releasing.md), and the notices of the crates an executable holds |
+| `build-release.ts` | The [release build](../docs/releasing.md) |
+| `executable-notices.sh`, `notices/` | The licences, the notices, and the software bill of materials of an executable, in a release and in an image, and the texts that nothing it is built from brings along |
 | `bundles/` | What the bundles of the player and of both interfaces take beside Vite: plugins of their builds, the compressed copies that a service sends, and what the measurements of their size read |
 | `changed-parts.ts` | What each job of CI runs for a change |
 | `lib/` | What the scripts share, and what one of them keeps apart for its test |

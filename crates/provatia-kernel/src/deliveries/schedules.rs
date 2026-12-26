@@ -19,18 +19,24 @@ use crate::timestamps::timestamp;
 /// test of a testing programme has a handful.
 pub(crate) const MAX_SCHEDULED_PARTS: usize = 100;
 
-/// When one test part opens and closes.
+/// When one test part opens and closes, by the kernel's clock. An attempt
+/// that starts while the part is open begins in it, with the time left until
+/// it closes, and one that starts later passes over it, its items closed
+/// without a response.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub(crate) struct ScheduledPart {
     /// The QTI identifier of the test part.
     #[schema(value_type = String)]
     pub(crate) test_part: Identifier,
-    /// When the part opens, an RFC 3339 time: no attempt enters it before.
+    /// When the part opens, an RFC 3339 time: an attempt that comes to it
+    /// before awaits it, its time standing still.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) opens_at: OffsetDateTime,
-    /// When the part closes, an RFC 3339 time after `opens_at`: later for
-    /// an attempt by its additional time, and by the time it was suspended
-    /// or granted in the part or stayed in the one before after `opens_at`.
+    /// When the part closes, an RFC 3339 time after `opens_at`: the kernel
+    /// ends it with the responses recorded, whether or not the candidate is
+    /// connected. It closes later for an attempt by its additional time, and
+    /// by the time it was suspended or granted in the part or stayed in the
+    /// one before after `opens_at`.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) closes_at: OffsetDateTime,
 }

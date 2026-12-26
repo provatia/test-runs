@@ -127,28 +127,33 @@ impl AttemptStatus {
     }
 }
 
-/// Why the candidate's position last changed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(crate) enum PositionChange {
-    /// The attempt started at its first item.
-    Started,
-    /// The candidate moved, out of the last test part included.
-    Moved,
-    /// The maximum time of a timed unit elapsed, which ended it: in a test
-    /// part navigated in linear mode, the candidate moved past a section,
-    /// and when the unit was the test, the attempt ended.
-    TimeLimitElapsed,
-    /// The candidate ended the attempt.
-    Ended,
-    /// A client terminated the attempt.
-    Terminated,
-    /// The delivery's end completed the attempt.
-    DeliveryEnded,
-    /// The scheduled test part the attempt awaited opened, and the
-    /// candidate is at its first item.
-    TestPartOpened,
+provatia_api::named_values! {
+    /// Why the candidate's position last changed.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum PositionChange(
+        "a change of the position",
+        "Why the candidate's position last changed."
+    ) {
+        /// The attempt started at its first item.
+        Started = "started",
+        /// The candidate moved, out of the last test part included.
+        Moved = "moved",
+        /// The maximum time of a timed unit elapsed, which ended it: in a test
+        /// part navigated in linear mode, the candidate moved past a section,
+        /// and when the unit was the test, the attempt ended. Or the
+        /// candidate's breaks reached the limit of the delivery, which ended
+        /// the one they were on.
+        TimeLimitElapsed = "time_limit_elapsed",
+        /// The candidate ended the attempt.
+        Ended = "ended",
+        /// A client terminated the attempt.
+        Terminated = "terminated",
+        /// The delivery's end completed the attempt.
+        DeliveryEnded = "delivery_ended",
+        /// The scheduled test part the attempt awaited opened, and the
+        /// candidate is at its first item.
+        TestPartOpened = "test_part_opened",
+    }
 }
 
 /// A test part as the candidate is told of it.

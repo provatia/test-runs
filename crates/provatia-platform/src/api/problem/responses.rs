@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use axum::http::{Method, StatusCode};
+use provatia_api::operations_mut;
 use provatia_api::responses::{challenged, described, unauthenticated};
-use provatia_api::{describe_request_problems, operations_mut};
 use utoipa::IntoResponses;
 use utoipa::openapi::path::Operation;
 use utoipa::openapi::response::Response as DescribedResponse;
@@ -43,8 +43,7 @@ pub(crate) const NO_ADMINISTRATOR: &str = "the request is no staff session of a 
 /// The request is none of an administrator who confirmed who they are.
 pub(crate) const NO_CONFIRMED_ADMINISTRATOR: &str = "the request is no staff session of a staff member who holds the administrator role: `administrator_required`; or its staff member did not confirm who they are within the last 10 minutes: `confirmation_required`";
 
-/// Adds to each operation of `description` the problems that follow from
-/// what it takes, as [`describe_request_problems`] does, and from the
+/// Adds to each operation of `description` the problems that follow from the
 /// secrets of its security requirements: 401, that it has none that is
 /// valid, and 403, that the secret lacks a scope, that a request that
 /// changes something comes from another origin, that a candidate's browser
@@ -52,7 +51,6 @@ pub(crate) const NO_CONFIRMED_ADMINISTRATOR: &str = "the request is no staff ses
 /// kernel, that the organisation is suspended. Each that takes anything
 /// reads the database, and so answers 500 and 503.
 pub(crate) fn describe_problems(description: &mut OpenApi) {
-    describe_request_problems(description);
     for (method, operation) in operations_mut(description) {
         let secrets = Secrets::of(operation);
         let takes_nothing = operation.security.is_none()

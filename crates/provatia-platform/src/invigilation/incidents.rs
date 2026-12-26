@@ -47,7 +47,9 @@ pub(crate) struct NewIncident {
     pub(crate) occurred_at: Option<OffsetDateTime>,
 }
 
-/// An incident, as the API writes it.
+/// An incident, as the API writes it. It is removed with its entry alone. Its
+/// text may hold personal data, so neither the audit trail nor the event log
+/// holds it.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema, sqlx::FromRow)]
 pub(crate) struct Incident {
     /// Its identifier.

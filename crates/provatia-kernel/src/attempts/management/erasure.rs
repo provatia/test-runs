@@ -15,7 +15,7 @@ use utoipa::ToSchema;
 
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::stages;
 use crate::cat_engines::calls;
 use crate::database::notifications::Subject;
@@ -64,18 +64,16 @@ pub(crate) struct Erasure {
                    `candidate.erased` records; their data is removed in the background, in a time that grows with \
                    their number and their files, and the event `candidate.removed` records when it is, after which \
                    the kernel holds nothing derived from the candidate's identifier or from the attempts' PNP \
-                   documents, the idempotency keys of their starts included. Both events name the erasure by the \
-                   identifier the answer gives. Events about the attempts stay.",
+                   documents, the idempotency keys of their starts included: a start repeated with its key is \
+                   answered with `not_found` until then, and starts a new attempt from then on. Both events name \
+                   the erasure by the identifier the answer gives, and list the attempts erased: none, where no \
+                   attempt bears the identifier, as when it was mistyped. Events about the attempts stay.",
     params(
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions. Once the erasure's data is removed, the key is forgotten"),
     ),
     request_body(content = EraseCandidate, content_type = "application/json"),
     responses(
         (status = 202, description = "The erasure is accepted, or was by the first request with the idempotency key; the event `candidate.removed` naming it marks its end", body = Erasure),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body or the idempotency key is invalid: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),

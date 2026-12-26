@@ -30,7 +30,7 @@ const CLOSED: ExaminationInFull = {
   title: "Mathematics",
   state: "closed",
   entries: 32,
-  entries_absent: 3,
+  entries_not_taken: 3,
 };
 
 const ABSENT = ["Dimas", "Eka", "Mega"].map((name) => absentEntry(name));
@@ -47,12 +47,14 @@ interface Asked {
 }
 
 /**
- * Shows the screen of the absent as the platform answers it, where the
- * examinations open are `open` and the make-up examination has `rooms`, and
- * the entering is answered by `enter`.
+ * Shows the screen of the absent as the platform answers it, where `absent`
+ * never entered their code and `refused` were not admitted, the examinations
+ * open are `open`, and the make-up examination has `rooms`, and the entering
+ * is answered by `enter`.
  */
 function showAbsent({
   absent = ABSENT,
+  refused = [],
   open = [PHYSICS, MAKE_UP],
   rooms = [],
   makeUp = {},
@@ -61,6 +63,7 @@ function showAbsent({
   enter = () => ({ added: [] }),
 }: {
   readonly absent?: readonly object[];
+  readonly refused?: readonly object[];
   readonly open?: readonly object[];
   readonly rooms?: readonly string[];
   readonly makeUp?: Partial<ExaminationInFull>;
@@ -86,7 +89,7 @@ function showAbsent({
       return enter(asked.length);
     }
     if (path.includes("/entries?")) {
-      return { data: absent };
+      return { data: path.includes("refused") ? refused : absent };
     }
     if (path.includes("state=")) {
       return { data: path.includes("published") ? open : [] };
@@ -128,14 +131,19 @@ const opening = ({ opens_at: opens }: ListedExamination) =>
 
 const headingOf = (host: HTMLElement) => host.querySelector("h1")?.textContent;
 
-/** platform/staff-interface/examinations#Three who never came */
-test("a closed examination says how many were absent, and names the first ten", async () => {
+/** Rina, who waited to be admitted when the examination closed. */
+const NOT_ADMITTED = absentEntry("Rina", { state: "refused" });
+
+/** platform/staff-interface/examinations#Three who did not take it */
+test("a closed examination says how many did not take it, and names the first ten", async () => {
   const many = Array.from({ length: 10 }, (_, place) =>
     absentEntry(`Candidate ${String(place)}`),
   );
   const show = (examination: ExaminationInFull, absent: readonly object[]) => {
     const asked = answerRequests((path) =>
-      path.includes("/entries?") ? { data: absent } : examination,
+      path.includes("/entries?")
+        ? { data: path.includes("refused") ? [NOT_ADMITTED] : absent }
+        : examination,
     );
     const { host } = showScreen(
       <ExaminationScreen id={CLOSED.id} me={COORDINATOR} />,
@@ -143,20 +151,47 @@ test("a closed examination says how many were absent, and names the first ten", 
     return { host, asked };
   };
 
-  const { host, asked } = show(CLOSED, ABSENT);
-  await expect.poll(() => host.textContent).toContain("Dimas, Eka, and Mega");
+  const { host, asked } = show(CLOSED, ABSENT.slice(1));
+  await expect.poll(() => host.textContent).toContain("Eka, Mega, and Rina");
   expect(host.textContent).toContain(WORDS.count(3));
   expect(asked().filter((path) => path.includes("/entries"))).toEqual([
     "/v1/examinations/exm_1/entries?state=absent&limit=10",
+    "/v1/examinations/exm_1/entries?state=refused&limit=10",
   ]);
   expect(host.querySelector(`a[href$="/absent"]`)?.textContent).toBe(
     WORDS.enter,
   );
 
-  const large = show({ ...CLOSED, entries_absent: 22 }, many).host;
+  const large = show({ ...CLOSED, entries_not_taken: 22 }, many).host;
   await expect
     .poll(() => large.textContent)
     .toContain(`Candidate 9, and ${WORDS.others(12)}`);
+});
+
+/** platform/staff-interface/examinations#One who waited when it closed */
+test("whoever entered the code and was not admitted is entered with the others, and told apart", async () => {
+  const { host, asked } = showAbsent({
+    refused: [NOT_ADMITTED],
+    enter: () => ({ added: ADDED }),
+  });
+  await shownButton(host, entering(4, MAKE_UP.title));
+  expect(
+    Array.from(host.querySelectorAll("[type=checkbox]"), (box) => {
+      const described = box.getAttribute("aria-describedby") ?? "";
+      return document.getElementById(described)?.textContent;
+    }),
+  ).toEqual([
+    "2027-Dimas",
+    "2027-Eka",
+    "2027-Mega",
+    `2027-Rina. ${WORDS.notAdmitted}`,
+  ]);
+
+  press(buttonOf(host, entering(4, MAKE_UP.title)));
+  await expect.poll(() => asked).toHaveLength(1);
+  expect(asked[0]?.body).toMatchObject({
+    candidate_records: ["cnd_Dimas", "cnd_Eka", "cnd_Mega", "cnd_Rina"],
+  });
 });
 
 /** platform/staff-interface/examinations#Make-up examination among those of a term */
@@ -244,7 +279,7 @@ test("the absent chosen are entered at once in the only room, and each has a new
     },
   ]);
   expect(host.querySelector(".staff-lead")?.textContent).toBe(
-    `${opening(MAKE_UP)}, Lab 2. ${WORDS.stayAbsent(CLOSED.title)}`,
+    `${opening(MAKE_UP)}, Lab 2. ${WORDS.stays(CLOSED.title)}`,
   );
   const rows = host.querySelectorAll(".provatia-row");
   expect([...rows].map((row) => row.textContent)).toEqual([

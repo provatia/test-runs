@@ -58,4 +58,4 @@ refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/events?after=latest" \
 
 An event is deleted 90 days after it was recorded, the earliest first, within the hour. A read after a position that a deleted event follows is refused with 410 and `position_expired`, as the [kernel's](../kernel-api/events.md#how-long-events-are-kept) is, and the refusal's `position` is that of the log's last event. The client takes it, reads again the resources it keeps something of, and then the events after it.
 
-The [audit trail](audit.md) and the [record of an entry](invigilation.md#record-of-an-entry) are kept longer, as long as the organisation and the entry.
+The [audit trail](audit.md) and the record of an entry, `GET /v1/examinations/{examination}/entries/{entry}/record`, are kept longer, as long as the organisation and the entry.

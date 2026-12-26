@@ -773,7 +773,6 @@ impl ListedExamination {
     params(ExaminationFilter, PageQuery),
     responses(
         (status = 200, description = "A page of examinations", body = Page<ListedExamination>),
-        (status = 422, description = "The state, `awaiting`, the order, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
@@ -988,12 +987,12 @@ pub(crate) struct ExaminationInFull {
     /// The entries it has, without those withdrawn.
     #[schema(minimum = 0)]
     entries: i64,
-    /// Those of them that are `absent`, whose candidates have not entered
-    /// their access code, or made no attempt before their admission ended:
-    /// in an examination with rooms, those in the rooms that `rooms` names,
-    /// for a staff member who is not an administrator.
+    /// Those of them that are `absent` or `refused`, whose candidates did not
+    /// take the examination once it is closed: in an examination with rooms,
+    /// those in the rooms that `rooms` names, for a staff member who is not an
+    /// administrator.
     #[schema(minimum = 0)]
-    entries_absent: i64,
+    entries_not_taken: i64,
     /// The rooms of its entries, in order of their names: in an examination
     /// with rooms, those the assignments of a staff member who is not an
     /// administrator cover.
@@ -1189,7 +1188,7 @@ pub(crate) async fn get(
     let mut found = found(&mut transaction, examination).await?;
     let tag = changes::entity_tag(&found);
     let covered = assignments::coverage(&mut transaction, actor, examination).await?;
-    let (entries, entries_absent) =
+    let (entries, entries_not_taken) =
         entries::count(&mut transaction, examination, covered.rooms()).await?;
     let first_released_at = entries::load_first_release(&mut transaction, examination).await?;
     let deletes_at = if found.state == ExaminationState::Closed {
@@ -1259,7 +1258,7 @@ pub(crate) async fn get(
             )
             .await?,
             entries,
-            entries_absent,
+            entries_not_taken,
             rooms,
             maximum_seconds: (described.as_deref())
                 .and_then(|described| breaks::maximum_time(described, &BTreeMap::new(), None))

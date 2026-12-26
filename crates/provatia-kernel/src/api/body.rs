@@ -38,28 +38,3 @@ pub(crate) fn item_key(value: &Value) -> Result<ItemKey, String> {
         .parse()
         .map_err(|error: ItemKeyError| format!("must be an item key: {error}"))
 }
-
-#[cfg(test)]
-mod tests {
-    use provatia_api::member::{self, Enumeration};
-
-    /// Asserts that the schema of `T` lists values, and that each reads as
-    /// a value of `T`.
-    fn assert_lists_its_values<T: Enumeration>() {
-        let values = member::values::<T>();
-        assert!(!values.is_empty(), "{}", std::any::type_name::<T>());
-        for value in values {
-            assert!(
-                member::enumerated::<T>(&serde_json::Value::from(value.as_str())).is_ok(),
-                "{value}"
-            );
-        }
-    }
-
-    #[test]
-    fn each_enumeration_of_the_api_lists_its_values() {
-        assert_lists_its_values::<crate::id::ContentKind>();
-        assert_lists_its_values::<crate::deliveries::DeliveryState>();
-        assert_lists_its_values::<crate::deliveries::ReviewPolicy>();
-    }
-}

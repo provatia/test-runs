@@ -21,7 +21,7 @@ use time::OffsetDateTime;
 
 use super::authentication::Candidate;
 use super::changes::{Change, ItemPath, SavedResponses, applies, record};
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid};
 use crate::attempts::AttemptState;
 use crate::attempts::files::{self, NewFile};
 use crate::attempts::rejections::{Input, input_rejected, suspended};
@@ -121,12 +121,11 @@ struct Upload {
     request_body(content = Vec<u8>, content_type = "*/*", description = "The file, at most 20 MB, declared in its media type"),
     responses(
         (status = 200, description = "The upload is recorded, or was recorded before", body = SavedResponses),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 20 MB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A query parameter is invalid, or the interaction bound to the response does not accept the file's media type: `invalid_request`, `invalid_response`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 413, description = "The body is longer than 20 MB: `body_too_large`"),
+        (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`"),
+        (status = 422, description = "A query parameter is invalid, or the interaction bound to the response does not accept the file's media type: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),
@@ -176,9 +175,8 @@ pub(crate) async fn upload(
                 ("Content-Security-Policy" = String, description = "`sandbox`"),
             ),
         ),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, no file of the attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is suspended: `attempt_suspended`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, no file of the attempt, or an identifier of another type: `not_found`"),
+        (status = 409, description = "The attempt is suspended: `attempt_suspended`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

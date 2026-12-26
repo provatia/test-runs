@@ -335,14 +335,14 @@ fn refuse_repeated_identifiers(documents: &[PackagedDocument]) -> Result<(), Api
     let mut declared = BTreeSet::new();
     let errors: Vec<Invalid> = documents
         .iter()
-        .filter(|document| !declared.insert((document.kind.noun(), &document.qti_identifier)))
+        .filter(|document| !declared.insert((document.kind.name(), &document.qti_identifier)))
         .map(|document| {
             Invalid::file(
                 document.path.as_str(),
                 None,
                 format!(
                     "another {} of the package declares the QTI identifier {}",
-                    document.kind.noun(),
+                    document.kind.name(),
                     document.qti_identifier
                 ),
             )

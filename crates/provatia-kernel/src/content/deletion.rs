@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::objects::{self, Hold};
 use super::{not_found, pins, versions};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::database::{Transaction, tenant_transaction};
 use crate::deliveries;
 use crate::id::{ContentId, ContentKind, DeliveryId, TestId};
@@ -26,9 +26,7 @@ use crate::tenancy::scope::Scope;
     params(("content" = ContentId, Path, description = "The content object")),
     responses(
         (status = 204, description = "The content object was deleted"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such content object, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "A delivery, a test version, or the latest version of another content object references a version of the content object, which `referenced_by` names: `content_in_use`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "A delivery, a test version, or the latest version of another content object references a version of the content object, which `referenced_by` names: `content_in_use`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
@@ -69,7 +67,7 @@ pub(crate) async fn delete(
             Code::ContentInUse,
             format!(
                 "the {} {id} is referenced by the deliveries, test versions, and content referenced_by lists, so it stays",
-                id.kind.noun()
+                id.kind.name()
             ),
         )
         .with_referenced_by(deliveries, pinning, referring));
@@ -81,7 +79,7 @@ pub(crate) async fn delete(
             Code::ContentInUse,
             format!(
                 "the {} {id} is referenced by deliveries whose removal is in progress; it can be deleted once their removal ends",
-                id.kind.noun()
+                id.kind.name()
             ),
         )
         .with_referenced_by(Vec::new(), Vec::new(), Vec::new()));

@@ -90,7 +90,7 @@ Then, for each test that courses are to have:
      --header "Content-Type: application/zip" --data-binary @test.zip
    ```
 
-3. After a correction, both do the same again, which stores a next version of the test and of each of its questions, for whoever chooses the test from then on. `GET /v1/deliveries?test=<test>` lists the deliveries made before: one [rescoring](kernel-api/deliveries.md#rescoring-a-delivery) of each with that version of the test brings the new scores to the gradebooks.
+3. After a correction, both do the same again, which stores a next version of the test and of each of its questions, for whoever chooses the test from then on. `GET /v1/deliveries?test=<test>` lists the deliveries made before: one `POST /v1/deliveries/<delivery>/rescoring` for each, with that version of the test, brings the new scores to the gradebooks.
 
 ### Moodle
 
@@ -147,8 +147,8 @@ provatia-lti-tool link bind --issuer https://platform.example --deployment-id de
 ```
 
 - `--attempt-limit` sets how many attempts a learner may complete. Without it, a link bound before keeps its limit.
-- A delivery of a test with adaptive sections needs the credentials of its CAT engine, so it is created through the [kernel's API](kernel-api/deliveries.md) and then chosen in the picker.
-- A test with an outcome that a person scores, as an essay's, stands in the picker with no choice, since nobody can mark it there. Who marks through the [kernel's API](kernel-api/results.md) creates its delivery there too, which can then be chosen in the picker.
+- A delivery of a test with adaptive sections needs the credentials of its CAT engine, so it is created through the [kernel's API](kernel-api/adaptive-tests.md) and then chosen in the picker.
+- A test with an outcome that a person scores, as an essay's, stands in the picker with no choice, since nobody can mark it there. Who marks through the [kernel's API](kernel-api/scoring.md) creates its delivery there too, which can then be chosen in the picker.
 - The picker's URL holds a secret, valid for an hour, and takes one choice. One posted again, as by a second click, returns the first one's link. "Cancel" returns to the learning platform without a link.
 
 ## Launches
@@ -225,7 +225,7 @@ sequenceDiagram
   end
 ```
 
-- A score is published when a result is created, becomes final, or is revised, for each line item that a launch of the attempt gave with the score scope: `SCORE`, or 0 when it is negative, of the maximum that the version of the test which scored it declares, as `FullyGraded` or, while a mark is awaited, `PendingManual`: again so once a [rescoring](kernel-api/deliveries.md#rescoring-a-delivery) lets a mark go, with the points of the other questions, until another is given. A test without a maximum above 0 has none.
+- A score is published when a result is created, becomes final, or is revised, for each line item that a launch of the attempt gave with the score scope: `SCORE`, or 0 when it is negative, of the maximum that the version of the test which scored it declares, as `FullyGraded` or, while a mark is awaited, `PendingManual`: again so once a rescoring lets a mark go, with the points of the other questions, until another is given. A test without a maximum above 0 has none.
 - Of two instances that read the same events, one moves the position. A score sent by an instance that stopped before deleting it is sent again, 1 s later, since Assignment and Grade Services, section 3.4.9, requires the timestamps of a line item and user to increase, and Moodle compares them in whole seconds.
 - The result of an attempt may be read before the launch that started it has recorded it, or the launch may never do so, as when the tool stops. The launch is stored before the kernel is asked for an attempt, so the read that finds a result of an attempt not recorded asks the kernel for its candidate, and records it as the launch would. A launch cut off is settled an hour after it began, longer than any can run: the tool asks the kernel once for the learner's attempts in the delivery, records those not recorded, and deletes the launch.
 - A test placed twice, or an activity deleted and added again with the same delivery, shows a learner the same attempt. Its score reaches the new column of the gradebook once the learner has launched the new link, within about a minute, and a mark corrected later reaches every column. A column whose learner has not launched its link stays empty.
@@ -306,7 +306,7 @@ curl --fail-with-body "$PROVATIA_KERNEL_PUBLIC_URL/v1/erasures" --header "Author
   --json "{\"candidate\": \"$candidate\"}"
 ```
 
-[Erasing a candidate](kernel-api/attempts.md#erasing-a-candidate) says when the kernel's data is gone. Keep the `candidate` as long as there is a backup from before, which [brings the learner back](operating.md#what-was-ended-since-a-backup).
+The kernel's data is gone once its [event](kernel-api/events.md#event-types) `candidate.removed` says so. Keep the `candidate` as long as there is a backup from before, which [brings the learner back](operating.md#what-was-ended-since-a-backup).
 
 ### A learning platform that leaves
 

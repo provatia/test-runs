@@ -79,7 +79,6 @@ struct Held {
     ),
     responses(
         (status = 200, description = "A page of the examinations that hold it", body = Page<ExaminationOfQuestion>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

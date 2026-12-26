@@ -348,13 +348,13 @@ impl fmt::Debug for Confirm {
     description = "Confirms who the staff member of the request's staff session is, given their password and the \
                    one-time password of the current time step or the one before, later than the last one accepted. \
                    For 10 minutes the staff session then makes the requests that need a confirmation, as it does \
-                   for 10 minutes after its sign-in. A wrong password and a wrong code are refused alike, are \
-                   counted with the failed sign-ins, and are refused while sign-ins are.",
+                   for 10 minutes after its sign-in. It goes on with another cookie, and a request still under way \
+                   with the former one, such as another tab's, is refused with 401. A wrong password and a wrong \
+                   code are refused alike, are counted with the failed sign-ins, and are refused while sign-ins are.",
     request_body(content = Confirm, content_type = "application/json"),
     responses(
         (status = 204, description = "The staff member confirmed who they are", headers(("Set-Cookie" = String, description = "The staff session's cookie from now on; the former one ends"))),
         (status = 403, description = "the password or the code is wrong: `reauthentication_failed`"),
-        (status = 422, description = "A member is missing, unknown, or no string: `invalid_request`"),
         (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = [])),
@@ -431,7 +431,6 @@ pub(crate) struct OwnStaffSession {
     params(PageQuery),
     responses(
         (status = 200, description = "A page of staff sessions", body = Page<OwnStaffSession>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]

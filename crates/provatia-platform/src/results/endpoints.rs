@@ -289,7 +289,6 @@ impl ResultsFilter {
     responses(
         (status = 200, description = "A page of results", body = Page<ResultsOfEntry>),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        (status = 422, description = "`starts_with` holds a control character, or `not_rescored`, the limit, or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -452,7 +451,6 @@ fn results_of_each(
     params(("record" = CandidateRecordId, Path, description = "The candidate record"), PageQuery),
     responses(
         (status = 200, description = "A page of results", body = Page<ResultsInExamination>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),

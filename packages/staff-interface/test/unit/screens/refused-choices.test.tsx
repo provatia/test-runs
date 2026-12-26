@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { ReadsOfScreen } from "../../../src/api/reads.tsx";
 import { ENGLISH } from "../../../src/locales/english.ts";
 import { StaffMemberScreen } from "../../../src/screens/settings/staff-members/staff-member.tsx";
-import { answerRequests, buttonOf, showScreen } from "../../support.tsx";
+import { answerRequests, shownButton, showScreen } from "../../support.tsx";
 
 const BUSY = { status: 503, code: "temporarily_unavailable", detail: "busy" };
 
@@ -52,6 +52,6 @@ test("the examinations of an assignment are asked for again once they were refus
   await expect.poll(() => host.textContent).toContain(ENGLISH.retry);
   expect(host.querySelectorAll("[role=alert]")).toHaveLength(1);
   isBusy = false;
-  buttonOf(host, ENGLISH.retry).click();
+  (await shownButton(host, ENGLISH.retry)).click();
   await expect.poll(() => host.textContent).toContain("Mars");
 });

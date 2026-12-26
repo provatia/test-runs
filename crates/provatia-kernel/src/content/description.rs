@@ -27,19 +27,20 @@ use super::references::{self, Referenced};
 use super::versions::{self, VersionPath};
 use super::{Location, interactions, parts};
 use crate::api::blocking;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TestId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// Defines a type of the API that holds a `provatia_qti` enumeration and is
-/// written as the enumeration's token, which its schema lists.
+/// written as the enumeration's token. Its schema lists the tokens, and its
+/// comment describes them there.
 macro_rules! qti_token {
-    ($(#[$meta:meta])* $name:ident) => {
-        $(#[$meta])*
+    ($(#[doc = $description:literal])+ $name:ident) => {
+        $(#[doc = $description])+
         #[derive(Debug)]
-        pub(super) struct $name(provatia_qti::$name);
+        pub(crate) struct $name(pub(crate) provatia_qti::$name);
 
         impl Serialize for $name {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -51,6 +52,7 @@ macro_rules! qti_token {
             fn schema() -> RefOr<Schema> {
                 ObjectBuilder::new()
                     .schema_type(Type::String)
+                    .description(Some(concat!($($description),+).trim()))
                     .enum_values(Some(
                         provatia_qti::$name::ALL.iter().map(|value| value.token()),
                     ))
@@ -259,9 +261,7 @@ impl ContentDescription {
     ),
     responses(
         (status = 200, description = "The version's description", body = ContentDescription),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such content object or version, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The version is of a section document that takes too much memory with what it leads to: `invalid_content`, naming it in `errors`; or the query holds a parameter that the endpoint does not take: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The version is of a section document that takes too much memory with what it leads to: `invalid_content`, naming it in `errors`; or the query holds a parameter that the endpoint does not take: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),

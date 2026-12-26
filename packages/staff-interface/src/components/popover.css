@@ -6,10 +6,13 @@
   /* It is in the top layer, of which the axe-core rules know nothing. */
   z-index: 1;
   box-sizing: border-box;
+  /* As wide as what it holds, wherever it stands: a place too narrow for it
+     is passed over, and does not squeeze it. */
+  width: max-content;
   min-width: calc(var(--provatia-semantic-size-column) / 2);
   max-width: min(
     var(--provatia-semantic-size-column),
-    calc(100% - 2 * var(--provatia-semantic-space-inset-control))
+    calc(100dvw - 2 * var(--provatia-semantic-space-inset-control))
   );
   /* A form taller than the screen scrolls within it, its last field and
      its button reachable. The bound is the same wherever it stands: a browser
@@ -24,8 +27,9 @@
 }
 
 /*
- * Beneath its button where it fits there, or else above it. What is taller
- * than the room of both stands beside the button, or over it on a phone.
+ * Beneath its button where it fits there, in line with one end of it if it can
+ * be, or else above it. What is taller than the room of both stands beside the
+ * button, or over it on a phone. A browser need not try more than five places.
  */
 @supports (position-area: block-end) {
   .provatia-popover {
@@ -34,12 +38,19 @@
     margin-block: var(--provatia-semantic-space-gap-small);
     position-area: block-end span-inline-end;
     position-try-fallbacks:
-      flip-inline,
-      flip-block,
-      flip-block flip-inline,
-      --provatia-beside,
+      flip-inline, --provatia-beneath, --provatia-above, --provatia-beside,
       --provatia-over;
   }
+}
+
+@position-try --provatia-beneath {
+  margin: var(--provatia-semantic-space-gap-small);
+  position-area: block-end;
+}
+
+@position-try --provatia-above {
+  margin: var(--provatia-semantic-space-gap-small);
+  position-area: block-start;
 }
 
 @position-try --provatia-beside {

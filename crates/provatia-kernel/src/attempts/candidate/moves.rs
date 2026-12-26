@@ -7,14 +7,14 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::member;
 use provatia_qti_runtime::{ItemKey, Move, TestState};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use super::completion::{require_answers, require_none_ahead};
 use super::view::{ItemView, current_view, present_current};
 use crate::api::body::{self, Members};
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code};
 use crate::asset_urls::AssetUrls;
 use crate::attempts::completion;
 use crate::attempts::rejections::{Input, input_rejected};
@@ -43,10 +43,7 @@ impl MoveCandidate {
         let mut members = body?;
         let save = members.required("save", member::short_string);
         let from = members.required("from", body::item_key);
-        let direction = members.required("move", |value| {
-            Direction::deserialize(value)
-                .map_err(|_| "must be next, previous, item, or end_test_part".to_owned())
-        });
+        let direction = members.required("move", member::enumerated::<Direction>);
         let item = members.optional("item", body::item_key);
         let to = match (direction, item) {
             (Some(Direction::Next), _) => Some(Destination::Item(Move::Next)),
@@ -107,7 +104,7 @@ impl utoipa::PartialSchema for MoveCandidate {
             .property(
                 "move",
                 RefBuilder::new()
-                    .ref_location_from_schema_name(Direction::name())
+                    .ref_location_from_schema_name(<Direction as ToSchema>::name())
                     .description(Some("Where the candidate moves.")),
             )
             .required("move")
@@ -130,25 +127,26 @@ impl ToSchema for MoveCandidate {
         )>,
     ) {
         schemas.push((
-            Direction::name().into_owned(),
+            <Direction as ToSchema>::name().into_owned(),
             <Direction as utoipa::PartialSchema>::schema(),
         ));
     }
 }
 
-/// Where a candidate moves.
-#[derive(Debug, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-enum Direction {
-    /// To the next item.
-    Next,
-    /// To the previous item.
-    Previous,
-    /// To the item `item` names.
-    Item,
-    /// Out of the current test part, to the first item of the next, or out
-    /// of the test after the last.
-    EndTestPart,
+provatia_api::named_values! {
+    /// Where a candidate moves.
+    #[derive(Debug, Clone, Copy)]
+    enum Direction("a direction of a move", "Where a candidate moves.") {
+        /// To the next item.
+        Next = "next",
+        /// To the previous item.
+        Previous = "previous",
+        /// To the item `item` names.
+        Item = "item",
+        /// Out of the current test part, to the first item of the next, or out
+        /// of the test after the last.
+        EndTestPart = "end_test_part",
+    }
 }
 
 /// Where a move leads.
@@ -222,19 +220,17 @@ impl ToSchema for MoveOutcome {
                    move to the next item first submits the item left. The move states the item the candidate was at, \
                    and is refused when that is no longer the current position. It carries an identifier: a move \
                    sent again with the identifier is answered with the item the candidate is at by then, \
-                   without moving them again. The answer is the item moved to, \
-                   presented, or the attempt: completed by a move out of the last test part, or awaiting the \
-                   opening of the next or a stage of an adaptive section.",
+                   without moving them again, and refused as any other where they are at none, as after the \
+                   move that ended the test: the attempt's state then says what became of it. The answer is the \
+                   item moved to, presented, or the attempt: completed by a move out of the last test part, or \
+                   awaiting the opening of the next or a stage of an adaptive section.",
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     request_body(content = MoveCandidate, content_type = "application/json"),
     responses(
         (status = 200, description = "The item moved to, or the attempt, completed or awaiting the opening of a test part or a stage of an adaptive section", body = MoveOutcome),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The stated position is not current, the move is not available, or leaves a timed unit before its minimum time has passed, or ends a test part, or leaves the last item of a stage, while the delivery's end waits for every answer and an item is not answered, or ends a test part of which questions are still to come while that end waits, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_position`, `move_not_available`, `minimum_time_not_elapsed`, `items_unanswered`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or the move submits the item left, as one does in a linear test part with individual submission, and a response breaks a constraint of its interaction where responses are validated: `invalid_request`, `invalid_response`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`"),
+        (status = 409, description = "The stated position is not current, the move is not available, or leaves a timed unit before its minimum time has passed, or ends a test part, or leaves the last item of a stage, while the delivery's end waits for every answer and an item is not answered, or ends a test part of which questions are still to come while that end waits, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_position`, `move_not_available`, `minimum_time_not_elapsed`, `items_unanswered`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 422, description = "The body is invalid, or the move submits the item left, as one does in a linear test part with individual submission, and a response breaks a constraint of its interaction where responses are validated: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use crate::api::pagination;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::breaks::{Breaks, CurrentBreak};
 use crate::attempts::plan::stored_key;
 use crate::attempts::session::begin_reading;
@@ -93,7 +93,9 @@ pub(crate) struct AttemptSummary {
     /// How many of its items have been presented to the candidate.
     #[schema(minimum = 0)]
     items_presented: i32,
-    /// How many of its items hold a response the candidate gave.
+    /// How many of its items hold a response the candidate gave: by a save, an
+    /// upload, a play, or an end-attempt interaction. A default counts once
+    /// the candidate has saved it, and a response cleared counts no longer.
     #[schema(minimum = 0)]
     items_responded: i32,
     /// Why it is suspended, while it is and where its suspension gave a
@@ -129,8 +131,6 @@ impl Attempt {
     params(("attempt" = AttemptId, Path, description = "The attempt")),
     responses(
         (status = 200, description = "The attempt", body = Attempt),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:read"])),
@@ -191,13 +191,12 @@ impl AttemptFilter {
     tag = "attempts",
     summary = "List the attempts of a delivery",
     description = "The delivery's attempts, oldest first, a page at a time, limited to those the filters given match, \
-                   each as it stands, without the PNP document it was started with.",
+                   each as it stands, without the PNP document it was started with. One whose time is up is listed \
+                   as it was until the kernel has completed it, about a second later, or longer where many are up \
+                   at once; retrieving the attempt completes it first.",
     params(("delivery" = DeliveryId, Path, description = "The delivery"), PageQuery, AttemptFilter),
     responses(
         (status = 200, description = "A page of the delivery's attempts", body = Page<AttemptSummary>),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit, cursor, candidate, or state is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:read"])),

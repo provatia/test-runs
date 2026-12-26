@@ -18,7 +18,7 @@ use super::pins::{self, PinnedItem, PinnedSection, PinnedStimulus};
 use super::versions::version_number;
 use super::{not_found, topics};
 use crate::api::body::MergePatch;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TestId};
 use crate::tenancy::authentication::Credential;
@@ -143,9 +143,6 @@ pub(crate) struct AsOfQuery {
         (status = 200, description = "The content object, as of the version", body = ContentObject, headers(
             ("ETag" = String, description = "The entity tag of what a change of the content object changes"),
         )),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such content object or version, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),
@@ -178,19 +175,7 @@ pub(crate) async fn get(
         (status = 200, description = "The content object, changed", body = ContentObject, headers(
             ("ETag" = String, description = "The entity tag of what a change of the content object changes"),
         )),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such content object, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 412, description = "The content object was changed since it was read, as `If-Match` names it: `precondition_failed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (
-            status = 415,
-            description = "The body is not `application/merge-patch+json`: `unsupported_media_type`",
-            body = Problem,
-            content_type = "application/problem+json",
-            headers(("Accept-Patch" = String, description = "`application/merge-patch+json`, the patch format the endpoint takes"))
-        ),
-        (status = 422, description = "The topic is invalid, or stated for no item, or the body names what cannot change: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 428, description = "The request has no `If-Match`: `precondition_required`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The topic is invalid, or stated for no item, or the body names what cannot change: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),

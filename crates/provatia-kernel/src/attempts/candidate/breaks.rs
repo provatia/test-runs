@@ -13,7 +13,7 @@ use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use crate::api::body::Members;
-use crate::api::problem::{ApiError, BreakProblems, CandidateSessionTokenProblems, Code, Problem};
+use crate::api::problem::{ApiError, BreakProblems, CandidateSessionTokenProblems, Code};
 use crate::attempts::breaks;
 use crate::attempts::effects::{self, Effect};
 use crate::attempts::session::{AttemptSession, Restore};
@@ -73,12 +73,8 @@ impl ReturnFromBreak {
     request_body(content = TakeBreak, content_type = "application/json"),
     responses(
         (status = 200, description = "The attempt, on a break, or as it stands for a repeated request", body = AttemptStatus),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The breaks of the attempt have taken the time the delivery allows them, or the attempt is suspended by a client or the kernel, or completed: `breaks_used_up`, `attempt_suspended`, `attempt_not_in_progress`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`"),
+        (status = 409, description = "The breaks of the attempt have taken the time the delivery allows them, or the attempt is suspended by a client or the kernel, or completed: `breaks_used_up`, `attempt_suspended`, `attempt_not_in_progress`"),
         BreakProblems,
     ),
     security(("candidate_session_token" = [])),
@@ -148,12 +144,8 @@ pub(crate) async fn take(
     request_body(content = ReturnFromBreak, content_type = "application/json"),
     responses(
         (status = 200, description = "The attempt, in progress, or as it stands where the break had ended", body = AttemptStatus),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is suspended by a client or the kernel, or completed: `attempt_suspended`, `attempt_not_in_progress`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`"),
+        (status = 409, description = "The attempt is suspended by a client or the kernel, or completed: `attempt_suspended`, `attempt_not_in_progress`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

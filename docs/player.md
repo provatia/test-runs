@@ -23,7 +23,7 @@ flowchart LR
 | What | Is |
 |---|---|
 | `base-url` | The kernel, on this origin or another |
-| `token` | The candidate session token of [starting an attempt](kernel-api/attempts.md) |
+| `token` | The candidate session token that the start of an attempt answers with, `POST /v1/deliveries/<delivery>/attempts` |
 | The bundle | Built by `pnpm build` into `packages/player/dist/bundle/`, and served whole from one directory, as `provatia-player.js` loads the code of each interaction from beside it when an item first uses it |
 | The browser | Chrome or Edge from 135, Firefox from 136, or Safari from 16.4, the first that let a control name itself by an element outside its shadow root (`ariaLabelledByElements`) |
 | A content security policy | None is needed to run the player. One whose `style-src`, `img-src`, `media-src`, and `font-src` name the kernel and the page's own origin alone also stops a stylesheet uploaded outside a package from loading something from another site, which the player cannot see. One that restricts styles allows the inline `<style data-provatia-tokens>` the player adds, by `'unsafe-inline'` or its hash, or the page links `tokens.css` itself; one that restricts scripts or frames allows what [Portable custom interactions](#portable-custom-interactions) lists |

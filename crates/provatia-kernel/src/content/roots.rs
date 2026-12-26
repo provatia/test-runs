@@ -22,7 +22,7 @@ use super::objects::{self, Hold};
 use super::{Location, assets, nfc, parts, versions};
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{AssetId, ContentId, ContentKind, ItemId, RootId, SectionId, TenantId};
@@ -150,10 +150,7 @@ type ToPlace = (Uuid, Option<i32>);
     request_body(content = Option<CreateRoot>, content_type = "application/json"),
     responses(
         (status = 201, description = "The root created, or created by the first request with the idempotency key, without the items and sections deleted since", body = Root),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid or names an item or a section version the tenant lacks, or the idempotency key is invalid or was used for a different request: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The body is invalid, or names an item or a section version the tenant lacks: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
@@ -296,7 +293,7 @@ impl Placing {
                 self.refused.push(Invalid::field(pointer, reason));
             };
             let Some((version, location)) = located else {
-                let noun = kind.noun();
+                let noun = kind.name();
                 let id = ContentId { kind, uuid: *id };
                 refuse(match wanted {
                     Some(version) => format!("the {noun} {id} has no version {version}"),
@@ -381,9 +378,7 @@ pub(crate) struct FileQuery {
                 ("Content-Security-Policy" = String, description = "With a part or an asset: `sandbox`, so that one opened as a page runs in an opaque origin"),
             )
         ),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such root, an identifier of another type, or nothing at the path: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The path is missing: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such root, an identifier of another type, or nothing at the path: `not_found`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),

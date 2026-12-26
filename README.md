@@ -9,6 +9,10 @@ Provatia holds examinations on computers: staff write questions and assemble tes
 | A learning platform | An LTI 1.3 tool that launches a test and returns its score |
 | A developer | The [player](docs/player.md), the QTI libraries, and two HTTP APIs, of [delivery](docs/kernel-api/README.md) and of [examinations](docs/platform-api/README.md) |
 
+| A candidate answers | A marker marks |
+|---|---|
+| ![A question with two options, one of them chosen. Above it stand the tools, the time left, and that the answer is saved; below it the way back and on, and how many questions are answered.](packages/player-components/test/gallery/screenshots/shell-player--equipped--light.png) | ![An essay with its marking guide, beside the marks from 5 to 0 and the button that records one.](packages/staff-interface/test/pictures/screenshots/response-to-mark--1280.png) |
+
 What stays elsewhere: registration, a catalogue, and payment, for which a [shop](docs/platform-api/selling.md) uses the API; sign-in through an institution's identity provider; proctoring by camera and biometrics; marking by a model and the engine of an adaptive test, though an engine of your own connects to either; and examinations without a connection. The [proposal](openspec/changes/archive/2026-12-25-provatia/proposal.md) lists every limit under "Not in this change".
 
 Nothing is released yet ([Releasing](docs/releasing.md#release-state)), and no release date, price, or paid support is announced.
@@ -22,7 +26,7 @@ pnpm install
 pnpm serve-local
 ```
 
-It needs [rustup](https://rustup.rs/), [pnpm](https://pnpm.io/installation), [Docker](https://docs.docker.com/get-started/get-docker/) with Compose 2 or later, curl, jq, and zip. The first two bring the Rust toolchain and the Node.js version that the repository pins.
+It needs [rustup](https://rustup.rs/), [pnpm](https://pnpm.io/installation), [Docker](https://docs.docker.com/get-started/get-docker/) with Compose 2 or later, a C compiler, curl 7.82 or later, jq, and zip. The first two bring the Rust toolchain and the Node.js version that the repository pins.
 
 | Address | Serves until interrupted |
 |---|---|
@@ -110,6 +114,7 @@ Each crate, package, and directory with a README describes itself there.
 | Judge how it protects an examination and its people | The [threat model](docs/threat-model.md), [Data protection](docs/data-protection.md), and [how to report a vulnerability](SECURITY.md) |
 | Know what a release holds and may change | [Releasing](docs/releasing.md), and [Dependencies](docs/dependencies.md) |
 | Change it | [Contributing](CONTRIBUTING.md), the [glossary](docs/glossary.md), [Testing](docs/testing.md), and how the [kernel](docs/kernel.md), the [assessment platform](docs/platform.md), and the [LTI tool](docs/lti-tool.md) work, and the [interfaces](docs/interface-design.md) look; an AI agent reads [AGENTS.md](AGENTS.md) besides |
+| Audit all of it | [Auditing](docs/auditing.md) |
 
 ## Licence
 

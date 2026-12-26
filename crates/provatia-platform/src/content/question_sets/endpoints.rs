@@ -156,7 +156,6 @@ pub(crate) async fn change(
         (status = 200, description = "The version", body = QuestionSetVersion),
         (status = 404, description = "No section of the item bank has the identifier, or the question set has no such version: `not_found`"),
         (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

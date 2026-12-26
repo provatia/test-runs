@@ -7,7 +7,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "version": "0.0.0"
+    "version": "1"
   },
   "paths": {
     "/v1/assets": {
@@ -75,7 +75,7 @@
             }
           },
           "400": {
-            "description": "The query cannot be decoded: `malformed_request`",
+            "description": "The query cannot be decoded, or the body cannot be received whole: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -151,7 +151,7 @@
             }
           },
           "422": {
-            "description": "The root, path, or idempotency key is invalid: `invalid_request`, `idempotency_key_reused`",
+            "description": "The root or the path is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -477,7 +477,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -577,7 +577,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -643,7 +643,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -663,7 +663,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid: `invalid_request`",
+            "description": "The query or the body is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -716,7 +716,7 @@
           "attempts"
         ],
         "summary": "Issue a candidate session token",
-        "description": "Issues a new candidate session token for an attempt, open or completed. Tokens issued earlier stay valid until they expire, unless the request asks to revoke them, which the transaction that issues the new token does. A request may send no body.",
+        "description": "Issues a new candidate session token for an attempt, open or completed, as for a candidate whose token has expired, or who is to review what they completed. Tokens issued earlier stay valid until they expire, unless the request asks to revoke them, which the transaction that issues the new token does, so that the attempt goes on in one browser alone. A request may send no body.",
         "operationId": "issue_candidate_session_token",
         "parameters": [
           {
@@ -759,7 +759,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -805,7 +805,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -815,7 +815,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -835,7 +835,7 @@
             }
           },
           "422": {
-            "description": "The body or the idempotency key is invalid, or the key was used for a different request: `invalid_request`, `idempotency_key_reused`",
+            "description": "The query or the body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -888,7 +888,7 @@
           "attempts"
         ],
         "summary": "Revoke the candidate session tokens of an attempt",
-        "description": "Revokes every candidate session token of an attempt, open or completed, and changes nothing else of it: a request made with one of them after the answer is refused as unauthenticated. A request of the candidate already waiting returns when its wait ends. Revoking the tokens of an attempt that has none succeeds.",
+        "description": "Revokes every candidate session token of an attempt, open or completed, and changes nothing else of it, as to hold a completed one back from its candidate until they may review it: a request made with one of them after the answer is refused as unauthenticated. A request of the candidate already waiting returns when its wait ends. Revoking the tokens of an attempt that has none succeeds.",
         "operationId": "revoke_candidate_session_tokens",
         "parameters": [
           {
@@ -952,7 +952,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1518,7 +1518,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1584,7 +1584,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1604,7 +1604,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid: `invalid_request`",
+            "description": "The query or the body is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1745,7 +1745,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded, or the body cannot be received whole: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1928,7 +1928,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1994,7 +1994,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2111,7 +2111,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2177,7 +2177,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2294,7 +2294,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2360,7 +2360,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2433,7 +2433,7 @@
           "candidate"
         ],
         "summary": "Move to another item",
-        "description": "Moves the candidate to the next or previous item, or to an item it names, or out of the current test part, as the test's navigation allows. In a linear test part with individual submission, a move to the next item first submits the item left. The move states the item the candidate was at, and is refused when that is no longer the current position. It carries an identifier: a move sent again with the identifier is answered with the item the candidate is at by then, without moving them again. The answer is the item moved to, presented, or the attempt: completed by a move out of the last test part, or awaiting the opening of the next or a stage of an adaptive section.",
+        "description": "Moves the candidate to the next or previous item, or to an item it names, or out of the current test part, as the test's navigation allows. In a linear test part with individual submission, a move to the next item first submits the item left. The move states the item the candidate was at, and is refused when that is no longer the current position. It carries an identifier: a move sent again with the identifier is answered with the item the candidate is at by then, without moving them again, and refused as any other where they are at none, as after the move that ended the test: the attempt's state then says what became of it. The answer is the item moved to, presented, or the attempt: completed by a move out of the last test part, or awaiting the opening of the next or a stage of an adaptive section.",
         "operationId": "move_candidate",
         "parameters": [
           {
@@ -2468,7 +2468,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2534,7 +2534,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2930,7 +2930,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2986,7 +2986,7 @@
             }
           },
           "422": {
-            "description": "The view is missing, or is not a QTI view: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3188,7 +3188,7 @@
           "results"
         ],
         "summary": "Supply external scores",
-        "description": "Takes the scores a person or another program gave outcomes that items of the result, or its test where a score names no item, declare externally scored, `human` or `externalMachine`, with who gave them and, where the request says it, why, all or none; NULL settles an outcome of the test with no value. The test's outcomes are processed again, and the result gains one revision, `external_score`, or `external_score_corrected` when one of the outcomes had a score supplied before; the revision that supplies the last missing score makes the result final. With `If-Match`, they are taken only on the revision its client read, so that they replace no score it has not seen.",
+        "description": "Takes the scores a person or another program gave outcomes that items of the result, or its test where a score names no item, declare externally scored, `human` or `externalMachine`, with who gave them and, where the request says it, why, all or none; NULL settles an outcome of the test with no value. The responses of each item scored are processed again, unless it is adaptive, and then the test's outcomes: a rule that adds up what a scorer gives counts it, and none changes it. The result gains one revision, `external_score`, or `external_score_corrected` when one of the outcomes had a score supplied before; the revision that supplies the last missing score makes the result final. With `If-Match`, they are taken only on the revision its client read, so that they replace no score it has not seen.",
         "operationId": "supply_external_scores",
         "parameters": [
           {
@@ -3249,7 +3249,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3315,7 +3315,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3335,7 +3335,7 @@
             }
           },
           "422": {
-            "description": "A member of the body or the idempotency key is invalid, and no score is taken: a key names no item of the result, an outcome is not externally scored or is named twice, or a value is not of its type, is NULL for an item's outcome, or lies outside its range: `invalid_request`, `idempotency_key_reused`",
+            "description": "A member of the body is invalid, and no score is taken: a key names no item of the result, an outcome is not externally scored or is named twice, or a value is not of its type, is NULL for an item's outcome, or lies outside its range: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3470,7 +3470,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3490,7 +3490,7 @@
             }
           },
           "422": {
-            "description": "The idempotency key is invalid or was used for a different request: `invalid_request`, `idempotency_key_reused`",
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3580,7 +3580,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3646,7 +3646,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3666,7 +3666,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid: `invalid_request`",
+            "description": "The query or the body is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3863,7 +3863,7 @@
           "attempts"
         ],
         "summary": "Give a completed attempt its own review policy",
-        "description": "Gives the completed attempt a review policy of its own, which holds for its review in the place of its delivery's, whatever the delivery's becomes. The same request repeated changes nothing more.",
+        "description": "Gives the completed attempt a review policy of its own, which holds for its review in the place of its delivery's, whatever the delivery's becomes, as for a candidate who is shown the solutions while others still answer. The same request repeated changes nothing more.",
         "operationId": "set_attempt_review_policy",
         "parameters": [
           {
@@ -3891,7 +3891,7 @@
             "description": "The attempt's review policy is the one given"
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3937,7 +3937,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3957,7 +3957,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3977,7 +3977,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid: `invalid_request`",
+            "description": "The query or the body is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4080,7 +4080,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4136,7 +4136,7 @@
             }
           },
           "422": {
-            "description": "`seen` or `wait` is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4232,7 +4232,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4278,7 +4278,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4298,7 +4298,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4318,7 +4318,7 @@
             }
           },
           "422": {
-            "description": "The body or the idempotency key is invalid, or the key was used for a different request: `invalid_request`, `idempotency_key_reused`",
+            "description": "The query or the body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4373,7 +4373,7 @@
           "attempts"
         ],
         "summary": "Terminate an attempt",
-        "description": "Completes the open attempt, in progress or suspended, with the responses recorded so far: every item session closes, outcome processing runs, and the result is created.",
+        "description": "Completes the open attempt, in progress or suspended, with the responses recorded so far: every item session closes, the responses of items not submitted are processed, outcome processing runs, and the result is created. It also ends an attempt whose stored order of items or position its test cannot give, and whose candidate gets a 500 to every request.",
         "operationId": "terminate_attempt",
         "parameters": [
           {
@@ -4453,7 +4453,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4473,7 +4473,7 @@
             }
           },
           "422": {
-            "description": "The idempotency key is invalid or was used for a different request: `invalid_request`, `idempotency_key_reused`",
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4572,7 +4572,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4618,7 +4618,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4638,7 +4638,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4658,7 +4658,7 @@
             }
           },
           "422": {
-            "description": "The body or the idempotency key is invalid, or the unit is no timed unit of the test with a maximum time, or its time would end past the end of the year 9999: `invalid_request`, `idempotency_key_reused`",
+            "description": "The body is invalid, the unit is no timed unit of the test with a maximum time, or its time would end past the end of the year 9999: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4713,7 +4713,7 @@
           "attempts"
         ],
         "summary": "Retrieve an attempt's activity trail",
-        "description": "Every action in the attempt, in the order it occurred, with the kernel's time, a page at a time.",
+        "description": "Every action in the attempt, in the order it occurred, with the kernel's time, a page at a time. The trail holds no response, and is kept as long as the attempt.",
         "operationId": "get_attempt_trail",
         "parameters": [
           {
@@ -4759,7 +4759,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4805,7 +4805,7 @@
             }
           },
           "404": {
-            "description": "No such attempt, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4815,7 +4815,7 @@
             }
           },
           "422": {
-            "description": "The limit or cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5027,7 +5027,7 @@
           {
             "name": "title",
             "in": "query",
-            "description": "Only content objects whose latest version's title contains this\ntext, compared without regard to case.",
+            "description": "Only content objects whose latest version's title contains this\ntext, compared without regard to case or to how an accent is encoded.",
             "required": false,
             "schema": {
               "type": "string"
@@ -5067,7 +5067,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Which entry of a list leads.",
+              "description": "Which entry of a list leads.\n\n- `oldest_first`: The one created first leads.\n- `newest_first`: The one created last leads.",
               "enum": [
                 "oldest_first",
                 "newest_first"
@@ -5133,7 +5133,7 @@
             }
           },
           "422": {
-            "description": "The limit, cursor, identifiers, kind, QTI identifier, interactions, or order is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5248,7 +5248,7 @@
             }
           },
           "400": {
-            "description": "The query cannot be decoded: `malformed_request`",
+            "description": "The query cannot be decoded, or the body cannot be received whole: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5314,7 +5314,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The document is longer than 2 MiB: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5334,7 +5334,7 @@
             }
           },
           "422": {
-            "description": "The root, path, idempotency key, or document is invalid, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`, `idempotency_key_reused`",
+            "description": "The root, the path, or the document is invalid, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5433,7 +5433,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5479,7 +5479,7 @@
             }
           },
           "404": {
-            "description": "No such content object or version, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5489,7 +5489,7 @@
             }
           },
           "422": {
-            "description": "The version is no whole number from 1: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5606,7 +5606,7 @@
             }
           },
           "404": {
-            "description": "No such content object, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5734,7 +5734,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5780,7 +5780,7 @@
             }
           },
           "404": {
-            "description": "No such content object, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5790,7 +5790,7 @@
             }
           },
           "412": {
-            "description": "The content object was changed since it was read, as `If-Match` names it: `precondition_failed`",
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5800,7 +5800,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5939,7 +5939,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5985,7 +5985,7 @@
             }
           },
           "404": {
-            "description": "No such content object, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5995,7 +5995,7 @@
             }
           },
           "422": {
-            "description": "The limit or cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6132,7 +6132,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded, or the body cannot be received whole: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6178,7 +6178,7 @@
             }
           },
           "404": {
-            "description": "No such content object, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6198,7 +6198,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The document is longer than 2 MiB: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6218,7 +6218,7 @@
             }
           },
           "422": {
-            "description": "The root, path, `follows`, idempotency key, or document is invalid, the document is of another kind or declares another QTI identifier, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`, `idempotency_key_reused`",
+            "description": "The root, the path, `follows`, or the document is invalid, the document is of another kind or declares another QTI identifier, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6355,7 +6355,7 @@
             }
           },
           "404": {
-            "description": "No such content object or version, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6502,7 +6502,7 @@
             }
           },
           "404": {
-            "description": "No such content object or version, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6613,7 +6613,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6659,7 +6659,7 @@
             }
           },
           "404": {
-            "description": "No such item, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6669,7 +6669,7 @@
             }
           },
           "422": {
-            "description": "The limit or cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6872,7 +6872,7 @@
           {
             "name": "title",
             "in": "query",
-            "description": "Only deliveries whose title contains this text, compared without\nregard to case.",
+            "description": "Only deliveries whose title contains this text, compared without\nregard to case or to how an accent is encoded.",
             "required": false,
             "schema": {
               "type": "string"
@@ -6885,7 +6885,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Which entry of a list leads.",
+              "description": "Which entry of a list leads.\n\n- `oldest_first`: The one created first leads.\n- `newest_first`: The one created last leads.",
               "enum": [
                 "oldest_first",
                 "newest_first"
@@ -6951,7 +6951,7 @@
             }
           },
           "422": {
-            "description": "The limit, cursor, state, test, or order is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7004,7 +7004,7 @@
           "deliveries"
         ],
         "summary": "Create a delivery",
-        "description": "Makes a test version available to candidates. The delivery is open, and takes the title of the test version and the review policy `none` unless the request gives others. With `end_waits_for_answers`, a candidate's end waits until every question is answered; with `answers_final_when_chosen`, the first option chosen in a question of one choice is the final answer; with `time_warning_minutes`, its candidates are warned that many minutes before the end of a time limit, 5 unless it states another; and with `break_seconds`, the breaks a candidate takes may take that long together. With `part_schedule`, no attempt enters a test part before it opens, each part closes for an attempt at its time, later by the attempt's additional time and the time it was suspended or granted in the part, and no attempt starts once the last has closed. With `safe_exam_browser`, each candidate request of its open attempts carries the hashes of its keys, and one that does not is refused and suspends the attempt. With `ends_at`, the kernel closes it at that time and completes every attempt of it then open. For a test with adaptive sections, the request gives the credentials of each CAT engine they reference, and each section is created on its engine, its item pool verified, before the delivery is. A schedule that does not name each test part of the test once, in its order, is refused.",
+        "description": "Makes a test version available to candidates, with the item versions it pins, whatever versions are stored later. Each adaptive section of the test is created on its CAT engine, and the item pool the engine reports for it compared with the items it references, before the delivery is created. When one fails, no delivery is, and the kernel ends the sections created for it.",
         "operationId": "create_delivery",
         "parameters": [
           {
@@ -7047,7 +7047,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7093,7 +7093,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7113,7 +7113,7 @@
             }
           },
           "422": {
-            "description": "Members of the body or the idempotency key are invalid, `ends_at` is not in the future, the test version does not exist, it uses a feature the kernel does not deliver, a CAT engine or token endpoint is at an address the kernel does not call, or the item pool an engine reports differs from its section's: `invalid_request`, `idempotency_key_reused`, `content_not_deliverable`, `cat_engine_refused`, `item_pool_mismatch`",
+            "description": "A member of the body is invalid, the test version does not exist, `ends_at` is not in the future, the schedule does not fit the test's parts, or the credentials are not those of the CAT engines its adaptive sections reference: `invalid_request`; the kernel does not deliver the test version, as `detail` says: it presents no item, or holds an element whose behaviour a vendor defines, each use in `errors`, a pattern beyond the bounds of the QTI runtime, or an adaptive section that the kernel cannot create, as when it holds no key to seal the credentials with: `content_not_deliverable`; a CAT engine or token endpoint is at an address the kernel does not call: `cat_engine_refused`; or the item pool an engine reports differs from its section's, each item in `errors`: `item_pool_mismatch`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7257,7 +7257,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7320,7 +7320,7 @@
           "deliveries"
         ],
         "summary": "Delete a delivery",
-        "description": "Deletes the delivery, whose attempts must all be completed, with every attempt, response, candidate file, activity trail, and result of it. The delivery and its attempts are no longer retrievable once the request is accepted, which the event `delivery.deleted` records; their data is removed in the background, in a time that grows with the number of attempts and files, and the event `delivery.removed` about the delivery records when it is.",
+        "description": "Deletes the delivery, whose attempts must all be completed, with every attempt, response, candidate file, activity trail, and result of it. Once the request is accepted, which the event `delivery.deleted` records, the delivery and its attempts are no longer retrievable, and its asset URLs open nothing. Their data is removed in the background, in a time that grows with the number of attempts and files, and the event `delivery.removed` about the delivery records when it is.",
         "operationId": "delete_delivery",
         "parameters": [
           {
@@ -7384,7 +7384,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7512,7 +7512,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7558,7 +7558,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7578,7 +7578,7 @@
             }
           },
           "412": {
-            "description": "The delivery was changed since it was read, as `If-Match` names it: `precondition_failed`",
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7588,7 +7588,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7836,7 +7836,7 @@
           "attempts"
         ],
         "summary": "List the attempts of a delivery",
-        "description": "The delivery's attempts, oldest first, a page at a time, limited to those the filters given match, each as it stands, without the PNP document it was started with.",
+        "description": "The delivery's attempts, oldest first, a page at a time, limited to those the filters given match, each as it stands, without the PNP document it was started with. One whose time is up is listed as it was until the kernel has completed it, about a second later, or longer where many are up at once; retrieving the attempt completes it first.",
         "operationId": "list_attempts",
         "parameters": [
           {
@@ -7902,7 +7902,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7948,7 +7948,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7958,7 +7958,7 @@
             }
           },
           "422": {
-            "description": "The limit, cursor, candidate, or state is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8011,7 +8011,7 @@
           "attempts"
         ],
         "summary": "Start an attempt",
-        "description": "Starts an attempt of the open delivery for a candidate, and issues a candidate session token for it. The environment identifier and the context values, with the test's QTI identifier and the candidate's identifier, are the context every item session of the attempt reads, and the PNP document applies to the attempt alone. When the candidate already has an open attempt in the delivery, whether the delivery is open or closed, that attempt is returned instead, with a new token, and the request's environment identifier, context values, PNP document, additional seconds, and `preview` are ignored: the attempt stays as it was started.",
+        "description": "Starts an attempt of the open delivery for a candidate, and issues a candidate session token for it. The environment identifier and the context values, with the test's QTI identifier and the candidate's identifier, are the context every item session of the attempt reads, and the PNP document applies to the attempt alone. When the candidate already has an open attempt in the delivery, whether the delivery is open or closed, that attempt is returned instead, with a new token, and stays as it was started: the request's environment identifier, context values, PNP document, additional seconds, and `preview` are checked as for a new attempt, and give it nothing. The kernel limits no candidate's attempts: a client that allows a number of them first counts those completed in the list of the delivery's, and starts one candidate's attempts one after the other, since two starts at once may both count too few.",
         "operationId": "start_attempt",
         "parameters": [
           {
@@ -8073,7 +8073,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8119,7 +8119,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8129,7 +8129,7 @@
             }
           },
           "409": {
-            "description": "The delivery is closed and the candidate has no open attempt in it: `delivery_closed`",
+            "description": "The delivery is closed, or the last of its scheduled test parts has, and the candidate has no open attempt in it: `delivery_closed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8139,7 +8139,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8159,7 +8159,7 @@
             }
           },
           "422": {
-            "description": "The body or the idempotency key is invalid, a context value is not one of a variable the test declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`",
+            "description": "The body is invalid, a context value is not one of a variable that the test or an item of it declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8214,7 +8214,7 @@
           "deliveries"
         ],
         "summary": "Close a delivery",
-        "description": "Closes the delivery: it starts no new attempt, while the attempts open in it run to completion. Closing a closed delivery changes nothing.",
+        "description": "Closes the delivery: it starts no new attempt, while the attempts open in it run to completion, or to its end. Closing a closed delivery changes nothing.",
         "operationId": "close_delivery",
         "parameters": [
           {
@@ -8294,7 +8294,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8304,7 +8304,7 @@
             }
           },
           "422": {
-            "description": "The idempotency key is invalid or was used for a different request: `invalid_request`, `idempotency_key_reused`",
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8359,7 +8359,7 @@
           "deliveries"
         ],
         "summary": "List what was corrected since a delivery",
-        "description": "Each item of the delivery whose latest version is later than the one that scores it there and has another document, and the delivery's test where the scoring of its latest version, or the highest score of an item it pins, differs from the one in force; the latest stored first, a page at a time. Each has what a rescoring with that version would be refused for.",
+        "description": "Each item of the delivery whose latest version is later than the one that scores it there and has another document, and the delivery's test where the scoring of its latest version, or the highest score of an item it pins, differs from the one in force; the latest stored first, a page at a time. Each has what a rescoring with that version would be refused for. A fragment or a response processing template that an item includes is no part of its document.",
         "operationId": "list_corrected_content",
         "parameters": [
           {
@@ -8405,7 +8405,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8451,7 +8451,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8461,7 +8461,7 @@
             }
           },
           "422": {
-            "description": "The limit or cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8516,7 +8516,7 @@
           "deliveries"
         ],
         "summary": "Rescore a delivery",
-        "description": "Replaces the version of one of the delivery's items with another version of it, which the kernel accepts when it declares the response variables and the externally scored outcomes of the version the delivery delivers, and no others, at least that version's other outcome variables, each with the same cardinality and base type, and every other variable that the test reads of it, when it binds a portable custom interaction to each response that version binds one to, and when it refers only to stimuli the delivery's test version pins. A version of an item that declares another highest score is accepted alone only where the test declares none for an outcome of its own. Or replaces the scoring of the delivery's test with that of another version of it, `test_version`: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references, together with the later versions of its items that it pins, each of which the kernel accepts as it does one alone. Or annuls an item found faulty, `annulled`: every candidate given it has the points of the version that scores it, whatever they answered, until a rescoring with a version of the item takes the place of that; an item with an externally scored outcome is not annulled, and neither is one that says no highest score. The kernel accepts a version that differs in nothing else from the version delivered but titles and tool names, and that declares every outcome of that one, with its cardinality, base type, and `external-scored` value, and no further externally scored one. In the background, the recorded responses to the item, if one was replaced, are re-evaluated in every completed attempt, and outcome processing runs again; each attempt that other versions then score gains a result revision, `rescored`, which names them, and one whose stored state cannot be re-evaluated is skipped. The delivery lists what was put in place, and reports the rescoring's progress until it ends, which the event `delivery.rescored` records.",
+        "description": "Scores the completed attempts of the delivery again, in the background, with what the body puts in place. The delivery lists what was put in place, and reports the progress until the rescoring ends, which the event `delivery.rescored` records. One asked for while another runs starts the count again, and each attempt is scored against both.\n\nA version of an item is accepted when it declares the response variables and the externally scored outcomes of the version that scores the item, and no others; at least that version's other outcome variables, each with the same cardinality and base type; and every other variable that the test reads of it; when it binds a portable custom interaction to each response that version binds one to; and when it refers only to stimuli that the delivery's test version pins. One with another highest score needs a version of the test that pins it, unless the test declares no highest score of its own, which may sum it.\n\nA version of the test is accepted when it differs from the version delivered, its title and tool name apart, in its scoring alone: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references. It declares each outcome of that version, with its cardinality, base type, and `external-scored` value, and an externally scored one with its range too, and no further externally scored one. Each later version of an item that it pins is put in place with it, under the conditions above but that of the highest score.\n\nAn item is annulled unless an outcome of it is externally scored or it says no highest score, which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version of the item takes the place of its annulment.\n\nWhat holds of each attempt:\n\n- One that is completed gains a result revision, `rescored`, which names the versions that scored it, also where its score stays, unless it holds nothing of what was put in place.\n- One that is open goes on with what it started with, and is scored with what was put in place once it completes. One started afterwards is presented it too.\n- What was presented stays as it was, and so does the route: a candidate who took the easier stage by a weight that was wrong keeps its items.\n- A templated item is scored by the values its candidate was shown, and a context variable by the value supplied, or else by the version's default.\n- An item that the version cannot score keeps its score, and the result says why in `left_out`.\n- An external score outside the range that the version gives its outcome is let go: the outcome awaits another, and the result is not final until it has one.\n- One whose stored state cannot be used keeps its result, and counts as skipped.",
         "operationId": "rescore_delivery",
         "parameters": [
           {
@@ -8560,7 +8560,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8606,7 +8606,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8616,7 +8616,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8636,7 +8636,7 @@
             }
           },
           "422": {
-            "description": "A member of the body or the idempotency key is invalid: the item is not one the delivery's test pins, it has no such version, that version is the one the delivery delivers, or it declares its response variables or externally scored outcomes otherwise, lacks another outcome variable of the delivered version or declares it otherwise, lacks a variable that the test reads of it, binds no portable custom interaction to a response the delivered version binds one to, refers to a stimulus the test version does not pin, or has another highest score than the one the test counts; or the test has no such version, that version is the one whose scoring is in force, or it differs in more than its scoring, each difference by its own error at `/test_version`: `invalid_request`, `idempotency_key_reused`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`",
+            "description": "A member of the body is invalid, the delivery's test version does not pin the item, the item or the test has no such version, or the version is in force already or not accepted, with an error for each reason at `/item`, `/version`, or `/test_version`: `invalid_request`; or the kernel does not deliver the version, as `detail` says: `content_not_deliverable`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8775,7 +8775,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8821,7 +8821,7 @@
             }
           },
           "404": {
-            "description": "No such delivery, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8831,7 +8831,7 @@
             }
           },
           "422": {
-            "description": "The limit, cursor, candidate, attempts, status, or items is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8886,7 +8886,7 @@
           "attempts"
         ],
         "summary": "Erase a candidate",
-        "description": "Erases every attempt of the candidate within the tenant, open or completed, with its responses, candidate files, activity trail, and result. The attempts are no longer retrievable once the request is accepted, and their candidate session tokens no longer valid, which the event `candidate.erased` records; their data is removed in the background, in a time that grows with their number and their files, and the event `candidate.removed` records when it is, after which the kernel holds nothing derived from the candidate's identifier or from the attempts' PNP documents, the idempotency keys of their starts included. Both events name the erasure by the identifier the answer gives. Events about the attempts stay.",
+        "description": "Erases every attempt of the candidate within the tenant, open or completed, with its responses, candidate files, activity trail, and result. The attempts are no longer retrievable once the request is accepted, and their candidate session tokens no longer valid, which the event `candidate.erased` records; their data is removed in the background, in a time that grows with their number and their files, and the event `candidate.removed` records when it is, after which the kernel holds nothing derived from the candidate's identifier or from the attempts' PNP documents, the idempotency keys of their starts included: a start repeated with its key is answered with `not_found` until then, and starts a new attempt from then on. Both events name the erasure by the identifier the answer gives, and list the attempts erased: none, where no attempt bears the identifier, as when it was mistyped. Events about the attempts stay.",
         "operationId": "erase_candidate",
         "parameters": [
           {
@@ -8921,7 +8921,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8967,7 +8967,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8987,7 +8987,7 @@
             }
           },
           "422": {
-            "description": "The body or the idempotency key is invalid: `invalid_request`, `idempotency_key_reused`",
+            "description": "The query or the body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9156,7 +9156,7 @@
             }
           },
           "422": {
-            "description": "A parameter is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9211,7 +9211,7 @@
           "content"
         ],
         "summary": "Export content as a package",
-        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in, or the first when the test holds what its root stored in several. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource.",
+        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in: of several, the shortest, and the first of those as short. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource.",
         "operationId": "export_content",
         "requestBody": {
           "content": {
@@ -9240,7 +9240,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9286,7 +9286,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9448,7 +9448,7 @@
             }
           },
           "404": {
-            "description": "No such file, or an identifier of another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9583,6 +9583,16 @@
               }
             }
           },
+          "400": {
+            "description": "The body cannot be received whole: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No valid API credential: `unauthenticated`",
             "headers": {
@@ -9620,7 +9630,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The package is longer than 128 MiB: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9640,7 +9650,7 @@
             }
           },
           "422": {
-            "description": "The package or the idempotency key is invalid: `invalid_content`, `invalid_request`, `idempotency_key_reused`",
+            "description": "The package is invalid: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9729,7 +9739,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9775,7 +9785,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9795,7 +9805,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid or names an item or a section version the tenant lacks, or the idempotency key is invalid or was used for a different request: `invalid_request`, `idempotency_key_reused`",
+            "description": "The body is invalid, or names an item or a section version the tenant lacks: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9899,7 +9909,7 @@
             }
           },
           "400": {
-            "description": "The path or query cannot be decoded: `malformed_request`",
+            "description": "The path or the query cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9955,7 +9965,7 @@
             }
           },
           "422": {
-            "description": "The path is missing: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10093,7 +10103,7 @@
             }
           },
           "422": {
-            "description": "The limit or cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10165,7 +10175,7 @@
       },
       "AnnulledItem": {
         "type": "object",
-        "description": "An item that a rescoring annuls: every candidate given it has its points,\nwhatever they answered.",
+        "description": "An item that a rescoring annuls.",
         "required": [
           "item",
           "annulled"
@@ -10213,7 +10223,7 @@
       },
       "AnnulmentRefusal": {
         "type": "string",
-        "description": "Why an item cannot be annulled.",
+        "description": "Why an item cannot be annulled.\n\n- `annulled`: It is annulled already.\n- `scored_externally`: An external scorer gives an outcome of it: correct that score in\n  each attempt, with `POST /v1/attempts/{attempt}/result/scores`.\n- `no_highest_score`: It does not say how many points it gives at most: no outcome of it\n  is a number, or its response processing sets one that declares no\n  `normal-maximum`. Rescore the delivery with a version of it that\n  declares one, and then annul it.",
         "enum": [
           "annulled",
           "scored_externally",
@@ -10476,11 +10486,11 @@
           },
           "outcome_processing_stopped": {
             "type": "boolean",
-            "description": "Whether the test's outcome processing would have taken more work than\none run may, and stopped, so that `test_outcomes` is not what the\noutcomes of the items give."
+            "description": "Whether the test's outcome processing would have taken more work than\none run may, and stopped, so that `test_outcomes` holds the values\nthey started with, and `items` the scores of the items. A rescoring\nwith a version of the test that does less scores the test."
           },
           "pnp_document": {
             "type": "string",
-            "description": "The PNP document of the attempt the result is of."
+            "description": "The PNP document of its attempt, as the client sent it; absent without\none."
           },
           "preview": {
             "type": "boolean",
@@ -10530,7 +10540,7 @@
           },
           "unopened_items": {
             "type": "object",
-            "description": "The outcome variables of each item the attempt was given and its\ncandidate never opened, by the item's key, each in the JSON binding of\nQTI values, as its processing leaves them without a response. An item\nthat a pre-condition or a branch rule passed over is in neither, and\nthey are left out where `items` is.",
+            "description": "The outcome variables of each item the attempt was given and its\ncandidate never opened, by the item's key, each in the JSON binding of\nQTI values, as its processing leaves them without a response. An item\nthat a pre-condition or a branch rule passed over is in neither, nor\nis one without a question that was never opened. They are left out\nwhere `items` is.",
             "additionalProperties": {
               "type": "object",
               "additionalProperties": {
@@ -10549,7 +10559,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. An item\nwhose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does."
+            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does."
           }
         }
       },
@@ -10641,7 +10651,7 @@
       },
       "AttemptState": {
         "type": "string",
-        "description": "Where an attempt stands.",
+        "description": "Where an attempt stands.\n\n- `suspended`: A client, the kernel, or its candidate for a break suspended it: its\n  time stands still, and the candidate can only read its state, and\n  return from the break.\n- `completed`: It has ended, and can never be opened again.",
         "enum": [
           "in_progress",
           "suspended",
@@ -10772,7 +10782,7 @@
           "items_responded": {
             "type": "integer",
             "format": "int32",
-            "description": "How many of its items hold a response the candidate gave.",
+            "description": "How many of its items hold a response the candidate gave: by a save, an\nupload, a play, or an end-attempt interaction. A default counts once\nthe candidate has saved it, and a response cleared counts no longer.",
             "minimum": 0
           },
           "position": {
@@ -10936,6 +10946,7 @@
       },
       "BaseType": {
         "type": "string",
+        "description": "The type of a variable's values: its QTI `base-type` token.",
         "enum": [
           "boolean",
           "directedPair",
@@ -11085,6 +11096,7 @@
       },
       "Cardinality": {
         "type": "string",
+        "description": "How many values a variable holds: its QTI `cardinality` token.",
         "enum": [
           "multiple",
           "ordered",
@@ -11116,14 +11128,14 @@
           },
           "engine": {
             "type": "string",
-            "description": "The engine reference: the `href` of the `qti-adaptive-engine-ref`\nthat names the engine, of 1 to 2048 bytes in UTF-8.",
+            "description": "The engine reference: the `href` of the `qti-adaptive-engine-ref`\nthat names the engine, as the description of the test version lists it\nin `adaptive_sections`, of 1 to 2048 bytes in UTF-8.",
             "maxLength": 2048,
             "minLength": 1
           },
           "token_endpoint": {
             "type": "string",
             "format": "uri",
-            "description": "The `http` or `https` URL of the token endpoint that grants the\nclient access tokens, of at most 2048 bytes in UTF-8.",
+            "description": "The `http` or `https` URL of the token endpoint that grants the\nclient access tokens, of at most 2048 bytes in UTF-8, without a user\nname or password, which a log could show.",
             "maxLength": 2048
           }
         }
@@ -11153,7 +11165,7 @@
       },
       "ClientSuspensionReason": {
         "type": "string",
-        "description": "The reasons a client suspends an attempt for.",
+        "description": "The reasons a client suspends an attempt for.\n\n- `safe_exam_browser_required`: It refused a request of the candidate as from outside Safe Exam\n  Browser.",
         "enum": [
           "safe_exam_browser_required"
         ]
@@ -11231,6 +11243,7 @@
       },
       "CompanionMaterialKind": {
         "type": "string",
+        "description": "A kind of companion material that an item declares: a calculator, a ruler, a protractor, a file, or a thing that a candidate is handed.",
         "enum": [
           "calculator",
           "rule",
@@ -11394,7 +11407,7 @@
       },
       "ContentDifferenceKind": {
         "type": "string",
-        "description": "What a later version differs in, of a test up to `outcome_kind`, and of an\nitem from `outcome_missing` on.",
+        "description": "What a later version differs in: of a test each value up to `outcome_kind`, and of an item each from `outcome_missing` on.\n\n- `questions`: The items a test part or section names, or the values it gives their\n  templates.\n- `arrangement`: The parts and sections, their order, or how a candidate goes through\n  them.\n- `text`: A title, a rubric block, a test feedback, or how one is presented.\n- `outcome_missing`: The version does not declare the outcome.\n- `outcome_kind`: The version declares the outcome with another type, or lets other\n  scores be given for it.\n- `responses`: The version declares a response variable otherwise, or asks for it\n  by no portable custom interaction where the item delivered does.\n- `marks`: The version declares an externally scored outcome otherwise.\n- `passage`: The version presents a stimulus the delivery does not.\n- `points`: The version of an item has another highest score than the one that\n  the test counts.\n- `content`: The kernel does not deliver the version, or not in this test.",
         "enum": [
           "questions",
           "arrangement",
@@ -11416,7 +11429,7 @@
       },
       "ContentKind": {
         "type": "string",
-        "description": "The kind of a content object.",
+        "description": "The kind of a content object.\n\n- `item`: An assessment item.\n- `test`: An assessment test.\n- `section`: A section document, which a test's section references name.\n- `stimulus`: A shared stimulus, which items present with themselves.",
         "enum": [
           "item",
           "test",
@@ -11763,7 +11776,7 @@
       },
       "CorrectedScoring": {
         "type": "string",
-        "description": "A part of a test's scoring that has a name.",
+        "description": "A part of a test's scoring that has a name.\n\n- `conversion_table`: The lookup table of an outcome.\n- `pass_mark`: The mastery value of an outcome, or a rule of outcome processing\n  that sets an outcome of base type `boolean`.\n- `weight`: The weight of an item reference.",
         "enum": [
           "conversion_table",
           "pass_mark",
@@ -11804,14 +11817,14 @@
           "ends_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the kernel closes the delivery and completes every attempt of\nit then open, an RFC 3339 time in the future; no end when omitted."
+            "description": "When the kernel closes the delivery and completes every attempt of\nit then open, a suspended one included, with the responses recorded\nbefore: an RFC 3339 time in the future, which no schedule of test\nparts moves. No end when omitted."
           },
           "part_schedule": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ScheduledPart"
             },
-            "description": "When each test part of the test opens and closes, in the test's\norder; no schedule when omitted.",
+            "description": "When each test part of the test opens and closes: each once, in the\ntest's order, none opening before the one before it closes. No attempt\nstarts once the last has closed. No schedule when omitted.",
             "maxItems": 100
           },
           "review_policy": {
@@ -11820,7 +11833,7 @@
           },
           "safe_exam_browser": {
             "$ref": "#/components/schemas/SafeExamBrowser",
-            "description": "The keys of Safe Exam Browser that each candidate request of its\nopen attempts carries the hashes of; taken in any browser when\nomitted."
+            "description": "The keys of Safe Exam Browser that each candidate request of its\nopen attempts carries the hashes of: one that does not is refused, and\nsuspends the attempt. Taken in any browser when omitted."
           },
           "test": {
             "$ref": "#/components/schemas/TestId",
@@ -12051,7 +12064,7 @@
       },
       "DeliveryState": {
         "type": "string",
-        "description": "Whether a delivery starts new attempts.",
+        "description": "Whether a delivery starts new attempts.\n\n- `closed`: A client closed it, or its end came: it starts no new attempt, and\n  those open when a client closed it run to completion, or to its end.",
         "enum": [
           "open",
           "closed"
@@ -12077,7 +12090,7 @@
       },
       "Direction": {
         "type": "string",
-        "description": "Where a candidate moves.",
+        "description": "Where a candidate moves.\n\n- `next`: To the next item.\n- `previous`: To the previous item.\n- `item`: To the item `item` names.\n- `end_test_part`: Out of the current test part, to the first item of the next, or out\n  of the test after the last.",
         "enum": [
           "next",
           "previous",
@@ -12257,7 +12270,7 @@
       },
       "EventType": {
         "type": "string",
-        "description": "What an event records.",
+        "description": "What an event records. The guide to events says of each type when it is recorded, by which actor, and with which state.",
         "enum": [
           "delivery.created",
           "delivery.updated",
@@ -12340,6 +12353,7 @@
       },
       "ExternalScored": {
         "type": "string",
+        "description": "Who, other than response processing, gives an outcome its value: its QTI `external-scored` token.",
         "enum": [
           "human",
           "externalMachine"
@@ -12347,6 +12361,7 @@
       },
       "Feature": {
         "type": "string",
+        "description": "A feature of the QTI 3 Conformance Certification Guide, by its identifier, such as `Q-2`.",
         "enum": [
           "T-1",
           "T-2",
@@ -12490,13 +12505,13 @@
           "seconds": {
             "type": "integer",
             "format": "int32",
-            "description": "The seconds added to the unit's maximum time, from 1 to 86,400.",
+            "description": "The seconds added to the unit's maximum time, from 1 to 86,400: a day,\nso that a mistyped number does not extend an examination by years. A\nlonger extension takes several requests.",
             "maximum": 86400,
             "minimum": 1
           },
           "unit": {
             "type": "string",
-            "description": "The QTI identifier of the timed unit: the test, a test part, a\nsection, or an item reference with a maximum time.",
+            "description": "The QTI identifier of the timed unit: the test, a test part, a\nsection, or an item reference with a maximum time. Where the test\nshares its identifier with one of these, both take the time.",
             "maxLength": 1024,
             "minLength": 1
           }
@@ -12682,7 +12697,7 @@
       },
       "ItemProcessing": {
         "type": "string",
-        "description": "A processing of an item.",
+        "description": "A processing of an item.\n\n- `template`: Template processing: the candidate was given the item with its\n  template variables at their defaults, and `outcomes` holds what\n  response processing gave that item.\n- `response`: Response processing: `outcomes` holds the values they started with.",
         "enum": [
           "template",
           "response"
@@ -12797,11 +12812,11 @@
           },
           "stopped_processing": {
             "$ref": "#/components/schemas/ItemProcessing",
-            "description": "The processing of the item that would have taken more work than one\nrun may, and stopped, so that `outcomes` is no score of the\nresponses; absent when every run ended."
+            "description": "The processing of the item that would have taken more work than one\nrun may, and stopped, so that `outcomes` is no score of the\nresponses; absent when every run ended. A rescoring with a version of\nthe item whose processing ends, or its annulment, scores it."
           },
           "template_values": {
             "type": "object",
-            "description": "The values the item's template processing drew for the attempt, by\ntemplate variable, each in the JSON binding of QTI values.",
+            "description": "The values the item's template processing drew for the attempt, by\ntemplate variable, each in the JSON binding of QTI values. A rescoring\nchanges none that the candidate was shown.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
             },
@@ -12820,7 +12835,7 @@
       },
       "ItemSessionState": {
         "type": "string",
-        "description": "The state of an item session that has begun.",
+        "description": "The state of an item session that has begun.\n\n- `interacting`: The candidate may respond.\n- `closed`: Its responses are final.",
         "enum": [
           "interacting",
           "closed"
@@ -13007,7 +13022,7 @@
       },
       "KeyFault": {
         "type": "string",
-        "description": "What is wrong with the key of an item.",
+        "description": "What is wrong with the key of an item.\n\n- `scores_nobody`: No response to the item scores.\n- `unmatched_key`: Its key holds a value that no candidate can give, and may still give\n  points for another.",
         "enum": [
           "scores_nobody",
           "unmatched_key"
@@ -13034,7 +13049,7 @@
       },
       "LeftOutReason": {
         "type": "string",
-        "description": "Why a rescoring left an item out.",
+        "description": "Why a rescoring left an item out.\n\n- `several_adaptive_attempts`: The version is adaptive, and the candidate made more than one\n  attempt, or took a hint that counts as none: its score builds on\n  each, and only the responses of the last are kept. A version that is\n  not adaptive scores the item, from those.\n- `other_values`: The version would have shown the candidate another question, such as\n  another printed number, template block, or choice, so that it scores\n  answers to one they never saw. A version that leaves what the item\n  shows as it was scores the item.",
         "enum": [
           "several_adaptive_attempts",
           "other_values"
@@ -13140,6 +13155,7 @@
       },
       "NavigationMode": {
         "type": "string",
+        "description": "How a candidate moves through a test part: its QTI `navigation-mode` token.",
         "enum": [
           "linear",
           "nonlinear"
@@ -13648,7 +13664,7 @@
       },
       "PositionChange": {
         "type": "string",
-        "description": "Why the candidate's position last changed.",
+        "description": "Why the candidate's position last changed.\n\n- `started`: The attempt started at its first item.\n- `moved`: The candidate moved, out of the last test part included.\n- `time_limit_elapsed`: The maximum time of a timed unit elapsed, which ended it: in a test\n  part navigated in linear mode, the candidate moved past a section,\n  and when the unit was the test, the attempt ended. Or the\n  candidate's breaks reached the limit of the delivery, which ended\n  the one they were on.\n- `ended`: The candidate ended the attempt.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `test_part_opened`: The scheduled test part the attempt awaited opened, and the\n  candidate is at its first item.",
         "enum": [
           "started",
           "moved",
@@ -14003,16 +14019,19 @@
       "Rescoring": {
         "oneOf": [
           {
-            "$ref": "#/components/schemas/ItemVersion"
+            "$ref": "#/components/schemas/ItemVersion",
+            "description": "A version of an item in the place of the one that scores it, as when\nan answer key was wrong."
           },
           {
-            "$ref": "#/components/schemas/ScoringVersion"
+            "$ref": "#/components/schemas/ScoringVersion",
+            "description": "The scoring of a version of the test, with the later versions of the\nitems that it pins, as when a conversion table, a pass mark, or a\nweight was wrong, or an item is worth other points."
           },
           {
-            "$ref": "#/components/schemas/AnnulledItem"
+            "$ref": "#/components/schemas/AnnulledItem",
+            "description": "The highest score of an item, whatever was answered, as when a\nquestion has no right answer. It goes to each candidate given the item,\nopened or not, and not to one whom a pre-condition or a branch rule led\npast it. The item is presented as before."
           }
         ],
-        "description": "What a rescoring puts in place: a version of an item the delivery's test\nversion pins, the scoring of a version of the test, or the points of an item\nfor every answer to it."
+        "description": "What a rescoring puts in place."
       },
       "RescoringProgress": {
         "type": "object",
@@ -14055,7 +14074,7 @@
       },
       "ResponseConstraint": {
         "type": "string",
-        "description": "A constraint an interaction declares on its response, named for the QTI 3\nattribute that declares it. A later release may add values.",
+        "description": "A constraint an interaction declares on its response, named for the QTI 3 attribute that declares it. A later release may add values.\n\n- `min_choices`: `min-choices`: the fewest choices or points selected, every choice\n  shown of an order or graphic order interaction that declares none,\n  and one choice of an inline choice interaction whose `required` is\n  true.\n- `max_choices`: `max-choices`: the most choices or points selected.\n- `min_associations`: `min-associations`: the fewest pairs.\n- `max_associations`: `max-associations`: the most pairs.\n- `match_min`: `match-min` of a choice: the fewest pairs it is in.\n- `match_max`: `match-max` of a choice: the most pairs it is in; a gap holds one\n  choice at most.\n- `required_gap`: `required` of a gap: the gap is filled.\n- `min_strings`: `min-strings`: the fewest strings that are not empty.\n- `max_strings`: `max-strings`: the most strings.\n- `pattern_mask`: `pattern-mask`: each string entered matches it.\n- `min_plays`: `min-plays`: the fewest plays of the media.",
         "enum": [
           "min_choices",
           "max_choices",
@@ -14145,7 +14164,7 @@
       },
       "ResultStatus": {
         "type": "string",
-        "description": "Whether a result awaits what only a client can give: a score from outside\nthe kernel, or a version of an item whose processing ends.",
+        "description": "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped.\n- `final`: Every outcome has its value.",
         "enum": [
           "pending_external_scoring",
           "final"
@@ -14168,7 +14187,7 @@
       },
       "ReviewPolicy": {
         "type": "string",
-        "description": "What a candidate may see of a completed attempt, besides the test\nfeedback shown at its end (`specs/kernel/review` \"Review after\ncompletion\").",
+        "description": "What a candidate may see of a completed attempt, besides the test feedback shown at its end.\n\n- `none`: Nothing more.\n- `responses`: The items and the candidate's responses.\n- `responses_and_solutions`: The items, the candidate's responses, the correct responses, the\n  outcomes, and the item feedback.",
         "enum": [
           "none",
           "responses",
@@ -14333,7 +14352,7 @@
       },
       "RevisionReason": {
         "type": "string",
-        "description": "Why a revision of a result was made.",
+        "description": "Why a revision of a result was made.\n\n- `completion`: The attempt completed, which created the result.\n- `external_score`: A client supplied the scores of outcomes awaiting theirs.\n- `external_score_corrected`: A client supplied scores, one of them in the place of one supplied\n  before.\n- `rescored`: A rescoring of the delivery scored it with another version of an\n  item or of the test, annulled an item of it, or left one out.",
         "enum": [
           "completion",
           "external_score",
@@ -14542,7 +14561,7 @@
       },
       "ScheduledPart": {
         "type": "object",
-        "description": "When one test part opens and closes.",
+        "description": "When one test part opens and closes, by the kernel's clock. An attempt\nthat starts while the part is open begins in it, with the time left until\nit closes, and one that starts later passes over it, its items closed\nwithout a response.",
         "required": [
           "test_part",
           "opens_at",
@@ -14552,12 +14571,12 @@
           "closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the part closes, an RFC 3339 time after `opens_at`: later for\nan attempt by its additional time, and by the time it was suspended\nor granted in the part or stayed in the one before after `opens_at`."
+            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time, and\nby the time it was suspended or granted in the part or stayed in the\none before after `opens_at`."
           },
           "opens_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the part opens, an RFC 3339 time: no attempt enters it before."
+            "description": "When the part opens, an RFC 3339 time: an attempt that comes to it\nbefore awaits it, its time standing still."
           },
           "test_part": {
             "type": "string",
@@ -14567,7 +14586,7 @@
       },
       "Scope": {
         "type": "string",
-        "description": "A scope of an API credential.",
+        "description": "A scope of an API credential.\n\n- `content:read`: Retrieving, listing, describing, and exporting content.\n- `content:write`: Creating, updating, importing, and deleting content.\n- `deliveries:read`: Retrieving and listing deliveries.\n- `deliveries:write`: Creating, updating, closing, rescoring, and deleting deliveries, and\n  setting an attempt's own review policy.\n- `attempts:read`: Observing attempts, with their PNP documents, and reading activity\n  trails.\n- `attempts:write`: Starting attempts, issuing and revoking candidate session tokens,\n  suspending, resuming, granting time, terminating, and erasing\n  candidates.\n- `results:read`: Reading results, with their PNP documents, revisions, and role\n  views, and candidate files.\n- `results:score`: Supplying external scores.\n- `events:read`: Reading the event log.",
         "enum": [
           "content:read",
           "content:write",
@@ -14736,6 +14755,7 @@
       },
       "SubmissionMode": {
         "type": "string",
+        "description": "When the responses of a test part are processed: its QTI `submission-mode` token.",
         "enum": [
           "individual",
           "simultaneous"
@@ -14879,7 +14899,7 @@
             "items": {
               "$ref": "#/components/schemas/SuppliedScore"
             },
-            "description": "The scores, no two of one outcome.",
+            "description": "The scores, no two of one outcome. Those of a further request make a\nfurther revision.",
             "maxItems": 100,
             "minItems": 1
           }
@@ -14929,7 +14949,7 @@
       },
       "SuspensionReason": {
         "type": "string",
-        "description": "Why an attempt was suspended, where a reason was given.",
+        "description": "Why an attempt was suspended, where a reason was given.\n\n- `safe_exam_browser_required`: A request of the candidate came from outside Safe Exam Browser.\n- `break`: The candidate takes a break.",
         "enum": [
           "safe_exam_browser_required",
           "break"
@@ -15060,7 +15080,7 @@
           },
           "item": {
             "type": "string",
-            "description": "The key of the item the action concerns, as the item view gives it:\nthe item viewed, saved, or submitted, or the item moved to."
+            "description": "The key of the item the action concerns, as the item view gives it:\nthe item viewed, saved, or submitted, the item moved to, or the one\nat which a break began."
           },
           "kind": {
             "$ref": "#/components/schemas/TrailKind",
@@ -15069,7 +15089,7 @@
           "occurred_at": {
             "type": "string",
             "format": "date-time",
-            "description": "The kernel's time when it occurred."
+            "description": "The kernel's time when it occurred. The end of a timed unit, of a break\nat its limit, or of the delivery bears the moment it came, however late\nthe kernel applied it."
           },
           "reason": {
             "$ref": "#/components/schemas/SuspensionReason",
@@ -15100,7 +15120,7 @@
       },
       "TrailKind": {
         "type": "string",
-        "description": "What an entry of the trail records.",
+        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted: by the candidate, by their move to the next\n  item, or by an answer that is final once chosen, whose `revision` is\n  that of its save.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
         "enum": [
           "item_viewed",
           "response_saved",
@@ -15279,6 +15299,7 @@
       },
       "VendorExtensionKind": {
         "type": "string",
+        "description": "An element whose behaviour QTI leaves to a vendor, by its name.",
         "enum": [
           "qti-custom-interaction",
           "qti-custom-operator",

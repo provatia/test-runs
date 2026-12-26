@@ -25,18 +25,14 @@ import {
 /** The time zone the browsers of the tests are in. */
 const TIME_ZONE = "Asia/Jakarta";
 
-/** A platform credential issued under a name of its own, with its secret. */
-async function issueCredential(): Promise<{
-  readonly id: string;
-  readonly name: string;
-  readonly secret: string;
-}> {
+/** Issues a platform credential, and returns its name, which no other has. */
+async function issueCredential(): Promise<string> {
   const name = `Audited ${crypto.randomUUID().slice(0, 8)}`;
-  const { platform_credential: credential, secret } = await asStaff<{
-    platform_credential: { id: string };
-    secret: string;
-  }>("POST", "/v1/platform-credentials", { name, scopes: ["events:read"] });
-  return { id: credential.id, name, secret };
+  await asStaff("POST", "/v1/platform-credentials", {
+    name,
+    scopes: ["events:read"],
+  });
+  return name;
 }
 
 test.use({ timezoneId: TIME_ZONE });
@@ -49,7 +45,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       page,
     }) => {
       const words = strings.auditTrail;
-      const credential = await issueCredential();
+      const name = await issueCredential();
       const data = Object.values(DATA);
       await page.goto("/settings/audit-trail");
       const list = page.getByRole("list", { name: words.title });
@@ -63,19 +59,15 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(
         page.getByRole("combobox", { name: words.action }),
       ).toHaveValue("platform_credential.issue");
-      const row = list
-        .getByRole("listitem")
-        .filter({ hasText: credential.name });
+      const row = list.getByRole("listitem").filter({ hasText: name });
       await expect(row).toContainText(
         words.actions["platform_credential.issue"],
       );
       await checkScreen(page, strings, data);
 
-      await reach(page, row.getByRole("link", { name: credential.name }));
+      await reach(page, row.getByRole("link", { name }));
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        credential.name,
-      );
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
     });
   });
 }
@@ -84,7 +76,7 @@ test("the trail of an actor is limited to some days, kept when the page is read 
   page,
 }) => {
   const words = SETTINGS.auditTrail;
-  const { name } = await issueCredential();
+  const name = await issueCredential();
   const me = await asStaff<{ id: string }>("GET", "/v1/me");
   await page.goto(
     `/settings/audit-trail?actor=${me.id}&action=platform_credential.issue`,
@@ -241,35 +233,27 @@ test("the records of a deleted examination are still shown, under its identifier
 
 test("a trail longer than a page is read a page at a time", async ({
   page,
-  baseURL,
 }) => {
-  // Each request refused for a missing scope leaves a record, of which a
-  // page holds 100.
-  const { id, secret } = await issueCredential();
-  for (let sent = 0; sent < 110; sent += 10) {
-    const answers = await Promise.all(
-      Array.from({ length: 10 }, () =>
-        fetch(new URL("/v1/candidate-records", baseURL), {
-          headers: { authorization: `Bearer ${secret}` },
-          signal: AbortSignal.timeout(30_000),
-        }),
-      ),
-    );
-    expect(answers.map((answer) => answer.status)).toEqual(
-      Array<number>(10).fill(403),
-    );
+  const words = SETTINGS.auditTrail;
+  // Each name of a group leaves a record, of which a page holds 100.
+  const name = `Renamed ${crypto.randomUUID().slice(0, 8)}`;
+  const { id } = await asStaff<{ id: string }>("POST", "/v1/groups", { name });
+  for (let renamed = 1; renamed <= 100; renamed += 1) {
+    await asStaff("PATCH", `/v1/groups/${id}`, {
+      name: `${name} ${String(renamed)}`,
+    });
   }
-  await page.goto(`/settings/audit-trail?actor=${id}`);
+  await page.goto(`/settings/audit-trail?resource=${id}`);
   const pages = page.getByRole("navigation", { name: "Pages of Audit trail" });
   const rows = page
-    .getByRole("list", { name: SETTINGS.auditTrail.title })
+    .getByRole("list", { name: words.title })
     .getByRole("listitem");
   await expect(pages.getByRole("status")).toHaveText("Page 1");
   await expect(rows).toHaveCount(100);
-  await expect(rows.first()).toContainText("candidates:read");
+  await expect(rows.first()).toContainText(words.actions["group.create"]);
   await pages.getByRole("button", { name: "Next" }).press("Enter");
   await expect(pages.getByRole("status")).toHaveText("Page 2");
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(1);
   await expect(pages.getByRole("button", { name: "Next" })).toBeFocused();
   await pages.getByRole("button", { name: "Previous" }).press("Enter");
   await expect(rows).toHaveCount(100);

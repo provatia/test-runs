@@ -4,10 +4,10 @@
 
 use std::collections::BTreeMap;
 
-use provatia_api::{EntityTag, QtiValue, Tagged, member};
+use provatia_api::{EntityTag, QtiValue, Tagged};
 use provatia_qti::Identifier;
 use provatia_qti_runtime::StoppedProcessing;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -65,20 +65,21 @@ use crate::deliveries::ItemVersion;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, DeliveryId, ItemId, ResultId, TenantId};
 
-/// Whether a result awaits what only a client can give: a score from outside
-/// the kernel, or a version of an item whose processing ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(super) enum ResultStatus {
-    /// An item or the test awaits the score of an outcome declared
-    /// `external-scored`, or its processing stopped before its end.
-    PendingExternalScoring,
-    /// Every outcome has its value.
-    Final,
+provatia_api::named_values! {
+    /// Whether a result awaits what only a client can give: a score from
+    /// outside the kernel, or a version whose processing ends.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(super) enum ResultStatus(
+        "a status of a result",
+        "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends."
+    ) {
+        /// An item, or the test, awaits the score of an outcome it declares
+        /// externally scored, or its processing stopped.
+        PendingExternalScoring = "pending_external_scoring",
+        /// Every outcome has its value.
+        Final = "final",
+    }
 }
-
-impl member::Enumeration for ResultStatus {}
 
 /// What a result records of one item presented.
 #[derive(Debug, Serialize, ToSchema)]
@@ -104,7 +105,8 @@ struct ItemResult {
     left_out: Option<LeftOut>,
     /// The processing of the item that would have taken more work than one
     /// run may, and stopped, so that `outcomes` is no score of the
-    /// responses; absent when every run ended.
+    /// responses; absent when every run ended. A rescoring with a version of
+    /// the item whose processing ends, or its annulment, scores it.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     stopped_processing: Option<ItemProcessing>,
@@ -128,7 +130,8 @@ struct ItemResult {
     #[schema(value_type = BTreeMap<String, QtiValue>)]
     responses: BTreeMap<Identifier, Value>,
     /// The values the item's template processing drew for the attempt, by
-    /// template variable, each in the JSON binding of QTI values.
+    /// template variable, each in the JSON binding of QTI values. A rescoring
+    /// changes none that the candidate was shown.
     #[schema(value_type = BTreeMap<String, QtiValue>)]
     template_values: BTreeMap<Identifier, Value>,
     /// The comment the candidate attached to the item, or null for none.
@@ -142,15 +145,17 @@ struct ItemResult {
     duration: f64,
 }
 
-/// A processing of an item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-enum ItemProcessing {
-    /// Template processing: the candidate was given the item with its
-    /// template variables at their defaults.
-    Template,
-    /// Response processing.
-    Response,
+provatia_api::named_values! {
+    /// A processing of an item.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum ItemProcessing("a processing of an item", "A processing of an item.") {
+        /// Template processing: the candidate was given the item with its
+        /// template variables at their defaults, and `outcomes` holds what
+        /// response processing gave that item.
+        Template = "template",
+        /// Response processing: `outcomes` holds the values they started with.
+        Response = "response",
+    }
 }
 
 impl From<StoppedProcessing> for ItemProcessing {
@@ -162,20 +167,21 @@ impl From<StoppedProcessing> for ItemProcessing {
     }
 }
 
-/// Why a revision of a result was made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-enum RevisionReason {
-    /// The attempt completed, which created the result.
-    Completion,
-    /// A client supplied the scores of outcomes awaiting theirs.
-    ExternalScore,
-    /// A client supplied scores, one of them in the place of one supplied
-    /// before.
-    ExternalScoreCorrected,
-    /// A rescoring of the delivery changed the attempt's outcomes.
-    Rescored,
+provatia_api::named_values! {
+    /// Why a revision of a result was made.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum RevisionReason("a reason of a revision", "Why a revision of a result was made.") {
+        /// The attempt completed, which created the result.
+        Completion = "completion",
+        /// A client supplied the scores of outcomes awaiting theirs.
+        ExternalScore = "external_score",
+        /// A client supplied scores, one of them in the place of one supplied
+        /// before.
+        ExternalScoreCorrected = "external_score_corrected",
+        /// A rescoring of the delivery scored it with another version of an
+        /// item or of the test, annulled an item of it, or left one out.
+        Rescored = "rescored",
+    }
 }
 
 /// What a revision after the first changed: scores, or the item versions of
@@ -232,7 +238,8 @@ pub(crate) struct AttemptResult {
     candidate: String,
     /// Whether its attempt is a preview.
     preview: bool,
-    /// The PNP document of the attempt the result is of.
+    /// The PNP document of its attempt, as the client sent it; absent without
+    /// one.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pnp_document: Option<String>,
@@ -265,14 +272,17 @@ pub(crate) struct AttemptResult {
     /// The test's outcomes whose value rests on a score still awaited, of an
     /// item or of the test, in the order declared: those of
     /// `awaiting_scores`, and each that a rule of outcome processing reads
-    /// from such a score, or sets where one decides whether it does. An item
-    /// whose processing stopped awaits its scores, and where outcome
+    /// from such a score, or sets where one decides whether it does. Until a
+    /// score is given, its outcome holds the value it starts with, 0 unless
+    /// declared otherwise, so a total that counts it is no result yet. An
+    /// item whose processing stopped awaits its scores, and where outcome
     /// processing stopped, every outcome does.
     #[schema(value_type = Vec<String>)]
     unsettled_outcomes: Vec<Identifier>,
     /// Whether the test's outcome processing would have taken more work than
-    /// one run may, and stopped, so that `test_outcomes` is not what the
-    /// outcomes of the items give.
+    /// one run may, and stopped, so that `test_outcomes` holds the values
+    /// they started with, and `items` the scores of the items. A rescoring
+    /// with a version of the test that does less scores the test.
     outcome_processing_stopped: bool,
     /// The items presented, in the order the test presents them. Only a list
     /// asked for without items leaves them out.
@@ -282,8 +292,9 @@ pub(crate) struct AttemptResult {
     /// The outcome variables of each item the attempt was given and its
     /// candidate never opened, by the item's key, each in the JSON binding of
     /// QTI values, as its processing leaves them without a response. An item
-    /// that a pre-condition or a branch rule passed over is in neither, and
-    /// they are left out where `items` is.
+    /// that a pre-condition or a branch rule passed over is in neither, nor
+    /// is one without a question that was never opened. They are left out
+    /// where `items` is.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, value_type = Option<BTreeMap<String, BTreeMap<String, QtiValue>>>)]
     unopened_items: Option<BTreeMap<String, BTreeMap<Identifier, Value>>>,

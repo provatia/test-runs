@@ -34,12 +34,13 @@ async fn import(instance: &Instance, session: &str, query: &str, rows: &[&str]) 
 }
 
 /// The secret of the link in the file `answer`, a success, by the address of
-/// each of its rows, whose links expire 72 hours after they were made.
+/// each of its rows with one, whose links expire 72 hours after they were made.
 fn links(answer: &Answer) -> Vec<(String, String)> {
     assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
     answer
         .columns(["email_address", "invitation_link", "expires_at"])
         .into_iter()
+        .filter(|[_, link, _]| !link.is_empty())
         .map(|[address, link, expires_at]| {
             let expires_at = OffsetDateTime::parse(&expires_at, &Rfc3339).expect("a moment");
             let valid_for = expires_at - OffsetDateTime::now_utc();
@@ -49,6 +50,17 @@ fn links(answer: &Answer) -> Vec<(String, String)> {
             assert_eq!(page, format!("{PUBLIC_URL}invitation"));
             (address, link.fragment().expect("a secret").to_owned())
         })
+        .collect()
+}
+
+/// The address in each row of the file `answer` without a link, and whether it
+/// says when the link given before expires.
+fn waiting(answer: &Answer) -> Vec<(String, bool)> {
+    answer
+        .columns(["email_address", "invitation_link", "expires_at"])
+        .into_iter()
+        .filter(|[_, link, _]| link.is_empty())
+        .map(|[address, _, expires_at]| (address, !expires_at.is_empty()))
         .collect()
 }
 
@@ -162,6 +174,11 @@ async fn rows_with_one_address_are_one_staff_member_whom_a_second_import_assigns
     let second = import(&instance, &session, "", &rows).await;
 
     assert_eq!(links(&second), []);
+    let [sari_named, .., sari_again] = &waiting(&second)[..] else {
+        panic!("the second import names nobody");
+    };
+    let of_sari = ("sari@example.org".to_owned(), true);
+    assert_eq!([sari_named, sari_again], [&of_sari; 2]);
     let after = staff(&instance, &session).await;
     assert_eq!(after.len(), created.len());
     assert_eq!(after["Sari Dewi"].0, *sari);
@@ -335,7 +352,28 @@ async fn new_links_replace_those_of_the_staff_members_who_have_not_enrolled() {
     let set = instance.set_password(&first[1].1, PASSWORD).await;
     assert_eq!(set.status(), StatusCode::NO_CONTENT);
     let created = staff(&instance, &session).await;
+    sqlx::query(
+        "UPDATE sign_in_links SET expires_at = now()
+         WHERE staff_member_id = (
+           SELECT staff_member_id FROM staff_members WHERE email_address = 'citra@example.org'
+         )",
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("Citra's invitation expires");
     let trail = audit_trail(&instance).await.len();
+
+    let again = import(&instance, &session, "", &rows).await;
+
+    assert_eq!(links(&again), []);
+    assert_eq!(
+        waiting(&again),
+        [
+            ("budi@example.org".to_owned(), true),
+            ("citra@example.org".to_owned(), false)
+        ]
+    );
+    assert_eq!(audit_trail(&instance).await.len(), trail);
 
     let second = links(&import(&instance, &session, "?new_links=true", &rows).await);
 

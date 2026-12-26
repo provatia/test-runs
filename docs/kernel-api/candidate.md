@@ -41,14 +41,14 @@ A candidate endpoint is authenticated by a [candidate session token](conventions
 
 ### Safe Exam Browser
 
-While an attempt of a delivery that states `safe_exam_browser` ([Deliveries](deliveries.md#creating-a-delivery)) is open, each candidate request carries the hashes of the delivery's keys, each the SHA-256, in lower-case hexadecimal, of an address without its fragment followed by the key, as Safe Exam Browser's developer pages [Config Key](https://safeexambrowser.org/developer/seb-config-key.html) and [Browser Exam Key](https://safeexambrowser.org/developer/documents/SEB-Specification-BrowserExamKey.pdf) define them:
+While an attempt of a delivery that states `safe_exam_browser` is open, each candidate request carries the hashes of the delivery's keys, each the SHA-256, in lower-case hexadecimal, of an address without its fragment followed by the key, as Safe Exam Browser's developer pages [Config Key](https://safeexambrowser.org/developer/seb-config-key.html) and [Browser Exam Key](https://safeexambrowser.org/developer/documents/SEB-Specification-BrowserExamKey.pdf) define them:
 
 | Headers | Sent by | Address hashed |
 |---|---|---|
 | `X-SafeExamBrowser-ConfigKeyHash`, the Config Key's; `X-SafeExamBrowser-RequestHash`, one Browser Exam Key's | The browser, to the host of its page alone | The request's, with `http` or `https` |
 | `Safe-Exam-Browser-Config-Key-Hash` and `Safe-Exam-Browser-Request-Hash`, the values of `SafeExamBrowser.security.configKey` and `.browserExamKey` | The page, from the browser's JavaScript API, as the kernel is of another origin and the browser for macOS sends no header | The page's, which `Safe-Exam-Browser-Page` gives |
 
-A request that carries neither pair, or hashes that do not match, is refused with `403` and `safe_exam_browser_required`, recording nothing of it, and an attempt in progress is suspended by the kernel until a client resumes it, the `reason` `safe_exam_browser_required` in its [trail](attempts.md#activity-trail) and its `attempt.suspended` event. A completed attempt's requests, such as its review, are not checked. The hashes are fixed for each address, so they keep out a browser that is not Safe Exam Browser, and not a person who records the browser's requests and sends them again ([Threat model](../threat-model.md#safe-exam-browser)).
+A request that carries neither pair, or hashes that do not match, is refused with `403` and `safe_exam_browser_required`, recording nothing of it, and an attempt in progress is suspended by the kernel until a client resumes it, the `reason` `safe_exam_browser_required` in its trail and its `attempt.suspended` event. A completed attempt's requests, such as its review, are not checked. The hashes are fixed for each address, so they keep out a browser that is not Safe Exam Browser, and not a person who records the browser's requests and sends them again ([Threat model](../threat-model.md#safe-exam-browser)).
 
 ## The attempt in every response
 
@@ -61,18 +61,18 @@ Every JSON response to the candidate carries the attempt as the candidate follow
 | Member | Holds |
 |---|---|
 | `attempt` | The attempt the candidate session token is for |
-| `state` | `in_progress`, `suspended` while a client has [suspended](attempts.md#suspending-and-resuming) the attempt or the candidate is on a [break](#taking-a-break), or `completed` |
+| `state` | `in_progress`, `suspended` while a client has suspended the attempt or the candidate is on a [break](#taking-a-break), or `completed` |
 | `version` | The version [Following the attempt](#following-the-attempt) waits on |
 | `position` | The key of the item the candidate is at, while the attempt is open and awaits neither a stage nor the opening of a test part |
-| `position_change` | Why the position last changed: `started`, the attempt's first item; `moved`, a move of the candidate's; `time_limit_elapsed`, the end of a timed unit, which in a test part navigated in linear mode moves the candidate past a section and for the test ends the attempt; `ended`, the candidate ending the attempt; `terminated`, a client terminating it; `delivery_ended`, the end of the delivery ([Deliveries](deliveries.md#the-end-of-a-delivery)); or `test_part_opened`, the opening of the scheduled test part the attempt awaited ([Deliveries](deliveries.md#the-schedule-of-test-parts)). The arrival of a stage leaves it that of the start or the move that asked for the stage |
+| `position_change` | Why the position last changed: `started`, the attempt's first item; `moved`, a move of the candidate's; `time_limit_elapsed`, the end of a timed unit, which in a test part navigated in linear mode moves the candidate past a section and for the test ends the attempt, or the limit of the candidate's breaks, which ends the one they are on; `ended`, the candidate ending the attempt; `terminated`, a client terminating it; `delivery_ended`, the end of the delivery; or `test_part_opened`, the opening of the scheduled test part the attempt awaited. The arrival of a stage leaves it that of the start or the move that asked for the stage |
 | `awaiting_stage` | Whether the attempt awaits the next stage of an adaptive section from its CAT engine, suspended or not: the next item is not yet available, a request for the item is refused with `awaiting_stage`, and the arrival of the stage changes the version, which ends a wait. While the engine fails, the kernel sends its call again and the attempt keeps waiting, its time standing still but for that of a scheduled test part, which closes at its hour all the same |
 | `awaiting_test_part` | While the attempt awaits the opening of a scheduled test part, suspended or not, the part's QTI `identifier`, its `title` where it declares one, and when it `opens_at`: a request for the item is refused with `awaiting_opening`, and the opening changes the version, which ends a wait |
 | `seconds_until_opening` | While the attempt awaits the opening of a test part, the seconds left, to the millisecond, before it opens, by the kernel's clock |
 | `test_parts_closed_before_start` | The scheduled test parts that closed before the attempt started, each with its `identifier` and `title`, which the attempt never enters and for which no time is added; absent when none did |
 | `remaining_times` | The time left in each active timed unit, in this order: the test, the current test part, the sections holding the current item, outermost first, and its item reference, where a maximum time applies, or a scheduled test part closes. Each gives what the `unit` is, `test`, `test_part`, `section`, or `item`, since the end of the test alone ends the attempt; its QTI `identifier`; its `title`, the test's, the test part's where it declares one, or the section's, and for an item none, since its title may tell the answer; and the `seconds` left, to the millisecond, before its maximum time elapses. A section whose `visible` is false is left out, though its time limits apply and the kernel ends it when they elapse. The kernel counts the times by its own clock, which runs while the candidate is disconnected; the player counts them down between responses |
-| `time_warning_minutes` | The minutes before the end of a time limit at which the delivery has its candidates warned ([Creating a delivery](deliveries.md#creating-a-delivery)), so that a player warns then and shows a time the candidate hid |
+| `time_warning_minutes` | The minutes before the end of a time limit at which the delivery has its candidates warned, so that a player warns then and shows a time the candidate hid |
 | `breaks` | While the attempt is open and its candidate is granted [breaks](#taking-a-break): the `seconds_left` of them, to the millisecond, where the delivery limits them, and on a break its `current` identifier; absent for every other candidate |
-| `seconds_until_delivery_end` | While the attempt is open and its delivery states an end, the seconds left, to the millisecond, before the [end of the delivery](deliveries.md#the-end-of-a-delivery), by the kernel's clock, which no suspension stops. A change of the end reaches the candidate with the next response and ends no wait |
+| `seconds_until_delivery_end` | While the attempt is open and its delivery states an end, the seconds left, to the millisecond, before its `ends_at`, by the kernel's clock, which no suspension stops. A change of the end reaches the candidate with the next response and ends no wait |
 
 A timed unit's maximum time is applied by the kernel's clock: once it has elapsed, the next request finds the unit ended, its items closed, and, in a test part navigated in linear mode, the candidate moved past it; once the test's has elapsed, the attempt is completed. In a linear test part, the end of an item's time moves the candidate on as their own move to the next item would, the end of the test part or the test included, and a move they send from the closed item after it is refused with `stale_position`; where a minimum time holds that move back, the closed item stays the candidate's position, offering the move on, or the end at the last item, without an answer, once that time has passed. A response to an item of a unit whose maximum time has elapsed is refused with `item_not_open`, or with `attempt_not_in_progress` once the attempt is completed, unless the unit's time limits set `allow-late-submission`, which keeps the unit open until the item's next submission.
 
@@ -221,7 +221,7 @@ A file is bound as the JSON binding of QTI values binds one, by its media type a
 
 The kernel checks the attempt, the item, the revision, and the media type, and a `Content-Length` above `MAX_FILE_BYTES`, before it reads the body, so that a refused upload is answered without the file being stored; a body sent without a length is refused once it runs past `MAX_FILE_BYTES`.
 
-The attempt's candidate downloads a file of the attempt with `GET /v1/attempts/<attempt>/files/<file>`. The answer carries the file in the media type its upload declared, with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`, so that a browser saves it rather than showing it as a page of the kernel's origin, and `Content-Security-Policy: sandbox`, so that a browser that opens it all the same gives it no access to that origin. A file of another attempt is answered as not found; a client holding `results:read` downloads any file of its tenant ([Results](results.md#candidate-files)).
+The attempt's candidate downloads a file of the attempt with `GET /v1/attempts/<attempt>/files/<file>`. The answer carries the file in the media type its upload declared, with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`, so that a browser saves it rather than showing it as a page of the kernel's origin, and `Content-Security-Policy: sandbox`, so that a browser that opens it all the same gives it no access to that origin. A file of another attempt is answered as not found; a client holding `results:read` downloads any file of its tenant with `GET /v1/files/<file>`.
 
 ## Commenting on an item
 
@@ -290,7 +290,7 @@ refused 409 stale_position "$PROVATIA_URL/v1/attempts/$attempt/moves" \
   --header "Authorization: Bearer $token" --json '{"save": "move-0002", "from": "I1", "move": "next"}'
 ```
 
-A move carries an identifier as a save does. The same move sent again, as after a lost answer, is answered with the item the candidate is at by then, and moves them no further, even where they have come back to the item it was made from:
+A move carries an identifier as a save does. The same move sent again, as after a lost answer, is answered with the item the candidate is at by then, and moves them no further, even where they have come back to the item it was made from. Where they are at none by then, as after the move that ended the test, it is refused as any other move is, and the [attempt's state](#following-the-attempt) says what became of it:
 
 ```sh
 api "$PROVATIA_URL/v1/attempts/$attempt/moves" --header "Authorization: Bearer $token" \
@@ -323,7 +323,7 @@ refused 422 invalid_request "$PROVATIA_URL/v1/attempts/$attempt/items/I2/submiss
   --header "Authorization: Bearer $token" --json '{"save": "submission-0002", "revision": 0, "interaction": "HINT"}'
 ```
 
-The answer carries the item session's new state, `item_state`, its `markup` and `test_feedback` as the item view's are, after the submission, and not its outcomes, which the candidate does not see under the review policy `none` ([Deliveries](deliveries.md)).
+The answer carries the item session's new state, `item_state`, its `markup` and `test_feedback` as the item view's are, after the submission, and not its outcomes, which the candidate does not see under the review policy `none`.
 
 | A submission | Is refused with |
 |---|---|
@@ -351,7 +351,7 @@ api "$PROVATIA_URL/v1/attempts/$rested_attempt/break" --header "Authorization: B
 { "attempt": "att_01m92qzc1vfgrb0k7wq3m5hx2d", "state": "suspended", "version": 1, "position": "I1", "position_change": "started", "awaiting_stage": false, "remaining_times": [], "time_warning_minutes": 5, "breaks": { "current": "break-0001" } }
 ```
 
-A break is a [suspension](attempts.md#suspending-and-resuming) with the reason `break`: every response stays, the times in `remaining_times` stand still, and the kernel gives the candidate no item until it ends. The end of the delivery does not move, and completes an attempt on a break.
+A break is a suspension with the reason `break`: every response stays, the times in `remaining_times` stand still, and the kernel gives the candidate no item until it ends. The end of the delivery does not move, and completes an attempt on a break.
 
 ```sh
 refused 409 attempt_suspended "$PROVATIA_URL/v1/attempts/$rested_attempt/item" --header "Authorization: Bearer $rested_token"
@@ -362,7 +362,7 @@ api "$PROVATIA_URL/v1/attempts/$rested_attempt/return" --header "Authorization: 
 | A break ends | Then |
 |---|---|
 | When the candidate returns, in any browser with a valid candidate session token of the attempt, whose state gives the break as `breaks.current` | The attempt is in progress, at the item it was at |
-| When the breaks of the attempt add up to the [`break_seconds`](deliveries.md#creating-a-delivery) of its delivery, whether or not the candidate is connected | The attempt is in progress and its time runs from that moment; a further break is refused with `breaks_used_up` |
+| When the breaks of the attempt add up to the `break_seconds` of its delivery, whether or not the candidate is connected | The attempt is in progress and its time runs from that moment; a further break is refused with `breaks_used_up` |
 | When a client resumes the attempt | The attempt is in progress |
 | When a client suspends the attempt | The attempt stays suspended, and the candidate's return is refused with `attempt_suspended` |
 
@@ -414,7 +414,7 @@ Under `responses_and_solutions`, it shows each item with its solution:
 { "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "state": "completed", "version": 4, "position_change": "ended", "awaiting_stage": false, "remaining_times": [], "time_warning_minutes": 5, "result_status": "final", "review_policy": "responses_and_solutions", "test_feedback": [], "items": [ { "item": "I1", "number": 1, "markup": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<qti-assessment-item ...", "stimuli": [], "responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }, "correct_responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }, "outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "unsettled_outcomes": [], "portable_custom_interactions": [] } ], "not_presented": [2, 3], "not_reviewable": [], "asset_urls_valid_seconds": 5400 }
 ```
 
-`result_status` is the `status` of the attempt's [result](results.md#the-result-of-an-attempt), whatever the policy: while it is `pending_external_scoring`, what the review shows may change. `test_feedback` holds the test feedback with access `atEnd` that the test's outcomes make visible, whatever the policy, its printed variables replaced by the text of the outcomes, and `catalog_cards` the cards the attempt's PNP document selects in its catalogs ([Accommodations](accommodations.md#catalog-cards)). `not_presented` holds the numbers of the questions of the items the candidate could have opened and did not, where the policy and their `allow-review` would show them, and `not_reviewable` those whose `allow-review` is false; of an item that a pre-condition or a branch rule passed over, and of one that stands for no question, the review says nothing. `items` holds the items presented in the attempt, in the order of their numbers, each with its `number`, and the `last_number` of one that stands for several questions, as the review policy that holds for the attempt, `review_policy`, allows when the review is requested, each within its item session control: the one a client gave the attempt ([Attempts](attempts.md#the-review-policy-of-one-attempt)), or else its delivery's ([Deliveries](deliveries.md)):
+`result_status` is the `status` of the attempt's result, whatever the policy: while it is `pending_external_scoring`, what the review shows may change. `test_feedback` holds the test feedback with access `atEnd` that the test's outcomes make visible, whatever the policy, its printed variables replaced by the text of the outcomes, and `catalog_cards` the cards the attempt's PNP document selects in its catalogs ([Accommodations](accommodations.md#catalog-cards)). `not_presented` holds the numbers of the questions of the items the candidate could have opened and did not, where the policy and their `allow-review` would show them, and `not_reviewable` those whose `allow-review` is false; of an item that a pre-condition or a branch rule passed over, and of one that stands for no question, the review says nothing. `items` holds the items presented in the attempt, in the order of their numbers, each with its `number`, and the `last_number` of one that stands for several questions, as the review policy that holds for the attempt, `review_policy`, allows when the review is requested, each within its item session control: the one a client gave the attempt with `PUT /v1/attempts/<attempt>/review-policy`, or else its delivery's:
 
 | Review policy | An item is shown | With |
 |---|---|---|

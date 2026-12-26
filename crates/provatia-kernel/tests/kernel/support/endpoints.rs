@@ -139,8 +139,9 @@ pub(crate) async fn root_with_an_item(client: &TenantClient) -> (String, String)
 /// Calls every endpoint the description of the kernel of `client` lists,
 /// whose credential has every scope, asserting that each follows the
 /// conventions: its kind of credential, its versioned path, its typed
-/// identifiers, its refusal of a parameter it does not take, the limits of
-/// its body, its refusal of U+0000, and the pages of its list.
+/// identifiers, its refusal of a parameter it does not take and of a body
+/// that does not arrive whole, the limits of its body, its refusal of
+/// U+0000, and the pages of its list.
 pub(crate) async fn call_every_endpoint(client: &TenantClient) {
     let setup = set_up(client).await;
     fill_lists(&setup).await;
@@ -176,20 +177,10 @@ pub(crate) async fn call_every_endpoint(client: &TenantClient) {
         check_undecodable_query(&setup, &endpoint).await;
         check_unknown_parameter(&setup, &endpoint).await;
         check_media_type(&setup, &endpoint, entry.body).await;
-        check_body_limits(
-            &setup,
-            &endpoint,
-            entry.body,
-            expected.first().copied().unwrap_or_default(),
-        )
-        .await;
-        check_null_characters(
-            &setup,
-            &endpoint,
-            entry.body,
-            expected.first().copied().unwrap_or_default(),
-        )
-        .await;
+        let media_type = expected.first().copied().unwrap_or_default();
+        check_broken_body(&setup, &endpoint, entry.body, media_type).await;
+        check_body_limits(&setup, &endpoint, entry.body, media_type).await;
+        check_null_characters(&setup, &endpoint, entry.body, media_type).await;
         if entry.list {
             check_pages(&setup, &endpoint).await;
         }
@@ -868,10 +859,10 @@ async fn check_unknown_parameter(setup: &Setup<'_>, endpoint: &Endpoint<'_>) {
     );
 }
 
-/// The path `endpoint` is sent `body` at: a document is placed at a path of
-/// a root, which its query names.
+/// The path `endpoint` is sent `body` at: a document and an asset are placed
+/// at a path of a root, which its query names.
 fn target(setup: &Setup<'_>, endpoint: &Endpoint<'_>, body: Body) -> String {
-    if body == Body::Document {
+    if matches!(body, Body::Document | Body::Binary(&["*/*"])) {
         format!(
             "{}?root={}&path=documents/large.xml",
             endpoint.path, setup.resources["rot"]
@@ -907,6 +898,47 @@ async fn check_media_type(setup: &Setup<'_>, endpoint: &Endpoint<'_>, body: Body
     );
 }
 
+/// Body that does not arrive whole: one in chunks (RFC 9112, section 7.1),
+/// of which the second has a length that is no number, is malformed. The
+/// item of the attempt takes no file, and so refuses an upload unread.
+async fn check_broken_body(
+    setup: &Setup<'_>,
+    endpoint: &Endpoint<'_>,
+    body: Body,
+    media_type: &str,
+) {
+    if body == Body::Empty || endpoint.name == "upload_file" {
+        return;
+    }
+    let media_type = media_type.replace("*/*", "image/png");
+    let fields = format!("Content-Type: {media_type}\r\nTransfer-Encoding: chunked\r\n");
+    let bytes = b"4\r\nMars\r\nmany\r\n".to_vec();
+    assert_problem(
+        &send_raw(setup, endpoint, body, &fields, bytes).await,
+        StatusCode::BAD_REQUEST,
+        "malformed_request",
+        endpoint.name,
+    );
+}
+
+/// The answer of `endpoint` to `bytes`, sent as `body` with the header lines
+/// `fields`, as [`Api::send_raw`] sends them, and the secret it takes.
+async fn send_raw(
+    setup: &Setup<'_>,
+    endpoint: &Endpoint<'_>,
+    body: Body,
+    fields: &str,
+    bytes: Vec<u8>,
+) -> Checked {
+    let secret = endpoint.secret.map(|secret| setup.secret(secret));
+    let authorization = secret.map(|secret| format!("Authorization: Bearer {secret}\r\n"));
+    let fields = authorization.unwrap_or_default() + fields;
+    let target = target(setup, endpoint, body);
+    let api = &setup.client.api;
+    api.send_raw(&endpoint.operation.method, &target, &fields, bytes)
+        .await
+}
+
 /// Request size and JSON nesting: a body longer than 2 MiB is refused as
 /// too large, and a JSON body nested deeper than 32 levels as malformed.
 async fn check_body_limits(
@@ -918,24 +950,17 @@ async fn check_body_limits(
     if !matches!(body, Body::Json | Body::MergePatch | Body::Document) {
         return;
     }
-    let mut fields = format!(
-        "Content-Type: {media_type}\r\nContent-Length: {}\r\n",
-        3 * 1024 * 1024
-    );
-    if let Some(secret) = endpoint.secret.map(|secret| setup.secret(secret)) {
-        fields = format!("Authorization: Bearer {secret}\r\n{fields}");
-    }
-    let target = target(setup, endpoint, body);
-    let too_large = setup
-        .client
-        .api
-        .send_raw(
-            &endpoint.operation.method,
-            &target,
-            &fields,
-            vec![b' '; MAX_BODY_BYTES + 1],
-        )
-        .await;
+    let too_large = send_raw(
+        setup,
+        endpoint,
+        body,
+        &format!(
+            "Content-Type: {media_type}\r\nContent-Length: {}\r\n",
+            3 * 1024 * 1024
+        ),
+        vec![b' '; MAX_BODY_BYTES + 1],
+    )
+    .await;
     assert_problem(
         &too_large,
         StatusCode::PAYLOAD_TOO_LARGE,

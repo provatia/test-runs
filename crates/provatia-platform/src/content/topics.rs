@@ -158,7 +158,6 @@ pub(crate) struct Topic {
     params(PageQuery),
     responses(
         (status = 200, description = "A page of the topics", body = Page<Topic>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
