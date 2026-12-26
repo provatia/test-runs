@@ -1,5 +1,5 @@
 //! Which entries a list holds, and how many: by examination, candidate
-//! record, state, room, name, and standing.
+//! record, state, room, reference, name, and standing.
 
 use std::collections::{HashMap, HashSet};
 use std::slice;
@@ -37,6 +37,8 @@ pub(crate) struct EntryQuery<'a> {
     /// Only entries, not withdrawn, that hold no score from elsewhere for the
     /// test outcome of this identifier, if given.
     pub(crate) without_outcome: Option<&'a str>,
+    /// Only entries of the candidate with this reference, if given.
+    pub(crate) reference: Option<&'a str>,
     /// Only entries whose candidate's name or reference starts with this
     /// text, compared without regard to case, if given.
     pub(crate) starting: Option<&'a str>,
@@ -122,6 +124,9 @@ pub(crate) async fn list(
         statement
             .push(" AND entry.state <> 'withdrawn' AND NOT entry.outcomes ? ")
             .push_bind(outcome);
+    }
+    if let Some(reference) = query.reference {
+        candidates::push_of_reference(&mut statement, "entry.candidate_record_id", reference);
     }
     if let Some(starting) = query.starting {
         statement.push(
