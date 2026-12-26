@@ -1,27 +1,43 @@
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
 import { expect, test } from "vitest";
+import { server } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
+// Loaded before any item, as it is from a candidate's second item on: so it
+// runs before the browser chooses a track by itself.
+import "../../../src/accessibility/captions.ts";
+import type { ProvatiaItem } from "../../../src/index.ts";
 import { bodyRoot, placeItem } from "../../placed-item.ts";
 import { turnedOn } from "../../supports.ts";
 
+/** The languages of the tracks that the video of `item` shows. */
+function shownTracks(item: ProvatiaItem): string[] {
+  return [...(bodyRoot(item).querySelector("video")?.textTracks ?? [])]
+    .filter((track) => track.mode === "showing")
+    .map((track) => track.language);
+}
+
 /** player/accessibility#Captions on from the start */
-test("with captions on, each video shows its caption track in the item's language from the start", async () => {
+test("with captions on, each video shows its caption track in the item's language from the start, and the browser's own choice of a track leaves it", async () => {
   const item = placeItem(
     itemMarkup(
-      '<video width="320" height="180"><track kind="captions" src="fr.vtt" srclang="fr" label="Français"/><track kind="captions" src="en.vtt" srclang="en" label="English"/></video>',
+      '<video width="320" height="180"><track kind="captions" src="/test/captions.vtt" srclang="fr" label="Français"/><track kind="captions" src="/test/captions.vtt" srclang="en" label="English"/></video>',
     ).replace('title="Item"', 'title="Item" xml:lang="en"'),
   );
+  item.base = location.origin;
   item.supports = turnedOn(["captions"]);
   await item.updateComplete;
-  const tracks = [
-    ...(bodyRoot(item).querySelector("video")?.textTracks ?? []),
-  ].map((track) => [track.language, track.mode]);
-  expect(tracks).toEqual([
-    ["fr", "disabled"],
-    ["en", "showing"],
-  ]);
+  expect(shownTracks(item)).toEqual(["en"]);
+  // The browser has chosen by the time the captions have come.
+  await expect
+    .poll(
+      () =>
+        bodyRoot(item).querySelector<HTMLTrackElement>('[srclang="en"]')
+          ?.readyState,
+    )
+    .toBe(HTMLTrackElement.LOADED);
+  expect(shownTracks(item)).toEqual(["en"]);
 });
 
 test("with captions on, a subtitle track shown by default is hidden while the captions show, and shown again once they are turned off", async () => {
@@ -30,22 +46,16 @@ test("with captions on, a subtitle track shown by default is hidden while the ca
       '<video width="320" height="180"><track kind="subtitles" src="fr.vtt" srclang="fr" default=""/><track kind="captions" src="en.vtt" srclang="en"/></video>',
     ).replace('title="Item"', 'title="Item" xml:lang="en"'),
   );
-  const modes = () =>
-    [...(bodyRoot(item).querySelector("video")?.textTracks ?? [])].map(
-      (track) => [track.language, track.mode],
-    );
+  // WebKit shows subtitles by the settings of the system alone.
+  const byDefault = server.browser === "webkit" ? [] : ["fr"];
+  await item.updateComplete;
+  await expect.poll(() => shownTracks(item)).toEqual(byDefault);
   item.supports = turnedOn(["captions"]);
   await item.updateComplete;
-  expect(modes()).toEqual([
-    ["fr", "hidden"],
-    ["en", "showing"],
-  ]);
+  expect(shownTracks(item)).toEqual(["en"]);
   item.supports = turnedOn([]);
   await item.updateComplete;
-  expect(modes()).toEqual([
-    ["fr", "showing"],
-    ["en", "disabled"],
-  ]);
+  await expect.poll(() => shownTracks(item)).toEqual(byDefault);
 });
 
 test("with captions on, a video without a caption track in the item's language shows its first", async () => {

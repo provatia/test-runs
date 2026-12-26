@@ -18,7 +18,9 @@ export function showCaptions(
   for (const video of roots.flatMap((root) => [
     ...root.querySelectorAll("video"),
   ])) {
-    const elements = [...video.querySelectorAll("track")];
+    const elements = [...video.querySelectorAll("track")].filter(
+      ({ kind }) => kind === "captions" || kind === "subtitles",
+    );
     const tracks = elements.filter((track) => track.kind === "captions");
     const chosen =
       tracks.find(
@@ -35,17 +37,23 @@ export function showCaptions(
       continue;
     }
     for (const element of elements) {
+      const { track } = element;
+      const before = track.mode;
       const mode =
         element === chosen
           ? "showing"
-          : element.track.mode === "showing" &&
-              (element.kind === "captions" || element.kind === "subtitles")
+          : before === "showing"
             ? "hidden"
-            : element.track.mode;
-      if (mode !== element.track.mode) {
-        changed.push([element.track, element.track.mode]);
-        element.track.mode = mode;
+            : before;
+      if (mode === before) {
+        // Once a video is in the page, WebKit chooses among the tracks whose
+        // mode was never set, and turns off the one shown here: so each is
+        // set, if only to go back.
+        track.mode = mode === "hidden" ? "disabled" : "hidden";
+      } else {
+        changed.push([track, before]);
       }
+      track.mode = mode;
     }
   }
   return () => {

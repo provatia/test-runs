@@ -153,7 +153,7 @@ A demand that Provatia meets only in part, by a decision of `design.md`, SHALL b
 - **THEN** the check fails, naming the demand
 
 ### Requirement: Demands left outside
-A demand that Provatia leaves out by a decision of `design.md`, whether a simulation or the delivery of a real examination makes it, SHALL be recorded in the list of demands as `outside`, with the reason. It SHALL need no run and no verdict, the matrix SHALL show it apart, and it SHALL not keep a testing programme from being named as one Provatia can simulate.
+A demand that Provatia leaves out by a decision of `design.md`, whether a simulation or the delivery of a real examination makes it, SHALL be recorded in the list of demands as `outside`, naming the decision that says why. It SHALL need no run and no verdict, the matrix SHALL show it apart, and it SHALL not keep a testing programme from being named as one Provatia can simulate.
 
 #### Scenario: Delivery without a server
 - **WHEN** the format sheet of TKA names `offline-delivery`, which the list of demands records as `outside` because time and scoring on a device without a server sit where the candidate can change them
@@ -290,6 +290,10 @@ Each testing programme SHALL have one or more templates, which the repository ho
 #### Scenario: Part that a template leaves out
 - **WHEN** a reference simulation has a survey without right answers, which its template leaves out
 - **THEN** the matrix names the sections that count for nothing among what the templates leave out, with the reason
+
+#### Scenario: Times that a recording sets
+- **WHEN** a reference simulation keeps each candidate in a question of Listening while its recording of 10 seconds plays twice, and closes the question 7 seconds later
+- **THEN** its template gives the question neither time and keeps that of the test part, and the matrix says so, with the reason
 
 #### Scenario: Something left out without a reason
 - **WHEN** the questions of a section come in another order for each candidate, its template keeps them in theirs, and the matrix does not say so
