@@ -12,7 +12,6 @@ import wordmark from "@provatia/tokens/wordmark.svg";
 import {
   type ReactNode,
   type SubmitEvent,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -144,12 +143,12 @@ export function SignInLink(): ReactNode {
 
   // The second step takes the focus to its heading, which a screen reader
   // then reads.
-  useEffect(() => {
+  useLayoutEffect(() => {
     heading.current?.focus();
   }, [step.name]);
 
   // A refused field takes the focus, so that its reason is read at once.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (fieldError !== undefined) {
       main.current
         ?.querySelector<HTMLElement>("input[aria-invalid='true']")

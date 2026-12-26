@@ -56,15 +56,22 @@ Each of these scopes SHALL authorise these operations:
 |---|---|
 | `content:write` | Importing, writing, classifying, assembling, and deleting content, with its files |
 | `candidates:write` | Creating, changing, and importing candidate records, and changing and deleting groups |
-| `examinations:write` | Creating, changing, publishing, and closing examinations, deleting draft ones, changing entries, disclosing and replacing access codes, and listing tests |
-
-#### Scenario: Access codes with a read scope
-- **WHEN** a platform credential with only `examinations:read` reads the access codes of an examination
-- **THEN** the assessment platform refuses with 403 and names `examinations:write`
+| `examinations:write` | Creating, changing, publishing, and closing examinations, deleting draft ones, and listing tests |
 
 #### Scenario: Question written with a read scope
 - **WHEN** a platform credential with only `content:read` creates a question
 - **THEN** the assessment platform refuses with 403 and names `content:write`
+
+### Requirement: Write scope of entries
+`entries:write` SHALL authorise creating, changing, moving, withdrawing, and deleting entries, and disclosing and replacing access codes, so that whoever enters candidates from another system can change no examination.
+
+#### Scenario: Access codes with a read scope
+- **WHEN** a platform credential with only `examinations:read` reads the access codes of an examination
+- **THEN** the assessment platform refuses with 403 and names `entries:write`
+
+#### Scenario: Credential of a shop
+- **WHEN** a platform credential with `candidates:read`, `candidates:write`, `examinations:read`, and `entries:write` enters a buyer in a published examination, reads their link, withdraws them, and then closes the examination
+- **THEN** the first three are accepted, and the fourth is refused with 403 and names `examinations:write`
 
 ### Requirement: Write scopes of the conduct of an examination
 Each of these scopes SHALL authorise these operations:
@@ -116,13 +123,13 @@ Each of these scopes SHALL authorise these operations:
 - **THEN** the assessment platform refuses with 403 and names `results:release`
 
 ### Requirement: Roles
-A staff session SHALL have the scopes of its staff member's roles:
+A staff member's roles SHALL give these scopes:
 
 | Role | Scopes |
 |---|---|
 | Administrator | All |
 | Author | `content:read`, `content:write` |
-| Invigilator | `candidates:read`, `candidates:write`, `examinations:read`, `examinations:write`, `admission:write`, `invigilation:read`, `invigilation:write` |
+| Invigilator | `candidates:read`, `candidates:write`, `examinations:read`, `examinations:write`, `entries:write`, `admission:write`, `invigilation:read`, `invigilation:write` |
 | Coordinator | The invigilator's, and `coordination:write` |
 | Marker | `marks:write` |
 | Results | `examinations:read`, `marks:read`, `results:read`, `results:release` |
