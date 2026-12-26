@@ -72,6 +72,7 @@ enum Input {
     Play {
         interaction: Identifier,
     },
+    /// What [`apply`] does before every input.
     Restore,
 }
 
@@ -84,7 +85,9 @@ enum Target {
     Item(String),
 }
 
-/// Applies `input`, given at `at`, to the open session.
+/// Applies `input`, given at `at`, to the open session, restored from what it
+/// saves: a delivery system keeps a session saved between two inputs, so what
+/// the saved form lacks fails the fixture that needs it.
 ///
 /// # Errors
 ///
@@ -97,10 +100,18 @@ pub fn apply(running: &mut OpenSession, input: &Json, at: Timestamp) -> Result<(
             content,
             delivered,
             session,
-        } => to_item(content, delivered, session, input, at),
+        } => {
+            **session = ItemSession::restore(content, &session.save())
+                .map_err(|error| error.to_string())?;
+            to_item(content, delivered, session, input, at)
+        }
         OpenSession::Test {
             content, session, ..
-        } => to_test(content, session, input, at),
+        } => {
+            **session = TestSession::restore(content, &session.save(), Restored::All)
+                .map_err(|error| error.to_string())?;
+            to_test(content, session, input, at)
+        }
     }
 }
 
@@ -147,11 +158,7 @@ fn to_item(
             }
             applied
         }
-        Input::Restore => {
-            *session = ItemSession::restore(content, &session.save())
-                .map_err(|error| error.to_string())?;
-            Ok(())
-        }
+        Input::Restore => Ok(()),
         _ => return Err("the input is none for the session of an item".into()),
     };
     applied.map_err(|_| Refusal::Rejected)
@@ -256,11 +263,7 @@ fn to_test(
             }
             applied
         }
-        Input::Restore => {
-            *session = TestSession::restore(content, &session.save(), Restored::All)
-                .map_err(|error| error.to_string())?;
-            Ok(())
-        }
+        Input::Restore => Ok(()),
     };
     applied.map_err(|_| Refusal::Rejected)
 }

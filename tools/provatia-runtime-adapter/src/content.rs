@@ -30,7 +30,7 @@ type Files = BTreeMap<PackagePath, PackagedFile>;
 ///
 /// When its document, or one that it names, does not read, or the runtime
 /// does not run the item.
-pub fn item_content(path: &Path) -> Result<ItemContent, Refusal> {
+pub(crate) fn item_content(path: &Path) -> Result<ItemContent, Refusal> {
     let (files, name) = beside(path)?;
     item(&files, &name)
 }

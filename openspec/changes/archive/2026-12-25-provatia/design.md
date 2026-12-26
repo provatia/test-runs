@@ -1855,7 +1855,7 @@ The suite records the result of each run in a browser and gives them to `provati
 | Unit | Check |
 |---|---|
 | `provatia-qti` | The writer's output against the XSDs with `xmllint`; `provatia-conformance check`, which holds the model to the elements and attributes of the XSD; the MathML and SSML declarations against `xmllint`; the round trip over the pinned `qti-examples` corpus, less the documents `conformance/corpus-exclusions.tsv` lists with a reason |
-| `provatia-qti-runtime` | Conformance fixtures; property tests of determinism and restore; a committed corpus of serialised sessions every later build restores unchanged |
+| `provatia-qti-runtime` | Conformance fixtures, whose session is restored from its saved form before every input; property tests of determinism and restore |
 | `provatia-qti-package` | Export then import equality; hostile archives built by its tests |
 | The three services | A test per spec scenario, which acts, asserts, and arranges through the public surface (`CONTRIBUTING.md`, "Tests"); every response validated against the generated description; every endpoint called with another tenant's or organisation's identifiers; a staff endpoint's test makes the request that its screen makes; tests that count statements and requests at two sizes of what they serve (`CONTRIBUTING.md`, "Efficiency") |
 | The CAT client | `provatia-test-cat-engine`, which implements the binding, with delays, errors, and invalid answers |
