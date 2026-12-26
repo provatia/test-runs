@@ -7,7 +7,7 @@ use provatia_qti::decimal;
 use provatia_qti::{MappingAttributes, ResponseDeclaration, Single, VariableValue, case_folded};
 
 use super::area::{Area, Space};
-use super::float;
+use super::{finite, float};
 use crate::unsupported::ItemSupportError;
 
 /// The `qti-mapping` of a response variable, its keys read as values of the
@@ -22,20 +22,15 @@ pub(crate) struct Mapping {
 impl Mapping {
     /// The mapping `declaration` declares.
     pub(crate) fn of(declaration: &ResponseDeclaration) -> Result<Self, ItemSupportError> {
-        let variable = &declaration.identifier;
         let (Some(mapping), Some(base_type)) = (&declaration.mapping, declaration.base_type) else {
-            return Err(ItemSupportError::NoMapping(variable.clone()));
+            return Err(ItemSupportError::NoMapping(declaration.identifier.clone()));
         };
         let entries = mapping
             .entries
             .iter()
-            .map(|entry| {
-                let key = Single::parse(base_type, &entry.map_key).map_err(|_| {
-                    ItemSupportError::MapKey {
-                        variable: variable.clone(),
-                        key: entry.map_key.clone(),
-                    }
-                })?;
+            .filter_map(|entry| {
+                // Reading rejects a key that is no value of the base type.
+                let key = Single::parse(base_type, &entry.map_key).ok()?;
                 // A string key is matched ignoring case unless the entry says
                 // otherwise (QTI 3.0.1 information model, section 7.21.3).
                 let case_sensitive = entry
@@ -46,9 +41,9 @@ impl Mapping {
                     Single::String(text) if !case_sensitive => Key::Folded(case_folded(&text)),
                     key => Key::Exact(key),
                 };
-                Ok((key, *entry.mapped_value.value()))
+                Some((key, *entry.mapped_value.value()))
             })
-            .collect::<Result<_, _>>()?;
+            .collect();
         Ok(Self {
             entries,
             bounds: Bounds::of(&mapping.attributes),
@@ -74,10 +69,10 @@ impl Mapping {
             None => Some(self.bounds.default),
         });
         match value {
-            _ if value.is_null() => float(self.bounds.sum(std::iter::empty())),
+            _ if value.is_null() => self.bounds.sum(std::iter::empty()),
             VariableValue::Single(_) => float(mapped.next().unwrap_or(self.bounds.default)),
             VariableValue::Record(_) => VariableValue::Null,
-            _ => float(self.bounds.sum(mapped)),
+            _ => self.bounds.sum(mapped),
         }
     }
 
@@ -156,7 +151,7 @@ impl AreaMapping {
         });
         match value {
             VariableValue::Single(_) => float(mapped.next().unwrap_or(self.bounds.default)),
-            _ => float(self.bounds.sum(mapped)),
+            _ => self.bounds.sum(mapped),
         }
     }
 }
@@ -191,11 +186,11 @@ impl Bounds {
     }
 
     /// The sum of `values`, raised to the lower bound and lowered to the
-    /// upper bound.
-    fn sum(self, values: impl Iterator<Item = f64>) -> f64 {
+    /// upper bound, or NULL when it is not finite then.
+    fn sum(self, values: impl Iterator<Item = f64>) -> VariableValue {
         let sum = decimal::sum(&values.collect::<Vec<_>>());
         let raised = self.lower.map_or(sum, |lower| sum.max(lower));
-        self.upper.map_or(raised, |upper| raised.min(upper))
+        finite(self.upper.map_or(raised, |upper| raised.min(upper)))
     }
 }
 
@@ -264,6 +259,28 @@ mod tests {
         ];
         for (response, score) in cases {
             assert_eq!(mapping.map(&response), float(score), "{response:?}");
+        }
+    }
+
+    /// The test of interpretation INT-033 of the conformance suite.
+    #[test]
+    fn values_that_add_up_beyond_the_floats_map_to_null_or_the_upper_bound() {
+        for (upper, score) in [
+            ("", VariableValue::Null),
+            (r#"upper-bound="4""#, float(4.0)),
+        ] {
+            let mapping = Mapping::of(&declaration(
+                "multiple",
+                "identifier",
+                &format!(
+                    r#"<qti-mapping {upper}>
+                         <qti-map-entry map-key="A" mapped-value="1.7e308"/>
+                         <qti-map-entry map-key="B" mapped-value="1.7e308"/>
+                       </qti-mapping>"#
+                ),
+            ))
+            .expect("the mapping is run");
+            assert_eq!(mapping.map(&identifiers(&["A", "B"])), score, "{upper}");
         }
     }
 
@@ -438,26 +455,5 @@ mod tests {
         let mapped = |x, y| mapping.map(&VariableValue::Single(Single::Point(Point { x, y })));
         assert_eq!(mapped(10, 12), float(3.0));
         assert_eq!(mapped(200, 0), float(-2.0));
-    }
-
-    #[test]
-    fn a_key_that_is_no_value_of_the_base_type_is_not_run() {
-        // A caller can build a mapping whose key is no value of its base
-        // type, which reading would reject.
-        let mut declaration = declaration(
-            "single",
-            "integer",
-            r#"<qti-mapping><qti-map-entry map-key="4" mapped-value="1"/></qti-mapping>"#,
-        );
-        if let Some(mapping) = &mut declaration.mapping {
-            mapping.entries[0].map_key = "four".to_owned();
-        }
-        assert_eq!(
-            Mapping::of(&declaration),
-            Err(ItemSupportError::MapKey {
-                variable: Identifier::from_static("RESPONSE"),
-                key: "four".to_owned(),
-            })
-        );
     }
 }

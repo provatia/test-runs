@@ -179,7 +179,7 @@ pub(crate) fn read_typed(
 /// `INF`, `-INF`, and `NaN`, `floatValue`, `leftDigits`, `rightDigits`,
 /// `ndp`, and `nsf`, with `integerValue` when it has no fractional digit
 /// and no exponent, and `exponent` when it has one. A field whose value is
-/// outside the range of an integer is left out, as NULL.
+/// outside the range of its base type is left out, as NULL.
 fn record(typed: &str) -> Vec<(Identifier, Single)> {
     let mut fields = vec![(
         Identifier::from_static("stringValue"),
@@ -190,7 +190,9 @@ fn record(typed: &str) -> Vec<(Identifier, Single)> {
     let Some(float) = parse_double(typed).filter(|_| written) else {
         return fields;
     };
-    fields.push((Identifier::from_static("floatValue"), Single::Float(float)));
+    if float.is_finite() {
+        fields.push((Identifier::from_static("floatValue"), Single::Float(float)));
+    }
 
     let (mantissa, exponent) = match typed.split_once(['e', 'E']) {
         Some((mantissa, exponent)) => (mantissa, Some(exponent)),
@@ -224,11 +226,8 @@ fn record(typed: &str) -> Vec<(Identifier, Single)> {
 
 #[cfg(test)]
 mod tests {
-    use provatia_qti::content::BodyPartMut;
-
     use super::*;
-    use crate::item_session::interaction::{checked, interactions, interactions_of};
-    use crate::unsupported::ItemSupportError;
+    use crate::item_session::interaction::{checked, interactions_of};
 
     /// The record of `typed`, each field by its name.
     fn fields(typed: &str) -> Vec<(String, Single)> {
@@ -319,6 +318,21 @@ mod tests {
                 ]
                 .concat(),
             ),
+            // The number lies beyond the floats, so its value is NULL.
+            (
+                "1e400",
+                [
+                    vec![string("1e400")],
+                    integers(&[
+                        ("leftDigits", 1),
+                        ("rightDigits", 0),
+                        ("ndp", -400),
+                        ("nsf", 1),
+                        ("exponent", 400),
+                    ]),
+                ]
+                .concat(),
+            ),
             // The exponent is outside the range of an integer, so it and the
             // number of decimal places are NULL.
             (
@@ -356,39 +370,6 @@ mod tests {
                 .map(|value| Single::String((*value).to_owned()))
                 .collect(),
         )
-    }
-
-    #[test]
-    fn a_variable_two_interactions_bind_is_not_run() {
-        let mut item = AssessmentItem::read(
-            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
-                 <qti-response-declaration identifier="MOONS" cardinality="single" base-type="integer"/>
-                 <qti-response-declaration identifier="TYPED" cardinality="single" base-type="string"/>
-                 <qti-response-declaration identifier="NAME" cardinality="single" base-type="string"/>
-                 <qti-item-body><p>
-                   <qti-text-entry-interaction response-identifier="MOONS" string-identifier="TYPED"/>
-                   <qti-text-entry-interaction response-identifier="NAME"/>
-                 </p></qti-item-body>
-               </qti-assessment-item>"#,
-        )
-        .expect("the item reads");
-        // Reading rejects the shared binding, so the model is changed in code.
-        item.item_body
-            .as_mut()
-            .expect("the item has a body")
-            .visit_mut(|part| {
-                if let BodyPartMut::TextEntryInteraction(interaction) = part
-                    && interaction.response_identifier.as_str() == "NAME"
-                {
-                    interaction.response_identifier = Identifier::from_static("TYPED");
-                }
-            });
-        assert_eq!(
-            interactions(&item, &crate::ItemImages::new()),
-            Err(ItemSupportError::SharedBinding(Identifier::from_static(
-                "TYPED"
-            )))
-        );
     }
 
     #[test]

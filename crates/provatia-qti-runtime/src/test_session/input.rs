@@ -268,11 +268,7 @@ impl TestSession {
             }
             session.require_restored(content, session.position)?;
             session.reach_item(content, at, session.position)?;
-            session.phase = if begun {
-                Phase::Interacting
-            } else {
-                Phase::Initial
-            };
+            session.phase = Phase::taken_up(begun);
             session.clock = Some(at);
             Ok(())
         })

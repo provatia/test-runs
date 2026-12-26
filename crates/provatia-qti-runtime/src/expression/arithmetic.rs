@@ -6,7 +6,7 @@ use provatia_qti::{VariableValue, decimal};
 
 use super::number::{self, Number};
 use super::rounding::Rounding;
-use super::{float, integer};
+use super::{finite, float, integer};
 
 /// An operator over the numbers of any number of operands, each single or a
 /// container, whose result is an integer when every number is one.
@@ -385,16 +385,6 @@ fn floor_modulus(x: i64, y: i64) -> Option<i64> {
 /// The greatest common divisor of `a` and `b`.
 fn gcd(a: u64, b: u64) -> u64 {
     if b == 0 { a } else { gcd(b, a % b) }
-}
-
-/// `value`, or NULL when it is not finite (sections 2.11.3.19 and
-/// 2.11.3.30, and interpretation INT-033).
-fn finite(value: f64) -> VariableValue {
-    if value.is_finite() {
-        float(value)
-    } else {
-        VariableValue::Null
-    }
 }
 
 #[cfg(test)]

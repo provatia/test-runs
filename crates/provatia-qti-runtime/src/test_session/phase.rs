@@ -27,6 +27,16 @@ pub(super) enum Phase {
 }
 
 impl Phase {
+    /// The phase of a session that takes up the test again, which had accepted
+    /// an input where it is `begun`.
+    pub(super) fn taken_up(begun: bool) -> Self {
+        if begun {
+            Phase::Interacting
+        } else {
+            Phase::Initial
+        }
+    }
+
     /// The phase the test-level part records as its state, its suspension,
     /// and the stage it awaits.
     pub(super) fn recorded_as(
@@ -40,8 +50,7 @@ impl Phase {
             (RecordedState::Closed, ..) => Err(RestoreError::Lifecycle),
             (_, true, awaiting) => Ok(Phase::Suspended { begun, awaiting }),
             (_, false, Some(section)) => Ok(Phase::Awaiting { section, begun }),
-            (_, false, None) if begun => Ok(Phase::Interacting),
-            (_, false, None) => Ok(Phase::Initial),
+            (_, false, None) => Ok(Self::taken_up(begun)),
         }
     }
 

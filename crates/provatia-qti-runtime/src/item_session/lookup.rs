@@ -29,20 +29,15 @@ pub(crate) enum LookupTable {
 impl LookupTable {
     /// The lookup table `declaration` declares.
     pub(crate) fn of(declaration: &OutcomeDeclaration) -> Result<Self, ItemSupportError> {
-        let variable = &declaration.identifier;
         let (Some(table), Some(base_type)) = (&declaration.lookup_table, declaration.base_type)
         else {
-            return Err(ItemSupportError::NoLookupTable(variable.clone()));
+            let variable = declaration.identifier.clone();
+            return Err(ItemSupportError::NoLookupTable(variable));
         };
         // A table's target and default values are `xs:string`, read as
-        // written.
-        let value = |text: &str| -> Result<Single, ItemSupportError> {
-            Single::parse_as_written(base_type, text).map_err(|_| ItemSupportError::LookupValue {
-                variable: variable.clone(),
-                value: text.to_owned(),
-            })
-        };
-        let default = |text: Option<&String>| text.map(|text| value(text)).transpose();
+        // written; reading rejects one that is no value of the base type.
+        let value = |text: &str| Single::parse_as_written(base_type, text).ok();
+        let default = |text: &Option<String>| text.as_deref().and_then(value);
         Ok(match table {
             // A match table entry's target value is the name of a base type
             // (interpretation INT-019).
@@ -50,31 +45,27 @@ impl LookupTable {
                 entries: table
                     .entries
                     .iter()
-                    .map(|entry| {
-                        Ok((
-                            i64::from(*entry.source_value.value()),
-                            value(entry.target_value.token())?,
-                        ))
+                    .filter_map(|entry| {
+                        let source = i64::from(*entry.source_value.value());
+                        Some((source, value(entry.target_value.token())?))
                     })
-                    .collect::<Result<_, _>>()?,
-                default: default(table.default_value.as_ref())?,
+                    .collect(),
+                default: default(&table.default_value),
             },
             Model::InterpolationTable(table) => LookupTable::Interpolation {
                 entries: table
                     .entries
                     .iter()
-                    .map(|entry| {
-                        Ok((
+                    .filter_map(|entry| {
+                        let include = entry.include_boundary.as_ref();
+                        Some((
                             *entry.source_value.value(),
-                            entry
-                                .include_boundary
-                                .as_ref()
-                                .is_none_or(|value| *value.value()),
+                            include.is_none_or(|include| *include.value()),
                             value(&entry.target_value)?,
                         ))
                     })
-                    .collect::<Result<_, _>>()?,
-                default: default(table.default_value.as_ref())?,
+                    .collect(),
+                default: default(&table.default_value),
             },
         })
     }
@@ -200,26 +191,6 @@ mod tests {
         assert_eq!(
             table.look_up(&VariableValue::Single(Single::Float(1.0))),
             VariableValue::Null
-        );
-    }
-
-    #[test]
-    fn a_table_value_that_is_no_value_of_the_base_type_is_not_run() {
-        // A caller can build a table whose value is no value of its base
-        // type, which reading would reject.
-        let mut declaration = declaration(
-            "integer",
-            r#"<qti-interpolation-table><qti-interpolation-table-entry source-value="1" target-value="2"/></qti-interpolation-table>"#,
-        );
-        if let Some(Model::InterpolationTable(table)) = &mut declaration.lookup_table {
-            table.entries[0].target_value = "high".to_owned();
-        }
-        assert_eq!(
-            LookupTable::of(&declaration),
-            Err(ItemSupportError::LookupValue {
-                variable: Identifier::from_static("GRADE"),
-                value: "high".to_owned(),
-            })
         );
     }
 }

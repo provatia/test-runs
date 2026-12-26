@@ -13,7 +13,7 @@ use provatia_qti::{
 };
 
 use super::lookup::LookupTable;
-use super::variables::{COMPLETION_STATUS, CompletionStatus, SessionVariables};
+use super::variables::{COMPLETION_STATUS, CompletionStatus, SCORE, SessionVariables};
 use super::{ItemContent, ItemSession, StoppedProcessing};
 use crate::expression::{Expression, ItemScope, Patterns, Work};
 use crate::processing::{self, Rule, set_outcome};
@@ -52,12 +52,14 @@ pub(crate) fn rules(
 /// that value has the outcome's declared cardinality and base type, and to
 /// NULL otherwise. A run that spends its work ([`Work`]) leaves the session
 /// as it was, but for saying that it stopped (interpretation INT-054). An
-/// annulled item runs none of its rules, and its scores rest on no processing
+/// annulled item runs none of its rules, and its score rests on no processing
 /// that stopped.
 pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
-    if let Some(scores) = content.annulled_scores() {
+    if let Some(highest) = content.annulled_score() {
         session.outcomes = session.outcome_defaults(content);
-        session.outcomes.extend(scores.clone());
+        if let Some(score) = session.outcomes.get_mut(&*SCORE) {
+            *score = VariableValue::Single(Single::Float(highest));
+        }
         session.completion_status = session.starting_status();
         session.stopped_processing = None;
         return;

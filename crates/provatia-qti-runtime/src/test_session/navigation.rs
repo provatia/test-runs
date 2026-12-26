@@ -305,28 +305,6 @@ impl TestSession {
         }
     }
 
-    /// Moves past the section `section`, which holds the current item of a
-    /// part navigated in linear mode and has ended, as
-    /// [`TestSession::move_from`] goes on from the first item after it.
-    pub(super) fn leave_section(
-        &mut self,
-        content: &TestContent,
-        at: Timestamp,
-        section: &Identifier,
-    ) {
-        let mut inside = self.current_sections(content);
-        // The sections inside it end with it, before their own end.
-        inside.truncate(
-            inside
-                .iter()
-                .position(|holder| holder == section)
-                .map_or(0, |depth| depth + 1),
-        );
-        let from = self.after_section(content, self.position, section);
-        self.give_kept_back(content, at, from);
-        self.move_from(content, at, from, inside);
-    }
-
     /// The position from `from` on of the first item of the current test
     /// part outside the section `section`, or the end of the part.
     fn after_section(&self, content: &TestContent, from: usize, section: &Identifier) -> usize {
@@ -336,9 +314,10 @@ impl TestSession {
 
     /// Takes the branch to `target` of a rule that holds, of an item or a
     /// section left before `from`, `inside` the sections that hold what the
-    /// rule belongs to: returns where the session goes on from, `inside` then
-    /// the sections it is still in, or `None` once the branch ended the part
-    /// or the test. The rules of a section the branch leads out of are not
+    /// rule belongs to: returns where the session goes on from, or `None`
+    /// once the branch ended the part or the test. `inside` then holds the
+    /// sections whose end the session comes to there, or goes on in: a jump
+    /// to a target leaves out those it leads out of, whose rules are not
     /// evaluated (interpretation INT-125).
     fn follow(
         &mut self,
@@ -360,8 +339,8 @@ impl TestSession {
             }
             // The section that holds what the rule belongs to
             // (interpretation INT-057).
-            BranchTarget::ExitSection => Some(match inside.pop() {
-                Some(exited) => self.after_section(content, from, &exited),
+            BranchTarget::ExitSection => Some(match inside.last() {
+                Some(exited) => self.after_section(content, from, exited),
                 None => from,
             }),
             BranchTarget::ExitTestPart => {
@@ -444,11 +423,42 @@ impl TestSession {
         }
     }
 
+    /// Ends the section `section` where its time ends it, and no rule: its
+    /// item sessions close, and outcome processing runs. A candidate who is in
+    /// it, in a part navigated in linear mode, moves past it, as
+    /// [`TestSession::move_from`] goes on from the first item after it, and the
+    /// items it had left count as given.
+    pub(super) fn cut_section(
+        &mut self,
+        content: &TestContent,
+        at: Timestamp,
+        section: &Identifier,
+    ) {
+        let mut inside = self.current_sections(content);
+        let depth = inside.iter().position(|holder| holder == section);
+        // The sections inside it end with it, before their own end.
+        inside.truncate(depth.map_or(0, |depth| depth + 1));
+        let moves = depth.is_some() && content.linear(&self.test_part);
+        let after = self.after_section(content, self.position, section);
+        if moves {
+            self.give_kept_back(content, at, after);
+        }
+        self.ended.insert(section.clone());
+        if let Some(adaptive) = self.adaptive_section_mut(section) {
+            adaptive.ended = true;
+        }
+        self.close_items(content, at, |_, place| place.sections.contains(section));
+        self.process_outcomes(content);
+        if moves {
+            self.move_from(content, at, after, inside);
+        }
+    }
+
     /// Ends the current test part where the candidate or its time ends it,
     /// and no rule: the items it had left count as given.
     pub(super) fn cut_part(&mut self, content: &TestContent, at: Timestamp) {
         self.give_kept_back(content, at, self.part_end(content));
-        self.stop_awaiting();
+        self.stop_waiting(at);
         self.end_part(content, at);
     }
 
@@ -588,7 +598,8 @@ impl TestSession {
     /// type leaves the declared default (interpretation INT-082). When the
     /// session is being created (`created`), the values are kept in the item's
     /// instance, which no input changes after; later, they create the item's
-    /// session, which holds them from then on.
+    /// session, which holds them from then on, beside the outcomes that a CAT
+    /// engine returned for the item before.
     pub(super) fn evaluate_template_defaults(
         &mut self,
         content: &TestContent,
@@ -630,8 +641,16 @@ impl TestSession {
             if created {
                 instance.template_defaults = values;
             } else {
-                instance.session =
-                    Some(instance.session_with(content, place, session_context, values));
+                let mut session = instance.session_with(content, place, session_context, values);
+                if let Some(staged) = &instance.session {
+                    let returned = staged.engine_outcomes();
+                    session.merge_engine_outcomes(
+                        returned
+                            .map(|(it, value)| (it.clone(), value.clone()))
+                            .collect(),
+                    );
+                }
+                instance.session = Some(session);
             }
         }
     }

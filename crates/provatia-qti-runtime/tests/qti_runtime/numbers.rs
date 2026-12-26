@@ -402,6 +402,40 @@ fn an_end_counts_what_would_have_followed_the_response_it_submits() {
     }
 }
 
+/// Of a test part whose items are all open, a candidate who goes on opens the
+/// first alone.
+#[test]
+fn an_end_counts_what_would_have_followed_the_items_opened_on_the_way() {
+    let opened = |item: &str| {
+        let attempts = format!(r#"<qti-variable identifier="{item}.numAttempts"/>"#);
+        let one = constant("integer", "1");
+        rule(
+            "qti-pre-condition",
+            "",
+            &format!("<qti-gte>{attempts}{one}</qti-gte>"),
+        )
+    };
+    let read = item_ref("I3", &opened("I1")) + &item_ref("I4", &opened("I2"));
+    let content = points(&[
+        test_part("P1", NONLINEAR, &section("S1", &items(&["I1", "I2"]))),
+        test_part("P2", LINEAR, &section("S2", &read)),
+    ]);
+    let mut session = TestSession::new(&content, at(0), 1);
+    session
+        .end_test(&content, at(0))
+        .expect("the candidate ends the test");
+    assert_eq!(numbers(&session, &content), "I1:1 I2:2 I3:3");
+
+    let timed = TIMED.to_owned() + &items(&["I1", "I2"]) + &item_ref("I3", &opened("I2"));
+    let held = section("S1", &timed) + &section("S2", &items(&["I4"]));
+    let content = points(&[test_part("P1", LINEAR, &held)]);
+    let mut session = TestSession::new(&content, at(0), 1);
+    session
+        .end_elapsed(&content, at(10_000))
+        .expect("every item is held");
+    assert_eq!(numbers(&session, &content), "I1:1 I2:2 I3:3 I4:4");
+}
+
 #[test]
 fn an_end_while_a_stage_is_awaited_counts_what_follows_its_section() {
     let content = adaptive_subtests();

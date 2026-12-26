@@ -10,7 +10,8 @@ use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 
 use super::navigation::shared_length;
-use super::{ItemKey, Phase, TestContent, TestSession};
+use super::{ItemKey, Phase, TestContent, TestInputError, TestSession};
+use crate::item_session::ItemState;
 use crate::time::Timestamp;
 
 /// The positions of the items given to the candidate, in the order given, as
@@ -83,7 +84,8 @@ impl TestSession {
     /// a test part navigated in linear mode gives its items one by one, and
     /// one navigated in nonlinear mode all at once. An end that no rule asks
     /// for gives the items the session would have presented had the candidate
-    /// gone on without another answer.
+    /// gone on by the shortest way, opening each item they came to and
+    /// answering none.
     ///
     /// ```
     /// # use provatia_qti_runtime::{TestSession, Timestamp};
@@ -191,7 +193,7 @@ impl TestSession {
     /// Gives the candidate the items before `end` that an end at `at`, of the
     /// test, its part, or a section, keeps from them.
     pub(super) fn give_kept_back(&mut self, content: &TestContent, at: Timestamp, end: usize) {
-        if (self.position..end).all(|position| self.given.holds(position)) {
+        if !self.may_give(end) {
             return;
         }
         let mut onward = self.clone();
@@ -201,7 +203,7 @@ impl TestSession {
                     section,
                     begun: *begun,
                 },
-                None => Phase::Interacting,
+                None => Phase::taken_up(*begun),
             };
         }
         self.given = onward.given_before(content, at, end);
@@ -218,38 +220,84 @@ impl TestSession {
         }
     }
 
-    /// The items before `end` the session gives once it has gone on that far,
-    /// the candidate answering nothing more, no stage coming, and each test
-    /// part open.
+    /// Whether the session may still give an item that stands before `end`.
+    fn may_give(&self, end: usize) -> bool {
+        self.phase != Phase::Closed
+            && (self.position..end).any(|position| !self.given.holds(position))
+    }
+
+    /// The items before `end` the session gives once it has gone on that far
+    /// by the shortest way: the candidate opens each item they come to and
+    /// answers nothing more, no time runs out, no stage comes, and each test
+    /// part is open.
     fn given_before(mut self, content: &TestContent, at: Timestamp, end: usize) -> Given {
         self.schedule.clear();
-        while self.phase != Phase::Closed && self.position < end {
-            if self.opening.is_some() {
+        while self.may_give(end) {
+            let gone_on = if self.opening.is_some() {
                 self.open(content, at);
+                Ok(())
             } else if let Some(section) = self.phase.awaiting().cloned() {
-                self.stop_awaiting();
-                if content.linear(&self.test_part) {
-                    self.move_from(content, at, self.position, vec![section]);
-                } else {
-                    self.give_reached(content);
-                    self.end_part(content, at);
-                }
-            } else if content.linear(&self.test_part) && !self.rest_is_certain(content) {
-                if !content.simultaneous(&self.test_part) {
-                    let left = self.position;
-                    self.close_items(content, at, |position, _| position == left);
-                    self.process_outcomes(content);
-                }
-                self.step_forward(content, at);
+                self.end_adaptive(content, at, &section, false)
             } else {
-                let after = self.part_end(content);
-                (self.position..after).for_each(|position| self.given.give(position));
-                if after >= end {
-                    break;
-                }
-                self.end_part(content, at);
+                self.leave_unanswered(content, at)
+            };
+            debug_assert_eq!(gone_on, Ok(()), "an end needs every item restored");
+            if gone_on.is_err() {
+                break;
             }
         }
         self.given.before(end)
+    }
+
+    /// Goes on from the current item with the responses it has: in a test
+    /// part navigated in nonlinear mode, past the part; in one navigated in
+    /// linear mode, as [`TestSession::forward`] does, whether or not the item
+    /// may be left so, and in the same step from each item after it before
+    /// which the session evaluates nothing and awaits no stage.
+    fn leave_unanswered(
+        &mut self,
+        content: &TestContent,
+        at: Timestamp,
+    ) -> Result<(), TestInputError> {
+        let linear = content.linear(&self.test_part);
+        let submits = linear && !content.simultaneous(&self.test_part);
+        let mut next = self.position + 1;
+        while linear && self.in_current_part(content, next) && !self.evaluates_before(content, next)
+        {
+            next += 1;
+        }
+        for position in self.position..next {
+            self.given.give(position);
+            self.apply_to_item(content, position, |session, item| {
+                if session.state() == ItemState::Initial {
+                    session.begin(item, at)?;
+                }
+                if submits {
+                    session.close(item, at);
+                }
+                Ok(())
+            })?;
+        }
+        if submits {
+            self.process_outcomes(content);
+        }
+        self.position = next - 1;
+        if linear {
+            self.step_forward(content, at);
+        } else {
+            self.end_part(content, at);
+        }
+        Ok(())
+    }
+
+    /// Whether the session, before it presents the item at `entered` of a
+    /// test part navigated in linear mode after the one before it, evaluates
+    /// a rule or a template default, or awaits a stage.
+    fn evaluates_before(&self, content: &TestContent, entered: usize) -> bool {
+        self.may_pass_over(content, entered)
+            || self.waiting_at(entered, &self.test_part).is_some()
+            || self
+                .key_at(entered)
+                .is_some_and(|key| !content.template_defaults(&key.reference).is_empty())
     }
 }

@@ -16,6 +16,7 @@ use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 
 use super::{Phase, Plan, TestContent, TestInputError, TestSession};
+use crate::saved;
 use crate::time::Timestamp;
 
 /// When a test part opens and closes.
@@ -140,31 +141,11 @@ impl TestSession {
         if opened {
             self.require_all_restored(content)?;
         }
-        self.phase = if begun {
-            Phase::Interacting
-        } else {
-            Phase::Initial
-        };
+        self.phase = Phase::taken_up(begun);
         if opened {
             self.open(content, at);
         }
         Ok(())
-    }
-
-    /// Ends the wait for a stage of the adaptive section the session awaits,
-    /// as its scheduled test part closes: the section ends, and the session
-    /// takes up the test as it was, to end the part.
-    pub(super) fn stop_awaiting(&mut self) {
-        if let Phase::Awaiting { section, begun } = self.phase.clone() {
-            if let Some(adaptive) = self.adaptive_section_mut(&section) {
-                adaptive.ended = true;
-            }
-            self.phase = if begun {
-                Phase::Interacting
-            } else {
-                Phase::Initial
-            };
-        }
     }
 
     /// Enters at `at` the test part whose opening the session awaits.
@@ -202,11 +183,12 @@ impl<P: Plan> TestSession<P> {
     }
 
     /// How long the scheduled test part `part` stays open for a session that
-    /// enters it: the length of its window, with the time added and granted
-    /// to it. `None` for a part with no window, and where the session's
-    /// additional time is unlimited.
+    /// enters it, in whole milliseconds, as the session is saved: the length
+    /// of its window, with the time added and granted to it. `None` for a part
+    /// with no window, and where the session's additional time is unlimited.
     pub(super) fn open_time(&self, content: &TestContent, part: &Identifier) -> Option<Duration> {
         let window = self.schedule.get(part)?;
         self.extended(content, Some(part), window.closes.since(window.opens))
+            .map(|open| Duration::from_millis(saved::milliseconds(open)))
     }
 }
