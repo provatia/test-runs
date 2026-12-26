@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use provatia_authoring::CohortScore;
 use provatia_authoring::templates::{self, TemplateId};
-use provatia_kernel_client::ResourceId;
+use provatia_kernel_client::ContentId;
 use sqlx::PgConnection;
 
 use crate::content::outlines::TestVersion;
@@ -68,7 +68,7 @@ pub(crate) async fn cohort_scores(
 /// Forgets the template of `test`, which the kernel no longer holds.
 pub(in crate::content) async fn delete(
     transaction: &mut PgConnection,
-    test: &ResourceId,
+    test: &ContentId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM template_tests WHERE test_id = $1")
         .bind(test.as_str())

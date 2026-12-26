@@ -6,7 +6,7 @@
 use std::fmt::Display;
 use std::str::FromStr;
 
-use provatia_kernel_client::{Client, ProblemCode, RequestError, ResourceId, Root, RootId};
+use provatia_kernel_client::{Client, ContentId, ProblemCode, RequestError, Root, RootId};
 use provatia_qti::Identifier;
 use serde_json::json;
 use sqlx::PgConnection;
@@ -136,7 +136,7 @@ pub(super) async fn store<I: Copy + Display + FromStr>(
         match of {
             None => client.create_content((root, path), xml, &key).await,
             Some((content, follows)) => {
-                let content = ResourceId::from(content.to_string());
+                let content = ContentId::from(content.to_string());
                 client
                     .create_content_version((&content, follows), (root, path), xml, &key)
                     .await
@@ -147,7 +147,7 @@ pub(super) async fn store<I: Copy + Display + FromStr>(
         || organization.to_string(),
         |(content, _)| content.to_string(),
     );
-    let stored = unconfirmed::ask(
+    let version = unconfirmed::ask(
         state.pool(),
         organization,
         authenticated.staff_actor(),
@@ -156,8 +156,8 @@ pub(super) async fn store<I: Copy + Display + FromStr>(
         asked,
     )
     .await?
+    .map(|stored| format!("{}/versions/{}", stored.id, stored.version))
     .map_err(|error| refusal(&error, root_named_by, path))?;
-    let version = format!("{}/versions/{}", stored.id, stored.version);
     let stored: (I, u32) = named(&version)?;
     change_once(
         &state.database,

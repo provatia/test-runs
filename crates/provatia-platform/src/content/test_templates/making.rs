@@ -493,6 +493,7 @@ fn placed(sections: &[Section<'_>], root: &Root) -> Vec<Vec<PlacedQuestion>> {
 #[cfg(test)]
 mod tests {
     use provatia_authoring::templates::TEMPLATES;
+    use provatia_kernel_testing::answer;
     use serde_json::json;
 
     use super::*;
@@ -500,11 +501,8 @@ mod tests {
     #[test]
     fn a_question_is_named_by_a_reference_in_which_its_path_is_encoded() {
         let item = "itm_00000000000000000000000001";
-        let root = json!({
-            "id": "rot_00000000000000000000000001",
-            "items": [{ "item": item, "version": 1, "path": "items/100%/q#2.xml" }],
-            "sections": [],
-        });
+        let placed_item = json!({ "item": item, "path": "items/100%/q#2.xml" });
+        let root = answer("Root", json!({ "items": [placed_item] }));
         let root: Root = serde_json::from_value(root).expect("a root");
         let item = Question::Item(item.parse().expect("an item"), None);
         let section = Section {

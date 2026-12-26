@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::iter;
 
-use provatia_kernel_client::{ContentDescription, QtiIdentifier};
+use provatia_kernel_client::{self as kernel_client, ContentDescription, QtiIdentifier};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -34,8 +34,8 @@ struct TimeLimits {
     maximum_seconds: Option<f64>,
 }
 
-impl From<provatia_kernel_client::TimeLimits> for TimeLimits {
-    fn from(limits: provatia_kernel_client::TimeLimits) -> Self {
+impl From<kernel_client::TimeLimitsSeconds> for TimeLimits {
+    fn from(limits: kernel_client::TimeLimitsSeconds) -> Self {
         Self {
             minimum_seconds: limits.minimum_seconds,
             maximum_seconds: limits.maximum_seconds,
@@ -149,7 +149,7 @@ impl Questions {
 /// the part. An item stands for as many as `stated` gives for its reference,
 /// or for one, and a CAT engine chooses those of the sections `adaptive`.
 fn count(
-    sections: &[provatia_kernel_client::SectionStructure],
+    sections: &[kernel_client::SectionStructureDescription],
     stated: &BTreeMap<QtiIdentifier, u32>,
     adaptive: &HashSet<&QtiIdentifier>,
 ) -> (Vec<Questions>, Questions) {
@@ -180,29 +180,24 @@ fn count(
 }
 
 impl PartStructure {
-    /// The structure of `part`, whose questions `count` counts, or `None` for
-    /// a mode a later kernel added.
+    /// The structure of `part`, whose questions `count` counts.
     fn of_kernel(
-        part: provatia_kernel_client::PartStructure,
+        part: kernel_client::PartStructureDescription,
         stated: &BTreeMap<QtiIdentifier, u32>,
         adaptive: &HashSet<&QtiIdentifier>,
-    ) -> Option<Self> {
+    ) -> Self {
         let (counted, questions) = count(&part.sections, stated, adaptive);
         let sections = part.sections.into_iter().zip(counted);
-        Some(Self {
+        Self {
             identifier: part.identifier.to_string(),
             title: part.title,
             navigation_mode: match part.navigation_mode {
-                provatia_kernel_client::NavigationMode::Linear => NavigationMode::Linear,
-                provatia_kernel_client::NavigationMode::Nonlinear => NavigationMode::Nonlinear,
-                _ => return None,
+                kernel_client::NavigationMode::Linear => NavigationMode::Linear,
+                kernel_client::NavigationMode::Nonlinear => NavigationMode::Nonlinear,
             },
             submission_mode: match part.submission_mode {
-                provatia_kernel_client::SubmissionMode::Individual => SubmissionMode::Individual,
-                provatia_kernel_client::SubmissionMode::Simultaneous => {
-                    SubmissionMode::Simultaneous
-                }
-                _ => return None,
+                kernel_client::SubmissionMode::Individual => SubmissionMode::Individual,
+                kernel_client::SubmissionMode::Simultaneous => SubmissionMode::Simultaneous,
             },
             time_limits: part.time_limits.into(),
             questions: questions.held,
@@ -217,31 +212,33 @@ impl PartStructure {
                     questions_given: questions.given,
                 })
                 .collect(),
-        })
+        }
     }
 }
 
 impl TestStructure {
     /// The structure `structure` of the test that the kernel describes as
-    /// `described`, or `None` for a mode a later kernel added.
+    /// `described`.
     pub(crate) fn of_kernel(
-        structure: provatia_kernel_client::TestStructure,
+        structure: kernel_client::TestStructureDescription,
         described: &ContentDescription,
-    ) -> Option<Self> {
+    ) -> Self {
         let adaptive = described.adaptive_sections.iter();
         let adaptive = adaptive.map(|section| &section.identifier).collect();
+        let none = BTreeMap::new();
+        let stated = described.questions.as_ref().unwrap_or(&none);
         let parts = structure.parts.into_iter();
-        let parts =
-            parts.map(|part| PartStructure::of_kernel(part, &described.questions, &adaptive));
-        Some(Self {
+        let parts = parts.map(|part| PartStructure::of_kernel(part, stated, &adaptive));
+        Self {
             time_limits: structure.time_limits.into(),
-            parts: parts.collect::<Option<_>>()?,
-        })
+            parts: parts.collect(),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use provatia_kernel_testing::answer;
     use serde_json::{Value, json};
 
     use super::*;
@@ -256,26 +253,24 @@ mod tests {
             .iter()
             .map(|(depth, identifier, items, presented)| {
                 json!({
-                    "depth": depth, "identifier": identifier, "title": identifier,
-                    "time_limits": {}, "item_references": items, "presented": presented,
+                    "depth": depth, "identifier": identifier, "item_references": items,
+                    "presented": presented,
                 })
             })
             .collect();
-        let mut described: ContentDescription = serde_json::from_value(json!({
-            "title": "Planets", "qti_identifier": "planets", "root": "rot_1",
-            "path": "test.xml", "outcomes": [], "interactions": [],
-            "context_variables": [], "adaptive_sections": [{ "identifier": "POOL" }],
-            "features": [], "items": [], "vendor_extensions": [], "plays_sound": false,
-            "questions": { "BLOCK": 10, "PAGE": 0 },
-            "structure": { "time_limits": {}, "shows_solutions": false, "parts": [{
-                "identifier": "P1", "navigation_mode": "nonlinear",
-                "submission_mode": "individual", "time_limits": {}, "sections": sections,
-            }] },
-        }))
-        .expect("a description");
+        let described = answer(
+            "ContentDescription",
+            json!({
+                "adaptive_sections": [{ "identifier": "POOL" }],
+                "questions": { "BLOCK": 10, "PAGE": 0 },
+                "structure": { "parts": [{ "sections": sections }] },
+            }),
+        );
+        let mut described: ContentDescription =
+            serde_json::from_value(described).expect("a description");
         let structure = described.structure.take().expect("the structure");
         let structure = TestStructure::of_kernel(structure, &described);
-        let part = structure.expect("known modes").parts.remove(0);
+        let part = &structure.parts[0];
         let sections = part.sections.iter();
         let sections = sections.map(|section| (section.questions, section.questions_given));
         iter::once((part.questions, part.questions_given))
