@@ -195,7 +195,7 @@ Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a s
 - **THEN** the log record of the second request holds the tenant identifier, and neither request's record or trace contains the operator credential
 
 ### Requirement: Operational metrics
-The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose deadline, such as the end of a maximum time or of a break, has passed and is not yet applied; pending and failed CAT engine calls; and for each active tenant whose event log a client follows, the largest lag of such a client: the seconds since the first event was recorded that an API credential neither revoked nor expired has not read, and 0 once each has read all.
+The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose deadline, such as the end of a maximum time or of a break, has passed and is not yet applied; failed CAT engine calls; and for each active tenant whose event log a client follows, the largest lag of such a client: the seconds since the first event was recorded that an API credential neither revoked nor expired has not read, and 0 once each has read all.
 
 #### Scenario: Request metrics
 - **WHEN** a candidate makes 10 saves and 2 of them are refused
@@ -207,7 +207,7 @@ The kernel SHALL report request rate, errors, and latency per operation; attempt
 
 #### Scenario: CAT engine calls
 - **WHEN** a CAT engine has failed 3 calls for one attempt's stage and the call is still being retried
-- **THEN** the metrics report 1 pending CAT engine call and 3 failed ones
+- **THEN** the metric of failed CAT engine calls reports 3
 
 #### Scenario: Overdue attempts
 - **WHEN** the maximum time of 2 attempts has elapsed and neither is completed

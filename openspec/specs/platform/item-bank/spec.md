@@ -92,7 +92,7 @@ A request with `content:write` SHALL state, change, and remove the topic of an i
 - **THEN** the 3 choice items are returned
 
 ### Requirement: Reading content
-The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, whether it declares a context variable, and the vendor-defined extensions it contains (`specs/kernel/content-repository` "Content description").
+The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, whether it declares a context variable, and the vendor-defined extensions of the version and of what it pins (`specs/kernel/content-repository` "Content description"), each of another document with that document's title.
 
 #### Scenario: Essay item
 - **WHEN** an author reads the description of an item whose outcome `SCORE` is scored by a human with a maximum of 5
@@ -101,6 +101,10 @@ The assessment platform SHALL return to a request with `content:read`, for a con
 #### Scenario: Item with a portable custom interaction
 - **WHEN** an author reads the description of an item that holds a portable custom interaction
 - **THEN** the description gives the kind of question `other`
+
+#### Scenario: Test with an item written for another system
+- **WHEN** an author reads the description of a test whose item "Map" holds a `qti-custom-interaction`
+- **THEN** the description lists the extension with the title "Map"
 
 ### Requirement: What will not work in an item
 The answer of an import and the description of an item version SHALL say whether nobody can score on it, or else its key holds an answer that no candidate can give, and which kinds of companion material it declares, which Provatia does not show to candidates. The description SHALL also give each such answer, the number allowed where the key holds more, the options, the line and column of the key, and what the author calls each material. The import SHALL store such an item as any other.

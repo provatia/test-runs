@@ -153,6 +153,13 @@ The kernel SHALL return, for any content version, the root and path that hold it
 - **WHEN** a client requests the description of an item that declares a scientific calculator and the digital material "Orbital periods"
 - **THEN** the description lists the calculator with its description, and the digital material with its label
 
+### Requirement: Extensions in the documents of a test
+Beside the vendor-defined extensions of the version itself, the description of a test version SHALL list the first one of each item and section document that the version pins, and the description of a section document the first one of each that its references name, with the path and the title of the document that holds it. One is enough to keep the test from a delivery.
+
+#### Scenario: Extension in an item of a test
+- **WHEN** a client requests the description of a test version whose item at `items/q2.xml`, titled "Map", holds two uses of `qti-custom-interaction`
+- **THEN** the description lists the first of them, with the path `items/q2.xml`, the title "Map", and its line and column
+
 ### Requirement: Questions in a test's description
 The description of a test version SHALL give, for each item reference whose item stands for several questions (`specs/kernel/candidate-session` "Questions an item stands for") or for none ("Items that stand for no question" there), how many.
 
