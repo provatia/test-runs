@@ -15,8 +15,7 @@ use sqlx::PgPool;
 
 use crate::instance::{PlatformDatabase, Served};
 use crate::support::{
-    EXECUTABLE, Published, end, from_now, open_window, pass, run_queue, the_attempt, timed_package,
-    within,
+    EXECUTABLE, Published, end, from_now, pass, run_queue, the_attempt, timed_package, within,
 };
 
 /// How soon after it is due an examination is closed, and its waiting
@@ -172,34 +171,14 @@ async fn an_entry_that_waits_at_the_end_of_admission_is_refused() {
     assert_eq!(closes_audited(pool).await, [] as [&str; 0]);
 }
 
-/// A published examination with an entry in each of `rooms`, in which
-/// "Lab 2" takes its candidates for an hour, and "Lab 3" for two.
-async fn in_rooms(rooms: &[&str]) -> Published {
-    let files = timed_package(1..=1, 3_000);
-    let published = Published::by_administrator((&files, rooms.len()), &open_window()).await;
-    for ((entry, _), room) in published.codes.iter().zip(rooms) {
-        sqlx::query("UPDATE entries SET room = $2 WHERE entry_id = $1")
-            .bind(entry.uuid())
-            .bind(room)
-            .execute(&published.instance.database.pool)
-            .await
-            .expect("the room");
-    }
-    let opens_at = published.read().await["opens_at"].clone();
-    let [one, two] = [1, 2].map(|hours| from_now(time::Duration::hours(hours)));
-    let hours = json!([
-        { "room": "Lab 2", "opens_at": opens_at, "closes_at": one },
-        { "room": "Lab 3", "opens_at": opens_at, "closes_at": two },
-    ]);
-    let given = published.change(&json!({ "room_hours": hours })).await;
-    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
-    published
-}
+/// The hours of two rooms, the first of which closes before the second.
+const HOURS: [(&str, i64, i64); 2] = [("Lab 2", 0, 1), ("Lab 3", 0, 2)];
 
 /// platform/admission#End of a room's hours
 #[tokio::test]
 async fn the_end_of_a_rooms_hours_ends_its_admission_alone() {
-    let published = in_rooms(&["Lab 2", "Lab 2", "Lab 2", "Lab 3", "Lab 3"]).await;
+    let rooms = ["Lab 2", "Lab 2", "Lab 2", "Lab 3", "Lab 3"];
+    let published = Published::in_rooms(&rooms, &HOURS).await;
     let pool = &published.instance.database.pool;
     let [waiting, admitted, taking, elsewhere, let_in] =
         [0, 1, 2, 3, 4].map(|place| published.codes[place].0);
@@ -261,7 +240,7 @@ async fn the_end_of_a_rooms_hours_ends_its_admission_alone() {
 /// platform/invigilation#Room signed while another writes
 #[tokio::test]
 async fn a_room_is_signed_once_whoever_began_there_has_finished() {
-    let published = in_rooms(&["Lab 2", "Lab 3"]).await;
+    let published = Published::in_rooms(&["Lab 2", "Lab 3"], &HOURS).await;
     let taking = published.entry();
     published.started(taking).await;
     pass(&published.instance, time::Duration::hours(1)).await;
