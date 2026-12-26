@@ -1,0 +1,59 @@
+# Runs the command of .github/run/command on a machine that is no Linux one:
+# macOS, for Safari, VoiceOver, and the simulators of iPhones, or Windows, for
+# Safe Exam Browser and NVDA. The machine has what its image brings, and the
+# command prepares the rest. The snapshot before this one is the state it
+# runs in.
+name: Run
+
+on:
+  push:
+    branches: ["run/**"]
+
+# The token reads what an earlier run kept, such as programs compiled there:
+# `gh run download <run> --repo provatia/test-runs --name kept-1`.
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  run:
+    name: ${{ matrix.shard }} of 1
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1]
+    env:
+      SHARD: ${{ matrix.shard }}
+      SHARDS: 1
+      GH_TOKEN: ${{ github.token }}
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: never
+      NO_COLOR: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Take the state to test
+        run: |
+          cp -R .github/run "$RUNNER_TEMP/run"
+          git checkout --quiet --detach HEAD^
+          mkdir "$RUNNER_TEMP/kept"
+          echo "KEPT=$RUNNER_TEMP/kept" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Run the command
+        run: exec "$RUNNER_TEMP/run/elsewhere.sh"
+      - name: Keep what the command put into $KEPT
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kept-${{ matrix.shard }}
+          retention-days: 3
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/kept/
