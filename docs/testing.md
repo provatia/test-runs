@@ -207,7 +207,6 @@ A test or a check compares each with what its command writes:
 | `crates/provatia-authoring/src/templates/written/`, `programmes/coverage-matrix.md` | `cargo run --package provatia-programmes -- write` |
 | `docs/kernel-api/openapi.json` | `cargo run --package provatia-kernel -- openapi > docs/kernel-api/openapi.json` |
 | `docs/platform-api/openapi.json` | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
-| `crates/provatia-qti-runtime/tests/qti_runtime/corpus/` | `PROVATIA_WRITE_CORPUS=<fixture> cargo test --package provatia-qti-runtime corpus`, such as `submission/individual` |
 | The screenshots of a gallery, `packages/*/test/gallery/screenshots/` | `scripts/test-gallery.sh packages/<package> --update-snapshots`, after looking at what changed |
 | The pictures of an interface's pages, `packages/*/test/pictures/screenshots/` | `scripts/test-gallery.sh packages/<package> --config test/pictures --update-snapshots`, after looking at what changed |
 | `content/sample/`, and the media of the fixtures | `pnpm generate-sample-items`, and `pnpm generate-media` |
