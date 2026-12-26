@@ -1,15 +1,16 @@
 //! The files that the adaptive sections of a test name, which their CAT
-//! engines are sent: refused as the version is stored unless each is an
-//! asset small enough, and found again as a delivery is created.
+//! engines are sent and no candidate: refused as the version is stored unless
+//! each is an asset small enough, and found again as a delivery is created.
 
 use std::collections::BTreeMap;
 
 use uuid::Uuid;
 
-use super::Location;
 use super::test_content::{AdaptiveSection, SectionFile};
+use super::{Location, assets};
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::Transaction;
+use crate::id::AssetId;
 use crate::storage::AssetObject;
 
 /// The largest file of an adaptive section that Create Section sends, in
@@ -28,17 +29,18 @@ pub(crate) struct SectionSource {
     pub(crate) bytes: usize,
 }
 
-/// Refuses `sections`, the adaptive sections of test versions being stored,
-/// unless each file their selections name is an asset of its root of at
-/// most [`MAX_SECTION_FILE_BYTES`], so that a delivery of the version can
-/// send the file to the section's CAT engine. An asset is never replaced, and
-/// stays while its root holds a version, so a delivery finds the files.
+/// Records that `sections`, the adaptive sections of test versions being
+/// stored, name the files of their selections ([`assets::mark_named`]), each
+/// an asset of its root of at most [`MAX_SECTION_FILE_BYTES`], so that a
+/// delivery of the version can send the file to the section's CAT engine. An
+/// asset is never replaced, and stays while its root holds a version, so a
+/// delivery finds the files.
 ///
 /// # Errors
 ///
-/// Refuses the versions with `invalid_content`, each file at fault in
-/// `errors`.
-pub(crate) async fn refuse_unsendable_files(
+/// Refuses the versions with `invalid_content`, each file that is no such
+/// asset in `errors`.
+pub(super) async fn record(
     transaction: &mut Transaction,
     sections: &[AdaptiveSection],
 ) -> Result<(), ApiError> {
@@ -48,20 +50,23 @@ pub(crate) async fn refuse_unsendable_files(
         .into_iter()
         .filter_map(Result::err)
         .collect();
-    if problems.is_empty() {
-        Ok(())
-    } else {
-        Err(ApiError::new(
+    if !problems.is_empty() {
+        return Err(ApiError::new(
             Code::InvalidContent,
             "files the adaptive sections of the test name cannot be sent to their CAT engines; errors lists each",
         )
-        .with_errors(problems))
+        .with_errors(problems));
     }
+    let locations = files.iter().filter_map(|file| file.location.as_ref());
+    let named: Vec<AssetId> = locations
+        .map(|location| assets::id_at(location.root, &location.path))
+        .collect();
+    Ok(assets::mark_named(transaction, &named).await?)
 }
 
 /// The sources of `sections`, the adaptive sections of a test version: the
-/// asset each file their selections name is stored as, which
-/// [`refuse_unsendable_files`] found when the version was stored.
+/// asset each file their selections name is stored as, which [`record`] found
+/// when the version was stored.
 ///
 /// # Errors
 ///

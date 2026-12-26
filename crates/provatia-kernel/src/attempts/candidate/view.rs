@@ -432,7 +432,7 @@ pub(super) async fn current_view(
             transaction,
             (cache, candidate.tenant),
             (&test, stored),
-            grant.signed(),
+            &grant,
             &mut catalogs,
         )
         .await?
@@ -443,7 +443,7 @@ pub(super) async fn current_view(
         &attempt.session,
         &test,
         &key.reference,
-        grant.signed(),
+        &grant,
         &mut catalogs,
     );
     let test_feedback =
@@ -457,7 +457,7 @@ pub(super) async fn current_view(
         .await?;
     let states = attempt.interaction_states(index);
     let portable_custom_interactions = if markup.is_some() {
-        portable::presented(stored, &session, grant.signed(), states)?
+        portable::presented(stored, &session, &grant, states)?
     } else {
         Vec::new()
     };

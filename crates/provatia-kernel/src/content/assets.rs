@@ -1,11 +1,11 @@
 //! Assets: files that content refers to, such as images and stylesheets,
 //! uploaded at a root and path or imported in a package.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use axum::Json;
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -15,7 +15,7 @@ use provatia_qti::{
     CappedList, Diagnostic, DocumentError, MAX_DIAGNOSTICS_REPORTED, Position, excerpt,
     visit_asset_references,
 };
-use provatia_qti_package::resolve_href;
+use provatia_qti_package::{PackagePath, resolve_href, stylesheet_files};
 use provatia_qti_runtime::{IMAGE_HEADER_BYTES, ImageFile};
 use provatia_service::log;
 use serde::Serialize;
@@ -25,10 +25,13 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::creation::DocumentTurns;
 use super::roots::{self, PathHolder};
+use super::versions::joined;
 use super::{Location, LocationQuery, documents};
-use provatia_api::{RequestError, fingerprint};
+use provatia_api::{MAX_DOCUMENT_BYTES, RequestError, fingerprint, held_length, read_document};
 
+use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
 use crate::database::{Transaction, tenant_transaction};
@@ -41,9 +44,9 @@ use crate::tenancy::scope::Scope;
 /// limit `specs/qti/content-packages` "Archive limits" sets for one file of a
 /// package, so that an asset may be as large as one a package brings.
 pub(crate) const MAX_ASSET_BYTES: usize = 100_000_000;
-/// The references of a document whose assets one statement looks for, each
-/// a path of at most 1,024 bytes.
-const NAMED_AT_ONCE: usize = 1000;
+/// The files that an uploaded stylesheet may name, as many as the assets of a
+/// document.
+const MAX_LOADS: usize = 1_000;
 /// The optional whitespace of RFC 9110, section 5.6.3: spaces and tabs.
 const WHITESPACE: [char; 2] = [' ', '\t'];
 
@@ -75,26 +78,27 @@ pub(crate) struct Asset {
     tag = "content",
     summary = "Create an asset",
     description = "Stores the body as an asset at a path of a root, in the media type the request declares, \
-                   with which it is served.",
+                   with which it is served. The files that a stylesheet names load where it is applied, so that a \
+                   body of the type `text/css` is read for them.",
     params(
         LocationQuery,
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
     ),
-    request_body(content = Vec<u8>, content_type = "*/*", description = "The asset's bytes, at most 100 MB, declared in its media type"),
+    request_body(content = Vec<u8>, content_type = "*/*", description = "The asset's bytes, declared in its media type: at most 100 MB, and of a stylesheet at most 2 MiB"),
     responses(
         (status = 201, description = "The asset created, or created by the first request with the idempotency key", body = Asset),
         (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The path holds a content object or another asset: `path_in_use`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 100 MB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "The body is longer than 100 MB, or than 2 MiB when it is a stylesheet: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The root, path, or idempotency key is invalid: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The root, path, or idempotency key is invalid, or a stylesheet names more than 1,000 files: `invalid_request`, `idempotency_key_reused`, `invalid_content`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
 )]
 pub(crate) async fn create(
     credential: Credential,
-    State(storage): State<Storage>,
+    (State(storage), State(documents)): (State<Storage>, State<DocumentTurns>),
     idempotency_key: IdempotencyKey,
     location: Result<Query<LocationQuery>, QueryRejection>,
     headers: HeaderMap,
@@ -122,16 +126,83 @@ pub(crate) async fn create(
     let repeated = idempotency_key.used_for(&mut transaction).await?;
     roots::require_free(&mut transaction, &location, repeated).await?;
     transaction.commit().await?;
+    // A stylesheet is held whole, since what it loads is read of it.
+    let (loads, held) = if is_stylesheet(&media_type) {
+        let length = held_length(&body, MAX_DOCUMENT_BYTES);
+        let held = documents.0.room_for(length).await?;
+        let stylesheet = read_document(body).await?;
+        let loads = loads_of(&documents, location.path.clone(), stylesheet.clone()).await?;
+        body = Body::from(stylesheet);
+        (Some(loads), Some(held))
+    } else {
+        (None, None)
+    };
     let staged = stage(&storage, credential.tenant, &mut body).await?;
+    drop(held);
     let uploaded = Uploaded {
         location,
         media_type,
+        loads,
         staged,
     };
     let asset = uploaded
         .record(&credential, &storage, &idempotency_key)
         .await?;
     Ok((StatusCode::CREATED, Json(asset)))
+}
+
+/// The type and the subtype of `media_type`, as [`declared_media_type`] writes
+/// it, without its parameters.
+fn essence(media_type: &str) -> &str {
+    let end = media_type.find([';', ' ', '\t']);
+    end.and_then(|end| media_type.get(..end))
+        .unwrap_or(media_type)
+}
+
+/// Whether a browser applies a file of `media_type` as a stylesheet.
+fn is_stylesheet(media_type: &str) -> bool {
+    essence(media_type) == "text/css"
+}
+
+/// Whether a browser runs a file of `media_type` as a script, whose media types
+/// all hold that word (WHATWG MIME Sniffing, "JavaScript MIME type"), or opens
+/// it as a web page.
+fn is_script_or_page(media_type: &str) -> bool {
+    let essence = essence(media_type);
+    essence == "text/html" || essence.contains("script")
+}
+
+/// The files that `stylesheet`, uploaded to `path`, names, read in its turn
+/// among `documents`, off the asynchronous workers.
+///
+/// # Errors
+///
+/// Refuses one that names more than [`MAX_LOADS`], and the request once it has
+/// waited too long for its turn.
+async fn loads_of(
+    documents: &DocumentTurns,
+    path: String,
+    stylesheet: Bytes,
+) -> Result<BTreeSet<PackagePath>, ApiError> {
+    let turn = documents.0.take().await?;
+    blocking::run(move || {
+        let _turn = turn;
+        stylesheet_files(&path, &stylesheet, MAX_LOADS).ok_or_else(|| {
+            let detail = "the stylesheet names more than 1,000 files";
+            ApiError::new(Code::InvalidContent, detail)
+        })
+    })
+    .await
+}
+
+/// The identifier of the asset at `path` of `root`, made of both, so that
+/// whoever names a file by its place in a root knows its identifier: a UUID of
+/// version 8 (RFC 9562, section 5.8) from their SHA-256 digest.
+pub(crate) fn id_at(root: RootId, path: &str) -> AssetId {
+    let digest = fingerprint("asset", &[root.uuid().as_bytes(), path.as_bytes()]);
+    // A digest has 32 bytes.
+    let first = digest.first_chunk().copied().unwrap_or_default();
+    AssetId::from(uuid::Builder::from_custom_bytes(first).into_uuid())
 }
 
 /// The references to assets that `tree`, a QTI document as a tree, holds,
@@ -149,39 +220,41 @@ pub(super) fn references(tree: &Element) -> Vec<(Position, String)> {
     references
 }
 
-/// Checks that each of `named`, the [`references`] of a document submitted
-/// at `location`, resolves to an asset of its root.
+/// The assets of its root that a document submitted at `location` names by
+/// `named`, its [`references`].
 ///
 /// # Errors
 ///
-/// Refuses a root the tenant does not have, and a document of which one
-/// resolves to none, as an absolute URL does, or whose file is yet to be
-/// uploaded (`invalid_content`).
+/// Refuses a root the tenant does not have, and a document of which a
+/// reference resolves to no asset, as an absolute URL does, or whose file is
+/// yet to be uploaded (`invalid_content`).
 pub(super) async fn require_assets(
     credential: &Credential,
     location: &Location,
     named: &[(Position, String)],
-) -> Result<(), ApiError> {
+) -> Result<Vec<AssetId>, ApiError> {
     if named.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     roots::require_root(&mut transaction, location.root).await?;
+    let ids: Vec<Option<AssetId>> = named
+        .iter()
+        .map(|(_, reference)| {
+            let path = resolve_href(&location.path, reference)?;
+            Some(id_at(location.root, path.as_str()))
+        })
+        .collect();
+    let held: Vec<Uuid> =
+        sqlx::query_scalar("SELECT asset_id FROM assets WHERE asset_id = ANY($1)")
+            .bind(uuids(ids.iter().flatten()))
+            .fetch_all(&mut *transaction)
+            .await?;
+    transaction.commit().await?;
+    let held: BTreeSet<AssetId> = held.into_iter().map(AssetId::from).collect();
     let mut absent = CappedList::new(MAX_DIAGNOSTICS_REPORTED);
-    for named in named.chunks(NAMED_AT_ONCE) {
-        let paths: Vec<Option<String>> = named
-            .iter()
-            .map(|(_, reference)| Some(resolve_href(&location.path, reference)?.to_string()))
-            .collect();
-        let held: Vec<bool> = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT FROM assets a WHERE a.root_id = $1 AND a.path = named.path)
-             FROM unnest($2::text[]) WITH ORDINALITY AS named (path, place) ORDER BY named.place",
-        )
-        .bind(location.root.uuid())
-        .bind(&paths)
-        .fetch_all(&mut *transaction)
-        .await?;
-        for ((position, reference), _) in named.iter().zip(held).filter(|(_, held)| !held) {
+    for ((position, reference), id) in named.iter().zip(&ids) {
+        if !id.is_some_and(|id| held.contains(&id)) {
             let detail = format!(
                 "{} names no asset of the root: upload the file first, and name it by its path from the document",
                 excerpt(reference)
@@ -189,9 +262,8 @@ pub(super) async fn require_assets(
             absent.push(Diagnostic::new(*position, detail));
         }
     }
-    transaction.commit().await?;
     if absent.is_empty() {
-        return Ok(());
+        return Ok(held.into_iter().collect());
     }
     Err(documents::refused(
         "the document names files that its root does not hold; errors lists each",
@@ -199,11 +271,77 @@ pub(super) async fn require_assets(
     ))
 }
 
+/// Records that a document of its root names each of `assets`, which keeps a
+/// module from loading it ([`loaded_by`]).
+pub(super) async fn mark_named(
+    transaction: &mut Transaction,
+    assets: impl IntoIterator<Item = &AssetId>,
+) -> Result<(), sqlx::Error> {
+    // Locked in one order, so that two documents that name the same files do
+    // not each wait for the other.
+    sqlx::query(
+        "WITH unnamed AS (SELECT asset_id FROM assets WHERE asset_id = ANY($1) AND NOT named
+                          ORDER BY asset_id FOR NO KEY UPDATE)
+         UPDATE assets SET named = true WHERE asset_id IN (SELECT asset_id FROM unnamed)",
+    )
+    .bind(uuids(assets))
+    .execute(&mut **transaction)
+    .await?;
+    Ok(())
+}
+
+/// The asset at `path` of the root of `shown`, when a browser may load it by a
+/// reference in `shown`, and whether it is a stylesheet that `shown`, another
+/// one, imports. A stylesheet loads the files it names. What a script or a web
+/// page names is not known: it loads any module of the root, and any file that
+/// no document has named, and so none by which a document shows another
+/// question. Any other file loads none.
+pub(crate) async fn loaded_by(
+    transaction: &mut Transaction,
+    shown: AssetId,
+    path: &str,
+) -> Result<Option<(AssetId, bool)>, sqlx::Error> {
+    let found: Option<Reference> = sqlx::query_as(
+        "SELECT file.asset_id, file.named, file.loads IS NOT NULL AS is_stylesheet,
+                shown.media_type, file.path = ANY(shown.loads) AS is_loaded
+         FROM assets shown JOIN assets file ON file.root_id = shown.root_id AND file.path = $2
+         WHERE shown.asset_id = $1",
+    )
+    .bind(shown.uuid())
+    .bind(path)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(found.and_then(|file| match file.is_loaded {
+        _ if file.asset_id == shown => Some((shown, false)),
+        Some(is_loaded) => is_loaded.then_some((file.asset_id, file.is_stylesheet)),
+        None => {
+            (!file.named && is_script_or_page(&file.media_type)).then_some((file.asset_id, false))
+        }
+    }))
+}
+
+/// A file to which a reference in an asset of its root leads.
+#[derive(sqlx::FromRow)]
+struct Reference {
+    #[sqlx(try_from = "Uuid")]
+    asset_id: AssetId,
+    /// Whether a document has named the file.
+    named: bool,
+    is_stylesheet: bool,
+    /// The media type of the asset that holds the reference.
+    media_type: String,
+    /// Whether that asset names the file, when it is a stylesheet.
+    is_loaded: Option<bool>,
+}
+
+/// `ids` as a statement takes them.
+fn uuids<'a>(ids: impl IntoIterator<Item = &'a AssetId>) -> Vec<Uuid> {
+    ids.into_iter().map(|id| id.uuid()).collect()
+}
+
 /// An asset to store, whose bytes are already in the object store.
 #[derive(Debug)]
 pub(super) struct NewAsset<'a> {
-    /// The identifier of the new asset.
-    pub(super) id: AssetId,
     /// Its path within the root.
     pub(super) path: &'a str,
     /// Where the object store holds its bytes.
@@ -214,13 +352,19 @@ pub(super) struct NewAsset<'a> {
     pub(super) size: i64,
     /// The image its bytes hold, if any.
     pub(super) image: Option<&'a ImageFile>,
+    /// The files that it names when it is a stylesheet.
+    pub(super) loads: Option<&'a BTreeSet<PackagePath>>,
+    /// Whether a document of the root names it.
+    pub(super) named: bool,
 }
 
 /// An upload staged in the object store, to record as an asset at
-/// `location`, served in `media_type`.
+/// `location`, served in `media_type`, with the files it `loads` when it is a
+/// stylesheet.
 struct Uploaded {
     location: Location,
     media_type: String,
+    loads: Option<BTreeSet<PackagePath>>,
     staged: StagedUpload,
 }
 
@@ -330,7 +474,7 @@ impl Uploaded {
         fingerprint: &[u8],
         written: Option<AssetObject>,
     ) -> Result<Asset, ApiError> {
-        let id = AssetId::generate();
+        let id = id_at(self.location.root, &self.location.path);
         let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
         let id = match idempotency_key
             .claim(&mut transaction, credential.tenant, fingerprint, id.uuid())
@@ -348,12 +492,13 @@ impl Uploaded {
                     .or(written)
                     .ok_or_else(bytes_deleted)?;
                 let new = NewAsset {
-                    id,
                     path: &self.location.path,
                     object: &object,
                     media_type: &self.media_type,
                     size: self.staged.size,
                     image: self.staged.image.as_ref(),
+                    loads: self.loads.as_ref(),
+                    named: false,
                 };
                 let tenant = credential.tenant;
                 insert(&mut transaction, tenant, self.location.root, &[new]).await?;
@@ -561,7 +706,8 @@ pub(crate) fn media_type(path: &str) -> &'static str {
     }
 }
 
-/// Records each of `assets` in `root`, whose paths [`roots`] places.
+/// Records each of `assets` in `root`, whose paths [`roots`] places. One whose
+/// path has an asset already is left out, for `roots` to refuse.
 pub(super) async fn insert(
     transaction: &mut Transaction,
     tenant: TenantId,
@@ -577,9 +723,11 @@ pub(super) async fn insert(
     let mut image_types = Vec::with_capacity(assets.len());
     let mut image_widths = Vec::with_capacity(assets.len());
     let mut image_heights = Vec::with_capacity(assets.len());
+    let mut loads = Vec::with_capacity(assets.len());
+    let mut named = Vec::with_capacity(assets.len());
     for new in assets {
         let image_size = new.image.and_then(|image| image.size);
-        ids.push(new.id.uuid());
+        ids.push(id_at(root, new.path).uuid());
         paths.push(new.path);
         digests.push(new.object.digest.as_slice());
         objects.push(new.object.object);
@@ -588,13 +736,21 @@ pub(super) async fn insert(
         image_types.push(new.image.map(|image| image.media_type));
         image_widths.push(image_size.map(|size| i64::from(size.width)));
         image_heights.push(image_size.map(|size| i64::from(size.height)));
+        let files = new.loads.map(|files| files.iter().map(PackagePath::as_str));
+        loads.push(files.map(|files| joined(&files.collect::<Vec<_>>())));
+        named.push(new.named);
     }
     sqlx::query(
         "INSERT INTO assets (tenant_id, root_id, asset_id, path, digest, object_id, media_type, size,
-                             image_type, image_width, image_height)
-         SELECT $1, $2, asset.*
+                             image_type, image_width, image_height, loads, named)
+         SELECT $1, $2, asset.asset_id, asset.path, asset.digest, asset.object_id, asset.media_type,
+                asset.size, asset.image_type, asset.image_width, asset.image_height,
+                string_to_array(asset.loads, E'\\x1f'), asset.named
          FROM unnest($3::uuid[], $4::text[], $5::bytea[], $6::uuid[], $7::text[], $8::bigint[],
-                     $9::text[], $10::bigint[], $11::bigint[]) AS asset",
+                     $9::text[], $10::bigint[], $11::bigint[], $12::text[], $13::boolean[])
+              AS asset (asset_id, path, digest, object_id, media_type, size,
+                        image_type, image_width, image_height, loads, named)
+         ON CONFLICT (tenant_id, asset_id) DO NOTHING",
     )
     .bind(tenant.uuid())
     .bind(root.uuid())
@@ -607,6 +763,8 @@ pub(super) async fn insert(
     .bind(&image_types)
     .bind(&image_widths)
     .bind(&image_heights)
+    .bind(&loads)
+    .bind(&named)
     .execute(&mut **transaction)
     .await?;
     Ok(())
