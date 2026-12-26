@@ -1359,7 +1359,7 @@
           {
             "name": "replace_names",
             "in": "query",
-            "description": "With `true`, a candidate record whose row gives another name takes it.\nWith `false`, or when omitted, such a row is refused.",
+            "description": "With `true`, a candidate record whose row gives another name takes it.\nWith `false`, or when omitted, such a row is refused, since its\nreference may be somebody else's, as where each year's candidates are\nnumbered from 001.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -1367,7 +1367,7 @@
           }
         ],
         "requestBody": {
-          "description": "Comma-separated values in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together",
+          "description": "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together",
           "content": {
             "text/csv": {
               "schema": {
@@ -4001,7 +4001,7 @@
           "candidate"
         ],
         "summary": "Enter with an access code",
-        "description": "In a published examination, makes the entry of the access code wait for admission, when its attempt is open or, from `opens_at` to `closes_at`, it has attempts left; the entry token it waited with before ends. In an examination that admits automatically, the entry is admitted at once instead, and the entry token it was admitted with before ends. In a closed examination, or with no open attempt after its `closes_at`, leaves the entry as it is. Returns an entry token with which the candidate's browser follows the entry, starts or takes its attempt once admitted, and reads its results once they are released.",
+        "description": "In a published examination, makes the entry of the access code wait for admission, when its attempt is open or, from `opens_at` to `closes_at`, it has attempts left; the entry token it waited with before ends. In an examination that admits automatically, the entry is admitted at once instead, and the entry token it was admitted with before ends. In a closed examination, leaves the entry as it is, and in a published one too where no attempt of it is open: after its `closes_at`; while the result of its last attempt is its candidate's to keep or cancel; and, where results are released at completion, once it has no attempt left, or staff terminated the last, and its candidate has a result to read. Returns an entry token with which the candidate's browser follows the entry, starts or takes its attempt once admitted, and reads its results once they are released.",
         "operationId": "enter_with_access_code",
         "requestBody": {
           "content": {
@@ -4015,7 +4015,7 @@
         },
         "responses": {
           "201": {
-            "description": "The entry, waiting or as it was, and its entry token",
+            "description": "The entry as the access code leaves it, and its entry token",
             "content": {
               "application/json": {
                 "schema": {
@@ -4035,7 +4035,7 @@
             }
           },
           "403": {
-            "description": "The examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code was entered in another browser: `safe_exam_browser_required`",
+            "description": "The examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code, which would admit the entry or make it wait, was entered in another browser, which suspends no attempt: `safe_exam_browser_required`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4045,7 +4045,7 @@
             }
           },
           "409": {
-            "description": "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows: `attempt_limit_reached`; or staff terminated its last attempt: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`",
+            "description": "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows, and has no result to read or to choose: `attempt_limit_reached`; or staff terminated its last attempt, and it has no such result: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5245,7 +5245,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "The order of a list of examinations.",
+              "description": "The order of a list of examinations.\n\n- `oldest`: The one created first is first.\n- `newest`: The one created last is first.",
               "enum": [
                 "oldest",
                 "newest"
@@ -7526,7 +7526,7 @@
           "examinations"
         ],
         "summary": "Give an examination a list of candidates",
-        "description": "Enters each candidate of the list who is not entered, creating the candidate record of a reference without one, and gives each entry the room, the values of context variables, and the scores from elsewhere that the list states for it, as a change of that entry does. What the list leaves out stays as it is. A list with a fault is refused whole. The access codes of those it enters are read as those of the others are. The results of completed attempts are computed again within a minute, or as soon as the kernel answers. The same list again changes nothing. It needs `candidates:write` besides, and `results:write` where it states a score.",
+        "description": "Enters each candidate of the list who is not entered, creating the candidate record of a reference without one, and gives each entry the room, the values of context variables, and the scores from elsewhere that the list states for it, as a change of that entry does. What the list leaves out stays as it is. A list with a fault is refused whole. The access codes of those it enters are read as those of the others are. The results of completed attempts are computed again within a minute, or as soon as the kernel answers. The same list again changes nothing.",
         "operationId": "import_entries",
         "parameters": [
           {
@@ -7589,7 +7589,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `entries:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `candidates:write` or `entries:write`, or, to give a score, `results:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7682,11 +7682,13 @@
         "security": [
           {
             "staff_session": [
+              "candidates:write",
               "entries:write"
             ]
           },
           {
             "platform_credential": [
+              "candidates:write",
               "entries:write"
             ]
           }
@@ -8812,7 +8814,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `entries:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `entries:write`, or, to move an entry whose attempt is open, `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11473,7 +11475,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Where an entry stands: `waiting` for admission, also with an attempt open at another computer; admitted with its open attempt `suspended`, its candidate `on_break`, or `writing` it; admitted and `not_started`; or `absent`, `refused`, `completed`, or `withdrawn`.",
+              "description": "Where an entry stands.\n\n- `waiting`: It waits for admission, also with an attempt open at another\n  computer.\n- `suspended`: It is admitted, and its open attempt is suspended for another\n  reason than a break.\n- `on_break`: It is admitted, and its candidate is on a break.\n- `writing`: It is admitted, and its open attempt is not suspended.\n- `not_started`: It is admitted, and has no open attempt.\n- `absent`: Its candidate has not entered their access code, or made no attempt\n  before their admission ended.\n- `refused`: Its candidate was refused, and has made no attempt.\n- `completed`: Its attempt is completed.\n- `withdrawn`: It is withdrawn.",
               "enum": [
                 "waiting",
                 "suspended",
@@ -16492,7 +16494,7 @@
           "staff"
         ],
         "summary": "Confirm who one is",
-        "description": "Confirms who the staff member of the request's staff session is, given their password and the one-time password of the current time step or the one before, later than the last one accepted. For 10 minutes the staff session then makes the requests that need a confirmation, as it does for 10 minutes after its sign-in. A wrong password and a wrong code are refused alike, are counted with the failed sign-ins, and are refused while sign-ins are.",
+        "description": "Confirms who the staff member of the request's staff session is, given their password and the one-time password of the current time step or the one before, later than the last one accepted. For 10 minutes the staff session then makes the requests that need a confirmation, as it does for 10 minutes after its sign-in. It goes on with another cookie, and a request still under way with the former one, such as another tab's, is refused with 401. A wrong password and a wrong code are refused alike, are counted with the failed sign-ins, and are refused while sign-ins are.",
         "operationId": "confirm_own_staff_member",
         "requestBody": {
           "content": {
@@ -21883,7 +21885,7 @@
             }
           },
           "503": {
-            "description": "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated",
+            "description": "The database did not answer in time, or others leave no turn to check the password, which counts as no failed sign-in: `temporarily_unavailable`; the request may be repeated",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -22142,7 +22144,7 @@
           "sign-in"
         ],
         "summary": "Set a password through a sign-in link",
-        "description": "Sets the password of the staff member the sign-in link was issued for, which the assessment platform stores only as its Argon2id hash. A password that is one of the commonly used passwords the assessment platform holds, or made of the name `Provatia`, the organisation's name, the staff member's display name, or their email address, compared without regard to case, is refused.",
+        "description": "Sets the password of the staff member the sign-in link was issued for, which the assessment platform stores only as its Argon2id hash. Refuses one that, without regard to case, is among the commonly used passwords the assessment platform holds, or is made of nothing but digits, marks, and words of the name `Provatia`, the organisation's name, the staff member's display name, and their email address, as `northfield-ani-2027` is for Ani in the organisation Northfield.",
         "operationId": "set_password_through_sign_in_link",
         "requestBody": {
           "content": {
@@ -22655,13 +22657,13 @@
           "staff-members"
         ],
         "summary": "Import staff members",
-        "description": "Creates a staff member for each email address of a file that no staff member has, and adds the assignment of each row to those its staff member holds: rows with one address, compared without regard to case, are one staff member. A row that is invalid leaves everything as it was, as does one whose name or roles are not those its staff member has: an import changes neither. Returns the invitation links it issued, which no other response discloses. A repeat creates nobody and changes nothing more, but for the links that `new_links` asks for.",
+        "description": "Creates a staff member for each email address of a file that no staff member has, and adds the assignment of each row to those its staff member holds: rows with one address, compared without regard to case, are one staff member. A row that is invalid leaves everything as it was, as does one whose name or roles are not those its staff member has, since an import changes neither, and one whose address a deactivated staff member has, or another organisation's. Returns the invitation links it issued, which no other response discloses. A repeat creates nobody and changes nothing more, but for the links that `new_links` asks for.",
         "operationId": "import_staff_members",
         "parameters": [
           {
             "name": "new_links",
             "in": "query",
-            "description": "With `true`, each staff member of the file who has not enrolled\nreceives an invitation link, in place of any sign-in link of theirs.\nWith `false`, or when omitted, only one the import creates does.",
+            "description": "With `true`, each staff member of the file who has not enrolled\nreceives an invitation link, in place of any sign-in link of theirs\nand of a password set through it. With `false`, or when omitted, only\none the import creates does.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -22934,7 +22936,7 @@
           "staff-members"
         ],
         "summary": "Change a staff member",
-        "description": "Replaces the email address, the display name, the roles, the assignments, or any of them, of a staff member of the organisation, and returns the staff member; a patch with none of them changes nothing. Another email address ends their staff sessions and deletes any sign-in link of theirs, and leaves their password and two-step verification secret: they sign in with the new one, or, not enrolled yet, through the link of a reset.",
+        "description": "Replaces the email address, the display name, the roles, the assignments, or any of them, of a staff member of the organisation, and returns the staff member; a patch with none of them changes nothing. Another email address ends their staff sessions and deletes any sign-in link of theirs, and leaves their password and two-step verification secret: they sign in with the new one, or, not enrolled yet, through the link of a reset. A patch that gives neither another email address nor other roles needs no confirmation.",
         "operationId": "update_staff_member",
         "parameters": [
           {
@@ -23148,7 +23150,7 @@
           "staff-members"
         ],
         "summary": "Activate a staff member",
-        "description": "Activates a deactivated staff member of the organisation again, who then signs in as before, with their password and two-step verification. Activating one who is active changes nothing.",
+        "description": "Activates a deactivated staff member of the organisation again, who then signs in as before, with their password and two-step verification. Activating one who is active changes nothing, and needs no confirmation.",
         "operationId": "activate_staff_member",
         "parameters": [
           {
@@ -25494,7 +25496,7 @@
           },
           "breaks": {
             "type": "boolean",
-            "description": "Whether the candidate may take breaks."
+            "description": "Whether the candidate may take breaks, for as long as the\n`break_minutes` of the examination allow."
           },
           "interface_languages": {
             "type": "array",
@@ -25610,7 +25612,7 @@
       },
       "Admission": {
         "type": "string",
-        "description": "Who admits the entries of an examination.",
+        "description": "Who admits the entries of an examination.\n\n- `invigilator`: An invigilator admits each waiting entry.\n- `automatic`: An entry is admitted as its access code is accepted.",
         "enum": [
           "invigilator",
           "automatic"
@@ -25721,7 +25723,7 @@
       },
       "AnnulmentRefusal": {
         "type": "string",
-        "description": "Why a question cannot be annulled: it is annulled already; a person gives its score, which is corrected in each result; or it does not say how many points it gives at most, as a corrected version of it can, with which the examination is rescored first.",
+        "description": "Why a question cannot be annulled.\n\n- `annulled`: It is annulled already.\n- `marked`: A person gives its score, which is corrected in each result.\n- `no_highest_score`: It does not say how many points it gives at most. A corrected\n  version of it can, with which the examination is rescored first.",
         "enum": [
           "annulled",
           "marked",
@@ -26356,7 +26358,7 @@
       },
       "AttemptEnd": {
         "type": "string",
-        "description": "How an attempt ended: its candidate ended it, its time elapsed, staff terminated it, or its examination ended, was closed, or was left by a move.",
+        "description": "How an attempt ended.\n\n- `ended`: Its candidate ended it.\n- `time_limit_elapsed`: Its time elapsed.\n- `terminated`: Staff terminated it.\n- `delivery_ended`: Its examination ended or was closed, or its entry was moved.",
         "enum": [
           "ended",
           "time_limit_elapsed",
@@ -26676,7 +26678,7 @@
           },
           "attempt_end": {
             "$ref": "#/components/schemas/AttemptEnd",
-            "description": "How the entry's last attempt ended, once the state is `completed`,\nwhere it is known."
+            "description": "How the entry's last attempt ended, once the state is `completed`,\nwhere it is known. An examination may be `closed` before that: a\npage that waits for it asks on while `attempt_open` is true."
           },
           "attempt_limit": {
             "type": "integer",
@@ -27102,7 +27104,7 @@
       },
       "CandidatesRead": {
         "type": "string",
-        "description": "What a candidate reads with their access code once their result is released.",
+        "description": "What a candidate reads with their access code once their result is released.\n\n- `nothing`: Nothing of the result.\n- `score`: The score.\n- `score_and_responses`: The score and their responses.\n- `score_responses_and_solutions`: The score, their responses, and the correct responses.",
         "enum": [
           "nothing",
           "score",
@@ -27252,7 +27254,7 @@
       },
       "Choice": {
         "type": "string",
-        "description": "What the candidate of a completed attempt chose to do with its result: keep it, or cancel it, so that it is never released.",
+        "description": "What the candidate of a completed attempt chose to do with its result.\n\n- `kept`: The result is kept.\n- `cancelled`: The result is cancelled, and never released.",
         "enum": [
           "kept",
           "cancelled"
@@ -27499,7 +27501,7 @@
       },
       "CompanionMaterialKind": {
         "type": "string",
-        "description": "A kind of companion material that an item declares, which Provatia does not show to candidates: a calculator, a ruler, a protractor, a file, or a thing to hand out.",
+        "description": "A kind of companion material that an item declares, which Provatia does not show to candidates.\n\n- `calculator`: A calculator.\n- `rule`: A ruler.\n- `protractor`: A protractor.\n- `digital_material`: A file, such as a table to read.\n- `physical_material`: A thing to hand out, such as a globe.",
         "enum": [
           "calculator",
           "rule",
@@ -27669,7 +27671,7 @@
       },
       "ContentDifferenceKind": {
         "type": "string",
-        "description": "What a later version differs in. Of a test: the questions, the arrangement, the time limit, or the text of a part or section. Of an item: its responses, the scores a person gives, or a passage its test does not hold. Of either: an outcome that is missing or declared otherwise. `points` is an item worth other points than the test counts, which goes with a version of the test that holds it. `content` is a version the kernel does not deliver, or not in this test.",
+        "description": "What a later version differs in.\n\n- `questions`: Of a test: the items a part or section names.\n- `arrangement`: Of a test: the parts and sections, their order, or how a candidate\n  goes through them.\n- `time_limit`: Of a test: a time limit.\n- `text`: Of a test: a text of a part or section, or how one is presented.\n- `outcome_missing`: Of a test or an item: an outcome the version does not declare.\n- `outcome_kind`: Of a test or an item: an outcome the version declares otherwise.\n- `responses`: Of an item: its responses.\n- `marks`: Of an item: the scores a person gives.\n- `passage`: Of an item: a passage its test does not hold.\n- `points`: Of an item: the most points it gives, which its test counts. It goes\n  with a version of the test that holds it.\n- `content`: A version the kernel does not deliver, or not in this test.",
         "enum": [
           "questions",
           "arrangement",
@@ -27686,7 +27688,7 @@
       },
       "ContentKind": {
         "type": "string",
-        "description": "The kind of a content object.",
+        "description": "The kind of a content object.\n\n- `item`: An assessment item.\n- `test`: An assessment test.\n- `section`: An assessment section kept as a document of its own.\n- `stimulus`: A shared stimulus.",
         "enum": [
           "item",
           "test",
@@ -27790,7 +27792,7 @@
       },
       "CorrectedKind": {
         "type": "string",
-        "description": "Of what a corrected version is.",
+        "description": "Of what a corrected version is.\n\n- `item`: An item the examination's test presents.\n- `test`: The examination's test.",
         "enum": [
           "item",
           "test"
@@ -27798,7 +27800,7 @@
       },
       "CorrectedScoring": {
         "type": "string",
-        "description": "A part of a test's scoring: the lookup table of an outcome; what an outcome counts as passed from, by its mastery value or by a rule that sets an outcome of base type `boolean`; or the weight of an item.",
+        "description": "A part of a test's scoring.\n\n- `conversion_table`: The lookup table of an outcome.\n- `pass_mark`: What an outcome counts as passed from, by its mastery value or by a\n  rule that sets an outcome of base type `boolean`.\n- `weight`: The weight of an item.",
         "enum": [
           "conversion_table",
           "pass_mark",
@@ -28224,7 +28226,7 @@
       },
       "DecidingAttempt": {
         "type": "string",
-        "description": "Which completed attempt of an entry whose result is not cancelled decides its rank.",
+        "description": "Which completed attempt of an entry whose result is not cancelled decides its rank.\n\n- `first`: The first, before which its candidate read no solution.\n- `last`: The last.",
         "enum": [
           "first",
           "last"
@@ -28290,7 +28292,7 @@
       },
       "DeviceCheck": {
         "type": "string",
-        "description": "What the candidates of an examination check before Start: nothing, that they hear a sample sound, or that they hear it and hear a recording of their voice played back.",
+        "description": "What the candidates of an examination check before Start.\n\n- `none`: Nothing.\n- `sound`: That they hear a sample sound.\n- `sound_and_microphone`: That they hear a sample sound and a recording of their voice\n  played back.",
         "enum": [
           "none",
           "sound",
@@ -28532,7 +28534,7 @@
         "properties": {
           "candidate_entry": {
             "$ref": "#/components/schemas/CandidateEntry",
-            "description": "The entry: waiting in a published examination, and as it was in a\nclosed one or, with no open attempt, after its `closes_at`."
+            "description": "The entry as the access code leaves it: waiting or admitted, or as it\nwas."
           },
           "entry_token": {
             "type": "string",
@@ -28733,7 +28735,7 @@
       },
       "EntryState": {
         "type": "string",
-        "description": "The state of an entry.",
+        "description": "The state of an entry.\n\n- `absent`: The candidate has not entered their access code, or made no attempt\n  before their admission ended.\n- `waiting`: The candidate waits to be admitted.\n- `admitted`: The candidate is admitted, and takes their open attempt or starts\n  one.\n- `refused`: The candidate was refused, and has made no attempt.\n- `completed`: The candidate's attempt is completed.\n- `withdrawn`: The entry is withdrawn from the examination.",
         "enum": [
           "absent",
           "waiting",
@@ -28745,7 +28747,7 @@
       },
       "EntryTokenEnd": {
         "type": "string",
-        "description": "How an entry token ended: its entry was refused, or its admission ended or it was withdrawn before its candidate started an attempt; or the entry's attempt was completed, while the entry token waited to be admitted to it or by a move to another examination, or the entry was withdrawn afterwards; or the access code entered again, a readmission, or a new access code of the entry replaced it.",
+        "description": "How an entry token ended.\n\n- `refused`: Its entry was refused, or its admission ended or it was withdrawn\n  before its candidate started an attempt.\n- `completed`: The entry's attempt was completed, while the entry token waited to\n  be admitted to it or by a move to another examination, or the entry\n  was withdrawn afterwards.\n- `replaced`: The access code entered again, a readmission, or a new access code\n  of the entry replaced it.",
         "enum": [
           "refused",
           "completed",
@@ -28836,7 +28838,7 @@
       },
       "EventType": {
         "type": "string",
-        "description": "What changed, as an event of the log names it.",
+        "description": "What changed, as an event of the log names it.\n\n- `candidate.created`: A candidate record was created.\n- `candidate.changed`: A candidate record's name, reference, or PNP document was changed.\n- `candidate.erased`: The kernel removed the data of an erased candidate record.\n- `content.versioned`: A version of a content object was stored.\n- `content.deleted`: A content object was deleted.\n- `examination.created`: An examination was created.\n- `examination.changed`: An examination's settings were changed.\n- `examination.published`: An examination was published.\n- `examination.closed`: An examination was closed, on request or at its end.\n- `examination.rescored`: A rescoring of an examination ended.\n- `examination.deleted`: An examination was deleted.\n- `entry.added`: A candidate was entered in an examination.\n- `entry.withdrawn`: An entry was withdrawn.\n- `entry.reinstated`: A withdrawn entry was reinstated.\n- `entry.deleted`: An entry of a draft was deleted.\n- `entry.waiting`: An access code was accepted, and its entry waits.\n- `entry.admitted`: A waiting entry was admitted to an attempt.\n- `entry.refused`: A waiting entry was refused, by a request or by the end of admission.\n- `entry.completed`: An entry's attempt was completed.\n- `attempt.started`: The candidate of an admitted entry started an attempt.\n- `attempt.suspended`: An attempt was suspended.\n- `attempt.resumed`: A suspended attempt was resumed.\n- `attempt.time_granted`: A timed unit of an attempt was given time.\n- `incident.recorded`: An incident was recorded.\n- `response.created`: A completed attempt left a response to mark.\n- `response.awaiting_adjudication`: Two marks of a response gave it no score.\n- `response.settled`: The marks of a response gave it its scores.\n- `score.corrected`: A score of a settled response was replaced.\n- `result.finalized`: The result of an entry's attempt became final.\n- `result.cancelled`: The candidate of an entry cancelled the result of an attempt.\n- `results.released`: Results of an examination were released.",
         "enum": [
           "candidate.created",
           "candidate.changed",
@@ -29258,7 +29260,7 @@
       },
       "ExaminationState": {
         "type": "string",
-        "description": "The state of an examination.",
+        "description": "The state of an examination.\n\n- `draft`: Being prepared; no candidate enters it.\n- `published`: Published, with its delivery and its access codes.\n- `closed`: Closed; no attempt starts.",
         "enum": [
           "draft",
           "published",
@@ -29338,7 +29340,7 @@
       },
       "ExplanationsShown": {
         "type": "string",
-        "description": "When a candidate reads the explanation of each item of a test, its feedback: after the test, or after each item, as they submit it.",
+        "description": "When a candidate reads the explanation of each item of a test, its feedback.\n\n- `after_test`: After the test, in the review that the examination allows.\n- `after_each_item`: After each item, as the candidate submits it, during the test.",
         "enum": [
           "after_test",
           "after_each_item"
@@ -29404,7 +29406,7 @@
       },
       "ExternalScored": {
         "type": "string",
-        "description": "Who, other than response processing, gives an outcome its value, as its declaration's `external-scored` states: `human` or `external_machine`.",
+        "description": "Who, other than response processing, gives an outcome its value, as its declaration's `external-scored` states.\n\n- `human`: A person, such as a marker.\n- `external_machine`: A program other than the kernel.",
         "enum": [
           "human",
           "external_machine"
@@ -30244,7 +30246,7 @@
       },
       "KeyFault": {
         "type": "string",
-        "description": "What is wrong with the key of an item: no response to the item scores, or its key holds an answer that no candidate can give, and may still give points for another.",
+        "description": "What is wrong with the key of an item.\n\n- `scores_nobody`: No response to the item scores.\n- `unmatched_key`: Its key holds an answer that no candidate can give, and may still\n  give points for another.",
         "enum": [
           "scores_nobody",
           "unmatched_key"
@@ -30352,7 +30354,7 @@
       },
       "LinkKind": {
         "type": "string",
-        "description": "The kind of a sign-in link.",
+        "description": "The kind of a sign-in link.\n\n- `invitation`: An invitation, issued with the staff member.\n- `reset`: A reset, issued later.",
         "enum": [
           "invitation",
           "reset"
@@ -30618,7 +30620,7 @@
       },
       "Locale": {
         "type": "string",
-        "description": "A locale of the staff interface.",
+        "description": "A locale of the staff interface.\n\n- `en`: English.\n- `id`: Indonesian.",
         "enum": [
           "en",
           "id"
@@ -30992,7 +30994,7 @@
       },
       "Method": {
         "type": "string",
-        "description": "How a cohort score is computed: standardised over the cohort from a test outcome, or the ability a two-parameter logistic model estimates from the items' parameters.",
+        "description": "How a cohort score is computed.\n\n- `standardised`: The source outcome standardised over the cohort.\n- `irt_2pl`: The ability a two-parameter logistic model estimates from the items'\n  parameters.",
         "enum": [
           "standardised",
           "irt_2pl"
@@ -31242,7 +31244,7 @@
       },
       "NavigationMode": {
         "type": "string",
-        "description": "How a candidate moves through the items of a test: `linear`, in order without returning to an item left, or `nonlinear`, to any item in any order.",
+        "description": "How a candidate moves through the items of a test.\n\n- `linear`: In order, without returning to an item left.\n- `nonlinear`: To any item, in any order.",
         "enum": [
           "linear",
           "nonlinear"
@@ -31250,7 +31252,7 @@
       },
       "Need": {
         "type": "string",
-        "description": "A support the player gives a candidate, by the name of its element in a PNP document.",
+        "description": "A support the player gives a candidate, by the name of its element in a PNP document.\n\n- `text-appearance`: Text of another size.\n- `magnification`: Everything larger, pictures included.\n- `high-contrast`: The theme of high contrast.\n- `invert-display-polarity`: Light text on a dark ground.\n- `spoken`: Reading aloud by the browser's speech.\n- `line-reader`: A band over the line being read.\n- `layout-single-column`: One column at every width.\n- `answer-masking`: Choices hidden until each is uncovered.\n- `glossary-on-screen`: Explanations of words, where a question holds them.\n- `keyword-translation`: Translations of words, where a question holds them.\n- `captions`: The captions of a video, where it has them.\n- `transcript`: The transcript of a sound or a video, where a question holds it.\n- `sign-language`: Sign language, where a question holds it.\n- `spell-checker-on-screen`: The browser's checking of spelling.\n- `note-taking-on-screen`: Notes on highlighted text.",
         "enum": [
           "text-appearance",
           "magnification",
@@ -31418,7 +31420,7 @@
       },
       "NotRescoredReason": {
         "type": "string",
-        "description": "Why an item of a result could not be scored again: the candidate tried an adaptive item more than once, whose score builds on every try, and only the last answer is kept; or the version would have shown the candidate the item otherwise, such as with another number.",
+        "description": "Why an item of a result could not be scored again.\n\n- `tried_more_than_once`: The candidate tried an adaptive item more than once: its score\n  builds on every try, and only the last answer is kept.\n- `shown_otherwise`: The version would have shown the candidate the item otherwise, such\n  as with another number.",
         "enum": [
           "tried_more_than_once",
           "shown_otherwise"
@@ -31426,7 +31428,7 @@
       },
       "NumberType": {
         "type": "string",
-        "description": "The type of the numbers an outcome takes: any number, or whole ones.",
+        "description": "The type of the numbers an outcome takes.\n\n- `float`: Any number.\n- `integer`: A whole number.",
         "enum": [
           "float",
           "integer"
@@ -31442,6 +31444,7 @@
           "writing",
           "not_started",
           "absent",
+          "still_to_come",
           "refused",
           "completed",
           "withdrawn",
@@ -31487,6 +31490,12 @@
             "type": "integer",
             "format": "int64",
             "description": "Those whose candidate was refused, and has made no attempt.",
+            "minimum": 0
+          },
+          "still_to_come": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those of the `absent` whose access code is accepted at this moment, by\nthe hours of their room where it has its own: the candidates who are\nstill to come.",
             "minimum": 0
           },
           "suspended": {
@@ -31746,7 +31755,7 @@
       },
       "OptionLabels": {
         "type": "string",
-        "description": "What stands before each option.",
+        "description": "What stands before each option.\n\n- `none`: Nothing.\n- `numbers`: 1, 2, 3.\n- `small_letters`: a, b, c.\n- `capital_letters`: A, B, C.",
         "enum": [
           "none",
           "numbers",
@@ -32850,7 +32859,7 @@
       },
       "PointsFor": {
         "type": "string",
-        "description": "What the points of a question are given for. `each_right`, which takes nothing away for a wrong one, is of `several_answers`, `words`, and `places` alone, and needs the number of right ones as the `greatest` of `choose`.",
+        "description": "What the points of a question are given for.\n\n- `all`: All right answers together, and nothing for a part of them.\n- `each`: Each right answer.\n- `each_right`: Each right answer, and nothing taken away for a wrong one. It is of\n  `several_answers`, `words`, and `places` alone, and needs the number\n  of right ones as the `greatest` of `choose`.",
         "enum": [
           "all",
           "each",
@@ -33139,7 +33148,7 @@
           },
           {
             "type": "object",
-            "description": "A row of an imported file of comma-separated values.",
+            "description": "A row of an imported file of comma-separated values. One against the\nformat, as with a double quote that nothing closes, is the last named,\nsince where the next row starts is unknown.",
             "required": [
               "row",
               "detail"
@@ -33147,7 +33156,7 @@
             "properties": {
               "column_name": {
                 "type": "string",
-                "description": "The name of the column at fault, absent for the row as a whole."
+                "description": "The name of the column at fault, absent for the row as a whole,\nas for one with another number of fields."
               },
               "detail": {
                 "type": "string",
@@ -33366,7 +33375,7 @@
       },
       "QuestionKind": {
         "type": "string",
-        "description": "A kind of question, by the interactions of its item: `choice`; `statements`, a match; `typed`, a text entry; `essay`, an extended text; `spoken`, the portable custom interaction that records an answer; `gaps`, an inline choice or a gap match; `words`, a hot text; `picture`, a hot spot or another interaction on a picture; or `other`.",
+        "description": "A kind of question, by the interactions of its item.\n\n- `choice`: Options to choose from.\n- `statements`: Statements, each put in a column, or pairs: a match.\n- `typed`: A word or a number to type: a text entry.\n- `essay`: A text to write: an extended text.\n- `spoken`: An answer to record, by the portable custom interaction for it.\n- `gaps`: Gaps of a text, filled from a list or a bank: an inline choice or a\n  gap match.\n- `words`: Words of a text to mark: a hot text.\n- `picture`: Places on a picture: a hot spot or another interaction on a picture.\n- `other`: Anything else.",
         "enum": [
           "choice",
           "statements",
@@ -33792,7 +33801,7 @@
       },
       "Refusal": {
         "type": "string",
-        "description": "Why a computation of an examination's cohort scores wrote no score.",
+        "description": "Why a computation of an examination's cohort scores wrote no score.\n\n- `no_completed_attempts`: A score covers no completed attempt.\n- `item_parameters_missing`: An item of an ability lacks a value for a parameter, which the\n  refusal names.\n- `source_missing`: The source of a standardised score is NULL in the attempt the\n  refusal names.\n- `score_out_of_range`: A value lies outside the bounds its outcome declares, in the\n  attempt the refusal names.",
         "enum": [
           "no_completed_attempts",
           "item_parameters_missing",
@@ -34078,7 +34087,7 @@
       },
       "ReportAbsence": {
         "type": "string",
-        "description": "Why a released result has no score report.",
+        "description": "Why a released result has no score report.\n\n- `pending`: A report is issued once the result is final.\n- `terminated`: An invigilator terminated the attempt, which has no report.",
         "enum": [
           "pending",
           "terminated"
@@ -34122,7 +34131,7 @@
       },
       "ReportLanguage": {
         "type": "string",
-        "description": "A language the document of a score report is printed in, as a language tag (RFC 5646).",
+        "description": "A language the document of a score report is printed in, as a language tag (RFC 5646).\n\n- `en`: English.\n- `id`: Indonesian.",
         "enum": [
           "en",
           "id"
@@ -34130,7 +34139,7 @@
       },
       "ReportState": {
         "type": "string",
-        "description": "Whether a score report is issued, or withdrawn since.",
+        "description": "Whether a score report is issued, or withdrawn since.\n\n- `issued`: It holds the values of a final released result.\n- `withdrawn`: It is withdrawn: a value it held changed, its entry was\n  withdrawn, or its candidate cancelled the result.",
         "enum": [
           "issued",
           "withdrawn"
@@ -34380,7 +34389,7 @@
       },
       "Resolution": {
         "type": "string",
-        "description": "The score two marks that differ by no more than the tolerance give.",
+        "description": "The score two marks that differ by no more than the tolerance give.\n\n- `higher`: The higher of the two.\n- `mean`: Their mean.",
         "enum": [
           "higher",
           "mean"
@@ -34431,7 +34440,7 @@
       },
       "ResponseState": {
         "type": "string",
-        "description": "Where a response to mark stands.",
+        "description": "Where a response to mark stands.\n\n- `awaiting_first`: No marker has marked it.\n- `awaiting_second`: One of two markers has marked it.\n- `awaiting_adjudication`: Its two marks differ beyond what resolves them.\n- `settling`: Its marks, or a correction, give its scores, which the kernel does\n  not hold yet.\n- `settled`: The kernel holds its scores.",
         "enum": [
           "awaiting_first",
           "awaiting_second",
@@ -34447,7 +34456,7 @@
       },
       "ResultChoice": {
         "type": "string",
-        "description": "Where the choice to keep or cancel the result of the entry's last completed attempt stands: open until its candidate chooses or the examination closes, which keeps it.",
+        "description": "Where the choice to keep or cancel the result of the entry's last completed attempt stands.\n\n- `open`: The candidate may keep or cancel it until the examination closes.\n- `kept`: It is kept, by the candidate or by the close.\n- `cancelled`: The candidate cancelled it, and it is never released.",
         "enum": [
           "open",
           "kept",
@@ -34742,7 +34751,7 @@
       },
       "ResultsReleased": {
         "type": "string",
-        "description": "When an examination's results are released: by a release of staff, or by the assessment platform as each attempt is completed.",
+        "description": "When an examination's results are released.\n\n- `by_staff`: By a release of staff, once the examination is closed.\n- `at_completion`: By the assessment platform, as each attempt is completed.",
         "enum": [
           "by_staff",
           "at_completion"
@@ -34750,7 +34759,7 @@
       },
       "RevisionKind": {
         "type": "string",
-        "description": "What made a revision of a result: the attempt completed, the marks of a response settled it, an administrator corrected a score of one, a score from outside the test was given, the cohort scores were computed, or a rescoring changed an outcome.",
+        "description": "What made a revision of a result.\n\n- `completion`: The attempt completed.\n- `mark`: The marks of a response settled it.\n- `correction`: An administrator corrected a score of a settled response.\n- `outcome_given`: A score from outside the test was given.\n- `cohort_scores`: The cohort scores were computed.\n- `rescored`: A rescoring changed an outcome.",
         "enum": [
           "completion",
           "mark",
@@ -34852,7 +34861,7 @@
       },
       "Role": {
         "type": "string",
-        "description": "A role of a staff member.",
+        "description": "A role of a staff member.\n\n- `administrator`: Every scope.\n- `author`: The item bank.\n- `invigilator`: Candidates, examinations, admission, and invigilation.\n- `coordinator`: What the invigilator does, and releasing start codes.\n- `marker`: Marking.\n- `results`: Reading and releasing results.",
         "enum": [
           "administrator",
           "author",
@@ -35000,7 +35009,7 @@
       },
       "Scope": {
         "type": "string",
-        "description": "A scope of a staff session or a platform credential.",
+        "description": "A scope of a staff session or a platform credential.\n\n- `content:read`: Reading, listing, exporting, and previewing content.\n- `content:write`: Importing, writing, classifying, assembling, and deleting content.\n- `candidates:read`: Reading and listing candidate records and groups.\n- `candidates:write`: Creating, changing, and importing candidate records, and changing\n  and deleting groups.\n- `examinations:read`: Reading and listing examinations and their entries.\n- `examinations:write`: Creating, changing, publishing, and closing examinations, deleting\n  draft ones, and listing tests.\n- `entries:write`: Creating, changing, moving, withdrawing, and deleting entries, and\n  disclosing and replacing access codes.\n- `admission:write`: Admitting and refusing waiting entries, and seeing their photos.\n- `invigilation:read`: Observing attempts, and reading incidents and records of entries.\n- `invigilation:write`: Suspending, resuming, granting time, terminating, recording\n  incidents, reading the quit password of Safe Exam Browser, and\n  signing reports.\n- `coordination:write`: Releasing an examination's start code.\n- `marks:read`: Reading the marks of an examination with their markers.\n- `marks:write`: Marking: the examinations to mark, their progress, responses, and\n  marks.\n- `results:read`: Reading and exporting results.\n- `results:release`: Releasing results, turning score boards on or off, setting\n  `candidates_may_cancel` or `score_reports` to true, or, beyond a\n  practice examination, `results_released` or `solutions_shown` to\n  `at_completion`.\n- `results:write`: Correcting a score, giving an outcome, rescoring, and computing\n  cohort scores again.\n- `records:delete`: Erasing candidate records and deleting closed examinations.\n- `events:read`: Reading the event log.\n- `audit:read`: Reading the audit trail.",
         "enum": [
           "content:read",
           "content:write",
@@ -35080,7 +35089,7 @@
       },
       "ScoreScale": {
         "type": "string",
-        "description": "What the score of a test is: `points`, or `out_of_100`, the points multiplied by 100 and divided by the maximum of all the questions the candidate was given, seen or not, rounded to 2 decimals, a half upwards, and no less than 0.",
+        "description": "What the score of a test is.\n\n- `points`: The candidate's points.\n- `out_of_100`: The points multiplied by 100 and divided by the maximum of all the\n  questions the candidate was given, seen or not, rounded to 2\n  decimals, a half upwards, and no less than 0.",
         "enum": [
           "points",
           "out_of_100"
@@ -35213,7 +35222,7 @@
         "properties": {
           "password": {
             "type": "string",
-            "description": "The password: any text of 15 to 128 characters.",
+            "description": "The password: any text of 15 to 128 characters, counted, compared,\nand hashed in Unicode Normalization Form C, so that an accented\nletter typed on another keyboard is the same.",
             "maxLength": 128,
             "minLength": 15
           }
@@ -35407,7 +35416,7 @@
       },
       "ShownEach": {
         "type": "string",
-        "description": "What candidates read a score of after that of the test: each `section`, by its title, or each `topic` that its items have when the version is assembled, by its words.",
+        "description": "What candidates read a score of after that of the test.\n\n- `section`: Each section, by its title, a question set in the place of one among\n  them.\n- `topic`: Each topic that its items have when the version is assembled, by its\n  words.",
         "enum": [
           "section",
           "topic"
@@ -35457,7 +35466,7 @@
       },
       "Side": {
         "type": "string",
-        "description": "A side of a text or a picture.",
+        "description": "A side of a text or a picture.\n\n- `top`: Above it.\n- `bottom`: Below it.\n- `left`: On its left.\n- `right`: On its right.",
         "enum": [
           "top",
           "bottom",
@@ -35519,7 +35528,7 @@
       },
       "SolutionsShown": {
         "type": "string",
-        "description": "When the candidates of an examination who read the solutions read them: every candidate from the close, or each as their result is released.",
+        "description": "When the candidates of an examination who read the solutions read them.\n\n- `at_close`: Every candidate from the close.\n- `at_completion`: Each candidate as their result is released.",
         "enum": [
           "at_close",
           "at_completion"
@@ -35659,7 +35668,7 @@
       },
       "Standing": {
         "type": "string",
-        "description": "Where an attempt's result stands: the attempt in progress, the result awaiting a mark, awaiting only the cohort scores of its examination, awaiting another score from outside the test, final, or cancelled by its candidate.",
+        "description": "Where an attempt's result stands.\n\n- `in_progress`: The attempt is not completed.\n- `awaiting_marking`: The result awaits a mark.\n- `awaiting_cohort_scores`: The result awaits only the cohort scores of its examination.\n- `awaiting_outcome`: The result awaits another score from outside the test, as one its\n  CAT engine left out, which staff give.\n- `final`: The result is final.\n- `cancelled`: The result is cancelled by its candidate, and never released.",
         "enum": [
           "in_progress",
           "awaiting_marking",
@@ -35875,7 +35884,7 @@
       },
       "SubmissionMode": {
         "type": "string",
-        "description": "When the responses of a test part are processed: `individual`, those of each item when it is submitted, or `simultaneous`, those of every item when the part ends.",
+        "description": "When the responses of a test part are processed.\n\n- `individual`: Those of each item, when the item is submitted.\n- `simultaneous`: Those of every item, when the part ends.",
         "enum": [
           "individual",
           "simultaneous"
@@ -36049,7 +36058,7 @@
       },
       "TemplateGroup": {
         "type": "string",
-        "description": "What a template's test is for: `civil_service`, the civil service and its colleges; `higher_education`, entry to university; `school`, the end of a school level; `school_subject`, one subject of it that a candidate chooses; `english`, `japanese_and_korean`, and `indonesian`, proficiency in a language.",
+        "description": "What a template's test is for.\n\n- `civil_service`: The civil service and its colleges.\n- `higher_education`: Entry to university.\n- `school`: The end of a school level.\n- `school_subject`: One subject of the end of a school level that a candidate chooses.\n- `english`: Proficiency in English.\n- `japanese_and_korean`: Proficiency in Japanese or in Korean.\n- `indonesian`: Proficiency in Indonesian.",
         "enum": [
           "civil_service",
           "higher_education",
@@ -36673,7 +36682,7 @@
           },
           "breaks": {
             "type": "boolean",
-            "description": "Whether the candidate may take breaks."
+            "description": "Whether the candidate may take breaks, for as long as the\n`break_minutes` of the examination allow."
           },
           "interface_languages": {
             "type": "array",
@@ -36709,7 +36718,7 @@
         "properties": {
           "access_needs": {
             "$ref": "#/components/schemas/UpdateAccessNeeds",
-            "description": "The access needs that change, which are written into the PNP\ndocument; not beside a `pnp_document`. A `more_time` of another\n`kind` takes the place of the one held."
+            "description": "The access needs that change, which are written into the PNP\ndocument; not beside a `pnp_document`. A `more_time` of another\n`kind` takes the place of the one held, and one without a `kind`\nchanges the number of the kind held."
           },
           "name": {
             "type": "string",

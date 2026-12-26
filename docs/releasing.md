@@ -26,7 +26,7 @@ How Provatia is versioned, what a release may change in each surface clients dep
 
 Nothing is released. Every crate and npm package is marked private, so a registry refuses it.
 
-Open before the first release: the questions to a lawyer under [Licences](#licences), and every budget measured on the state to release ([Making a release](#making-a-release)). [`baseline.md`](../performance/baseline.md) holds the times of 18 December 2026, measured on one computer; a national examination, and the servers that would hold it, nobody has tried.
+Open before the first release: the questions to a lawyer under [Licences](#licences), and, under [Making a release](#making-a-release), every budget measured on the state to release and the saved sessions that every later release restores. [`baseline.md`](../performance/baseline.md) holds the times of 18 December 2026, measured on one computer; a national examination, and the servers that would hold it, nobody has tried.
 
 ## Licences
 

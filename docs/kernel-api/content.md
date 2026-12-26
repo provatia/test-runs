@@ -364,7 +364,7 @@ A set of item versions is exported as `{ "items": [ { "item": "itm_01m92q1x32e5a
 
 | In the package | Where, and how |
 |---|---|
-| A document | At its path, once, byte for byte as stored, but for a reference to what the test's root has in several directories, which names the first |
+| A document | At its path, once, byte for byte as stored, but for a reference to what the test's root has in several directories, which names the shortest, and the first of those as short |
 | The parts and assets of its root | At their paths |
 | An [item or a section of another root](#items-and-sections-of-other-roots), with the files of that root | Under the directory the test's root has it in, with what the section refers to; its modules and resolution files also at their paths in that root, since a module location starts at the top of a package |
 | The declaration of a file of an imported root | As the imported package declared it, with its type, metadata, dependencies, and variants; a version of a document stored later has a declaration of its own |
