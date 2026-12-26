@@ -20,6 +20,7 @@ pub mod questions;
 pub(crate) mod readings;
 pub(crate) mod references;
 mod storing;
+mod structure;
 pub mod test_assembly;
 pub(crate) mod test_templates;
 pub(crate) mod topics;
