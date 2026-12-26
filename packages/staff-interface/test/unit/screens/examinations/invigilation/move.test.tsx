@@ -22,6 +22,7 @@ import {
   COORDINATOR,
   DRAFT,
   holdClock,
+  issued,
   listed,
 } from "../support.ts";
 
@@ -84,7 +85,7 @@ test("a candidate is moved to the room chosen, and their new code is shown to be
         added: {
           ...absentEntry("Ani", { id: "ent_new", room: "Lab 3" }),
           entry_number: 7,
-          access_code: "AAAABBBBCCCC",
+          ...issued("AAAABBBBCCCC"),
         },
         left_out: [],
       };

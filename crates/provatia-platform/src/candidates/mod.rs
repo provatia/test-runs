@@ -669,6 +669,18 @@ pub(crate) fn push_starting(statement: &mut QueryBuilder<Postgres>, starting: &s
     api::push_starting(statement, columns, starting);
 }
 
+/// The query of the identifiers of the candidate records with `reference`,
+/// compared without regard to case, through its index.
+pub(crate) fn push_named(statement: &mut QueryBuilder<Postgres>, reference: &str) {
+    statement
+        .push(
+            "SELECT candidate_record_id FROM candidate_records
+             WHERE reference_searched = lower(",
+        )
+        .push_bind(reference.to_owned())
+        .push(" COLLATE pg_c_utf8)");
+}
+
 /// The limit of a page of `query`, if it asks for one.
 fn push_limit(statement: &mut QueryBuilder<Postgres>, query: &CandidateQuery<'_>) {
     if let Some(page) = query.page {

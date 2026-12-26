@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use provatia_api::PageRequest;
 use provatia_kernel_client::{AttemptId, CandidateId, DeliveryId};
-use sqlx::PgConnection;
 use sqlx::types::Json;
+use sqlx::{PgConnection, QueryBuilder};
 use time::OffsetDateTime;
 
 use super::{Entry, EntryState, GivenScores, RoomOfEntries, unreleased};
+use crate::candidates;
 use crate::examinations::access_codes::IssuedCode;
 use crate::examinations::context::ContextValues;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
@@ -317,28 +318,43 @@ pub(crate) async fn load_by_access_code(
 
 /// The sealed access code of each entry of `examination`, of the
 /// organisation `transaction` acts for, that has one, in order of
-/// identifier, but for an entry withdrawn, whose code is refused, and for
-/// one outside `rooms`, when given: those of `page` and the first of the
-/// next.
+/// identifier, but for an entry withdrawn, whose code is refused, for one
+/// whose candidate has another reference than `reference`, compared without
+/// regard to case, and for one outside `rooms`, when given: those of `page`
+/// and the first of the next. The statement holds the conditions given
+/// alone, so that its plan is one for them.
 pub(crate) async fn list_access_codes(
     transaction: &mut PgConnection,
     examination: ExaminationId,
+    reference: Option<&str>,
     rooms: Option<&[String]>,
     page: PageRequest,
 ) -> Result<Vec<SealedAccessCode>, sqlx::Error> {
-    sqlx::query_as(
+    let mut statement = QueryBuilder::new(
         "SELECT entry_id, candidate_record_id, number, room, access_code FROM entries
-         WHERE examination_id = $1 AND access_code IS NOT NULL AND state <> 'withdrawn'
-           AND ($2::uuid IS NULL OR entry_id > $2)
-           AND ($4::text[] IS NULL OR room = ANY($4))
-         ORDER BY entry_id LIMIT $3",
-    )
-    .bind(examination)
-    .bind(page.after())
-    .bind(page.rows_to_fetch())
-    .bind(rooms)
-    .fetch_all(transaction)
-    .await
+         WHERE access_code IS NOT NULL AND state <> 'withdrawn' AND examination_id = ",
+    );
+    statement.push_bind(examination);
+    if let Some(reference) = reference {
+        statement.push(" AND candidate_record_id IN (");
+        candidates::push_named(&mut statement, reference);
+        statement.push(")");
+    }
+    if let Some(rooms) = rooms {
+        statement
+            .push(" AND room = ANY(")
+            .push_bind(rooms)
+            .push(")");
+    }
+    if let Some(after) = page.after() {
+        statement.push(" AND entry_id > ").push_bind(after);
+    }
+    statement
+        .push(" ORDER BY entry_id LIMIT ")
+        .push_bind(page.rows_to_fetch())
+        .build_query_as()
+        .fetch_all(transaction)
+        .await
 }
 
 /// An entry's access code, sealed, as [`list_access_codes`] reads it.

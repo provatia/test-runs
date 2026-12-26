@@ -83,11 +83,11 @@ async fn a_list_enters_and_registers_who_is_missing_and_changes_nothing_the_seco
     let second = give(&instance, &administrator, &draft, &list).await;
 
     let nothing = json!({
-        "entered": 0, "registered": 0, "unchanged": 3, "released": 0, "changes": [],
+        "entered": 0, "registered": 0, "unchanged": 3, "withdrawn": 0, "released": 0, "changes": [],
     });
     assert_eq!(
         first.json_with(StatusCode::OK),
-        json!({ "entered": 3, "registered": 2, "unchanged": 0, "released": 0, "changes": [] })
+        json!({ "entered": 3, "registered": 2, "unchanged": 0, "withdrawn": 0, "released": 0, "changes": [] })
     );
     assert_eq!(second.json_with(StatusCode::OK), nothing);
     assert_eq!(
@@ -144,7 +144,7 @@ async fn a_list_says_beforehand_what_it_would_change_and_leaves_what_it_does_not
         assert_eq!(
             answer.json_with(StatusCode::OK),
             json!({
-                "entered": 0, "registered": 0, "unchanged": 1, "released": 0, "changes": changes,
+                "entered": 0, "registered": 0, "unchanged": 1, "withdrawn": 0, "released": 0, "changes": changes,
             })
         );
     }

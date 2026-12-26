@@ -12,7 +12,7 @@ use axum::extract::{FromRef, Query, State};
 use provatia_api::{Page, PageQuery, fingerprint};
 use provatia_service::log;
 use provatia_service::sealing::{OpenError, SealingKey, SealingKeys};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use utoipa::ToSchema;
 
@@ -22,7 +22,8 @@ use super::{Examination, ExaminationState, entries};
 use crate::access::Scope;
 use crate::admission;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once, change, held_scopes};
+use crate::api::change::{Access, Changed, act_once, authorize, change, held_scopes};
+use crate::api::filter_text;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
@@ -32,6 +33,7 @@ use crate::notifications::Subject;
 use crate::records::AuditRecord;
 use crate::staff::assignments;
 use crate::state::{ApiState, PublicUrl};
+use crate::text::deserialize_composed;
 
 /// The symbols of an access code: the digits and the capital letters
 /// without `I`, `L`, `O`, and `U`.
@@ -168,10 +170,9 @@ pub fn sealing_context(organization: OrganizationId, entry: EntryId) -> Vec<u8> 
 }
 
 /// The link by which a candidate enters with `access_code`, on the candidate
-/// interface under `public_url`: the code is its fragment, which reaches no
-/// server.
-fn entry_url(public_url: &PublicUrl, access_code: &str) -> String {
-    let mut url = public_url.candidate_interface();
+/// interface: the code is its fragment, which reaches no server.
+pub(crate) fn entry_url(state: &ApiState, access_code: &str) -> String {
+    let mut url = PublicUrl::from_ref(state).candidate_interface();
     url.set_fragment(Some(access_code));
     url.into()
 }
@@ -210,6 +211,17 @@ pub(crate) struct DisclosedAccessCode {
     has_photo: Option<bool>,
 }
 
+/// The access codes a disclosure is limited to.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct DisclosureFilter {
+    /// Only the access code of the candidate with this reference, compared
+    /// without regard to case, for a request with `candidates:read`.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    reference: Option<String>,
+}
+
 #[utoipa::path(
     get,
     path = "/examinations/{examination}/access-codes",
@@ -220,15 +232,17 @@ pub(crate) struct DisclosedAccessCode {
                    number and the link that enters with the code by itself, and to a request with `candidates:read` \
                    with its candidate's name and reference, and to one with `admission:write` with whether the \
                    candidate's record holds a photo, \
-                   a page at a time in the order of the entries' identifiers. In an \
+                   a page at a time in the order of the entries' identifiers, limited to the candidate of a \
+                   reference, when given, which needs `candidates:read`. In an \
                    examination with rooms, an invigilator or a coordinator who is not an administrator receives the \
                    codes of the entries their assignments cover alone. Each disclosure is recorded in the audit \
                    trail.",
-    params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
+    params(("examination" = ExaminationId, Path, description = "The examination"), DisclosureFilter, PageQuery),
     responses(
         (status = 200, description = "A page of access codes", body = Page<DisclosedAccessCode>),
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`, or, to limit the codes to a reference, `candidates:read`: `missing_scope`"),
         (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`"),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
+        (status = 422, description = "The reference holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -237,10 +251,16 @@ pub(crate) async fn disclose(
     authenticated: Authenticated,
     PathId(examination): PathId<ExaminationId>,
     page: Result<Query<PageQuery>, QueryRejection>,
+    filter: Result<Query<DisclosureFilter>, QueryRejection>,
 ) -> Result<Json<Page<DisclosedAccessCode>>, ApiError> {
-    let page = page?.0.validate()?;
+    let Query(DisclosureFilter { reference }) = filter?;
+    let named = filter_text("reference", reference.as_deref()).map_err(|field| vec![field]);
+    let (page, ()) = page?.0.validate_with(named)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
+    if reference.is_some() {
+        authorize(state.pool(), organization, actor, Scope::CandidatesRead).await?;
+    }
     change(
         &state.database,
         organization,
@@ -250,9 +270,14 @@ pub(crate) async fn disclose(
             let examination = found(transaction, examination).await?;
             refuse_draft(&examination)?;
             let covered = assignments::coverage(transaction, actor, examination.id).await?;
-            let sealed =
-                entries::list_access_codes(transaction, examination.id, covered.rooms(), page)
-                    .await?;
+            let sealed = entries::list_access_codes(
+                transaction,
+                examination.id,
+                reference.as_deref(),
+                covered.rooms(),
+                page,
+            )
+            .await?;
             let sealed = page.page(sealed, |code| code.entry.uuid().as_u128());
             let scopes = held_scopes(transaction, actor).await?;
             let entered: Vec<_> = sealed
@@ -281,7 +306,7 @@ pub(crate) async fn disclose(
                     room: code.room,
                     name: record.map(|record| record.name.clone()),
                     reference: record.map(|record| record.reference.clone()),
-                    entry_url: entry_url(&PublicUrl::from_ref(&state), &access_code),
+                    entry_url: entry_url(&state, &access_code),
                     access_code,
                     has_photo: photos
                         .as_ref()
@@ -338,6 +363,11 @@ pub(crate) struct ReplacedAccessCode {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     access_code: Option<String>,
+    /// The link that enters with the new code by itself; beside the code
+    /// alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    entry_url: Option<String>,
 }
 
 #[utoipa::path(
@@ -395,6 +425,7 @@ pub(crate) async fn replace(
             Ok(Changed::new(
                 Json(ReplacedAccessCode {
                     entry,
+                    entry_url: Some(entry_url(&state, &issued.access_code)),
                     access_code: Some(issued.access_code),
                 }),
                 AuditRecord::new("entry.replace_access_code", &entry),
@@ -406,6 +437,7 @@ pub(crate) async fn replace(
             Ok(Json(ReplacedAccessCode {
                 entry,
                 access_code: None,
+                entry_url: None,
             }))
         },
     )
