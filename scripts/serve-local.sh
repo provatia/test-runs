@@ -60,6 +60,16 @@ trap cleanup EXIT
 # the runs that use them. A change of compose.yaml reaches them by the
 # start of local-services/README.md.
 docker compose --file local-services/compose.yaml up --detach --wait --no-recreate
+for url in "$PROVATIA_DATABASE_URL" "$PROVATIA_PLATFORM_DATABASE_URL"; do
+  if [[ $url == *@127.0.0.1:5433/* ]]; then
+    docker compose --file local-services/compose.yaml exec --no-TTY postgres \
+      psql --username=provatia --dbname=postgres --quiet --set=database="${url##*/}" <<'SQL'
+SELECT format('CREATE DATABASE %I', :'database')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'database')
+\gexec
+SQL
+  fi
+done
 cargo build --quiet --locked --package provatia-kernel --package provatia-platform
 crates/provatia-platform/fonts/fetch-fonts.sh >/dev/null
 pnpm --silent install --frozen-lockfile

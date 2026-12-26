@@ -22,7 +22,6 @@ services:
         -c log_filename=postgresql-%M.log -c log_rotation_age=1min -c log_rotation_size=0
         -c log_truncate_on_rotation=on
     volumes:
-      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - postgres:/var/lib/postgresql/data
     ports:
       - 127.0.0.1:5433:5432
