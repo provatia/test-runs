@@ -15,7 +15,8 @@ CREATE TABLE attempts (
     -- The PNP document of the start, as the client sent it, or NULL for
     -- none.
     pnp_document       text        CHECK (octet_length(pnp_document) <= 65536),
-    state              text        NOT NULL CHECK (state IN ('in_progress', 'suspended', 'completed')),
+    state              text        NOT NULL
+                       CHECK (state IN ('in_progress', 'suspended', 'completed')),
     -- Increases when the attempt's state or the candidate's position
     -- changes: the version a candidate's waiting request states it saw.
     version            integer     NOT NULL DEFAULT 0 CHECK (version >= 0),
@@ -24,17 +25,18 @@ CREATE TABLE attempts (
     position           integer     CHECK (position >= 0),
     -- Why the position last changed, the attempt's end included.
     position_change    text        NOT NULL
-                       CHECK (position_change IN ('started', 'moved', 'time_limit_elapsed', 'ended',
-                                                  'terminated', 'delivery_ended', 'test_part_opened')),
+                       CHECK (position_change IN
+                              ('started', 'moved', 'time_limit_elapsed', 'ended', 'terminated',
+                               'delivery_ended', 'test_part_opened')),
     -- Whether the attempt awaits a stage of an adaptive section from its
     -- CAT engine, suspended or not, as its test session reports it.
     awaiting_stage     boolean     NOT NULL,
     -- The scheduled test part whose opening the attempt awaits, suspended
-    -- or not, with its title and opening, as `src/attempts/following.rs`
+    -- or not, with its title and opening, as `src/attempts/status.rs`
     -- writes it; NULL while it awaits none.
     awaiting_test_part jsonb,
     -- The scheduled test parts that closed before the attempt started,
-    -- each with its title, as `src/attempts/following.rs` writes them.
+    -- each with its title, as `src/attempts/status.rs` writes them.
     test_parts_closed_before_start jsonb NOT NULL DEFAULT '[]',
     -- The test-level part of the runtime's serialised test session, whose
     -- size does not grow with the number of items.
@@ -65,8 +67,8 @@ CREATE TABLE attempts (
     -- other, which a view of one item tells alike; NULL where none is.
     questions_answered smallint[]  CHECK (cardinality(questions_answered) > 0),
     -- The bytes by which the candidate's changes have made its responses
-    -- longer, as `src/attempts/changes.rs` counts and bounds them: less
-    -- than 0 where the candidate has shortened what the content gives.
+    -- longer, as `src/attempts/candidate/changes.rs` counts and bounds them:
+    -- less than 0 where the candidate has shortened what the content gives.
     response_bytes     bigint      NOT NULL DEFAULT 0,
     -- Whether the candidate may take breaks, as the PNP document says:
     -- read from it once, at the start.
@@ -104,7 +106,7 @@ CREATE TABLE attempts (
     uploaded           boolean     NOT NULL DEFAULT false,
     -- The bulk job that removes the attempt, from the moment a client asked
     -- for its removal, after which no request retrieves it; NULL until then.
-    removal            uuid,
+    removal_job        uuid,
     created_at         timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, attempt_id),
     FOREIGN KEY (tenant_id, delivery_id) REFERENCES deliveries (tenant_id, delivery_id)
@@ -112,7 +114,7 @@ CREATE TABLE attempts (
 
 -- A candidate has at most one open attempt in a delivery.
 CREATE UNIQUE INDEX attempts_open ON attempts (tenant_id, delivery_id, candidate)
-    WHERE state <> 'completed' AND removal IS NULL;
+    WHERE state <> 'completed' AND removal_job IS NULL;
 
 -- The attempt list finds a delivery's attempts, those of one candidate, or
 -- those in one state, in order of identifier, as a rescoring finds the
@@ -124,8 +126,9 @@ CREATE UNIQUE INDEX attempts_open ON attempts (tenant_id, delivery_id, candidate
 CREATE INDEX attempts_delivery ON attempts (tenant_id, delivery_id, attempt_id);
 CREATE INDEX attempts_candidate ON attempts (tenant_id, candidate, delivery_id, attempt_id);
 CREATE INDEX attempts_delivery_state ON attempts (tenant_id, delivery_id, state, attempt_id)
-    WHERE removal IS NULL;
-CREATE INDEX attempts_removal ON attempts (tenant_id, removal, attempt_id) WHERE removal IS NOT NULL;
+    WHERE removal_job IS NULL;
+CREATE INDEX attempts_removal ON attempts (tenant_id, removal_job, attempt_id)
+    WHERE removal_job IS NOT NULL;
 
 -- The attempts a request retrieves: those whose removal, and whose
 -- delivery's removal, no client has asked for, through which a request
@@ -135,11 +138,11 @@ CREATE INDEX attempts_removal ON attempts (tenant_id, removal, attempt_id) WHERE
 -- row (PostgreSQL, "The Locking Clause").
 CREATE VIEW retrievable_attempts WITH (security_invoker = true) AS
     SELECT * FROM attempts attempt
-    WHERE attempt.removal IS NULL
+    WHERE attempt.removal_job IS NULL
       AND EXISTS (SELECT FROM deliveries delivery
                   WHERE delivery.tenant_id = attempt.tenant_id
                     AND delivery.delivery_id = attempt.delivery_id
-                    AND delivery.removal IS NULL);
+                    AND delivery.removal_job IS NULL);
 
 -- An item of the plan: what the attempt delivers of one item, fixed when it
 -- starts, so that a request reads the rows of only the items it restores.

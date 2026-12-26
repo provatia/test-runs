@@ -35,6 +35,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.parts.outputs.code }}
+      rust: ${{ steps.parts.outputs.rust }}
       crates: ${{ steps.parts.outputs.crates }}
       kernel: ${{ steps.parts.outputs.kernel }}
       packages: ${{ steps.parts.outputs.packages }}
@@ -87,7 +88,7 @@ jobs:
       - name: Validate the QTI documents of the repository against the schemas
         if: "!cancelled() && needs.changes.outputs.code == 'true'"
         run: conformance/validate-documents.sh conformance/fixtures content crates/provatia-authoring/src/templates/written
-      - if: "!cancelled() && (needs.changes.outputs.crates || needs.changes.outputs.kernel == 'true')"
+      - if: "!cancelled() && needs.changes.outputs.rust == 'true'"
         run: scripts/check.sh crates
       - if: "!cancelled()"
         run: scripts/check.sh ${{ needs.changes.outputs.code == 'true' && 'code' || 'documents' }}
@@ -280,12 +281,19 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      # Firefox and WebKit show the font of formulas.
+      # Firefox and WebKit run the unit tests of the player's components too.
       - name: Install the browsers of the packages
         timeout-minutes: 5
         run: >-
           pnpm exec playwright install --with-deps chromium
           ${{ contains(needs.changes.outputs.packages, 'player-components') && 'firefox webkit' || '' }}
+      # Without a sound device Firefox plays no recording, and says
+      # `OnMediaSinkAudioError`; PulseAudio gives it one that leads nowhere.
+      - name: Give Firefox a sound device
+        if: contains(needs.changes.outputs.packages, 'player-components')
+        run: |
+          sudo apt-get install --yes --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1
       - run: pnpm build
       - run: pnpm --recursive --no-bail --no-sort ${{ needs.changes.outputs.packages }} test
       - name: Run the rendering fixtures against the player's components, and write the player's conformance report
