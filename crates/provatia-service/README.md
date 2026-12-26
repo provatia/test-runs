@@ -73,6 +73,7 @@ fn main() -> ExitCode {
 | `pool_attributes` | The attributes that name a pool of connections in a metric |
 | `transactions` | Connections and transactions given back within a limit, the layer that answers a request whose server is gone, after 50 seconds, and the same bound on work beside the requests, and on work that goes on without the request that began it |
 | `Background` | A task that goes on beside the requests until it is dropped |
+| `LONGEST_RETRY_WAIT` | The longest wait before queued work that keeps failing is tried again |
 | `notifications` | Waking the requests of every instance that wait for a change committed on a database |
 | `schema` | The migrations of a release, applied to a database, and the check that it holds each as the release embeds it |
 | `sealing` | Secrets a service stores and reads back |
@@ -88,7 +89,7 @@ sequenceDiagram
   participant process as Process
   participant service as Service
   process->>process: await the signals from now on
-  service->>process: the service, once it has its databases; a signal before ends the process at once
+  service->>process: the service, once it has its databases (a signal before ends the process at once)
   process->>process: bind the address
   process->>service: router, pools: what to serve, and whom readiness asks
   signals->>process: SIGINT or SIGTERM

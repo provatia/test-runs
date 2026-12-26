@@ -148,15 +148,10 @@ impl SectionMember {
     }
 }
 
-/// The members of a section, up to the first child that is none.
+/// The members of a section.
 impl ChildField for Vec<SectionMember> {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let members = std::iter::from_fn(|| {
-            let member = SectionMember::read(reporter, children.peek()?)?;
-            children.next_element();
-            Some(member)
-        });
-        read::all(members.collect())
+        read::all(children.take(|child| SectionMember::read(reporter, child)))
     }
 }
 

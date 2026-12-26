@@ -311,6 +311,9 @@ fn element(
             position: attribute_position,
         });
     }
+    // As of its content, a list reserves room for four with its first.
+    namespaces.shrink_to_fit();
+    attributes.shrink_to_fit();
     Ok(Element {
         name: Name {
             namespace,

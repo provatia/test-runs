@@ -4,6 +4,7 @@
 //! instructions, and the document type are dropped.
 
 mod characters;
+pub(crate) mod children;
 mod position;
 mod reader;
 
@@ -13,6 +14,7 @@ pub(crate) use characters::{
     is_ncname, is_whitespace,
 };
 pub use characters::{is_char, replace_inadmissible};
+pub use children::Children;
 
 use std::sync::Arc;
 
