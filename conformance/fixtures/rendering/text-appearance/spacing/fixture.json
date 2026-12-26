@@ -1,0 +1,44 @@
+{
+  "title": "Text appearance with the letter spacing 2, the word spacing 4, and the line height 1.5 shows item text with 2 points between letters, 4 points between words, and lines 1.5 times as far apart as by default",
+  "features": ["A-42a", "A-42b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-42b Text-appearance, other",
+      "quote": "For candidates with text-appearance with any of the optional user preferences in their PNP, the delivery system presents the text content using the preferences supplied in the PNP."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "5.2.9.7.7 line-height",
+      "quote": "A specific number can be assigned to a candidate's PNP that will multiply that number by the line-height specified in the default style of the text."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.18.7 \"letter-spacing\" Attribute Description",
+      "quote": "The spacing between letters. This value is in points."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.18.9 \"word-spacing\" Attribute Description",
+      "quote": "The spacing between words. This value is in points."
+    }
+  ],
+  "interpretations": ["INT-076"],
+  "scenarios": ["player/accessibility#Letter and line spacing"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Saturn has the widest rings of any planet.",
+        "style": {
+          "letter-spacing": "2.66667px",
+          "word-spacing": "5.33333px"
+        },
+        "lineHeight": 1.5
+      }
+    ]
+  }
+}

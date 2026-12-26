@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-catalog-transcript" title="Signal from orbit" adaptive="false" time-dependent="false" xml:lang="en">
+  <qti-item-body>
+    <p>Listen to the signal the orbiter sent.</p>
+    <audio src="tone.wav" data-catalog-idref="support" controls="controls"/>
+  </qti-item-body>
+  <qti-catalog-info>
+    <qti-catalog id="support">
+      <qti-card support="transcript">
+        <qti-html-content>A steady tone sounds for a quarter of a second.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+  </qti-catalog-info>
+</qti-assessment-item>

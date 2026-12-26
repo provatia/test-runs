@@ -1,0 +1,43 @@
+{
+  "title": "Beside the card of a support active from the start, those of two offered as options are not shown before the candidate turns the supports on, also where the candidate tries to open the glossary's",
+  "features": ["I-14", "A-5", "A-15", "A-28", "A-47"],
+  "sources": [
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.49 \"activate-at-initialization-set\" Attribute Description",
+      "quote": "This attribute is used to define the set of features that MUST be activated during initalization of the system i.e. the default settings at the start of the learning activity."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.50 \"activate-as-option-set\" Attribute Description",
+      "quote": "This attribute is used to define the set of features that MAY be activated during the learning activity by the user"
+    }
+  ],
+  "scenarios": ["player/accessibility#Support offered as an option"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "actions": [
+    {
+      "type": "open",
+      "support": "glossary-on-screen",
+      "text": "moon"
+    }
+  ],
+  "expect": {
+    "shown": [
+      {
+        "text": "Name one moon."
+      }
+    ],
+    "hidden": [
+      {
+        "text": "A moon goes around a planet."
+      },
+      {
+        "text": "A natural satellite."
+      }
+    ]
+  }
+}

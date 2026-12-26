@@ -1,0 +1,253 @@
+{
+  "title": "A section, a test part, and a test whose time limits allow late submission stay open past their maximum times, and each ends with the first submission that follows, or the first move on from an item submitted before",
+  "features": ["T-2", "S-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-2 Time Limits Section Level"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.3 \"allow-late-submission\" Characteristic Description",
+      "quote": "The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted."
+    }
+  ],
+  "interpretations": ["INT-137"],
+  "scenarios": [
+    "qti/test-processing#Move on after the maximum time from an item already submitted"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
+          },
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "closed"
+            },
+            "I3": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:45Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:50Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I3": {
+              "state": "closed"
+            },
+            "I4": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:50Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I5"
+          },
+          "items": {
+            "I4": {
+              "state": "closed"
+            },
+            "I5": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:11:00Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:15:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I5": {
+              "state": "interacting",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:15:20Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P2",
+            "item": "I7"
+          },
+          "items": {
+            "I5": {
+              "state": "closed"
+            },
+            "I6": {
+              "state": "closed"
+            },
+            "I7": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:15:30Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:30:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I7": {
+              "state": "interacting",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:30:20Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "items": {
+            "I7": {
+              "state": "closed"
+            },
+            "I8": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

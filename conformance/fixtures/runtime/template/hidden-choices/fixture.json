@@ -1,0 +1,170 @@
+{
+  "title": "A template variable, single or multiple, hides choices of seven interactions, so that a response naming one is rejected, while the text of a hidden hottext and the choices it does not hide stay",
+  "features": ["I-3", "Q-1", "Q-2", "Q-6", "Q-8", "Q-10", "Q-11", "Q-12"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.132.3 \"template-identifier\" Characteristic Description",
+      "quote": "When the associated interaction is part of an Item Template the value of the identified template variable is used to control the visibility of the choice. When a choice is hidden it is not selectable and its content is not visible to the candidate unless otherwise stated."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.132.4 \"show-hide\" Characteristic Description",
+      "quote": "If set to 'show' then the choice is hidden by default and shown only if the associated template variable matches, or contains, the identifier of the choice. If set to 'hide' then the choice is shown by default and hidden if the associated template variable matches, or contains, the choice's identifier."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.65 HotText Class Description",
+      "quote": "When a hottext choice is hidden (by the value of an associated template variable) the content of the choice must still be presented to the candidate as if it were simply part of the surrounding material."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.3 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be either single of multiple cardinality."
+    }
+  ],
+  "interpretations": ["INT-016"],
+  "scenarios": ["qti/item-processing#Hidden hottext in a sentence"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "presented": {
+            "venus": null,
+            "pluto": null,
+            "mars": { "text": "Mars" },
+            "saturn": { "text": "Saturn" },
+            "star": { "text": "The Sun outshone the comet." }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "CHOICE": { "base": { "identifier": "Venus" } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": { "CHOICE": { "base": { "identifier": "Pluto" } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "HOTTEXT": { "base": { "identifier": "Comet" } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": { "INLINE": { "base": { "identifier": "Green" } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": { "GAPS": { "list": { "directedPair": [["Icy", "G1"]] } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GAPS": { "list": { "directedPair": [["Rocky", "G2"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GRAPHIC_GAPS": { "list": { "directedPair": [["Ring", "Earth"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GRAPHIC_GAPS": { "list": { "directedPair": [["Moon", "Saturn"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": { "HOTSPOT": { "base": { "identifier": "Summit" } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ASSOCIATE": { "list": { "pair": [["Bell", "Edison"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "respond",
+        "responses": { "CHOICE": { "base": { "identifier": "Saturn" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "CHOICE": { "base": { "identifier": "Mars" } },
+          "HOTTEXT": { "base": { "identifier": "Sun" } },
+          "INLINE": { "base": { "identifier": "Red" } },
+          "GAPS": { "list": { "directedPair": [["Rocky", "G1"]] } },
+          "GRAPHIC_GAPS": { "list": { "directedPair": [["Moon", "Earth"]] } },
+          "HOTSPOT": { "base": { "identifier": "Crater" } },
+          "ASSOCIATE": { "list": { "pair": [["Bell", "Telephone"]] } }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "CHOICE": { "base": { "identifier": "Mars" } },
+            "HOTTEXT": { "base": { "identifier": "Sun" } },
+            "INLINE": { "base": { "identifier": "Red" } },
+            "GAPS": { "list": { "directedPair": [["Rocky", "G1"]] } },
+            "GRAPHIC_GAPS": { "list": { "directedPair": [["Moon", "Earth"]] } },
+            "HOTSPOT": { "base": { "identifier": "Crater" } },
+            "ASSOCIATE": { "list": { "pair": [["Bell", "Telephone"]] } }
+          }
+        }
+      }
+    }
+  ]
+}

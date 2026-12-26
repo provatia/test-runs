@@ -1,0 +1,56 @@
+{
+  "title": "A response variable is NULL until the first attempt begins, which gives it its default, in a choice interaction too; an outcome has its default from the start, and without one 0 when it is a number and NULL when it is not",
+  "features": ["I-1", "I-2"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "Their values are always initialized to NULL (no value) regardless of whether or not a default value is given in the declaration."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "If a default value has been provided for a response variable then the variable is set to this value at the start of the first attempt."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.3 Outcomes Variable",
+      "quote": "If no default value is given in the declaration then the outcome variable is initialized to NULL unless the outcome is of a numeric type (integer or float) in which case it is initialized to 0."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30 ChoiceInteraction Class Description",
+      "quote": "The interaction is always initialized with no choices selected."
+    }
+  ],
+  "interpretations": ["INT-113"],
+  "subject": { "item": "item.xml" },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "variables": {
+          "RESPONSE": { "base": null },
+          "SCORE": { "base": { "float": 0 } },
+          "COUNT": { "base": { "integer": 0 } },
+          "GRADE": { "base": null },
+          "PASSED": { "base": null },
+          "CHOSEN": { "list": null },
+          "BONUS": { "base": { "float": 2.5 } }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "variables": { "RESPONSE": { "base": { "identifier": "Venus" } } }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "fixture": "outcome-processing/durations",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "seed": 17911839290282890590
+              },
+              "version": 1
+            },
+            "reference": "I2",
+            "session": null
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603660000,
+            "durationMilliseconds": {
+              "P1": 60000,
+              "S1": 60000
+            },
+            "given": [
+              [
+                0,
+                2
+              ]
+            ],
+            "outcomes": {
+              "FIRST_TIME": "null",
+              "PART_TIME": "null",
+              "SECOND_TIME": "null",
+              "TEST_TIME": "null"
+            },
+            "planLength": 2,
+            "position": 1,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 60000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 1,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "seed": 17911839290282890590
+              },
+              "version": 1
+            },
+            "reference": "I2",
+            "session": null
+          }
+        },
+        "test": {
+          "state": {
+            "durationMilliseconds": {
+              "P1": 150000,
+              "S1": 60000,
+              "S2": 90000
+            },
+            "given": [
+              [
+                0,
+                2
+              ]
+            ],
+            "outcomes": {
+              "FIRST_TIME": {
+                "single": {
+                  "duration": 60.0
+                }
+              },
+              "PART_TIME": {
+                "single": {
+                  "duration": 150.0
+                }
+              },
+              "SECOND_TIME": {
+                "single": {
+                  "duration": 90.0
+                }
+              },
+              "TEST_TIME": {
+                "single": {
+                  "duration": 150.0
+                }
+              }
+            },
+            "partsEnded": [
+              "P1"
+            ],
+            "planLength": 2,
+            "position": 1,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "closed",
+            "suspended": false,
+            "testDurationMilliseconds": 150000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 2,
+      "versions": {}
+    }
+  ]
+}

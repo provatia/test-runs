@@ -1,0 +1,75 @@
+{
+  "title": "qti-number-correct leaves out an item that declares no response variable, so a test of such an item and one question answered correctly counts one",
+  "features": ["T-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.1 Number Correct Expression",
+      "quote": "Only items for which all declared response variables have correct responses defined are considered."
+    }
+  ],
+  "interpretations": ["INT-080"],
+  "scenarios": [
+    "qti/test-processing#Number correct of an item without response variables"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CORRECT": {
+              "base": {
+                "integer": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

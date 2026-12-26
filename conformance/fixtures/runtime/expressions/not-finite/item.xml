@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-not-finite" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="ROUND_NAN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="TRUNCATE_NAN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ROUND_TO_NAN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ROUND_TO_INFINITY" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="ROUND_TO_MINUS_INFINITY" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="MINIMUM_WITH_NAN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MAXIMUM_WITH_NAN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MAXIMUM_OF_WORD" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MINIMUM_WITH_INFINITY" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="QUOTIENT_TOO_LARGE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="POWER_TOO_LARGE" cardinality="single" base-type="boolean"/>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="ROUND_NAN">
+      <qti-is-null><qti-round><qti-base-value base-type="float">NaN</qti-base-value></qti-round></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TRUNCATE_NAN">
+      <qti-is-null><qti-truncate><qti-base-value base-type="float">NaN</qti-base-value></qti-truncate></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ROUND_TO_NAN">
+      <qti-is-null>
+        <qti-round-to rounding-mode="significantFigures" figures="2"><qti-base-value base-type="float">NaN</qti-base-value></qti-round-to>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ROUND_TO_INFINITY">
+      <qti-round-to rounding-mode="significantFigures" figures="2"><qti-base-value base-type="float">INF</qti-base-value></qti-round-to>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ROUND_TO_MINUS_INFINITY">
+      <qti-round-to rounding-mode="decimalPlaces" figures="2"><qti-base-value base-type="float">-INF</qti-base-value></qti-round-to>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MINIMUM_WITH_NAN">
+      <qti-is-null>
+        <qti-min><qti-base-value base-type="float">1</qti-base-value><qti-base-value base-type="float">NaN</qti-base-value></qti-min>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MAXIMUM_WITH_NAN">
+      <qti-is-null>
+        <qti-max><qti-base-value base-type="float">NaN</qti-base-value><qti-base-value base-type="float">1</qti-base-value></qti-max>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MAXIMUM_OF_WORD">
+      <qti-is-null>
+        <qti-max><qti-base-value base-type="float">1</qti-base-value><qti-base-value base-type="string">two</qti-base-value></qti-max>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MINIMUM_WITH_INFINITY">
+      <qti-min><qti-base-value base-type="float">1</qti-base-value><qti-base-value base-type="float">-INF</qti-base-value></qti-min>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="QUOTIENT_TOO_LARGE">
+      <qti-is-null>
+        <qti-divide>
+          <qti-base-value base-type="float">1e300</qti-base-value>
+          <qti-base-value base-type="float">1e-300</qti-base-value>
+        </qti-divide>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="POWER_TOO_LARGE">
+      <qti-is-null>
+        <qti-power>
+          <qti-base-value base-type="integer">10</qti-base-value>
+          <qti-base-value base-type="integer">400</qti-base-value>
+        </qti-power>
+      </qti-is-null>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

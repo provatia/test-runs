@@ -1,0 +1,298 @@
+# qti/content-inspection Specification
+
+## Purpose
+
+Derives from a QTI document, without executing it, how an item appears in each QTI view, which catalog cards a PNP document selects, what it declares, and which features it uses.
+
+## Requirements
+
+### Requirement: Views by role
+The library SHALL produce an item as it is to be seen in a given QTI view (`author`, `candidate`, `proctor`, `scorer`, `testConstructor`, `tutor`). Rubric blocks SHALL be limited to those whose `view` includes the requested view.
+
+#### Scenario: Scorer view
+- **WHEN** the `scorer` view of an extended text item is produced
+- **THEN** it contains the rubric block declared for scorers and not the one declared for candidates
+
+### Requirement: Rubric blocks at an item reference
+The library SHALL give the rubric blocks that apply at an item reference of a test: those of the test, of its test part, and of the sections that hold the reference, the outermost first, those of section documents included. Each SHALL come with the views it declares, so that a caller shows those of one view alone.
+
+#### Scenario: Candidate view
+- **WHEN** the rubric blocks are asked for at an item whose section has one for `candidate` and one for `scorer`
+- **THEN** both are given, each with its view
+
+#### Scenario: Rubric blocks of the test and its test part
+- **WHEN** the rubric blocks are asked for at an item whose test declares a `candidate` rubric block `r-test`, whose test part declares a `candidate` rubric block `r-part`, and whose section declares a `candidate` rubric block `r-section`
+- **THEN** `r-test`, `r-part`, and `r-section` are given, in that order
+
+### Requirement: Content the candidate view omits
+The `candidate` view SHALL omit correct responses, mappings, response processing, template processing, outcome declarations, template and context declarations, whose values can be a correct response, and feedback content, wherever the item holds them: as all that an interaction holds, and in an element of a vendor kept as written, whose catalogs it omits as well, since nothing says for which candidates their cards are.
+
+#### Scenario: Candidate view of a choice item
+- **WHEN** the `candidate` view of a choice item is produced
+- **THEN** it contains the prompt and choices and no correct response, mapping, processing rule, or feedback
+
+#### Scenario: Withheld content in every place of every interaction
+- **WHEN** the `candidate` view is produced of an item with any interaction, in which feedback, a rubric block of scorers, or a correct response stands in any place that its declaration admits
+- **THEN** it holds nothing of it
+
+#### Scenario: Template default that makes the correct response
+- **WHEN** the `candidate` view is produced of an item whose template processing sets the correct response from a template variable it leaves at its default value
+- **THEN** it holds neither that variable's declaration nor any context declaration
+
+#### Scenario: Correct response in a vendor's element outside the content
+- **WHEN** the `candidate` view is produced of an item in which a vendor's element of the companion materials holds a correct response, a rubric block of scorers, and a catalog
+- **THEN** it holds the vendor's element without any of them
+
+#### Scenario: Feedback in a catalog card
+- **WHEN** the `candidate` view is produced of an item whose catalog card holds inline feedback
+- **THEN** it holds the card without the feedback
+
+### Requirement: Titles the candidate view omits
+The `candidate` view SHALL give the item an empty title, since the XSD requires one, and its stimulus references none: authors give titles for themselves, and one may tell the answer.
+
+#### Scenario: Title that tells the answer
+- **WHEN** the `candidate` view is produced of an item titled "Answer: Phobos" that refers to a stimulus with the title "Text on Phobos"
+- **THEN** it holds neither title
+
+### Requirement: Catalogs of omitted content
+A view SHALL hold, of an item's catalogs, wherever they stand, only those that content it holds, or a card of another catalog it holds, refers to: the cards of another would give content it omits in another form.
+
+#### Scenario: Catalog of what a view omits
+- **WHEN** the `candidate` view is produced of an item whose feedback block refers to a catalog of the item, and whose prompt refers to another
+- **THEN** it holds the catalog of the prompt and not the catalog of the feedback
+
+#### Scenario: Catalog that only omitted content leads to
+- **WHEN** the `candidate` view is produced of an item whose feedback refers to a catalog whose card refers to another
+- **THEN** it holds neither catalog
+
+#### Scenario: Catalog inside content that a view holds
+- **WHEN** the `candidate` view is produced of an item in which a rubric block for candidates, a template block, and a portable custom interaction each hold a catalog that they refer to and one that only a feedback block refers to
+- **THEN** it holds each with the first catalog and without the second
+
+#### Scenario: Catalog of the companion materials
+- **WHEN** the `candidate` view is produced of an item in whose companion materials a vendor's element refers to one catalog of the item, and a rubric block of scorers inside it to another
+- **THEN** it holds the first catalog and not the second
+
+### Requirement: Supports of a PNP document
+The library SHALL tell which supports of a PNP document, custom ones included, are active from the start, offered, and prohibited, in the order of the document. A support the `prohibit-set` names SHALL be prohibited alone. Of the others, one the `activate-as-option-set` names SHALL be offered, and one the `activate-at-initialization-set` names, or no set names, active (interpretations INT-023 and INT-025). `environment` and `hazard-avoidance`, which no set can name, SHALL be in none.
+
+#### Scenario: Support assigned in no support set
+- **WHEN** a PNP document holds `answer-masking` and no support set
+- **THEN** `answer-masking` is active from the start
+
+#### Scenario: Support assigned and offered
+- **WHEN** a PNP document holds `magnification` and `sign-language`, and its `activate-as-option-set` names `sign-language`
+- **THEN** `magnification` is active from the start, and `sign-language` is offered and not active
+
+### Requirement: Catalog cards for a PNP document
+Given a PNP document, the library SHALL limit the catalog cards of a view to those whose support is active from the start or offered as an option by "Supports of a PNP document".
+
+#### Scenario: Sign language requested
+- **WHEN** a view is produced for a PNP document that activates `sign-language` and the item carries `sign-language` and `braille` cards
+- **THEN** the view contains the `sign-language` card and not the `braille` card
+
+#### Scenario: Support offered as an option
+- **WHEN** a view is produced for a PNP document that offers `glossary-on-screen` as an option and the item carries `glossary-on-screen` and `keyword-translation` cards
+- **THEN** the view contains the `glossary-on-screen` card and not the `keyword-translation` card
+
+#### Scenario: Prohibited support
+- **WHEN** a view is produced for a PNP document that activates `audio-description` and `sign-language` at initialisation and prohibits `audio-description`, and the item carries `audio-description` and `sign-language` cards
+- **THEN** the view contains the `sign-language` card and not the `audio-description` card
+
+### Requirement: Document description
+The library SHALL describe any valid document without executing it: its kind, QTI identifier, title, outcome variables with their types and the `normal-minimum`, `normal-maximum`, `external-scored`, `view`, and `interpretation` each declares, the interactions it uses, a portable custom interaction by its type, the context variables it and the items it refers to declare, with their types, and, for a test or a section document, whether it has adaptive sections and which CAT engines they reference.
+
+#### Scenario: Test with a declared score range
+- **WHEN** a test declaring a `SCORE` outcome with `base-type="float"` and `normal-maximum="40"` is described
+- **THEN** the description lists `SCORE` as a float outcome with a maximum of 40
+
+#### Scenario: Outcome for candidates
+- **WHEN** a test declaring a `TWK` outcome with `view="candidate"` and `interpretation="Tes Wawasan Kebangsaan"` is described
+- **THEN** the description lists `TWK` with the view `candidate` and that interpretation
+
+#### Scenario: Outcome scored by a person
+- **WHEN** an item declaring a `SCORE` outcome with `external-scored="human"` and `normal-maximum="5"` is described
+- **THEN** the description lists `SCORE` as scored externally by a person, with a maximum of 5
+
+#### Scenario: Test with an adaptive section
+- **WHEN** a test holding a section with adaptive selection whose `qti-adaptive-engine-ref` has the `href` `https://cat.example.org/engine`, and a fixed section of one item with a choice interaction and one with a text entry interaction, is described
+- **THEN** the description states that the test has adaptive sections, names `https://cat.example.org/engine` as the CAT engine referenced, and lists the choice and text entry interaction types
+
+#### Scenario: Portable custom interactions of two types
+- **WHEN** an item holding two portable custom interactions of the type identifier `urn:fdc:example.org:fuel` and one of `urn:fdc:example.org:heat` is described
+- **THEN** the description lists one of each type
+
+#### Scenario: Section document and shared stimulus
+- **WHEN** a section document holding a reference to an item with a choice interaction is described, and so is a shared stimulus
+- **THEN** the section's description gives the kind section, its identifier and title, and the choice interaction type, and the stimulus's gives the kind stimulus, its identifier and title, and no outcome and no interaction type
+
+#### Scenario: Context variables of a test and its items
+- **WHEN** a test that declares the context variable `COHORT` as a single string, and refers to an item that declares `SUBJECTS` as multiple identifiers and to one, in a section document, that declares `COHORT` as a single integer, is described
+- **THEN** the description lists `COHORT` as a single string, `SUBJECTS` as multiple identifiers, and `COHORT` as a single integer, in that order
+
+### Requirement: Sounds of a document
+The description of a document SHALL say whether its content plays a sound: an `audio`, a `video`, or an `object` whose media type is of either. That of a test or a section document SHALL count the items and section documents it refers to, and that of an item SHALL leave its shared stimuli to theirs. What a portable custom interaction plays SHALL NOT count, since its document does not say.
+
+#### Scenario: Recording in one item of a test
+- **WHEN** a test is described, one of whose two items holds an `audio`, a `video`, or an `object` of the type `audio/mpeg`
+- **THEN** the descriptions of that item and of the test say that they play a sound
+
+#### Scenario: Spoken directions of a section document
+- **WHEN** a test is described whose items play none, and a section document it refers to holds an `audio` in a rubric block
+- **THEN** the description of the test says that it plays a sound
+
+#### Scenario: Pictures alone
+- **WHEN** a test is described whose items hold an `img` and an `object` of the type `image/svg+xml`
+- **THEN** its description says that it plays none
+
+### Requirement: Conformance feature inventory
+For any valid document, the library SHALL report the conformance features it uses, identified by the feature identifiers of the QTI 3 Conformance Certification Guide.
+
+#### Scenario: Choice item with a response processing template
+- **WHEN** the inventory is requested for an item with one choice interaction scored by the `match_correct` template
+- **THEN** the inventory includes `Q-2` and `I-9b` and does not include `I-9a`
+
+### Requirement: Vendor-defined extensions are identified
+For any valid document, the library SHALL report, with its location, each element whose behaviour a vendor defines: each `qti-custom-interaction`, each `qti-custom-operator`, and each `qti-selection` and `qti-ordering` that carries an attribute or an element of a vendor's namespace (interpretation INT-132).
+
+#### Scenario: Custom operator in response processing
+- **WHEN** an item's response processing contains a `qti-custom-operator`
+- **THEN** the library reports the operator and its location
+
+#### Scenario: Selection by a vendor's algorithm
+- **WHEN** a section of a test declares a `qti-selection` with an attribute of a vendor's namespace, and a `qti-ordering` with none
+- **THEN** the library reports the selection and its location, and does not report the ordering
+
+### Requirement: Parts a candidate chooses
+The description of a test part SHALL name the context variable that chooses the part for a candidate, where the part has one pre-condition and that asks whether a variable of several identifiers, which the test declares, holds the identifier of the part, by itself or once it is not NULL. It SHALL name none for a part of any other condition.
+
+#### Scenario: Parts a candidate chooses
+- **WHEN** a test is described whose part `PSI` has the pre-condition that `CHOSEN_PARTS` is not NULL and holds `PSI`, and whose part `P1` has none
+- **THEN** the description names `CHOSEN_PARTS` for `PSI`, and no variable for `P1`
+
+### Requirement: Companion materials of an item
+The library SHALL list the companion materials an item declares: its calculators, rules, protractors, digital materials, and physical materials, in this order, each with what its author calls it, which is the label of a digital material, where it has one, and the description of any other.
+
+#### Scenario: Calculator and two documents
+- **WHEN** an item declares a calculator described as "A scientific calculator", and two digital materials, one with the label "A map of Mars" and one without a label
+- **THEN** the library lists the calculator with its description, a digital material as "A map of Mars", and a digital material without a name
+
+### Requirement: Keys that no candidate can give
+For any valid item, the library SHALL report each response variable whose key holds a value that no candidate can give to an interaction that lists its options: one that is none of them, or a pair that the interaction lets nobody make. The key is the correct response, unless template processing sets it, and each value that the mapping maps to more than 0. It SHALL give the variable, each such value once, the options, and the location of the declaration.
+
+#### Scenario: Correct response beside the options
+- **WHEN** a choice interaction offers `A` and `B`, and the correct response of its variable is `C`
+- **THEN** the library reports the variable with `C`, the options `A` and `B`, and the location of its declaration
+
+#### Scenario: Pair with an end that is gone
+- **WHEN** the correct response of a gap match interaction of the gaps `G1` and `G2` pairs the gap text `T1` with `G3`
+- **THEN** the library reports `T1 G3`
+
+#### Scenario: Pair the wrong way round
+- **WHEN** the correct response of a gap match interaction of the gap text `T1` and the gap `G1` is the pair `G1 T1`
+- **THEN** the library reports `G1 T1`
+
+#### Scenario: Pair outside a match group
+- **WHEN** the correct response of a match interaction pairs `A` with `X`, and the `match-group` of `A` names `Y` alone
+- **THEN** the library reports `A X`
+
+#### Scenario: Choice paired with itself
+- **WHEN** the correct response of an associate interaction is the pair `A A`
+- **THEN** the library reports `A A`
+
+#### Scenario: Key that template processing sets
+- **WHEN** an item's template processing sets the correct response of a variable whose declaration names `C`, which is no option
+- **THEN** the library reports nothing
+
+#### Scenario: Entry that takes points away
+- **WHEN** a mapping maps the options `A` and `B` to 1 and `E`, which is no option, to −1
+- **THEN** the library reports nothing
+
+### Requirement: Keys of more answers than a candidate can give
+Where a standard response processing template compares the response of an item with a correct response that holds more values than an answer can, by the `max-choices` or `max-associations` of its interaction, by the `match-max` of an option or the one choice that a gap takes, or by a value that an answer holds once, the library SHALL report the response variable with how many of its values an answer holds at most, the options, and the location of the declaration.
+
+#### Scenario: Three correct options of which two may be chosen
+- **WHEN** a choice interaction with a `max-choices` of 2 offers `A`, `B`, and `C`, the correct response is all three, and `match_correct` scores the item
+- **THEN** the library reports the variable with the number 2, and says that no response to the item scores
+
+#### Scenario: Option used more often than its match-max
+- **WHEN** the correct response of a gap match interaction puts the gap text `A`, whose `match-max` is 1, into the gaps `X` and `Y`, and `match_correct` scores the item
+- **THEN** the library reports the variable with the number 1, and says that no response to the item scores
+
+#### Scenario: Three correct options, each worth a point
+- **WHEN** `map_response` scores the same item, with a mapping of each option to 1
+- **THEN** the library reports nothing
+
+### Requirement: Items that score nobody
+The library SHALL tell of an item that no response to it scores where a standard response processing template scores it and either compares its response with a correct response that the library reports, for a value or for their number, or maps it, and nothing that a candidate can give, nor the mapping's default or lower bound, is worth more than 0. Of any other item it SHALL NOT say so.
+
+#### Scenario: Only key beside the options
+- **WHEN** an item of the options `A` and `B` scores its response by `match_correct` with the correct response `C`
+- **THEN** the library says that no response to it scores
+
+#### Scenario: One entry of several beside the options
+- **WHEN** an item of the options `A` and `B` scores its response by `map_response`, with a mapping of `A` to 1 and of `E`, which is no option, to 1
+- **THEN** the library reports `E`, and does not say that no response scores
+
+### Requirement: Scores of one answer
+For any item, the library SHALL report what one answer gives its `SCORE`, such as an option chosen or a gap filled, as the range from the worst answer to the best. Where the responses of the item are scored otherwise, it SHALL report each range once, leaving out one that gives nothing. It SHALL read them of the standard response processing templates, of the mappings, of the rules, and, for a score from outside, of its normal minimum and maximum.
+
+#### Scenario: Answer that a person scores
+- **WHEN** a person gives `SCORE`, which declares a normal maximum of 9 and no minimum below 0
+- **THEN** the library reports the range from 0 to 9
+
+### Requirement: Scores of an answer by a mapping
+A mapping SHALL give an answer what it gives the values that a candidate can choose or enter, and its default, unless one option is chosen of those that are all mapped.
+
+#### Scenario: Points of each option
+- **WHEN** a mapping gives the options `A`, `B`, and `C` of a choice interaction, of which one is chosen, 1, 5, and 3 points
+- **THEN** the library reports the range from 1 to 5
+
+#### Scenario: Several options, each of them right
+- **WHEN** a mapping gives each option of a choice interaction, of which any number is chosen, 1 point, and any other value -1
+- **THEN** the library reports the range from -1 to 1
+
+#### Scenario: Wrong options that cost points
+- **WHEN** a mapping gives the option `B` of `A`, `B`, and `C` 4 points, and any other value -1
+- **THEN** the library reports the range from -1 to 4
+
+### Requirement: Scores of an answer by rules
+Rules show what an answer gives where each sets the score, or adds to it, a number or what a mapping gives, for responses of its own, under one test of them at most, beside a branch for a response that is NULL. For an item with any other rules that score, the library SHALL report no range, since they do not show what every answer gives.
+
+#### Scenario: Cost that rules set
+- **WHEN** the rules add 4 points for each of two responses that is right, and take 1 point away where the first is wrong
+- **THEN** the library reports the ranges from -1 to 4 and from 0 to 4
+
+#### Scenario: Rules that multiply
+- **WHEN** the rules set `SCORE` to a product
+- **THEN** the library reports no range
+
+#### Scenario: Branch for each option
+- **WHEN** a condition has a branch for each option of a choice, which gives it 1 or 5 points, and one for the rest, which gives 0
+- **THEN** the library reports no range
+
+#### Scenario: Branch for every answer
+- **WHEN** the only branch of a condition asks whether a response is not NULL
+- **THEN** the library reports no range
+
+### Requirement: Structure of a test
+The description of a test SHALL give its own time limits, and its test parts in order, each with its identifier, its title where it has one, its navigation and submission modes, and its time limits, and the sections of each part in order, nested as they are, each with its identifier, title, time limits, the identifiers of the item references it holds, and the number its selection presents.
+
+#### Scenario: One part of three sections
+- **WHEN** a test of one nonlinear test part with a `max-time` of 6000 seconds, holding three sections of 30, 35, and 45 item references, is described
+- **THEN** the description gives the test no time limit of its own, the part with its nonlinear navigation and its maximum of 6,000 seconds, and its three sections in order with 30, 35, and 45 item references and no time limit of their own
+
+#### Scenario: Section that selects
+- **WHEN** a section holding 40 item references selects 20 of them, with a `max-time` of 2550 seconds, is described
+- **THEN** the description gives the section with 40 item references, 20 presented, and a maximum of 2,550 seconds
+
+### Requirement: Solutions that a test shows
+The description of a test SHALL say whether a review can show the solution of any of its questions: whether the item session control in force for an item reference of it, or of a section document it refers to, has both `allow-review` and `show-solution` true, as `specs/qti/test-processing` "Item session control" inherits them.
+
+#### Scenario: Solutions of one section
+- **WHEN** a test is described that declares `show-solution="true"` at one section alone, and one that declares it at its part and `show-solution="false"` at the one section of that part
+- **THEN** the first shows solutions, and the second none
+
+#### Scenario: Solutions that no review shows
+- **WHEN** a test is described whose part declares `show-solution="true"` and `allow-review="false"`
+- **THEN** it shows no solutions

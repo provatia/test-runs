@@ -1,0 +1,36 @@
+{
+  "title": "The cards of a support that is prohibited though activated, or not mentioned, are not shown beside that of an active one",
+  "features": ["I-14", "A-5", "A-34"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.29 CatalogInfo Class Description",
+      "quote": "Content inside CatalogInfo is considered \"dormant\" and is not included for delivery to candidates by default. A candidate's profile (or assessment program settings) will indicate whether the candidate should be presented any of the possible supports included within the CatalogInfo."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.51 \"prohibit-set\" Attribute Description",
+      "quote": "This attribute is used to define the set of features that MUST be prohibited during initalization of the system i.e. the features that will not be available during the learning activity."
+    }
+  ],
+  "interpretations": ["INT-023"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Name one moon."
+      }
+    ],
+    "hidden": [
+      {
+        "text": "Press Tab to reach the field."
+      },
+      {
+        "text": "Mars has two small moons, drawn as dots."
+      }
+    ]
+  }
+}

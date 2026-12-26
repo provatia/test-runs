@@ -1,0 +1,405 @@
+{
+  "programme": "IELTS General Training",
+  "owners": { "$ref": "../ielts-academic/format.json#/owners" },
+  "documents": {
+    "GTT": {
+      "title": "IELTS General Training test format and sections",
+      "address": "https://ielts.org/take-a-test/test-types/ielts-general-training-test",
+      "read": "2026-12-25"
+    },
+    "FL": {
+      "title": "IELTS General Training: Listening test format",
+      "address": "https://ielts.org/take-a-test/test-types/ielts-general-training-test/ielts-general-training-format-listening",
+      "read": "2026-12-25"
+    },
+    "GTR": {
+      "title": "IELTS General Training: Reading test format",
+      "address": "https://ielts.org/take-a-test/test-types/ielts-general-training-test/ielts-general-training-format-reading",
+      "read": "2026-12-25"
+    },
+    "GTW": {
+      "title": "IELTS General Training: Writing test format",
+      "address": "https://ielts.org/take-a-test/test-types/ielts-general-training-test/ielts-general-training-format-writing",
+      "read": "2026-12-25"
+    },
+    "FS": {
+      "title": "IELTS General Training: Speaking test format",
+      "address": "https://ielts.org/take-a-test/test-types/ielts-general-training-test/ielts-general-training-format-speaking",
+      "read": "2026-12-25"
+    },
+    "ST": {
+      "title": "IELTS General Training sample test questions, and the IELTS practice experience they link to",
+      "address": "https://ielts.org/take-a-test/preparation-resources/sample-test-questions/general-training-test",
+      "read": "2026-12-25"
+    },
+    "SD": { "$ref": "../ielts-academic/format.json#/documents/SD" },
+    "WT": { "$ref": "../ielts-academic/format.json#/documents/WT" },
+    "BC": { "$ref": "../ielts-academic/format.json#/documents/BC" },
+    "IC": { "$ref": "../ielts-academic/format.json#/documents/IC" },
+    "SEC": { "$ref": "../ielts-academic/format.json#/documents/SEC" },
+    "UPD": { "$ref": "../ielts-academic/format.json#/documents/UPD" },
+    "VER": { "$ref": "../ielts-academic/format.json#/documents/VER" }
+  },
+  "edition": {
+    "edition": "IELTS General Training on computer, the only way it is delivered from mid-2026, as ielts.org states it in December 2026",
+    "cites": [
+      {
+        "document": "UPD",
+        "at": "body",
+        "quote": "from mid-2026, we will no longer offer IELTS as a paper-based test"
+      },
+      {
+        "document": "ST",
+        "at": "IELTS General Training - sample tasks",
+        "quote": "IELTS General Training is delivered on computer."
+      },
+      {
+        "document": "GTT",
+        "at": "body",
+        "quote": "The Speaking and Listening tests are the same in both the Academic and the General Training tests, but the Reading and Writing tests are different."
+      }
+    ],
+    "note": "What IELTS Academic's sheet says of the Speaking test, of Writing answers on paper, and of how the questions of a paper divide among the kinds holds here too. GTT, GTR, and GTW still name 10 minutes to transfer the answers of Listening to an answer sheet, which only the paper test had."
+  },
+  "total": { "$ref": "../ielts-academic/format.json#/total" },
+  "reported": { "$ref": "../ielts-academic/format.json#/reported" },
+  "scores": { "$ref": "../ielts-academic/format.json#/scores" },
+  "parts": [
+    { "$ref": "../ielts-academic/format.json#/parts/0" },
+    {
+      "identifier": "reading",
+      "title": "Reading",
+      "timeLimit": {
+        "seconds": 3600,
+        "cites": [
+          {
+            "document": "GTR",
+            "at": "Summary",
+            "quote": "Time allowed: 60 minutes"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "READING",
+          "title": "Reading",
+          "questions": {
+            "count": 40,
+            "cites": [
+              {
+                "document": "GTR",
+                "at": "Summary",
+                "quote": "Number of questions: 40"
+              }
+            ]
+          },
+          "parallelForms": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/parallelForms"
+          },
+          "questionKinds": [
+            {
+              "task": "Identifying information",
+              "interaction": "choice",
+              "count": 7,
+              "options": ["True", "False", "Not given"],
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Identifying information (True/False/Not given)",
+                  "quote": "You have to choose ‘True’, ‘False’ or ‘Not given’"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Matching features",
+              "interaction": "matching",
+              "count": 7,
+              "together": 7,
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Matching features"
+                },
+                {
+                  "document": "ST",
+                  "at": "Reading sample tasks, Matching features"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Summary, note, or table completion",
+              "interaction": "completeText",
+              "count": 6,
+              "together": 6,
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Summary/note/sentence/table/flow chart completion",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Multiple choice",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Multiple choice"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Summary, note, or table completion",
+              "interaction": "completeText",
+              "count": 4,
+              "together": 4,
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Summary/note/sentence/table/flow chart completion",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Matching headings",
+              "interaction": "headings",
+              "count": 6,
+              "together": 6,
+              "choices": 8,
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Matching headings",
+                  "quote": "There will always be more headings than paragraphs"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Multiple choice",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Multiple choice"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Summary, note, or table completion",
+              "interaction": "completeText",
+              "count": 3,
+              "together": 3,
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Summary/note/sentence/table/flow chart completion",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [7, 7],
+              "shares": "passage",
+              "length": 300,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "Section 1",
+                  "quote": "Section 1 may contain two or three short texts or several shorter texts."
+                },
+                {
+                  "document": "GTR",
+                  "at": "Summary",
+                  "quote": "Number of sections: 3; the total text length is 2150–2375 words"
+                }
+              ],
+              "note": "The division of the 40 questions and of the 2,250 words among the five texts is the reference simulation's own."
+            },
+            {
+              "questions": [6, 7],
+              "shares": "passage",
+              "length": 400,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "Section 2",
+                  "quote": "Section 2 contains two texts."
+                }
+              ]
+            },
+            {
+              "questions": [13],
+              "shares": "passage",
+              "length": 850,
+              "paragraphs": 6,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "Section 3",
+                  "quote": "In Section 3, there is one long text."
+                }
+              ]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "GTR",
+                "at": "Summary",
+                "quote": "Each correct answer receives 1 mark."
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "maximum": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/maximum"
+          },
+          "scale": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/scale"
+          },
+          "conversion": {
+            "roundTo": 0.5,
+            "through": [
+              [15, 4],
+              [23, 5],
+              [30, 6],
+              [35, 7]
+            ],
+            "placeholder": "The partners publish no table of a test version, only the average marks out of 40 of General Training Reading for bands 4 to 7, which \"will vary slightly from test version to test version\" (SD); the reference simulation's line goes through those averages.",
+            "demands": ["scaled-score-from-a-table"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "writing",
+      "title": "Writing",
+      "timeLimit": {
+        "seconds": 3600,
+        "cites": [
+          {
+            "document": "GTW",
+            "at": "Summary",
+            "quote": "Time allowed: 60 minutes"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "WRITING",
+          "title": "Writing",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "GTW",
+                "at": "Summary",
+                "quote": "Number of tasks: 2"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "task": "Task 1",
+              "interaction": "extendedText",
+              "count": 1,
+              "material": "letterTask",
+              "counter": "words",
+              "cites": [
+                {
+                  "document": "GTW",
+                  "at": "What's in the IELTS General Training Writing section?",
+                  "quote": "In Task 1, you have to respond to a situation by writing a letter"
+                },
+                {
+                  "document": "ST",
+                  "at": "IELTS practice experience, Academic Writing, linked from the page"
+                }
+              ],
+              "demands": ["kinds-of-question", "word-count-shown"],
+              "note": "At least 150 words in about 20 minutes."
+            },
+            {
+              "task": "Task 2",
+              "interaction": "extendedText",
+              "count": 1,
+              "material": "question",
+              "counter": "words",
+              "cites": [
+                {
+                  "document": "GTW",
+                  "at": "Task 2"
+                },
+                {
+                  "document": "ST",
+                  "at": "IELTS practice experience, Academic Writing, linked from the page"
+                }
+              ],
+              "demands": ["kinds-of-question", "word-count-shown"],
+              "note": "At least 250 words in about 40 minutes."
+            }
+          ],
+          "scoring": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/scoring"
+          },
+          "questionWeights": {
+            "weights": [1, 2],
+            "cites": [
+              {
+                "document": "GTW",
+                "at": "Summary",
+                "quote": "Task 2 contributes twice as much as Task 1 to the Writing score."
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "maximum": {
+            "points": 27,
+            "cites": [
+              {
+                "document": "GTW",
+                "at": "Summary",
+                "quote": "Task 2 contributes twice as much as Task 1 to the Writing score."
+              }
+            ],
+            "note": "9 for Task 1 and twice 9 for Task 2."
+          },
+          "scale": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/scale"
+          },
+          "conversion": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/conversion"
+          }
+        }
+      ]
+    }
+  ]
+}

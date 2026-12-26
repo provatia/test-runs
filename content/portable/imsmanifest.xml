@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="portable-moons-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="moon"/>
+      <dependency identifierref="forbidden"/>
+      <dependency identifierref="scored"/>
+    </resource>
+    <resource identifier="linear" type="imsqti_test_xmlv3p0" href="linear.xml">
+      <file href="linear.xml"/>
+      <dependency identifierref="moon"/>
+    </resource>
+    <resource identifier="simultaneous" type="imsqti_test_xmlv3p0" href="simultaneous.xml">
+      <file href="simultaneous.xml"/>
+      <dependency identifierref="moon"/>
+    </resource>
+    <resource identifier="moon" type="imsqti_item_xmlv3p0" href="items/moon.xml">
+      <file href="items/moon.xml"/>
+      <dependency identifierref="module-api"/>
+      <dependency identifierref="module-resolution"/>
+    </resource>
+    <resource identifier="forbidden" type="imsqti_item_xmlv3p0" href="items/forbidden.xml">
+      <file href="items/forbidden.xml"/>
+      <dependency identifierref="module-forbidden"/>
+      <dependency identifierref="module-resolution"/>
+    </resource>
+    <resource identifier="scored" type="imsqti_item_xmlv3p0" href="items/scored.xml">
+      <file href="items/scored.xml"/>
+      <dependency identifierref="module-api"/>
+      <dependency identifierref="module-resolution"/>
+    </resource>
+    <resource identifier="module-api" type="webcontent" href="modules/api.js">
+      <file href="modules/api.js"/>
+    </resource>
+    <resource identifier="module-forbidden" type="webcontent" href="modules/forbidden.js">
+      <file href="modules/forbidden.js"/>
+    </resource>
+    <resource identifier="module-resolution" type="webcontent" href="modules/module_resolution.js">
+      <file href="modules/module_resolution.js"/>
+    </resource>
+  </resources>
+</manifest>

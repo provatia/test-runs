@@ -1,0 +1,141 @@
+//! The content repository: roots, and the items, tests, sections, and
+//! stimuli at paths within them, with each instance's cache of the content
+//! attempts read.
+
+/// The column `topic` of a query of content objects `o`: the topic of an
+/// item that has one.
+macro_rules! topic_of_object {
+    () => {
+        "(SELECT t.topic FROM topics t
+          WHERE t.tenant_id = o.tenant_id AND t.topic_id = o.topic_id) AS topic"
+    };
+}
+
+/// A query selecting content objects `o`, each as of the latest of its
+/// versions `v` that meet the further condition `$as_of`, with the
+/// conditions and the order that follow it.
+macro_rules! select_objects {
+    ($as_of:literal, $($rest:literal),+) => {
+        concat!(
+            "SELECT o.content_id AS id, o.kind, o.qti_identifier, o.interactions, o.maximum_score,
+                    o.answer_scores, o.external_scored, ",
+            topic_of_object!(),
+            ", held.title, held.version, held.root_id AS root, held.path, held.key_fault,
+                    held.companion_materials, o.created_at
+             FROM content_objects o
+             CROSS JOIN LATERAL (
+                 SELECT v.version, v.root_id, v.path, v.title, v.key_fault, v.companion_materials
+                 FROM content_versions v
+                 WHERE v.tenant_id = o.tenant_id AND v.content_id = o.content_id ",
+            $as_of,
+            " ORDER BY v.version DESC LIMIT 1
+             ) held ",
+            $($rest),+
+        )
+    };
+}
+
+pub(crate) mod assets;
+pub(crate) mod cache;
+pub(crate) mod cached_test;
+pub(crate) mod creation;
+pub(crate) mod deletion;
+pub(crate) mod deliveries;
+pub(crate) mod description;
+mod documents;
+pub(crate) mod exports;
+mod interactions;
+mod item_summary;
+pub(crate) mod listing;
+pub(crate) mod modules;
+pub(crate) mod objects;
+pub(crate) mod packages;
+mod parts;
+pub(crate) mod pins;
+mod references;
+pub(crate) mod referrers;
+pub(crate) mod roots;
+pub(crate) mod section_files;
+pub(crate) mod test_content;
+pub(crate) mod tests_at_hand;
+pub(crate) mod topics;
+pub(crate) mod versions;
+
+use provatia_qti_package::package_path;
+use serde::Deserialize;
+use unicode_normalization::UnicodeNormalization;
+use uuid::Uuid;
+
+use crate::api::problem::{ApiError, Invalid};
+use crate::id::{ContentId, RootId};
+
+pub(crate) use item_summary::SCORE;
+
+/// A root and a path within it.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub(crate) struct Location {
+    #[sqlx(rename = "root_id", try_from = "Uuid")]
+    pub(crate) root: RootId,
+    pub(crate) path: String,
+}
+
+/// The root and path a document or an asset is created at, as the query
+/// gives them.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct LocationQuery {
+    /// The root it is placed in.
+    #[param(required = true, value_type = RootId)]
+    root: Option<String>,
+    /// Its path within the root, in canonical form.
+    #[param(required = true, value_type = String)]
+    path: Option<String>,
+}
+
+impl LocationQuery {
+    /// The location, or a problem listing each missing or invalid field.
+    pub(super) fn validate(self) -> Result<Location, ApiError> {
+        let root = required_parameter(self.root)
+            .and_then(|root| root.parse::<RootId>().map_err(|error| error.to_string()));
+        let path = required_parameter(self.path).and_then(canonical_path);
+        match (root, path) {
+            (Ok(root), Ok(path)) => Ok(Location { root, path }),
+            (root, path) => Err(ApiError::invalid_request(
+                [
+                    root.err().map(|detail| Invalid::field("root", detail)),
+                    path.err().map(|detail| Invalid::field("path", detail)),
+                ]
+                .into_iter()
+                .flatten()
+                .collect(),
+            )),
+        }
+    }
+}
+
+/// `text` in Unicode Normalization Form C, in which each path of a root is
+/// stored: a browser resolves a reference between two files as it is
+/// spelled, and a topic is compared by it.
+pub(crate) fn nfc(text: &str) -> String {
+    text.nfc().collect()
+}
+
+/// The problem of `id`, which names no content object of the tenant.
+fn not_found(id: ContentId) -> ApiError {
+    ApiError::not_found(format!("no {} has the identifier {id}", id.kind.noun()))
+}
+
+fn required_parameter(value: Option<String>) -> Result<String, String> {
+    value.ok_or_else(|| "is required".to_owned())
+}
+
+/// The path, if it is a package path in canonical form.
+fn canonical_path(path: String) -> Result<String, String> {
+    match package_path(&path) {
+        Some(canonical) if canonical.as_str() == path => Ok(path),
+        Some(canonical) => Err(format!("is not in canonical form, which is {canonical}")),
+        None => Err(
+            "must be a relative path of at most 1,024 bytes that stays within the root".to_owned(),
+        ),
+    }
+}

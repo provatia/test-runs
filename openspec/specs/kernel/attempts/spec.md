@@ -1,0 +1,270 @@
+# kernel/attempts Specification
+
+## Purpose
+
+Defines the attempt, one candidate's taking of a delivery's test, as a resource that clients start, observe, intervene in, complete, and erase.
+
+## Requirements
+
+### Requirement: Attempt states
+An attempt SHALL be in exactly one of the states `in_progress`, `suspended`, or `completed`, and SHALL change state only as shown. An attempt that is `in_progress` or `suspended` is open. A completed attempt SHALL never become open again.
+
+```mermaid
+stateDiagram-v2
+  [*] --> in_progress: started
+  in_progress --> suspended: suspended by a client, by a request from outside Safe Exam Browser, or by its candidate for a break
+  suspended --> in_progress: resumed by a client, or a break ended by its candidate or its limit
+  in_progress --> completed: ended by the candidate, test ended, terminated by a client, or the delivery's ends_at reached
+  suspended --> completed: terminated by a client, or the delivery's ends_at reached
+```
+
+#### Scenario: Resuming a completed attempt
+- **WHEN** a client asks to resume a completed attempt
+- **THEN** the kernel refuses
+
+#### Scenario: Resuming an attempt the delivery's end completed
+- **WHEN** a client asks to resume an attempt that was suspended at its delivery's `ends_at`, 2 minutes after it
+- **THEN** the kernel refuses, and the attempt is completed
+
+#### Scenario: Suspended by a request from another browser
+- **WHEN** a candidate session token of an attempt in progress of a delivery that requires Safe Exam Browser saves a response from an ordinary browser (`specs/kernel/safe-exam-browser` "Attempt suspended on a failed check")
+- **THEN** the attempt is `suspended` until a client resumes it
+
+### Requirement: Starting an attempt
+The kernel SHALL start an attempt in an open delivery for a candidate identifier the client supplies, returning the attempt and a candidate session token. A candidate SHALL have at most one open attempt in a delivery: for a candidate who has one, in an open or a closed delivery, the kernel SHALL return that attempt in its current state with a new candidate session token, ignoring every member of the request but the candidate.
+
+#### Scenario: New attempt
+- **WHEN** a client starts an attempt for a candidate with no open attempt in an open delivery
+- **THEN** the kernel returns a new attempt in progress and a candidate session token
+
+#### Scenario: Existing suspended attempt
+- **WHEN** a client starts an attempt for a candidate who has a suspended attempt in the same delivery
+- **THEN** the kernel returns that attempt, still suspended, with a candidate session token
+
+#### Scenario: Returning to an open attempt after close
+- **WHEN** a client starts an attempt in a closed delivery for a candidate who has an open attempt there
+- **THEN** the kernel returns that attempt
+
+#### Scenario: Different PNP document for an open attempt
+- **WHEN** a candidate's open attempt was started without a PNP document and a client starts an attempt for the candidate in the same delivery with a PNP document that activates `magnification`
+- **THEN** the kernel returns the open attempt without a PNP document
+
+#### Scenario: Two starts at once
+- **WHEN** two clients start an attempt for the same candidate in the same delivery at the same moment
+- **THEN** both receive the same attempt, each with its own candidate session token
+
+### Requirement: Admission
+The kernel SHALL NOT decide who may attempt a delivery, when, or how many times: a start request for an open delivery SHALL be accepted whatever attempts the candidate has made before.
+
+#### Scenario: Second attempt by the same candidate
+- **WHEN** a client starts an attempt for a candidate who has already completed one in the same delivery
+- **THEN** the kernel starts a new attempt
+
+### Requirement: Candidates are opaque identifiers
+The kernel SHALL identify a candidate only by an opaque identifier chosen by the client and SHALL NOT require or store a candidate's name, email address, or anything else that says who the identifier stands for.
+
+#### Scenario: Unknown candidate identifier
+- **WHEN** a client starts an attempt with a candidate identifier the kernel has never seen
+- **THEN** the attempt starts without any candidate registration step
+
+### Requirement: Context for the attempt
+The kernel SHALL accept, with the request that starts an attempt, an environment identifier and values for the context variables the test's items declare, and SHALL make them, with the test's QTI identifier and the candidate identifier, the context of every item session of the attempt.
+
+#### Scenario: Environment identifier
+- **WHEN** an attempt is started with the environment identifier `lab-3` and an item's response processing reads `QTI_CONTEXT.environmentIdentifier`
+- **THEN** it obtains `lab-3`
+
+#### Scenario: Declared context variable
+- **WHEN** an attempt is started with the value `"B2"` for the context variable `COHORT` that an item declares, and the item's response processing reads `COHORT`
+- **THEN** it obtains `"B2"`
+
+### Requirement: Issuing candidate session tokens
+The kernel SHALL issue a new candidate session token for any attempt, open or completed, at a client's request. A candidate session token issued earlier for the attempt SHALL stay valid until it expires, unless the request asks the kernel to revoke the earlier ones, in which case the new candidate session token SHALL be the only one of the attempt the kernel accepts.
+
+#### Scenario: Candidate session token for review
+- **WHEN** a client requests a candidate session token for a completed attempt
+- **THEN** the kernel issues one with which the candidate can review that attempt as the review policy allows
+
+#### Scenario: Candidate session token expired mid-attempt
+- **WHEN** a client requests a candidate session token for an attempt in progress whose earlier one has expired
+- **THEN** the kernel issues one and the candidate continues the same attempt
+
+#### Scenario: Earlier candidate session token after a new one
+- **WHEN** a client issues a second candidate session token for an attempt in progress, and the candidate then saves a response with the first
+- **THEN** the kernel records the response
+
+#### Scenario: Earlier candidate session token after a new one that revokes
+- **WHEN** a client issues a second candidate session token for an attempt in progress, asking the kernel to revoke the earlier ones, and the candidate then saves a response with the first and another with the second
+- **THEN** the kernel refuses the first save as unauthenticated, changing nothing of the attempt, and records the second
+
+#### Scenario: Two new candidate session tokens at once
+- **WHEN** a client asks at once for two candidate session tokens of one attempt, each revoking the earlier ones
+- **THEN** the kernel issues both, and accepts only the one issued last
+
+### Requirement: Preview attempts
+The kernel SHALL start a preview attempt when the client asks for one. A preview attempt SHALL behave for the candidate as any other attempt and SHALL be marked as a preview on the attempt and on its result; its events carry the mark that `specs/kernel/events` "Event log" states.
+
+#### Scenario: Preview of a test by an author
+- **WHEN** a client starts a preview attempt and completes it
+- **THEN** the attempt's result holds the same outcomes an unmarked attempt with the same responses would, and the attempt, its result, and its events are marked as preview
+
+### Requirement: Observing attempts
+The kernel SHALL return to a client the state of an attempt, its current position, the time remaining in each active timed unit, as `specs/kernel/candidate-session` "Kernel-enforced time" defines it, and the number of items presented and responded to, and SHALL list the attempts of a delivery, filterable by candidate identifier and state.
+
+#### Scenario: Monitoring an examination
+- **WHEN** a client lists the attempts in progress of a delivery
+- **THEN** each is returned with its current position and remaining time, and without its PNP document
+
+### Requirement: Suspending and resuming
+The kernel SHALL suspend an attempt in progress and resume a suspended attempt at a client's request, an attempt that awaits a stage of an adaptive section included. While suspended, the attempt SHALL accept no candidate request other than reading its state and the repeat of a save it recorded before, which changes nothing (`specs/kernel/candidate-session` "Repeated saves are applied once"); its time stops, as `specs/kernel/candidate-session` "Kernel-enforced time" states.
+
+#### Scenario: Incident during an examination
+- **WHEN** a client suspends an attempt with 30 minutes remaining and resumes it an hour later
+- **THEN** the candidate continues with 30 minutes remaining
+
+#### Scenario: Candidate save while suspended
+- **WHEN** a candidate saves a response to a suspended attempt
+- **THEN** the kernel refuses and reports that the attempt is suspended
+
+#### Scenario: Suspension while a stage is awaited
+- **WHEN** a client suspends an attempt that awaits a stage of an adaptive section, the stage arrives while the attempt is suspended, and the client resumes it
+- **THEN** the attempt is suspended until resumed, and the candidate then continues at the first item of the stage
+
+### Requirement: Granting time
+The kernel SHALL add time to the maximum time of one timed unit of an open attempt, as `specs/kernel/candidate-session` "Kernel-enforced time" defines it, at a client's request naming the unit by its QTI identifier. The kernel SHALL refuse a grant of more than 86,400 seconds, so that a mistyped number cannot extend an examination by years, and a grant after which the time remaining in the unit would end past the latest moment the kernel's clock represents; grants to one unit add up.
+
+#### Scenario: Extra time for one candidate
+- **WHEN** a client grants 10 minutes to the timed unit `algebra-1`, the test of an attempt
+- **THEN** the attempt's remaining test time increases by 10 minutes
+
+#### Scenario: Grant past the clock's range
+- **WHEN** a client grants time to a timed unit until its remaining time would end past the latest moment the kernel's clock represents
+- **THEN** the kernel refuses that grant and the remaining time stays as it was
+
+### Requirement: Time granted to a unit that has ended
+The kernel SHALL refuse, with 409 and the code `timed_unit_ended`, a grant of time to a test part, a section, or an item reference that has ended, that the candidate has left and cannot return to, or that the attempt does not present, since it would give the candidate no time.
+
+#### Scenario: Grant to a section that has ended
+- **WHEN** a client grants 600 seconds to a section whose maximum time has ended it
+- **THEN** the kernel refuses with 409 and the code `timed_unit_ended`, and the attempt stays as it was
+
+### Requirement: Completing an attempt
+The kernel SHALL complete an attempt when the candidate ends it, when the test ends, when a client terminates it, or at its delivery's `ends_at` (`specs/kernel/deliveries` "End of a delivery"). A completed attempt SHALL accept no further response.
+
+#### Scenario: Candidate ends the attempt
+- **WHEN** a candidate ends an attempt
+- **THEN** the attempt is completed and a result is produced
+
+#### Scenario: Termination by a client
+- **WHEN** a client terminates an open attempt
+- **THEN** the attempt is completed with the responses recorded so far
+
+#### Scenario: End of the delivery
+- **WHEN** a delivery's `ends_at` passes while an attempt of it is in progress
+- **THEN** the attempt is completed with the responses recorded before `ends_at`, and a result is produced
+
+#### Scenario: End moved later as it passes
+- **WHEN** a client changes a delivery's `ends_at` from 12:30:00 to 12:45:00 in the moment before 12:30:00, and a candidate saves a response in the moment after it, while the change is still being made
+- **THEN** the kernel accepts both, and the attempt is in progress
+
+#### Scenario: Change under way at the end
+- **WHEN** a client suspends one attempt with a time limit and grants time to another in the moment before their delivery's `ends_at`, the end is applied while both changes are still being made, and nobody asks for the attempts again
+- **THEN** both attempts are completed, each with a result
+
+### Requirement: Attempt that cannot continue
+An attempt whose stored order of items, or whose stored position, is not one its test can give SHALL still be returned to a client that reads it, and SHALL be completed, with the responses recorded so far, when a client terminates it and at its delivery's `ends_at`. The kernel SHALL answer every other request that needs the attempt's test session with 500 and the code `internal_error`, and count it (`specs/kernel/operations` "Operational metrics").
+
+#### Scenario: Termination of an attempt that cannot continue
+- **WHEN** the stored order of an open attempt places the item of its second test part before those of its first, and a client reads the attempt, suspends it, and terminates it
+- **THEN** the reading returns the attempt, the suspension is answered with 500, and the attempt is completed with a result that scores the responses recorded
+
+#### Scenario: End of a delivery with an attempt that cannot continue
+- **WHEN** a delivery's `ends_at` passes, and the stored order of an open attempt of it places the item of its second test part before those of its first
+- **THEN** the attempt is completed with a result that scores the responses recorded before `ends_at`
+
+### Requirement: Concurrent interventions
+Suspension, resumption, granting time, and termination SHALL take effect whatever the candidate is doing, and SHALL NOT lose a response already acknowledged to the candidate.
+
+#### Scenario: Suspension during a save
+- **WHEN** a client suspends an attempt at the moment the candidate saves a response
+- **THEN** the attempt is suspended, and the response is either recorded or refused with the reason that the attempt is suspended
+
+### Requirement: Activity trail
+The kernel SHALL record, with the kernel time at which it occurred, every entry of this list, and only these, and SHALL return an attempt's trail in order: item viewed, response saved, item submitted, navigation, suspension, resumption, time granted, time limit elapsed, adaptive stage received, CAT engine failure, termination, the delivery's end, and completion.
+
+#### Scenario: Reconstructing an attempt
+- **WHEN** a client retrieves the activity trail of a completed attempt
+- **THEN** the kernel returns every action and intervention in the order it occurred with its time
+
+#### Scenario: Item submitted by a move
+- **WHEN** a candidate in a linear test part with individual submission saves a response to an item and moves to the next item
+- **THEN** the attempt's trail holds the response saved, then the item submitted at the item's next revision, then the navigation
+
+#### Scenario: Item submitted by a final answer
+- **WHEN** a candidate in a delivery whose `answers_final_when_chosen` is true chooses `C2` for an item of a linear test part with individual submission
+- **THEN** the attempt's trail holds the response saved, then the item submitted, both at the revision the save gave the item
+
+#### Scenario: Time limit of a unit that allows late submission
+- **WHEN** the test's maximum time elapses while the candidate is in a section whose maximum time elapsed before, and which allows late submission
+- **THEN** the attempt's trail records the elapsed time limit of the test, and none of the section, which was not ended
+
+#### Scenario: Time limits applied late
+- **WHEN** a section's maximum time elapses 1 minute into an attempt and the test's 10 minutes into it, while the kernel does not run, and the kernel applies both when it starts again 15 minutes into the attempt
+- **THEN** the attempt's trail records the section's elapsed time limit at 1 minute, and the test's, with the completion, at 10
+
+#### Scenario: Adaptive stage in the trail
+- **WHEN** a CAT engine fails one Submit Results call of an attempt and answers the retry with a stage of three items
+- **THEN** the attempt's trail holds the engine failure followed by the received stage, each with its time
+
+### Requirement: Erasing a candidate
+The kernel SHALL erase, on request, every attempt of a candidate identifier within the tenant, open or completed, with its responses, candidate files, activity trail, PNP document, and results. The attempts SHALL cease to be retrievable when the request is accepted, and from then on the kernel SHALL begin no call to a CAT engine for them but those that end their sessions. The removal of their data SHALL complete in the background.
+
+#### Scenario: Erasure request
+- **WHEN** a client erases a candidate identifier that has attempts in three deliveries
+- **THEN** none of those attempts, their files, or their results is retrievable afterwards, and other candidates' data is unchanged
+
+#### Scenario: Answers that wait for a CAT engine
+- **WHEN** a CAT engine refuses a candidate's answers for an expired access token, and a client erases the candidate while the kernel waits for another to send them again
+- **THEN** the engine receives none of the answers again, and is told that the session has ended
+
+#### Scenario: Request waiting at an erasure
+- **WHEN** a candidate's request waits for the attempt's state, and a client erases the candidate
+- **THEN** the request returns at once, refused as not found
+
+### Requirement: Completion of an erasure
+The kernel SHALL answer an erasure request with the identifier of the erasure, and SHALL record a `candidate.removed` event naming it when the removal of its data completes. Once it completes, no row and no stored object SHALL hold the candidate identifier, a value derived from it or from the PNP document of one of its attempts, or the candidate's files, so the idempotency keys of the erasure and of the requests that started its attempts are forgotten.
+
+#### Scenario: Erasure completed
+- **WHEN** a client erases a candidate identifier that has two attempts
+- **THEN** once their data is removed, the log holds a `candidate.removed` event naming the erasure the answer identified and the two attempts
+
+#### Scenario: Nothing of the candidate left
+- **WHEN** a candidate who uploaded a file to an attempt started with a PNP document and an idempotency key is erased, and the removal completes
+- **THEN** no row of the database and no object of the object store holds the candidate identifier, a digest of it, the PNP document, the start's idempotency key, or the file
+
+#### Scenario: Upload under way at an erasure
+- **WHEN** a candidate is erased while a file they upload is still arriving, and the rest of it arrives once the removal has completed
+- **THEN** the kernel refuses the upload as not found, and no object of the object store holds the file
+
+### Requirement: Revoking candidate session tokens
+The kernel SHALL revoke, at a client's request, every candidate session token of an attempt, open or completed, and SHALL refuse as unauthenticated every request made with a revoked candidate session token after the revocation is answered. Revoking SHALL change nothing else of the attempt, and SHALL succeed for an attempt that has no candidate session token left.
+
+#### Scenario: Request after revocation
+- **WHEN** a client revokes the candidate session tokens of an attempt in progress, and the candidate then retrieves an item with a candidate session token issued 10 minutes earlier
+- **THEN** the kernel refuses the request as unauthenticated, and the attempt is still in progress at the same position with the same time remaining
+
+#### Scenario: Request waiting at the revocation
+- **WHEN** a candidate's request waits 55 seconds for the attempt's state, a client revokes the attempt's candidate session tokens 5 seconds later, and the candidate makes a second request when the first returns
+- **THEN** the first request returns no later than its wait elapses, and the kernel refuses the second as unauthenticated
+
+#### Scenario: Review held back
+- **WHEN** a client revokes the candidate session tokens of a completed attempt in a delivery whose review policy is `responses`
+- **THEN** a request for a review made with a candidate session token issued before the revocation is refused as unauthenticated
+
+#### Scenario: Revocation repeated
+- **WHEN** a client revokes the candidate session tokens of an attempt twice
+- **THEN** both requests succeed
+
+#### Scenario: Candidate session token issued after a revocation
+- **WHEN** a client revokes the candidate session tokens of an attempt and then issues a new one
+- **THEN** the kernel accepts requests made with the new candidate session token

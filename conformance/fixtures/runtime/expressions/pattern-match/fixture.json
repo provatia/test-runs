@@ -1,0 +1,42 @@
+{
+  "title": "qti-pattern-match matches the whole string, in its case, against a regular expression of XML Schema, whose class subtraction, category escapes, dot, and literal anchors it knows, and by the pattern a template variable holds",
+  "features": ["I-9a", "I-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.41 Pattern Match Expression",
+      "quote": "The result is a single boolean with a value of true if the sub-expression matches the regular expression given by pattern and false if it doesn't."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.7.2 Using Template Variables in Operator Attributes Values",
+      "quote": "For example, the string \"{myVariable}\" refers to the template variable with identifier myVariable."
+    }
+  ],
+  "interpretations": ["INT-052"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "WHOLE": { "base": { "boolean": true } },
+            "PART": { "base": { "boolean": false } },
+            "CASE": { "base": { "boolean": false } },
+            "EITHER": { "base": { "boolean": true } },
+            "SUBTRACTED": { "base": { "boolean": false } },
+            "OUTSIDE_SUBTRACTED": { "base": { "boolean": true } },
+            "CATEGORY": { "base": { "boolean": true } },
+            "ANCHORS_AS_LETTERS": { "base": { "boolean": true } },
+            "DOT_AND_LINE_FEED": { "base": { "boolean": false } },
+            "FROM_VARIABLE": { "base": { "boolean": true } }
+          }
+        }
+      }
+    }
+  ]
+}

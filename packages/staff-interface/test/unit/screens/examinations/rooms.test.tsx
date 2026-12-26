@@ -1,0 +1,428 @@
+import type { ExaminationInFull, StaffMember } from "@provatia/platform-client";
+import { page, userEvent } from "vitest/browser";
+import { expect, onTestFinished, test, vi } from "vitest";
+
+import { ENGLISH } from "../../../../src/locales/english.ts";
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import type { Reach } from "../../../../src/screens/examinations/reach.ts";
+import { RoomsScreen } from "../../../../src/screens/examinations/rooms/list.tsx";
+import { RoomScreen } from "../../../../src/screens/examinations/rooms/room.tsx";
+import { Toasts } from "../../../../src/toast.tsx";
+import {
+  answerRequests,
+  drawn,
+  settle,
+  showScreen,
+} from "../../../support.tsx";
+import { DRAFT, refusal } from "./support.ts";
+
+const WORDS = EXAMINATIONS.rooms;
+
+/** 16 January 2027 at `hour`:`minute`, on the clock of this browser. */
+function at(hour: number, minute = 0): string {
+  return new Date(2027, 0, 16, hour, minute)
+    .toISOString()
+    .replace(".000Z", "Z");
+}
+
+/** Has the test run at `hour` of that day. */
+function runAt(hour: number): void {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(at(hour)) });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+/** An active staff member of the role `role`, assigned to `room`. */
+function member(name: string, role: string, room: string | null): StaffMember {
+  return {
+    id: `stf_${name}`,
+    display_name: name,
+    active: true,
+    roles: [role],
+    assignments: [{ examination: "exm_1", room }],
+  } as unknown as StaffMember;
+}
+
+const MARS: ExaminationInFull = {
+  ...DRAFT,
+  id: "exm_1",
+  title: "Mars",
+  state: "published",
+  opens_at: at(8),
+  closes_at: at(17),
+  maximum_seconds: 6_000,
+  entries: 340,
+  rooms: [
+    { name: "Bandung 1", entries: 180 },
+    { name: "Bandung 2", entries: 158 },
+  ],
+  room_hours: [
+    { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+    { room: "Bandung 1", opens_at: at(8), closes_at: at(8, 30) },
+  ],
+};
+
+const ADMINISTRATOR: Reach = {
+  assignments: [],
+  roles: ["administrator"],
+  scopes: ["examinations:write"],
+};
+
+/** The changes the screen asked for, each with its path and its body. */
+type Changes = (readonly [string, unknown])[];
+
+/**
+ * Answers for the examination `examination`, which takes its changes, and for
+ * the staff `members`, the first change of whom is refused where `isBusy`;
+ * returns the changes asked for.
+ */
+function answerFor(
+  examination: ExaminationInFull,
+  members: readonly StaffMember[],
+  isBusy = false,
+): Changes {
+  const changes: Changes = [];
+  let held = examination;
+  let isRefused = isBusy;
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      changes.push([path, JSON.parse(body)]);
+      if (isRefused && path.includes("/staff-members/")) {
+        isRefused = false;
+        return Response.json(...refusal(503, "service_unavailable"));
+      }
+      held = {
+        ...held,
+        ...(path.includes("/examinations/")
+          ? (JSON.parse(body) as object)
+          : {}),
+      };
+    }
+    const one = members.find(({ id }) => path.endsWith(id));
+    return path.includes("/examinations/") ? held : (one ?? { data: members });
+  });
+  return changes;
+}
+
+/** The text of each row of `host`. */
+function rows(host: HTMLElement): readonly (string | null)[] {
+  return [...host.querySelectorAll("li")].map((row) => row.textContent);
+}
+
+/** Enters `hour` and `minute` in the field `label`. */
+async function enterTime(
+  label: string,
+  hour: string,
+  minute: string,
+): Promise<void> {
+  const field = page.getByRole("group", { name: label });
+  for (const [part, text] of [
+    [ENGLISH.time.parts.day, "16"],
+    [ENGLISH.time.parts.month, "01"],
+    [ENGLISH.time.parts.year, "2027"],
+    [ENGLISH.time.parts.hour, hour],
+    [ENGLISH.time.parts.minute, minute],
+  ] as const) {
+    await userEvent.fill(field.getByLabelText(part), text);
+  }
+}
+
+/** platform/staff-interface/examinations#Rooms of two sessions */
+test("the rooms stand in the order they open, each with its candidates, its hours, and its staff", async () => {
+  answerFor(MARS, [
+    member("Ani", "invigilator", "Bandung 1"),
+    member("Citra", "marker", "Bandung 2"),
+    { ...member("Dewi", "invigilator", "Bandung 2"), active: false },
+    {
+      ...member("Eka", "invigilator", null),
+      assignments: [{ examination: "exm_2", room: "Bandung 2" }],
+    },
+  ]);
+  const { host } = showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  await expect
+    .poll(() => rows(host))
+    .toEqual([
+      "Bandung 1180 candidates, watched over by Ani08:00 – 08:30",
+      "Bandung 2158 candidates, no invigilator of its own yet13:00 – 13:30",
+    ]);
+  expect(
+    [...host.querySelectorAll("mark")].map((mark) => mark.textContent),
+  ).toEqual([WORDS.withoutRoom(2), WORDS.unwatched]);
+  expect(host.querySelector("h2")?.textContent).toBe("2 rooms, 338 candidates");
+});
+
+/** platform/staff-interface/examinations#Rooms of who created the examination */
+test("whoever is assigned to every room is named once, and leaves a room without an invigilator of its own", async () => {
+  answerFor(MARS, [
+    member("Ani", "invigilator", "Bandung 1"),
+    member("Citra", "coordinator", null),
+  ]);
+  const { host } = showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  await expect
+    .poll(() => rows(host))
+    .toEqual([
+      "Bandung 1180 candidates, watched over by Ani08:00 – 08:30",
+      "Bandung 2158 candidates, no invigilator of its own yet13:00 – 13:30",
+    ]);
+  expect(
+    [...host.querySelectorAll("p")].filter(
+      (paragraph) => paragraph.textContent === WORDS.watchEverywhere("Citra"),
+    ),
+  ).toHaveLength(1);
+});
+
+/** platform/staff-interface/loading#List of examinations that is not read */
+test("a room is not said to be without staff while the staff are not read", async () => {
+  const [body, init] = refusal(503, "temporarily_unavailable");
+  answerRequests((path) =>
+    path.includes("/examinations/") ? MARS : Response.json(body, init),
+  );
+  const { host } = showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  await expect.poll(() => host.querySelector("[role=alert]")).not.toBeNull();
+  expect(rows(host)).toEqual([]);
+  expect(host.textContent).not.toContain(WORDS.unwatched);
+});
+
+/** platform/staff-interface/examinations#Session moved to the afternoon */
+test("a room's page says when its last candidate finishes, and which slips are out of date once its hours are changed", async () => {
+  const changes = answerFor(MARS, []);
+  const { host } = showScreen(
+    <Toasts>
+      <RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />
+    </Toasts>,
+  );
+  await expect
+    .poll(() => host.textContent)
+    .toMatch(/100 minutes, so the last one finishes at .*10:10\./);
+
+  // Without its hour the time names no instant to count from.
+  await userEvent.fill(
+    page
+      .getByRole("group", { name: WORDS.closes })
+      .getByLabelText(ENGLISH.time.parts.hour),
+    "",
+  );
+  await enterTime(WORDS.opens, "14", "00");
+  await enterTime(WORDS.closes, "14", "30");
+  expect(host.textContent).toMatch(/finishes at .*16:10\./);
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.printedBefore("08:00"));
+  expect(changes).toEqual([
+    [
+      "/v1/examinations/exm_1",
+      {
+        room_hours: [
+          { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+          { room: "Bandung 1", opens_at: at(14), closes_at: at(14, 30) },
+        ],
+      },
+    ],
+  ]);
+  const again = page.getByRole("link", { name: WORDS.printAgain(180) });
+  expect(again.element().getAttribute("href")).toBe(
+    "/examinations/exm_1/access-codes?room=Bandung+1",
+  );
+});
+
+/** platform/staff-interface/examinations#Invigilator assigned on the page of a room */
+test("whoever is ticked on a room's page is assigned to it, and keeps every other assignment", async () => {
+  const joko: StaffMember = {
+    ...member("Joko", "invigilator", null),
+    assignments: [{ examination: "exm_2", room: "Lab 3" }],
+  };
+  const changes = answerFor(MARS, [
+    joko,
+    member("Ani", "invigilator", "Bandung 1"),
+    member("Eka", "coordinator", null),
+  ]);
+  const { host } = showScreen(
+    <Toasts>
+      <RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />
+    </Toasts>,
+  );
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.watchEverywhere("Eka"));
+  expect(page.getByRole("checkbox", { name: "Ani" }).element()).toHaveProperty(
+    "checked",
+    true,
+  );
+
+  await userEvent.click(page.getByRole("checkbox", { name: "Joko" }));
+  await userEvent.click(page.getByRole("checkbox", { name: "Ani" }));
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+
+  await expect.poll(() => changes).toHaveLength(2);
+  expect(changes).toEqual([
+    [
+      "/v1/staff-members/stf_Joko",
+      {
+        assignments: [
+          ...joko.assignments,
+          { examination: "exm_1", room: "Bandung 1" },
+        ],
+      },
+    ],
+    ["/v1/staff-members/stf_Ani", { assignments: [] }],
+  ]);
+  await drawn();
+  expect(host.textContent).not.toContain(WORDS.printedBefore("08:00"));
+});
+
+/** platform/staff-interface/examinations#Assignment refused after the hours are changed */
+test("hours that are stored are said to be, though an assignment after them is refused, and only that is sent again", async () => {
+  const changes = answerFor(
+    MARS,
+    [{ ...member("Joko", "invigilator", null), assignments: [] }],
+    true,
+  );
+  const { host } = showScreen(
+    <Toasts>
+      <RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />
+    </Toasts>,
+  );
+  await expect.poll(() => host.querySelector("form")).not.toBeNull();
+  await enterTime(WORDS.opens, "14", "00");
+  await enterTime(WORDS.closes, "14", "30");
+  await userEvent.click(page.getByRole("checkbox", { name: "Joko" }));
+  const save = page.getByRole("button", { name: ENGLISH.save });
+  await userEvent.click(save);
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBeTruthy();
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.printedBefore("08:00"));
+
+  await userEvent.click(save);
+
+  await expect.poll(() => changes).toHaveLength(3);
+  await expect.poll(() => host.textContent).toContain(ENGLISH.saved);
+  expect(changes.map(([path]) => path)).toEqual([
+    "/v1/examinations/exm_1",
+    "/v1/staff-members/stf_Joko",
+    "/v1/staff-members/stf_Joko",
+  ]);
+  expect(host.textContent).toContain(WORDS.printedBefore("08:00"));
+});
+
+/** platform/staff-interface/examinations#Room with one time alone */
+test("a room with one of its times alone is refused beside the other, and nothing is sent", async () => {
+  const changes = answerFor(MARS, []);
+  const { host } = showScreen(<RoomScreen id="exm_1" me={ADMINISTRATOR} />);
+  await expect.poll(() => host.querySelector("form")).not.toBeNull();
+  await userEvent.fill(page.getByLabelText(WORDS.name), "Lab 9");
+  await enterTime(WORDS.opens, "09", "00");
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+
+  const closes = page.getByRole("group", { name: WORDS.closes });
+  await expect
+    .poll(() => closes.element().textContent)
+    .toContain("within the examination's own");
+  expect(changes).toEqual([]);
+});
+
+/** platform/staff-interface/examinations#Room whose name is taken */
+test("a room added by the name of another is refused beside its name, and nothing is sent", async () => {
+  const changes = answerFor(MARS, [member("Ani", "invigilator", "Bandung 1")]);
+  const { host } = showScreen(<RoomScreen id="exm_1" me={ADMINISTRATOR} />);
+  await expect.poll(() => host.querySelector("form")).not.toBeNull();
+  await userEvent.fill(page.getByLabelText(WORDS.name), "Bandung 1 ");
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+
+  await expect
+    .element(page.getByLabelText(WORDS.name))
+    .toHaveAccessibleDescription(WORDS.nameRule);
+  expect(changes).toEqual([]);
+});
+
+/** platform/staff-interface/examinations#Room of a name alone */
+test("a room added by its name alone is refused, and nothing is said to be saved", async () => {
+  const changes = answerFor(MARS, [member("Ani", "invigilator", "Bandung 1")]);
+  showScreen(
+    <Toasts>
+      <RoomScreen id="exm_1" me={ADMINISTRATOR} />
+    </Toasts>,
+  );
+  await userEvent.fill(page.getByLabelText(WORDS.name), "Bandung 3");
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+
+  await expect
+    .element(page.getByLabelText(WORDS.name))
+    .toHaveAccessibleDescription(WORDS.nameAloneRule);
+  expect(changes).toEqual([]);
+
+  await userEvent.click(page.getByRole("checkbox", { name: "Ani" }));
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+  await expect
+    .poll(() => changes)
+    .toEqual([
+      [
+        "/v1/staff-members/stf_Ani",
+        {
+          assignments: [
+            { examination: "exm_1", room: "Bandung 1" },
+            { examination: "exm_1", room: "Bandung 3" },
+          ],
+        },
+      ],
+    ]);
+});
+
+/** platform/staff-interface/examinations#Session cancelled on its page */
+test("everyone of a room that is not used moves to another once that is confirmed, and their slips are printed again there", async () => {
+  runAt(7);
+  const sent: unknown[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push([path, JSON.parse(body)]);
+      return { changed: 156, left: 2 };
+    }
+    return path.includes("/examinations/") ? MARS : { data: [] };
+  });
+  const { host } = showScreen(
+    <Toasts>
+      <RoomScreen id="exm_1" name="Bandung 2" me={ADMINISTRATOR} />
+    </Toasts>,
+  );
+  const move = page.getByRole("button", { name: WORDS.move(158) });
+  await expect.element(move).toBeVisible();
+
+  await userEvent.click(move);
+
+  const dialog = page.getByRole("alertdialog");
+  await expect
+    .element(dialog)
+    .toHaveAccessibleName(WORDS.moveTitle(158, "Bandung 1"));
+  expect(dialog.element().textContent).toContain("180 candidates now");
+  expect(sent).toEqual([]);
+  settle();
+  await userEvent.click(dialog.getByRole("button", { name: WORDS.move(158) }));
+  await expect
+    .poll(() => host.textContent)
+    .toContain("156 candidates moved. 2 stayed in Bandung 2, having begun.");
+  expect(sent).toEqual([
+    [
+      "/v1/examinations/exm_1/room-change",
+      { from: "Bandung 2", to: "Bandung 1" },
+    ],
+  ]);
+  expect(`${location.pathname}${location.search}`).toBe(
+    "/examinations/exm_1/rooms/Bandung%201?from=Bandung+2",
+  );
+});
+
+/** platform/staff-interface/examinations#Session cancelled once the other is over */
+test("no candidates are offered a room that is over", async () => {
+  runAt(10);
+  answerFor(MARS, []);
+  const { host } = showScreen(
+    <RoomScreen id="exm_1" name="Bandung 2" me={ADMINISTRATOR} />,
+  );
+  await expect.poll(() => host.querySelector("form")).not.toBeNull();
+  expect(host.textContent).not.toContain(WORDS.unused);
+});

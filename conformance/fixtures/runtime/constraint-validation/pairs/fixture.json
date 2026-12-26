@@ -1,0 +1,143 @@
+{
+  "title": "Under validate-responses an attempt stays open while an associate or a graphic associate interaction holds fewer pairs than its min-associations, or a choice in fewer pairs than its match-min, and ends once neither does",
+  "features": ["Q-1", "Q-7", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.8.3 \"min-associations\" Characteristic Description",
+      "quote": "The minimum number of associations that the candidate is required to make to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.59.1 \"min-associations\" Characteristic Description",
+      "quote": "The minimum number of associations that the candidate is required to make to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.7 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of choices this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.9 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of choices this choice must be associated with to form a valid response."
+    }
+  ],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "YOUNG": { "list": { "pair": [["Cat", "Kitten"]] } },
+          "ROUTES": {
+            "list": {
+              "pair": [
+                ["Venus", "Earth"],
+                ["Earth", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "YOUNG": {
+            "list": {
+              "pair": [
+                ["Dog", "Puppy"],
+                ["Cow", "Calf"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "YOUNG": {
+            "list": {
+              "pair": [
+                ["Cat", "Kitten"],
+                ["Dog", "Puppy"]
+              ]
+            }
+          },
+          "ROUTES": { "list": { "pair": [["Venus", "Earth"]] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ROUTES": {
+            "list": {
+              "pair": [
+                ["Mercury", "Venus"],
+                ["Venus", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ROUTES": {
+            "list": {
+              "pair": [
+                ["Venus", "Earth"],
+                ["Venus", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": { "type": "submit" },
+      "expect": { "test": { "items": { "I1": { "state": "closed" } } } }
+    }
+  ]
+}

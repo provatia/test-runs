@@ -1,0 +1,100 @@
+{
+  "title": "A position object interaction records the point where its image is placed, one alone where it is bound to a single point, up to max-choices of them, and map_response_point gives the value of the first area that holds it",
+  "features": ["Q-17", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.6 Position Object Interaction",
+      "quote": "The point records the coordinates, with respect to the stage, of the centre point of the image being positioned."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.107.3 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of positions (on the stage) that the image can be placed."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.4 AreaMapEntry Class Description",
+      "quote": "When mapping points each area is tested in turn, with those listed first taking priority in the case where areas overlap and a point falls in the intersection."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "point": [
+                [105, 95],
+                [20, 20]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PORTS": {
+            "list": {
+              "point": [
+                [10, 10],
+                [20, 20],
+                [30, 30]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "base": { "point": [105, 95] } },
+          "PORTS": {
+            "list": {
+              "point": [
+                [10, 10],
+                [20, 20]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": { "base": { "point": [105, 95] } },
+            "PORTS": {
+              "list": {
+                "point": [
+                  [10, 10],
+                  [20, 20]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 0.5 } } } }
+      }
+    }
+  ]
+}

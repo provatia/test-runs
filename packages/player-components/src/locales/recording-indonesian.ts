@@ -1,0 +1,27 @@
+import type { RecordingStrings } from "./locale.js";
+
+/** The words of the recording interaction, in Indonesian. */
+export const INDONESIAN_RECORDING: RecordingStrings = {
+  asking:
+    "Jawaban Anda direkam dengan mikrofon. Izinkan saat browser meminta; perekaman dimulai setelah waktu persiapan.",
+  impossible:
+    "Halaman ini tidak dapat merekam jawaban Anda. Lanjutkan saja, dan beri tahu pemberi tes.",
+  refused:
+    "Jawaban Anda tidak dapat direkam tanpa mikrofon. Izinkan mikrofon untuk halaman ini di browser, lewat tanda di samping alamatnya, lalu tekan Minta lagi.",
+  missing:
+    "Mikrofon tidak ditemukan. Sambungkan mikrofon, atau izinkan browser memakainya di pengaturan perangkat Anda, lalu tekan Minta lagi.",
+  askAgain: "Minta lagi",
+  listening:
+    "Dengarkan dahulu. Waktu persiapan dimulai setelah rekaman selesai.",
+  preparing: (seconds) =>
+    `Siapkan jawaban Anda. Perekaman dimulai dalam ${String(seconds)} detik.`,
+  recording: (seconds) =>
+    `Merekam. Bicaralah sekarang, paling lama ${String(seconds)} detik.`,
+  recorded: "Jawaban Anda sudah direkam.",
+  empty:
+    "Tidak ada yang terekam. Periksa mikrofon Anda, lalu tekan Minta lagi untuk merekam sekali lagi.",
+  unrecorded: "Tidak ada jawaban yang direkam.",
+  lost: "Rekaman Anda sebelumnya tidak tersimpan, jadi Anda merekam lagi.",
+  preparationLeft: "Sisa waktu persiapan",
+  recordingLeft: "Sisa waktu rekam",
+};

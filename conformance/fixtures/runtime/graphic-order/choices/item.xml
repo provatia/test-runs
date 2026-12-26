@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="graphic-order-choices" title="Stops and planets" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="PLANETS" cardinality="ordered" base-type="identifier"/>
+  <qti-item-body>
+    <qti-graphic-order-interaction response-identifier="RESPONSE">
+      <qti-prompt>Order the stops as a train travelling south reaches them.</qti-prompt>
+      <img src="line.svg" alt="Map of a railway line with three stops" width="100" height="300"/>
+      <qti-hotspot-choice identifier="South" shape="circle" coords="50,250,10" hotspot-label="The southern stop"/>
+      <qti-hotspot-choice identifier="North" shape="circle" coords="50,50,10" hotspot-label="The northern stop"/>
+      <qti-hotspot-choice identifier="Middle" shape="circle" coords="50,150,10" hotspot-label="The stop between them"/>
+    </qti-graphic-order-interaction>
+    <qti-graphic-order-interaction response-identifier="PLANETS" min-choices="1" max-choices="2">
+      <qti-prompt>Order up to two of the planets by the number of their moons.</qti-prompt>
+      <img src="giants.png" width="400" height="200" alt="Jupiter, Saturn, and Uranus in a row"/>
+      <qti-hotspot-choice identifier="Jupiter" shape="circle" coords="60,100,50" hotspot-label="Jupiter"/>
+      <qti-hotspot-choice identifier="Saturn" shape="circle" coords="170,100,45" hotspot-label="Saturn"/>
+      <qti-hotspot-choice identifier="Uranus" shape="circle" coords="270,100,25" hotspot-label="Uranus"/>
+    </qti-graphic-order-interaction>
+  </qti-item-body>
+</qti-assessment-item>

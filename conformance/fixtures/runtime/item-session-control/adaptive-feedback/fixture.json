@@ -1,0 +1,134 @@
+{
+  "title": "An adaptive item takes attempts beyond max-attempts until response processing completes it, and is then shown with its feedback though show-feedback is false",
+  "features": ["I-0", "I-9a", "I-10", "T-7"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.1 \"max-attempts\" Characteristic Description",
+      "quote": "For adaptive items, the value of max-attempts is ignored as the number of attempts is limited by the value of the completion-status built-in outcome variable."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.3 \"allow-review\" Characteristic Description",
+      "quote": "To avoid requiring delivery engines to cache the values of the outcome variables the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'."
+    }
+  ],
+  "interpretations": ["INT-150"],
+  "scenarios": ["qti/test-processing#Feedback of an adaptive item"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Venus"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "feedback": [
+                {
+                  "element": "qti-modal-feedback",
+                  "outcome": "FEEDBACK",
+                  "identifier": "hint",
+                  "showHide": "show"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "numAttempts": {
+                  "base": {
+                    "integer": 2
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Mars"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "completionStatus": {
+                  "base": {
+                    "identifier": "completed"
+                  }
+                }
+              },
+              "feedback": [
+                {
+                  "element": "qti-modal-feedback",
+                  "outcome": "FEEDBACK",
+                  "identifier": "correct",
+                  "showHide": "show"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

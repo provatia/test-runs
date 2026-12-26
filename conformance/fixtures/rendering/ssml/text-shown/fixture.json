@@ -1,0 +1,53 @@
+{
+  "title": "Text inside SSML markup is shown as the text around it, the markup adding nothing to what the candidate sees",
+  "features": ["A-3a", "I-8"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.13.2 Support for Speech Synthesis Markup Language",
+      "quote": "The essential role of the markup language is to provide authors of synthesizable content a standard way to control aspects of speech such as pronunciation, volume, pitch, rate, etc. across different synthesis-capable platforms."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.13.2 Support for Speech Synthesis Markup Language",
+      "quote": "The SSML tags that are supported are 'p', 's', 'say-as', 'phoneme', 'sub', 'voice', 'emphasis', 'break', 'prosody' 'mark', 'audio' and 'speak'."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "The ISS circles Earth every 90 minutes."
+      },
+      {
+        "text": "Its crew drinks recycled H2O."
+      },
+      {
+        "text": "The moon Phobos is falling towards Mars."
+      },
+      {
+        "text": "Never look at the Sun."
+      },
+      {
+        "text": "The station weighs 420 tonnes."
+      },
+      {
+        "text": "The commander greets the crew."
+      },
+      {
+        "text": "The docking bell rings."
+      },
+      {
+        "text": "The station has a cupola."
+      },
+      {
+        "text": "The cupola has seven windows."
+      },
+      {
+        "text": "The crew sees sixteen sunrises a day."
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="constraint-validation-directed-pairs-item" title="Orbits and moons" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="ORBITS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="MOONS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="PLANETS" cardinality="multiple" base-type="directedPair"/>
+  <qti-item-body>
+    <qti-gap-match-interaction response-identifier="ORBITS" min-associations="2" max-associations="3">
+      <qti-prompt>Complete the sentence with at least two planets, Mercury among them.</qti-prompt>
+      <qti-gap-text identifier="Mercury" match-max="1" match-min="1">Mercury</qti-gap-text>
+      <qti-gap-text identifier="Venus" match-max="1">Venus</qti-gap-text>
+      <qti-gap-text identifier="Earth" match-max="1">Earth</qti-gap-text>
+      <p>Nearest the Sun is <qti-gap identifier="First" required="true"/>, then <qti-gap identifier="Second"/>, then <qti-gap identifier="Third"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="MOONS" min-associations="2" max-associations="3">
+      <qti-prompt>Place at least two moons on the planets, the small one among them and one on Uranus.</qti-prompt>
+      <img src="planets.png" width="300" height="200" alt="Uranus and Neptune side by side"/>
+      <qti-gap-img identifier="Moon" match-max="2">
+        <img src="moon.png" width="20" height="20" alt="A moon"/>
+      </qti-gap-img>
+      <qti-gap-img identifier="Moonlet" match-max="1" match-min="1">
+        <img src="moonlet.png" width="10" height="10" alt="A small moon"/>
+      </qti-gap-img>
+      <qti-associable-hotspot identifier="Uranus" shape="circle" coords="80,100,40" hotspot-label="Uranus" match-max="1" match-min="1"/>
+      <qti-associable-hotspot identifier="Neptune" shape="circle" coords="220,100,30" hotspot-label="Neptune" match-max="2"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-match-interaction response-identifier="PLANETS" min-associations="3" max-associations="3">
+      <qti-prompt>Match each moon to its planet; Mars has two.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Phobos" match-max="2">Phobos</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Deimos" match-max="1">Deimos</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Titan" match-max="1" match-min="1">Titan</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Mars" match-max="3" match-min="2">Mars</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Saturn" match-max="3">Saturn</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+  </qti-item-body>
+</qti-assessment-item>

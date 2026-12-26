@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="order-choices" title="Sizes and lengths" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>Jupiter</qti-value>
+      <qti-value>Earth</qti-value>
+      <qti-value>Mercury</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="RIVERS" cardinality="ordered" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>Nile</qti-value>
+      <qti-value>Amazon</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="PLANETS_RIGHT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="RIVERS_RIGHT" cardinality="single" base-type="boolean"/>
+  <qti-item-body>
+    <qti-order-interaction response-identifier="RESPONSE">
+      <qti-prompt>Order the planets from the largest to the smallest.</qti-prompt>
+      <qti-simple-choice identifier="Earth">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
+      <qti-simple-choice identifier="Jupiter">Jupiter</qti-simple-choice>
+    </qti-order-interaction>
+    <qti-order-interaction response-identifier="RIVERS" min-choices="1" max-choices="2">
+      <qti-prompt>Choose the two longest rivers and order them from the longest.</qti-prompt>
+      <qti-simple-choice identifier="Amazon">Amazon</qti-simple-choice>
+      <qti-simple-choice identifier="Danube">Danube</qti-simple-choice>
+      <qti-simple-choice identifier="Nile">Nile</qti-simple-choice>
+      <qti-simple-choice identifier="Yangtze">Yangtze</qti-simple-choice>
+    </qti-order-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="PLANETS_RIGHT">
+      <qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RIVERS_RIGHT">
+      <qti-match><qti-variable identifier="RIVERS"/><qti-correct identifier="RIVERS"/></qti-match>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

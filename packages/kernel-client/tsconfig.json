@@ -1,0 +1,12 @@
+{
+  // Type-checks the sources, tests, and Vitest configuration;
+  // tsconfig.build.json emits the sources.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

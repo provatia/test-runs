@@ -1,0 +1,890 @@
+{
+  "programme": "JLPT",
+  "owners": [
+    {
+      "name": "The Japan Foundation and Japan Educational Exchanges and Services",
+      "hosts": ["jlpt.jp"]
+    },
+    {
+      "name": "Japan Educational Exchanges and Services",
+      "hosts": ["jees-jlpt.jp"]
+    }
+  ],
+  "documents": {
+    "TEST": {
+      "title": "The 2nd JLPT in 2026 (December)",
+      "address": "https://info.jees-jlpt.jp/info/2026-2jisshiannnai.html",
+      "read": "2026-12-22"
+    },
+    "RES": {
+      "title": "Scoring Sections, Pass or Fail, Score Report, read in the Internet Archive's copy of 18 August 2026, as jlpt.jp was closed for maintenance",
+      "address": "https://www.jlpt.jp/e/guideline/results.html",
+      "read": "2026-12-22"
+    },
+    "KEY": {
+      "title": "Four Key Characteristics of the JLPT, read in the Internet Archive's copy of 4 October 2026",
+      "address": "https://www.jlpt.jp/e/about/points.html",
+      "read": "2026-12-22"
+    },
+    "FAQ": {
+      "title": "JLPT, FAQ, read in the Internet Archive's copy of 30 October 2026",
+      "address": "https://www.jlpt.jp/e/faq/index.html",
+      "read": "2026-12-22"
+    },
+    "N5G": {
+      "title": "JLPT sample booklet, N5, Language Knowledge (Grammar)・Reading, read in the Internet Archive's copy",
+      "address": "https://www.jlpt.jp/samples/sample2018/pdf/N5G.pdf",
+      "read": "2026-12-22"
+    },
+    "N5V": {
+      "title": "JLPT sample booklet, N5, Language Knowledge (Vocabulary), read in the Internet Archive's copy of 1 December 2025",
+      "address": "https://www.jlpt.jp/samples/sample2018/pdf/N5V.pdf",
+      "read": "2026-12-22"
+    },
+    "NUM": {
+      "title": "Changes in test time and approximate number of test items for N4 and N5, 10 September 2020, read in the Internet Archive's copy of 30 December 2025",
+      "address": "https://www.jlpt.jp/e/topics/202009091599642827.html",
+      "read": "2026-12-22"
+    },
+    "USR": {
+      "title": "The Japanese-Language Proficiency Test, Understanding JLPT Certificates, read in the Internet Archive's copy",
+      "address": "https://www.jlpt.jp/guideline/pdf/understandingscorereport_2025_revise.pdf",
+      "read": "2026-12-24"
+    }
+  },
+  "edition": {
+    "edition": "N5 of the JLPT as it is held from December 2026",
+    "cites": [
+      {
+        "document": "TEST",
+        "at": "2. Levels, Test Sections and Test Hours"
+      }
+    ],
+    "note": "The JLPT has five levels, of which a candidate takes one; the sheet states N5, whose samples print furigana. N1 gives 110 minutes to Language Knowledge (Vocabulary/Grammar)・Reading and 55 to Listening; N2 105 and 50; N3 30, 70, and 40; N4 25, 55, and 35 (TEST). The JLPT is taken on a mark sheet; the reference simulation states its form on screen."
+  },
+  "scores": [
+    {
+      "identifier": "KNOWLEDGE",
+      "sections": ["VOCABULARY", "GRAMMAR", "READING"],
+      "maximum": 43,
+      "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores; the reference simulation gives each question a point, and places the points on a straight line over the scale.",
+      "demands": ["part-score"],
+      "scale": {
+        "minimum": 0,
+        "maximum": 120,
+        "cites": [
+          {
+            "document": "RES",
+            "at": "1. Scoring sections and range of scores for each level",
+            "quote": "0～120"
+          }
+        ],
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "conversion": {
+        "roundTo": 1,
+        "placeholder": { "$ref": "#/scores/0/placeholder" },
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "threshold": {
+        "minimum": 38,
+        "cites": [
+          {
+            "document": "RES",
+            "at": "3. Determination of pass/fail",
+            "quote": "38 points"
+          }
+        ],
+        "demands": ["threshold-per-part"]
+      }
+    }
+  ],
+  "total": {
+    "rule": "sum",
+    "of": ["KNOWLEDGE", "LISTENING"],
+    "maximum": 180,
+    "cites": [
+      {
+        "document": "RES",
+        "at": "1. Scoring sections and range of scores for each level",
+        "quote": "Total score 0～180"
+      }
+    ],
+    "demands": ["overall-from-part-scores"],
+    "threshold": {
+      "minimum": 80,
+      "cites": [
+        {
+          "document": "RES",
+          "at": "3. Determination of pass/fail",
+          "quote": "80 points"
+        },
+        {
+          "document": "RES",
+          "at": "3. Determination of pass/fail",
+          "quote": "If there is even one scoring section where the score is below the sectional pass mark, examinees are determined to have failed, no matter how high the total score he/she might have."
+        }
+      ],
+      "demands": ["threshold-per-part"]
+    }
+  },
+  "reported": [
+    {
+      "score": "The total score",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "RES",
+          "at": "4. Notification of test results",
+          "quote": "All examinees in each level will receive a Score Report."
+        },
+        {
+          "document": "USR",
+          "at": "1. Test Result",
+          "quote": "the result of the JLPT will show \"Scores by Scoring Section,\" \"Total Score\" (the sum of the \"scores by scoring section\") and three types of \"Reference Information.\""
+        }
+      ]
+    },
+    {
+      "score": "Whether the candidate passed, and the CEFR level of who did",
+      "read": [
+        {
+          "outcome": "PASS",
+          "label": "Lulus N5, A1 CEFR (passed N5, CEFR A1), perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "RES",
+          "at": "3. Determination of pass/fail",
+          "quote": "In order to pass, (1) total score needs to be at or above the point required for passing (overall pass mark) and (2) score in each scoring section needs to be at or above the minimum point required for passing (sectional pass mark)."
+        },
+        {
+          "document": "USR",
+          "at": "3. Reference Information, CEFR Level",
+          "quote": "N5: a total score of 80 or higher is indicated as A1 level"
+        }
+      ],
+      "note": "Who passes N5 has a total of 80 or higher, so every pass is given A1."
+    },
+    {
+      "score": "The score of each scoring section",
+      "read": [
+        {
+          "outcome": "KNOWLEDGE_SCALED",
+          "label": "Language Knowledge (Vocabulary/Grammar)・Reading, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "LISTENING_SCALED",
+          "label": "Listening, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "RES",
+          "at": "1. Scoring sections and range of scores for each level",
+          "quote": "Test results are given according to scoring sections in the table below."
+        }
+      ]
+    },
+    {
+      "score": "The percentage of correct responses of vocabulary, grammar, and reading, as A, B, or C",
+      "read": [
+        {
+          "outcome": "VOCABULARY_LEVEL",
+          "label": "Vocabulary, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "GRAMMAR_LEVEL",
+          "label": "Grammar, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_LEVEL",
+          "label": "Reading, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "USR",
+          "at": "1. Test Result",
+          "quote": "the result of the JLPT will show \"Scores by Scoring Section,\" \"Total Score\" (the sum of the \"scores by scoring section\") and three types of \"Reference Information.\""
+        }
+      ]
+    },
+    {
+      "score": "The percentile rank",
+      "leftOut": "It places a candidate among those of the six latest tests, whose scores the owners alone hold.",
+      "cites": [
+        {
+          "document": "USR",
+          "at": "1. Test Result",
+          "quote": "the result of the JLPT will show \"Scores by Scoring Section,\" \"Total Score\" (the sum of the \"scores by scoring section\") and three types of \"Reference Information.\""
+        }
+      ]
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["VOCABULARY", "GRAMMAR", "READING"],
+      "reason": "The owners report the share of right answers of each area as a letter."
+    }
+  ],
+  "levels": [
+    {
+      "of": ["VOCABULARY"],
+      "table": [
+        [15, "A"],
+        [8, "B"],
+        [0, "C"]
+      ],
+      "cites": [
+        {
+          "document": "USR",
+          "at": "3. Reference Information, Percentage of Correct Responses",
+          "quote": "A percentage of correct responses is indicated for each area within the same scoring section"
+        },
+        {
+          "document": "USR",
+          "at": "3. Reference Information, Percentage of Correct Responses",
+          "quote": "A : The percentage of correct responses is 67% or higher"
+        },
+        {
+          "document": "USR",
+          "at": "3. Reference Information, Percentage of Correct Responses",
+          "quote": "B : The percentage of correct responses is between 34% and 66%"
+        },
+        {
+          "document": "USR",
+          "at": "3. Reference Information, Percentage of Correct Responses",
+          "quote": "C : The percentage of correct responses is less than 34%"
+        }
+      ],
+      "demands": ["level-from-score"],
+      "note": "67% and 34% of the 21 questions, each of 1 point, rounded up: 15 and 8."
+    },
+    {
+      "of": ["GRAMMAR"],
+      "table": [
+        [12, "A"],
+        [6, "B"],
+        [0, "C"]
+      ],
+      "cites": [
+        {
+          "document": "USR",
+          "at": "3. Reference Information, Percentage of Correct Responses",
+          "quote": "A percentage of correct responses is indicated for each area within the same scoring section"
+        }
+      ],
+      "demands": ["level-from-score"],
+      "note": "67% and 34% of the 17 questions, each of 1 point, rounded up: 12 and 6."
+    },
+    {
+      "of": ["READING"],
+      "table": [
+        [4, "A"],
+        [2, "B"],
+        [0, "C"]
+      ],
+      "cites": [
+        {
+          "document": "USR",
+          "at": "3. Reference Information, Percentage of Correct Responses",
+          "quote": "A percentage of correct responses is indicated for each area within the same scoring section"
+        }
+      ],
+      "demands": ["level-from-score"],
+      "note": "67% and 34% of the 5 questions, each of 1 point, rounded up: 4 and 2."
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "vocabulary",
+      "title": "Language Knowledge (Vocabulary)",
+      "timeLimit": {
+        "seconds": 1200,
+        "cites": [
+          {
+            "document": "TEST",
+            "at": "2. Levels, Test Sections and Test Hours",
+            "quote": "20 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "VOCABULARY",
+          "title": "Language Knowledge (Vocabulary)",
+          "questions": {
+            "count": 21,
+            "cites": [
+              {
+                "document": "NUM",
+                "at": "the table of N5, After"
+              }
+            ],
+            "note": "Kanji reading 7, Orthography 5, Contextually-defined expressions 6, and Paraphrases 3. The owners call the numbers approximate: they vary slightly from session to session."
+          },
+          "questionKinds": [
+            {
+              "task": "Kanji reading",
+              "interaction": "choice",
+              "count": 7,
+              "choices": 4,
+              "text": "ja",
+              "sentence": "underlined",
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5V",
+                  "at": "the sample questions of the part"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+            },
+            {
+              "task": "Orthography",
+              "interaction": "choice",
+              "count": 5,
+              "choices": 4,
+              "text": "ja",
+              "sentence": "underlined",
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5V",
+                  "at": "the sample questions of the part"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+            },
+            {
+              "task": "Contextually-defined expressions",
+              "interaction": "choice",
+              "count": 6,
+              "choices": 4,
+              "text": "ja",
+              "sentence": "blank",
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5V",
+                  "at": "the sample questions of the part"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+            },
+            {
+              "task": "Paraphrases",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 4,
+              "text": "ja",
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5V",
+                  "at": "the sample questions of the part"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": { "$ref": "#/scores/0/placeholder" }
+          },
+          "maximum": {
+            "points": 21,
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "grammar-reading",
+      "title": "Language Knowledge (Grammar)・Reading",
+      "timeLimit": {
+        "seconds": 2400,
+        "cites": [
+          {
+            "document": "TEST",
+            "at": "2. Levels, Test Sections and Test Hours",
+            "quote": "40 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "GRAMMAR",
+          "title": "Language Knowledge (Grammar)",
+          "questions": {
+            "count": 17,
+            "cites": [
+              {
+                "document": "NUM",
+                "at": "the table of N5, After"
+              }
+            ],
+            "note": "Sentential grammar 1 9, Sentential grammar 2 4, and Text grammar 4. The owners call the numbers approximate: they vary slightly from session to session."
+          },
+          "questionKinds": [
+            {
+              "task": "Sentential grammar 1",
+              "interaction": "choice",
+              "count": 9,
+              "choices": 4,
+              "sentence": "blank",
+              "text": "ja",
+              "furigana": true,
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "PDF pp. 3 to 7"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "non-latin-scripts-shown",
+                "furigana-shown"
+              ]
+            },
+            {
+              "task": "Sentential grammar 2",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "sentence": "starred",
+              "text": "ja",
+              "furigana": true,
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "PDF pp. 3 to 7"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "non-latin-scripts-shown",
+                "furigana-shown"
+              ]
+            },
+            {
+              "task": "Text grammar",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "PDF pp. 3 to 7"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "non-latin-scripts-shown",
+                "furigana-shown"
+              ]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [13],
+              "cites": [
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                }
+              ]
+            },
+            {
+              "questions": [4],
+              "shares": "gappedPassage",
+              "length": 150,
+              "text": "ja",
+              "furigana": true,
+              "cites": [
+                {
+                  "document": "N5G",
+                  "at": "PDF pp. 3 to 7"
+                }
+              ]
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": {
+            "points": 17,
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
+            "demands": ["part-score"]
+          }
+        },
+        {
+          "identifier": "READING",
+          "title": "Reading",
+          "questions": {
+            "count": 5,
+            "cites": [
+              {
+                "document": "NUM",
+                "at": "the table of N5, After"
+              }
+            ],
+            "note": "Comprehension of short passages 2, of mid-size passages 2, and Information retrieval 1. The owners call the numbers approximate: they vary slightly from session to session."
+          },
+          "questionKinds": [
+            {
+              "task": "Comprehension, short passages",
+              "interaction": "choice",
+              "count": 2,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "PDF pp. 3 to 7"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "non-latin-scripts-shown",
+                "furigana-shown"
+              ]
+            },
+            {
+              "task": "Comprehension, mid-size passages",
+              "interaction": "choice",
+              "count": 2,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "PDF pp. 3 to 7"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "non-latin-scripts-shown",
+                "furigana-shown"
+              ]
+            },
+            {
+              "task": "Information retrieval",
+              "interaction": "choice",
+              "count": 1,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "PDF pp. 3 to 7"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "non-latin-scripts-shown",
+                "furigana-shown"
+              ]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [1, 1],
+              "shares": "passage",
+              "length": 80,
+              "text": "ja",
+              "furigana": true,
+              "cites": [
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "the sample questions of the part"
+                }
+              ]
+            },
+            {
+              "questions": [2],
+              "shares": "passage",
+              "length": 250,
+              "text": "ja",
+              "furigana": true,
+              "cites": [
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "the sample questions of the part"
+                }
+              ]
+            },
+            {
+              "questions": [1],
+              "shares": "passage",
+              "length": 250,
+              "text": "ja",
+              "furigana": true,
+              "cites": [
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                },
+                {
+                  "document": "N5G",
+                  "at": "the sample questions of the part"
+                }
+              ]
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": {
+            "points": 5,
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "listening",
+      "title": "Listening",
+      "timeLimit": {
+        "seconds": 1800,
+        "cites": [
+          {
+            "document": "TEST",
+            "at": "2. Levels, Test Sections and Test Hours",
+            "quote": "30 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "LISTENING",
+          "title": "Listening",
+          "questions": {
+            "count": 24,
+            "cites": [
+              {
+                "document": "NUM",
+                "at": "the table of N5, After"
+              }
+            ],
+            "note": "Task-based comprehension 7, Point comprehension 6, Utterance Expressions 5, and Quick response 6. The owners call the numbers approximate: they vary slightly from session to session."
+          },
+          "questionKinds": [
+            {
+              "task": "Task-based comprehension",
+              "interaction": "choice",
+              "count": 7,
+              "choices": 4,
+              "recording": true,
+              "text": "ja",
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+            },
+            {
+              "task": "Point comprehension",
+              "interaction": "choice",
+              "count": 6,
+              "choices": 4,
+              "recording": true,
+              "text": "ja",
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+            },
+            {
+              "task": "Utterance expressions",
+              "interaction": "choice",
+              "count": 5,
+              "choices": 3,
+              "recording": true,
+              "options": "heard",
+              "figure": true,
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Quick response",
+              "interaction": "choice",
+              "count": 6,
+              "choices": 3,
+              "recording": true,
+              "options": "heard",
+              "cites": [
+                {
+                  "document": "FAQ",
+                  "at": "Are all JLPT answers computer scored?",
+                  "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+                },
+                {
+                  "document": "NUM",
+                  "at": "the table of N5, After"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": {
+            "points": 24,
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
+            "demands": ["part-score"]
+          },
+          "scale": {
+            "minimum": 0,
+            "maximum": 60,
+            "cites": [
+              {
+                "document": "RES",
+                "at": "1. Scoring sections and range of scores for each level",
+                "quote": "0～60"
+              }
+            ],
+            "demands": ["scaled-score-from-a-table"]
+          },
+          "conversion": { "$ref": "#/scores/0/conversion" },
+          "threshold": {
+            "minimum": 19,
+            "cites": [
+              {
+                "document": "RES",
+                "at": "3. Determination of pass/fail",
+                "quote": "19 points"
+              }
+            ],
+            "demands": ["threshold-per-part"]
+          }
+        }
+      ]
+    }
+  ]
+}

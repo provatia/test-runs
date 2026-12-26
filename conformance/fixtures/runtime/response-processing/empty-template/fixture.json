@@ -1,0 +1,30 @@
+{
+  "title": "An empty template names no template, so the item runs, and its outcomes stay as they started",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.6.1 \"template\" Characteristic Description",
+      "quote": "If a template identifier is given it may be used to locate an externally defined responseProcessing template."
+    }
+  ],
+  "interpretations": ["INT-129"],
+  "scenarios": ["qti/item-processing#Empty template"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": { "base": { "float": 0 } },
+            "BONUS": { "base": { "float": 1 } }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "title": "Magnification of text by 1.5 and of other content by 2 shows a paragraph at 1.5 times its size and an image at twice its size",
+  "features": ["A-30a", "A-30b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-30a Magnification",
+      "quote": "Content on a computer device's screen is magnified by the amount specified by the user. This is distinct from enlarging a font size or providing a static large print version."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-30b Magnification Zoom-amount",
+      "quote": "For candidates who have supplied zoom-amount values within the text, non-text, and all-content values for magnification in the PNP, the delivery system automatically sets the candidate preferences when the assessment session is initiated, although the candidate is still capable of modifying the settings during the assessment session."
+    }
+  ],
+  "scenarios": ["player/accessibility#Text and non-text magnified apart"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "viewportWidth": 1280,
+  "expect": {
+    "shown": [
+      {
+        "text": "The Moon orbits the Earth.",
+        "magnified": 1.5
+      },
+      {
+        "role": "img",
+        "name": "The Moon",
+        "magnified": 2
+      }
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "title": "qti-and, qti-or, and qti-any-n are decided by the operands that settle them, whatever the others are, and are NULL where a NULL leaves them open; qti-is-null is true of NULL alone, and qti-default gives the value a variable is declared with and not the one it holds",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.10 And Expression",
+      "quote": "The result is a single boolean which is true if all sub-expressions are true and false if any of them are false. If one or more sub-expressions are NULL and all others are true then the operator also results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.15 Or Expression",
+      "quote": "The result is a single boolean which is true if any of the sub-expressions are true and false if all of them are false. If one or more sub-expressions are NULL and all the others are false then the operator also results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.35 Not Expression",
+      "quote": "The result is a single boolean with a value obtained by the logical negation of the sub-expression's value."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.1 AnyN Expression",
+      "quote": "For example, if min is 3 and max is 4 and the sub-expressions have values {true,true,false,NULL} then the operator results in NULL whereas {true,false,false,NULL} results in false and {true,true,true,NULL} results in true."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.34 IsNull Expression",
+      "quote": "The result is a single boolean with a value of true if the sub-expression is NULL and false otherwise."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.3 Default Expression",
+      "quote": "This expression looks up the declaration of an item variable and returns the associated qti-default-value or NULL if no default value was declared."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "ALL_TRUE": { "base": { "boolean": true } },
+            "ONE_FALSE": { "base": { "boolean": false } },
+            "NULL_AND_FALSE": { "base": { "boolean": false } },
+            "TRUE_AND_NULL": { "base": { "boolean": true } },
+            "ONE_TRUE": { "base": { "boolean": true } },
+            "NONE_TRUE": { "base": { "boolean": false } },
+            "NULL_OR_TRUE": { "base": { "boolean": true } },
+            "FALSE_OR_NULL": { "base": { "boolean": true } },
+            "NOT_TRUE": { "base": { "boolean": false } },
+            "NOT_FALSE": { "base": { "boolean": true } },
+            "ANY_OPEN": { "base": { "boolean": true } },
+            "ANY_TOO_FEW": { "base": { "boolean": false } },
+            "ANY_ENOUGH": { "base": { "boolean": true } },
+            "ANY_TOO_MANY": { "base": { "boolean": false } },
+            "ZERO_IS_NULL": { "base": { "boolean": false } },
+            "LIMIT": { "base": { "integer": 9 } },
+            "DEFAULT_LIMIT": { "base": { "integer": 5 } },
+            "DEFAULT_OF_NONE": { "base": { "boolean": true } }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+/** The strings in Indonesian about any list that is entered from a file. */
+import { shown } from "../indonesian.ts";
+import type { ENGLISH } from "./english.ts";
+
+export const INDONESIAN: typeof ENGLISH = {
+  title: "Masukkan daftar",
+  steps: "Cara memasukkan daftar",
+  empty: "1. Isi daftar kosong ini",
+  emptyNote: (columns) => `Berkas Excel dengan kolom ${columns}.`,
+  downloadEmpty: "Unduh daftar kosong",
+  filled: "2. Masukkan yang sudah diisi",
+  filledNote: "Excel atau CSV.",
+  enter: "Masukkan daftar",
+  reading: "Daftar sedang dibaca.",
+  unreadable:
+    "Tidak ada daftar yang bisa dibaca dari berkas ini. Simpan sebagai buku kerja Excel, .xlsx, lalu pilih berkas itu.",
+  noRows: "Berkas ini tidak berisi baris di bawah nama kolomnya.",
+  toCorrect: (count) => `${shown(count)} baris perlu dibetulkan`,
+  ofLines: (count, file) =>
+    `Dari ${shown(count)} baris di ${file}. Belum ada yang dimasukkan.`,
+  nothingEntered: (file) => `${file} sudah dibaca. Belum ada yang dimasukkan.`,
+  row: "Baris",
+  column: "Kolom",
+  content: "Isinya",
+  accepted: "Yang bisa dimasukkan",
+  others: (count) => `Dan ${shown(count)} lagi.`,
+  chooseCorrected: "Pilih berkas yang sudah dibetulkan",
+  missing: "Berkas harus punya kolom ini",
+  alsoAt: (row) => `Nomor ini juga ada di baris ${shown(row)}`,
+  quote:
+    'Teks yang berisi " disimpan di antara dua tanda itu, seperti di berkas Excel',
+  headings: {
+    reference: "Nomor",
+    name: "Nama",
+    groups: "Grup",
+    room: "Ruang",
+    context_values: "Bagian pilihan",
+    email_address: "Alamat email",
+    roles: "Tugas",
+    examination: "Ujian",
+  },
+  rules: {
+    reference: "1 sampai 100 karakter, tidak diawali = + - @",
+    name: "1 sampai 200 karakter, tidak diawali = + - @",
+    groups:
+      "Nama grup, dengan ; di antara dua grup, tidak ada yang diawali = + - @, atau kosong. Satu berkas menyebut paling banyak 1.000 grup",
+    room: "1 sampai 100 karakter, tidak diawali = + - @, atau kosong",
+  },
+};

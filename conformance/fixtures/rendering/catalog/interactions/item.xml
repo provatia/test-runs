@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-catalog-interactions" title="Mars" adaptive="false" time-dependent="false" xml:lang="en">
+  <qti-response-declaration identifier="ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="DRAWING" cardinality="single" base-type="file"/>
+  <qti-response-declaration identifier="END_ATTEMPT" cardinality="single" base-type="boolean"/>
+  <qti-response-declaration identifier="EXTENDED_TEXT" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="GAP_MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="GRAPHIC_GAP_MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTSPOT" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTTEXT" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="INLINE_CHOICE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="MEDIA" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="PORTABLE_CUSTOM" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="POSITION_OBJECT" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="SELECT_POINT" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="SLIDER" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="TEXT_ENTRY" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="UPLOAD" cardinality="single" base-type="file"/>
+  <qti-item-body>
+    <qti-associate-interaction data-catalog-idref="directions-qti-associate-interaction" response-identifier="ASSOCIATE" max-associations="1">
+      <qti-prompt>Pair a planet with its moon.</qti-prompt>
+      <qti-simple-associable-choice identifier="A" match-max="1">Mars</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="B" match-max="1">Phobos</qti-simple-associable-choice>
+    </qti-associate-interaction>
+    <qti-choice-interaction response-identifier="CHOICE" max-choices="1">
+      <qti-prompt>Which planet is red?</qti-prompt>
+      <qti-simple-choice data-catalog-idref="directions-qti-simple-choice" identifier="Mars">Mars</qti-simple-choice>
+      <qti-simple-choice identifier="Venus">Venus</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-drawing-interaction data-catalog-idref="directions-qti-drawing-interaction" response-identifier="DRAWING">
+      <qti-prompt>Draw the orbit of Phobos.</qti-prompt>
+      <img src="canvas.png" alt="A blank canvas" width="300" height="200"/>
+    </qti-drawing-interaction>
+    <p><qti-end-attempt-interaction data-catalog-idref="directions-qti-end-attempt-interaction" response-identifier="END_ATTEMPT" title="Hint"/></p>
+    <qti-extended-text-interaction data-catalog-idref="directions-qti-extended-text-interaction" response-identifier="EXTENDED_TEXT">
+      <qti-prompt>Explain why Mars looks red.</qti-prompt>
+    </qti-extended-text-interaction>
+    <qti-gap-match-interaction data-catalog-idref="directions-qti-gap-match-interaction" response-identifier="GAP_MATCH" max-associations="1">
+      <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text data-catalog-idref="directions-qti-gap-text" identifier="G1" match-max="1">Phobos</qti-gap-text>
+      <qti-gap-text identifier="G2" match-max="1">Deimos</qti-gap-text>
+      <p>The larger moon of Mars is <qti-gap data-catalog-idref="directions-qti-gap" identifier="GAP1"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-graphic-associate-interaction data-catalog-idref="directions-qti-graphic-associate-interaction" response-identifier="GRAPHIC_ASSOCIATE" max-associations="1">
+      <qti-prompt>Connect two planets.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-associable-hotspot data-catalog-idref="directions-qti-associable-hotspot" identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
+      <qti-associable-hotspot identifier="H2" shape="circle" coords="240,100,30" hotspot-label="Earth" match-max="1"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-gap-match-interaction data-catalog-idref="directions-qti-graphic-gap-match-interaction" response-identifier="GRAPHIC_GAP_MATCH" max-associations="1">
+      <qti-prompt>Place the ringed planet on an orbit.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-gap-img data-catalog-idref="directions-qti-gap-img" identifier="IMG1" match-max="1">
+        <img src="saturn.svg" alt="A planet with rings" width="60" height="40"/>
+      </qti-gap-img>
+      <qti-associable-hotspot identifier="H3" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-graphic-order-interaction data-catalog-idref="directions-qti-graphic-order-interaction" response-identifier="GRAPHIC_ORDER">
+      <qti-prompt>Order the planets by size.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-hotspot-choice identifier="H4" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
+      <qti-hotspot-choice identifier="H5" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
+    </qti-graphic-order-interaction>
+    <qti-hotspot-interaction data-catalog-idref="directions-qti-hotspot-interaction" response-identifier="HOTSPOT" max-choices="1">
+      <qti-prompt>Select Earth.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-hotspot-choice identifier="H6" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
+      <qti-hotspot-choice data-catalog-idref="directions-qti-hotspot-choice" identifier="H7" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
+    </qti-hotspot-interaction>
+    <qti-hottext-interaction data-catalog-idref="directions-qti-hottext-interaction" response-identifier="HOTTEXT" max-choices="1">
+      <qti-prompt>Select the word for the path of Mars.</qti-prompt>
+      <p>Mars takes 687 days to complete one <qti-hottext data-catalog-idref="directions-qti-hottext" identifier="W1">orbit</qti-hottext> of the <qti-hottext identifier="W2">Sun</qti-hottext>.</p>
+    </qti-hottext-interaction>
+    <p>Mars has <qti-inline-choice-interaction data-catalog-idref="directions-qti-inline-choice-interaction" response-identifier="INLINE_CHOICE">
+        <qti-label data-catalog-idref="directions-qti-label">Number of moons</qti-label>
+        <qti-inline-choice data-catalog-idref="directions-qti-inline-choice" identifier="X">two moons</qti-inline-choice>
+        <qti-inline-choice identifier="Y">no moon</qti-inline-choice>
+      </qti-inline-choice-interaction>.</p>
+    <qti-match-interaction data-catalog-idref="directions-qti-match-interaction" response-identifier="MATCH" max-associations="1">
+      <qti-prompt>Match the mission with the body it explored.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice data-catalog-idref="directions-qti-simple-associable-choice" identifier="M" match-max="1">Mariner 4</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="R1" match-max="1">Mars</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-media-interaction data-catalog-idref="directions-qti-media-interaction" response-identifier="MEDIA" autostart="false" max-plays="1">
+      <qti-prompt>Listen to the tone.</qti-prompt>
+      <audio src="tone.wav"/>
+    </qti-media-interaction>
+    <qti-order-interaction data-catalog-idref="directions-qti-order-interaction" response-identifier="ORDER">
+      <qti-prompt>Arrange the planets from the Sun.</qti-prompt>
+      <qti-simple-choice identifier="C">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="D">Mars</qti-simple-choice>
+    </qti-order-interaction>
+    <qti-portable-custom-interaction data-catalog-idref="directions-qti-portable-custom-interaction" response-identifier="PORTABLE_CUSTOM" module="count"
+        custom-interaction-type-identifier="urn:fdc:provatia.com:2026:pci:count"
+        data-label="Number of moons">
+      <qti-interaction-markup>
+        <p>How many moons does Mars have?</p>
+      </qti-interaction-markup>
+    </qti-portable-custom-interaction>
+    <qti-position-object-stage>
+      <img src="stage.svg" alt="A plain on Mars" width="400" height="300"/>
+      <qti-position-object-interaction data-catalog-idref="directions-qti-position-object-interaction" response-identifier="POSITION_OBJECT" max-choices="1">
+        <img src="rover.svg" alt="A rover" width="40" height="40"/>
+      </qti-position-object-interaction>
+    </qti-position-object-stage>
+    <qti-select-point-interaction data-catalog-idref="directions-qti-select-point-interaction" response-identifier="SELECT_POINT" max-choices="1">
+      <qti-prompt>Mark a crater.</qti-prompt>
+      <img src="map.svg" alt="A map of a region of Mars" width="400" height="300"/>
+    </qti-select-point-interaction>
+    <qti-slider-interaction data-catalog-idref="directions-qti-slider-interaction" response-identifier="SLIDER" lower-bound="0" upper-bound="10" step="2">
+      <qti-prompt>How many moons larger than 1,000 km orbit Saturn?</qti-prompt>
+    </qti-slider-interaction>
+    <p>The highest volcano on Mars is <qti-text-entry-interaction data-catalog-idref="directions-qti-text-entry-interaction" response-identifier="TEXT_ENTRY"/>.</p>
+    <qti-upload-interaction data-catalog-idref="directions-qti-upload-interaction" response-identifier="UPLOAD">
+      <qti-prompt>Upload your report.</qti-prompt>
+    </qti-upload-interaction>
+  </qti-item-body>
+  <qti-catalog-info>
+    <qti-catalog id="directions-qti-associate-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-associate-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-simple-choice">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-simple-choice element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-drawing-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-drawing-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-end-attempt-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-end-attempt-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-extended-text-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-extended-text-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-gap-match-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-gap-match-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-gap-text">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-gap-text element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-gap">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-gap element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-graphic-associate-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-graphic-associate-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-associable-hotspot">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-associable-hotspot element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-graphic-gap-match-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-graphic-gap-match-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-gap-img">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-gap-img element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-graphic-order-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-graphic-order-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-hotspot-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-hotspot-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-hotspot-choice">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-hotspot-choice element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-hottext-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-hottext-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-hottext">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-hottext element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-inline-choice-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-inline-choice-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-label">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-label element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-inline-choice">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-inline-choice element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-match-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-match-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-simple-associable-choice">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-simple-associable-choice element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-media-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-media-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-order-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-order-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-portable-custom-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-portable-custom-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-position-object-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-position-object-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-select-point-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-select-point-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-slider-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-slider-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-text-entry-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-text-entry-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-upload-interaction">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-upload-interaction element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+  </qti-catalog-info>
+</qti-assessment-item>

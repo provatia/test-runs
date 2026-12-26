@@ -1,0 +1,202 @@
+/**
+ * The pages a candidate may be shown, and what each holds: what the flow
+ * gives and the pages draw, without an element or a text.
+ */
+import type {
+  AttemptAccess,
+  CandidateEntry,
+  CandidateResult,
+  CandidateResults,
+  CandidatesRead,
+  Choice,
+  EndedEntryToken,
+} from "@provatia/platform-client";
+
+/** The entry that `read` holds, if it does not say how its token ended. */
+export function entryOf(
+  read: CandidateEntry | EndedEntryToken | undefined,
+): CandidateEntry | undefined {
+  return read === undefined || "ended" in read ? undefined : read;
+}
+
+/** Why the entry page asks for an access code again. */
+export type EntryRefusal =
+  | {
+      readonly reason:
+        | "unknownCode"
+        | "withdrawn"
+        | "noAttemptLeft"
+        | "terminated"
+        | "unavailable";
+    }
+  /** The entry token, not a code: 12 hours have passed since its issue. */
+  | { readonly reason: "expired" }
+  | {
+      readonly reason: "incomplete";
+      /** How many of the code's symbols are missing. */
+      readonly missing: number;
+    }
+  | {
+      readonly reason: "notOpen";
+      /** When the candidate may enter, an RFC 3339 time. */
+      readonly opensAt: string;
+      /** The room they sit in, where they have one. */
+      readonly room: string | undefined;
+    }
+  | {
+      /** The entry was moved to another examination, which has its own code. */
+      readonly reason: "moved";
+      /** The title of that examination. */
+      readonly title: string;
+      /** When it opens, an RFC 3339 time. */
+      readonly opensAt: string;
+    }
+  | {
+      readonly reason: "safeExamBrowser";
+      /**
+       * The address that opens Safe Exam Browser with the examination's
+       * configuration, under the scheme `sebs`, or `seb` for `http`.
+       */
+      readonly opening: string;
+    };
+
+/** Why a press of Start did not start the attempt. */
+export type StartRefusal =
+  /** The kernel refused what the examination starts attempts with. */
+  | "notStarted"
+  /** Every attempt of the examination is suspended until it is resumed. */
+  | "suspended"
+  /** The start code typed is not the one the invigilator announces. */
+  | "startCodeWrong"
+  /** The operator has suspended the organisation. */
+  | "serviceSuspended"
+  /** No coordinator has released the start code yet. */
+  | "startCodeNotReleased"
+  /** The assessment platform or the kernel did not answer. */
+  | "unavailable";
+
+/** How an attempt ended, or the examination with it. */
+export type End = "ended" | "timeElapsed" | "terminated" | "over";
+
+/** The row of an entry on its examination's score board. */
+export interface BoardPlace {
+  /** The entry's number. */
+  readonly number: number;
+  /** The examination, whose identifier the board's address holds. */
+  readonly examination: string;
+}
+
+/** The row of `entry` on the score board, where its examination has one on. */
+export function boardOf({
+  entry_number: number,
+  score_board: examination,
+}: CandidateEntry): BoardPlace | undefined {
+  return number === undefined || examination === undefined
+    ? undefined
+    : { number, examination };
+}
+
+/** The result page. */
+export interface ResultView {
+  readonly page: "result";
+  /** The candidate's name. */
+  readonly name: string;
+  /** The released results. */
+  readonly read: CandidateResults;
+  /** The attempt whose review was last asked for and could not be opened. */
+  readonly unopened: string | undefined;
+  /** Whether that was for the suspension of the organisation. */
+  readonly isSuspended?: boolean;
+  /** The entry's row on the score board, if it has one. */
+  readonly board?: BoardPlace | undefined;
+}
+
+/**
+ * The page that says how an attempt ended, and, where the examination
+ * offers it, the choice to keep or cancel its result.
+ */
+export interface EndView {
+  readonly page: "end";
+  /**
+   * How the attempt ended; `undefined` where the page did not follow it, as
+   * one opened with the access code again while the choice is open.
+   */
+  readonly end: End | undefined;
+  /**
+   * Whether every answer is known to be saved, as the player says once the
+   * kernel has answered for the last of them.
+   */
+  readonly allSaved: boolean;
+  /** The entry, or how its token ended, as last read, if it was. */
+  readonly entry: CandidateEntry | EndedEntryToken | undefined;
+  /**
+   * When the attempt ended: as its result says, or before that by the clock
+   * of the device, where the candidate ended it on this page.
+   */
+  readonly endedAt?: string | undefined;
+  /**
+   * Where the result is released as the attempt is completed: the results,
+   * the last that of the attempt, once they are read, or `"awaited"` until
+   * then.
+   */
+  readonly result?: ResultView | "awaited";
+  /** The result the candidate keeps or cancels, until they choose. */
+  readonly choice?: CandidateResult;
+  /** What the candidate chose. */
+  readonly chosen?: Choice;
+}
+
+/** The page a candidate is shown. */
+export type View =
+  | { readonly page: "reading" }
+  | {
+      readonly page: "entry";
+      readonly refusal: EntryRefusal | undefined;
+      /** Whether an access code is being checked. */
+      readonly isEntering: boolean;
+    }
+  | {
+      readonly page: "waiting";
+      readonly entry: CandidateEntry;
+      /** Whether the assessment platform left the last requests unanswered. */
+      readonly isOffline: boolean;
+      /** The released results of the entry's earlier attempts, if any. */
+      readonly earlier?: ResultView;
+    }
+  | {
+      readonly page: "start";
+      readonly entry: CandidateEntry;
+      /** The released results of the entry's earlier attempts, if any. */
+      readonly earlier?: ResultView;
+      /** Whether the assessment platform left the last requests unanswered. */
+      readonly isOffline: boolean;
+      /** Whether the attempt is being started. */
+      readonly isStarting: boolean;
+      /** Why the last press of Start did not start it, if it did not. */
+      readonly refusal: StartRefusal | undefined;
+      /** The start code typed, kept while the page is open. */
+      readonly startCode?: string;
+    }
+  | { readonly page: "attempt"; readonly access: AttemptAccess }
+  | { readonly page: "serviceSuspended" }
+  | EndView
+  | { readonly page: "closed"; readonly candidatesRead: CandidatesRead }
+  | {
+      readonly page:
+        "admissionOver" | "elsewhere" | "refused" | "waitingElsewhere";
+    }
+  | { readonly page: "unanswered" }
+  | ResultView
+  | { readonly page: "review"; readonly access: AttemptAccess };
+
+/** The view of the page `Page`. */
+export type ViewOf<Page extends View["page"]> = Extract<
+  View,
+  { readonly page: Page }
+>;
+
+/** The page of a candidate whose code is accepted. */
+export type EnteredView = Exclude<
+  View,
+  { readonly page: "entry" | "reading" | "unanswered" }
+>;

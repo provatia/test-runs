@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="presented-template-block" title="Distance to the Moon" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="UNIT">
+      <qti-base-value base-type="identifier">metric</qti-base-value>
+    </qti-set-template-value>
+  </qti-template-processing>
+  <qti-item-body>
+    <qti-template-block id="metric" template-identifier="UNIT" identifier="metric" show-hide="show">
+      <qti-content-body><p>The Moon is 384,400 km away.</p></qti-content-body>
+    </qti-template-block>
+    <qti-template-block id="imperial" template-identifier="UNIT" identifier="imperial">
+      <qti-content-body><p>The Moon is 238,900 miles away.</p></qti-content-body>
+    </qti-template-block>
+    <qti-template-block id="estimate" template-identifier="UNIT" identifier="metric" show-hide="hide">
+      <qti-content-body><p>The Moon is a quarter of a million miles away.</p></qti-content-body>
+    </qti-template-block>
+  </qti-item-body>
+</qti-assessment-item>

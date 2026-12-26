@@ -1,0 +1,138 @@
+{
+  "title": "An active additional-directions support presents, at each interaction but a choice interaction and at each choice, gap, and label of an interaction that refers to a catalog, the additional-directions card of that catalog",
+  "features": [
+    "I-14",
+    "A-5",
+    "Q-1",
+    "Q-2",
+    "Q-3",
+    "Q-4",
+    "Q-5",
+    "Q-6",
+    "Q-7",
+    "Q-8",
+    "Q-9",
+    "Q-10",
+    "Q-11",
+    "Q-12",
+    "Q-13",
+    "Q-14",
+    "Q-15",
+    "Q-16",
+    "Q-17",
+    "Q-18",
+    "Q-19",
+    "Q-20",
+    "Q-21"
+  ],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-5 additional-directions",
+      "quote": "When item content contains additional-directions within a catalog, that content is presented to candidates who have the support listed in their PNP."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Directions at the qti-associate-interaction element."
+      },
+      {
+        "text": "Directions at the qti-simple-choice element."
+      },
+      {
+        "text": "Directions at the qti-drawing-interaction element."
+      },
+      {
+        "text": "Directions at the qti-end-attempt-interaction element."
+      },
+      {
+        "text": "Directions at the qti-extended-text-interaction element."
+      },
+      {
+        "text": "Directions at the qti-gap-match-interaction element."
+      },
+      {
+        "text": "Directions at the qti-gap-text element."
+      },
+      {
+        "text": "Directions at the qti-gap element."
+      },
+      {
+        "text": "Directions at the qti-graphic-associate-interaction element."
+      },
+      {
+        "text": "Directions at the qti-associable-hotspot element."
+      },
+      {
+        "text": "Directions at the qti-graphic-gap-match-interaction element."
+      },
+      {
+        "text": "Directions at the qti-gap-img element."
+      },
+      {
+        "text": "Directions at the qti-graphic-order-interaction element."
+      },
+      {
+        "text": "Directions at the qti-hotspot-interaction element."
+      },
+      {
+        "text": "Directions at the qti-hotspot-choice element."
+      },
+      {
+        "text": "Directions at the qti-hottext-interaction element."
+      },
+      {
+        "text": "Directions at the qti-hottext element."
+      },
+      {
+        "text": "Directions at the qti-inline-choice-interaction element."
+      },
+      {
+        "text": "Directions at the qti-label element."
+      },
+      {
+        "text": "Directions at the qti-inline-choice element."
+      },
+      {
+        "text": "Directions at the qti-match-interaction element."
+      },
+      {
+        "text": "Directions at the qti-simple-associable-choice element."
+      },
+      {
+        "text": "Directions at the qti-media-interaction element."
+      },
+      {
+        "text": "Directions at the qti-order-interaction element."
+      },
+      {
+        "text": "Directions at the qti-portable-custom-interaction element."
+      },
+      {
+        "text": "Directions at the qti-position-object-interaction element."
+      },
+      {
+        "text": "Directions at the qti-select-point-interaction element."
+      },
+      {
+        "text": "Directions at the qti-slider-interaction element."
+      },
+      {
+        "text": "Directions at the qti-text-entry-interaction element."
+      },
+      {
+        "text": "Directions at the qti-upload-interaction element."
+      }
+    ]
+  }
+}

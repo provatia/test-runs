@@ -1,0 +1,43 @@
+{
+  "title": "Drawing a line on the PNG canvas of a drawing interaction records a PNG file that shows the line",
+  "features": ["Q-3"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-3 Drawing Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.4.3 Drawing Interaction",
+      "quote": "It must be bound to a response variable with base-type file and single cardinality. The result is a file in the same format as the original image."
+    }
+  ],
+  "interpretations": ["INT-035"],
+  "scenarios": ["player/rendering#Drawing"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "draw",
+      "interaction": "RESPONSE",
+      "points": [
+        [40, 160],
+        [150, 40],
+        [260, 160]
+      ]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "file": {
+            "mime": "image/png"
+          }
+        }
+      }
+    },
+    "drawn": ["RESPONSE"]
+  }
+}

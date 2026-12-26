@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-suppressed-speech-content" title="The Moon" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="MOON" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
+  <qti-assessment-stimulus-ref identifier="suppressed-speech-passage" href="passage.xml" title="The passage on Mars"/>
+  <qti-item-body>
+    <p data-qti-suppress-tts="screen-reader" id="p" aria-hidden="false">The planets:
+      <a data-qti-suppress-tts="screen-reader" id="a" href="https://example.org/mercury">Mercury</a>
+      <abbr data-qti-suppress-tts="screen-reader" id="abbr">AU</abbr>
+      <acronym data-qti-suppress-tts="screen-reader" id="acronym">NASA</acronym>
+      <b data-qti-suppress-tts="screen-reader" id="b">Venus</b>
+      <bdi data-qti-suppress-tts="screen-reader" id="bdi">Earth</bdi>
+      <bdo data-qti-suppress-tts="screen-reader" id="bdo" dir="rtl">Mars</bdo>
+      <big data-qti-suppress-tts="screen-reader" id="big">Jupiter</big>
+      <br data-qti-suppress-tts="screen-reader" id="br"/>
+      <cite data-qti-suppress-tts="screen-reader" id="cite">The Planets</cite>
+      <code data-qti-suppress-tts="screen-reader" id="code">orbit()</code>
+      <dfn data-qti-suppress-tts="screen-reader" id="dfn">aphelion</dfn>
+      <em data-qti-suppress-tts="screen-reader" id="em">Saturn</em>
+      <i data-qti-suppress-tts="screen-reader" id="i">Uranus</i>
+      <img data-qti-suppress-tts="screen-reader" id="img" src="moon.svg" alt="The Moon"/>
+      <kbd data-qti-suppress-tts="screen-reader" id="kbd">M</kbd>
+      <label data-qti-suppress-tts="screen-reader" id="label">Neptune</label>
+      <q data-qti-suppress-tts="screen-reader" id="q">a pale blue dot</q>
+      <ruby data-qti-suppress-tts="screen-reader" id="ruby">
+        <rb data-qti-suppress-tts="screen-reader" id="rb">Mars</rb>
+        <rt data-qti-suppress-tts="screen-reader" id="rt">red</rt>
+        <rtc data-qti-suppress-tts="screen-reader" id="rtc">
+          <rt data-qti-suppress-tts="screen-reader" id="rt-2">planet</rt>
+        </rtc>
+      </ruby>
+      <samp data-qti-suppress-tts="screen-reader" id="samp">687 days</samp>
+      <small data-qti-suppress-tts="screen-reader" id="small">Ceres</small>
+      <span data-qti-suppress-tts="screen-reader" id="span">Pluto</span>
+      <strong data-qti-suppress-tts="screen-reader" id="strong">Eris</strong>
+      <sub data-qti-suppress-tts="screen-reader" id="sub">2</sub>
+      <sup data-qti-suppress-tts="screen-reader" id="sup">3</sup>
+      <tt data-qti-suppress-tts="screen-reader" id="tt">AU</tt>
+      <var data-qti-suppress-tts="screen-reader" id="var">r</var>
+      <picture data-qti-suppress-tts="screen-reader" id="picture">
+        <source srcset="moon.svg"/>
+        <img data-qti-suppress-tts="screen-reader" id="img-2" src="moon.svg" alt="The Moon again"/>
+      </picture>
+      <object data-qti-suppress-tts="screen-reader" id="object" type="image/png" data="moon.png">The Moon in a photograph</object>
+    </p>
+    <address data-qti-suppress-tts="screen-reader" id="address">Mission control</address>
+    <article data-qti-suppress-tts="screen-reader" id="article">The Moon has no air.</article>
+    <aside data-qti-suppress-tts="screen-reader" id="aside">The Moon is moving away from Earth.</aside>
+    <blockquote data-qti-suppress-tts="screen-reader" id="blockquote">
+      <p data-qti-suppress-tts="screen-reader" id="p-2">That's one small step.</p>
+    </blockquote>
+    <div data-qti-suppress-tts="screen-reader" id="div">The Moon orbits Earth.
+      <details data-qti-suppress-tts="screen-reader" id="details" open="true">
+        <summary data-qti-suppress-tts="screen-reader" id="summary">Phases</summary>
+        <p data-qti-suppress-tts="screen-reader" id="p-3">The Moon has eight phases.</p>
+      </details>
+    </div>
+    <dl data-qti-suppress-tts="screen-reader" id="dl">
+      <dt data-qti-suppress-tts="screen-reader" id="dt">Perigee</dt>
+      <dd data-qti-suppress-tts="screen-reader" id="dd">The nearest point.</dd>
+    </dl>
+    <figure data-qti-suppress-tts="screen-reader" id="figure">
+      <img data-qti-suppress-tts="screen-reader" id="img-3" src="moon.svg" alt="The Moon once more"/>
+      <figcaption data-qti-suppress-tts="screen-reader" id="figcaption">The full Moon</figcaption>
+    </figure>
+    <footer data-qti-suppress-tts="screen-reader" id="footer">Data from the mission.</footer>
+    <h1 data-qti-suppress-tts="screen-reader" id="h1" role="heading">The Moon</h1>
+    <h2 data-qti-suppress-tts="screen-reader" id="h2">Its surface</h2>
+    <h3 data-qti-suppress-tts="screen-reader" id="h3">Its craters</h3>
+    <h4 data-qti-suppress-tts="screen-reader" id="h4">Its seas</h4>
+    <h5 data-qti-suppress-tts="screen-reader" id="h5">Its poles</h5>
+    <h6 data-qti-suppress-tts="screen-reader" id="h6">Its ice</h6>
+    <header data-qti-suppress-tts="screen-reader" id="header">Lunar facts</header>
+    <hr data-qti-suppress-tts="screen-reader" id="hr"/>
+    <nav data-qti-suppress-tts="screen-reader" id="nav">Facts, phases, and tides</nav>
+    <ol data-qti-suppress-tts="screen-reader" id="ol">
+      <li data-qti-suppress-tts="screen-reader" id="li">New Moon</li>
+    </ol>
+    <pre data-qti-suppress-tts="screen-reader" id="pre">27.3 days</pre>
+    <section data-qti-suppress-tts="screen-reader" id="section">The tides follow the Moon.</section>
+    <table data-qti-suppress-tts="screen-reader" id="table">
+      <caption data-qti-suppress-tts="screen-reader" id="caption">Moons</caption>
+      <colgroup data-qti-suppress-tts="screen-reader" id="colgroup">
+        <col data-qti-suppress-tts="screen-reader" id="col"/>
+      </colgroup>
+      <thead data-qti-suppress-tts="screen-reader" id="thead">
+        <tr data-qti-suppress-tts="screen-reader" id="tr">
+          <th data-qti-suppress-tts="screen-reader" id="th">Planet</th>
+        </tr>
+      </thead>
+      <tbody data-qti-suppress-tts="screen-reader" id="tbody">
+        <tr data-qti-suppress-tts="screen-reader" id="tr-2">
+          <td data-qti-suppress-tts="screen-reader" id="td">Earth</td>
+        </tr>
+      </tbody>
+      <tfoot data-qti-suppress-tts="screen-reader" id="tfoot">
+        <tr data-qti-suppress-tts="screen-reader" id="tr-3">
+          <td data-qti-suppress-tts="screen-reader" id="td-2">One moon</td>
+        </tr>
+      </tfoot>
+    </table>
+    <ul data-qti-suppress-tts="screen-reader" id="ul">
+      <li data-qti-suppress-tts="screen-reader" id="li-2">Full Moon</li>
+    </ul>
+    <audio data-qti-suppress-tts="screen-reader" id="audio" controls="controls"/>
+    <video data-qti-suppress-tts="screen-reader" id="video" width="160" height="90" controls="controls"/>
+    <qti-choice-interaction response-identifier="MOON" max-choices="1">
+      <qti-prompt data-qti-suppress-tts="screen-reader" id="moon-prompt">Which moon of Mars is the larger?</qti-prompt>
+      <qti-simple-choice identifier="Phobos">Phobos</qti-simple-choice>
+      <qti-simple-choice identifier="Deimos">Deimos</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-feedback-block data-qti-suppress-tts="screen-reader" outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-block">
+      <qti-content-body>
+        <p>Phobos is the larger moon.</p>
+      </qti-content-body>
+    </qti-feedback-block>
+    <p>Mars is <qti-feedback-inline data-qti-suppress-tts="screen-reader" outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-inline">the fourth planet</qti-feedback-inline> and is <qti-template-inline data-qti-suppress-tts="screen-reader" template-identifier="UNIT" identifier="km" show-hide="show" id="template-inline">228 million km</qti-template-inline> from the Sun.</p>
+    <qti-template-block data-qti-suppress-tts="screen-reader" template-identifier="UNIT" identifier="km" show-hide="show" id="template-block">
+      <qti-content-body>
+        <p>Distances are given in kilometres.</p>
+      </qti-content-body>
+    </qti-template-block>
+    <qti-rubric-block data-qti-suppress-tts="screen-reader" view="candidate" use="instructions" id="rubric-block">
+      <qti-content-body>
+        <p>Answer from the passage.</p>
+      </qti-content-body>
+    </qti-rubric-block>
+  </qti-item-body>
+</qti-assessment-item>

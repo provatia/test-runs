@@ -1,0 +1,112 @@
+{
+  "title": "Sums, products, differences, minima, and maxima of integers are integers and one float makes them floats, each number of a container counts, an integer quotient is rounded down where the division leaves a remainder, and a division by 0 is NULL",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.40 Sum Expression",
+      "quote": "The result is a single float or, if all sub-expressions are of integer type, a single integer that corresponds to the sum of the numerical values of the sub-expressions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.16 Product Expression",
+      "quote": "The result is a single float or, if all sub-expressions are of integer type, a single integer that corresponds to the product of the numerical values of the sub-expressions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.31 Subtract Expression",
+      "quote": "The result is a single float or, if both sub-expressions are of integer type, a single integer that corresponds to the first value minus the second."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.13 Min Expression",
+      "quote": "The result is a single float, or, if all sub-expressions are of integer type, a single integer, equal in value to the smallest of the argument values, i.e. the result is the argument closest to negative infinity."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.14 Max Expression",
+      "quote": "The qti-max operator takes 1 or more sub-expressions which all have numerical base-types and may have single, multiple or ordered cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.19 Divide Expression",
+      "quote": "if it is zero or the resulting value is outside the value set defined by float (not including positive and negative infinity) then the operator should result in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.24 Integer Divide Expression",
+      "quote": "The result is the single integer that corresponds to the first expression (x) divided by the second expression (y) rounded down to the greatest integer (i) such that i LTE (x/y)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.25 Integer Modulus Expression",
+      "quote": "If z is the result of the corresponding qti-integer-divide operator then the result is x-z*y. If y is 0, or if either of the sub-expressions is NULL then the operator results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.11 GCD Expression",
+      "quote": "If all the arguments are zero, the result is 0, gcd(0,0)=0; authors should beware of this in calculations which require division by the gcd of random values. If some, but not all, of the arguments are zero, the result is the gcd of the non-zero arguments, gcd(0,n)=n if n!=0."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.12 LCM Expression",
+      "quote": "If any argument is zero, the result is 0, lcm(0,n)=0;"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.30 Power Expression",
+      "quote": "The result is a single float that corresponds to the first expression raised to the power of the second."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.33 Integer to Float Expression",
+      "quote": "The result is a value of base-type float with the same numeric value."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "integer": -7 } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "SUM_OF_INTEGERS": { "base": { "integer": 12 } },
+            "SUM_WITH_FLOAT": { "base": { "float": 2.5 } },
+            "PRODUCT_OF_INTEGERS": { "base": { "integer": -24 } },
+            "PRODUCT_WITH_FLOAT": { "base": { "float": 1.5 } },
+            "DIFFERENCE_OF_INTEGERS": { "base": { "integer": -10 } },
+            "DIFFERENCE_WITH_FLOAT": { "base": { "float": -1.5 } },
+            "MINIMUM_OF_INTEGERS": { "base": { "integer": -7 } },
+            "MINIMUM_WITH_FLOAT": { "base": { "float": -2 } },
+            "MAXIMUM_OF_INTEGERS": { "base": { "integer": 3 } },
+            "MAXIMUM_WITH_FLOAT": { "base": { "float": 3 } },
+            "QUOTIENT": { "base": { "float": -3.5 } },
+            "QUOTIENT_BY_ZERO": { "base": { "boolean": true } },
+            "INTEGER_QUOTIENT": { "base": { "integer": -3 } },
+            "INTEGER_QUOTIENT_WITHOUT_REMAINDER": { "base": { "integer": -2 } },
+            "INTEGER_QUOTIENT_BY_ZERO": { "base": { "boolean": true } },
+            "REMAINDER": { "base": { "integer": 2 } },
+            "REMAINDER_OF_NEGATIVE_DIVISOR": { "base": { "integer": -1 } },
+            "REMAINDER_BY_ZERO": { "base": { "boolean": true } },
+            "DIVISOR": { "base": { "integer": 6 } },
+            "DIVISOR_OF_ZEROS": { "base": { "integer": 0 } },
+            "COMMON_MULTIPLE": { "base": { "integer": 12 } },
+            "COMMON_MULTIPLE_WITH_ZERO": { "base": { "integer": 0 } },
+            "POWER": { "base": { "float": 1024 } },
+            "AS_FLOAT": { "base": { "float": -7 } }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "title": "27 right answers by the end of Listening give 145, the least score of A1, and 38 at the end of the test 200, the least of A2.2, a wrong one nothing, and the total is the scaled score, with a question of Script opened again and its answer changed",
+  "session": { "at": "2026-12-14T09:00:00+07:00", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-12-14T09:02:55+07:00",
+      "answers": { "SCRIPT": "BBCABCABCABC" }
+    },
+    {
+      "at": "2026-12-14T09:02:58+07:00",
+      "answers": { "SCRIPT": "A..........." }
+    },
+    { "at": "2026-12-14T09:03:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T09:05:55+07:00",
+      "answers": { "CONVERSATION": "ABCDABABCABC" }
+    },
+    { "at": "2026-12-14T09:06:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T09:07:55+07:00",
+      "answers": { "LISTENING": "ABA..C......" }
+    },
+    {
+      "at": "2026-12-14T09:08:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "reading", "item": "READING-01" },
+          "variables": {
+            "JFT": { "base": { "float": 27 } },
+            "JFT_SCALED": { "base": { "float": 145 } },
+            "SCORE": { "base": { "float": 145 } },
+            "JFT_SCALED_LEVEL": { "base": { "string": "A1" } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:10:55+07:00",
+      "answers": { "READING": "ABCABCABCABA" }
+    },
+    {
+      "at": "2026-12-14T09:11:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "SCRIPT": { "base": { "float": 12 } },
+            "CONVERSATION": { "base": { "float": 12 } },
+            "LISTENING": { "base": { "float": 3 } },
+            "READING": { "base": { "float": 11 } },
+            "JFT": { "base": { "float": 38 } },
+            "JFT_SCALED": { "base": { "float": 200 } },
+            "SCORE": { "base": { "float": 200 } },
+            "JFT_SCALED_LEVEL": { "base": { "string": "A2.2 (A2)" } }
+          }
+        }
+      }
+    }
+  ]
+}

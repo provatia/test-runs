@@ -1,0 +1,137 @@
+{
+  "title": "Listening Comprehension closes 35 minutes after the test starts and none of its questions opens again, Structure and Written Expression closes 25 minutes after it starts, each refusing an answer a second later and going on to the next, Reading Comprehension opens with its 55 minutes, and the answers given before count",
+  "session": {
+    "at": "2027-02-06T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-02-06T08:00:10+07:00",
+      "answers": {
+        "LISTENING": "A................................................."
+      }
+    },
+    {
+      "at": "2027-02-06T08:34:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "listening": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-02-06T08:35:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "structure",
+            "item": "STRUCTURE-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-02-06T08:35:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-02-06T08:35:12+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-01"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "structure",
+            "item": "STRUCTURE-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-02-06T08:35:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-02-06T08:59:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "STRUCTURE-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "structure": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-02-06T09:00:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "STRUCTURE-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "reading",
+            "item": "READING-01"
+          },
+          "remaining": {
+            "reading": 3299
+          },
+          "variables": {
+            "LISTENING": {
+              "base": {
+                "float": 1
+              }
+            },
+            "STRUCTURE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

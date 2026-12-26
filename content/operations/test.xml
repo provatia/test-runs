@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="operations-mars" title="Mars report">
+  <qti-outcome-declaration identifier="DONE" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FOUND" cardinality="single" base-type="identifier"/>
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-item-session-control allow-comment="true" show-feedback="true" show-solution="true"/>
+    <qti-assessment-section identifier="S1" title="Mars" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/report.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="items/red-planet.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="items/orbit.xml"/>
+      <qti-assessment-item-ref identifier="I4" href="items/tone.xml"/>
+      <qti-assessment-item-ref identifier="I5" href="items/moons.xml">
+        <qti-item-session-control validate-responses="true"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="DONE">
+      <qti-base-value base-type="identifier">done</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-outcome-condition>
+      <qti-outcome-if>
+        <qti-gte>
+          <qti-variable identifier="I2.SCORE"/>
+          <qti-base-value base-type="float">1</qti-base-value>
+        </qti-gte>
+        <qti-set-outcome-value identifier="FOUND">
+          <qti-base-value base-type="identifier">red-planet</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-outcome-if>
+    </qti-outcome-condition>
+  </qti-outcome-processing>
+  <qti-test-feedback access="during" outcome-identifier="FOUND" show-hide="show" identifier="red-planet">
+    <qti-content-body>
+      <p>You have found the red planet.</p>
+    </qti-content-body>
+  </qti-test-feedback>
+  <qti-test-feedback access="atEnd" outcome-identifier="DONE" show-hide="show" identifier="done">
+    <qti-content-body>
+      <p>You have finished the Mars report.</p>
+    </qti-content-body>
+  </qti-test-feedback>
+</qti-assessment-test>

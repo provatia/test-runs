@@ -1,0 +1,60 @@
+{
+  "title": "A branch rule to an item that the selection of its section left out is passed over, and the next rule that holds is followed",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23 BranchRule Class Description",
+      "quote": "If the expression evaluates to 'true' the test jumps forward to the item, section or part referred to by the target identifier."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23 BranchRule Class Description",
+      "quote": "In the case of an item or section, the target must refer to an item or section in the same test-part that has not yet been presented."
+    }
+  ],
+  "interpretations": ["INT-126"],
+  "scenarios": [
+    "qti/test-processing#Branch rule to an item the session does not present"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "presented": ["I1", "I3", "I4"]
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          }
+        }
+      }
+    }
+  ]
+}

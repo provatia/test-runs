@@ -1,0 +1,41 @@
+{
+  "title": "Ordering the hotspots H3, H1, and H2 of a graphic order interaction with max-choices of 2 records the ordered list H3, H1, and the third takes no place",
+  "features": ["Q-9"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-9 Graphic Order Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.2 Graphic Order Interaction",
+      "quote": "The candidate's task is to impose an ordering on the areas (hotspots)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.61.2 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that the candidate may select and order when responding to the interaction."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "scenarios": ["player/rendering#Graphic order"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "order",
+      "interaction": "RESPONSE",
+      "choices": ["H3", "H1", "H2"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["H3", "H1"]
+        }
+      }
+    }
+  }
+}

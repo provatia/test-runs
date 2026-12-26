@@ -1,0 +1,684 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rendering fixture",
+  "description": "What a delivery system gives a player to show, the actions a candidate performs on it, and what the player must show and record. conformance/README.md describes the format.",
+  "type": "object",
+  "required": ["title", "sources", "subject", "expect"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "features": {
+      "$ref": "fixture-definitions.schema.json#/$defs/features"
+    },
+    "sources": {
+      "$ref": "fixture-definitions.schema.json#/$defs/sources"
+    },
+    "interpretations": {
+      "$ref": "fixture-definitions.schema.json#/$defs/interpretations"
+    },
+    "scenarios": {
+      "$ref": "fixture-definitions.schema.json#/$defs/scenarios"
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "$ref": "fixture-definitions.schema.json#/$defs/path"
+        },
+        "test": {
+          "$ref": "fixture-definitions.schema.json#/$defs/path"
+        },
+        "pnp": {
+          "$ref": "fixture-definitions.schema.json#/$defs/path"
+        },
+        "responses": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "$ref": "fixture-definitions.schema.json#/$defs/value"
+          }
+        },
+        "review": {
+          "const": true
+        },
+        "refusal": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "min-choices",
+                "max-choices",
+                "min-associations",
+                "max-associations",
+                "match-min",
+                "match-max",
+                "required",
+                "min-strings",
+                "max-strings",
+                "pattern-mask",
+                "min-plays"
+              ]
+            }
+          }
+        },
+        "testFeedback": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/testFeedback"
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": ["item"]
+        },
+        {
+          "required": ["testFeedback"]
+        }
+      ],
+      "dependentRequired": {
+        "responses": ["item"],
+        "review": ["item"],
+        "refusal": ["item"],
+        "testFeedback": ["test"],
+        "pnp": ["item"]
+      }
+    },
+    "host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "viewportWidth": {
+      "type": "integer",
+      "minimum": 320
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    },
+    "expect": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "responses": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "$ref": "fixture-definitions.schema.json#/$defs/value"
+          }
+        },
+        "drawn": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/interaction"
+          }
+        },
+        "submitted": {
+          "type": "boolean"
+        },
+        "spoken": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unspoken": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "shown": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/observation"
+          }
+        },
+        "hidden": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/observation"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "interaction": {
+      "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+    },
+    "testFeedback": {
+      "type": "object",
+      "required": ["access", "outcome", "identifier"],
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "enum": ["during", "atEnd"]
+        },
+        "outcome": {
+          "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+        },
+        "identifier": {
+          "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+        }
+      }
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "interaction", "choice"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "select"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "choice": {
+              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "choice"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "read"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "choice": {
+              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "choice"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "deselect"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "choice": {
+              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "type"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "string": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "choices"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "order"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "choices": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "pair"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "associate"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "pair": {
+              "$ref": "fixture-definitions.schema.json#/$defs/pair"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "point"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "point"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "point": {
+              "$ref": "fixture-definitions.schema.json#/$defs/point"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "slide"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "value": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "play"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "file"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "upload"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "file": {
+              "allOf": [
+                {
+                  "$ref": "fixture-definitions.schema.json#/$defs/file"
+                },
+                {
+                  "required": ["data", "name"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "points"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "draw"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "points": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "fixture-definitions.schema.json#/$defs/point"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "activate"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "interaction", "choice"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "reveal"
+            },
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "choice": {
+              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "listen"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "pause"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "return"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "support", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "open"
+            },
+            "support": {
+              "type": "string",
+              "minLength": 1
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "size"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "magnify"
+            },
+            "size": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "recolor"
+            }
+          }
+        }
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": ["text"]
+        },
+        {
+          "required": ["role"]
+        },
+        {
+          "required": ["control", "within"]
+        },
+        {
+          "required": ["media"]
+        },
+        {
+          "required": ["id"]
+        }
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "control": {
+          "enum": ["choice", "play", "rewind"]
+        },
+        "media": {
+          "enum": ["audio", "video"]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "within": {
+          "type": "object",
+          "required": ["interaction"],
+          "additionalProperties": false,
+          "properties": {
+            "interaction": {
+              "$ref": "#/$defs/interaction"
+            },
+            "choice": {
+              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+            }
+          }
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "characters": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "language": {
+          "type": "string"
+        },
+        "direction": {
+          "enum": ["ltr", "rtl"]
+        },
+        "style": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "attributes": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z-]*$"
+          },
+          "additionalProperties": {
+            "type": ["string", "null"]
+          }
+        },
+        "above": {
+          "type": "string",
+          "minLength": 1
+        },
+        "beside": {
+          "type": "string",
+          "minLength": 1
+        },
+        "after": {
+          "type": "string",
+          "minLength": 1
+        },
+        "container": {
+          "type": "object",
+          "required": ["with", "width"],
+          "additionalProperties": false,
+          "properties": {
+            "with": {
+              "type": "string",
+              "minLength": 1
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "at": {
+          "$ref": "fixture-definitions.schema.json#/$defs/point"
+        },
+        "block": {
+          "const": true
+        },
+        "modal": {
+          "const": true
+        },
+        "monospace": {
+          "const": true
+        },
+        "playing": {
+          "const": true
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "controls": {
+          "const": true
+        },
+        "captions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "showing": {
+          "type": "string",
+          "minLength": 1
+        },
+        "magnified": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "recolored": {
+          "const": true
+        },
+        "background": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lightOnDark": {
+          "const": true
+        },
+        "lineHeight": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "fontSizeOf": {
+          "type": "string",
+          "minLength": 1
+        },
+        "highlight": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

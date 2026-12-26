@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="template-constraint-never-holds" title="Constraint" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="A" cardinality="single" base-type="integer">
+    <qti-default-value><qti-value>3</qti-value></qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="B" cardinality="single" base-type="integer"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="A"><qti-random-integer min="4" max="9"/></qti-set-template-value>
+    <qti-template-constraint>
+      <qti-gt><qti-variable identifier="A"/><qti-null/></qti-gt>
+    </qti-template-constraint>
+    <qti-set-template-value identifier="B">
+      <qti-sum><qti-variable identifier="A"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum>
+    </qti-set-template-value>
+  </qti-template-processing>
+  <qti-item-body>
+    <p id="number">The number is <qti-printed-variable identifier="A"/>.</p>
+  </qti-item-body>
+</qti-assessment-item>

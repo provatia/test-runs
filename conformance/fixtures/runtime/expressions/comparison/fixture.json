@@ -1,0 +1,93 @@
+{
+  "title": "Numbers compare by their value, whatever their base types and their number of digits, and are equal exactly or within an absolute or a relative tolerance, of one number for both sides or one for each, whose ends count unless the item leaves them out; around a negative number a relative range runs from its lesser end to its greater",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.26 LT Expression",
+      "quote": "The result is a single boolean with a value of true if the first expression is numerically less than the second and false if it is greater than or equal to the second."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.27 LTE Expression",
+      "quote": "The result is a single boolean with a value of true if the first expression is numerically less than or equal to the second and false if it is greater than the second."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.22 GT Expression",
+      "quote": "The result is a single boolean with a value of true if the first expression is numerically greater than the second and false if it is less than or equal to the second."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.23 GTE Expression",
+      "quote": "The result is a single boolean with a value of true if the first expression is numerically greater than or equal to the second and false if it is less than the second."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.3 Equal Expression",
+      "quote": "The result is a single boolean with a value of true if the two expressions are numerically equal and false if they are not."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.46.2 \"tolerance\" Characteristic Description",
+      "quote": "If only one value is given it is used for both. In absolute mode the result of the comparison is true if the value of the second expression, y is within the following range defined by the first value, x: x-t0,x+t1."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.46.2 \"tolerance\" Characteristic Description",
+      "quote": "In relative mode, t0 and t1 are treated as percentages and the following range is used instead: x*(1-t0/100),x*(1+t1/100)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.46.3 \"include-lower-bound\" Characteristic Description",
+      "quote": "Controls whether or not the lower bound is included in the comparison."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.46.4 \"include-upper-bound\" Characteristic Description",
+      "quote": "Controls whether or not the upper bound is included in the comparison."
+    }
+  ],
+  "interpretations": ["INT-034"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "LT_MORE": { "base": { "boolean": true } },
+            "LT_SAME": { "base": { "boolean": false } },
+            "LT_LESS": { "base": { "boolean": false } },
+            "LTE_MORE": { "base": { "boolean": true } },
+            "LTE_SAME": { "base": { "boolean": true } },
+            "LTE_LESS": { "base": { "boolean": false } },
+            "GT_MORE": { "base": { "boolean": false } },
+            "GT_SAME": { "base": { "boolean": false } },
+            "GT_LESS": { "base": { "boolean": true } },
+            "GTE_MORE": { "base": { "boolean": false } },
+            "GTE_SAME": { "base": { "boolean": true } },
+            "GTE_LESS": { "base": { "boolean": true } },
+            "EXACT": { "base": { "boolean": true } },
+            "EXACT_APART": { "base": { "boolean": false } },
+            "ABSOLUTE_UPPER": { "base": { "boolean": true } },
+            "ABSOLUTE_UPPER_LEFT_OUT": { "base": { "boolean": false } },
+            "ABSOLUTE_LOWER": { "base": { "boolean": true } },
+            "ABSOLUTE_LOWER_LEFT_OUT": { "base": { "boolean": false } },
+            "ABSOLUTE_WITHIN_UPPER": { "base": { "boolean": true } },
+            "ABSOLUTE_BEYOND_LOWER": { "base": { "boolean": false } },
+            "RELATIVE_WITHIN": { "base": { "boolean": true } },
+            "RELATIVE_BEYOND": { "base": { "boolean": false } },
+            "RELATIVE_WITHIN_UPPER": { "base": { "boolean": true } },
+            "RELATIVE_BEYOND_LOWER": { "base": { "boolean": false } },
+            "NEGATIVE_WITHIN": { "base": { "boolean": true } },
+            "NEGATIVE_BEYOND": { "base": { "boolean": false } }
+          }
+        }
+      }
+    }
+  ]
+}

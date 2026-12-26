@@ -1,0 +1,72 @@
+{
+  "title": "A text entry or extended text interaction bound to a number takes it from the string its string-identifier variable captures, and rejects a number that string does not read as, the string with it",
+  "features": ["Q-5", "Q-20", "I-17"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.162.3 \"string-identifier\" Characteristic Description",
+      "quote": "If the string interaction is bound to a numeric response variable then the actual string entered by the candidate can also be captured by binding the interaction to a second response variable (of base-type string)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.2 \"string-identifier\" Characteristic Description",
+      "quote": "If the string interaction is bound to a numeric response variable then the actual string entered by the candidate can also be captured by binding the interaction to a second response variable (of base-type string)."
+    }
+  ],
+  "interpretations": ["INT-039"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MOONS": { "base": { "integer": 17 } },
+          "MOONS_TYPED": { "base": { "string": "02" } }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "MOONS": { "base": null },
+            "MOONS_TYPED": { "base": null }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MINUTES": { "base": { "float": 8 } },
+          "MINUTES_TYPED": { "base": { "string": "8.30" } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MOONS_TYPED": { "base": { "string": "02" } },
+          "MINUTES_TYPED": { "base": { "string": "8.30" } }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "MOONS": { "base": { "integer": 2 } },
+            "MOONS_TYPED": { "base": { "string": "02" } },
+            "MINUTES": { "base": { "float": 8.3 } },
+            "MINUTES_TYPED": { "base": { "string": "8.30" } }
+          }
+        }
+      }
+    }
+  ]
+}

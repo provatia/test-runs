@@ -1,0 +1,13 @@
+{
+  // Type-checks the sources, which the packages' tests import unbuilt, and
+  // their tests. The provider of Vitest's browser declares what a command
+  // is given.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node", "@vitest/browser-playwright"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "test"]
+}

@@ -1,0 +1,181 @@
+/**
+ * The observation of an examination's room, its counts and who needs the
+ * invigilator, read again and again while a screen shows it on a page that is
+ * not hidden (`specs/platform/staff-interface/invigilation` "Invigilation
+ * follows the examination").
+ */
+import type {
+  Answer,
+  Entry,
+  ObservationCounts,
+  ObservedEntry,
+} from "@provatia/platform-client";
+import { useMemo } from "react";
+
+import { request } from "../../../api/api.ts";
+import { readEvery } from "../../../api/lists.ts";
+import { type Loaded, type Reader, useReading } from "../../../api/loading.ts";
+
+/**
+ * How long after the room reads the examination and its observation it
+ * reads them again: a change shows within 5 seconds of its taking effect,
+ * the reading included.
+ */
+export const OBSERVED_AFTER_MILLISECONDS = 2000;
+
+/** Every place where an entry stands, as the API names and counts them. */
+const ENTRY_STANDINGS = [
+  "waiting",
+  "suspended",
+  "on_break",
+  "writing",
+  "not_started",
+  "absent",
+  "refused",
+  "completed",
+  "withdrawn",
+] as const;
+
+/** Where an entry stands. */
+export type EntryStanding = (typeof ENTRY_STANDINGS)[number];
+
+/** How many entries `counts` counts, wherever they stand. */
+export function everyoneIn(counts: ObservationCounts): number {
+  return ENTRY_STANDINGS.reduce((sum, standing) => sum + counts[standing], 0);
+}
+
+/**
+ * Where `entry` stands, as the strings name it: an admitted entry with no
+ * open attempt waits for its candidate to start one.
+ */
+export function standingName(
+  entry: ObservedEntry,
+): ObservedEntry["state"] | "notStarted" {
+  return entry.state === "admitted" && entry.attempt === undefined
+    ? "notStarted"
+    : entry.state;
+}
+
+/** Whether the candidate of `entry` is on a break they took. */
+export function isOnBreak(entry: ObservedEntry): boolean {
+  return (
+    entry.state === "admitted" && entry.attempt?.suspension_reason === "break"
+  );
+}
+
+/**
+ * The entries of `read`, each the same object as in `earlier` where nothing
+ * of it changed, so that the rows of those are not rendered again.
+ */
+function kept(
+  earlier: readonly ObservedEntry[] | undefined,
+  read: readonly ObservedEntry[],
+): readonly ObservedEntry[] {
+  const before = new Map(earlier?.map((entry) => [entry.id, entry]));
+  return read.map((entry) => {
+    const held = before.get(entry.id);
+    return held !== undefined && JSON.stringify(held) === JSON.stringify(entry)
+      ? held
+      : entry;
+  });
+}
+
+/** A room as it was read last: its counts, and who needs the invigilator. */
+export interface ObservedRoom {
+  /** Its name, or `undefined` for every room. */
+  readonly room: string | undefined;
+  readonly counts: ObservationCounts;
+  /** Those who wait for admission. */
+  readonly waiting: readonly ObservedEntry[];
+  /**
+   * Those whose attempt is suspended; none while every attempt is, when
+   * they are resumed together.
+   */
+  readonly suspended: readonly ObservedEntry[];
+}
+
+/** Whether every attempt of `counts`, of two at least, is suspended. */
+export function areAllPaused(counts: ObservationCounts): boolean {
+  return counts.suspended > 1 && counts.writing === 0;
+}
+
+/** Those of the examination `id`, in `room` if given, that stand so. */
+export function standingPath(
+  id: string,
+  standing: EntryStanding,
+  room: string | undefined,
+): string {
+  return `/v1/examinations/${id}/observation?${new URLSearchParams({
+    standing,
+    ...(room === undefined ? {} : { room }),
+  }).toString()}`;
+}
+
+/**
+ * Reads the room of the examination `id`, `room` or every one: its counts at
+ * the path given, and then those who need the invigilator, each list only when
+ * it counts someone.
+ */
+function roomReader(
+  id: string,
+  room: string | undefined,
+): Reader<ObservedRoom> {
+  let earlier: ObservedRoom | undefined;
+  return async (path, signal) => {
+    const counted = await request<ObservationCounts>("GET", path, { signal });
+    if (!counted.ok) {
+      return counted;
+    }
+    const counts = counted.value;
+    const those = (standing: EntryStanding, count: number) =>
+      count === 0
+        ? Promise.resolve<Answer<readonly ObservedEntry[]>>({
+            ok: true,
+            value: [],
+          })
+        : readEvery<ObservedEntry>(standingPath(id, standing, room), {
+            signal,
+          });
+    const [waiting, suspended] = await Promise.all([
+      those("waiting", counts.waiting),
+      those("suspended", areAllPaused(counts) ? 0 : counts.suspended),
+    ]);
+    if (!waiting.ok) {
+      return waiting;
+    }
+    if (!suspended.ok) {
+      return suspended;
+    }
+    earlier = {
+      room,
+      counts,
+      waiting: kept(earlier?.waiting, waiting.value),
+      suspended: kept(earlier?.suspended, suspended.value),
+    };
+    return { ok: true, value: earlier };
+  };
+}
+
+/** The room `room` of the examination `id`, or every room, followed. */
+export function useObservedRoom(
+  id: string,
+  room: string | undefined,
+): Loaded<ObservedRoom> {
+  const query =
+    room === undefined ? "" : `?${new URLSearchParams({ room }).toString()}`;
+  return useReading(
+    `/v1/examinations/${id}/observation/counts${query}`,
+    useMemo(() => roomReader(id, room), [id, room]),
+    { followedAfter: OBSERVED_AFTER_MILLISECONDS },
+  );
+}
+
+/** How `entry` is named: its candidate's name, or the record's identifier. */
+export function nameOf(entry: Entry | ObservedEntry): string {
+  return entry.name ?? entry.candidate_record;
+}
+
+/** What `entry` is known by beside its name. */
+export function referenceOf(entry: ObservedEntry): string {
+  return entry.reference ?? entry.candidate_record;
+}

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="selection-variable-of-instances-individual" title="Test">
+  <qti-outcome-declaration identifier="NAMED" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="FIRST" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SECOND" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="S1" visible="true">
+      <qti-selection select="2" with-replacement="true"/>
+      <qti-assessment-item-ref identifier="I1" href="item.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="NAMED">
+      <qti-variable identifier="I1.SCORE"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FIRST">
+      <qti-variable identifier="I1.1.SCORE"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SECOND">
+      <qti-variable identifier="I1.2.SCORE"/>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

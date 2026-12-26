@@ -1,0 +1,35 @@
+{
+  "title": "Picking the option Y of an inline choice interaction records Y",
+  "features": ["Q-12"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-12 Inline Choice Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.1 Inline Choice Interaction",
+      "quote": "The candidate's task is to select one of the choices. Unlike the qti-choice-interaction, the delivery engine must allow the candidate to review their choice within the context of the surrounding text."
+    }
+  ],
+  "scenarios": ["player/rendering#Inline choice"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "Y"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "identifier": "Y"
+        }
+      }
+    }
+  }
+}

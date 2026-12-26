@@ -1,0 +1,121 @@
+{
+  "title": "A choice interaction bound to a single identifier starts with nothing selected, accepts exactly one of its choices, and scores 1 by match_correct for the correct one",
+  "features": ["Q-2", "I-1", "I-0", "I-7", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-2 Choice Interaction",
+      "quote": "The interaction is always initialized with no choices selected."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "Their values are always initialized to NULL (no value) regardless of whether or not a default value is given in the declaration."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.3 Outcomes Variable",
+      "quote": "It starts with the reserved value \"not_attempted\". At the start of the first attempt it changes to the reserved value \"unknown\"."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "match_correct.xml"
+    }
+  ],
+  "scenarios": [
+    "qti/item-processing#First attempt begins",
+    "qti/item-processing#Unknown choice identifier",
+    "qti/item-processing#match_correct"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "state": "initial",
+        "variables": {
+          "RESPONSE": { "base": null },
+          "numAttempts": { "base": { "integer": 0 } },
+          "completionStatus": { "base": { "identifier": "not_attempted" } }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "numAttempts": { "base": { "integer": 1 } },
+            "completionStatus": { "base": { "identifier": "unknown" } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:12Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "ChoiceD" } } }
+      },
+      "expect": {
+        "rejected": true,
+        "item": { "variables": { "RESPONSE": { "base": null } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:14Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["ChoiceA", "ChoiceB"] } }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": { "variables": { "RESPONSE": { "base": null } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "ChoiceA" } } }
+      },
+      "expect": {
+        "item": {
+          "variables": { "RESPONSE": { "base": { "identifier": "ChoiceA" } } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:26Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }
+      },
+      "expect": {
+        "item": {
+          "variables": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": { "base": { "identifier": "ChoiceB" } },
+            "SCORE": { "base": { "float": 1 } },
+            "numAttempts": { "base": { "integer": 1 } }
+          }
+        }
+      }
+    }
+  ]
+}

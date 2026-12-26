@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="presented-nested-visibility" title="Distance to the Moon" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier">
+    <qti-default-value>
+      <qti-value>metric</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-item-body>
+    <qti-rubric-block id="rubric" view="candidate" use="instructions">
+      <qti-content-body>
+        <qti-template-block id="rubric-metric" template-identifier="UNIT" identifier="metric">
+          <qti-content-body><p>Answer in kilometres.</p></qti-content-body>
+        </qti-template-block>
+        <qti-template-block id="rubric-imperial" template-identifier="UNIT" identifier="imperial">
+          <qti-content-body><p>Answer in miles.</p></qti-content-body>
+        </qti-template-block>
+        <p id="rubric-sentence">Round to <qti-template-inline template-identifier="UNIT" identifier="metric">100 km</qti-template-inline><qti-template-inline template-identifier="UNIT" identifier="metric" show-hide="hide">100 miles</qti-template-inline>.</p>
+      </qti-content-body>
+    </qti-rubric-block>
+    <qti-template-block id="metric" template-identifier="UNIT" identifier="metric">
+      <qti-content-body>
+        <p>The Moon is 384,400 km away.</p>
+        <qti-feedback-block id="done" outcome-identifier="FEEDBACK" identifier="done" show-hide="show">
+          <qti-content-body><p>That is 30 times the width of the Earth.</p></qti-content-body>
+        </qti-feedback-block>
+        <qti-feedback-block id="to-do" outcome-identifier="FEEDBACK" identifier="done" show-hide="hide">
+          <qti-content-body><p>How many times the width of the Earth is that?</p></qti-content-body>
+        </qti-feedback-block>
+      </qti-content-body>
+    </qti-template-block>
+    <qti-template-block id="imperial" template-identifier="UNIT" identifier="imperial">
+      <qti-content-body>
+        <qti-feedback-block id="hidden-with-its-block" outcome-identifier="FEEDBACK" identifier="done" show-hide="show">
+          <qti-content-body><p>That is 30 times the width of the Earth.</p></qti-content-body>
+        </qti-feedback-block>
+      </qti-content-body>
+    </qti-template-block>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="FEEDBACK">
+      <qti-base-value base-type="identifier">done</qti-base-value>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

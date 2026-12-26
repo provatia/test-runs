@@ -1,0 +1,63 @@
+{
+  "title": "A printed variable converts a number with each conversion type code, flag, width, and precision its format gives, r and R writing no exponent where the significant figures asked for reach the digits left of the point",
+  "features": ["I-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.4 Variable Content",
+      "quote": "Each conversion specifier starts with a '%' character and is followed by zero or more flag characters (#, 0, -, \" \" [space] and +), an optional digit string indicating the minimum field width, an optional precision (consisting of a \".\" followed by zero or more digits) and finally one of the conversion type codes: E, e, f, G, g, r, R, i, o, X, or x."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.4 Variable Content",
+      "quote": "r/R which round to the number of significant figures given by the precision in the same way as g/G except that scientific format is only used if the requested number of significant figures is less than the number of digits to the left of the decimal point."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30.7 \"format\" Characteristic Description",
+      "quote": "The format conversion specifier to use when converting numerical values to strings"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "exponent": {
+            "text": "1.23e+03 1.23E+03"
+          },
+          "fixed": {
+            "text": "1234.560000 1234.6"
+          },
+          "shortest": {
+            "text": "1234.56 1.23e+03 1.23E+03"
+          },
+          "significant": {
+            "text": "1.23e-05 0.0000123"
+          },
+          "rounded": {
+            "text": "1234.6 1.23E+03"
+          },
+          "radix": {
+            "text": "255 377 ff FF 0xff"
+          },
+          "flags": {
+            "text": "+255 000255"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="outcome-processing-durations" title="Durations">
+  <qti-outcome-declaration identifier="TEST_TIME" cardinality="single" base-type="duration"/>
+  <qti-outcome-declaration identifier="PART_TIME" cardinality="single" base-type="duration"/>
+  <qti-outcome-declaration identifier="FIRST_TIME" cardinality="single" base-type="duration"/>
+  <qti-outcome-declaration identifier="SECOND_TIME" cardinality="single" base-type="duration"/>
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="S1" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="item.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="S2" title="S2" visible="true">
+      <qti-assessment-item-ref identifier="I2" href="item.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="TEST_TIME">
+      <qti-variable identifier="duration"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PART_TIME">
+      <qti-variable identifier="P1.duration"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FIRST_TIME">
+      <qti-variable identifier="S1.duration"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SECOND_TIME">
+      <qti-variable identifier="S2.duration"/>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

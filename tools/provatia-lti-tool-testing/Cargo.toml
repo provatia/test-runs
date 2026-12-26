@@ -1,0 +1,23 @@
+[package]
+name = "provatia-lti-tool-testing"
+description = "Helpers for the LTI tool's tests: its database, migrated for the test, and the tool served beside the test learning platform."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+provatia-kernel-client.workspace = true
+provatia-lti.workspace = true
+provatia-lti-tool.workspace = true
+provatia-service.workspace = true
+provatia-service-testing.workspace = true
+provatia-test-learning-platform.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio = { workspace = true, features = ["net"] }
+
+[lints]
+workspace = true

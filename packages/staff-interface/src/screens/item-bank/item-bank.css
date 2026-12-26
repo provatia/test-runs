@@ -1,0 +1,61 @@
+/* The layout that only the screens of the item bank have. */
+
+/* A question as its page shows it, and why its answer is right. */
+.staff-shown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-large);
+}
+
+.staff-outline {
+  max-width: var(--provatia-semantic-size-measure);
+  margin: 0;
+  padding-inline-start: var(--provatia-semantic-space-inset-region);
+}
+
+.staff-outline li {
+  min-height: var(--provatia-semantic-size-target);
+}
+
+.staff-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--provatia-semantic-space-gap-medium);
+  margin: 0;
+  padding: 0;
+  list-style-type: none;
+}
+
+/* What a candidate sees, apart from what the staff interface shows. */
+.staff-player {
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  border-radius: var(--provatia-semantic-radius-floating);
+  overflow-wrap: normal;
+}
+
+/* The preview in a dialog, as wide as a screen shows it. */
+.provatia-dialog:has(> .staff-preview) {
+  width: 100%;
+  max-width: min(
+    var(--provatia-semantic-size-work),
+    calc(100% - 2 * var(--provatia-semantic-space-inset-control))
+  );
+}
+
+/* What finds no room beside a name stands under it at the end of the line. */
+.staff-entry:has(> .staff-entry-name) {
+  justify-content: flex-end;
+}
+
+.staff-entry-name {
+  flex: 1 1 calc(var(--provatia-semantic-size-column) / 2);
+  min-width: 0;
+}
+
+/* A name may end where the first control begins. */
+@media (width >= 40rem) {
+  .staff-entry-name + .provatia-button[data-variant="text"] {
+    margin-inline-start: 0;
+  }
+}

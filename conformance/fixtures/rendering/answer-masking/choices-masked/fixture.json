@@ -1,0 +1,73 @@
+{
+  "title": "Answer masking assigned in no support set hides each choice of a choice interaction until the candidate reveals it, and a revealed choice can be selected",
+  "features": ["A-8", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-8 answer-masking",
+      "quote": "By default, choices for items with choice interactions are covered (visually hidden) when the item is first presented to the candidate. The candidate has the ability to remove the mask(s) at a time of their choosing."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.27 \"answer-masking\" Attribute Description",
+      "quote": "Various types of content masking are possible to limit the amount of content rendered when an item is first presented."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "5.2.9.4 Answer Masking",
+      "quote": "For candidates who are assigned the answer-masking support, the answer-masking tool MUST be turned on by default for the candidate as they begin their testing session"
+    }
+  ],
+  "interpretations": ["INT-023"],
+  "scenarios": ["player/accessibility#Answer masking"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "actions": [
+    {
+      "type": "reveal",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceA"
+    },
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceA"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "identifier": "ChoiceA"
+        }
+      }
+    },
+    "shown": [
+      {
+        "text": "Mercury",
+        "within": {
+          "interaction": "RESPONSE",
+          "choice": "ChoiceA"
+        }
+      }
+    ],
+    "hidden": [
+      {
+        "text": "Venus"
+      },
+      {
+        "text": "Earth"
+      },
+      {
+        "role": "radio",
+        "name": "Venus"
+      },
+      {
+        "role": "radio",
+        "name": "Earth"
+      }
+    ]
+  }
+}

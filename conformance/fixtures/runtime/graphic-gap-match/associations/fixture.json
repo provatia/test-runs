@@ -1,0 +1,179 @@
+{
+  "title": "A graphic gap match interaction takes up to max-associations pairs of a gap image and a hotspot, a pair as often as the match-max of both allow, and either with those of its match-group alone, and any number where the maximum is 0",
+  "features": ["Q-8"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.4 Graphic Gap Match Interaction",
+      "quote": "Unlike the simple gap-match-interaction, each gap can have several choices associated with it if desired, furthermore, the same choice may be associated with an associable-hotspot multiple times, in which case the corresponding directed pair appears multiple times in the value of the response variable."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.60.2 \"max-associations\" Characteristic Description",
+      "quote": "The maximum number of associations that the candidate is allowed to make. If max-associations is 0 then there is no restriction."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.56.5 \"match-max\" Characteristic Description",
+      "quote": "The maximum number of choices this choice may be associated with."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.8 \"match-max\" Characteristic Description",
+      "quote": "The maximum number of choices this choice may be associated with."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.56.4 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this gap image."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.4 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this hotspot."
+    }
+  ],
+  "interpretations": ["INT-030"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Mars"],
+                ["Ring", "Saturn"],
+                ["Moon", "Mars"]
+              ]
+            }
+          },
+          "GROUPS": {
+            "list": {
+              "directedPair": [
+                ["Rings", "Uranus"],
+                ["Charon", "Pluto"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "directedPair": [["Mars", "Moon"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "directedPair": [["Moon", "Venus"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Ring", "Saturn"],
+                ["Ring", "Mars"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Earth"],
+                ["Moon", "Earth"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Earth"],
+                ["Moon", "Mars"],
+                ["Moon", "Mars"],
+                ["Ring", "Saturn"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GROUPS": { "list": { "directedPair": [["Rings", "Pluto"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GROUPS": { "list": { "directedPair": [["Charon", "Uranus"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "GROUPS": {
+              "list": {
+                "directedPair": [
+                  ["Rings", "Uranus"],
+                  ["Charon", "Pluto"]
+                ]
+              }
+            },
+            "SCORE": { "base": { "float": 1 } }
+          }
+        }
+      }
+    }
+  ]
+}

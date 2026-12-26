@@ -1,0 +1,170 @@
+{
+  "screens": [
+    {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "Nobody is admitted once the test materials are handed out.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 8",
+              "quote": "No test taker will be admitted after test materials have been distributed."
+            }
+          ],
+          "demands": ["admission-closes"]
+        },
+        {
+          "statement": "Where the institution asks for an ID, the staff who admit the test takers examine it.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 9",
+              "quote": "When ID documents are presented, they must be examined carefully by the staff member responsible for admitting the test takers."
+            }
+          ],
+          "demands": ["identity-check-before-start"]
+        }
+      ]
+    },
+    {
+      "screen": "Section 1, Listening Comprehension",
+      "statements": [
+        {
+          "statement": "The recording, which gives the directions, the conversations and talks, and the questions, runs by itself and says when the section starts and stops; each is heard once.",
+          "cites": [
+            {
+              "document": "PT",
+              "at": "p. 5",
+              "quote": "The recorded instructions will tell you when to start Section 1 and when to stop."
+            },
+            {
+              "document": "HB",
+              "at": "p. 23",
+              "quote": "The conversations and questions will not be repeated."
+            }
+          ],
+          "demands": ["recording-plays-once-by-itself"],
+          "note": "ETS does not say whether the digital test starts each recording by itself, nor whether it can be paused; the demand keeps a control that pauses it, as the design decision \"The same behaviour, not the same look\" asks."
+        },
+        {
+          "statement": "After each question the candidate reads four answers on the screen and selects the best by clicking on it.",
+          "cites": [
+            {
+              "document": "SQ",
+              "at": "directions",
+              "quote": "After you hear a question, read the 4 possible answers on the screen and select the best answer by clicking on it."
+            }
+          ],
+          "demands": ["kinds-of-question"],
+          "note": "SQ says that its samples \"are not intended to represent the way test questions are presented in the TOEFL ITP test booklets or mimic the testing experience\"; no other page of ETS read shows the screen of the digital test."
+        }
+      ]
+    },
+    {
+      "screen": "Sections 2 and 3",
+      "statements": [
+        {
+          "statement": "Each section has its own time, which includes reading its directions; a candidate who finishes early checks their work in that section only.",
+          "cites": [
+            {
+              "document": "PT",
+              "at": "p. 5",
+              "quote": "If you finish a section early, do not go on to the next section until the allotted time has ended. During the time that remains, check your work in that section only."
+            },
+            {
+              "document": "PT",
+              "at": "p. 5",
+              "quote": "the time allotted for a test section must be used for both reading the directions and answering the questions."
+            }
+          ],
+          "demands": ["time-limit-of-a-part"],
+          "note": "The reference simulation lets a candidate end a section early and go on, which ETS's digital test is not described to refuse."
+        },
+        {
+          "statement": "No section is worked on during the time of another, nor after time is called.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 9",
+              "quote": "Reading or working on one section of the test during the time allowed for another, or continuing to work after time is called"
+            }
+          ],
+          "demands": ["no-return-to-ended-part"]
+        },
+        {
+          "statement": "Within Reading, the candidate leaves a question they cannot answer and comes back to it later.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 7",
+              "quote": "if you do not know the answer to a question, come back to it later."
+            }
+          ],
+          "demands": ["free-movement-within-a-part"]
+        },
+        {
+          "statement": "One answer is chosen for each question; there is no penalty for guessing.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 7",
+              "quote": "Choose only one answer for each question."
+            },
+            {
+              "document": "HB",
+              "at": "p. 7",
+              "quote": "There is no penalty for guessing."
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        }
+      ]
+    },
+    {
+      "screen": "Scores",
+      "statements": [
+        {
+          "statement": "The institution that administers the test gives the candidate a score report after the test, of the total and of each section.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 11",
+              "quote": "Score reports are provided to test takers by the institution responsible for administering the test."
+            },
+            {
+              "document": "SC",
+              "at": "score reports",
+              "quote": "total scores and section scores"
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "part-scores-shown-to-candidate"
+          ]
+        },
+        {
+          "statement": "A candidate who wants no scores asks the administrator to cancel them before leaving.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 11",
+              "quote": "If a test taker wishes to cancel scores, they must ask the test administrator to cancel the score prior to leaving the test administration."
+            }
+          ]
+        },
+        {
+          "statement": "A candidate whom the administrator dismisses from the session may have their scores cancelled.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 9",
+              "quote": "A test administrator is authorized to dismiss you from a test session and your scores may be canceled due to violations"
+            }
+          ],
+          "demands": ["no-report-when-terminated"]
+        }
+      ]
+    }
+  ]
+}

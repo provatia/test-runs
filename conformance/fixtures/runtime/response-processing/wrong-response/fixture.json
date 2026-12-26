@@ -1,0 +1,39 @@
+{
+  "title": "match_correct, named by the location that the best practices guide gives it, sets SCORE to 0 for a response in other letters than the correct one, though SCORE starts at 1",
+  "features": ["I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5.1 Response Processing Templates",
+      "quote": "It sets the outcome variable SCORE to either 0 or 1 depending on the outcome of the test."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.4 Item Templates"
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "match_correct.xml"
+    }
+  ],
+  "interpretations": ["INT-001"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "mars" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 0 } } } }
+      }
+    }
+  ]
+}

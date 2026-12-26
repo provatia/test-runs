@@ -1,0 +1,158 @@
+{
+  "title": "Speaking and Writing closes 84 minutes after it starts, Reading 23 minutes after it and Listening 31 minutes after that, each going on by itself, and no question of an ended part opens again",
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "speaking-and-writing",
+            "item": "READ_ALOUD-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T10:24:29+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "speaking-and-writing": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:24:31+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READ_ALOUD-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "reading",
+            "item": "DROPDOWN-01"
+          },
+          "moves": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:24:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T10:24:37+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READ_ALOUD-01"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "reading",
+            "item": "DROPDOWN-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:47:29+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "reading": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:47:31+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "REORDER-01"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "listening",
+            "item": "SUMMARIZE_SPOKEN-01"
+          },
+          "remaining": {
+            "SUMMARIZE_SPOKEN-01": 600
+          },
+          "moves": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:47:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T11:18:29+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "listening": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T11:18:31+07:00",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed"
+        }
+      }
+    }
+  ]
+}

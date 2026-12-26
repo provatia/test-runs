@@ -1,0 +1,69 @@
+{
+  "title": "An interpolation table gives the value of its first entry that the source reaches, though a later one is nearer, and takes a duration by its seconds; a match table that of the entry equal to the source; and either gives its default for a source without an entry and for NULL, or NULL where it names none",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.87 LookupOutcomeValue Class Description",
+      "quote": "The lookupOutcomeValue rule sets the value of an outcome variable to the value obtained by looking up the value of the associated expression in the lookupTable associated with the outcome's declaration."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.78 InterpolationTable Class Description",
+      "quote": "An interpolationTable transforms a source float (or integer) by finding the first interpolationTableEntry with a sourceValue that is less than or equal to (subject to includeBoundary) the source value."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.18.2 \"include-boundary\" Characteristic Description",
+      "quote": "If 'true', the default, then an exact match of the value is considered a match of this entry."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.78.1 \"default-value\" Characteristic Description",
+      "quote": "If omitted, the NULL value is used."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.90 MatchTable Class Description",
+      "quote": "A matchTable transforms a source integer by finding the first qti-match-table-entry with an exact match to the source."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.90.1 \"default-value\" Characteristic Description",
+      "quote": "The default outcome value to be used when no matching table entry is found."
+    }
+  ],
+  "interpretations": ["INT-019", "INT-135"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "integer": 2 } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "ABOVE_BOUNDARY": { "base": { "identifier": "A" } },
+            "AT_BOUNDARY_LEFT_OUT": { "base": { "identifier": "C" } },
+            "FIRST_REACHED": { "base": { "identifier": "C" } },
+            "AT_BOUNDARY": { "base": { "identifier": "C" } },
+            "SECONDS": { "base": { "identifier": "C" } },
+            "BELOW": { "base": { "identifier": "F" } },
+            "OF_NULL": { "base": { "identifier": "F" } },
+            "MATCHED": { "base": { "identifier": "float" } },
+            "UNMATCHED": { "base": { "identifier": "none" } },
+            "POINTS": { "base": null }
+          }
+        }
+      }
+    }
+  ]
+}

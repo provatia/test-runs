@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-interaction-class" title="Every interaction in italics" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="DRAWING" cardinality="single" base-type="file"/>
+  <qti-response-declaration identifier="END" cardinality="single" base-type="boolean"/>
+  <qti-response-declaration identifier="EXTENDED" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="GRAPHIC_GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTSPOT" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTTEXT" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="INLINE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="MEDIA" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="POSITION" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="SELECT_POINT" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="SLIDER" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="TEXT" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="UPLOAD" cardinality="single" base-type="file"/>
+  <qti-item-body>
+    <qti-associate-interaction response-identifier="ASSOCIATE" class="qti-italic" max-associations="1"><qti-prompt>Pair the moon with its planet.</qti-prompt><qti-simple-associable-choice identifier="Mars" match-max="1">Mars</qti-simple-associable-choice><qti-simple-associable-choice identifier="Phobos" match-max="1">Phobos</qti-simple-associable-choice></qti-associate-interaction>
+    <qti-choice-interaction response-identifier="CHOICE" class="qti-italic" max-choices="1"><qti-prompt>Which planet is red?</qti-prompt><qti-simple-choice identifier="Venus">Venus</qti-simple-choice><qti-simple-choice identifier="ChoiceMars">Mars</qti-simple-choice></qti-choice-interaction>
+    <qti-drawing-interaction response-identifier="DRAWING" class="qti-italic"><qti-prompt>Draw an orbit.</qti-prompt><img src="orbits.svg" alt="Three planets for a drawing" width="400" height="200"/></qti-drawing-interaction>
+    <p><qti-end-attempt-interaction response-identifier="END" class="qti-italic" title="Show a hint"/></p>
+    <qti-extended-text-interaction response-identifier="EXTENDED" class="qti-italic"><qti-prompt>Describe Mars.</qti-prompt></qti-extended-text-interaction>
+    <qti-gap-match-interaction response-identifier="GAPS" class="qti-italic" max-associations="1"><qti-prompt>Complete the sentence.</qti-prompt><qti-gap-text identifier="G1" match-max="1">Phobos</qti-gap-text><p>The larger moon is <qti-gap identifier="GAP1"/>.</p></qti-gap-match-interaction>
+    <qti-graphic-associate-interaction response-identifier="GRAPHIC_ASSOCIATE" class="qti-italic" max-associations="1"><qti-prompt>Connect two planets.</qti-prompt><img src="orbits.svg" alt="Three planets to connect" width="400" height="200"/><qti-associable-hotspot identifier="A1" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/><qti-associable-hotspot identifier="A2" shape="circle" coords="240,100,30" hotspot-label="Earth" match-max="1"/></qti-graphic-associate-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="GRAPHIC_GAPS" class="qti-italic" max-associations="1"><qti-prompt>Name a planet.</qti-prompt><img src="orbits.svg" alt="Three planets to name" width="400" height="200"/><qti-gap-text identifier="T1" match-max="1">Earth</qti-gap-text><qti-associable-hotspot identifier="B1" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/></qti-graphic-gap-match-interaction>
+    <qti-graphic-order-interaction response-identifier="GRAPHIC_ORDER" class="qti-italic"><qti-prompt>Order two planets.</qti-prompt><img src="orbits.svg" alt="Three planets to order" width="400" height="200"/><qti-hotspot-choice identifier="C1" shape="circle" coords="140,100,30" hotspot-label="Mercury"/><qti-hotspot-choice identifier="C2" shape="circle" coords="240,100,30" hotspot-label="Earth"/></qti-graphic-order-interaction>
+    <qti-hotspot-interaction response-identifier="HOTSPOT" class="qti-italic" max-choices="1"><qti-prompt>Select Mercury.</qti-prompt><img src="orbits.svg" alt="Three planets to select from" width="400" height="200"/><qti-hotspot-choice identifier="D1" shape="circle" coords="140,100,30" hotspot-label="Mercury"/></qti-hotspot-interaction>
+    <qti-hottext-interaction response-identifier="HOTTEXT" class="qti-italic" max-choices="1"><qti-prompt>Select the moon.</qti-prompt><p>Mars has a <qti-hottext identifier="W1">moon</qti-hottext>.</p></qti-hottext-interaction>
+    <p>The red planet is <qti-inline-choice-interaction response-identifier="INLINE" class="qti-italic" data-prompt="Select an answer"><qti-inline-choice identifier="InlineMars">Mars</qti-inline-choice><qti-inline-choice identifier="InlineVenus">Venus</qti-inline-choice></qti-inline-choice-interaction>.</p>
+    <qti-match-interaction response-identifier="MATCH" class="qti-italic" max-associations="1"><qti-prompt>Match the moon.</qti-prompt><qti-simple-match-set><qti-simple-associable-choice identifier="MatchPhobos" match-max="1">Phobos</qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="Mars2" match-max="1">Mars</qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction>
+    <qti-media-interaction response-identifier="MEDIA" class="qti-italic" autostart="false"><qti-prompt>Listen to the tone.</qti-prompt><audio/></qti-media-interaction>
+    <qti-order-interaction response-identifier="ORDER" class="qti-italic"><qti-prompt>Order the planets.</qti-prompt><qti-simple-choice identifier="Venus2">Venus</qti-simple-choice><qti-simple-choice identifier="Earth2">Earth</qti-simple-choice></qti-order-interaction>
+    <qti-position-object-stage><img src="orbits.svg" alt="Three planets for the rover" width="400" height="200"/><qti-position-object-interaction response-identifier="POSITION" class="qti-italic" max-choices="1"><img src="orbits.svg" alt="A rover" width="40" height="20"/></qti-position-object-interaction></qti-position-object-stage>
+    <qti-select-point-interaction response-identifier="SELECT_POINT" class="qti-italic" max-choices="1"><qti-prompt>Mark Earth.</qti-prompt><img src="orbits.svg" alt="Three planets to mark" width="400" height="200"/></qti-select-point-interaction>
+    <qti-slider-interaction response-identifier="SLIDER" class="qti-italic" lower-bound="0" upper-bound="10"><qti-prompt>How many moons?</qti-prompt></qti-slider-interaction>
+    <p>The red planet is <qti-text-entry-interaction response-identifier="TEXT" class="qti-italic" expected-length="10"/>.</p>
+    <qti-upload-interaction response-identifier="UPLOAD" class="qti-italic"><qti-prompt>Upload a report.</qti-prompt></qti-upload-interaction>
+  </qti-item-body>
+</qti-assessment-item>

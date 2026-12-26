@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contoh ujian</title>
+    <style>
+      /*
+       * The host's theme: its brand colour, deep green, as the semantic
+       * colours of interaction, in each variant of the default theme. The
+       * player's token stylesheet comes first in the head, so these
+       * declarations replace its values.
+       */
+      :root {
+        --provatia-semantic-color-action-default: #0f5c4d;
+        --provatia-semantic-color-action-hover: #0b4a3e;
+        --provatia-semantic-color-focus: #0f5c4d;
+        --provatia-semantic-color-selected-surface: #dcefea;
+        --provatia-semantic-color-selected-border: #0f5c4d;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --provatia-semantic-color-action-default: #6fd1bb;
+          --provatia-semantic-color-action-hover: #8fdcc9;
+          --provatia-semantic-color-focus: #6fd1bb;
+          --provatia-semantic-color-selected-surface: #0c2f28;
+          --provatia-semantic-color-selected-border: #6fd1bb;
+        }
+      }
+      @media (prefers-contrast: more) {
+        :root {
+          --provatia-semantic-color-action-default: #063d33;
+          --provatia-semantic-color-action-hover: #04291f;
+          --provatia-semantic-color-focus: #063d33;
+          --provatia-semantic-color-selected-surface: #dcefea;
+          --provatia-semantic-color-selected-border: #063d33;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--provatia-semantic-color-surface-default);
+        color: var(--provatia-semantic-color-text-default);
+        font-family: var(--provatia-semantic-font-family-body);
+      }
+      h1 {
+        margin: 0;
+        padding: var(--provatia-semantic-space-inset-region);
+        font-size: var(--provatia-semantic-font-size-body);
+      }
+    </style>
+    <script type="module">
+      // The attempt of the candidate session token in the query, from the
+      // kernel at the base URL in it, shown in Indonesian, with a calculator
+      // that adds, while the player announces the calculator.
+      import {
+        ToolAnnouncedEvent,
+        ToolWithdrawnEvent,
+      } from "/bundle/provatia-player.js";
+
+      const query = new URLSearchParams(location.search);
+      const player = document.querySelector("provatia-player");
+      player.addEventListener(ToolAnnouncedEvent.type, (event) => {
+        if (event.tool.name === "calculator") {
+          const calculator = document.createElement("div");
+          calculator.slot = "tool-calculator";
+          calculator.innerHTML =
+            '<input aria-label="Kalkulator" inputmode="decimal"> = <output role="status"></output>';
+          const [sum, result] = calculator.children;
+          sum.addEventListener("input", () => {
+            const total = sum.value
+              .split("+")
+              .reduce((added, term) => added + Number(term), 0);
+            result.value = Number.isFinite(total)
+              ? total.toLocaleString("id")
+              : "";
+          });
+          player.append(calculator);
+        }
+      });
+      player.addEventListener(ToolWithdrawnEvent.type, (event) => {
+        player.querySelector(`[slot="tool-${event.tool.name}"]`)?.remove();
+      });
+      player.setAttribute("base-url", query.get("base") ?? "");
+      player.setAttribute("token", query.get("token") ?? "");
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Contoh ujian</h1>
+      <provatia-player language="id"></provatia-player>
+    </main>
+  </body>
+</html>

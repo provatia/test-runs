@@ -1,0 +1,33 @@
+{
+  "name": "@provatia/attempt-controller",
+  "version": "0.0.0",
+  "description": "Headless attempt controller: attempt state, operations, the save queue, and the waiting request.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "check-types": "tsc",
+    "test": "vitest run --project \"scripted *\"",
+    "test-kernel": "vitest run --project \"kernel *\""
+  },
+  "dependencies": {
+    "@provatia/kernel-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@provatia/media-testing": "workspace:*",
+    "@provatia/player-testing": "workspace:*",
+    "fast-check": "catalog:"
+  }
+}

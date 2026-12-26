@@ -1,0 +1,116 @@
+{
+  "title": "Nine right answers of Listening give 50 on its scale, ten of Reading 55 on its own, a wrong one nothing, and the total is their sum, 105; Speaking and Writing, not taken, have no score",
+  "scenarios": ["programmes/coverage#Part not chosen"],
+  "session": {
+    "at": "2026-12-12T09:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["listening", "reading"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-12-12T09:02:25+07:00",
+      "answers": {
+        "PHOTOGRAPHS": "ABCDAB",
+        "QUESTION_RESPONSE": "ABCC....................."
+      }
+    },
+    {
+      "at": "2026-12-12T09:02:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "reading",
+            "item": "INCOMPLETE_SENTENCES-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-12T09:03:55+07:00",
+      "answers": {
+        "INCOMPLETE_SENTENCES": "ABCDA.........................",
+        "TEXT_COMPLETION": ".B.............."
+      }
+    },
+    {
+      "at": "2026-12-12T09:04:40+07:00",
+      "answers": {
+        "INCOMPLETE_SENTENCES": "......CD......................",
+        "MULTIPLE_PASSAGES": "A........................"
+      }
+    },
+    {
+      "at": "2026-12-12T09:04:55+07:00",
+      "answers": {
+        "SINGLE_PASSAGES": ".B..........................."
+      }
+    },
+    {
+      "at": "2026-12-12T09:05:10+07:00",
+      "answers": {
+        "INCOMPLETE_SENTENCES": "..........A..................."
+      }
+    },
+    {
+      "at": "2026-12-12T09:05:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "LISTENING": {
+              "base": {
+                "float": 9
+              }
+            },
+            "LISTENING_SCALED": {
+              "base": {
+                "float": 50
+              }
+            },
+            "READING": {
+              "base": {
+                "float": 10
+              }
+            },
+            "READING_SCALED": {
+              "base": {
+                "float": 55
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 105
+              }
+            },
+            "SPEAKING": {
+              "base": null
+            },
+            "SPEAKING_SCALED": {
+              "base": null
+            },
+            "WRITING": {
+              "base": null
+            },
+            "WRITING_SCALED": {
+              "base": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

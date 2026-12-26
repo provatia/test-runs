@@ -1,0 +1,568 @@
+#!/usr/bin/env bash
+# Installs Provatia on one machine with the Compose files beside this script,
+# and keeps it: customers, backups, upgrades. docs/installing.md and
+# docs/operating.md say what each command does, in which order, and why, for
+# who has several machines and does it by hand.
+#
+# It ends with status 2 where it refused and changed nothing, and with 1
+# where something failed.
+set -euo pipefail
+
+root=$(cd -P "$(dirname "$0")/.." && pwd)
+# shellcheck source=SCRIPTDIR/../scripts/lib/services.sh
+source "$root/scripts/lib/services.sh"
+
+usage() {
+  cat >&2 <<END
+installation/installation.sh <command>
+  install <domain> <certificate directory>   installs what serves at exams.<domain>
+  new-customer                               asks for an organisation, and creates it
+  backup <directory>                         writes a backup into it
+  restore <backup>                           installs with what a backup holds
+  upgrade                                    goes on to the release of this checkout
+  add-lti-tool                               adds the tool for learning platforms
+  compose <arguments>                        gives docker compose the installation
+END
+  exit 2
+}
+
+# Where the secrets, the certificate, and the way to the last backup are.
+directory=${PROVATIA_INSTALLATION_DIRECTORY:-/etc/provatia}
+settings=$directory/installation.env
+
+# What takes back what a command has made so far, when it does not get to its
+# end, however it ends.
+undo=
+at_exit() {
+  local status=$?
+  [ -z "$undo" ] || "$undo" || echo "That could not be taken back whole." >&2
+  exit "$status"
+}
+trap at_exit EXIT
+
+refuse() {
+  echo "$1" >&2
+  exit 2
+}
+
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+
+# Takes in what the installation is made with. A file of the operator's own
+# that adds to Compose's stands there, as COMPOSE_FILE=$COMPOSE_FILE:<path>.
+read_settings() {
+  # shellcheck disable=SC2034 # The next function exports it.
+  COMPOSE_FILE=$root/installation/compose.yaml:$root/installation/compose.proxy.yaml
+  # shellcheck disable=SC1090 # The file is the installation's.
+  source "$settings"
+}
+
+# Compose finds the settings in its environment. No other program that this
+# script starts does, such as those that build the bundles.
+# shellcheck disable=SC2034 # The function exports it.
+COMPOSE_PROGRESS=quiet
+installation() (
+  export "${!PROVATIA_@}" "${!COMPOSE_@}"
+  docker compose "$@"
+)
+
+# Runs a command of a service's image.
+run_image() {
+  installation run --rm --no-deps --no-TTY "$@"
+}
+
+# Runs what the input holds in a database, as PostgreSQL's superuser.
+query() {
+  local database=$1
+  shift
+  installation exec --no-TTY postgres psql --username=postgres --dbname="$database" --quiet --tuples-only \
+    --no-align --set=ON_ERROR_STOP=1 "$@"
+}
+
+has_lti_tool() {
+  [ "${COMPOSE_PROFILES:-}" = lti-tool ]
+}
+
+# Holds the installation until this script has ended, however it ends: a
+# backup of the night meets no upgrade. It holds the directory, since an
+# editor puts another file in the place of the settings. What a command
+# decides by is read after this, the settings too, since another may have
+# changed it until then.
+lock() {
+  exec 9<"$directory"
+  flock --nonblock 9 || refuse "Another command is at work on this installation. Nothing was changed."
+  [ ! -r "$settings" ] || read_settings
+}
+
+# Refuses a certificate that does not cover the names given of the domain.
+check_certificate() {
+  local from=$1 name
+  shift
+  [ -r "$from/fullchain.pem" ] && [ -r "$from/privkey.pem" ] ||
+    refuse "There is no fullchain.pem and privkey.pem to read in $from. Nothing was changed."
+  [ "$(openssl x509 -in "$from/fullchain.pem" -noout -pubkey)" = \
+    "$(openssl pkey -in "$from/privkey.pem" -passin pass: -pubout)" ] ||
+    refuse "The key in $from is not the certificate's. Nothing was changed."
+  for name in "$@"; do
+    [[ $(openssl x509 -in "$from/fullchain.pem" -noout -checkhost "$name.$PROVATIA_DOMAIN") == *"does match"* ]] ||
+      refuse "The certificate in $from does not cover $name.$PROVATIA_DOMAIN. Nothing was changed."
+  done
+}
+
+# Refuses a machine that lacks what this script gives its work to.
+check_tools() {
+  local tool
+  for tool in docker pnpm curl openssl flock; do
+    command -v "$tool" >/dev/null || refuse "$(id -un) has no $tool to run. Nothing was changed."
+  done
+  { docker compose version && docker info; } >/dev/null ||
+    refuse "Docker with Compose does not answer. Nothing was changed."
+}
+
+# Refuses a machine at whose public ports something else listens.
+check_ports() {
+  local port
+  for port in "${PROVATIA_HTTPS_PORT:-443}" "${PROVATIA_HTTP_PORT:-80}"; do
+    ! (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null ||
+      refuse "Something else listens at port $port. Nothing was changed."
+  done
+}
+
+# Whether Docker holds volumes of the installation. When it does not say, the
+# script ends: who took that for none would delete them.
+has_volumes() {
+  local held
+  held=$(docker volume ls --quiet \
+    --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-provatia-installation}") ||
+    fail "Docker does not say which volumes it holds. Nothing was changed."
+  [ -n "$held" ]
+}
+
+# Builds the images of the services named, or of every one, after the bundles
+# that they hold.
+build() {
+  local log
+  echo "Building the images, which takes some minutes."
+  log=$(pnpm --dir "$root" install --frozen-lockfile 2>&1 && pnpm --dir "$root" build 2>&1) || {
+    echo "$log" >&2
+    return 1
+  }
+  build_images "$@"
+}
+
+# Brings the databases to the release of the images.
+migrate() {
+  local service
+  for service in "$@"; do
+    run_image "$service" migrate </dev/null >/dev/null || return 1
+  done
+}
+
+# Waits until a service answers at its public address.
+answers() {
+  wait_for 60 probe --fail "${1%/}/health/ready" 2>/dev/null
+}
+
+# Waits until browsers reach the installation.
+wait_until_reached() {
+  local url
+  for url in "$PROVATIA_KERNEL_PUBLIC_URL" "${PROVATIA_PLATFORM_PUBLIC_URL%/}"; do
+    answers "$url" ||
+      fail "The services are started, but $url does not answer from this machine. See that its name leads here, that the certificate has not expired, and that nothing keeps ports 80 and 443 closed."
+  done
+}
+
+remove_volumes() {
+  installation down --volumes
+}
+
+remove_installation() {
+  remove_volumes && rm "$settings"
+}
+
+install_provatia() {
+  (($# == 2)) || usage
+  PROVATIA_DOMAIN=$1
+  check_tools
+  mkdir -p "$directory"
+  lock
+  [ ! -e "$settings" ] || refuse "There is an installation already, with its secrets in $settings. Nothing was changed."
+  check_ports
+  check_certificate "$2" kernel exams
+  ! has_volumes ||
+    refuse "Docker holds the volumes of an installation whose secrets are not in $settings. Nothing was changed."
+
+  mkdir -p "$directory/certificates"
+  chmod 700 "$directory/certificates"
+  # The files themselves, which certbot's directory only links to.
+  [ "$2" -ef "$directory/certificates" ] || cp "$2/fullchain.pem" "$2/privkey.pem" "$directory/certificates/"
+  (umask 077 && cat >"$settings") <<END
+# What this installation is made with, read as a shell reads it by
+# installation/installation.sh. Whoever reads it reads everything.
+PROVATIA_DOMAIN=$PROVATIA_DOMAIN
+PROVATIA_CERTIFICATE_DIRECTORY=$directory/certificates
+PROVATIA_KERNEL_PUBLIC_URL=https://kernel.$PROVATIA_DOMAIN
+PROVATIA_PLATFORM_PUBLIC_URL=https://exams.$PROVATIA_DOMAIN/
+PROVATIA_POSTGRES_PASSWORD=$(secret)
+PROVATIA_KERNEL_DATABASE_PASSWORD=$(secret)
+PROVATIA_PLATFORM_DATABASE_PASSWORD=$(secret)
+PROVATIA_PLATFORM_SECRET_KEY=$(sealing_key)
+END
+  read_settings
+  undo=remove_installation
+  build || fail "The images were not built. Nothing is left of the installation."
+  { installation up --detach --wait postgres && migrate kernel platform && installation up --detach; } ||
+    fail "The services did not start. Nothing is left of the installation."
+  undo=
+  wait_until_reached
+  echo "The services are built and started. ${PROVATIA_PLATFORM_PUBLIC_URL%/} answers."
+  echo "The secrets are in $settings, which you alone can read. Keep a copy away from this machine and from the backups: without it, no backup can be used."
+  echo "Next: installation/installation.sh new-customer"
+}
+
+# What new-customer has made so far, and what it is at.
+tenant=
+organization=
+step=
+remove_customer() {
+  if [ -n "$organization" ]; then
+    run_image platform organization remove --organization "$organization" </dev/null >/dev/null || return 1
+  fi
+  if [ -n "$tenant" ]; then
+    run_image kernel tenant delete --tenant "$tenant" </dev/null >/dev/null 2>&1 || return 1
+  fi
+  echo "$step was not created, for the reason above. Nothing was changed." >&2
+}
+
+# The administrator comes last, since only then an email address in use is
+# refused, and a refusal ends with the status of the service's command.
+new_customer() {
+  local name taken administrator address credential link
+  read -r -p "Name of the organisation: " name
+  read -r -p "Name of its first administrator: " administrator
+  read -r -p "Their email address: " address
+  lock
+  taken=$(query provatia_platform --set=name="$name" \
+    <<<"SELECT name FROM organization_directory WHERE lower(name) = lower(:'name')")
+  [ -z "$taken" ] ||
+    refuse "There is an organisation of this name already. Nothing was changed. Its administrators invite others themselves, under Settings."
+  undo=remove_customer
+  step="The organisation's tenant"
+  tenant=$(run_image kernel tenant create --name "$name" </dev/null)
+  step="The organisation's API credential"
+  credential=$(run_image kernel credential issue --tenant "$tenant" "${SCOPES[@]/#/--scope=}" </dev/null)
+  step="The organisation"
+  organization=$(run_image platform organization create --name "$name" <<<"$credential")
+  step="The administrator"
+  link=$(run_image platform staff create-administrator --organization "$organization" --email-address "$address" \
+    --display-name "$administrator" </dev/null)
+  undo=
+  echo "$name is ready. Send $administrator this link to choose a password with. It works once, within 72 hours:"
+  echo "$link"
+}
+
+minute() {
+  date +%Y-%m-%dT%H%M
+}
+
+size() {
+  wc -c <"$1" | awk '{
+    split("kB MB GB TB", unit, " ")
+    size = $1 / 1000
+    for (i = 1; size >= 1000 && i < 4; i++) size /= 1000
+    printf(size < 10 ? "%.1f %s" : "%.0f %s", size, unit[i])
+  }'
+}
+
+unfinished=
+remove_unfinished() {
+  rm -rf "$unfinished"
+}
+
+# Writes a backup into a directory, and sets `backup` to its path. It is
+# named by the minute as of which the databases stand, once it is whole and
+# on the disk; what a backup that was cut off left goes first.
+write_backup() {
+  local into=$1
+  rm -rf "$into"/*.unfinished
+  while [ -e "$into/$(minute)" ]; do
+    sleep 1
+  done
+  unfinished=$into/$(minute).unfinished
+  undo=remove_unfinished
+  # Which nobody else can open, since it holds what candidates answered.
+  mkdir -m 700 "$unfinished"
+  installation exec --no-TTY postgres pg_basebackup --username=postgres --pgdata=- --format=tar --wal-method=fetch \
+    --checkpoint=fast --compress=gzip </dev/null >"$unfinished/databases.tar.gz" || return 1
+  backup=$into/$(minute)
+  installation cp kernel:/var/lib/provatia/. - </dev/null >"$unfinished/objects.tar" || return 1
+  sync "$unfinished/databases.tar.gz" "$unfinished/objects.tar" || return 1
+  mv "$unfinished" "$backup" || return 1
+  undo=
+  # Where an upgrade writes the next one.
+  ln -sfn "$into" "$directory/backups"
+}
+
+back_up() {
+  local into
+  (($# == 1)) || usage
+  into=$(cd "$1" 2>/dev/null && pwd) || refuse "There is no directory $1. Nothing was changed."
+  lock
+  write_backup "$into" || fail "No backup was written."
+  echo "Written to $backup: the databases as they stood at ${backup: -4:2}:${backup: -2}, $(size "$backup/databases.tar.gz"), and the files, $(size "$backup/objects.tar")."
+  echo "Copy it to another machine. The secrets are not in it."
+}
+
+# The tenants of the kernel, a name on each line.
+tenants() {
+  installation up --detach --wait --no-recreate postgres || return 1
+  query provatia <<'SQL'
+SELECT to_regclass('tenant_directory') IS NOT NULL AS is_migrated \gset
+\if :is_migrated
+SELECT name FROM tenant_directory ORDER BY created_at;
+\endif
+SQL
+}
+
+# The lines of the input as a sentence lists them.
+listed() {
+  awk '{ name[NR] = $0 }
+    END { for (i = 1; i <= NR; i++) printf "%s%s", name[i], (i == NR ? "" : i == NR - 1 ? " and " : ", ") }'
+}
+
+# Gives the LTI tool its role and its database, where they are not there yet.
+create_lti_database() {
+  query postgres <<SQL
+SELECT 'CREATE ROLE provatia_lti LOGIN CREATEROLE'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'provatia_lti') \gexec
+ALTER ROLE provatia_lti PASSWORD '$PROVATIA_LTI_DATABASE_PASSWORD';
+SELECT 'CREATE DATABASE provatia_lti OWNER provatia_lti'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'provatia_lti') \gexec
+REVOKE ALL ON DATABASE provatia_lti FROM PUBLIC;
+SQL
+}
+
+# Puts what a backup holds into volumes that are new. The positions of the
+# events go on beyond those that clients may have read, and no closed
+# examination is deleted within 7 days.
+put_back() {
+  run_image postgres tar --extract --gzip --directory=/var/lib/postgresql/data <"$1/databases.tar.gz" &&
+    run_image postgres pg_verifybackup --quiet /var/lib/postgresql/data </dev/null &&
+    installation up --detach --wait postgres &&
+    query postgres >/dev/null <<'SQL' &&
+\connect provatia
+SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq;
+\connect provatia_platform
+SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq;
+UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL;
+SQL
+    installation create kernel && installation cp --archive - kernel:/var/lib/provatia <"$1/objects.tar"
+}
+
+restore() {
+  local from held year month day time services=(kernel platform) names=(kernel exams)
+  (($# == 1)) || usage
+  from=$(cd "$1" 2>/dev/null && pwd) || refuse "There is no backup $1. Nothing was changed."
+  [[ $(basename "$from") =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2})([0-9]{2})$ ]] ||
+    refuse "$from is no whole backup, which has the name of its time, such as 2027-01-11T0215. Nothing was changed."
+  year=${BASH_REMATCH[1]} day=$((10#${BASH_REMATCH[3]})) time=${BASH_REMATCH[4]}:${BASH_REMATCH[5]}
+  month=$(cut -d ' ' -f "$((10#${BASH_REMATCH[2]}))" \
+    <<<"January February March April May June July August September October November December")
+  check_tools
+  lock
+  ! has_lti_tool || services+=(lti-tool) names+=(lti)
+  check_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" "${names[@]}"
+  if has_volumes; then
+    held=$(tenants) ||
+      fail "The databases on this machine do not start, and may hold organisations. Nothing was changed. This deletes them: installation/installation.sh compose down --volumes"
+    [ -z "$held" ] ||
+      refuse "This installation holds the organisations $(listed <<<"$held"). Nothing was changed: a backup is restored where there is none."
+  else
+    check_ports
+  fi
+
+  undo=remove_volumes
+  remove_volumes
+  build || fail "The images were not built. Nothing is restored."
+  # A backup from before the LTI tool was added has no database of it.
+  { put_back "$from" && { ! has_lti_tool || create_lti_database; } && migrate "${services[@]}"; } ||
+    fail "The backup was not restored. Nothing of it is left here."
+  undo=
+  echo "The databases and the files are as they stood on $day $month $year at $time."
+  echo "Whatever was ended since is back: suspended or deleted organisations, revoked credentials, sign-ins that were reset, erased candidates. End again first what you ended; docs/operating.md#what-was-ended-since-a-backup names the commands, and what the administrators end once the services answer."
+  read -r -p "Press Enter to start the services: " ||
+    fail "The services are not started. This starts them: installation/installation.sh compose up --detach"
+  installation up --detach
+  wait_until_reached
+  echo "${PROVATIA_PLATFORM_PUBLIC_URL%/} answers."
+}
+
+# What an upgrade goes back to: the containers of the kernel that run, and for
+# each service the image of its container and the name that the build of the
+# next gives away. A container that an upgrade stopped, and was cut off,
+# counts too: the next one goes on from it.
+kernels=
+kernel_image=
+others=(platform)
+other_images=
+image_of() {
+  local container
+  container=$(installation ps --all --quiet "$1" | head -n 1)
+  [ -n "$container" ] || refuse "The service $1 has no container. Nothing was changed."
+  docker inspect --format '{{.Image}} {{.Config.Image}}' "$container"
+}
+name_again() {
+  xargs -n 2 docker tag <<<"$1"
+}
+
+# Removes the kernel's containers but those that ran as the upgrade began: a
+# new one that failed, and one that an upgrade had stopped when it was cut
+# off, which Compose would start again where a new one is due.
+remove_other_kernels() {
+  local container
+  for container in $(installation ps --all --quiet kernel); do
+    grep --quiet "$container" <<<"$kernels" || docker rm --force "$container" >/dev/null || return 1
+  done
+}
+
+keep_earlier() {
+  remove_other_kernels && name_again "$kernel_image"$'\n'"$other_images" &&
+    echo "The earlier release serves, as before." >&2
+}
+
+# Has the proxy find the containers that have taken the place of others, once
+# it runs.
+find_services() {
+  wait_for 30 installation exec --no-TTY proxy nginx -s reload </dev/null 2>/dev/null
+}
+
+start_earlier() {
+  name_again "$other_images" && installation up --detach --no-deps "${others[@]}" && find_services &&
+    echo "The kernel is of the new release. Beside it the earlier one serves: $(printf '%s\n' "${others[@]}" | listed)." >&2
+}
+
+# Puts the databases back as they were when their services stopped.
+return_to_earlier() {
+  local dump
+  installation stop "${others[@]}" || return 1
+  for dump in "$backup"/*.dump; do
+    installation exec --no-TTY postgres pg_restore --username=postgres --exit-on-error --clean --create \
+      --dbname=postgres <"$dump" || return 1
+  done
+  query provatia_platform >/dev/null \
+    <<<"SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq" && start_earlier
+}
+
+# Whether a service of the installation is ready, asked at its container.
+is_ready() {
+  installation exec --no-TTY proxy curl --silent --fail --output /dev/null "http://$1/health/ready" </dev/null
+}
+
+upgrade_kernel() {
+  local new
+  remove_other_kernels
+  migrate kernel || fail "The kernel's database was not migrated."
+  installation up --detach --no-deps --no-recreate --scale "kernel=$(($(wc -l <<<"$kernels") + 1))" kernel ||
+    fail "The new kernel was not started."
+  new=$(installation ps --all --quiet kernel | grep --invert-match --fixed-strings "$kernels")
+  wait_for 30 is_ready "${new:0:12}:8080" 2>/dev/null || {
+    docker logs --tail 20 "$new" >&2
+    fail "The new kernel did not become ready, for the reason in its log above. It is removed."
+  }
+  undo=
+  xargs docker stop <<<"$kernels" >/dev/null
+  xargs docker rm <<<"$kernels" >/dev/null
+  echo "The kernel: the new release started beside the old one, then the old one stopped. No attempt was interrupted."
+}
+
+upgrade_others() {
+  local service database began=$SECONDS
+  undo=start_earlier
+  installation stop "${others[@]}"
+  for service in "${others[@]}"; do
+    database=provatia_${service%-tool}
+    installation exec --no-TTY postgres pg_dump --username=postgres --format=custom "$database" </dev/null \
+      >"$backup/$database.dump" || fail "The database $database was not copied."
+  done
+  undo=return_to_earlier
+  migrate "${others[@]}" || fail "A database was not migrated. It is put back as it was."
+  installation up --detach
+  find_services || fail "The proxy does not run."
+  wait_for 60 is_ready platform:8082 2>/dev/null || fail "The new platform did not become ready."
+  ! has_lti_tool || wait_for 60 is_ready lti-tool:8081 2>/dev/null || fail "The new LTI tool did not become ready."
+  undo=
+  echo "The platform: stopped for $((SECONDS - began)) s, then started again. Attempts went on meanwhile."
+}
+
+upgrade() {
+  local into url=${PROVATIA_PLATFORM_PUBLIC_URL%/}
+  lock
+  into=$(readlink "$directory/backups") && [ -d "$into" ] ||
+    refuse "An upgrade writes a backup beside the last one, and there is none. Nothing was changed. First: installation/installation.sh backup <directory>"
+  ! has_lti_tool || others+=(lti-tool)
+  kernels=$(installation ps --quiet kernel)
+  [ -n "$kernels" ] || refuse "The kernel does not run. Nothing was changed."
+  kernel_image=$(image_of kernel)
+  other_images=$(for service in "${others[@]}"; do image_of "$service" || exit; done)
+
+  write_backup "$into" || fail "No backup was written, and nothing was changed. The earlier release serves, as before."
+  echo "Backup written to $backup."
+  undo=keep_earlier
+  build || fail "The new release was not built."
+  upgrade_kernel
+  upgrade_others
+  answers "$url" || fail "The new release is started, but $url does not answer from this machine."
+  echo "$url answers with the new release."
+}
+
+# Each step can be given again, so that a run which was cut off is made whole
+# by the next: the tool counts as added once its profile is in the settings.
+add_lti_tool() {
+  local url
+  lock
+  ! has_lti_tool || refuse "This installation has the LTI tool already. Nothing was changed."
+  check_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" lti
+  if [ -z "${PROVATIA_LTI_SECRET_KEY:-}" ]; then
+    cat >>"$settings" <<END
+PROVATIA_LTI_PUBLIC_URL=https://lti.$PROVATIA_DOMAIN/
+PROVATIA_LTI_DATABASE_PASSWORD=$(secret)
+PROVATIA_LTI_SECRET_KEY=$(sealing_key)
+END
+    read_settings
+  fi
+  COMPOSE_PROFILES=lti-tool
+  build lti-tool || fail "The images were not built. The installation goes on without the LTI tool."
+  { create_lti_database && migrate lti-tool && installation up --detach --no-deps lti-tool && find_services; } ||
+    fail "The LTI tool did not start. The installation goes on without it."
+  url=${PROVATIA_LTI_PUBLIC_URL%/}
+  answers "$url" || fail "The LTI tool is started, but $url does not answer from this machine."
+  echo "COMPOSE_PROFILES=lti-tool" >>"$settings"
+  echo "The LTI tool is started. A learning platform registers it with what $url/configuration holds."
+  echo "Two of its secrets are in $settings now: renew the copy that you keep."
+}
+
+(($# > 0)) || usage
+command=$1
+shift
+case $command in
+install) install_provatia "$@" ;;
+new-customer | backup | restore | upgrade | add-lti-tool | compose)
+  [ -r "$settings" ] ||
+    refuse "There is no installation to read in $settings. Nothing was changed. On a new machine, put the copy of its secrets there."
+  read_settings
+  case $command in
+  new-customer) new_customer ;;
+  backup) back_up "$@" ;;
+  restore) restore "$@" ;;
+  upgrade) upgrade ;;
+  add-lti-tool) add_lti_tool ;;
+  compose)
+    unset COMPOSE_PROGRESS
+    installation "$@"
+    ;;
+  esac
+  ;;
+*) usage ;;
+esac

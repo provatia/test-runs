@@ -1,0 +1,125 @@
+/*
+ * A button, or a link that looks like one: outlined; filled with
+ * `data-variant="primary"`, for the one job of a screen; or as text with
+ * `data-variant="text"`, for what is seldom used. An outlined one that is on,
+ * `aria-pressed="true"`, is filled as well. `aria-disabled` makes it
+ * unavailable and keeps it focusable.
+ */
+.provatia-button {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: var(--provatia-semantic-space-gap-small);
+  min-width: var(--provatia-semantic-size-target);
+  min-height: var(--provatia-semantic-size-target);
+  padding-block: var(--provatia-semantic-space-gap-small);
+  padding-inline: var(--provatia-semantic-space-inset-control-wide);
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-default);
+  color: var(--provatia-semantic-color-text-default);
+  font: inherit;
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: var(--provatia-semantic-motion-duration-short);
+  transition-timing-function: var(--provatia-semantic-motion-easing-standard);
+}
+
+/* `:where` leaves the look of an unavailable button, below, the last word. */
+.provatia-button:where(
+  [data-variant="primary"],
+  [aria-pressed="true"]:not([data-variant="text"])
+) {
+  border-color: var(--provatia-semantic-color-action-default);
+  background: var(--provatia-semantic-color-action-default);
+  color: var(--provatia-semantic-color-text-on-action);
+}
+
+/* Its text, and not its edge, stands in line with the text around it. */
+.provatia-button[data-variant="text"] {
+  margin-inline: calc(-1 * var(--provatia-semantic-space-inset-control));
+  padding-inline: var(--provatia-semantic-space-inset-control);
+  border-color: transparent;
+  background: transparent;
+  color: var(--provatia-semantic-color-text-muted);
+}
+
+/* Two beside each other would lie over one another. */
+.provatia-button[data-variant="text"]:has(
+    + .provatia-button[data-variant="text"]
+  ) {
+  margin-inline-end: 0;
+}
+
+.provatia-button[data-variant="text"] + .provatia-button[data-variant="text"] {
+  margin-inline-start: 0;
+}
+
+@media (hover: hover) {
+  .provatia-button:hover {
+    background: var(--provatia-semantic-color-surface-sunken);
+  }
+
+  .provatia-button:where(
+      [data-variant="primary"],
+      [aria-pressed="true"]:not([data-variant="text"])
+    ):hover {
+    border-color: var(--provatia-semantic-color-action-hover);
+    background: var(--provatia-semantic-color-action-hover);
+  }
+
+  .provatia-button:where([data-variant="text"]):hover {
+    color: var(--provatia-semantic-color-text-default);
+  }
+}
+
+.provatia-button:active {
+  transform: scale(0.98);
+}
+
+.provatia-button:is(:disabled, [aria-disabled="true"]) {
+  border-color: transparent;
+  background: var(--provatia-semantic-color-surface-disabled);
+  color: var(--provatia-semantic-color-text-disabled);
+  transform: none;
+  cursor: not-allowed;
+}
+
+/* Text has no edge: a fill would lie under what stands beside it. */
+.provatia-button[data-variant="text"]:is(:disabled, [aria-disabled="true"]) {
+  background: transparent;
+}
+
+@media (forced-colors: active) {
+  /* Its edge is seen here. */
+  .provatia-button[data-variant="text"] {
+    margin-inline: 0;
+  }
+
+  /*
+   * Without forced colours of its own, since Chromium lays a plate in the
+   * colour of the page behind words it forces the colour of, which that of a
+   * selected item is not made to be read on.
+   */
+  .provatia-button[aria-pressed="true"]:not(
+      [data-variant="text"],
+      :disabled,
+      [aria-disabled="true"]
+    ) {
+    forced-color-adjust: none;
+    border-color: ButtonBorder;
+    background: SelectedItem;
+    color: SelectedItemText;
+    outline-color: CanvasText;
+  }
+
+  .provatia-button:is(:disabled, [aria-disabled="true"]) {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

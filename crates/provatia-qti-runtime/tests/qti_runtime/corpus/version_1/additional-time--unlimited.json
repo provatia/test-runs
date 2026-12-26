@@ -1,0 +1,162 @@
+{
+  "fixture": "additional-time/unlimited",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "interactingSince": 1767603610000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "RESPONSE": "null"
+                },
+                "seed": 13757245211066428519,
+                "state": "interacting",
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "additionalTime": "unlimited",
+            "clock": 1767603610000,
+            "durationMilliseconds": {
+              "P1": 10000,
+              "S1": 10000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 10000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 1,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 7200000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 1.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "B"
+                    }
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767610810000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "additionalTime": "unlimited",
+            "clock": 1767610810000,
+            "durationMilliseconds": {
+              "P1": 7210000,
+              "S1": 7210000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 7210000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 3,
+      "versions": {}
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+{
+  "title": "Under validate-responses an attempt stays open while a gap match, graphic gap match, or match interaction holds fewer pairs than its min-associations, a choice, a gap image, or a hotspot in fewer pairs than its match-min, or a required gap that is empty, and ends once none does",
+  "features": ["Q-6", "Q-8", "Q-13", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.57.2 \"min-associations\" Characteristic Description",
+      "quote": "The minimum number of associations that the candidate is required to make to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.60.1 \"min-associations\" Characteristic Description",
+      "quote": "The minimum number of associations that the candidate is required to make to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.89.3 \"min-associations\" Characteristic Description",
+      "quote": "The minimum number of associations that the candidate is required to make to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.58.6 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of gaps this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.56.6 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of gaps this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.9 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of choices this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.7 \"match-min\" Characteristic Description",
+      "quote": "The minimum number of choices this choice must be associated with to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.55.5 \"required\" Characteristic Description",
+      "quote": "If true then this gap must be filled by the candidate in order to form a valid response to the interaction."
+    }
+  ],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ORBITS": { "list": { "directedPair": [["Mercury", "First"]] } },
+          "MOONS": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Uranus"],
+                ["Moonlet", "Neptune"]
+              ]
+            }
+          },
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"],
+                ["Titan", "Saturn"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ORBITS": {
+            "list": {
+              "directedPair": [
+                ["Venus", "First"],
+                ["Earth", "Second"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ORBITS": {
+            "list": {
+              "directedPair": [
+                ["Mercury", "Second"],
+                ["Venus", "Third"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ORBITS": {
+            "list": {
+              "directedPair": [
+                ["Mercury", "First"],
+                ["Venus", "Second"]
+              ]
+            }
+          },
+          "MOONS": { "list": { "directedPair": [["Moonlet", "Uranus"]] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MOONS": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Uranus"],
+                ["Moon", "Neptune"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:56Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MOONS": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Neptune"],
+                ["Moonlet", "Neptune"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:57Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MOONS": {
+            "list": {
+              "directedPair": [
+                ["Moon", "Uranus"],
+                ["Moonlet", "Neptune"]
+              ]
+            }
+          },
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Titan", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Deimos", "Saturn"],
+                ["Titan", "Saturn"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:15Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:01:16Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Phobos", "Saturn"],
+                ["Deimos", "Mars"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:17Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:01:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PLANETS": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"],
+                ["Titan", "Saturn"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:25Z",
+      "input": { "type": "submit" },
+      "expect": { "test": { "items": { "I1": { "state": "closed" } } } }
+    }
+  ]
+}

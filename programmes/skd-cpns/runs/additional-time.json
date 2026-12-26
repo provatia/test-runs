@@ -1,0 +1,18 @@
+{
+  "title": "1,800 seconds added to the part give it 130 minutes, the limit the decree sets for a blind applicant",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1,
+    "additionalSeconds": {
+      "SKD": 1800
+    },
+    "expect": {
+      "test": {
+        "remaining": {
+          "SKD": 7800
+        }
+      }
+    }
+  },
+  "steps": []
+}

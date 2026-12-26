@@ -1,0 +1,50 @@
+{
+  "title": "TIU of 75, short of its 80, fails with TWK of 65 and TKP of 166",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:50:00+07:00",
+      "answers": {
+        "TWK": "ABCDEABCDEABC.................",
+        "TIU": "ABCDEABCDEABCDE....................",
+        "TKP": "ABCDEABCDEABCDEABCDEABCDEABCDEABCC..........."
+      }
+    },
+    {
+      "at": "2027-01-11T08:50:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "TWK": {
+              "base": {
+                "float": 65
+              }
+            },
+            "TIU": {
+              "base": {
+                "float": 75
+              }
+            },
+            "TKP": {
+              "base": {
+                "float": 166
+              }
+            },
+            "PASS": {
+              "base": {
+                "boolean": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

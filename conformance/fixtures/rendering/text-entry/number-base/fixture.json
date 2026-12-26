@@ -1,0 +1,66 @@
+{
+  "title": "A text entry and an extended text interaction bound to integer responses read the number typed in the base each declares, and a default is shown in it",
+  "features": ["I-17", "Q-5", "Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.162.2 \"base\" Characteristic Description",
+      "quote": "If the string interaction is bound to a numeric response variable then the base attribute must be used to set the number base in which to interpret the value entered by the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.1 \"base\" Characteristic Description",
+      "quote": "If the string interaction is bound to a numeric response variable then the base attribute must be used to set the number base in which to interpret the value entered by the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "If a default value has been provided for a response variable then the variable is set to this value at the start of the first attempt."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "responses": {
+      "OCTAL": {
+        "base": {
+          "integer": 12
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "BINARY",
+      "text": "111"
+    },
+    {
+      "type": "type",
+      "interaction": "HEXADECIMAL",
+      "text": "2af"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "BINARY": {
+        "base": {
+          "integer": 7
+        }
+      },
+      "HEXADECIMAL": {
+        "base": {
+          "integer": 687
+        }
+      }
+    },
+    "shown": [
+      {
+        "role": "textbox",
+        "within": {
+          "interaction": "OCTAL"
+        },
+        "value": "14"
+      }
+    ]
+  }
+}

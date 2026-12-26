@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="shuffle-another-order" title="Ten numbers" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="INLINE" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="CHOICE" shuffle="true" max-choices="1">
+      <qti-prompt>Which number is even and prime?</qti-prompt>
+      <qti-simple-choice identifier="One">one</qti-simple-choice>
+      <qti-simple-choice identifier="Two">two</qti-simple-choice>
+      <qti-simple-choice identifier="Three">three</qti-simple-choice>
+      <qti-simple-choice identifier="Four">four</qti-simple-choice>
+      <qti-simple-choice identifier="Five">five</qti-simple-choice>
+      <qti-simple-choice identifier="Six">six</qti-simple-choice>
+      <qti-simple-choice identifier="Seven">seven</qti-simple-choice>
+      <qti-simple-choice identifier="Eight">eight</qti-simple-choice>
+      <qti-simple-choice identifier="Nine">nine</qti-simple-choice>
+      <qti-simple-choice identifier="Ten">ten</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-order-interaction response-identifier="ORDER" shuffle="true">
+      <qti-prompt>Put the numbers in order, the least first.</qti-prompt>
+      <qti-simple-choice identifier="OrderOne">one</qti-simple-choice>
+      <qti-simple-choice identifier="OrderTwo">two</qti-simple-choice>
+      <qti-simple-choice identifier="OrderThree">three</qti-simple-choice>
+      <qti-simple-choice identifier="OrderFour">four</qti-simple-choice>
+      <qti-simple-choice identifier="OrderFive">five</qti-simple-choice>
+      <qti-simple-choice identifier="OrderSix">six</qti-simple-choice>
+      <qti-simple-choice identifier="OrderSeven">seven</qti-simple-choice>
+      <qti-simple-choice identifier="OrderEight">eight</qti-simple-choice>
+      <qti-simple-choice identifier="OrderNine">nine</qti-simple-choice>
+      <qti-simple-choice identifier="OrderTen">ten</qti-simple-choice>
+    </qti-order-interaction>
+    <qti-associate-interaction response-identifier="ASSOCIATE" shuffle="true" max-associations="5">
+      <qti-prompt>Pair the numbers that make eleven.</qti-prompt>
+      <qti-simple-associable-choice identifier="PairOne" match-max="1">one</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairTwo" match-max="1">two</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairThree" match-max="1">three</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairFour" match-max="1">four</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairFive" match-max="1">five</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairSix" match-max="1">six</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairSeven" match-max="1">seven</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairEight" match-max="1">eight</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairNine" match-max="1">nine</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="PairTen" match-max="1">ten</qti-simple-associable-choice>
+    </qti-associate-interaction>
+    <qti-match-interaction response-identifier="MATCH" shuffle="true" max-associations="10">
+      <qti-prompt>Is each number odd or even?</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="MatchOne" match-max="1">one</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchTwo" match-max="1">two</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchThree" match-max="1">three</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchFour" match-max="1">four</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchFive" match-max="1">five</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchSix" match-max="1">six</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchSeven" match-max="1">seven</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchEight" match-max="1">eight</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchNine" match-max="1">nine</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchTen" match-max="1">ten</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Odd" match-max="0" fixed="true">odd</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Even" match-max="0" fixed="true">even</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-gap-match-interaction response-identifier="GAPS" shuffle="true" max-associations="1">
+      <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text identifier="GapOne" match-max="1">one</qti-gap-text>
+      <qti-gap-text identifier="GapTwo" match-max="1">two</qti-gap-text>
+      <qti-gap-text identifier="GapThree" match-max="1">three</qti-gap-text>
+      <qti-gap-text identifier="GapFour" match-max="1">four</qti-gap-text>
+      <qti-gap-text identifier="GapFive" match-max="1">five</qti-gap-text>
+      <qti-gap-text identifier="GapSix" match-max="1">six</qti-gap-text>
+      <qti-gap-text identifier="GapSeven" match-max="1">seven</qti-gap-text>
+      <qti-gap-text identifier="GapEight" match-max="1">eight</qti-gap-text>
+      <qti-gap-text identifier="GapNine" match-max="1">nine</qti-gap-text>
+      <qti-gap-text identifier="GapTen" match-max="1">ten</qti-gap-text>
+      <p>The square of three is <qti-gap identifier="G1"/>.</p>
+    </qti-gap-match-interaction>
+    <p>The cube of two is
+      <qti-inline-choice-interaction response-identifier="INLINE" shuffle="true">
+        <qti-inline-choice identifier="InlineOne">one</qti-inline-choice>
+        <qti-inline-choice identifier="InlineTwo">two</qti-inline-choice>
+        <qti-inline-choice identifier="InlineThree">three</qti-inline-choice>
+        <qti-inline-choice identifier="InlineFour">four</qti-inline-choice>
+        <qti-inline-choice identifier="InlineFive">five</qti-inline-choice>
+        <qti-inline-choice identifier="InlineSix">six</qti-inline-choice>
+        <qti-inline-choice identifier="InlineSeven">seven</qti-inline-choice>
+        <qti-inline-choice identifier="InlineEight">eight</qti-inline-choice>
+        <qti-inline-choice identifier="InlineNine">nine</qti-inline-choice>
+        <qti-inline-choice identifier="InlineTen">ten</qti-inline-choice>
+      </qti-inline-choice-interaction>.</p>
+  </qti-item-body>
+</qti-assessment-item>

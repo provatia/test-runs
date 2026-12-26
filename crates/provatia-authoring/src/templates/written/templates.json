@@ -1,0 +1,4545 @@
+[
+  {
+    "id": "civil-service-basic-competence",
+    "group": "civil_service",
+    "name": {
+      "en": "Civil servants: basic competence",
+      "id": "Kompetensi dasar CPNS"
+    },
+    "description": {
+      "en": "National insight, general intelligence, personal traits",
+      "id": "Wawasan kebangsaan, intelegensia umum, karakteristik pribadi"
+    },
+    "search_words": [
+      "asn",
+      "pns",
+      "tes",
+      "seleksi"
+    ],
+    "parts": [
+      {
+        "title": "Seleksi Kompetensi Dasar",
+        "time_limit_seconds": 6000,
+        "sections": [
+          {
+            "qti_identifier": "TWK",
+            "title": "Tes Wawasan Kebangsaan",
+            "question_count": 30,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 150.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          },
+          {
+            "qti_identifier": "TIU",
+            "title": "Tes Intelegensia Umum",
+            "question_count": 35,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 175.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          },
+          {
+            "qti_identifier": "TKP",
+            "title": "Tes Karakteristik Pribadi",
+            "question_count": 45,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 225.0,
+            "answer_points": {
+              "least": 1.0,
+              "most": 5.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [],
+    "cohort_scores": []
+  },
+  {
+    "id": "civil-service-job-competence",
+    "group": "civil_service",
+    "name": {
+      "en": "Civil servants: competence for the job",
+      "id": "Kompetensi bidang CPNS"
+    },
+    "description": {
+      "en": "Questions on the job applied for",
+      "id": "Soal tentang jabatan yang dilamar"
+    },
+    "search_words": [
+      "asn",
+      "pns",
+      "tes",
+      "seleksi"
+    ],
+    "parts": [
+      {
+        "title": "Seleksi Kompetensi Bidang",
+        "time_limit_seconds": 5400,
+        "sections": [
+          {
+            "qti_identifier": "BIDANG",
+            "title": "Kompetensi Bidang",
+            "question_count": 100,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 500.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [],
+    "cohort_scores": []
+  },
+  {
+    "id": "civil-service-job-competence-with-psychological-test",
+    "group": "civil_service",
+    "name": {
+      "en": "Civil servants: competence for the job, with a psychological test",
+      "id": "Kompetensi bidang CPNS, ditambah psikotes"
+    },
+    "description": {
+      "en": "Questions on the job, then a short psychological test",
+      "id": "Soal jabatan, lalu psikotes singkat"
+    },
+    "search_words": [
+      "asn",
+      "pns",
+      "tes",
+      "seleksi"
+    ],
+    "parts": [
+      {
+        "title": "Seleksi Kompetensi Bidang",
+        "time_limit_seconds": 5400,
+        "sections": [
+          {
+            "qti_identifier": "BIDANG",
+            "title": "Kompetensi Bidang",
+            "question_count": 100,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 500.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Psikotes tambahan",
+        "time_limit_seconds": 1800,
+        "sections": [
+          {
+            "qti_identifier": "PSIKOTES",
+            "title": "Psikotes",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 50.0,
+            "answer_points": {
+              "least": 1.0,
+              "most": 5.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [],
+    "cohort_scores": []
+  },
+  {
+    "id": "contract-civil-service-competence",
+    "group": "civil_service",
+    "name": {
+      "en": "Contract civil servants: competence, with an interview",
+      "id": "Kompetensi PPPK, dengan wawancara"
+    },
+    "description": {
+      "en": "Technical, managerial, sociocultural, and a written interview",
+      "id": "Teknis, manajerial, sosial kultural, dan wawancara tertulis"
+    },
+    "search_words": [
+      "asn",
+      "p3k",
+      "tes",
+      "pegawai",
+      "kontrak",
+      "perjanjian",
+      "kerja"
+    ],
+    "parts": [
+      {
+        "title": "Seleksi Kompetensi Teknis, Manajerial, dan Sosial Kultural",
+        "time_limit_seconds": 7200,
+        "sections": [
+          {
+            "qti_identifier": "TEKNIS",
+            "title": "Kompetensi Teknis",
+            "question_count": 90,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 450.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          },
+          {
+            "qti_identifier": "MANAJERIAL",
+            "title": "Kompetensi Manajerial",
+            "question_count": 25,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 100.0,
+            "answer_points": {
+              "least": 1.0,
+              "most": 4.0
+            }
+          },
+          {
+            "qti_identifier": "SOSIAL_KULTURAL",
+            "title": "Kompetensi Sosial Kultural",
+            "question_count": 20,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 80.0,
+            "answer_points": {
+              "least": 1.0,
+              "most": 4.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Wawancara",
+        "time_limit_seconds": 600,
+        "sections": [
+          {
+            "qti_identifier": "WAWANCARA",
+            "title": "Wawancara",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 40.0,
+            "answer_points": {
+              "least": 1.0,
+              "most": 4.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [],
+    "cohort_scores": []
+  },
+  {
+    "id": "service-college-basic-competence",
+    "group": "civil_service",
+    "name": {
+      "en": "State service colleges: basic competence, with a further test",
+      "id": "Kompetensi dasar sekolah kedinasan, dengan tes lanjutan"
+    },
+    "description": {
+      "en": "As basic competence for civil servants, with other pass marks and a further test",
+      "id": "Seperti kompetensi dasar CPNS, dengan batas lulus lain dan tes lanjutan"
+    },
+    "search_words": [
+      "catar",
+      "praja",
+      "taruna"
+    ],
+    "parts": [
+      {
+        "title": "Seleksi Kompetensi Dasar",
+        "time_limit_seconds": 6000,
+        "sections": [
+          {
+            "qti_identifier": "TWK",
+            "title": "Tes Wawasan Kebangsaan",
+            "question_count": 30,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 150.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          },
+          {
+            "qti_identifier": "TIU",
+            "title": "Tes Intelegensia Umum",
+            "question_count": 35,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 175.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          },
+          {
+            "qti_identifier": "TKP",
+            "title": "Tes Karakteristik Pribadi",
+            "question_count": 45,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 225.0,
+            "answer_points": {
+              "least": 1.0,
+              "most": 5.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Seleksi Lanjutan",
+        "time_limit_seconds": 2700,
+        "sections": [
+          {
+            "qti_identifier": "VERBAL",
+            "title": "Tes Verbal",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "NUMERIK",
+            "title": "Tes Numerik",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "FIGURAL",
+            "title": "Tes Figural",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "STRUCTURE",
+            "title": "Structure and Written Expression",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "READING",
+            "title": "Reading Comprehension",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "PSIKOLOGI",
+            "title": "Tes Psikologi",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 25.0,
+            "answer_points": {
+              "least": 1.0,
+              "most": 5.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [],
+    "cohort_scores": []
+  },
+  {
+    "id": "university-entry-reasoning-and-literacy",
+    "group": "higher_education",
+    "name": {
+      "en": "Entry to state universities: reasoning and literacy",
+      "id": "Masuk perguruan tinggi negeri: penalaran dan literasi"
+    },
+    "description": {
+      "en": "For a first degree; seven subtests",
+      "id": "Untuk program sarjana; tujuh subtes"
+    },
+    "search_words": [
+      "ptn",
+      "kuliah",
+      "s1",
+      "potensi",
+      "skolastik",
+      "matematika",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Penalaran Umum",
+        "time_limit_seconds": 1800,
+        "sections": [
+          {
+            "qti_identifier": "PU-INDUKTIF",
+            "title": "Penalaran Induktif",
+            "time_limit_seconds": 600,
+            "question_count": 10,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "PU-DEDUKTIF",
+            "title": "Penalaran Deduktif",
+            "time_limit_seconds": 600,
+            "question_count": 10,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "PU-KUANTITATIF",
+            "title": "Penalaran Kuantitatif",
+            "time_limit_seconds": 600,
+            "question_count": 10,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Pengetahuan dan Pemahaman Umum",
+        "time_limit_seconds": 900,
+        "sections": [
+          {
+            "qti_identifier": "PPU",
+            "title": "Pengetahuan dan Pemahaman Umum",
+            "question_count": 20,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Pemahaman Bacaan dan Menulis",
+        "time_limit_seconds": 1500,
+        "sections": [
+          {
+            "qti_identifier": "PBM",
+            "title": "Pemahaman Bacaan dan Menulis",
+            "question_count": 20,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Pengetahuan Kuantitatif",
+        "time_limit_seconds": 1200,
+        "sections": [
+          {
+            "qti_identifier": "PK",
+            "title": "Pengetahuan Kuantitatif",
+            "question_count": 20,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Literasi Ilmu Pengetahuan",
+        "time_limit_seconds": 2550,
+        "sections": [
+          {
+            "qti_identifier": "LIP",
+            "title": "Literasi Ilmu Pengetahuan",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Literasi Bahasa Inggris",
+        "time_limit_seconds": 1200,
+        "sections": [
+          {
+            "qti_identifier": "LBING",
+            "title": "Literasi Bahasa Inggris",
+            "question_count": 20,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Penalaran Matematika",
+        "time_limit_seconds": 2550,
+        "sections": [
+          {
+            "qti_identifier": "PM",
+            "title": "Penalaran Matematika",
+            "question_count": 20,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Penalaran Umum, perkiraan simulasi (simulation estimate)",
+      "Pengetahuan dan Pemahaman Umum, perkiraan simulasi (simulation estimate)",
+      "Pemahaman Bacaan dan Menulis, perkiraan simulasi (simulation estimate)",
+      "Pengetahuan Kuantitatif, perkiraan simulasi (simulation estimate)",
+      "Literasi Ilmu Pengetahuan, perkiraan simulasi (simulation estimate)",
+      "Literasi Bahasa Inggris, perkiraan simulasi (simulation estimate)",
+      "Penalaran Matematika, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PU_COHORT",
+        "source": "PU"
+      },
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PPU_COHORT",
+        "source": "PPU"
+      },
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PBM_COHORT",
+        "source": "PBM"
+      },
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PK_COHORT",
+        "source": "PK"
+      },
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "LIP_COHORT",
+        "source": "LIP"
+      },
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "LBING_COHORT",
+        "source": "LBING"
+      },
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PM_COHORT",
+        "source": "PM"
+      }
+    ]
+  },
+  {
+    "id": "graduate-entry-academic-potential-and-english",
+    "group": "higher_education",
+    "name": {
+      "en": "Entry to graduate study: verbal, quantitative, logic, English",
+      "id": "Masuk pascasarjana: verbal, kuantitatif, logika, bahasa Inggris"
+    },
+    "description": {
+      "en": "For a master's or a doctorate; wrong answers cost points",
+      "id": "Untuk program magister dan doktor; jawaban salah mengurangi poin"
+    },
+    "search_words": [
+      "s2",
+      "s3",
+      "tpa",
+      "kuliah",
+      "kampus",
+      "tes",
+      "potensi",
+      "akademik"
+    ],
+    "parts": [
+      {
+        "title": "Kemampuan Verbal",
+        "time_limit_seconds": 1800,
+        "sections": [
+          {
+            "qti_identifier": "VERBAL",
+            "title": "Kemampuan Verbal",
+            "question_count": 40,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 160.0,
+            "answer_points": {
+              "least": -1.0,
+              "most": 4.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Kemampuan Kuantitatif",
+        "time_limit_seconds": 3000,
+        "sections": [
+          {
+            "qti_identifier": "KUANTITATIF",
+            "title": "Kemampuan Kuantitatif",
+            "question_count": 35,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 140.0,
+            "answer_points": {
+              "least": -1.0,
+              "most": 4.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Kemampuan Logika",
+        "time_limit_seconds": 2400,
+        "sections": [
+          {
+            "qti_identifier": "LOGIKA",
+            "title": "Kemampuan Logika",
+            "question_count": 25,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 100.0,
+            "answer_points": {
+              "least": -1.0,
+              "most": 4.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Structure and Written Expression",
+        "time_limit_seconds": 1800,
+        "sections": [
+          {
+            "qti_identifier": "STRUCTURE",
+            "title": "Structure and Written Expression",
+            "question_count": 40,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 40.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Vocabulary and Reading Comprehension",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "READING",
+            "title": "Vocabulary and Reading Comprehension",
+            "question_count": 50,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 50.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Total, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "scholarship-scholastic-aptitude",
+    "group": "higher_education",
+    "name": {
+      "en": "Selection for a scholarship: verbal, quantitative, problem solving",
+      "id": "Seleksi beasiswa: penalaran verbal, kuantitatif, pemecahan masalah"
+    },
+    "description": {
+      "en": "Three subtests, each with a time limit, and a least time of a minute as an example",
+      "id": "Tiga subtes, masing-masing dengan batas waktu, dan contoh waktu paling cepat satu menit"
+    },
+    "search_words": [
+      "tes",
+      "bakat",
+      "skolastik",
+      "potensi",
+      "akademik",
+      "s2",
+      "s3",
+      "kuliah"
+    ],
+    "parts": [
+      {
+        "title": "Penalaran Verbal",
+        "time_limit_seconds": 1800,
+        "sections": [
+          {
+            "qti_identifier": "VERBAL",
+            "title": "Penalaran Verbal",
+            "question_count": 23,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 23.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Petunjuk Penalaran Kuantitatif",
+        "sections": [
+          {
+            "qti_identifier": "PETUNJUK_KUANTITATIF",
+            "title": "Petunjuk Penalaran Kuantitatif",
+            "question_count": 0,
+            "question_kinds": [],
+            "points": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 0.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Penalaran Kuantitatif",
+        "time_limit_seconds": 2400,
+        "sections": [
+          {
+            "qti_identifier": "KUANTITATIF",
+            "title": "Penalaran Kuantitatif",
+            "question_count": 25,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 25.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Petunjuk Pemecahan Masalah",
+        "sections": [
+          {
+            "qti_identifier": "PETUNJUK_MASALAH",
+            "title": "Petunjuk Pemecahan Masalah",
+            "question_count": 0,
+            "question_kinds": [],
+            "points": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 0.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Pemecahan Masalah",
+        "time_limit_seconds": 1200,
+        "sections": [
+          {
+            "qti_identifier": "MASALAH",
+            "title": "Pemecahan Masalah",
+            "question_count": 12,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 12.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Penalaran Verbal, perkiraan simulasi (simulation estimate)",
+      "Penalaran Kuantitatif, perkiraan simulasi (simulation estimate)",
+      "Pemecahan Masalah, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "upper-secondary-compulsory-subjects",
+    "group": "school",
+    "name": {
+      "en": "Upper secondary school: compulsory subjects",
+      "id": "Kemampuan akademik SMA dan SMK: pelajaran wajib"
+    },
+    "description": {
+      "en": "Indonesian, English, mathematics",
+      "id": "Bahasa Indonesia, bahasa Inggris, matematika"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "ujian",
+      "sekolah",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Indonesia Wajib dan Literasi Membaca",
+        "time_limit_seconds": 4500,
+        "sections": [
+          {
+            "qti_identifier": "BIN",
+            "title": "Bahasa Indonesia Wajib dan Literasi Membaca",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Bahasa Inggris Wajib",
+        "time_limit_seconds": 4500,
+        "sections": [
+          {
+            "qti_identifier": "BING",
+            "title": "Bahasa Inggris Wajib",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Matematika Wajib dan Numerasi Dasar",
+        "time_limit_seconds": 4500,
+        "sections": [
+          {
+            "qti_identifier": "MAT",
+            "title": "Matematika Wajib dan Numerasi Dasar",
+            "question_count": 25,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 25.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)",
+      "Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)",
+      "Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)",
+      "Kategori Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "BIN_COHORT",
+        "source": "BIN"
+      },
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "BING_COHORT",
+        "source": "BING"
+      },
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "MAT_COHORT",
+        "source": "MAT"
+      }
+    ]
+  },
+  {
+    "id": "primary-and-lower-secondary-school",
+    "group": "school",
+    "name": {
+      "en": "Primary or lower secondary school",
+      "id": "Kemampuan akademik SD atau SMP"
+    },
+    "description": {
+      "en": "Mathematics and Indonesian; both levels have the same form",
+      "id": "Matematika dan bahasa Indonesia; susunannya sama untuk kedua jenjang"
+    },
+    "search_words": [
+      "mi",
+      "mts",
+      "kelas",
+      "6",
+      "9",
+      "numerasi",
+      "literasi",
+      "asesmen",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Matematika dan Numerasi",
+        "time_limit_seconds": 4500,
+        "sections": [
+          {
+            "qti_identifier": "MAT",
+            "title": "Matematika dan Numerasi",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Bahasa Indonesia dan Literasi Membaca",
+        "time_limit_seconds": 4500,
+        "sections": [
+          {
+            "qti_identifier": "BIN",
+            "title": "Bahasa Indonesia dan Literasi Membaca",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Matematika dan Numerasi, perkiraan simulasi (simulation estimate)",
+      "Predikat Matematika dan Numerasi, perkiraan simulasi (simulation estimate)",
+      "Bahasa Indonesia dan Literasi Membaca, perkiraan simulasi (simulation estimate)",
+      "Predikat Bahasa Indonesia dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "upper-secondary-advanced-mathematics",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: advanced mathematics",
+      "id": "Kemampuan akademik SMA dan SMK: Matematika lanjutan"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Matematika lanjutan",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "MATL",
+            "title": "Matematika lanjutan",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Matematika lanjutan, perkiraan simulasi (simulation estimate)",
+      "Kategori Matematika lanjutan, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "MATL_COHORT",
+        "source": "MATL"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-advanced-indonesian",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: advanced Indonesian",
+      "id": "Kemampuan akademik SMA dan SMK: Bahasa Indonesia lanjutan"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Indonesia lanjutan",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "BINL",
+            "title": "Bahasa Indonesia lanjutan",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "BINL_COHORT",
+        "source": "BINL"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-advanced-english",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: advanced English",
+      "id": "Kemampuan akademik SMA dan SMK: Bahasa Inggris lanjutan"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Inggris lanjutan",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "BINGL",
+            "title": "Bahasa Inggris lanjutan",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "BINGL_COHORT",
+        "source": "BINGL"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-physics",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: physics",
+      "id": "Kemampuan akademik SMA dan SMK: Fisika"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Fisika",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "FIS",
+            "title": "Fisika",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Fisika, perkiraan simulasi (simulation estimate)",
+      "Kategori Fisika, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "FIS_COHORT",
+        "source": "FIS"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-chemistry",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: chemistry",
+      "id": "Kemampuan akademik SMA dan SMK: Kimia"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Kimia",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "KIM",
+            "title": "Kimia",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Kimia, perkiraan simulasi (simulation estimate)",
+      "Kategori Kimia, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "KIM_COHORT",
+        "source": "KIM"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-biology",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: biology",
+      "id": "Kemampuan akademik SMA dan SMK: Biologi"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Biologi",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "BIO",
+            "title": "Biologi",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Biologi, perkiraan simulasi (simulation estimate)",
+      "Kategori Biologi, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "BIO_COHORT",
+        "source": "BIO"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-economics",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: economics",
+      "id": "Kemampuan akademik SMA dan SMK: Ekonomi"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Ekonomi",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "EKO",
+            "title": "Ekonomi",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Ekonomi, perkiraan simulasi (simulation estimate)",
+      "Kategori Ekonomi, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "EKO_COHORT",
+        "source": "EKO"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-sociology",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: sociology",
+      "id": "Kemampuan akademik SMA dan SMK: Sosiologi"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Sosiologi",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "SOS",
+            "title": "Sosiologi",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Sosiologi, perkiraan simulasi (simulation estimate)",
+      "Kategori Sosiologi, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "SOS_COHORT",
+        "source": "SOS"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-geography",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: geography",
+      "id": "Kemampuan akademik SMA dan SMK: Geografi"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Geografi",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "GEO",
+            "title": "Geografi",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Geografi, perkiraan simulasi (simulation estimate)",
+      "Kategori Geografi, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "GEO_COHORT",
+        "source": "GEO"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-history",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: history",
+      "id": "Kemampuan akademik SMA dan SMK: Sejarah"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Sejarah",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "SEJ",
+            "title": "Sejarah",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Sejarah, perkiraan simulasi (simulation estimate)",
+      "Kategori Sejarah, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "SEJ_COHORT",
+        "source": "SEJ"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-anthropology",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: anthropology",
+      "id": "Kemampuan akademik SMA dan SMK: Antropologi"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Antropologi",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "ANT",
+            "title": "Antropologi",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Antropologi, perkiraan simulasi (simulation estimate)",
+      "Kategori Antropologi, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "ANT_COHORT",
+        "source": "ANT"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-pancasila-and-civic-education",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: Pancasila and civic education",
+      "id": "Kemampuan akademik SMA dan SMK: PPKn/Pendidikan Pancasila"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "PPKn/Pendidikan Pancasila",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "PPKN",
+            "title": "PPKn/Pendidikan Pancasila",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)",
+      "Kategori PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PPKN_COHORT",
+        "source": "PPKN"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-arabic",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: Arabic",
+      "id": "Kemampuan akademik SMA dan SMK: Bahasa Arab"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Arab",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "ARB",
+            "title": "Bahasa Arab",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Arab, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Arab, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "ARB_COHORT",
+        "source": "ARB"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-german",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: German",
+      "id": "Kemampuan akademik SMA dan SMK: Bahasa Jerman"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Jerman",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "JER",
+            "title": "Bahasa Jerman",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Jerman, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Jerman, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "JER_COHORT",
+        "source": "JER"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-french",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: French",
+      "id": "Kemampuan akademik SMA dan SMK: Bahasa Prancis"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Prancis",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "PRA",
+            "title": "Bahasa Prancis",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Prancis, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Prancis, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PRA_COHORT",
+        "source": "PRA"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-japanese",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: Japanese",
+      "id": "Kemampuan akademik SMA dan SMK: Bahasa Jepang"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Jepang",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "JEP",
+            "title": "Bahasa Jepang",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Jepang, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Jepang, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "JEP_COHORT",
+        "source": "JEP"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-korean",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: Korean",
+      "id": "Kemampuan akademik SMA dan SMK: Bahasa Korea"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Korea",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "KOR",
+            "title": "Bahasa Korea",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Korea, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Korea, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "KOR_COHORT",
+        "source": "KOR"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-mandarin-chinese",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: Mandarin Chinese",
+      "id": "Kemampuan akademik SMA dan SMK: Bahasa Mandarin"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Bahasa Mandarin",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "MAN",
+            "title": "Bahasa Mandarin",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Bahasa Mandarin, perkiraan simulasi (simulation estimate)",
+      "Kategori Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "MAN_COHORT",
+        "source": "MAN"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-creative-products-and-entrepreneurship",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: creative products and entrepreneurship",
+      "id": "Kemampuan akademik SMA dan SMK: Produk/Projek Kreatif dan Kewirausahaan"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Produk/Projek Kreatif dan Kewirausahaan",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "PKK",
+            "title": "Produk/Projek Kreatif dan Kewirausahaan",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)",
+      "Kategori Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "PKK_COHORT",
+        "source": "PKK"
+      }
+    ]
+  },
+  {
+    "id": "upper-secondary-theory-of-vocational-competence",
+    "group": "school_subject",
+    "name": {
+      "en": "Upper secondary school: theory of vocational competence",
+      "id": "Kemampuan akademik SMA dan SMK: Teori Kompetensi Kejuruan"
+    },
+    "description": {
+      "en": "One subject of choice",
+      "id": "Satu pelajaran pilihan"
+    },
+    "search_words": [
+      "ma",
+      "mak",
+      "kelas",
+      "12",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Teori Kompetensi Kejuruan",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "TKK",
+            "title": "Teori Kompetensi Kejuruan",
+            "question_count": 30,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)",
+      "Kategori Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 500.0,
+        "standard_deviation": 100.0,
+        "target": "TKK_COHORT",
+        "source": "TKK"
+      }
+    ]
+  },
+  {
+    "id": "english-for-university",
+    "group": "english",
+    "name": {
+      "en": "English for university: listening, reading, writing",
+      "id": "Bahasa Inggris untuk kuliah: mendengarkan, membaca, menulis"
+    },
+    "description": {
+      "en": "Academic texts; writing about a chart, then an essay",
+      "id": "Teks akademik; menulis tentang grafik, lalu esai"
+    },
+    "search_words": [
+      "visa",
+      "tes",
+      "beasiswa"
+    ],
+    "parts": [
+      {
+        "title": "Listening",
+        "time_limit_seconds": 1800,
+        "sections": [
+          {
+            "qti_identifier": "LISTENING1",
+            "title": "Listening, Part 1",
+            "question_count": 10,
+            "question_kinds": [
+              "typed"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "LISTENING2",
+            "title": "Listening, Part 2",
+            "question_count": 10,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "LISTENING3",
+            "title": "Listening, Part 3",
+            "question_count": 10,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "LISTENING4",
+            "title": "Listening, Part 4",
+            "question_count": 10,
+            "question_kinds": [
+              "typed"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Reading",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "READING",
+            "title": "Reading",
+            "question_count": 40,
+            "question_kinds": [
+              "choice",
+              "typed",
+              "gaps",
+              "statements"
+            ],
+            "points": 40.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Writing",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "WRITING",
+            "title": "Writing",
+            "question_count": 2,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 27.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 9.0
+            },
+            "places": [
+              {
+                "points": 9.0,
+                "weight": 1.0
+              },
+              {
+                "points": 9.0,
+                "weight": 2.0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Rata-rata tanpa Speaking (mean without Speaking), perkiraan simulasi (simulation estimate)",
+      "Listening, perkiraan simulasi (simulation estimate)",
+      "Reading, perkiraan simulasi (simulation estimate)",
+      "Writing, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "english-for-work-and-migration",
+    "group": "english",
+    "name": {
+      "en": "English for work and migration: listening, reading, writing",
+      "id": "Bahasa Inggris untuk bekerja dan menetap: mendengarkan, membaca, menulis"
+    },
+    "description": {
+      "en": "Everyday and workplace texts; writing a letter, then an essay",
+      "id": "Teks sehari-hari dan pekerjaan; menulis surat, lalu esai"
+    },
+    "search_words": [
+      "visa",
+      "umum",
+      "tes",
+      "migrasi"
+    ],
+    "parts": [
+      {
+        "title": "Listening",
+        "time_limit_seconds": 1800,
+        "sections": [
+          {
+            "qti_identifier": "LISTENING1",
+            "title": "Listening, Part 1",
+            "question_count": 10,
+            "question_kinds": [
+              "typed"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "LISTENING2",
+            "title": "Listening, Part 2",
+            "question_count": 10,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "LISTENING3",
+            "title": "Listening, Part 3",
+            "question_count": 10,
+            "question_kinds": [
+              "choice",
+              "statements"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "LISTENING4",
+            "title": "Listening, Part 4",
+            "question_count": 10,
+            "question_kinds": [
+              "typed"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Reading",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "READING",
+            "title": "Reading",
+            "question_count": 40,
+            "question_kinds": [
+              "choice",
+              "statements",
+              "typed",
+              "gaps"
+            ],
+            "points": 40.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Writing",
+        "time_limit_seconds": 3600,
+        "sections": [
+          {
+            "qti_identifier": "WRITING",
+            "title": "Writing",
+            "question_count": 2,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 27.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 9.0
+            },
+            "places": [
+              {
+                "points": 9.0,
+                "weight": 1.0
+              },
+              {
+                "points": 9.0,
+                "weight": 2.0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Rata-rata tanpa Speaking (mean without Speaking), perkiraan simulasi (simulation estimate)",
+      "Listening, perkiraan simulasi (simulation estimate)",
+      "Reading, perkiraan simulasi (simulation estimate)",
+      "Writing, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "academic-english-in-stages",
+    "group": "english",
+    "name": {
+      "en": "Academic English in stages: four skills",
+      "id": "Bahasa Inggris akademik bertahap: empat keterampilan"
+    },
+    "description": {
+      "en": "The second part of reading and of listening follows the first; speaking is included",
+      "id": "Bagian kedua membaca dan mendengarkan mengikuti hasil bagian pertama; ada berbicara"
+    },
+    "search_words": [
+      "internet",
+      "adaptif",
+      "kuliah",
+      "tes",
+      "beasiswa",
+      "writing"
+    ],
+    "parts": [
+      {
+        "title": "Reading, module 1",
+        "time_limit_seconds": 1260,
+        "sections": [
+          {
+            "qti_identifier": "READING1",
+            "title": "Reading, module 1",
+            "question_count": 20,
+            "question_kinds": [
+              "typed",
+              "choice"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Reading, lower module",
+        "time_limit_seconds": 540,
+        "sections": [
+          {
+            "qti_identifier": "READING2L",
+            "title": "Reading, lower module",
+            "question_count": 15,
+            "question_kinds": [
+              "typed",
+              "choice"
+            ],
+            "points": 15.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Reading, upper module",
+        "time_limit_seconds": 540,
+        "sections": [
+          {
+            "qti_identifier": "READING2U",
+            "title": "Reading, upper module",
+            "question_count": 15,
+            "question_kinds": [
+              "typed",
+              "choice"
+            ],
+            "points": 15.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Listening, module 1",
+        "time_limit_seconds": 1080,
+        "sections": [
+          {
+            "qti_identifier": "LISTENING1",
+            "title": "Listening, module 1",
+            "question_count": 20,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            },
+            "places": [
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Listening, lower module",
+        "time_limit_seconds": 420,
+        "sections": [
+          {
+            "qti_identifier": "LISTENING2L",
+            "title": "Listening, lower module",
+            "question_count": 15,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 15.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            },
+            "places": [
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Listening, upper module",
+        "time_limit_seconds": 660,
+        "sections": [
+          {
+            "qti_identifier": "LISTENING2U",
+            "title": "Listening, upper module",
+            "question_count": 15,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 15.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            },
+            "places": [
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              },
+              {
+                "points": 1.0,
+                "weight": 1.0,
+                "time_limit_seconds": 150
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Writing",
+        "time_limit_seconds": 1380,
+        "sections": [
+          {
+            "qti_identifier": "BUILD",
+            "title": "Build a Sentence",
+            "time_limit_seconds": 360,
+            "question_count": 10,
+            "question_kinds": [
+              "gaps"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "EMAIL",
+            "title": "Write an Email",
+            "time_limit_seconds": 420,
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          },
+          {
+            "qti_identifier": "DISCUSSION",
+            "title": "Write for an Academic Discussion",
+            "time_limit_seconds": 600,
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Speaking",
+        "time_limit_seconds": 480,
+        "sections": [
+          {
+            "qti_identifier": "REPEAT",
+            "title": "Listen and Repeat",
+            "question_count": 7,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 35.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          },
+          {
+            "qti_identifier": "INTERVIEW",
+            "title": "Take an Interview",
+            "question_count": 4,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Overall, perkiraan simulasi (simulation estimate)",
+      "Reading, perkiraan simulasi (simulation estimate)",
+      "Listening, perkiraan simulasi (simulation estimate)",
+      "Writing, perkiraan simulasi (simulation estimate)",
+      "Speaking, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "academic-english-multiple-choice",
+    "group": "english",
+    "name": {
+      "en": "Academic English, multiple choice: listening, grammar, reading",
+      "id": "Bahasa Inggris akademik pilihan ganda: mendengarkan, tata bahasa, membaca"
+    },
+    "description": {
+      "en": "Without writing and speaking",
+      "id": "Tanpa menulis dan berbicara"
+    },
+    "search_words": [
+      "paper",
+      "institusional",
+      "kuliah",
+      "tes",
+      "structure",
+      "syarat",
+      "lulus"
+    ],
+    "parts": [
+      {
+        "title": "Listening Comprehension",
+        "time_limit_seconds": 2100,
+        "sections": [
+          {
+            "qti_identifier": "LISTENING",
+            "title": "Listening Comprehension",
+            "question_count": 50,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 50.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Structure and Written Expression",
+        "time_limit_seconds": 1500,
+        "sections": [
+          {
+            "qti_identifier": "STRUCTURE",
+            "title": "Structure and Written Expression",
+            "question_count": 40,
+            "question_kinds": [
+              "choice",
+              "words"
+            ],
+            "points": 40.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Reading Comprehension",
+        "time_limit_seconds": 3300,
+        "sections": [
+          {
+            "qti_identifier": "READING",
+            "title": "Reading Comprehension",
+            "question_count": 50,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 50.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Total, perkiraan simulasi (simulation estimate)",
+      "Listening Comprehension, perkiraan simulasi (simulation estimate)",
+      "Structure and Written Expression, perkiraan simulasi (simulation estimate)",
+      "Reading Comprehension, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "academic-english-integrated-skills",
+    "group": "english",
+    "name": {
+      "en": "Academic English: integrated skills",
+      "id": "Bahasa Inggris akademik: keterampilan terpadu"
+    },
+    "description": {
+      "en": "Listening, reading, speaking, and writing, many questions counting for two of them; a marker gives each spoken or written answer one score",
+      "id": "Mendengarkan, membaca, berbicara, dan menulis; banyak soal dihitung untuk dua di antaranya, dan penilai memberi satu nilai untuk tiap jawaban lisan atau tulisan"
+    },
+    "search_words": [
+      "visa",
+      "kuliah",
+      "tes",
+      "beasiswa",
+      "speaking",
+      "writing",
+      "dikte"
+    ],
+    "parts": [
+      {
+        "title": "Speaking and Writing",
+        "time_limit_seconds": 5040,
+        "sections": [
+          {
+            "qti_identifier": "READ_ALOUD",
+            "title": "Read Aloud",
+            "question_count": 6,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 90.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 15.0
+            }
+          },
+          {
+            "qti_identifier": "REPEAT_SENTENCE",
+            "title": "Repeat Sentence",
+            "question_count": 10,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 130.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 13.0
+            }
+          },
+          {
+            "qti_identifier": "DESCRIBE_IMAGE",
+            "title": "Describe Image",
+            "question_count": 5,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 80.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 16.0
+            }
+          },
+          {
+            "qti_identifier": "RETELL_LECTURE",
+            "title": "Retell Lecture",
+            "question_count": 2,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 32.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 16.0
+            }
+          },
+          {
+            "qti_identifier": "SHORT_QUESTION",
+            "title": "Answer Short Question",
+            "question_count": 5,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "GROUP_DISCUSSION",
+            "title": "Summarize Group Discussion",
+            "question_count": 2,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 32.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 16.0
+            }
+          },
+          {
+            "qti_identifier": "SITUATION",
+            "title": "Respond to a Situation",
+            "question_count": 2,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 32.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 16.0
+            }
+          },
+          {
+            "qti_identifier": "SUMMARIZE_TEXT",
+            "title": "Summarize Written Text",
+            "question_count": 2,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 18.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 9.0
+            },
+            "places": [
+              {
+                "points": 9.0,
+                "weight": 1.0,
+                "time_limit_seconds": 600
+              },
+              {
+                "points": 9.0,
+                "weight": 1.0,
+                "time_limit_seconds": 600
+              }
+            ]
+          },
+          {
+            "qti_identifier": "ESSAY",
+            "title": "Write Essay",
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 26.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 26.0
+            },
+            "places": [
+              {
+                "points": 26.0,
+                "weight": 1.0,
+                "time_limit_seconds": 1200
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Reading",
+        "time_limit_seconds": 1380,
+        "sections": [
+          {
+            "qti_identifier": "DROPDOWN",
+            "title": "Fill in the Blanks (Dropdown)",
+            "question_count": 5,
+            "question_kinds": [
+              "gaps"
+            ],
+            "points": 25.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "READING_SEVERAL",
+            "title": "Multiple Choice, Multiple Answers",
+            "question_count": 2,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 4.0,
+            "answer_points": {
+              "least": -1.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "REORDER",
+            "title": "Reorder Paragraph",
+            "question_count": 2,
+            "question_kinds": [
+              "other"
+            ],
+            "points": 8.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "WORD_BANK",
+            "title": "Fill in the Blanks (Drag and Drop)",
+            "question_count": 4,
+            "question_kinds": [
+              "gaps"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "READING_ONE",
+            "title": "Multiple Choice, Single Answer",
+            "question_count": 2,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 2.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Listening",
+        "time_limit_seconds": 1860,
+        "sections": [
+          {
+            "qti_identifier": "SUMMARIZE_SPOKEN",
+            "title": "Summarize Spoken Text",
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 12.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 12.0
+            },
+            "places": [
+              {
+                "points": 12.0,
+                "weight": 1.0,
+                "time_limit_seconds": 600
+              }
+            ]
+          },
+          {
+            "qti_identifier": "LISTENING_SEVERAL",
+            "title": "Multiple Choice, Multiple Answers",
+            "question_count": 2,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 4.0,
+            "answer_points": {
+              "least": -1.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "TYPED_BLANKS",
+            "title": "Fill in the Blanks (Type In)",
+            "question_count": 2,
+            "question_kinds": [
+              "typed"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "CORRECT_SUMMARY",
+            "title": "Highlight Correct Summary",
+            "question_count": 2,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 2.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "LISTENING_ONE",
+            "title": "Multiple Choice, Single Answer",
+            "question_count": 2,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 2.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "MISSING_WORD",
+            "title": "Select Missing Word",
+            "question_count": 1,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 1.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "WRONG_WORDS",
+            "title": "Highlight Incorrect Words",
+            "question_count": 2,
+            "question_kinds": [
+              "words"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": -1.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "DICTATION",
+            "title": "Write from Dictation",
+            "question_count": 3,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 24.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Overall, perkiraan simulasi (simulation estimate)",
+      "Listening, perkiraan simulasi (simulation estimate)",
+      "Reading, perkiraan simulasi (simulation estimate)",
+      "Speaking, perkiraan simulasi (simulation estimate)",
+      "Writing, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "workplace-english-listening-and-reading",
+    "group": "english",
+    "name": {
+      "en": "English at work: listening and reading",
+      "id": "Bahasa Inggris di tempat kerja: mendengarkan dan membaca"
+    },
+    "description": {
+      "en": "200 multiple-choice questions",
+      "id": "200 soal pilihan ganda"
+    },
+    "search_words": [
+      "kantor",
+      "bisnis",
+      "tes",
+      "karyawan"
+    ],
+    "parts": [
+      {
+        "title": "Listening",
+        "time_limit_seconds": 2700,
+        "sections": [
+          {
+            "qti_identifier": "PHOTOGRAPHS",
+            "title": "Photographs",
+            "question_count": 6,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 6.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "QUESTION_RESPONSE",
+            "title": "Question-Response",
+            "question_count": 25,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 25.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "CONVERSATIONS",
+            "title": "Conversations",
+            "question_count": 39,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 39.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "TALKS",
+            "title": "Talks",
+            "question_count": 30,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Reading",
+        "time_limit_seconds": 4500,
+        "sections": [
+          {
+            "qti_identifier": "INCOMPLETE_SENTENCES",
+            "title": "Incomplete Sentences",
+            "question_count": 30,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 30.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "TEXT_COMPLETION",
+            "title": "Text Completion",
+            "question_count": 16,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 16.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "SINGLE_PASSAGES",
+            "title": "Single Passages",
+            "question_count": 29,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 29.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "MULTIPLE_PASSAGES",
+            "title": "Multiple Passages",
+            "question_count": 25,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 25.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Total, perkiraan simulasi (simulation estimate)",
+      "Listening, perkiraan simulasi (simulation estimate)",
+      "Reading, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "workplace-english-speaking-and-writing",
+    "group": "english",
+    "name": {
+      "en": "English at work: speaking and writing",
+      "id": "Bahasa Inggris di tempat kerja: berbicara dan menulis"
+    },
+    "description": {
+      "en": "Spoken and written answers, which a marker marks",
+      "id": "Jawaban lisan dan tulisan yang dinilai penilai"
+    },
+    "search_words": [
+      "kantor",
+      "bisnis",
+      "tes",
+      "karyawan"
+    ],
+    "parts": [
+      {
+        "title": "Speaking",
+        "time_limit_seconds": 1200,
+        "sections": [
+          {
+            "qti_identifier": "READ_ALOUD",
+            "title": "Read a text aloud",
+            "question_count": 2,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 12.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 6.0
+            }
+          },
+          {
+            "qti_identifier": "PICTURE",
+            "title": "Describe a picture",
+            "question_count": 2,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 6.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 3.0
+            }
+          },
+          {
+            "qti_identifier": "RESPOND",
+            "title": "Respond to questions",
+            "question_count": 3,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 9.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 3.0
+            }
+          },
+          {
+            "qti_identifier": "INFORMATION",
+            "title": "Respond to questions using information provided",
+            "question_count": 3,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 9.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 3.0
+            }
+          },
+          {
+            "qti_identifier": "OPINION",
+            "title": "Express an opinion",
+            "question_count": 1,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Writing, questions 1 to 5",
+        "time_limit_seconds": 480,
+        "sections": [
+          {
+            "qti_identifier": "SENTENCES",
+            "title": "Write a sentence based on a picture",
+            "question_count": 5,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 15.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 3.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Writing, questions 6 to 8",
+        "time_limit_seconds": 3000,
+        "sections": [
+          {
+            "qti_identifier": "EMAIL",
+            "title": "Respond to a written request",
+            "question_count": 2,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 8.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 4.0
+            },
+            "places": [
+              {
+                "points": 4.0,
+                "weight": 1.0,
+                "time_limit_seconds": 600
+              },
+              {
+                "points": 4.0,
+                "weight": 1.0,
+                "time_limit_seconds": 600
+              }
+            ]
+          },
+          {
+            "qti_identifier": "ESSAY",
+            "title": "Write an opinion essay",
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            },
+            "places": [
+              {
+                "points": 5.0,
+                "weight": 1.0,
+                "time_limit_seconds": 1800
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Speaking, perkiraan simulasi (simulation estimate)",
+      "Writing, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "japanese-level-n5",
+    "group": "japanese_and_korean",
+    "name": {
+      "en": "Japanese, level N5",
+      "id": "Bahasa Jepang tingkat N5"
+    },
+    "description": {
+      "en": "The first level: vocabulary, grammar, reading, listening",
+      "id": "Tingkat pertama: kosakata, tata bahasa, membaca, mendengarkan"
+    },
+    "search_words": [
+      "nihongo",
+      "tes"
+    ],
+    "parts": [
+      {
+        "title": "Language Knowledge (Vocabulary)",
+        "time_limit_seconds": 1200,
+        "sections": [
+          {
+            "qti_identifier": "VOCABULARY",
+            "title": "Language Knowledge (Vocabulary)",
+            "question_count": 21,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 21.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Language Knowledge (Grammar)・Reading",
+        "time_limit_seconds": 2400,
+        "sections": [
+          {
+            "qti_identifier": "GRAMMAR",
+            "title": "Language Knowledge (Grammar)",
+            "question_count": 17,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 17.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          },
+          {
+            "qti_identifier": "READING",
+            "title": "Reading",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Listening",
+        "time_limit_seconds": 1800,
+        "sections": [
+          {
+            "qti_identifier": "LISTENING",
+            "title": "Listening",
+            "question_count": 24,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 24.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Total, perkiraan simulasi (simulation estimate)",
+      "Lulus N5, A1 CEFR (passed N5, CEFR A1), perkiraan simulasi (simulation estimate)",
+      "Language Knowledge (Vocabulary/Grammar)・Reading, perkiraan simulasi (simulation estimate)",
+      "Listening, perkiraan simulasi (simulation estimate)",
+      "Vocabulary, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)",
+      "Grammar, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)",
+      "Reading, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "japanese-for-life-and-work",
+    "group": "japanese_and_korean",
+    "name": {
+      "en": "Japanese for living and working in Japan",
+      "id": "Bahasa Jepang untuk hidup dan bekerja di Jepang"
+    },
+    "description": {
+      "en": "Levels A1 to A2: script, conversation, listening, reading",
+      "id": "Tingkat A1 sampai A2: huruf, percakapan, mendengarkan, membaca"
+    },
+    "search_words": [
+      "ssw",
+      "tokutei ginou",
+      "nihongo",
+      "tes",
+      "magang"
+    ],
+    "time_limit_seconds": 3600,
+    "parts": [
+      {
+        "title": "Script and Vocabulary",
+        "sections": [
+          {
+            "qti_identifier": "SCRIPT",
+            "title": "Script and Vocabulary",
+            "question_count": 12,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 12.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Conversation and Expression",
+        "sections": [
+          {
+            "qti_identifier": "CONVERSATION",
+            "title": "Conversation and Expression",
+            "question_count": 12,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 12.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Listening Comprehension",
+        "sections": [
+          {
+            "qti_identifier": "LISTENING",
+            "title": "Listening Comprehension",
+            "question_count": 12,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 12.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Reading Comprehension",
+        "sections": [
+          {
+            "qti_identifier": "READING",
+            "title": "Reading Comprehension",
+            "question_count": 12,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 12.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Total, perkiraan simulasi (simulation estimate)",
+      "Assessment result, perkiraan simulasi (simulation estimate)",
+      "Script and Vocabulary, correct answers, perkiraan simulasi (simulation estimate)",
+      "Conversation and Expression, correct answers, perkiraan simulasi (simulation estimate)",
+      "Listening Comprehension, correct answers, perkiraan simulasi (simulation estimate)",
+      "Reading Comprehension, correct answers, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
+    "id": "korean-for-work",
+    "group": "japanese_and_korean",
+    "name": {
+      "en": "Korean for working in Korea",
+      "id": "Bahasa Korea untuk bekerja di Korea"
+    },
+    "description": {
+      "en": "Reading and listening",
+      "id": "Membaca dan mendengarkan"
+    },
+    "search_words": [
+      "hangul",
+      "tki",
+      "pmi",
+      "tes",
+      "g2g"
+    ],
+    "parts": [
+      {
+        "title": "Reading",
+        "time_limit_seconds": 1500,
+        "sections": [
+          {
+            "qti_identifier": "READING",
+            "title": "Reading",
+            "question_count": 20,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 50.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 2.5
+            }
+          }
+        ]
+      },
+      {
+        "title": "Listening",
+        "time_limit_seconds": 1500,
+        "sections": [
+          {
+            "qti_identifier": "LISTENING",
+            "title": "Listening",
+            "question_count": 20,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 50.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 2.5
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [],
+    "cohort_scores": []
+  },
+  {
+    "id": "indonesian-proficiency",
+    "group": "indonesian",
+    "name": {
+      "en": "Proficiency in Indonesian",
+      "id": "Kemahiran berbahasa Indonesia"
+    },
+    "description": {
+      "en": "Listening, grammar, reading",
+      "id": "Mendengarkan, kaidah, membaca"
+    },
+    "search_words": [
+      "bipa",
+      "bahasa",
+      "tes",
+      "uji"
+    ],
+    "parts": [
+      {
+        "title": "Mendengarkan, testlet sintas",
+        "time_limit_seconds": 450,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_SINTAS",
+            "title": "Mendengarkan, testlet sintas",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, testlet sosial",
+        "time_limit_seconds": 450,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_SOSIAL",
+            "title": "Mendengarkan, testlet sosial",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, testlet vokasional",
+        "time_limit_seconds": 450,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_VOKASIONAL",
+            "title": "Mendengarkan, testlet vokasional",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, testlet akademik",
+        "time_limit_seconds": 450,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_AKADEMIK",
+            "title": "Mendengarkan, testlet akademik",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, testlet sintas",
+        "time_limit_seconds": 300,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_SINTAS",
+            "title": "Merespons Kaidah, testlet sintas",
+            "question_count": 7,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 7.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, testlet sosial",
+        "time_limit_seconds": 300,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_SOSIAL",
+            "title": "Merespons Kaidah, testlet sosial",
+            "question_count": 6,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 6.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, testlet vokasional",
+        "time_limit_seconds": 300,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_VOKASIONAL",
+            "title": "Merespons Kaidah, testlet vokasional",
+            "question_count": 6,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 6.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, testlet akademik",
+        "time_limit_seconds": 300,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_AKADEMIK",
+            "title": "Merespons Kaidah, testlet akademik",
+            "question_count": 6,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 6.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, testlet sintas",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_SINTAS",
+            "title": "Membaca, testlet sintas",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, testlet sosial",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_SOSIAL",
+            "title": "Membaca, testlet sosial",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, testlet vokasional",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_VOKASIONAL",
+            "title": "Membaca, testlet vokasional",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, testlet akademik",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_AKADEMIK",
+            "title": "Membaca, testlet akademik",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Perkiraan skor simulasi (simulation estimate of the score)",
+      "Perkiraan predikat simulasi (simulation estimate of the level)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 525.5,
+        "standard_deviation": 68.62,
+        "target": "UKBI_COHORT",
+        "source": "UKBI"
+      }
+    ]
+  },
+  {
+    "id": "indonesian-proficiency-with-writing-and-speaking",
+    "group": "indonesian",
+    "name": {
+      "en": "Proficiency in Indonesian, with writing and speaking",
+      "id": "Kemahiran berbahasa Indonesia, ditambah menulis dan berbicara"
+    },
+    "description": {
+      "en": "Listening, grammar, reading, writing, speaking",
+      "id": "Mendengarkan, kaidah, membaca, menulis, berbicara"
+    },
+    "search_words": [
+      "bipa",
+      "bahasa",
+      "tes",
+      "uji"
+    ],
+    "parts": [
+      {
+        "title": "Mendengarkan, testlet sintas",
+        "time_limit_seconds": 450,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_SINTAS",
+            "title": "Mendengarkan, testlet sintas",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, testlet sosial",
+        "time_limit_seconds": 450,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_SOSIAL",
+            "title": "Mendengarkan, testlet sosial",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, testlet vokasional",
+        "time_limit_seconds": 450,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_VOKASIONAL",
+            "title": "Mendengarkan, testlet vokasional",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, testlet akademik",
+        "time_limit_seconds": 450,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_AKADEMIK",
+            "title": "Mendengarkan, testlet akademik",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, testlet sintas",
+        "time_limit_seconds": 300,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_SINTAS",
+            "title": "Merespons Kaidah, testlet sintas",
+            "question_count": 7,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 7.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, testlet sosial",
+        "time_limit_seconds": 300,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_SOSIAL",
+            "title": "Merespons Kaidah, testlet sosial",
+            "question_count": 6,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 6.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, testlet vokasional",
+        "time_limit_seconds": 300,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_VOKASIONAL",
+            "title": "Merespons Kaidah, testlet vokasional",
+            "question_count": 6,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 6.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, testlet akademik",
+        "time_limit_seconds": 300,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_AKADEMIK",
+            "title": "Merespons Kaidah, testlet akademik",
+            "question_count": 6,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 6.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, testlet sintas",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_SINTAS",
+            "title": "Membaca, testlet sintas",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, testlet sosial",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_SOSIAL",
+            "title": "Membaca, testlet sosial",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, testlet vokasional",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_VOKASIONAL",
+            "title": "Membaca, testlet vokasional",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, testlet akademik",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_AKADEMIK",
+            "title": "Membaca, testlet akademik",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Menulis",
+        "time_limit_seconds": 2100,
+        "sections": [
+          {
+            "qti_identifier": "MENULIS_1",
+            "title": "Menulis, soal pertama",
+            "time_limit_seconds": 900,
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 10.0
+            }
+          },
+          {
+            "qti_identifier": "MENULIS_2",
+            "title": "Menulis, soal kedua",
+            "time_limit_seconds": 1200,
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 10.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Berbicara",
+        "time_limit_seconds": 1500,
+        "sections": [
+          {
+            "qti_identifier": "BERBICARA_1",
+            "title": "Berbicara, soal pertama",
+            "question_count": 1,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 10.0
+            }
+          },
+          {
+            "qti_identifier": "BERBICARA_2",
+            "title": "Berbicara, soal kedua",
+            "question_count": 1,
+            "question_kinds": [
+              "spoken"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 10.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Perkiraan skor simulasi (simulation estimate of the score)",
+      "Perkiraan predikat simulasi (simulation estimate of the level)"
+    ],
+    "cohort_scores": [
+      {
+        "method": "standardised",
+        "mean": 525.5,
+        "standard_deviation": 68.62,
+        "target": "UKBI_COHORT",
+        "source": "UKBI"
+      }
+    ]
+  }
+]

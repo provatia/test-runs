@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="associate-associations" title="Inventors and borders" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="pair">
+    <qti-correct-response>
+      <qti-value>Bell Telephone</qti-value>
+      <qti-value>BernersLee Web</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="BORDERS" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="ELEMENT" cardinality="single" base-type="pair"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-associate-interaction response-identifier="RESPONSE" max-associations="2">
+      <qti-prompt>Pair the two inventors who worked with signals with what they invented.</qti-prompt>
+      <qti-simple-associable-choice identifier="Bell" match-max="1">Alexander Graham Bell</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="BernersLee" match-max="1">Tim Berners-Lee</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Edison" match-max="1">Thomas Edison</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Phonograph" match-max="1">Phonograph</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Telephone" match-max="1">Telephone</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Web" match-max="1">World Wide Web</qti-simple-associable-choice>
+    </qti-associate-interaction>
+    <qti-associate-interaction response-identifier="BORDERS" max-associations="0">
+      <qti-prompt>Pair the countries that share a border.</qti-prompt>
+      <qti-simple-associable-choice identifier="Portugal" match-max="0" match-group="Spain">Portugal</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Spain" match-max="0">Spain</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="France" match-max="0">France</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Belgium" match-max="0">Belgium</qti-simple-associable-choice>
+    </qti-associate-interaction>
+    <qti-associate-interaction response-identifier="ELEMENT" max-associations="1">
+      <qti-prompt>Pair the element with its symbol.</qti-prompt>
+      <qti-simple-associable-choice identifier="Iron" match-max="1">Iron</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Fe" match-max="1">Fe</qti-simple-associable-choice>
+    </qti-associate-interaction>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

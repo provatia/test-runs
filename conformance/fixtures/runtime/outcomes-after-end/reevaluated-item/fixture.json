@@ -1,0 +1,194 @@
+{
+  "title": "When an item of an ended session is re-evaluated against a version with a corrected key, its outcomes are replaced, the test outcomes are recomputed, a count of correct responses by the corrected key, and the items presented are unchanged",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.9 Outcome Processing",
+      "quote": "The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions described by the outcome rules."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "Once in the closed state the values of the response variables are fixed."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.1 Number Correct Expression",
+      "quote": "This expression, which can only be used in outcomes processing, calculates the number of items in a given sub-set, for which the all defined response variables match their associated qti-correct-response."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Re-evaluated item"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            },
+            "CORRECT": {
+              "base": {
+                "integer": 1
+              }
+            }
+          },
+          "presented": ["I1", "I2"]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T10:00:00Z",
+      "input": {
+        "type": "reevaluate",
+        "item": "I1",
+        "document": "item-1-corrected.xml"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "presented": ["I1", "I2"],
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            },
+            "CORRECT": {
+              "base": {
+                "integer": 2
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T10:00:05Z",
+      "input": {
+        "type": "restore"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            },
+            "CORRECT": {
+              "base": {
+                "integer": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

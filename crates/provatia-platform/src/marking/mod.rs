@@ -1,0 +1,774 @@
+//! Marking: a marker, a staff member or a platform credential with
+//! `marks:write`, takes the next response of an item, chosen at random among
+//! those that await a mark from them, which reserves it to them for 30
+//! minutes, and returns it, or records a mark, which gives it its scores or
+//! leaves it to another marker or to adjudication. The module owns the table
+//! `responses`, and its submodules `marks` and `corrections` the tables of
+//! their names; an examination's row holds its marking settings.
+
+pub(crate) mod corrected_ranges;
+pub mod corrections;
+pub mod marks;
+pub mod outcome_values;
+pub(crate) mod progress;
+pub(crate) mod settings;
+pub mod settlements;
+pub(crate) mod taking;
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::num::TryFromIntError;
+use std::time::Duration;
+
+use provatia_api::PageRequest;
+use provatia_kernel_client::{AttemptId, Client, DeliveryId, RequestError, ScoredItem};
+use reqwest::StatusCode;
+use serde::de::Error;
+use serde_json::{Value, json};
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, PgConnection, Row};
+use time::OffsetDateTime;
+
+use crate::examinations::entries::given_scores::LEFT_TO_THE_REQUEST;
+use crate::id::{EntryId, ExaminationId, OrganizationId, ResponseToMarkId};
+use crate::queue::{self, Kind};
+use crate::records::event_type::EventType;
+use crate::records::{Event, StaffActor};
+
+/// How long a taken response stays reserved to its marker.
+pub(crate) const RESERVATION: Duration = Duration::from_mins(30);
+/// The characters a mark's comment holds at most.
+pub(crate) const MAX_COMMENT_CHARACTERS: usize = 2_000;
+
+provatia_api::named_values! {
+    /// Where a response to mark stands (`specs/platform/marking` "Marking
+    /// progress").
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ResponseState("a state of a response to mark", "Where a response to mark stands.") {
+        /// No marker has marked it.
+        AwaitingFirst = "awaiting_first",
+        /// One of two markers has marked it.
+        AwaitingSecond = "awaiting_second",
+        /// Its two marks differ beyond what resolves them.
+        AwaitingAdjudication = "awaiting_adjudication",
+        /// Its marks, or a correction, give its scores, which the kernel does
+        /// not hold yet.
+        Settling = "settling",
+        /// The kernel holds its scores.
+        Settled = "settled",
+    }
+}
+
+impl ResponseState {
+    /// What a response awaits that has `marks` marks, which give it no score.
+    pub(crate) const fn awaiting(marks: usize) -> Self {
+        match marks {
+            0 => Self::AwaitingFirst,
+            1 => Self::AwaitingSecond,
+            _ => Self::AwaitingAdjudication,
+        }
+    }
+}
+
+/// What a marker takes a response for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TakenFor {
+    /// The first or the second mark.
+    Mark,
+    /// The adjudication of two marks no resolution settles.
+    Adjudication,
+}
+
+impl TakenFor {
+    /// The states whose responses are taken for it.
+    const fn states(self) -> &'static [ResponseState] {
+        match self {
+            Self::Mark => &[ResponseState::AwaitingFirst, ResponseState::AwaitingSecond],
+            Self::Adjudication => &[ResponseState::AwaitingAdjudication],
+        }
+    }
+}
+
+/// A response to mark as the assessment platform holds it: what the kernel
+/// reads it by, which the marker is never shown.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct HeldResponse {
+    /// The response's identifier, the only one the marker is shown.
+    #[sqlx(rename = "response_id")]
+    pub(crate) id: ResponseToMarkId,
+    /// Its examination.
+    #[sqlx(rename = "examination_id")]
+    pub(crate) examination: ExaminationId,
+    /// The entry whose attempt it is of.
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
+    /// The attempt whose result holds it.
+    #[sqlx(rename = "attempt_id", try_from = "String")]
+    pub(crate) attempt: AttemptId,
+    /// The item's key, as the result names it.
+    #[sqlx(rename = "item_key")]
+    pub(crate) key: String,
+    /// The item's title.
+    #[sqlx(rename = "item_title")]
+    pub(crate) title: String,
+    /// The item's number in the test, unless each attempt may be given its
+    /// items in an order of its own.
+    #[sqlx(rename = "item_number", try_from = "HeldNumber")]
+    pub(crate) number: Option<u32>,
+    /// The outcomes to mark.
+    pub(crate) outcomes: Vec<String>,
+    /// Where it stands.
+    pub(crate) state: ResponseState,
+    /// The marker it is reserved to, and since when, if any.
+    #[sqlx(flatten, try_from = "Reservation")]
+    pub reservation: Option<(StaffActor, OffsetDateTime)>,
+    /// Whether that marker is told that the candidate may read their comment.
+    pub(crate) comment_shown: bool,
+    /// From when on the queue sends the kernel its scores, while it is
+    /// settling, which is another each time it is.
+    pub(crate) scores_due_at: Option<OffsetDateTime>,
+}
+
+/// The number of an item, or none, as an `integer` holds it.
+#[derive(sqlx::Type)]
+#[sqlx(transparent)]
+pub(crate) struct HeldNumber(Option<i32>);
+
+impl TryFrom<HeldNumber> for Option<u32> {
+    type Error = TryFromIntError;
+
+    fn try_from(HeldNumber(held): HeldNumber) -> Result<Self, Self::Error> {
+        held.map(u32::try_from).transpose()
+    }
+}
+
+/// The marker a response is reserved to, and since when, if any.
+struct Reservation(Option<(StaffActor, OffsetDateTime)>);
+
+impl FromRow<'_, PgRow> for Reservation {
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        let since: Option<OffsetDateTime> = row.try_get("reserved_at")?;
+        let reserved = since.map(|since| Ok((StaffActor::from_row(row)?, since)));
+        reserved.transpose().map(Self)
+    }
+}
+
+impl From<Reservation> for Option<(StaffActor, OffsetDateTime)> {
+    fn from(Reservation(reserved): Reservation) -> Self {
+        reserved
+    }
+}
+
+/// The columns of a [`HeldResponse`].
+macro_rules! response_columns {
+    () => {
+        "response_id, examination_id, entry_id, attempt_id, item_key, item_title,
+         item_number, outcomes, state, reserved_by AS actor,
+         reserved_by_id AS actor_id, reserved_at, comment_shown, scores_due_at"
+    };
+}
+
+impl HeldResponse {
+    /// Whether `marker` took the response, and no other marker has since,
+    /// though the 30 minutes may have passed.
+    pub(crate) fn is_reserved_to(&self, marker: StaffActor) -> bool {
+        self.reservation.is_some_and(|(by, _)| by == marker)
+    }
+
+    /// The event of the type `kind` that the response records when it
+    /// becomes `state`.
+    pub(crate) fn event(&self, kind: EventType, state: ResponseState) -> Event {
+        Event {
+            kind,
+            resource: self.id.to_string(),
+            state: json!({ "examination": self.examination, "state": state }),
+        }
+    }
+
+    /// The event that the response awaits adjudication, when it becomes
+    /// `state` and that is what it awaits.
+    pub(crate) fn sent_to_adjudication(&self, state: ResponseState) -> Option<Event> {
+        (state == ResponseState::AwaitingAdjudication)
+            .then(|| self.event(EventType::ResponseAwaitingAdjudication, state))
+    }
+}
+
+/// Reserves to `marker` a response of the item `key` of `examination`,
+/// taken for `taken_for`: the one reserved to `marker` already, so that a
+/// marker who takes again after a failure receives it, for what is left of
+/// [`RESERVATION`] or, once that is over, for all of it again; or else one
+/// chosen at random among those that await it, that are reserved to no one
+/// or were taken more than [`RESERVATION`] ago, and that `marker` has not
+/// marked, one that `marker` has returned only when there is no other; `None`
+/// when no response awaits `marker`. Two markers who take at once receive two
+/// responses.
+///
+/// Whether the candidate may read the marker's comment is what the
+/// examination states as the response passes to `marker`, who is told nothing
+/// else while they hold it.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn update_reservation(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    key: &str,
+    marker: StaffActor,
+    taken_for: TakenFor,
+) -> Result<Option<HeldResponse>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "UPDATE responses
+         SET reserved_by = $3, reserved_by_id = $4,
+             reserved_at = CASE
+               WHEN reserved_by = $3 AND reserved_by_id = $4
+               AND reserved_at > now() - make_interval(secs => $5)
+               THEN reserved_at ELSE now()
+             END,
+             comment_shown = CASE
+               WHEN reserved_by = $3 AND reserved_by_id = $4 THEN comment_shown
+               ELSE (SELECT marker_comments_shown FROM examinations WHERE examination_id = $1)
+             END
+         WHERE response_id = (
+             SELECT response.response_id FROM responses AS response
+             WHERE response.examination_id = $1 AND response.item_key = $2
+               AND response.state = ANY($6)
+               AND (response.reserved_at IS NULL
+                    OR (response.reserved_by = $3 AND response.reserved_by_id = $4)
+                    OR response.reserved_at <= now() - make_interval(secs => $5))
+               AND NOT EXISTS (SELECT FROM marks AS mark
+                               WHERE mark.response_id = response.response_id
+                                 AND mark.marked_by = $3 AND mark.marked_by_id = $4
+                                 AND mark.refusal IS NULL)
+             ORDER BY (response.reserved_by = $3 AND response.reserved_by_id = $4)
+                        IS TRUE DESC,
+                      $4 = ANY(response.returned_by),
+                      random()
+             LIMIT 1
+             FOR UPDATE SKIP LOCKED)
+         RETURNING ",
+        response_columns!()
+    ))
+    .bind(examination)
+    .bind(key)
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .bind(RESERVATION.as_secs_f64())
+    .bind(taken_for.states())
+    .fetch_optional(transaction)
+    .await
+}
+
+/// The response `response`, of the organisation `transaction` acts for.
+pub(crate) async fn load(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+) -> Result<Option<HeldResponse>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        response_columns!(),
+        " FROM responses WHERE response_id = $1"
+    ))
+    .bind(response)
+    .fetch_optional(transaction)
+    .await
+}
+
+/// The item of `response` as its result holds it now in the kernel, and the
+/// delivery of its attempt.
+///
+/// # Errors
+///
+/// Returns the failure of the request; a result without the item, which no
+/// revision of it takes away, is malformed.
+pub(crate) async fn scored_item(
+    client: &Client,
+    response: &HeldResponse,
+) -> Result<(DeliveryId, ScoredItem), RequestError> {
+    let result = client.get_result_scores(&response.attempt).await?;
+    let key = &response.key;
+    let item = result.items.into_iter().find(|item| item.key == *key);
+    let item = item.ok_or_else(|| RequestError::MalformedBody {
+        status: StatusCode::OK,
+        error: Error::custom(format!("the result holds no item {key}")),
+    })?;
+    Ok((result.delivery, item))
+}
+
+/// The response `response`, of the organisation `transaction` acts for,
+/// locked until the transaction ends.
+pub(crate) async fn lock(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+) -> Result<Option<HeldResponse>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        response_columns!(),
+        " FROM responses WHERE response_id = $1 FOR UPDATE"
+    ))
+    .bind(response)
+    .fetch_optional(transaction)
+    .await
+}
+
+/// The responses to mark of the result of `attempt`, of the organisation
+/// `transaction` acts for.
+pub(crate) async fn list_by_attempt(
+    transaction: &mut PgConnection,
+    attempt: &AttemptId,
+) -> Result<Vec<HeldResponse>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        response_columns!(),
+        " FROM responses WHERE attempt_id = $1"
+    ))
+    .bind(attempt.as_str())
+    .fetch_all(transaction)
+    .await
+}
+
+/// The responses to mark of the examination `examination`, of the
+/// organisation `transaction` acts for, that are not settled.
+pub(crate) async fn list_unsettled(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<Vec<HeldResponse>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        response_columns!(),
+        " FROM responses WHERE examination_id = $1 AND state <> 'settled'"
+    ))
+    .bind(examination)
+    .fetch_all(transaction)
+    .await
+}
+
+/// The attempts of the examination `examination`, of the organisation
+/// `transaction` acts for, of which a response to mark is not settled, whose
+/// result their candidate has not cancelled, and whose entry is not
+/// withdrawn, in order of identifier, `limit` of them at most when given.
+pub(crate) async fn list_attempts_awaiting_marks(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    limit: Option<i64>,
+) -> Result<Vec<AttemptId>, sqlx::Error> {
+    let attempts: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT attempt_id FROM responses
+         WHERE examination_id = $1 AND state <> 'settled'
+           AND NOT EXISTS (SELECT FROM entry_attempts AS attempt
+                                       JOIN entries AS entry USING (organization_id, entry_id)
+                           WHERE attempt.attempt_id = responses.attempt_id
+                             AND (attempt.chosen = 'cancelled' OR entry.state = 'withdrawn'))
+         ORDER BY attempt_id LIMIT $2",
+    )
+    .bind(examination)
+    .bind(limit)
+    .fetch_all(transaction)
+    .await?;
+    Ok(attempts.into_iter().map(AttemptId::from).collect())
+}
+
+/// Those of `attempts`, of the organisation `transaction` acts for, of which
+/// a response to mark is not settled.
+pub(crate) async fn list_unsettled_attempts(
+    transaction: &mut PgConnection,
+    attempts: &[&AttemptId],
+) -> Result<BTreeSet<AttemptId>, sqlx::Error> {
+    let attempts: Vec<&str> = attempts.iter().map(|attempt| attempt.as_str()).collect();
+    let unsettled: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT attempt_id FROM responses
+         WHERE attempt_id = ANY($1) AND state <> 'settled'",
+    )
+    .bind(&attempts)
+    .fetch_all(transaction)
+    .await?;
+    Ok(unsettled.into_iter().map(AttemptId::from).collect())
+}
+
+/// A response to mark whose marks and corrections a rescoring may let go, or
+/// have count again.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct Rescorable {
+    attempt_id: String,
+    item_key: String,
+    outcomes: Vec<String>,
+    state: ResponseState,
+    /// The version of the item that refused what it was given last.
+    refused_version: Option<i64>,
+}
+
+impl Rescorable {
+    /// Whether `item`, of the result of the response's attempt, which a
+    /// rescoring revised last where `is_rescoring`, is the response's, and a
+    /// rescoring of it has let go what settled the response, or put another
+    /// version in place than the one that refused it.
+    pub(crate) fn is_rescored_in(&self, item: &ScoredItem, is_rescoring: bool) -> bool {
+        let may_be_let_go = match self.state {
+            ResponseState::Settled => true,
+            // Its scores are on their way, or were let go or refused as they
+            // arrived, which is not stored yet.
+            ResponseState::Settling => {
+                is_rescoring || item.scored_version != item.delivered_version
+            }
+            _ => false,
+        };
+        let by_another = |version: i64| version != i64::from(item.scored_version);
+        self.item_key == item.key
+            && (may_be_let_go && awaits(item, &self.outcomes)
+                || self.refused_version.is_some_and(by_another))
+    }
+}
+
+/// Whether `item` awaits a score of one of `outcomes`, those that its response
+/// is marked in.
+pub(crate) fn awaits(item: &ScoredItem, outcomes: &[String]) -> bool {
+    let mut awaited = item.awaiting_scores.iter();
+    awaited.any(|awaited| outcomes.iter().any(|outcome| outcome == awaited.as_str()))
+}
+
+/// The responses to mark of each of `attempts`, of the organisation
+/// `transaction` acts for, that a rescoring may change.
+pub(crate) async fn list_rescorable(
+    transaction: &mut PgConnection,
+    attempts: &[AttemptId],
+) -> Result<HashMap<AttemptId, Vec<Rescorable>>, sqlx::Error> {
+    let mut rescorable: HashMap<AttemptId, Vec<Rescorable>> = HashMap::new();
+    if attempts.is_empty() {
+        return Ok(rescorable);
+    }
+    let attempts: Vec<&str> = attempts.iter().map(AttemptId::as_str).collect();
+    let responses: Vec<Rescorable> = sqlx::query_as(
+        "SELECT attempt_id, item_key, outcomes, state,
+                (SELECT max(refused_version)::bigint FROM marks
+                 WHERE marks.response_id = responses.response_id) AS refused_version
+         FROM responses
+         WHERE attempt_id = ANY($1) AND state IN ('awaiting_first', 'settling', 'settled')",
+    )
+    .bind(&attempts)
+    .fetch_all(transaction)
+    .await?;
+    for response in responses {
+        let attempt = AttemptId::from(response.attempt_id.clone());
+        rescorable.entry(attempt).or_default().push(response);
+    }
+    Ok(rescorable)
+}
+
+/// The examinations in which a response to mark of one of `entries`, of the
+/// organisation `transaction` acts for, is not settled, in order of
+/// identifier.
+pub(crate) async fn list_examinations_awaiting(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<Vec<ExaminationId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT DISTINCT examination_id FROM responses
+         WHERE entry_id = ANY($1) AND state <> 'settled' ORDER BY examination_id",
+    )
+    .bind(entries)
+    .fetch_all(transaction)
+    .await
+}
+
+/// How many responses to mark of an item of an examination stand in one
+/// state.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub(crate) struct CountedResponses {
+    /// The examination.
+    #[sqlx(rename = "examination_id")]
+    pub(crate) examination: ExaminationId,
+    /// The item's key, as the results name it.
+    #[sqlx(rename = "item_key")]
+    pub(crate) key: String,
+    /// The item's title.
+    #[sqlx(rename = "item_title")]
+    pub(crate) title: String,
+    /// The item's number in the test, if it has one.
+    #[sqlx(rename = "item_number", try_from = "HeldNumber")]
+    pub(crate) number: Option<u32>,
+    /// Where they stand.
+    pub(crate) state: ResponseState,
+    /// Whether they await another marker than the one who asks, who has
+    /// marked them.
+    pub(crate) awaits_another: bool,
+    /// How many they are.
+    pub(crate) count: i64,
+}
+
+/// The condition that a response named `response` awaits a mark or an
+/// adjudication, put so that the index of those not settled serves it.
+macro_rules! awaits_mark {
+    () => {
+        "(response.state <> 'settled' AND response.state <> 'settling')"
+    };
+}
+pub(crate) use awaits_mark;
+
+/// The condition that a response named `response` awaits a mark and that the
+/// marker `$1` `$2` has marked it, so that it awaits another's. An `EXISTS`
+/// could be planned as a reading of every mark of the organisation, which a
+/// subquery of one row cannot.
+macro_rules! awaits_another {
+    () => {
+        concat!(
+            "(",
+            awaits_mark!(),
+            " AND (SELECT true FROM marks AS mark
+                   WHERE mark.response_id = response.response_id AND mark.refusal IS NULL
+                     AND mark.marked_by = $1 AND mark.marked_by_id = $2) IS NOT NULL)"
+        )
+    };
+}
+
+/// The examinations of the organisation `transaction` acts for of which a
+/// response awaits a mark or an adjudication that `marker` may give, in order
+/// of identifier: those of `page` and the first of the next.
+pub(crate) async fn list_examinations_to_mark(
+    transaction: &mut PgConnection,
+    marker: StaffActor,
+    page: PageRequest,
+) -> Result<Vec<ExaminationId>, sqlx::Error> {
+    sqlx::query_scalar(concat!(
+        "SELECT DISTINCT examination_id FROM responses AS response WHERE ",
+        awaits_mark!(),
+        " AND NOT ",
+        awaits_another!(),
+        " AND ($3::uuid IS NULL OR examination_id > $3)
+         ORDER BY examination_id LIMIT $4",
+    ))
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .bind(page.after())
+    .bind(page.rows_to_fetch())
+    .fetch_all(transaction)
+    .await
+}
+
+/// How many responses of each of `examinations`, of the organisation
+/// `transaction` acts for, await a mark or an adjudication; an examination of
+/// none is left out.
+pub(crate) async fn count_awaiting(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<HashMap<ExaminationId, i64>, sqlx::Error> {
+    let rows: Vec<(ExaminationId, i64)> = sqlx::query_as(concat!(
+        "SELECT examination_id, count(*) FROM responses AS response
+         WHERE examination_id = ANY($1) AND ",
+        awaits_mark!(),
+        " GROUP BY examination_id",
+    ))
+    .bind(examinations)
+    .fetch_all(transaction)
+    .await?;
+    Ok(rows.into_iter().collect())
+}
+
+/// The responses to mark of each of `examinations`, of the organisation
+/// `transaction` acts for, counted by examination, item, state, and whether
+/// they await another marker than `marker`.
+pub(crate) async fn list_counts(
+    transaction: &mut PgConnection,
+    marker: StaffActor,
+    examinations: &[ExaminationId],
+) -> Result<Vec<CountedResponses>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT examination_id, item_key, min(item_title) AS item_title,
+                min(item_number) AS item_number, state, awaits_another, count(*)
+         FROM responses AS response
+         CROSS JOIN LATERAL (SELECT ",
+        awaits_another!(),
+        ") AS of_marker (awaits_another)
+         WHERE examination_id = ANY($3)
+         GROUP BY examination_id, item_key, state, awaits_another",
+    ))
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .bind(examinations)
+    .fetch_all(transaction)
+    .await
+}
+
+/// Ends the reservation of `response` to `marker`, who returns it, and
+/// whether it was reserved to them.
+pub(crate) async fn delete_reservation(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+    marker: StaffActor,
+) -> Result<bool, sqlx::Error> {
+    let ended = sqlx::query(
+        "UPDATE responses
+         SET reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL,
+             returned_by = array_append(array_remove(returned_by, $3), $3)
+         WHERE response_id = $1 AND reserved_by = $2 AND reserved_by_id = $3",
+    )
+    .bind(response)
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .execute(transaction)
+    .await?;
+    Ok(ended.rows_affected() == 1)
+}
+
+/// Gives the response `response` the state `state`, which ends its
+/// reservation. The queue sends the kernel the scores of one that is settling
+/// once the request that made it so has had time to.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn update_state(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+    state: ResponseState,
+) -> Result<(), sqlx::Error> {
+    let left = (state == ResponseState::Settling).then_some(LEFT_TO_THE_REQUEST);
+    sqlx::query(
+        "UPDATE responses
+         SET state = $2, scores_due_at = clock_timestamp() + make_interval(secs => $3),
+             reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
+         WHERE response_id = $1",
+    )
+    .bind(response)
+    .bind(state)
+    .bind(left.as_ref().map(Duration::as_secs_f64))
+    .execute(&mut *transaction)
+    .await?;
+    if let Some(left) = left {
+        queue::insert_after(transaction, Kind::Marks, left).await?;
+    }
+    Ok(())
+}
+
+/// Has the queue send the kernel again what each response among `items`, each
+/// an item of an attempt, by its key, was given last, once a rescoring may
+/// have changed whether it counts: the kernel then takes it, or says why not
+/// ([`settlements`]).
+pub(crate) async fn update_rescored(
+    transaction: &mut PgConnection,
+    items: &[(&AttemptId, &str)],
+) -> Result<(), sqlx::Error> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let (attempts, keys): (Vec<&str>, Vec<&str>) = items
+        .iter()
+        .map(|(attempt, key)| (attempt.as_str(), *key))
+        .unzip();
+    // Locked in a statement of its own: one that waited for a refusal to be
+    // stored would still read the marks as they were before it.
+    let responses: Vec<ResponseToMarkId> = sqlx::query_scalar(
+        "SELECT response_id FROM responses
+         JOIN unnest($1::text[], $2::text[]) AS item (attempt_id, item_key)
+              USING (attempt_id, item_key)
+         ORDER BY response_id FOR UPDATE OF responses",
+    )
+    .bind(&attempts)
+    .bind(&keys)
+    .fetch_all(&mut *transaction)
+    .await?;
+    let rescored = sqlx::query(
+        "WITH marks_again AS (
+             UPDATE marks SET refusal = NULL, refused_version = NULL
+             WHERE response_id = ANY($1) AND refused_version IS NOT NULL
+             RETURNING response_id),
+         corrections_again AS (
+             UPDATE corrections SET refusal = NULL, refused_version = NULL
+             WHERE response_id = ANY($1) AND refused_version IS NOT NULL)
+         UPDATE responses
+         SET state = 'settling', scores_due_at = clock_timestamp(),
+             reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
+         WHERE response_id = ANY($1)
+           AND (state IN ('settling', 'settled')
+                OR response_id IN (SELECT response_id FROM marks_again))",
+    )
+    .bind(&responses)
+    .execute(&mut *transaction)
+    .await?;
+    if rescored.rows_affected() > 0 {
+        queue::insert_after(transaction, Kind::Marks, Duration::ZERO).await?;
+    }
+    Ok(())
+}
+
+/// What a response to mark is created from: an item of the result of a
+/// completed attempt whose outcomes await their scores.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewResponse<'a> {
+    /// The examination of the attempt.
+    pub examination: ExaminationId,
+    /// The entry the attempt belongs to.
+    pub entry: EntryId,
+    /// The attempt.
+    pub attempt: &'a AttemptId,
+    /// The item's key, as the result names it.
+    pub key: &'a str,
+    /// The item's title.
+    pub title: &'a str,
+    /// The item's number in the test, unless each attempt may be given its
+    /// items in an order of its own.
+    pub number: Option<u32>,
+    /// The outcomes awaiting their scores.
+    pub outcomes: &'a [String],
+}
+
+/// Creates each of `responses` in the organisation `transaction` acts for,
+/// unless the attempt's item has one, and returns the identifier of each, in
+/// order, `None` for one it did not create.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn insert(
+    transaction: &mut PgConnection,
+    organization: OrganizationId,
+    responses: &[NewResponse<'_>],
+) -> Result<Vec<Option<ResponseToMarkId>>, sqlx::Error> {
+    if responses.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids: Vec<ResponseToMarkId> = responses
+        .iter()
+        .map(|_| ResponseToMarkId::generate())
+        .collect();
+    let examinations: Vec<ExaminationId> = responses.iter().map(|new| new.examination).collect();
+    let entries: Vec<EntryId> = responses.iter().map(|new| new.entry).collect();
+    let attempts: Vec<&str> = responses.iter().map(|new| new.attempt.as_str()).collect();
+    let keys: Vec<&str> = responses.iter().map(|new| new.key).collect();
+    let titles: Vec<&str> = responses.iter().map(|new| new.title).collect();
+    let numbers: Vec<Option<i32>> = responses
+        .iter()
+        .map(|new| new.number.and_then(|number| i32::try_from(number).ok()))
+        .collect();
+    // An array of arrays has one length in each dimension, so the outcomes
+    // of each response are sent as a JSON array.
+    let outcomes: Vec<Value> = responses.iter().map(|new| json!(new.outcomes)).collect();
+    let created: HashSet<ResponseToMarkId> = sqlx::query_scalar(
+        "INSERT INTO responses
+           (organization_id, response_id, examination_id, entry_id, attempt_id, item_key,
+            item_title, item_number, outcomes)
+         SELECT $1, response_id, examination_id, entry_id, attempt_id, item_key, item_title,
+                item_number, ARRAY(SELECT jsonb_array_elements_text(outcomes))
+         FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[], $7::text[],
+                     $8::integer[], $9::jsonb[])
+           AS new (response_id, examination_id, entry_id, attempt_id, item_key, item_title,
+                   item_number, outcomes)
+         ON CONFLICT (organization_id, attempt_id, item_key) DO NOTHING
+         RETURNING response_id",
+    )
+    .bind(organization)
+    .bind(&ids)
+    .bind(&examinations)
+    .bind(&entries)
+    .bind(&attempts)
+    .bind(&keys)
+    .bind(&titles)
+    .bind(&numbers)
+    .bind(&outcomes)
+    .fetch_all(transaction)
+    .await?
+    .into_iter()
+    .collect();
+    Ok(ids
+        .into_iter()
+        .map(|id| created.contains(&id).then_some(id))
+        .collect())
+}

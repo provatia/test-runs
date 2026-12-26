@@ -1,0 +1,30 @@
+{
+  "title": "Text appearance with the line spacing 2 and no line height shows the lines of item text twice as far apart as by default",
+  "features": ["A-42a", "A-42b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-42b Text-appearance, other",
+      "quote": "For candidates with text-appearance with any of the optional user preferences in their PNP, the delivery system presents the text content using the preferences supplied in the PNP."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "5.2.9.7.6 line-spacing",
+      "quote": "To add a specific spacing preference, add the size in ems, relative to the base line spacing."
+    }
+  ],
+  "interpretations": ["INT-076"],
+  "scenarios": ["player/accessibility#Letter and line spacing"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Saturn has the widest rings of any planet.",
+        "lineHeight": 2
+      }
+    ]
+  }
+}

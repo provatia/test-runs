@@ -1,0 +1,67 @@
+{
+  "title": "An inline choice interaction takes one of its choices and rejects an identifier it does not offer",
+  "features": ["Q-12"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-12 Inline Choice Interaction",
+      "quote": "The candidate's task is to select one of the choices."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.1 Inline Choice Interaction",
+      "quote": "The qti-inline-choice-interaction must be bound to a response variable with a base-type of identifier and single cardinality only."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "Uranus" } } }
+      },
+      "expect": {
+        "rejected": true,
+        "item": { "variables": { "RESPONSE": { "base": null } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["Saturn", "Jupiter"] } }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": { "variables": { "RESPONSE": { "base": null } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "Jupiter" } } }
+      },
+      "expect": {
+        "item": {
+          "variables": { "RESPONSE": { "base": { "identifier": "Jupiter" } } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": { "SCORE": { "base": { "float": 1 } } }
+        }
+      }
+    }
+  ]
+}

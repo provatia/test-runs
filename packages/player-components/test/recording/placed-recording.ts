@@ -1,0 +1,155 @@
+/**
+ * An item renderer placed in the page showing a recording interaction, and
+ * what the interaction shows and says.
+ */
+import type { QtiValue } from "@provatia/kernel-client";
+import { expect } from "vitest";
+
+import { itemMarkup } from "../../samples/items.ts";
+import { type ProvatiaItem, ResponseChangedEvent } from "../../src/index.ts";
+import { bodyRoot, placeItem } from "../placed-item.ts";
+import { portableInteraction } from "../portable-custom/placed-interaction.ts";
+import { turnedOn } from "../supports.ts";
+
+/** The longest a phase of these tests takes, and more, in milliseconds. */
+export const PHASE_MILLISECONDS = 8000;
+
+/**
+ * The markup of an item whose recording interaction prepares for
+ * `preparation` seconds and records for `response`, after the content
+ * `heard`.
+ */
+export function recordingItem(
+  preparation: number,
+  response: number,
+  heard = "",
+): string {
+  return itemMarkup(
+    `${heard}<qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="urn:provatia:interaction:recording" data-preparation-seconds="${String(preparation)}" data-response-seconds="${String(response)}"><qti-prompt>Describe your town.</qti-prompt><qti-interaction-modules><qti-interaction-module id="recording" primary-path="modules/recording"/></qti-interaction-modules><qti-interaction-markup/></qti-portable-custom-interaction>`,
+    '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/><qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>',
+  );
+}
+
+/** What an item renderer showing a recording interaction is given. */
+export interface Recording {
+  readonly preparation?: number;
+  readonly response?: number;
+  readonly pnp?: string;
+  /** The content before the interaction, as a media interaction. */
+  readonly heard?: string;
+  readonly responses?: Readonly<Record<string, QtiValue>>;
+  readonly states?: Readonly<Record<string, string>>;
+  /** Whether the item view names a module of the content for it. */
+  readonly isModuleNamed?: boolean;
+}
+
+/**
+ * The item renderer placed in the page showing a recording interaction as
+ * `recording` asks, the interaction, and the reports it makes, in order.
+ */
+export async function placeRecording({
+  preparation = 1,
+  response = 2,
+  pnp,
+  heard,
+  responses = {},
+  states = {},
+  isModuleNamed = false,
+}: Recording = {}): Promise<{
+  item: ProvatiaItem;
+  component: HTMLElementTagNameMap["provatia-recording-interaction"];
+  reported: ResponseChangedEvent[];
+}> {
+  const item = placeItem(recordingItem(preparation, response, heard));
+  item.portableCustomInteractions = isModuleNamed
+    ? [
+        portableInteraction("forbidden", {
+          response_identifier: "RESPONSE",
+        }),
+      ]
+    : [];
+  item.responses = responses;
+  item.states = states;
+  item.supports = turnedOn([], pnp);
+  const reported: ResponseChangedEvent[] = [];
+  item.addEventListener(ResponseChangedEvent.type, (event) => {
+    reported.push(event);
+  });
+  await item.updateComplete;
+  const component = bodyRoot(item).querySelector(
+    "provatia-recording-interaction",
+  );
+  if (component === null) {
+    throw new Error("the item renderer shows no recording interaction");
+  }
+  return { item, component, reported };
+}
+
+/** What the status of `component` says, which a screen reader announces. */
+export function said(component: Element): string {
+  return (
+    component.shadowRoot
+      ?.querySelector('[role="status"]')
+      ?.textContent.trim()
+      .replaceAll(/\s+/g, " ") ?? ""
+  );
+}
+
+/** What the timer of `component` shows, if it shows one. */
+export function timer(component: Element): string | undefined {
+  return component.shadowRoot
+    ?.querySelector('[role="timer"]')
+    ?.textContent.trim()
+    .replaceAll(/\s+/g, " ");
+}
+
+/**
+ * Waits until `component` has recorded for a second. A recorder stopped as it
+ * starts hands nothing over.
+ */
+export async function recordASecond(component: Element): Promise<void> {
+  const atStart = timer(component);
+  await expect
+    .poll(() => timer(component), { timeout: PHASE_MILLISECONDS })
+    .not.toBe(atStart);
+}
+
+/**
+ * Waits until the status of `component` says `text`, and returns each thing
+ * it said until then, in order.
+ */
+export async function waitToSay(
+  component: Element,
+  text: string,
+  heard: string[] = [],
+): Promise<string[]> {
+  let isSaid = false;
+  const listen = () => {
+    const now = said(component);
+    if (heard.at(-1) !== now) {
+      heard.push(now);
+    }
+    isSaid ||= now === text;
+  };
+  // Each thing said is heard, however soon the next follows it.
+  const observer = new MutationObserver(listen);
+  if (component.shadowRoot !== null) {
+    observer.observe(component.shadowRoot, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  }
+  listen();
+  try {
+    await expect
+      .poll(() => isSaid || heard.at(-1), {
+        timeout: PHASE_MILLISECONDS,
+        interval: 50,
+      })
+      .toBe(true);
+  } finally {
+    observer.disconnect();
+  }
+  return heard;
+}

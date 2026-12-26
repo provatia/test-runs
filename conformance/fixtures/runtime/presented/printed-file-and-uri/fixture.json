@@ -1,0 +1,82 @@
+{
+  "title": "A printed variable of base type uri shows the URI, and one of base type file the name of the file, and nothing while there is none",
+  "features": ["I-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30 PrintedVariable Class Description",
+      "quote": "The control should display the name associated with the file, if any."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30 PrintedVariable Class Description",
+      "quote": "Variables of base-type uri are rendered using a control that enables the user to open the identified resource"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30 PrintedVariable Class Description",
+      "quote": "if necessary, their values can be assigned to outcomes during response processing and displayed to the candidate as part of a body element"
+    }
+  ],
+  "interpretations": ["INT-049"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "presented": {
+            "uri": {
+              "text": "[https://example.org/phobos]"
+            },
+            "file": {
+              "text": "[]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "iVBORw0KGgo=",
+                "mime": "image/png",
+                "name": "phobos.png"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "presented": {
+            "file": {
+              "text": "[phobos.png]"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

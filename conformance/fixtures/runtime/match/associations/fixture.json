@@ -1,0 +1,196 @@
+{
+  "title": "A match interaction takes up to max-associations pairs of a choice of its first set and one of its second, each pair once, each choice in as many as its match-max and with those of its match-group alone, any number where the maximum is 0, and one alone where it is bound to a single pair",
+  "features": ["Q-13"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-13 Match Interaction",
+      "quote": "allows them to create associates between pairs of choices in the two sets, but not  between pairs of choices in the same set"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.89.2 \"max-associations\" Characteristic Description",
+      "quote": "The maximum number of associations that the candidate is allowed to make."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.6 \"match-max\" Characteristic Description",
+      "quote": "The maximum number of choices this choice may be associated with. If match-max is 0 then there is no restriction."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.5 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this choice."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.1.4 Match Interaction",
+      "quote": "must be bound to a response variable with base-type 'directedPair' and either single or multiple cardinality"
+    }
+  ],
+  "interpretations": ["INT-030", "INT-152"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Io", "Jupiter"],
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"]
+              ]
+            }
+          },
+          "GROUPS": {
+            "list": {
+              "directedPair": [
+                ["Ariel", "Uranus"],
+                ["Titan", "Uranus"],
+                ["Titan", "Saturn"]
+              ]
+            }
+          },
+          "NEAREST": { "base": { "directedPair": ["Moon", "Earth"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "directedPair": [["Phobos", "Deimos"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "directedPair": [["Mars", "Phobos"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Phobos", "Jupiter"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"],
+                ["Io", "Mars"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Phobos", "Mars"],
+                ["Deimos", "Mars"],
+                ["Io", "Jupiter"],
+                ["Europa", "Jupiter"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GROUPS": {
+            "list": {
+              "directedPair": [
+                ["Titan", "Uranus"],
+                ["Titan", "Uranus"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GROUPS": { "list": { "directedPair": [["Ariel", "Neptune"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GROUPS": { "list": { "directedPair": [["Triton", "Saturn"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "GROUPS": {
+              "list": {
+                "directedPair": [
+                  ["Ariel", "Uranus"],
+                  ["Titan", "Uranus"],
+                  ["Titan", "Saturn"]
+                ]
+              }
+            },
+            "NEAREST": { "base": { "directedPair": ["Moon", "Earth"] } },
+            "SCORE": { "base": { "float": 1 } }
+          }
+        }
+      }
+    }
+  ]
+}

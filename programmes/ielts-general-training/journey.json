@@ -1,0 +1,65 @@
+{
+  "screens": [
+    { "$ref": "../ielts-academic/journey.json#/screens/0" },
+    { "$ref": "../ielts-academic/journey.json#/screens/1" },
+    { "$ref": "../ielts-academic/journey.json#/screens/2" },
+    {
+      "screen": "Reading",
+      "statements": [
+        {
+          "statement": "The candidate chooses an option, True, False, or Not given among them, matches headings and features with the text, or types the words of the text into a gap.",
+          "cites": [
+            {
+              "document": "GTR",
+              "at": "Types of question"
+            },
+            {
+              "document": "GTR",
+              "at": "question types, Matching headings",
+              "quote": "There will always be more headings than paragraphs"
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        }
+      ]
+    },
+    {
+      "screen": "Writing",
+      "statements": [
+        {
+          "statement": "The candidate writes the two tasks, and sees the number of words written as they type.",
+          "cites": [
+            {
+              "document": "ST",
+              "at": "IELTS practice experience, Academic Writing, linked from the page",
+              "quote": "Words:"
+            },
+            {
+              "document": "GTW",
+              "at": "Summary"
+            }
+          ],
+          "demands": ["word-count-shown"]
+        },
+        {
+          "statement": "An examiner assesses each task against its criteria; notes are not seen by the examiner.",
+          "cites": [
+            {
+              "document": "GTW",
+              "at": "What's in the IELTS General Training Writing section?",
+              "quote": "You are allowed to take notes using the note-taking tool, but these will not be seen by the examiner."
+            },
+            {
+              "document": "SD",
+              "at": "Writing",
+              "quote": "Each task is assessed independently."
+            }
+          ],
+          "demands": ["marker-scored-response"]
+        }
+      ]
+    },
+    { "$ref": "../ielts-academic/journey.json#/screens/5" },
+    { "$ref": "../ielts-academic/journey.json#/screens/6" }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "title": "A hottext response naming a hottext the interaction lacks, one hottext twice, or more than max-choices of them is rejected, and two distinct hottexts are taken",
+  "features": ["Q-11"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-11 Hot-text Interaction",
+      "quote": "Like qti-choice-interaction, the candidate's task is to select one or more of the choices, up to a maximum of max-choices."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.66.1 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that can be selected by the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.28 Match Expression",
+      "quote": "The result is a single boolean with a value of true if the two expressions represent the same value and false if they do not."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["Jupiter", "Neptune"] } }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": { "variables": { "RESPONSE": { "list": null } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["Saturn", "Saturn"] } }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": { "variables": { "RESPONSE": { "list": null } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": { "identifier": ["Mars", "Jupiter", "Saturn"] }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": { "variables": { "RESPONSE": { "list": null } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["Saturn", "Jupiter"] } }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": { "list": { "identifier": ["Saturn", "Jupiter"] } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": { "SCORE": { "base": { "float": 1 } } }
+        }
+      }
+    }
+  ]
+}

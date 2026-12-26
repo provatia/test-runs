@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-strings" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="UK" cardinality="single" base-type="string">
+    <qti-mapping>
+      <qti-map-entry map-key="london" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="FRANCE" cardinality="single" base-type="string">
+    <qti-mapping>
+      <qti-map-entry map-key="Paris" mapped-value="2" case-sensitive="true"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="MOON" cardinality="single" base-type="string">
+    <qti-correct-response>
+      <qti-value>Mars&#9;Phobos</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="UK_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="FRANCE_SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="MATCH_ANY_CASE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MATCH_SAME_CASE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MATCH_WHOLE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MATCH_PART" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="SUBSTRING_ANY_CASE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="SUBSTRING_SAME_CASE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="BASE_VALUE_WITH_TAB" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="VALUE_WITH_TAB" cardinality="single" base-type="boolean"/>
+  <qti-item-body>
+    <p><qti-text-entry-interaction response-identifier="UK"/> <qti-text-entry-interaction response-identifier="FRANCE"/> <qti-text-entry-interaction response-identifier="MOON"/></p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="UK_SCORE"><qti-map-response identifier="UK"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FRANCE_SCORE"><qti-map-response identifier="FRANCE"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MATCH_ANY_CASE">
+      <qti-string-match case-sensitive="false">
+        <qti-base-value base-type="string">Hello</qti-base-value>
+        <qti-base-value base-type="string">hello</qti-base-value>
+      </qti-string-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MATCH_SAME_CASE">
+      <qti-string-match case-sensitive="true">
+        <qti-base-value base-type="string">Hello</qti-base-value>
+        <qti-base-value base-type="string">hello</qti-base-value>
+      </qti-string-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MATCH_WHOLE">
+      <qti-string-match case-sensitive="false" substring="false">
+        <qti-base-value base-type="string">Hello World</qti-base-value>
+        <qti-base-value base-type="string">world</qti-base-value>
+      </qti-string-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MATCH_PART">
+      <qti-string-match case-sensitive="false" substring="true">
+        <qti-base-value base-type="string">Hello World</qti-base-value>
+        <qti-base-value base-type="string">world</qti-base-value>
+      </qti-string-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUBSTRING_ANY_CASE">
+      <qti-substring case-sensitive="false">
+        <qti-base-value base-type="string">Hell</qti-base-value>
+        <qti-base-value base-type="string">Shell</qti-base-value>
+      </qti-substring>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUBSTRING_SAME_CASE">
+      <qti-substring case-sensitive="true">
+        <qti-base-value base-type="string">Hell</qti-base-value>
+        <qti-base-value base-type="string">Shell</qti-base-value>
+      </qti-substring>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="BASE_VALUE_WITH_TAB">
+      <qti-match><qti-variable identifier="MOON"/><qti-base-value base-type="string">Mars&#9;Phobos</qti-base-value></qti-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="VALUE_WITH_TAB">
+      <qti-match><qti-variable identifier="MOON"/><qti-correct identifier="MOON"/></qti-match>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

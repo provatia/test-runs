@@ -1,0 +1,48 @@
+{
+  "title": "With allow-skipping false on a test part that submits its items simultaneously, a candidate who has not responded may move to the next item",
+  "features": ["T-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-5 Item Session Control (ISC) in Test Part"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.6 \"allow-skipping\" Characteristic Description",
+      "quote": "The value of this attribute is only applicable when the item is in a test-part with individual submission mode."
+    }
+  ],
+  "scenarios": [
+    "qti/test-processing#Skipping in a part that submits simultaneously"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    }
+  ]
+}

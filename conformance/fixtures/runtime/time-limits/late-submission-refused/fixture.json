@@ -1,0 +1,72 @@
+{
+  "title": "A response that arrives 30 seconds after an item's maximum time of 5 minutes is rejected when allow-late-submission is false, and the item session is closed",
+  "features": ["I-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-16 Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.5 Time Limits",
+      "quote": "The controlled time for a single item is simply the duration of the item session as defined by the builtin response variable duration."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.3 \"allow-late-submission\" Characteristic Description",
+      "quote": "The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted."
+    }
+  ],
+  "interpretations": ["INT-036"],
+  "scenarios": ["qti/test-processing#Late submission not allowed"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "I1": 300
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": {
+                  "base": null
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

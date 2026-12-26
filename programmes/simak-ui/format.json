@@ -1,0 +1,367 @@
+{
+  "programme": "SIMAK UI",
+  "owners": [
+    {
+      "name": "Universitas Indonesia",
+      "hosts": ["ui.ac.id"]
+    },
+    {
+      "name": "Safe Exam Browser, ETH Zürich",
+      "hosts": ["safeexambrowser.org"]
+    }
+  ],
+  "documents": {
+    "S3": {
+      "title": "Simulasi Ujian dan Ujian SIMAK Pascasarjana Gelombang 3 TA. 2026/2027",
+      "address": "https://simak.ui.ac.id/2026/10/10/simulasi-ujian-dan-ujian-simak-pascasarjana-gelombang-3-ta-2026-2027/",
+      "read": "2026-12-25"
+    },
+    "GUIDE": {
+      "title": "Panduan Download SEB dan Konfigurasi Ujian SIMAK Pascasarjana Gelombang 3 2026",
+      "address": "https://simak.ui.ac.id/2026/10/19/panduan-download-seb-dan-konfigurasi-ujian-simak-pascasarjana-gelombang-3-2026/",
+      "read": "2026-12-25"
+    },
+    "RESULT": {
+      "title": "Pengumuman Hasil SIMAK UI Program Pascasarjana Gelombang 3 TA. 2026/2027",
+      "address": "https://simak.ui.ac.id/2026/12/03/pengumuman-hasil-simak-ui-program-pascasarjana-gelombang-3-ta-2026-2027/",
+      "read": "2026-12-25"
+    },
+    "RUN": {
+      "title": "Pelaksanaan Ujian Online SIMAK UI Pascasarjana, S1 RPL dan S1 KKI Gelombang 2 Berjalan Lancar dan Tertib",
+      "address": "https://simak.ui.ac.id/2026/06/08/pelaksanaan-ujian-online-simak-ui-pascasarjana-s1-rpl-dan-s1-kki-gelombang-2-berjalan-lancar-dan-tertib/",
+      "read": "2026-12-25"
+    },
+    "KAK": {
+      "title": "Kerangka Acuan Kegiatan, jasa proctoring online SIMAK UI 2025",
+      "address": "https://ppid.ui.ac.id/wp-content/uploads/sites/344/2025/10/1.-KAK-PROCTORING.pdf",
+      "read": "2026-12-25"
+    },
+    "SEBI": {
+      "title": "Safe Exam Browser, developer documentation, Integration",
+      "address": "https://safeexambrowser.org/developer/seb-integration.html",
+      "read": "2026-12-25"
+    },
+    "SEBCK": {
+      "title": "Safe Exam Browser, developer documentation, Config Key",
+      "address": "https://safeexambrowser.org/developer/seb-config-key.html",
+      "read": "2026-12-25"
+    },
+    "SEBBEK": {
+      "title": "Browser Exam Key, Request Hash For Validating Safe Exam Browser",
+      "address": "https://safeexambrowser.org/developer/documents/SEB-Specification-BrowserExamKey.pdf",
+      "read": "2026-12-25"
+    }
+  },
+  "edition": {
+    "edition": "SIMAK Pascasarjana Gelombang 3 for 2026/2027, held on 1 November 2026",
+    "cites": [
+      {
+        "document": "S3",
+        "at": "table Jadwal Ujian",
+        "quote": "1 November 2026"
+      }
+    ],
+    "note": "The sheet takes the graduate test, which sets subtests scored +4, −1, and 0 beside subtests scored +1, 0, and 0 in one sitting; the undergraduate test of the same year scores every subtest +4, −1, and 0."
+  },
+  "total": {
+    "rule": "sum",
+    "maximum": 490,
+    "placeholder": "Universitas Indonesia gives the scoring of each subtest, and how they make the result only behind the account of each applicant at enrollment.ui.ac.id."
+  },
+  "reported": [
+    {
+      "score": "What an applicant reads of the result",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "RESULT",
+          "at": "first paragraph",
+          "quote": "telah diumumkan dan dapat dilihat melalui dashboard masing-masing pendaftar"
+        },
+        {
+          "document": "KAK",
+          "at": "p. 1, Bab 1",
+          "quote": "nilai diberikan secara individu kepada peserta"
+        }
+      ],
+      "note": "Open: the scores stand behind the account of each applicant, so whether they are a total, the points of each subtest, or both is not known. The reference simulation gives the total."
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["VERBAL", "KUANTITATIF", "LOGIKA", "STRUCTURE", "READING"],
+      "reason": "Universitas Indonesia publishes how each subtest is scored, and not whether an applicant reads its points; staff read them."
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "verbal",
+      "title": "Kemampuan Verbal",
+      "timeLimit": {
+        "seconds": 1800,
+        "cites": [
+          {
+            "document": "S3",
+            "at": "table Materi Ujian SIMAK Pascasarjana",
+            "quote": "30 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part", "subtests-on-the-clock"]
+      },
+      "sections": [
+        {
+          "identifier": "VERBAL",
+          "title": "Kemampuan Verbal",
+          "questions": {
+            "count": 40,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana",
+                "quote": "40"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "placeholder": "Universitas Indonesia does not publish the number of options of a question.",
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 4,
+            "incorrect": -1,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana",
+                "quote": "Benar +4 Salah -1 Kosong 0"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 160,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "40 questions of 4 points."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "kuantitatif",
+      "title": "Kemampuan Kuantitatif",
+      "timeLimit": {
+        "seconds": 3000,
+        "cites": [
+          {
+            "document": "S3",
+            "at": "table Materi Ujian SIMAK Pascasarjana",
+            "quote": "50 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part", "subtests-on-the-clock"]
+      },
+      "sections": [
+        {
+          "identifier": "KUANTITATIF",
+          "title": "Kemampuan Kuantitatif",
+          "questions": {
+            "count": 35,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana",
+                "quote": "35"
+              }
+            ]
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": {
+            "points": 140,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "35 questions of 4 points."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "logika",
+      "title": "Kemampuan Logika",
+      "timeLimit": {
+        "seconds": 2400,
+        "cites": [
+          {
+            "document": "S3",
+            "at": "table Materi Ujian SIMAK Pascasarjana",
+            "quote": "40 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part", "subtests-on-the-clock"]
+      },
+      "sections": [
+        {
+          "identifier": "LOGIKA",
+          "title": "Kemampuan Logika",
+          "questions": {
+            "count": 25,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana",
+                "quote": "25"
+              }
+            ]
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": {
+            "points": 100,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "25 questions of 4 points."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "structure",
+      "title": "Structure and Written Expression",
+      "timeLimit": {
+        "seconds": 1800,
+        "cites": [
+          {
+            "document": "S3",
+            "at": "table Materi Ujian SIMAK Pascasarjana",
+            "quote": "30 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part", "subtests-on-the-clock"]
+      },
+      "sections": [
+        {
+          "identifier": "STRUCTURE",
+          "title": "Structure and Written Expression",
+          "questions": {
+            "count": 40,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana",
+                "quote": "40"
+              }
+            ]
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana",
+                "quote": "Benar +1 Salah 0 Kosong 0"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 40,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "40 questions of 1 point."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "reading",
+      "title": "Vocabulary and Reading Comprehension",
+      "timeLimit": {
+        "seconds": 3600,
+        "cites": [
+          {
+            "document": "S3",
+            "at": "table Materi Ujian SIMAK Pascasarjana",
+            "quote": "60 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part", "subtests-on-the-clock"]
+      },
+      "sections": [
+        {
+          "identifier": "READING",
+          "title": "Vocabulary and Reading Comprehension",
+          "questions": {
+            "count": 50,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana",
+                "quote": "50"
+              }
+            ]
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": [
+            {
+              "questions": [10],
+              "placeholder": "Universitas Indonesia names Vocabulary and Reading Comprehension and publishes no question of it; the reference simulation asks ten questions without a text."
+            },
+            {
+              "questions": [5, 5, 5, 5, 5, 5, 5, 5],
+              "shares": "passage",
+              "length": 300,
+              "text": "en",
+              "placeholder": "Universitas Indonesia publishes neither the number of texts nor the questions of each; the reference simulation gives each text five."
+            }
+          ],
+          "scoring": { "$ref": "#/parts/3/sections/0/scoring" },
+          "maximum": {
+            "points": 50,
+            "cites": [
+              {
+                "document": "S3",
+                "at": "table Materi Ujian SIMAK Pascasarjana"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "50 questions of 1 point."
+          }
+        }
+      ]
+    }
+  ]
+}

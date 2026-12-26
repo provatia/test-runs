@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="primary-and-lower-secondary-school" title="Primary or lower secondary school">
+  <qti-outcome-declaration identifier="MAT_SCALED" view="candidate" interpretation="Matematika dan Numerasi, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="100">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="30" target-value="100"/>
+      <qti-interpolation-table-entry source-value="29" target-value="96.67"/>
+      <qti-interpolation-table-entry source-value="28" target-value="93.33"/>
+      <qti-interpolation-table-entry source-value="27" target-value="90"/>
+      <qti-interpolation-table-entry source-value="26" target-value="86.67"/>
+      <qti-interpolation-table-entry source-value="25" target-value="83.33"/>
+      <qti-interpolation-table-entry source-value="24" target-value="80"/>
+      <qti-interpolation-table-entry source-value="23" target-value="76.67"/>
+      <qti-interpolation-table-entry source-value="22" target-value="73.33"/>
+      <qti-interpolation-table-entry source-value="21" target-value="70"/>
+      <qti-interpolation-table-entry source-value="20" target-value="66.67"/>
+      <qti-interpolation-table-entry source-value="19" target-value="63.33"/>
+      <qti-interpolation-table-entry source-value="18" target-value="60"/>
+      <qti-interpolation-table-entry source-value="17" target-value="56.67"/>
+      <qti-interpolation-table-entry source-value="16" target-value="53.33"/>
+      <qti-interpolation-table-entry source-value="15" target-value="50"/>
+      <qti-interpolation-table-entry source-value="14" target-value="46.67"/>
+      <qti-interpolation-table-entry source-value="13" target-value="43.33"/>
+      <qti-interpolation-table-entry source-value="12" target-value="40"/>
+      <qti-interpolation-table-entry source-value="11" target-value="36.67"/>
+      <qti-interpolation-table-entry source-value="10" target-value="33.33"/>
+      <qti-interpolation-table-entry source-value="9" target-value="30"/>
+      <qti-interpolation-table-entry source-value="8" target-value="26.67"/>
+      <qti-interpolation-table-entry source-value="7" target-value="23.33"/>
+      <qti-interpolation-table-entry source-value="6" target-value="20"/>
+      <qti-interpolation-table-entry source-value="5" target-value="16.67"/>
+      <qti-interpolation-table-entry source-value="4" target-value="13.33"/>
+      <qti-interpolation-table-entry source-value="3" target-value="10"/>
+      <qti-interpolation-table-entry source-value="2" target-value="6.67"/>
+      <qti-interpolation-table-entry source-value="1" target-value="3.33"/>
+      <qti-interpolation-table-entry source-value="0" target-value="0"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="MAT_SCALED_LEVEL" view="candidate" interpretation="Predikat Matematika dan Numerasi, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="95" target-value="Istimewa"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="BIN_SCALED" view="candidate" interpretation="Bahasa Indonesia dan Literasi Membaca, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="100">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="30" target-value="100"/>
+      <qti-interpolation-table-entry source-value="29" target-value="96.67"/>
+      <qti-interpolation-table-entry source-value="28" target-value="93.33"/>
+      <qti-interpolation-table-entry source-value="27" target-value="90"/>
+      <qti-interpolation-table-entry source-value="26" target-value="86.67"/>
+      <qti-interpolation-table-entry source-value="25" target-value="83.33"/>
+      <qti-interpolation-table-entry source-value="24" target-value="80"/>
+      <qti-interpolation-table-entry source-value="23" target-value="76.67"/>
+      <qti-interpolation-table-entry source-value="22" target-value="73.33"/>
+      <qti-interpolation-table-entry source-value="21" target-value="70"/>
+      <qti-interpolation-table-entry source-value="20" target-value="66.67"/>
+      <qti-interpolation-table-entry source-value="19" target-value="63.33"/>
+      <qti-interpolation-table-entry source-value="18" target-value="60"/>
+      <qti-interpolation-table-entry source-value="17" target-value="56.67"/>
+      <qti-interpolation-table-entry source-value="16" target-value="53.33"/>
+      <qti-interpolation-table-entry source-value="15" target-value="50"/>
+      <qti-interpolation-table-entry source-value="14" target-value="46.67"/>
+      <qti-interpolation-table-entry source-value="13" target-value="43.33"/>
+      <qti-interpolation-table-entry source-value="12" target-value="40"/>
+      <qti-interpolation-table-entry source-value="11" target-value="36.67"/>
+      <qti-interpolation-table-entry source-value="10" target-value="33.33"/>
+      <qti-interpolation-table-entry source-value="9" target-value="30"/>
+      <qti-interpolation-table-entry source-value="8" target-value="26.67"/>
+      <qti-interpolation-table-entry source-value="7" target-value="23.33"/>
+      <qti-interpolation-table-entry source-value="6" target-value="20"/>
+      <qti-interpolation-table-entry source-value="5" target-value="16.67"/>
+      <qti-interpolation-table-entry source-value="4" target-value="13.33"/>
+      <qti-interpolation-table-entry source-value="3" target-value="10"/>
+      <qti-interpolation-table-entry source-value="2" target-value="6.67"/>
+      <qti-interpolation-table-entry source-value="1" target-value="3.33"/>
+      <qti-interpolation-table-entry source-value="0" target-value="0"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="BIN_SCALED_LEVEL" view="candidate" interpretation="Predikat Bahasa Indonesia dan Literasi Membaca, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="95" target-value="Istimewa"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="60"/>
+  <qti-outcome-declaration identifier="MAT" cardinality="single" base-type="float" normal-maximum="30"/>
+  <qti-outcome-declaration identifier="BIN" cardinality="single" base-type="float" normal-maximum="30"/>
+  <qti-test-part identifier="matematika" title="Matematika dan Numerasi" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="4500"/>
+    <qti-assessment-section identifier="MAT" title="Matematika dan Numerasi" visible="true"/>
+  </qti-test-part>
+  <qti-test-part identifier="bahasa-indonesia" title="Bahasa Indonesia dan Literasi Membaca" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="4500"/>
+    <qti-assessment-section identifier="BIN" title="Bahasa Indonesia dan Literasi Membaca" visible="true"/>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="MAT">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MAT"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="BIN">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="BIN"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="MAT_SCALED">
+      <qti-variable identifier="MAT"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="BIN_SCALED">
+      <qti-variable identifier="BIN"/>
+    </qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MAT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="BIN"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="MAT_SCALED_LEVEL">
+      <qti-variable identifier="MAT_SCALED"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="BIN_SCALED_LEVEL">
+      <qti-variable identifier="BIN_SCALED"/>
+    </qti-lookup-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

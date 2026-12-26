@@ -1,0 +1,1380 @@
+{
+  "programme": "TKA",
+  "owners": [
+    {
+      "name": "Kementerian Pendidikan Dasar dan Menengah",
+      "hosts": ["kemendikdasmen.go.id"]
+    }
+  ],
+  "documents": {
+    "K56": {
+      "title": "Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 tentang Pedoman Penyelenggaraan Tes Kemampuan Akademik dan Asesmen Nasional",
+      "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/39870.pdf",
+      "read": "2026-12-25"
+    },
+    "PROD": {
+      "title": "Pusmendik, Produk Asesmen, Tes Kemampuan Akademik (TKA) Tahun 2026",
+      "address": "https://pusmendik.kemendikdasmen.go.id/produk",
+      "read": "2026-12-25"
+    },
+    "SP639": {
+      "title": "Siaran Pers 639/sipers/A6/VII/2026, Kemendikdasmen Kembali Buka Pendaftaran TKA untuk Jenjang SMA/SMK/MA/Sederajat Tahun 2026",
+      "address": "https://www.kemendikdasmen.go.id/siaran-pers/15891-kemendikdasmen-kembali-buka-pendaftaran-tka-untuk-jenjang-smasmkmasederajat-tahun-2026",
+      "read": "2026-12-25"
+    },
+    "KA45": {
+      "title": "Peraturan Kepala BSKAP Nomor 045/H/AN/2025 tentang Kerangka Asesmen Tes Kemampuan Akademik Jenjang SMA/MA dan SMK/MAK",
+      "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/02467.pdf",
+      "read": "2026-12-25"
+    },
+    "TAK25": {
+      "title": "Taklimat Media Hasil TKA SMA/MA/SMK/Sederajat dan Persiapan TKA SD-SMP, 22 December 2025",
+      "address": "https://bpmpriau.kemendikdasmen.go.id/wp-content/uploads/2025/12/Taklimat-Media-TKA-Desember-2025.pdf",
+      "read": "2026-12-25"
+    },
+    "JT26": {
+      "title": "Keputusan Kepala BKPDM Nomor 017/F/AN/2026 tentang Petunjuk Teknis Penyelenggaraan Tes Kemampuan Akademik dan Asesmen Nasional",
+      "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/25346.pdf",
+      "read": "2026-12-25"
+    },
+    "SE22": {
+      "title": "Surat Edaran Menteri Pendidikan Dasar dan Menengah Nomor 22 Tahun 2026 tentang Tes Kemampuan Akademik dan Asesmen Nasional Ulang untuk Mata Pelajaran Bahasa Inggris dan Survei Lingkungan Belajar, October 2026",
+      "address": "https://pusmendik.kemendikdasmen.go.id/uploads/publikasi/SE_Mendikdasmen_22_2026_TKA_AN_Ulang.pdf",
+      "read": "2026-12-25"
+    },
+    "PSKP": {
+      "title": "Toni Toharudin, Kepala BKPDM, Skor Baru TKA, Membaca Kemampuan Murid Lebih Baik, Pusat Strategi Kebijakan Pendidikan, 12 October 2026",
+      "address": "https://pskp.kemendikdasmen.go.id/gagasan/detail/skor-baru-tka-membaca-kemampuan-murid-lebih-baik",
+      "read": "2026-12-25"
+    },
+    "SIM": {
+      "title": "Ayo Coba TKA, the simulation of Pusmendik: its start, login, and confirmation pages and their scripts",
+      "address": "https://pusmendik.kemendikdasmen.go.id/tka/simulasi_tka/",
+      "read": "2026-12-25"
+    },
+    "KA1": {
+      "title": "Peraturan Kepala BKPDM Nomor 1 Tahun 2026 tentang Kerangka Asesmen Tes Kemampuan Akademik Jenjang SMK/MAK (Program Keahlian)",
+      "address": "https://pusmendik.kemendikdasmen.go.id/tka/files/18108.pdf",
+      "read": "2026-12-25"
+    },
+    "JABAR": {
+      "title": "BBPMP Provinsi Jawa Barat, TKA 2026 Memasuki Tahap Gladi Bersih, Mekanisme Pelaksanaan Disempurnakan, 6 October 2026",
+      "address": "https://bbpmpjabar.kemendikdasmen.go.id/tka-2026-memasuki-tahap-gladi-bersih-mekanisme-pelaksanaan-disempurnakan/",
+      "read": "2026-12-25"
+    },
+    "SP1072": {
+      "title": "Siaran Pers 1072/sipers/A6/XII/2026, Hasil TKA 2026 Meningkat di Sebagian Besar Provinsi, Bahasa Inggris Catat Capaian Tertinggi",
+      "address": "https://www.kemendikdasmen.go.id/download/file/2391",
+      "read": "2026-12-25"
+    },
+    "KEPRI": {
+      "title": "BPMP Provinsi Kepulauan Riau, Webinar Kemendikdasmen Bahas Persiapan TKA SMP 2026 dan Integrasi AN, 4 February 2026",
+      "address": "https://bpmpkepri.kemendikdasmen.go.id/berita/webinar-kemendikdasmen-bahas-persiapan-tka-smp-2026-dan-integrasi-an",
+      "read": "2026-12-25"
+    }
+  },
+  "edition": {
+    "edition": "TKA 2026 for SMA/MA and SMK/MAK, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 and the schedule of Pusmendik; held from 26 October to 8 November 2026",
+    "cites": [
+      {
+        "document": "K56",
+        "at": "title page"
+      },
+      {
+        "document": "PROD",
+        "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+        "quote": "Hari 1 (Senin) — 105 Menit"
+      }
+    ],
+    "note": "K56, of 6 March 2026, and PROD disagree on the times of the SMA level: K56 gives 60 minutes to Bahasa Indonesia, 50 to Bahasa Inggris, 70 to Matematika, 50 to each chosen subject, 10 to the practice, and 20 to each survey. PROD gives 75, 75, 75, 60, 5, and 25. The sheet follows PROD: it is the ministry's schedule of the round itself, and SP639 of 28 July 2026, later than K56, says that the time was raised to 75 minutes. SMK/MAK takes the same test, with a twentieth subject to choose, its programme's own; the levels of SD/MI and SMP/MTs have a sheet of their own, in tka-sd-smp."
+  },
+  "total": {
+    "rule": "sum",
+    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the subjects a candidate takes into SCORE, which staff read. It has no maximum, since each choice of subjects has another."
+  },
+  "reported": [
+    {
+      "score": "The score of each subject taken, with its category",
+      "read": [
+        {
+          "outcome": "BIN_COHORT",
+          "label": "Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BIN_COHORT_LEVEL",
+          "label": "Kategori Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BING_COHORT",
+          "label": "Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BING_COHORT_LEVEL",
+          "label": "Kategori Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MAT_COHORT",
+          "label": "Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MAT_COHORT_LEVEL",
+          "label": "Kategori Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MATL_COHORT",
+          "label": "Matematika lanjutan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MATL_COHORT_LEVEL",
+          "label": "Kategori Matematika lanjutan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BINL_COHORT",
+          "label": "Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BINL_COHORT_LEVEL",
+          "label": "Kategori Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BINGL_COHORT",
+          "label": "Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BINGL_COHORT_LEVEL",
+          "label": "Kategori Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "FIS_COHORT",
+          "label": "Fisika, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "FIS_COHORT_LEVEL",
+          "label": "Kategori Fisika, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "KIM_COHORT",
+          "label": "Kimia, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "KIM_COHORT_LEVEL",
+          "label": "Kategori Kimia, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BIO_COHORT",
+          "label": "Biologi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BIO_COHORT_LEVEL",
+          "label": "Kategori Biologi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "EKO_COHORT",
+          "label": "Ekonomi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "EKO_COHORT_LEVEL",
+          "label": "Kategori Ekonomi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "SOS_COHORT",
+          "label": "Sosiologi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "SOS_COHORT_LEVEL",
+          "label": "Kategori Sosiologi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "GEO_COHORT",
+          "label": "Geografi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "GEO_COHORT_LEVEL",
+          "label": "Kategori Geografi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "SEJ_COHORT",
+          "label": "Sejarah, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "SEJ_COHORT_LEVEL",
+          "label": "Kategori Sejarah, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "ANT_COHORT",
+          "label": "Antropologi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "ANT_COHORT_LEVEL",
+          "label": "Kategori Antropologi, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PPKN_COHORT",
+          "label": "PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PPKN_COHORT_LEVEL",
+          "label": "Kategori PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "ARB_COHORT",
+          "label": "Bahasa Arab, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "ARB_COHORT_LEVEL",
+          "label": "Kategori Bahasa Arab, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "JER_COHORT",
+          "label": "Bahasa Jerman, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "JER_COHORT_LEVEL",
+          "label": "Kategori Bahasa Jerman, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PRA_COHORT",
+          "label": "Bahasa Prancis, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PRA_COHORT_LEVEL",
+          "label": "Kategori Bahasa Prancis, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "JEP_COHORT",
+          "label": "Bahasa Jepang, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "JEP_COHORT_LEVEL",
+          "label": "Kategori Bahasa Jepang, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "KOR_COHORT",
+          "label": "Bahasa Korea, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "KOR_COHORT_LEVEL",
+          "label": "Kategori Bahasa Korea, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MAN_COHORT",
+          "label": "Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MAN_COHORT_LEVEL",
+          "label": "Kategori Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PKK_COHORT",
+          "label": "Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PKK_COHORT_LEVEL",
+          "label": "Kategori Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "TKK_COHORT",
+          "label": "Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "TKK_COHORT_LEVEL",
+          "label": "Kategori Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "PROD",
+          "at": "timeline",
+          "quote": "Pengumuman Hasil TKA Tahun 2026 Penerbitan SHTKA Resmi"
+        },
+        {
+          "document": "K56",
+          "at": "Bab X D angka 1 and 2",
+          "quote": "Kementerian mengumumkan hasil TKA sesuai dengan jadwal yang telah ditetapkan."
+        },
+        {
+          "document": "K56",
+          "at": "Bab X B angka 5",
+          "quote": "dilaporkan dalam rentang nilai 200 (dua ratus) sampai dengan 800 (delapan ratus) dengan pembulatan 2 (dua) angka di belakang koma"
+        },
+        {
+          "document": "K56",
+          "at": "Bab X C angka 5",
+          "quote": "mendapatkan nilai 725,00 atau lebih"
+        }
+      ],
+      "note": "A result and its report give the scores that hold a value: those of the five subjects a candidate took, each with its category."
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["SCORE"],
+      "reason": "The ministry reports no score for the whole test; staff read the sum of the points."
+    }
+  ],
+  "levels": [
+    {
+      "of": [
+        "BIN_COHORT",
+        "BING_COHORT",
+        "MAT_COHORT",
+        "MATL_COHORT",
+        "BINL_COHORT",
+        "BINGL_COHORT",
+        "FIS_COHORT",
+        "KIM_COHORT",
+        "BIO_COHORT",
+        "EKO_COHORT",
+        "SOS_COHORT",
+        "GEO_COHORT",
+        "SEJ_COHORT",
+        "ANT_COHORT",
+        "PPKN_COHORT",
+        "ARB_COHORT",
+        "JER_COHORT",
+        "PRA_COHORT",
+        "JEP_COHORT",
+        "KOR_COHORT",
+        "MAN_COHORT",
+        "PKK_COHORT",
+        "TKK_COHORT"
+      ],
+      "table": [
+        [725, "Baik, predikat Istimewa"],
+        [600.01, "Baik"],
+        [400.01, "Memadai"],
+        [200, "Kurang"]
+      ],
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab X C angka 3 and 5",
+          "quote": "Predikat istimewa diperuntukkan peserta jenjang SMA/MA/sederajat dan SMK/MAK yang mendapatkan nilai 725,00 atau lebih di masing-masing mata uji."
+        },
+        {
+          "document": "SP1072",
+          "at": "p. 1",
+          "quote": "Kurang untuk skor 200–400, Memadai untuk skor di atas 400 hingga 600, serta Baik untuk skor di atas 600 hingga 800"
+        }
+      ],
+      "demands": ["level-from-score"],
+      "note": "A score has two decimals, so the least above 400 is 400.01, and above 600 it is 600.01. SP1072 gives the predikat Istimewa above 725, within the category Baik; the sheet takes its least from K56, the decree."
+    }
+  ],
+  "cohortScore": {
+    "method": {
+      "method": "irt_2pl",
+      "cites": [
+        {
+          "document": "PSKP",
+          "at": "Membaca Skor Baru",
+          "quote": "estimasi kemampuan peserta menggunakan IRT dua parameter"
+        }
+      ],
+      "demands": ["score-from-irt-model"]
+    },
+    "placement": {
+      "mean": 500,
+      "standardDeviation": 100,
+      "placeholder": "The ministry publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability at a mean of 500 and a standard deviation of 100, which put 200 and 800 three deviations away."
+    },
+    "scale": {
+      "minimum": 200,
+      "maximum": 800,
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab X B angka 5",
+          "quote": "Hasil TKA untuk jenjang SMA/MA/sederajat dan SMK/MAK dilaporkan dalam rentang nilai 200 (dua ratus) sampai dengan 800 (delapan ratus) dengan pembulatan 2 (dua) angka di belakang koma."
+        },
+        {
+          "document": "PSKP",
+          "at": "Membaca Skor Baru",
+          "quote": "Hasil penyetaraan tersebut kemudian dilaporkan dalam rentang yang baru, yaitu 200-800"
+        }
+      ]
+    }
+  },
+  "parts": [
+    {
+      "identifier": "latihan",
+      "title": "Latihan",
+      "timeLimit": {
+        "seconds": 300,
+        "cites": [
+          {
+            "document": "PROD",
+            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+            "quote": "Latihan (5 menit)"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "PROD gives each day's session a practice of 5 minutes; the reference simulation holds the four days in one test, with one practice at its start."
+      },
+      "sections": [
+        {
+          "identifier": "LATIHAN",
+          "title": "Latihan",
+          "questions": {
+            "count": 3,
+            "placeholder": "No document of the ministry says what the practice holds; the reference simulation asks one question of each kind."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "pp. 8 and 9",
+                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
+                },
+                {
+                  "document": "K56",
+                  "at": "Bab IV C huruf a angka 6",
+                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "The samples of KA45 give a question of one answer the options A to E."
+            },
+            {
+              "interaction": "multipleChoice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "p. 8",
+                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
+                },
+                { "document": "KA45", "at": "pp. 97 to 172" }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "The samples of KA45 give a question of several answers five options, and four in Arabic, German, French, Japanese, Korean, and Mandarin."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "p. 9",
+                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "PROD",
+                "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+                "quote": "Latihan (5 menit)"
+              }
+            ],
+            "demands": ["practice-before-test"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-indonesia",
+      "title": "Bahasa Indonesia Wajib dan Literasi Membaca",
+      "timeLimit": {
+        "seconds": 4500,
+        "cites": [
+          {
+            "document": "PROD",
+            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+            "quote": "Bahasa Indonesia Wajib & Literasi Membaca (75 menit)"
+          },
+          {
+            "document": "SP639",
+            "at": "paragraph on the evaluation of 2025",
+            "quote": "penambahan durasi pengerjaan menjadi 75 menit agar peserta memiliki waktu yang lebih optimal"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "BIN",
+          "title": "Bahasa Indonesia Wajib dan Literasi Membaca",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "JABAR",
+                "at": "paragraph on the times",
+                "quote": "Bahasa Indonesia dan Bahasa Inggris juga memiliki durasi 75 menit untuk 30 butir soal"
+              }
+            ]
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": [
+            {
+              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+              "shares": "passage",
+              "length": 200,
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "p. 90",
+                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
+                }
+              ],
+              "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates."
+          },
+          "maximum": {
+            "points": 30,
+            "placeholder": "The subject's 30 questions at the placeholder scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "survei-karakter",
+      "title": "Survei Karakter",
+      "timeLimit": {
+        "seconds": 1500,
+        "cites": [
+          {
+            "document": "PROD",
+            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+            "quote": "Survei Karakter (25 menit)"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "A survey of the Asesmen Nasional, which follows the subject in the same session and is no part of its score."
+      },
+      "sections": [
+        {
+          "identifier": "SURVEI-KARAKTER",
+          "title": "Survei Karakter",
+          "questions": {
+            "count": 5,
+            "placeholder": "The ministry does not publish the number of questions of its surveys; the reference simulation asks five."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "placeholder": "The ministry does not publish the questions of its surveys; the reference simulation asks for one of four options."
+            }
+          ],
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "PROD",
+                "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+                "quote": "Survei Karakter (25 menit)"
+              }
+            ],
+            "demands": ["unscored-items"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-inggris",
+      "title": "Bahasa Inggris Wajib",
+      "timeLimit": {
+        "seconds": 4500,
+        "cites": [
+          {
+            "document": "PROD",
+            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+            "quote": "Bahasa Inggris Wajib (75 menit)"
+          },
+          {
+            "document": "SP639",
+            "at": "paragraph on the evaluation of 2025",
+            "quote": "penambahan durasi pengerjaan menjadi 75 menit agar peserta memiliki waktu yang lebih optimal"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "BING",
+          "title": "Bahasa Inggris Wajib",
+          "questions": { "$ref": "#/parts/1/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": [
+            {
+              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+              "shares": "passage",
+              "length": 200,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "p. 103",
+                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
+                }
+              ],
+              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
+            }
+          ],
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "survei-lingkungan-belajar",
+      "title": "Survei Lingkungan Belajar",
+      "timeLimit": {
+        "seconds": 1500,
+        "cites": [
+          {
+            "document": "PROD",
+            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+            "quote": "Survei Lingkungan Belajar / Sulingjar (25 menit)"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "SULINGJAR",
+          "title": "Survei Lingkungan Belajar",
+          "questions": { "$ref": "#/parts/2/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/2/sections/0/questionKinds" },
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "PROD",
+                "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+                "quote": "Survei Lingkungan Belajar / Sulingjar (25 menit)"
+              }
+            ],
+            "demands": ["unscored-items"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "matematika",
+      "title": "Matematika Wajib dan Numerasi Dasar",
+      "timeLimit": {
+        "seconds": 4500,
+        "cites": [
+          {
+            "document": "PROD",
+            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+            "quote": "Matematika Wajib & Numerasi Dasar (75 menit)"
+          },
+          {
+            "document": "SP639",
+            "at": "paragraph on the evaluation of 2025",
+            "quote": "penambahan durasi pengerjaan menjadi 75 menit agar peserta memiliki waktu yang lebih optimal"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "MAT",
+          "title": "Matematika Wajib dan Numerasi Dasar",
+          "questions": {
+            "count": 25,
+            "cites": [
+              {
+                "document": "JABAR",
+                "at": "paragraph on the times",
+                "quote": "Untuk Matematika, waktu pengerjaan meningkat dari 60 menit menjadi 75 menit untuk 25 butir soal."
+              }
+            ],
+            "note": "The plan of February 2026 gave every subject 30 (KEPRI)."
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": {
+            "points": 25,
+            "placeholder": "The subject's 25 questions at the placeholder scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "matematika-lanjutan",
+      "title": "Matematika lanjutan",
+      "timeLimit": {
+        "seconds": 3600,
+        "cites": [
+          {
+            "document": "PROD",
+            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "A candidate takes the two subjects chosen, in the order of this list; the reference simulation does not follow the order of the first and second choice."
+      },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(1) Matematika lanjutan"
+          },
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 4",
+            "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "MATL",
+          "title": "Matematika lanjutan",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "KEPRI",
+                "at": "paragraph on SMA (kelas XII)",
+                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
+              }
+            ],
+            "note": "K56, the frameworks, and JT26 state no number of questions. The 30 of each chosen subject rests on this plan of February 2026 and on the round of 2025, whose Biologi had 30 (TAK25, p. 4)."
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-indonesia-lanjutan",
+      "title": "Bahasa Indonesia lanjutan",
+      "timeLimit": {
+        "seconds": 3600,
+        "cites": [
+          {
+            "document": "PROD",
+            "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+            "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(2) Bahasa Indonesia lanjutan"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "BINL",
+          "title": "Bahasa Indonesia lanjutan",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "KEPRI",
+                "at": "paragraph on SMA (kelas XII)",
+                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
+              }
+            ]
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": [
+            {
+              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+              "shares": "passage",
+              "length": 200,
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "p. 108",
+                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
+                }
+              ],
+              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
+            }
+          ],
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-inggris-lanjutan",
+      "title": "Bahasa Inggris lanjutan",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(3) Bahasa Inggris lanjutan"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "BINGL",
+          "title": "Bahasa Inggris lanjutan",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": [
+            {
+              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+              "shares": "passage",
+              "length": 200,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "p. 118",
+                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
+                }
+              ],
+              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
+            }
+          ],
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "fisika",
+      "title": "Fisika",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(4) Fisika"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "FIS",
+          "title": "Fisika",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "kimia",
+      "title": "Kimia",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(5) Kimia"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "KIM",
+          "title": "Kimia",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "biologi",
+      "title": "Biologi",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(6) Biologi"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "BIO",
+          "title": "Biologi",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "KEPRI",
+                "at": "paragraph on SMA (kelas XII)",
+                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
+              },
+              {
+                "document": "TAK25",
+                "at": "p. 4",
+                "quote": "total soal biologi sejumlah 30 butir"
+              }
+            ]
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "ekonomi",
+      "title": "Ekonomi",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(7) Ekonomi"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "EKO",
+          "title": "Ekonomi",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "sosiologi",
+      "title": "Sosiologi",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(8) Sosiologi"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "SOS",
+          "title": "Sosiologi",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "geografi",
+      "title": "Geografi",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(9) Geografi"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "GEO",
+          "title": "Geografi",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "sejarah",
+      "title": "Sejarah",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(10) Sejarah"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "SEJ",
+          "title": "Sejarah",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "antropologi",
+      "title": "Antropologi",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(11) Antropologi"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "ANT",
+          "title": "Antropologi",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "pendidikan-pancasila",
+      "title": "PPKn/Pendidikan Pancasila",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(12) PPKn/Pendidikan Pancasila"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "PPKN",
+          "title": "PPKn/Pendidikan Pancasila",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-arab",
+      "title": "Bahasa Arab",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(13) Bahasa Arab"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "ARB",
+          "title": "Bahasa Arab",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": [
+            { "$ref": "#/parts/0/sections/0/questionKinds/0" },
+            {
+              "interaction": "multipleChoice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "p. 8",
+                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
+                },
+                { "document": "KA45", "at": "pp. 174 to 196" }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            { "$ref": "#/parts/0/sections/0/questionKinds/2" }
+          ],
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-jerman",
+      "title": "Bahasa Jerman",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(14) Bahasa Jerman"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "JER",
+          "title": "Bahasa Jerman",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-prancis",
+      "title": "Bahasa Prancis",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(15) Bahasa Prancis"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "PRA",
+          "title": "Bahasa Prancis",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-jepang",
+      "title": "Bahasa Jepang",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(16) Bahasa Jepang"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "JEP",
+          "title": "Bahasa Jepang",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-korea",
+      "title": "Bahasa Korea",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(17) Bahasa Korea"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "KOR",
+          "title": "Bahasa Korea",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "bahasa-mandarin",
+      "title": "Bahasa Mandarin",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(18) Bahasa Mandarin"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "MAN",
+          "title": "Bahasa Mandarin",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "produk-kreatif-kewirausahaan",
+      "title": "Produk/Projek Kreatif dan Kewirausahaan",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 3",
+            "quote": "(19) Produk/Projek Kreatif dan Kewirausahaan"
+          },
+          { "$ref": "#/parts/6/chosen/cites/1" }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "PKK",
+          "title": "Produk/Projek Kreatif dan Kewirausahaan",
+          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "teori-kompetensi-kejuruan",
+      "title": "Teori Kompetensi Kejuruan",
+      "timeLimit": { "$ref": "#/parts/7/timeLimit" },
+      "chosen": {
+        "cites": [
+          {
+            "document": "K56",
+            "at": "Bab IV A angka 4",
+            "quote": "Pada angka (1) sampai dengan angka (20) untuk jenjang SMK/MAK."
+          },
+          {
+            "document": "KA1",
+            "at": "pp. 4 and 5, Mata Uji dan Jenis Soal",
+            "quote": "50. Busana"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"],
+        "note": "Only a candidate of SMK/MAK chooses it. Its questions are those of the candidate's programme of study, of which KA1 frames fifty; the reference simulation has one."
+      },
+      "sections": [
+        {
+          "identifier": "TKK",
+          "title": "Teori Kompetensi Kejuruan",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "KEPRI",
+                "at": "paragraph on SMA (kelas XII)",
+                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
+              }
+            ],
+            "note": "KEPRI speaks of SMA, and no document gives the number for the subject of a programme of SMK/MAK."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "pp. 8 and 9",
+                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
+                },
+                {
+                  "document": "K56",
+                  "at": "Bab IV C huruf a angka 6",
+                  "quote": "Bentuk soal TKA dan AN terdiri dari Pilihan Ganda dan Pilihan Ganda Kompleks (Pilihan Ganda Lebih Satu Jawaban Benar dan Kategori)."
+                },
+                {
+                  "document": "KA1",
+                  "at": "p. 6",
+                  "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "The samples of KA45 give a question of one answer the options A to E; KA1 frames the same three forms for the programmes of SMK/MAK."
+            },
+            { "$ref": "#/parts/0/sections/0/questionKinds/1" },
+            { "$ref": "#/parts/0/sections/0/questionKinds/2" }
+          ],
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    }
+  ]
+}

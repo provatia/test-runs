@@ -1,0 +1,757 @@
+{
+  "marks": [
+    "SKD",
+    "SKB",
+    "TWK",
+    "TIU",
+    "TKP",
+    "BKN",
+    "STAN",
+    "PANRB",
+    "LPDP",
+    "TBS",
+    "SBS",
+    "UTBK",
+    "SNBT",
+    "SNPMB",
+    "SIMAK",
+    "PEKA",
+    "Universitas Indonesia",
+    "TKA",
+    "UKBI",
+    "Badan Bahasa",
+    "IELTS",
+    "UKVI",
+    "General Training",
+    "British Council",
+    "IDP",
+    "Cambridge",
+    "TOEFL",
+    "iBT",
+    "ITP",
+    "TOEIC",
+    "ETS",
+    "PTE",
+    "Pearson",
+    "JLPT",
+    "JFT",
+    "Japan Foundation",
+    "Prometric",
+    "EPS",
+    "TOPIK",
+    "HRD Korea",
+    "KP2MI"
+  ],
+  "withoutTemplate": [
+    {
+      "programme": "ielts-for-ukvi",
+      "servedBy": [
+        {
+          "template": "english-for-university",
+          "parts": ["listening", "reading-academic", "writing-academic"]
+        },
+        {
+          "template": "english-for-work-and-migration",
+          "parts": ["listening", "reading-general", "writing-general"]
+        }
+      ],
+      "reason": "Its candidates choose the Academic or the General Training form, and each form is the test of a testing programme of its own, whose template serves it."
+    }
+  ],
+  "templates": [
+    {
+      "programme": "skd-cpns",
+      "id": "civil-service-basic-competence",
+      "group": "civil_service",
+      "name": {
+        "en": "Civil servants: basic competence",
+        "id": "Kompetensi dasar CPNS"
+      },
+      "description": {
+        "en": "National insight, general intelligence, personal traits",
+        "id": "Wawasan kebangsaan, intelegensia umum, karakteristik pribadi"
+      },
+      "searchWords": ["asn", "pns", "tes", "seleksi"]
+    },
+    {
+      "programme": "skb-cpns",
+      "id": "civil-service-job-competence",
+      "group": "civil_service",
+      "name": {
+        "en": "Civil servants: competence for the job",
+        "id": "Kompetensi bidang CPNS"
+      },
+      "description": {
+        "en": "Questions on the job applied for",
+        "id": "Soal tentang jabatan yang dilamar"
+      },
+      "searchWords": ["asn", "pns", "tes", "seleksi"]
+    },
+    {
+      "programme": "skb-cpns",
+      "id": "civil-service-job-competence-with-psychological-test",
+      "group": "civil_service",
+      "name": {
+        "en": "Civil servants: competence for the job, with a psychological test",
+        "id": "Kompetensi bidang CPNS, ditambah psikotes"
+      },
+      "description": {
+        "en": "Questions on the job, then a short psychological test",
+        "id": "Soal jabatan, lalu psikotes singkat"
+      },
+      "searchWords": ["asn", "pns", "tes", "seleksi"],
+      "parts": ["SKB", "TAMBAHAN"]
+    },
+    {
+      "programme": "pppk",
+      "id": "contract-civil-service-competence",
+      "group": "civil_service",
+      "name": {
+        "en": "Contract civil servants: competence, with an interview",
+        "id": "Kompetensi PPPK, dengan wawancara"
+      },
+      "description": {
+        "en": "Technical, managerial, sociocultural, and a written interview",
+        "id": "Teknis, manajerial, sosial kultural, dan wawancara tertulis"
+      },
+      "searchWords": [
+        "asn",
+        "p3k",
+        "tes",
+        "pegawai",
+        "kontrak",
+        "perjanjian",
+        "kerja"
+      ]
+    },
+    {
+      "programme": "seleksi-kedinasan",
+      "id": "service-college-basic-competence",
+      "group": "civil_service",
+      "name": {
+        "en": "State service colleges: basic competence, with a further test",
+        "id": "Kompetensi dasar sekolah kedinasan, dengan tes lanjutan"
+      },
+      "description": {
+        "en": "As basic competence for civil servants, with other pass marks and a further test",
+        "id": "Seperti kompetensi dasar CPNS, dengan batas lulus lain dan tes lanjutan"
+      },
+      "searchWords": ["catar", "praja", "taruna"]
+    },
+    {
+      "programme": "utbk-snbt",
+      "id": "university-entry-reasoning-and-literacy",
+      "group": "higher_education",
+      "name": {
+        "en": "Entry to state universities: reasoning and literacy",
+        "id": "Masuk perguruan tinggi negeri: penalaran dan literasi"
+      },
+      "description": {
+        "en": "For a first degree; seven subtests",
+        "id": "Untuk program sarjana; tujuh subtes"
+      },
+      "searchWords": [
+        "ptn",
+        "kuliah",
+        "s1",
+        "potensi",
+        "skolastik",
+        "matematika",
+        "tes"
+      ]
+    },
+    {
+      "programme": "simak-ui",
+      "id": "graduate-entry-academic-potential-and-english",
+      "group": "higher_education",
+      "name": {
+        "en": "Entry to graduate study: verbal, quantitative, logic, English",
+        "id": "Masuk pascasarjana: verbal, kuantitatif, logika, bahasa Inggris"
+      },
+      "description": {
+        "en": "For a master's or a doctorate; wrong answers cost points",
+        "id": "Untuk program magister dan doktor; jawaban salah mengurangi poin"
+      },
+      "searchWords": [
+        "s2",
+        "s3",
+        "tpa",
+        "kuliah",
+        "kampus",
+        "tes",
+        "potensi",
+        "akademik"
+      ]
+    },
+    {
+      "programme": "tbs-lpdp",
+      "id": "scholarship-scholastic-aptitude",
+      "group": "higher_education",
+      "name": {
+        "en": "Selection for a scholarship: verbal, quantitative, problem solving",
+        "id": "Seleksi beasiswa: penalaran verbal, kuantitatif, pemecahan masalah"
+      },
+      "description": {
+        "en": "Three subtests, each with a time limit, and a least time of a minute as an example",
+        "id": "Tiga subtes, masing-masing dengan batas waktu, dan contoh waktu paling cepat satu menit"
+      },
+      "searchWords": [
+        "tes",
+        "bakat",
+        "skolastik",
+        "potensi",
+        "akademik",
+        "s2",
+        "s3",
+        "kuliah"
+      ]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-compulsory-subjects",
+      "group": "school",
+      "name": {
+        "en": "Upper secondary school: compulsory subjects",
+        "id": "Kemampuan akademik SMA dan SMK: pelajaran wajib"
+      },
+      "description": {
+        "en": "Indonesian, English, mathematics",
+        "id": "Bahasa Indonesia, bahasa Inggris, matematika"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "ujian", "sekolah", "tes"]
+    },
+    {
+      "programme": "tka-sd-smp",
+      "id": "primary-and-lower-secondary-school",
+      "group": "school",
+      "name": {
+        "en": "Primary or lower secondary school",
+        "id": "Kemampuan akademik SD atau SMP"
+      },
+      "description": {
+        "en": "Mathematics and Indonesian; both levels have the same form",
+        "id": "Matematika dan bahasa Indonesia; susunannya sama untuk kedua jenjang"
+      },
+      "searchWords": [
+        "mi",
+        "mts",
+        "kelas",
+        "6",
+        "9",
+        "numerasi",
+        "literasi",
+        "asesmen",
+        "tes"
+      ]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-advanced-mathematics",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: advanced mathematics",
+        "id": "Kemampuan akademik SMA dan SMK: Matematika lanjutan"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["matematika-lanjutan"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-advanced-indonesian",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: advanced Indonesian",
+        "id": "Kemampuan akademik SMA dan SMK: Bahasa Indonesia lanjutan"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["bahasa-indonesia-lanjutan"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-advanced-english",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: advanced English",
+        "id": "Kemampuan akademik SMA dan SMK: Bahasa Inggris lanjutan"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["bahasa-inggris-lanjutan"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-physics",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: physics",
+        "id": "Kemampuan akademik SMA dan SMK: Fisika"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["fisika"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-chemistry",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: chemistry",
+        "id": "Kemampuan akademik SMA dan SMK: Kimia"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["kimia"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-biology",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: biology",
+        "id": "Kemampuan akademik SMA dan SMK: Biologi"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["biologi"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-economics",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: economics",
+        "id": "Kemampuan akademik SMA dan SMK: Ekonomi"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["ekonomi"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-sociology",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: sociology",
+        "id": "Kemampuan akademik SMA dan SMK: Sosiologi"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["sosiologi"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-geography",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: geography",
+        "id": "Kemampuan akademik SMA dan SMK: Geografi"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["geografi"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-history",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: history",
+        "id": "Kemampuan akademik SMA dan SMK: Sejarah"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["sejarah"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-anthropology",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: anthropology",
+        "id": "Kemampuan akademik SMA dan SMK: Antropologi"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["antropologi"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-pancasila-and-civic-education",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: Pancasila and civic education",
+        "id": "Kemampuan akademik SMA dan SMK: PPKn/Pendidikan Pancasila"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["pendidikan-pancasila"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-arabic",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: Arabic",
+        "id": "Kemampuan akademik SMA dan SMK: Bahasa Arab"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["bahasa-arab"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-german",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: German",
+        "id": "Kemampuan akademik SMA dan SMK: Bahasa Jerman"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["bahasa-jerman"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-french",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: French",
+        "id": "Kemampuan akademik SMA dan SMK: Bahasa Prancis"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["bahasa-prancis"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-japanese",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: Japanese",
+        "id": "Kemampuan akademik SMA dan SMK: Bahasa Jepang"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["bahasa-jepang"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-korean",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: Korean",
+        "id": "Kemampuan akademik SMA dan SMK: Bahasa Korea"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["bahasa-korea"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-mandarin-chinese",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: Mandarin Chinese",
+        "id": "Kemampuan akademik SMA dan SMK: Bahasa Mandarin"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["bahasa-mandarin"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-creative-products-and-entrepreneurship",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: creative products and entrepreneurship",
+        "id": "Kemampuan akademik SMA dan SMK: Produk/Projek Kreatif dan Kewirausahaan"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["produk-kreatif-kewirausahaan"]
+    },
+    {
+      "programme": "tka",
+      "id": "upper-secondary-theory-of-vocational-competence",
+      "group": "school_subject",
+      "name": {
+        "en": "Upper secondary school: theory of vocational competence",
+        "id": "Kemampuan akademik SMA dan SMK: Teori Kompetensi Kejuruan"
+      },
+      "description": {
+        "en": "One subject of choice",
+        "id": "Satu pelajaran pilihan"
+      },
+      "searchWords": ["ma", "mak", "kelas", "12", "tes"],
+      "parts": ["teori-kompetensi-kejuruan"]
+    },
+    {
+      "programme": "ielts-academic",
+      "id": "english-for-university",
+      "group": "english",
+      "name": {
+        "en": "English for university: listening, reading, writing",
+        "id": "Bahasa Inggris untuk kuliah: mendengarkan, membaca, menulis"
+      },
+      "description": {
+        "en": "Academic texts; writing about a chart, then an essay",
+        "id": "Teks akademik; menulis tentang grafik, lalu esai"
+      },
+      "searchWords": ["visa", "tes", "beasiswa"]
+    },
+    {
+      "programme": "ielts-general-training",
+      "id": "english-for-work-and-migration",
+      "group": "english",
+      "name": {
+        "en": "English for work and migration: listening, reading, writing",
+        "id": "Bahasa Inggris untuk bekerja dan menetap: mendengarkan, membaca, menulis"
+      },
+      "description": {
+        "en": "Everyday and workplace texts; writing a letter, then an essay",
+        "id": "Teks sehari-hari dan pekerjaan; menulis surat, lalu esai"
+      },
+      "searchWords": ["visa", "umum", "tes", "migrasi"]
+    },
+    {
+      "programme": "toefl-ibt",
+      "id": "academic-english-in-stages",
+      "group": "english",
+      "name": {
+        "en": "Academic English in stages: four skills",
+        "id": "Bahasa Inggris akademik bertahap: empat keterampilan"
+      },
+      "description": {
+        "en": "The second part of reading and of listening follows the first; speaking is included",
+        "id": "Bagian kedua membaca dan mendengarkan mengikuti hasil bagian pertama; ada berbicara"
+      },
+      "searchWords": [
+        "internet",
+        "adaptif",
+        "kuliah",
+        "tes",
+        "beasiswa",
+        "writing"
+      ]
+    },
+    {
+      "programme": "toefl-itp",
+      "id": "academic-english-multiple-choice",
+      "group": "english",
+      "name": {
+        "en": "Academic English, multiple choice: listening, grammar, reading",
+        "id": "Bahasa Inggris akademik pilihan ganda: mendengarkan, tata bahasa, membaca"
+      },
+      "description": {
+        "en": "Without writing and speaking",
+        "id": "Tanpa menulis dan berbicara"
+      },
+      "searchWords": [
+        "paper",
+        "institusional",
+        "kuliah",
+        "tes",
+        "structure",
+        "syarat",
+        "lulus"
+      ]
+    },
+    {
+      "programme": "pte-academic",
+      "id": "academic-english-integrated-skills",
+      "group": "english",
+      "name": {
+        "en": "Academic English: integrated skills",
+        "id": "Bahasa Inggris akademik: keterampilan terpadu"
+      },
+      "description": {
+        "en": "Listening, reading, speaking, and writing, many questions counting for two of them; a marker gives each spoken or written answer one score",
+        "id": "Mendengarkan, membaca, berbicara, dan menulis; banyak soal dihitung untuk dua di antaranya, dan penilai memberi satu nilai untuk tiap jawaban lisan atau tulisan"
+      },
+      "searchWords": [
+        "visa",
+        "kuliah",
+        "tes",
+        "beasiswa",
+        "speaking",
+        "writing",
+        "dikte"
+      ]
+    },
+    {
+      "programme": "toeic",
+      "id": "workplace-english-listening-and-reading",
+      "group": "english",
+      "name": {
+        "en": "English at work: listening and reading",
+        "id": "Bahasa Inggris di tempat kerja: mendengarkan dan membaca"
+      },
+      "description": {
+        "en": "200 multiple-choice questions",
+        "id": "200 soal pilihan ganda"
+      },
+      "searchWords": ["kantor", "bisnis", "tes", "karyawan"],
+      "parts": ["listening", "reading"]
+    },
+    {
+      "programme": "toeic",
+      "id": "workplace-english-speaking-and-writing",
+      "group": "english",
+      "name": {
+        "en": "English at work: speaking and writing",
+        "id": "Bahasa Inggris di tempat kerja: berbicara dan menulis"
+      },
+      "description": {
+        "en": "Spoken and written answers, which a marker marks",
+        "id": "Jawaban lisan dan tulisan yang dinilai penilai"
+      },
+      "searchWords": ["kantor", "bisnis", "tes", "karyawan"],
+      "parts": ["speaking", "writing-sentences", "writing-tasks"]
+    },
+    {
+      "programme": "jlpt",
+      "id": "japanese-level-n5",
+      "group": "japanese_and_korean",
+      "name": {
+        "en": "Japanese, level N5",
+        "id": "Bahasa Jepang tingkat N5"
+      },
+      "description": {
+        "en": "The first level: vocabulary, grammar, reading, listening",
+        "id": "Tingkat pertama: kosakata, tata bahasa, membaca, mendengarkan"
+      },
+      "searchWords": ["nihongo", "tes"]
+    },
+    {
+      "programme": "jft-basic",
+      "id": "japanese-for-life-and-work",
+      "group": "japanese_and_korean",
+      "name": {
+        "en": "Japanese for living and working in Japan",
+        "id": "Bahasa Jepang untuk hidup dan bekerja di Jepang"
+      },
+      "description": {
+        "en": "Levels A1 to A2: script, conversation, listening, reading",
+        "id": "Tingkat A1 sampai A2: huruf, percakapan, mendengarkan, membaca"
+      },
+      "searchWords": ["ssw", "tokutei ginou", "nihongo", "tes", "magang"]
+    },
+    {
+      "programme": "eps-topik",
+      "id": "korean-for-work",
+      "group": "japanese_and_korean",
+      "name": {
+        "en": "Korean for working in Korea",
+        "id": "Bahasa Korea untuk bekerja di Korea"
+      },
+      "description": {
+        "en": "Reading and listening",
+        "id": "Membaca dan mendengarkan"
+      },
+      "searchWords": ["hangul", "tki", "pmi", "tes", "g2g"]
+    },
+    {
+      "programme": "ukbi-adaptif",
+      "id": "indonesian-proficiency",
+      "group": "indonesian",
+      "name": {
+        "en": "Proficiency in Indonesian",
+        "id": "Kemahiran berbahasa Indonesia"
+      },
+      "description": {
+        "en": "Listening, grammar, reading",
+        "id": "Mendengarkan, kaidah, membaca"
+      },
+      "searchWords": ["bipa", "bahasa", "tes", "uji"]
+    },
+    {
+      "programme": "ukbi-adaptif",
+      "id": "indonesian-proficiency-with-writing-and-speaking",
+      "group": "indonesian",
+      "name": {
+        "en": "Proficiency in Indonesian, with writing and speaking",
+        "id": "Kemahiran berbahasa Indonesia, ditambah menulis dan berbicara"
+      },
+      "description": {
+        "en": "Listening, grammar, reading, writing, speaking",
+        "id": "Mendengarkan, kaidah, membaca, menulis, berbicara"
+      },
+      "searchWords": ["bipa", "bahasa", "tes", "uji"],
+      "parts": [
+        "dengar-sintas",
+        "dengar-sosial",
+        "dengar-vokasional",
+        "dengar-akademik",
+        "kaidah-sintas",
+        "kaidah-sosial",
+        "kaidah-vokasional",
+        "kaidah-akademik",
+        "membaca-sintas",
+        "membaca-sosial",
+        "membaca-vokasional",
+        "membaca-akademik",
+        "menulis",
+        "berbicara"
+      ]
+    }
+  ]
+}

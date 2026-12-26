@@ -1,0 +1,152 @@
+{
+  "title": "A session saved and restored mid-test keeps the responses recorded and their scores, its position, and the response held for an item that has not been submitted, and continues as the original",
+  "features": ["T-14"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-14 Record and Restore Responses",
+      "quote": "Delivery: A candidate’s responses are correctly saved. When the session is discontinued and reinitiated the candidate’s responses are restored correctly."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Restore mid-test"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:00Z",
+      "input": {
+        "type": "restore"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "I2": {
+              "state": "interacting",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            },
+            "I3": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:20Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "title": "QTI_CONTEXT holds the candidate, test, and environment identifiers supplied for the session, and a declared context variable the value supplied, its default where none is, and NULL where it has neither",
+  "features": ["I-15", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.1 Context Variable",
+      "quote": "Within the QTI_CONTEXT record, there are three built-in fields: \"testIdentifier\", \"candidateIdentifier\", and \"environmentIdentifier\", all of which have base-type string."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.11 Context Declarations",
+      "quote": "A system supporting context declarations must implement the candidateIdentifier, testIdentifier, and environmentIdentifier fields of the QTI_CONTEXT record."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.34.4 \"qti-default-value\" Attribute Description",
+      "quote": "An optional default value for the variable."
+    }
+  ],
+  "scenarios": [
+    "qti/item-processing#Expression reading the candidate identifier"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "context": {
+      "candidateIdentifier": "candidate-0417",
+      "environmentIdentifier": "lab-3",
+      "testIdentifier": "geography-2026",
+      "variables": { "LEVEL": { "base": { "string": "advanced" } } }
+    }
+  },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "CANDIDATE": { "base": { "string": "candidate-0417" } },
+            "TEST": { "base": { "string": "geography-2026" } },
+            "ENVIRONMENT": { "base": { "string": "lab-3" } },
+            "LEVEL_SEEN": { "base": { "string": "advanced" } },
+            "REGION_SEEN": { "base": { "string": "EU" } },
+            "GROUP_SEEN": { "base": null }
+          }
+        }
+      }
+    }
+  ]
+}

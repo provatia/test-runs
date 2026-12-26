@@ -1,0 +1,51 @@
+{
+  "title": "Placing the gap image IMG1 on the hotspot H2 of a graphic gap match interaction records the directed pair IMG1 H2, and without max-associations it takes one pair at a time",
+  "features": ["Q-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-8 Graphic Gap Match Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.4 Graphic Gap Match Interaction",
+      "quote": "The choices represent the source of the pairing and the gaps in the image (the hotspots) the targets."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.60.2 \"max-associations\" Characteristic Description",
+      "quote": "Default = \"1\"."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "scenarios": ["player/rendering#Graphic gap match"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["IMG1", "H2"]
+    },
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["IMG2", "H3"]
+    },
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["IMG1", "H2"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "directedPair": [["IMG1", "H2"]]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "title": "The xml:base of an element changes the base its content's references to files resolve against",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.20.6 \"base\" Characteristic Description",
+      "quote": "An optional URI used to change the base for resolving relative URI for the scope of this object."
+    }
+  ],
+  "scenarios": ["qti/content-packages#Image under another base"],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "mars",
+        "kind": "item",
+        "path": "mars.xml",
+        "identifier": "mars",
+        "references": {
+          "images/mars.svg": "images/mars.svg",
+          "images/moons/phobos.svg": "images/moons/phobos.svg",
+          "deimos.svg": "deimos.svg"
+        }
+      }
+    ]
+  }
+}

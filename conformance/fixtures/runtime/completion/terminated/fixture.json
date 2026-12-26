@@ -1,0 +1,76 @@
+{
+  "title": "A session the delivery system terminates at the second item, with a response held for it, processes that response, closes every item session, and computes the test outcomes",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "it is important that the system is confident that the candidate intended to submit this value ... This is especially true if the candidate's attempt ended due to some external event, such as running out of time."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.9 Outcome Processing",
+      "quote": "The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions described by the outcome rules."
+    }
+  ],
+  "interpretations": ["INT-104"],
+  "scenarios": ["qti/test-processing#Test terminated by the caller"],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "test": { "variables": { "SCORE": { "base": { "float": 1 } } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "navigate", "target": { "item": "I2" } }
+    },
+    { "at": "2026-01-05T09:00:25Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "terminate" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "position": null,
+          "variables": { "SCORE": { "base": { "float": 2 } } },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": { "SCORE": { "base": { "float": 1 } } }
+            },
+            "I2": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": { "base": { "identifier": "B" } },
+                "SCORE": { "base": { "float": 1 } }
+              }
+            },
+            "I3": {
+              "state": "closed",
+              "variables": { "SCORE": { "base": { "float": 0 } } }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

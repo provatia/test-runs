@@ -1,0 +1,43 @@
+{
+  "title": "18 right answers of Language Knowledge・Reading give 50 and 12 of Listening 30: 80 in all is the pass mark, with the least shares of right answers for B in Vocabulary and Grammar and for A in Reading",
+  "session": { "at": "2026-12-06T09:00:00+09:00", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-12-06T09:05:10+09:00",
+      "answers": { "VOCABULARY": "ABCDABCD............." }
+    },
+    { "at": "2026-12-06T09:05:15+09:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-06T09:09:55+09:00",
+      "answers": { "GRAMMAR": "ABCDAB...........", "READING": "ABCD." }
+    },
+    { "at": "2026-12-06T09:10:00+09:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-06T09:14:55+09:00",
+      "answers": { "LISTENING": "ABCDABCDABCD............" }
+    },
+    {
+      "at": "2026-12-06T09:15:00+09:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "KNOWLEDGE": { "base": { "float": 18 } },
+            "KNOWLEDGE_SCALED": { "base": { "float": 50 } },
+            "LISTENING": { "base": { "float": 12 } },
+            "LISTENING_SCALED": { "base": { "float": 30 } },
+            "SCORE": { "base": { "float": 80 } },
+            "PASS": { "base": { "boolean": true } },
+            "VOCABULARY": { "base": { "float": 8 } },
+            "GRAMMAR": { "base": { "float": 6 } },
+            "READING": { "base": { "float": 4 } },
+            "VOCABULARY_LEVEL": { "base": { "string": "B" } },
+            "GRAMMAR_LEVEL": { "base": { "string": "B" } },
+            "READING_LEVEL": { "base": { "string": "A" } }
+          }
+        }
+      }
+    }
+  ]
+}

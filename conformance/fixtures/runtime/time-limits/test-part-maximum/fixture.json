@@ -1,0 +1,92 @@
+{
+  "title": "When the maximum time of a test part elapses, its item sessions are closed and the session enters the next test part",
+  "features": ["T-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-6 ISC Time Limits in Test Part"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40 TimeLimits Class Description",
+      "quote": "For qti-assessment-sections, qti-test-parts and whole qti-assessment-tests the time limits relate to the durations of all the item sessions plus any other time spent navigating that part of the test."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.2 \"max-time\" Characteristic Description",
+      "quote": "This is the maximum duration, in seconds, allocated to the test."
+    }
+  ],
+  "interpretations": ["INT-036"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "remaining": {
+          "P1": 120
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "P1": 100
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:10Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "P2",
+            "item": "I3"
+          },
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "closed"
+            },
+            "I3": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "title": "An adaptive item shows a hint after a wrong answer and stays open, carries its outcomes into the next attempt, and closes when response processing sets completionStatus to completed",
+  "features": ["I-9a", "I-10", "I-0"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5 Response Processing",
+      "quote": "For an Adaptive Item the values of the outcome variables are not reset to their defaults."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5 Response Processing",
+      "quote": "An adaptive item can signal to the delivery engine that the candidate has completed the interaction and no more attempts are to be allowed by setting the built-in outcome variable 'completionStatus' to completed."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "The value defaults to '0' initially and then increases by '1' at the start of each attempt."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.6 Modal Feedback",
+      "quote": "Modal feedback is shown to the candidate directly following response processing."
+    }
+  ],
+  "scenarios": [
+    "qti/item-processing#Hint after a wrong answer",
+    "qti/item-processing#Completion set by response processing",
+    "qti/item-processing#Closed session"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": { "variables": { "numAttempts": { "base": { "integer": 1 } } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "Venus" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "WRONG": { "base": { "integer": 1 } },
+            "completionStatus": { "base": { "identifier": "unknown" } }
+          },
+          "feedback": [
+            {
+              "element": "qti-modal-feedback",
+              "outcome": "FEEDBACK",
+              "identifier": "hint",
+              "showHide": "show"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "numAttempts": { "base": { "integer": 2 } },
+            "WRONG": { "base": { "integer": 1 } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "Mars" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "WRONG": { "base": { "integer": 1 } },
+            "SCORE": { "base": { "float": 0.5 } },
+            "completionStatus": { "base": { "identifier": "completed" } },
+            "numAttempts": { "base": { "integer": 2 } }
+          },
+          "feedback": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "Venus" } } }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "state": "closed",
+          "variables": { "RESPONSE": { "base": { "identifier": "Mars" } } }
+        }
+      }
+    }
+  ]
+}

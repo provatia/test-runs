@@ -1,0 +1,109 @@
+{
+  "title": "An outcome a CAT engine reports for an item that no stage has named yet is ignored, so that the item holds its default once a stage presents it, while one for an item of the stage it returns is taken",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "The assessment platform must process the result reported by the CAT engine by merging the CAT engine's reported outcome variables with the test- and item-level outcome variables declared in the XML source or built-in to the delivery engine"
+    }
+  ],
+  "interpretations": ["INT-112"],
+  "scenarios": ["qti/test-processing#Outcome of an item not presented"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q1"]
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q2"],
+        "itemOutcomes": {
+          "q2": {
+            "EXPOSURE": {
+              "base": {
+                "float": 0.2
+              }
+            }
+          },
+          "q3": {
+            "EXPOSURE": {
+              "base": {
+                "float": 0.3
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "q2": {
+              "variables": {
+                "EXPOSURE": {
+                  "base": {
+                    "float": 0.2
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q3"]
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "q3"
+          },
+          "items": {
+            "q3": {
+              "variables": {
+                "EXPOSURE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

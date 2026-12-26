@@ -1,0 +1,207 @@
+/*
+ * The text of a question as it is written: one box around the buttons and
+ * the words. ProseMirror needs its white space kept.
+ */
+@import "@provatia/tokens/parts/formula.css";
+
+.staff-text {
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-default);
+  border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-default);
+}
+
+.staff-text:has([aria-invalid="true"]) {
+  border-color: var(--provatia-semantic-color-status-error);
+}
+
+.staff-text [role="textbox"] {
+  border: 0;
+  padding-block: var(--provatia-semantic-space-inset-control);
+  white-space: pre-wrap;
+}
+
+.staff-text[data-line="false"] [role="textbox"] {
+  min-block-size: calc(2 * var(--provatia-semantic-size-target));
+}
+
+/* Nothing said takes no place, and stays there to be announced. */
+.staff-text-row + [role="status"]:empty {
+  margin-block-start: calc(-1 * var(--provatia-semantic-space-gap-small));
+}
+
+.staff-text-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  border-block-end: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+}
+
+.staff-text-toolbar > .provatia-button:not([data-variant="text"]) {
+  border-color: transparent;
+}
+
+.staff-text-toolbar > [data-variant="text"] {
+  margin-inline: auto 0;
+}
+
+.staff-text :is(sup, sub) {
+  line-height: 0;
+}
+
+/* Each place of the text, with the number it has in the list below. */
+.staff-text [role="textbox"] {
+  counter-reset: place;
+}
+
+.staff-text-place {
+  padding: 0 var(--provatia-semantic-space-gap-small);
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-default);
+  border-radius: calc(var(--provatia-semantic-radius-control) / 2);
+  box-decoration-break: clone;
+  counter-increment: place;
+}
+
+.staff-text-place::before {
+  margin-inline-end: var(--provatia-semantic-space-gap-small);
+  color: var(--provatia-semantic-color-text-muted);
+  content: counter(place);
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+/* Words with help are of another list, and have no number. */
+.staff-text-helped {
+  text-decoration: underline dotted;
+}
+
+/*
+ * Words in another language, and the name of that behind them or behind their
+ * paragraph: for the eye alone, since a screen reader is told the language.
+ */
+.staff-text-language > span {
+  border-block-end: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-default);
+}
+
+.staff-text [data-language]::after {
+  margin-inline-start: var(--provatia-semantic-space-gap-small);
+  color: var(--provatia-semantic-color-text-muted);
+  content: attr(data-language) / "";
+  font-size: var(--provatia-semantic-font-size-small);
+  /* Its letters move no full stop before it. */
+  unicode-bidi: isolate;
+}
+
+.staff-text [role="textbox"] > * {
+  margin-block: 0 var(--provatia-semantic-space-gap-small);
+}
+
+.staff-text [role="textbox"] > :last-child {
+  margin-block-end: 0;
+}
+
+.staff-text li > p,
+.staff-text :is(td, th) > p {
+  margin: 0;
+}
+
+/* An item in one language has its number where that begins, as candidates see it. */
+.staff-text :is(ol, ul):dir(ltr) > li:has(> p[dir="rtl"]:only-child) {
+  direction: rtl;
+  margin-inline-start: var(--provatia-semantic-space-gap-section);
+}
+
+.staff-text :is(ol, ul):dir(rtl) > li:has(> p[dir="ltr"]:only-child) {
+  direction: ltr;
+  margin-inline-start: var(--provatia-semantic-space-gap-section);
+}
+
+.staff-text table {
+  border-collapse: collapse;
+}
+
+.staff-text :is(td, th) {
+  position: relative;
+  min-inline-size: var(--provatia-semantic-size-target);
+  padding: var(--provatia-semantic-space-gap-small);
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-default);
+  text-align: start;
+  vertical-align: top;
+}
+
+.staff-text :is(th, .selectedCell) {
+  background: var(--provatia-semantic-color-surface-sunken);
+}
+
+.staff-text .selectedCell {
+  border-color: var(--provatia-semantic-color-text-default);
+}
+
+/* A line and what is done with it, beside each other. */
+.staff-text-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-text-row > .staff-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.staff-text-styles {
+  display: flex;
+}
+
+/*
+ * A picture as a thumbnail, since the words around it are what is written, on
+ * the white that candidates see it on.
+ */
+.staff-text [role="textbox"] img {
+  background: var(--provatia-semantic-color-surface-picture);
+  color: var(--provatia-semantic-color-text-on-picture);
+  forced-color-adjust: none;
+  max-width: 100%;
+  max-height: calc(4 * var(--provatia-semantic-size-target));
+  vertical-align: bottom;
+}
+
+/* A formula that cannot be read, in the colours of the page. */
+.staff-text merror {
+  border-color: var(--provatia-semantic-color-status-error);
+  background: none;
+}
+
+/* What is kept and not written here, named under it. */
+.staff-text-kept {
+  padding: var(--provatia-semantic-space-gap-small);
+  border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-sunken);
+}
+
+.staff-text-kept > small {
+  display: block;
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+span.staff-text-kept > small {
+  display: inline;
+  margin-inline-start: var(--provatia-semantic-space-gap-small);
+}
+
+.staff-text .ProseMirror-focused .ProseMirror-selectednode {
+  box-shadow: 0 0 0 var(--provatia-semantic-size-border-selected)
+    var(--provatia-semantic-color-focus);
+}
+
+.staff-text-description {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  padding: var(--provatia-semantic-space-inset-control-wide);
+  border-block-start: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+}

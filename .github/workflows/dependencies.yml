@@ -1,0 +1,42 @@
+name: Dependencies
+
+# Apart from CI, since an advisory published today concerns a commit that has
+# passed, and fails a change that has nothing to do with it. Once a day, since
+# an advisory is published while nothing changes; not at a full hour, when
+# GitHub delays them most. And on a change of what it reads.
+on:
+  push:
+    branches: [main]
+    paths: &read
+      - .github/workflows/dependencies.yml
+      - "**/Cargo.toml"
+      - "**/package.json"
+      - Cargo.lock
+      - deny.toml
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+  pull_request:
+    paths: *read
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: The crates' licences, advisories, bans, and sources, and the npm packages' advisories and deprecations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Runs `cargo deny check`, the action's default command. Each step after
+      # it runs also when one before failed, so that one run tells of all.
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+      - if: "!cancelled()"
+        run: pnpm audit
+      - if: "!cancelled()"
+        run: pnpm audit deprecations

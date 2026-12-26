@@ -1,0 +1,252 @@
+/**
+ * The lookup page of score reports (`specs/platform/score-reports` "Looking
+ * up a report"), at `/reports/` and a report's number, which anyone opens
+ * from a report's QR code or types a number into. It sends the number alone:
+ * what the address holds after `#` stays in the browser.
+ */
+import "@provatia/tokens/tokens.css";
+import "../page/page.css";
+
+import { REQUEST_TIMEOUT_MILLISECONDS } from "@provatia/kernel-client";
+import { type LookedUpReport, request } from "@provatia/platform-client";
+import { BUTTON } from "@provatia/tokens/parts/button";
+import { FIELD } from "@provatia/tokens/parts/field";
+import { FOCUS } from "@provatia/tokens/parts/focus";
+import { NOTICE } from "@provatia/tokens/parts/notice";
+import { PAGE } from "@provatia/tokens/parts/page";
+import { SELECT } from "@provatia/tokens/parts/select";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+
+import type { Language } from "../locales/locale.ts";
+import { REPORT_STRINGS } from "../locales/report.ts";
+import { COLUMN } from "../page/column.ts";
+import { LANGUAGE_STYLES } from "../page/language.ts";
+import { PageLanguage } from "../page/page-language.ts";
+import { refusalNotice } from "../page/refusal-notice.ts";
+import { grouped, symbolsOf } from "../page/symbols.ts";
+import { UNSEEN } from "../page/unseen.ts";
+import { VALUE_LIST_STYLES } from "../page/value-list.ts";
+import { reportValues, zonedTime } from "./report-values.ts";
+
+/** The path under which each report has its page. */
+const REPORTS = "/reports/";
+
+/**
+ * What the page shows of the number looked up; `empty` where Check was
+ * pressed with no number typed.
+ */
+type Shown =
+  | {
+      readonly kind: "none" | "empty" | "checking" | "unknown" | "unavailable";
+    }
+  | { readonly kind: "found"; readonly report: LookedUpReport };
+
+/** Whether `report` is issued, or since when it is withdrawn. */
+function stateOf(report: LookedUpReport, language: Language): string {
+  const words = REPORT_STRINGS[language].lookUp;
+  return report.state === "withdrawn"
+    ? words.withdrawn(zonedTime(report.withdrawn_at, language))
+    : words.isIssued;
+}
+
+/** The lookup page. */
+class ProvatiaReportLookup extends LitElement {
+  static override properties = {
+    shown: { state: true },
+  };
+
+  static override styles = [
+    PAGE,
+    FOCUS,
+    BUTTON,
+    FIELD,
+    NOTICE,
+    SELECT,
+    COLUMN,
+    UNSEEN,
+    LANGUAGE_STYLES,
+    VALUE_LIST_STYLES,
+    css`
+      :host {
+        display: block;
+      }
+      main,
+      form,
+      #report {
+        display: grid;
+        justify-items: start;
+        gap: var(--provatia-semantic-space-gap-large);
+      }
+      main {
+        padding-block: var(--provatia-semantic-space-gap-section);
+      }
+      form,
+      #report,
+      .provatia-field {
+        width: 100%;
+      }
+      #report {
+        gap: var(--provatia-semantic-space-gap-medium);
+      }
+      .number {
+        font-weight: var(--provatia-semantic-font-weight-strong);
+        text-transform: uppercase;
+      }
+    `,
+  ];
+
+  declare shown: Shown;
+
+  /** The number the page was opened with, after `/reports/`. */
+  readonly #openedWith = decodeURIComponent(
+    location.pathname.slice(
+      location.pathname.indexOf(REPORTS) + REPORTS.length,
+    ),
+  );
+
+  /** The language of the page. */
+  readonly #language = new PageLanguage(
+    (language) => REPORT_STRINGS[language].lookUp.title,
+    () => this.requestUpdate(),
+  );
+
+  /** Aborts the lookup under way. */
+  #lookup = new AbortController();
+
+  constructor() {
+    super();
+    this.shown = { kind: "none" };
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (symbolsOf(this.#openedWith) !== "") {
+      void this.#lookUp(this.#openedWith);
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#lookup.abort();
+  }
+
+  override render(): TemplateResult {
+    const { shown } = this;
+    const language = this.#language.shown;
+    const words = REPORT_STRINGS[language];
+    const isRefused = shown.kind === "empty" || shown.kind === "unknown";
+    return html`${this.#language.choice()}
+      <main>
+        <h1>${words.lookUp.title}</h1>
+        <form
+          novalidate
+          @submit=${(event: SubmitEvent) => {
+            event.preventDefault();
+            const form = event.currentTarget as HTMLFormElement;
+            void this.#lookUp(new FormData(form).get("number") as string);
+          }}
+        >
+          <div class="provatia-field">
+            <label class="provatia-field-label" for="number">
+              ${words.number}
+            </label>
+            <input
+              class="provatia-field-control number"
+              id="number"
+              name="number"
+              .value=${grouped(symbolsOf(this.#openedWith))}
+              autocapitalize="characters"
+              autocomplete="off"
+              autocorrect="off"
+              enterkeyhint="search"
+              spellcheck="false"
+              aria-invalid=${isRefused ? "true" : nothing}
+              aria-describedby="description"
+            />
+            <p
+              class=${isRefused ? "provatia-field-error" : "provatia-field-description"}
+              id="description"
+              role="status"
+            >
+              ${
+                shown.kind === "checking"
+                  ? words.lookUp.checking
+                  : isRefused
+                    ? words.lookUp[shown.kind]
+                    : words.lookUp.description
+              }
+            </p>
+          </div>
+          ${refusalNotice(
+            shown.kind === "unavailable" ? words.lookUp.unavailable : undefined,
+          )}
+          <button class="provatia-button" data-variant="primary">
+            ${words.lookUp.check}
+          </button>
+        </form>
+        <div id="report">
+          <p role="status">
+            ${shown.kind === "found" ? stateOf(shown.report, language) : ""}
+          </p>
+          ${shown.kind === "found" ? this.#report(shown.report, language) : nothing}
+        </div>
+      </main>`;
+  }
+
+  /** Looks up the report of the number `typed`. */
+  async #lookUp(typed: string): Promise<void> {
+    this.#lookup.abort();
+    const lookup = new AbortController();
+    this.#lookup = lookup;
+    const number = symbolsOf(typed);
+    if (number === "") {
+      this.shown = { kind: "empty" };
+      return;
+    }
+    this.shown = { kind: "checking" };
+    const read = await request<LookedUpReport>(
+      "GET",
+      `/v1/reports/${encodeURIComponent(number)}`,
+      {
+        signal: lookup.signal,
+        timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
+      },
+    );
+    if (lookup.signal.aborted) {
+      return;
+    }
+    this.shown = read.ok
+      ? { kind: "found", report: read.value }
+      : {
+          kind:
+            read.status === 404 || read.status === 400
+              ? "unknown"
+              : "unavailable",
+        };
+  }
+
+  /**
+   * What an issued report shows, and whether a QR code printed before it
+   * was signed again verifies without a connection.
+   */
+  #report(
+    report: LookedUpReport,
+    language: Language,
+  ): TemplateResult | typeof nothing {
+    if (report.state !== "issued") {
+      return nothing;
+    }
+    const words = REPORT_STRINGS[language];
+    const { signed_again_at: signedAgain } = report;
+    return html`${
+      signedAgain === undefined
+        ? nothing
+        : html`<p class="provatia-notice">
+            ${words.lookUp.signedAgain(zonedTime(signedAgain, language))}
+          </p>`
+    }
+    ${reportValues(language, report)}`;
+  }
+}
+
+customElements.define("provatia-report-lookup", ProvatiaReportLookup);

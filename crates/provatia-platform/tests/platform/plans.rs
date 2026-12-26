@@ -1,0 +1,468 @@
+//! The plans of the queries whose cost would grow with everything an
+//! organisation ever stored, each the one its role has on the rows of a large
+//! installation once a connection has sent the query often.
+
+use std::collections::HashMap;
+
+use axum::extract::Query;
+use axum::routing::get;
+use axum::{Json, Router};
+use provatia_platform::access::Role;
+use provatia_platform::database::organization_transaction;
+use provatia_platform::id::{ExaminationId, GroupId, StaffMemberId, TestId};
+use provatia_platform::records::{self, Actor, AuditRecord};
+use provatia_service_testing::{LocalServer, StandIn};
+use reqwest::StatusCode;
+use serde_json::{Value, json};
+use time::{Duration, OffsetDateTime};
+use uuid::Uuid;
+
+use crate::instance::{Instance, PlatformDatabase};
+use crate::support::KERNEL;
+
+/// Fills an organisation with 100,000 audit records, 10,000 staff members,
+/// each with an invitation and an assignment, 50,000 candidate records in 500
+/// groups, and 100 examinations, two of each of 50 tests, of 1,000 entries,
+/// each with an attempt, an incident, and a response to mark, of which all but
+/// the last examination's are marked, settled, and released, and gathers the
+/// statistics of them. The first half of the examinations is closed, of which
+/// all but the first three show their candidates nothing and release nothing.
+/// The rows refer to others of the same numbers, and not to a kernel's attempt.
+const LARGE_INSTALLATION: [&str; 15] = [
+    // A foreign key is checked by a trigger, which the owner's setting
+    // turns off.
+    "SET session_replication_role = replica",
+    "INSERT INTO audit_records
+         (organization_id, audit_record_id, recorded_at, actor, actor_id, action, resource)
+     SELECT organization_id, gen_random_uuid(), now(), 'staff_member',
+            lpad(to_hex(n % 200), 32, '0')::uuid, 'action.' || n % 50, 'res_' || n % 20000
+     FROM organizations, generate_series(1, 100000) AS n",
+    "INSERT INTO staff_members
+         (organization_id, staff_member_id, email_address, display_name, roles)
+     SELECT organization_id, gen_random_uuid(), 'marker-' || n || '@example.org', 'Marker ' || n,
+            '{marker}'
+     FROM organizations, generate_series(1, 10000) AS n",
+    "INSERT INTO sign_in_links
+         (organization_id, staff_member_id, kind, secret_digest, expires_at)
+     SELECT organization_id, staff_member_id, 'invitation', uuid_send(staff_member_id),
+            now() + interval '1 day'
+     FROM staff_members",
+    "INSERT INTO staff_assignments (organization_id, staff_member_id, examination_id, room)
+     SELECT organization_id, staff_member_id, gen_random_uuid(), '' FROM staff_members",
+    "INSERT INTO candidate_records
+         (organization_id, candidate_record_id, name, reference, candidate)
+     SELECT organization_id, lpad(to_hex(n), 32, '0')::uuid, 'Candidate ' || n, '2027-' || n,
+            gen_random_uuid()
+     FROM organizations, generate_series(1, 50000) AS n",
+    "INSERT INTO candidate_groups (organization_id, group_id, name)
+     SELECT organization_id, lpad(to_hex(n), 32, '0')::uuid, 'Class ' || n
+     FROM organizations, generate_series(1, 500) AS n",
+    "INSERT INTO group_members (organization_id, group_id, candidate_record_id)
+     SELECT organization_id, lpad(to_hex(1 + n % 500), 32, '0')::uuid,
+            lpad(to_hex(n), 32, '0')::uuid
+     FROM organizations, generate_series(1, 50000) AS n",
+    "INSERT INTO examinations
+         (organization_id, examination_id, title, test_id, test_version, opens_at, closes_at,
+          attempt_limit, markers, candidates_read, state, delivery_id, context_values)
+     SELECT organization_id, lpad(to_hex(n), 32, '0')::uuid, 'Planets ' || n,
+            'tst_' || lpad((n % 50)::text, 26, '0'), 1, now(), now() + interval '1 hour', 1, 1,
+            CASE WHEN n BETWEEN 4 AND 50 THEN 'nothing' ELSE 'score' END,
+            CASE WHEN n <= 50 THEN 'closed' ELSE 'published' END, 'dlv_' || n, '{}'
+     FROM organizations, generate_series(1, 100) AS n",
+    "INSERT INTO entries
+         (organization_id, entry_id, examination_id, candidate_record_id, state, attempt_id,
+          released_at, released_by, released_by_id)
+     SELECT organization_id, lpad(to_hex(n), 32, '0')::uuid,
+            lpad(to_hex(1 + (n - 1) / 1000), 32, '0')::uuid,
+            lpad(to_hex(1 + n % 50000), 32, '0')::uuid, 'completed', 'att_' || lpad(n::text, 26, '0'),
+            CASE WHEN released THEN now() END, CASE WHEN released THEN 'staff_member' END,
+            CASE WHEN released THEN gen_random_uuid() END
+     FROM organizations, generate_series(1, 100000) AS n,
+          LATERAL (SELECT n <= 3000 OR n BETWEEN 50001 AND 99000 AS released) AS of_examination",
+    "INSERT INTO entry_attempts
+         (organization_id, attempt_id, entry_id, started_at, completed_at)
+     SELECT organization_id, 'att_' || lpad(n::text, 26, '0'), lpad(to_hex(n), 32, '0')::uuid, now(), now()
+     FROM organizations, generate_series(1, 100000) AS n",
+    "INSERT INTO responses
+         (organization_id, response_id, examination_id, entry_id, attempt_id, item_key, item_title,
+          outcomes, state)
+     SELECT organization_id, gen_random_uuid(), lpad(to_hex(1 + (n - 1) / 1000), 32, '0')::uuid,
+            lpad(to_hex(n), 32, '0')::uuid, 'att_' || lpad(n::text, 26, '0'), 'ESSAY', 'Red planet, essay',
+            '{SCORE}',
+            CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END
+     FROM organizations, generate_series(1, 100000) AS n",
+    "INSERT INTO marks
+         (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values, marked_at)
+     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
+            '{}', now()
+     FROM responses WHERE state = 'settled'",
+    "INSERT INTO incidents
+         (organization_id, incident_id, examination_id, entry_id, text, recorder, recorder_id,
+          occurred_at, recorded_at)
+     SELECT organization_id, gen_random_uuid(), lpad(to_hex(1 + (n - 1) / 1000), 32, '0')::uuid,
+            lpad(to_hex(n), 32, '0')::uuid, 'Talking', 'staff_member', gen_random_uuid(),
+            now() - make_interval(secs => n % 5000), now()
+     FROM organizations, generate_series(1, 100000) AS n",
+    "ANALYZE",
+];
+
+/// Fills the organisation of `database` as [`LARGE_INSTALLATION`] says.
+async fn fill(database: &PlatformDatabase) {
+    execute_each(database, &LARGE_INSTALLATION).await;
+}
+
+/// Executes `statements` in order on a connection of their own to
+/// `database`, as its owner and without the time limit of an instance's
+/// statements, which the rows of a large installation pass on a busy server.
+async fn execute_each(database: &PlatformDatabase, statements: &[&'static str]) {
+    let mut owner = database
+        .pool
+        .acquire()
+        .await
+        .expect("a connection")
+        .detach();
+    let unlimited = "SET statement_timeout = 0";
+    for statement in std::iter::once(&unlimited).chain(statements) {
+        sqlx::query(*statement)
+            .execute(&mut owner)
+            .await
+            .unwrap_or_else(|error| panic!("{statement}: {error}"));
+    }
+}
+
+/// The identifier of the large installation's row `number`.
+fn numbered(number: u128) -> Uuid {
+    Uuid::from_u128(number)
+}
+
+/// Each list of [`each_filter_of_a_list_reads_through_its_index`], with
+/// the table its statements name and the indexes they read through.
+fn filtered_lists() -> Vec<(String, &'static str, &'static [&'static str])> {
+    let actor = StaffMemberId::from(numbered(7));
+    let group = GroupId::from(numbered(7));
+    let examination = ExaminationId::from(numbered(100));
+    let closed = ExaminationId::from(numbered(1));
+    vec![
+        (
+            format!("/v1/audit-records?actor={actor}"),
+            "audit_records",
+            ["audit_records_actor"].as_slice(),
+        ),
+        (
+            "/v1/audit-records?action=action.7".to_owned(),
+            "audit_records",
+            &["audit_records_action"],
+        ),
+        (
+            "/v1/audit-records?resource=res_7".to_owned(),
+            "audit_records",
+            &["audit_records_resource"],
+        ),
+        (
+            "/v1/audit-records?from=2027-01-11T00:00:00Z&to=2027-01-12T00:00:00Z".to_owned(),
+            "audit_records",
+            &["audit_records_pkey", "audit_record_id >= "],
+        ),
+        (
+            "/v1/candidate-records?starts_with=candidate%204711".to_owned(),
+            "candidate_records",
+            &[
+                "candidate_records_name",
+                "candidate_records_reference_searched",
+            ],
+        ),
+        (
+            "/v1/staff-members?starts_with=marker%204711".to_owned(),
+            "staff_members",
+            &["staff_members_name", "staff_members_email_address"],
+        ),
+        (
+            format!("/v1/candidate-records?group={group}&limit=10"),
+            "group_members",
+            &["group_members_pkey", "candidate_records_pkey"],
+        ),
+        (
+            "/v1/examinations?awaiting=true".to_owned(),
+            "entries",
+            &["entries_waiting", "entries_awaiting"],
+        ),
+        (
+            "/v1/examinations?state=closed&limit=10".to_owned(),
+            "examinations",
+            &["examinations_state"],
+        ),
+        (
+            format!("/v1/examinations?test={}&limit=10", TestId::generate()),
+            "examinations",
+            &["examinations_test"],
+        ),
+        (
+            format!("/v1/examinations/{examination}/incidents?limit=10"),
+            "FROM incidents",
+            &["incidents_of_examination"],
+        ),
+        (
+            "/v1/examinations-to-mark".to_owned(),
+            "responses",
+            &["responses_unsettled", "responses_item"],
+        ),
+        (
+            format!("/v1/examinations/{examination}/marking-progress"),
+            "responses",
+            &["responses_item"],
+        ),
+        (
+            format!("/v1/examinations/{examination}/entries?limit=10"),
+            "entries AS entry",
+            &["entries_examination"],
+        ),
+        (
+            format!("/v1/examinations/{examination}/observation?standing=absent&limit=10"),
+            "entries AS entry",
+            &["entries_state"],
+        ),
+        (
+            format!("/v1/examinations/{examination}/observation?starts_with=candidate%204711"),
+            "entries AS entry",
+            &[
+                "candidate_records_name",
+                "candidate_records_reference_searched",
+            ],
+        ),
+        (
+            format!("/v1/examinations/{closed}/observation/counts"),
+            "entries AS entry",
+            &["entry_attempts_entry"],
+        ),
+    ]
+}
+
+/// `plans` without their scans of the tables whose rows are too few for an
+/// index: the 100 examinations, the computations of their cohort scores, and
+/// the deletions of examinations under way, of which there is none.
+fn without_small_tables(plans: &[String]) -> String {
+    let small = [
+        "examinations",
+        "cohort_computations",
+        "examination_deletions",
+    ];
+    small.iter().fold(plans.join("\n"), |plan, table| {
+        plan.replace(&format!("Seq Scan on {table}"), "")
+    })
+}
+
+/// Each list reads the rows it returns or counts through an index that its
+/// filter, and where it has one its order, uses, whatever the organisation
+/// holds besides.
+#[tokio::test]
+async fn each_filter_of_a_list_reads_through_its_index() {
+    let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let session = instance
+        .staff_session(
+            organization,
+            "rina@example.org",
+            &[Role::Administrator, Role::Invigilator],
+        )
+        .await;
+    fill(&instance.database).await;
+    for (path, table, indexes) in filtered_lists() {
+        let (answer, plans) = instance
+            .database
+            .plans_of(organization, table, instance.get(&path, &session))
+            .await;
+        assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
+        assert!(!plans.is_empty(), "{path} reads {table}");
+        let plan = without_small_tables(&plans);
+        for index in indexes {
+            assert!(plan.contains(index), "{path} without {index}:\n{plan}");
+        }
+        assert!(!plan.contains("Seq Scan"), "{path}:\n{plan}");
+        // A page whose rows are sorted reads every row of the list.
+        assert!(
+            !path.contains("limit=") || !plan.contains("Sort"),
+            "{path}:\n{plan}"
+        );
+    }
+}
+
+/// Whether a question was read within the hour, which each answer with one
+/// asks, is looked for among the records of its version alone.
+#[tokio::test]
+async fn a_reading_of_a_question_is_looked_for_through_the_index_of_its_version() {
+    let database = PlatformDatabase::create_logged().await;
+    let organization = database.store_organization("Northfield").await;
+    execute_each(&database, &LARGE_INSTALLATION[..2]).await;
+    execute_each(&database, &["ANALYZE audit_records"]).await;
+    let actor = Actor::StaffMember(numbered(7).into());
+    let record = AuditRecord::new("content.read", &"itm_7/versions/1");
+    let since = OffsetDateTime::now_utc() - Duration::HOUR;
+
+    let (stands, plans) = database
+        .plans_of(
+            organization,
+            "audit_records",
+            Box::pin(async {
+                let mut transaction = organization_transaction(&database.pool, organization)
+                    .await
+                    .expect("a transaction of the organisation");
+                let stands =
+                    records::is_recorded_since(&mut transaction, actor, &record, since).await;
+                transaction.commit().await.expect("nothing was changed");
+                stands.expect("the audit trail")
+            }),
+        )
+        .await;
+
+    assert!(!stands);
+    let [plan] = &plans[..] else {
+        panic!("one statement asks: {plans:?}");
+    };
+    assert!(plan.contains("audit_records_resource"), "{plan}");
+    assert!(plan.contains("audit_record_id >= "), "{plan}");
+}
+
+/// platform/examinations#Items that many examinations can present
+///
+/// An examination read alone looks for its items among those of every
+/// published examination through their index, and reads no row of an item it
+/// does not hold.
+#[tokio::test]
+async fn the_20_last_examinations_that_share_items_are_found_through_the_items_index() {
+    let description = json!({
+        "title": "Planets", "qti_identifier": "planets", "root": "rot_01m92px12qfcma3avvey6jgs5a",
+        "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
+        "adaptive_sections": [], "features": [], "vendor_extensions": [], "plays_sound": false,
+        "items": [
+            { "qti_identifier": "q7", "title": "Tides" },
+            { "qti_identifier": "q8", "title": "Moons" },
+        ],
+    });
+    let kernel = StandIn::start(StatusCode::OK, "application/json", description.to_string()).await;
+    let instance = Instance::on(
+        PlatformDatabase::create_logged().await,
+        kernel.url().as_str(),
+    )
+    .await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+    fill(&instance.database).await;
+    // Each of the 100 examinations can present 1,000 items, of which q7 and
+    // q8 alone are this examination's.
+    let items = [
+        "INSERT INTO examination_items (organization_id, examination_id, qti_identifier)
+         SELECT organization_id, examination_id, 'q' || n
+         FROM examinations, generate_series(1, 1000) AS n",
+        "ANALYZE examination_items",
+        // The first of them, "Planets 1", opens last.
+        "UPDATE examinations SET opens_at = opens_at - split_part(title, ' ', 2)::int * interval '1 minute'",
+    ];
+    execute_each(&instance.database, &items).await;
+    let path = format!("/v1/examinations/{}", ExaminationId::from(numbered(100)));
+
+    let (answer, plans) = instance
+        .database
+        .plans_of(
+            organization,
+            "examination_items",
+            instance.get(&path, &session),
+        )
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    let shared = answer.json::<Value>()["shared_items"].clone();
+    let titles: Vec<&Value> = shared
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|other| &other["title"])
+        .collect();
+    let last: Vec<Value> = (1..=20)
+        .map(|number| json!(format!("Planets {number}")))
+        .collect();
+    assert_eq!(titles, last.iter().collect::<Vec<_>>());
+    let plan = without_small_tables(&plans);
+    assert!(plan.contains("examination_items_item"), "{plan}");
+    assert!(!plan.contains("Seq Scan"), "{plan}");
+}
+
+/// A kernel whose item bank lists a test, among the tests, or a question
+/// set, each at version 1.
+async fn listing_a_test_or_a_question_set() -> LocalServer {
+    let listed = async |Query(query): Query<HashMap<String, String>>| {
+        let (kind, id) = match query.get("kind") {
+            Some(_) => ("test", "tst_00000000000000000000000007"),
+            None => ("section", "sec_00000000000000000000000007"),
+        };
+        Json(json!({
+            "data": [{
+                "id": id, "kind": kind, "qti_identifier": "mars", "title": "Mars", "version": 1,
+                "root": "rot_00000000000000000000000001", "path": "mars.xml",
+                "created_at": "2026-12-05T09:05:37Z", "external_scored": [],
+            }],
+            "next_cursor": null,
+        }))
+    };
+    let app = Router::new().route("/v1/content", get(listed));
+    LocalServer::start(std::future::ready(app)).await
+}
+
+/// What the assessment platform keeps of the tests and of the question sets
+/// that a page lists, and of a question set that is read, is read through the
+/// keys of its tables, whatever it keeps of others.
+#[tokio::test]
+async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
+    let kernel = listing_a_test_or_a_question_set().await;
+    let instance = Instance::on(
+        PlatformDatabase::create_logged().await,
+        kernel.url().as_str(),
+    )
+    .await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Author])
+        .await;
+    let kept = [
+        "INSERT INTO template_tests (organization_id, test_id, template)
+         SELECT organization_id, 'tst_' || lpad(n::text, 26, '0'), 'korean-for-work'
+         FROM organizations, generate_series(1, 100000) AS n",
+        r#"INSERT INTO test_outlines (organization_id, test_id, version, outline)
+         SELECT organization_id, 'tst_' || lpad(n::text, 26, '0'), 1,
+                '{ "title": "Planets", "outcomes": [], "parts": [], "timed_units": [],
+                   "candidate_needs": { "scores": [], "parts": [] }, "device_check": "none",
+                   "shows_solutions": false }'
+         FROM organizations, generate_series(1, 100000) AS n"#,
+        r#"INSERT INTO question_sets (organization_id, section_id, version, qti_identifier,
+                                      question_set, item_versions, points, answer_points)
+         SELECT organization_id, 'sec_' || lpad(n::text, 26, '0'), 1, 'RATIOS',
+                '{ "title": "Ratios", "items": [{ "item": "itm_00000000000000000000000001", "version": 1 }] }',
+                '{}', 60, '[]'
+         FROM organizations, generate_series(1, 100000) AS n"#,
+        "ANALYZE template_tests, test_outlines, question_sets",
+    ];
+    execute_each(&instance.database, &kept).await;
+
+    for (path, table, member) in [
+        ("/v1/tests", "template_tests", "/data/0/template"),
+        ("/v1/tests", "test_outlines", "/data/0/outcomes"),
+        ("/v1/content", "question_sets", "/data/0/points"),
+        (
+            "/v1/question-sets/sec_00000000000000000000000007",
+            "question_sets",
+            "/question_set/title",
+        ),
+    ] {
+        let (answer, plans) = instance
+            .database
+            .plans_of(organization, table, instance.get(path, &session))
+            .await;
+        assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
+        let read: Value = answer.json();
+        assert!(read.pointer(member).is_some(), "{member} is kept: {read}");
+        let plan = plans.join("\n");
+        assert!(plan.contains(&format!("{table}_pkey")), "{plan}");
+        assert!(!plan.contains("Seq Scan"), "{plan}");
+    }
+}

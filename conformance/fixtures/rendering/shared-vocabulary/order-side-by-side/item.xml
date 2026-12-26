@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-order-side-by-side" title="Choices to order side by side" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="CLASS" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="ATTRIBUTE" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="BOTH" cardinality="ordered" base-type="identifier"/>
+  <qti-item-body>
+    <qti-order-interaction response-identifier="CLASS" class="qti-orientation-horizontal">
+      <qti-prompt>Arrange the planets by their distance from the Sun.</qti-prompt>
+      <qti-simple-choice identifier="A">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="B">Mars</qti-simple-choice>
+      <qti-simple-choice identifier="C">Venus</qti-simple-choice>
+    </qti-order-interaction>
+    <qti-order-interaction response-identifier="ATTRIBUTE" orientation="horizontal">
+      <qti-prompt>Arrange the moons by their distance from Jupiter.</qti-prompt>
+      <qti-simple-choice identifier="D">Europa</qti-simple-choice>
+      <qti-simple-choice identifier="E">Io</qti-simple-choice>
+    </qti-order-interaction>
+    <qti-order-interaction response-identifier="BOTH" class="qti-orientation-vertical" orientation="horizontal">
+      <qti-prompt>Arrange the moons by their distance from Saturn.</qti-prompt>
+      <qti-simple-choice identifier="F">Titan</qti-simple-choice>
+      <qti-simple-choice identifier="G">Rhea</qti-simple-choice>
+    </qti-order-interaction>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,38 @@
+{
+  "title": "A right answer scores 5 and a wrong one 0, SKB the sum of its questions, and the total SKB, with the added test presented to nobody who has not been given it",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:10:00+07:00",
+      "answers": {
+        "BIDANG": "AAC................................................................................................."
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "BIDANG": {
+              "base": {
+                "float": 10
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 10
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

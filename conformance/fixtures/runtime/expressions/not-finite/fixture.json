@@ -1,0 +1,63 @@
+{
+  "title": "A NaN makes qti-round, qti-truncate, qti-round-to, qti-min, and qti-max NULL; qti-round-to, qti-min, and qti-max keep an infinity; and a quotient or a power beyond the floats is NULL",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.37 Round Expression",
+      "quote": "If the sub-expression is NaN, then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.38 Truncate Expression",
+      "quote": "If the sub-expression is NaN, then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.43 RoundTo Expression",
+      "quote": "If the sub-expression is INF, then the result is INF. If the sub-expression is -INF, then the result is -INF. If the argument is NaN, then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.13 Min Expression",
+      "quote": "If any of the sub-expressions is not a numerical value, then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.30 Power Expression",
+      "quote": "If the resulting value is outside the value set defined by float (not including positive and negative infinity) then the operator shall result in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.19 Divide Expression",
+      "quote": "if it is zero or the resulting value is outside the value set defined by float (not including positive and negative infinity) then the operator should result in NULL."
+    }
+  ],
+  "interpretations": ["INT-084"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "ROUND_NAN": { "base": { "boolean": true } },
+            "TRUNCATE_NAN": { "base": { "boolean": true } },
+            "ROUND_TO_NAN": { "base": { "boolean": true } },
+            "ROUND_TO_INFINITY": { "base": { "float": "INF" } },
+            "ROUND_TO_MINUS_INFINITY": { "base": { "float": "-INF" } },
+            "MINIMUM_WITH_NAN": { "base": { "boolean": true } },
+            "MAXIMUM_WITH_NAN": { "base": { "boolean": true } },
+            "MAXIMUM_OF_WORD": { "base": { "boolean": true } },
+            "MINIMUM_WITH_INFINITY": { "base": { "float": "-INF" } },
+            "QUOTIENT_TOO_LARGE": { "base": { "boolean": true } },
+            "POWER_TOO_LARGE": { "base": { "boolean": true } }
+          }
+        }
+      }
+    }
+  ]
+}

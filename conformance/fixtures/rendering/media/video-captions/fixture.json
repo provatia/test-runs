@@ -1,0 +1,32 @@
+{
+  "title": "A video with an English caption track is shown with controls and offers English captions",
+  "features": ["A-13b", "I-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-13b Captions: track",
+      "quote": "Content supplies a captions track in the video or audio element. Delivery systems ensure the captions track is available to candidates."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.163 Track Class Description",
+      "quote": "The track tag allows authors to specify explicit external timed text tracks for media elements."
+    }
+  ],
+  "scenarios": [
+    "player/rendering#Video with captions",
+    "player/accessibility#Attempt without a PNP document"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "media": "video",
+        "controls": true,
+        "captions": ["en"]
+      }
+    ]
+  }
+}

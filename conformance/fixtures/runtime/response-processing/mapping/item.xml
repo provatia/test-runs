@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="mapping" title="Mapping" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="ONCE" cardinality="multiple" base-type="identifier">
+    <qti-default-value><qti-value>B</qti-value><qti-value>B</qti-value><qti-value>A</qti-value></qti-default-value>
+    <qti-mapping default-value="-1">
+      <qti-map-entry map-key="A" mapped-value="1"/>
+      <qti-map-entry map-key="B" mapped-value="0.5"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="WITHOUT_ENTRY" cardinality="ordered" base-type="identifier">
+    <qti-default-value><qti-value>A</qti-value><qti-value>C</qti-value><qti-value>D</qti-value><qti-value>C</qti-value></qti-default-value>
+    <qti-mapping default-value="-0.25">
+      <qti-map-entry map-key="A" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="WITHOUT_DEFAULT" cardinality="multiple" base-type="identifier">
+    <qti-default-value><qti-value>A</qti-value><qti-value>C</qti-value></qti-default-value>
+    <qti-mapping>
+      <qti-map-entry map-key="A" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="RAISED" cardinality="multiple" base-type="identifier">
+    <qti-default-value><qti-value>B</qti-value><qti-value>C</qti-value></qti-default-value>
+    <qti-mapping default-value="-1" lower-bound="0">
+      <qti-map-entry map-key="B" mapped-value="0.5"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="LOWERED" cardinality="multiple" base-type="identifier">
+    <qti-default-value><qti-value>A</qti-value><qti-value>B</qti-value></qti-default-value>
+    <qti-mapping upper-bound="1">
+      <qti-map-entry map-key="A" mapped-value="1"/>
+      <qti-map-entry map-key="B" mapped-value="0.5"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="SINGLE" cardinality="single" base-type="identifier">
+    <qti-default-value><qti-value>A</qti-value></qti-default-value>
+    <qti-mapping upper-bound="0.75">
+      <qti-map-entry map-key="A" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="NO_VALUES" cardinality="multiple" base-type="identifier">
+    <qti-mapping lower-bound="0.25">
+      <qti-map-entry map-key="A" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="NO_VALUE" cardinality="single" base-type="identifier">
+    <qti-mapping default-value="-1">
+      <qti-map-entry map-key="A" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="IN_OTHER_LETTERS" cardinality="multiple" base-type="string">
+    <qti-default-value><qti-value>phobos</qti-value><qti-value>Phobos</qti-value></qti-default-value>
+    <qti-mapping>
+      <qti-map-entry map-key="Phobos" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="PAIRS" cardinality="multiple" base-type="pair">
+    <qti-default-value><qti-value>A B</qti-value><qti-value>B A</qti-value></qti-default-value>
+    <qti-mapping default-value="-0.5">
+      <qti-map-entry map-key="B A" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="DIRECTED_PAIRS" cardinality="multiple" base-type="directedPair">
+    <qti-default-value><qti-value>A B</qti-value><qti-value>B A</qti-value></qti-default-value>
+    <qti-mapping default-value="-0.5">
+      <qti-map-entry map-key="B A" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="ONCE_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="WITHOUT_ENTRY_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="WITHOUT_DEFAULT_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="RAISED_SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="LOWERED_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SINGLE_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="NO_VALUES_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="NO_VALUE_SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="IN_OTHER_LETTERS_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="PAIRS_SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="DIRECTED_PAIRS_SCORE" cardinality="single" base-type="float"/>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="ONCE_SCORE"><qti-map-response identifier="ONCE"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WITHOUT_ENTRY_SCORE"><qti-map-response identifier="WITHOUT_ENTRY"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WITHOUT_DEFAULT_SCORE"><qti-map-response identifier="WITHOUT_DEFAULT"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RAISED_SCORE"><qti-map-response identifier="RAISED"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LOWERED_SCORE"><qti-map-response identifier="LOWERED"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SINGLE_SCORE"><qti-map-response identifier="SINGLE"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NO_VALUES_SCORE"><qti-map-response identifier="NO_VALUES"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NO_VALUE_SCORE"><qti-map-response identifier="NO_VALUE"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="IN_OTHER_LETTERS_SCORE"><qti-map-response identifier="IN_OTHER_LETTERS"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PAIRS_SCORE"><qti-map-response identifier="PAIRS"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DIRECTED_PAIRS_SCORE"><qti-map-response identifier="DIRECTED_PAIRS"/></qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

@@ -1,0 +1,161 @@
+{
+  "title": "Bahasa Indonesia closes 75 minutes after it starts and Fisika 60 minutes after it starts, each refusing an answer a second later and going on, and the answers given before count",
+  "session": {
+    "at": "2026-10-26T07:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["fisika", "biologi"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-10-26T07:00:02+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:15+07:00",
+      "answers": {
+        "BIN": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T08:15:09+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIN-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "bahasa-indonesia": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T08:15:11+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIN-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "survei-karakter",
+            "item": "SURVEI-KARAKTER-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T08:15:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T08:15:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T08:15:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T08:15:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "fisika",
+            "item": "FIS-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T08:15:55+07:00",
+      "answers": {
+        "FIS": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T09:15:49+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "FIS-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "fisika": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T09:15:51+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "FIS-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "biologi",
+            "item": "BIO-01"
+          },
+          "variables": {
+            "BIN": {
+              "base": {
+                "float": 1
+              }
+            },
+            "FIS": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

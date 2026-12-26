@@ -1,0 +1,25 @@
+[package]
+name = "provatia-service-testing"
+description = "Helpers for the tests of more than one crate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+jsonschema.workspace = true
+opentelemetry-proto.workspace = true
+prost.workspace = true
+provatia-service = { workspace = true, features = ["capture"] }
+reqwest = { workspace = true, features = ["rustls"] }
+serde_json.workspace = true
+sqlx = { workspace = true, features = ["time"] }
+time = { workspace = true, features = ["parsing"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }
+uuid.workspace = true
+zip = { workspace = true, features = ["deflate-flate2-zlib-rs"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,185 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import {
+  aboutTime,
+  allowed,
+  mayLeave,
+  whatFollows,
+} from "../../../src/entry/accepted-code/told.ts";
+import { ATTEMPT_STRINGS } from "../../../src/locales/attempt.ts";
+import { WAITING } from "../../entry.ts";
+
+const WORDS = ATTEMPT_STRINGS.en;
+
+/** 16 January 2027 at `hour`:`minute`, on the clock of this computer. */
+function at(hour: number, minute = 0): string {
+  return new Date(2027, 0, 16, hour, minute).toISOString();
+}
+
+/** An entry that may start until 08:30, in an examination open until 17:00. */
+const ENTRY = {
+  ...WAITING,
+  closes_at: at(8, 30),
+  examination_closes_at: at(17),
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2027, 0, 16, 8), toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** platform/candidate-interface#Time, questions, and the last start */
+test("before the start a candidate reads their time, their questions, and until when they may start", () => {
+  const entry = { ...ENTRY, maximum_seconds: 6_750, questions: 110 };
+  expect(allowed(entry, "id")).toEqual([
+    ["Waktu", "112,5 menit"],
+    ["Soal", "110"],
+    ["Mulai paling lambat", "08.30"],
+  ]);
+  expect(aboutTime(entry, "id")).toEqual([ATTEMPT_STRINGS.id.fromStart]);
+});
+
+test("what the kernel did not tell in time is left out, and a start on another day has its date", () => {
+  const tomorrow = new Date(2027, 0, 17, 8, 30).toISOString();
+  expect(allowed({ ...ENTRY, closes_at: tomorrow }, "en")).toEqual([
+    [WORDS.startBy, "Jan 17, 2027, 08:30"],
+  ]);
+});
+
+/** platform/candidate-interface#Everyone stops at one time */
+test("a candidate who starts late reads when everyone stops", () => {
+  expect(aboutTime({ ...ENTRY, ends_at: at(12, 30) }, "en")).toEqual([
+    WORDS.fromStart,
+    WORDS.everyoneStops("12:30"),
+  ]);
+});
+
+/** platform/candidate-interface#Parts that follow the clock */
+test("where the parts follow the clock, their times stand in place of a time that begins at Start", () => {
+  const entry = {
+    ...ENTRY,
+    part_schedule: [
+      { test_part: "p1", title: "Reading", opens_at: at(8), closes_at: at(9) },
+      { test_part: "p2", opens_at: at(9), closes_at: at(9, 45) },
+    ],
+  };
+  expect(allowed(entry, "en")).toEqual([
+    ["Reading", "08:00 – 09:00"],
+    ["p2", "09:00 – 09:45"],
+    [WORDS.startBy, "08:30"],
+  ]);
+  expect(aboutTime(entry, "en")).toEqual([WORDS.byTheClock]);
+});
+
+/** platform/candidate-interface#Second attempt of a ranked examination */
+test("where there are several attempts, the page says which one this is and which one the rank counts", () => {
+  const entry = {
+    ...ENTRY,
+    attempts: 1,
+    attempt_limit: 3,
+    ranked_attempt: "last",
+  } as const;
+  expect(allowed(entry, "en").at(-1)).toEqual([
+    WORDS.attempt,
+    WORDS.attemptOf(2, 3),
+  ]);
+  expect(aboutTime(entry, "en")).toContain(WORDS.ranked.last);
+  expect(aboutTime({ ...entry, attempt_limit: 1 }, "en")).toEqual([
+    WORDS.fromStart,
+  ]);
+});
+
+/** The page of the attempt of `entry` that its candidate ended. */
+function ended(entry: typeof ENTRY & object) {
+  return { page: "end", end: "ended", allSaved: true, entry } as const;
+}
+
+/**
+ * platform/candidate-interface#Attempt ended by the candidate
+ * platform/candidate-interface#Result told by the institution
+ */
+test("after the end a candidate reads from when, at the earliest, the result is there", () => {
+  const words = ATTEMPT_STRINGS.id;
+  const closes = "Sabtu, 16 Januari 2027 pukul 17.00";
+  expect(whatFollows(ended(ENTRY), "id")).toEqual([
+    words.readLater(false, closes),
+    words.mayClose,
+  ]);
+  const read = "score_responses_and_solutions" as const;
+  expect(whatFollows(ended({ ...ENTRY, candidates_read: read }), "id")).toEqual(
+    [words.readLater(true, closes), words.mayClose],
+  );
+  vi.setSystemTime(new Date(2027, 0, 16, 18));
+  expect(whatFollows(ended(ENTRY), "id")).toEqual([
+    words.readLater(false, undefined),
+    words.mayClose,
+  ]);
+  const nothing = { ...ENTRY, candidates_read: "nothing" } as const;
+  expect(whatFollows(ended(nothing), "id")).toEqual([
+    words.toldLater,
+    words.mayClose,
+  ]);
+});
+
+/** platform/candidate-interface#Solutions after the close */
+test("beside a result released at once stands when the solutions are, until they are there", () => {
+  const entry = {
+    ...ENTRY,
+    candidates_read: "score_responses_and_solutions",
+    solutions_shown: "at_close",
+  } as const;
+  const view = { ...ended(entry), result: "awaited" } as const;
+  const closes = "Saturday, January 16, 2027 at 17:00";
+  expect(whatFollows(view, "en")).toEqual([
+    ATTEMPT_STRINGS.en.solutionsLater(closes),
+  ]);
+  const atOnce = { ...entry, solutions_shown: "at_completion" } as const;
+  expect(whatFollows({ ...view, entry: atOnce }, "en")).toEqual([]);
+});
+
+/**
+ * platform/safe-exam-browser#Browser left at the end
+ * platform/safe-exam-browser#Choice still open
+ */
+test("the end page offers to leave Safe Exam Browser however the attempt ended, once no result is left to choose", () => {
+  const entry = { ...ENTRY, safe_exam_browser: true };
+  const outcomes = {
+    attempt: "att_1",
+    examination_title: "Mars",
+    completed_at: at(9),
+    status: "final",
+    outcomes: [],
+  } as const;
+  for (const allSaved of [false, true]) {
+    const view = { ...ended(entry), allSaved };
+    expect(mayLeave(view)).toBe(true);
+    expect(mayLeave({ ...view, result: "awaited" })).toBe(true);
+    expect(mayLeave(ended(ENTRY))).toBe(false);
+    const cancelling = {
+      ...view,
+      entry: { ...entry, candidates_may_cancel: true },
+    };
+    expect(mayLeave({ ...cancelling, result: "awaited" })).toBe(false);
+    expect(mayLeave({ ...cancelling, choice: outcomes })).toBe(false);
+    expect(mayLeave({ ...cancelling, chosen: "cancelled" })).toBe(true);
+  }
+});
+
+/** platform/candidate-interface#Attempts left */
+test("a candidate with attempts left reads how many and until when, and one whom staff ended does not", () => {
+  const left = ATTEMPT_STRINGS.en.attemptsLeft(1, "08:30");
+  const entry = { ...ENTRY, attempt_limit: 2 };
+  expect(whatFollows(ended(entry), "en")).toContain(left);
+  expect(
+    whatFollows({ ...ended(entry), end: "terminated" }, "en"),
+  ).not.toContain(left);
+  const made = { ...entry, state: "completed", attempts: 2 } as const;
+  expect(whatFollows(ended(made), "en")).not.toContain(
+    ATTEMPT_STRINGS.en.attemptsLeft(0, "08:30"),
+  );
+  vi.setSystemTime(new Date(2027, 0, 16, 9));
+  expect(whatFollows(ended(entry), "en")).not.toContain(left);
+});

@@ -1,0 +1,50 @@
+/* The place where a formula is written, under the text it goes into. */
+.staff-formula {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  padding: var(--provatia-semantic-space-inset-control);
+  border-block-start: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+}
+
+.staff-formula .staff-text-toolbar {
+  flex-wrap: wrap;
+  border: 0;
+}
+
+/* The signs are read one by one, and are no words. */
+.staff-formula .staff-text-toolbar > .provatia-button {
+  font-weight: var(--provatia-semantic-font-weight-body);
+}
+
+.staff-formula .provatia-field-control {
+  display: block;
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-default);
+}
+
+/* Its keyboard and menu, whose names MathLive has in few languages. */
+.staff-formula math-field::part(virtual-keyboard-toggle),
+.staff-formula math-field::part(menu-toggle) {
+  display: none;
+}
+
+.staff-formula > p {
+  margin: 0;
+}
+
+/*
+ * It keeps its room while nothing is seen, so that a button below stays under
+ * the pointer that leaves the field by pressing it.
+ */
+.staff-formula-seen:not(:has(math)) {
+  visibility: hidden;
+}
+
+.staff-formula-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--provatia-semantic-space-gap-small);
+}

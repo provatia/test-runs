@@ -1,0 +1,58 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+
+import { AudioPlayer } from "../src/components/audio-player.tsx";
+import { RightToLeftFrame } from "./support.tsx";
+
+/**
+ * `AudioPlayer` plays a recording, as a candidate's spoken answer to its
+ * marker: a button that plays and pauses it, named by what it does now, two
+ * that move it 10 seconds back and forward, and the place reached of its
+ * length, which the browser reads from the file.
+ */
+const META: Meta<typeof AudioPlayer> = {
+  title: "Controls/Audio player",
+  component: AudioPlayer,
+  parameters: {
+    absentStates: {
+      focused: "Each control is a button, whose Focused story shows its ring.",
+      selected: "A player holds no selection.",
+      disabled:
+        "The controls wait, disabled, only until the browser has read the recording's length.",
+      invalid: "A player holds no value to refuse.",
+    },
+  },
+  args: {
+    source: new URL("../test/recordings/aac-in-mp4.m4a", import.meta.url).href,
+    label: "Recording 1",
+    playLabel: "Play",
+    pauseLabel: "Pause",
+    backLabel: "Back 10 seconds",
+    forwardLabel: "Forward 10 seconds",
+    placeText: (reached, length) => `${reached} of ${length}`,
+    unplayableText:
+      "This browser cannot play this recording. Play it in another browser.",
+  },
+};
+
+export default META;
+
+type Story = StoryObj<typeof AudioPlayer>;
+
+/** A recording of 45 seconds, at its start. */
+export const Default: Story = {};
+
+/** A file the browser cannot play. */
+export const Unplayable: Story = {
+  args: { source: "data:audio/mp4;base64,AAAA" },
+};
+
+/** Laid out from right to left. */
+export const RightToLeft: Story = {
+  decorators: [
+    (Story) => (
+      <RightToLeftFrame>
+        <Story />
+      </RightToLeftFrame>
+    ),
+  ],
+};

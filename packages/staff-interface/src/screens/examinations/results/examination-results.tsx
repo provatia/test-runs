@@ -1,0 +1,361 @@
+/**
+ * The results of an examination: how many are final and what holds the
+ * others, their release once the examination is closed, before it the
+ * questions answered right least often, whose keys are to be checked, each
+ * result with its score, and, seldom used, the release of some alone, the
+ * export, and the rescoring with a corrected item, with the progress of the one
+ * that runs, how much the last one changed, and the results it left a score of.
+ */
+import {
+  type ExaminationInFull,
+  type ReleaseCounts,
+  type ResultsOfEntry,
+  type Scope,
+} from "@provatia/platform-client";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
+
+import { usePages } from "../../../api/lists.ts";
+import { type Loaded, useLoaded } from "../../../api/loading.ts";
+import { useOperation } from "../../../api/operation.ts";
+import { RefusalNotice } from "../../../api/refusal.tsx";
+import { Button, Notice, Popover } from "../../../components/index.ts";
+import { FileButton } from "../../../forms/file-button.tsx";
+import { ChoiceBox, useChoices, useChosen } from "../../../lists/choices.tsx";
+import { Listing } from "../../../lists/listing.tsx";
+import { SearchField } from "../../../lists/search-field.tsx";
+import { useStrings } from "../../../locales/localization.tsx";
+import {
+  examinationsStrings,
+  listEntryStrings,
+} from "../../../locales/part-strings.ts";
+import { useKept } from "../../../navigation/kept.ts";
+import { Page, UnreadPage } from "../../../navigation/page.tsx";
+import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { StandardisedNote } from "../standardised-note.tsx";
+import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
+import { LeastRight } from "./least-right.tsx";
+import { Release } from "./release.tsx";
+import { ReportsDownload } from "./reports-download.tsx";
+import { useScoresAtWork, useUntilEnded } from "./scores-at-work.tsx";
+import { resultsWorkbook } from "./workbook.ts";
+
+/**
+ * What is at work on the results of `examination`: on its scores, or the count
+ * of its right answers, when `onEnded` is called once it has ended. Once the
+ * scores stand, it says how much the last rescoring changed, which leads to
+ * the changes.
+ */
+function Progress({
+  examination,
+  onEnded,
+}: {
+  readonly examination: Loaded<ExaminationInFull>;
+  readonly onEnded: () => void;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().results;
+  const { value } = examination;
+  const last = value?.last_rescoring;
+  const isCounting = value?.counting_right_answers === true;
+  const said = useScoresAtWork(value);
+  useUntilEnded(
+    said === undefined ? (isCounting ? "answers" : undefined) : "scores",
+    examination,
+    onEnded,
+  );
+  return (
+    <p role="status">
+      {said ?? (
+        <>
+          {value !== undefined && last !== undefined ? (
+            <>
+              {words.lastRescoring}{" "}
+              <Link to={`/examinations/${value.id}/results/rescoring/changes`}>
+                {words.changed.counts(
+                  last.scores_changed,
+                  value.rank === undefined ? undefined : last.ranks_changed,
+                )}
+              </Link>
+              {isCounting ? <br /> : null}
+            </>
+          ) : null}
+          {isCounting ? words.leastRight.counting : null}
+        </>
+      )}
+    </p>
+  );
+}
+
+/**
+ * What the examination was rescored with: the versions of questions in the
+ * place of those of the test, and the scoring of a later version of it.
+ */
+function Replacements({
+  examination,
+  scopes,
+}: {
+  readonly examination: ExaminationInFull;
+  readonly scopes: readonly Scope[];
+}): ReactNode {
+  const strings = useStrings();
+  const words = examinationsStrings.useStrings().results;
+  const { test, scored_test_version: scoredBy, replacements } = examination;
+  const inPlace = [
+    ...(scoredBy === undefined
+      ? []
+      : [{ id: test, title: words.rescoredScoring, version: scoredBy }]),
+    ...replacements.map(({ item, title, version }) => ({
+      id: item,
+      title,
+      version,
+    })),
+  ];
+  return inPlace.length === 0 ? null : (
+    <section className="staff-section">
+      <h2>{words.replacements}</h2>
+      <ul className="staff-list">
+        {inPlace.map(({ id, title, version }) => {
+          const named = `${title}, ${strings.content.versionNumber(version)}`;
+          return (
+            <li key={id}>
+              {scopes.includes("content:read") ? (
+                <Link to={`/item-bank/${id}/versions/${String(version)}`}>
+                  {named}
+                </Link>
+              ) : (
+                named
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * The results of the examination `id`, for a staff member whose scopes are
+ * `scopes`.
+ */
+export function ExaminationResults({
+  id,
+  scopes,
+}: {
+  readonly id: string;
+  readonly scopes: readonly Scope[];
+}): ReactNode {
+  const strings = useStrings();
+  const { examinations: shared, results: words } =
+    examinationsStrings.useStrings();
+  const list = listEntryStrings.useStrings();
+  const path = `/v1/examinations/${id}`;
+  const examination = useLoaded<ExaminationInFull>(path);
+  const counts = useLoaded<ReleaseCounts>(`${path}/release`);
+  const [sought, setSought] = useKept("sought", "");
+  const [isNarrowed, setIsNarrowed] = useKept("narrowed", false);
+  const notRescored = counts.value?.not_rescored ?? 0;
+  // A later rescoring may have left none.
+  const showsNotRescored = isNarrowed && notRescored > 0;
+  const filter = new URLSearchParams({
+    ...(sought === "" ? {} : { starts_with: sought }),
+    ...(showsNotRescored ? { not_rescored: "true" } : {}),
+  }).toString();
+  const results = usePages<ResultsOfEntry>(
+    `${path}/results${filter === "" ? "" : `?${filter}`}`,
+  );
+  const pages = useAttempts(results);
+  const releasing = useOperation();
+  const [isChoosing, setIsChoosing] = useState(false);
+  const choices = useChoices<string>();
+  const chosen = useChosen(choices);
+  // What a release takes is what was counted, and no result that became
+  // final since.
+  const final = useMemo(
+    () => counts.value?.releasable_entries ?? [],
+    [counts.value],
+  );
+  const releasable = useMemo(() => new Set(final), [final]);
+  const rankedBy = examination.value?.rank?.outcomes[0];
+  const { reload: reloadResults } = results;
+  const { reload: reloadCounts } = counts;
+  const reload = useCallback(() => {
+    reloadResults();
+    reloadCounts();
+  }, [reloadResults, reloadCounts]);
+  const row = useCallback(
+    (shown: AttemptOf<ResultsOfEntry>) => {
+      const { entry, attempt } = shown;
+      return (
+        <AttemptRow
+          name={entry.name}
+          note={entry.reference}
+          examination={id}
+          rankedBy={rankedBy}
+          row={shown}
+          actions={
+            isChoosing &&
+            releasable.has(entry.entry) &&
+            attempt === entry.attempts[0] ? (
+              <ChoiceBox<string>
+                choices={choices}
+                rowKey={entry.entry}
+                value={entry.entry}
+                label={words.choose(entry.name)}
+              />
+            ) : undefined
+          }
+        />
+      );
+    },
+    [id, words, rankedBy, isChoosing, choices, releasable],
+  );
+  const parent = {
+    to: `/examinations/${id}`,
+    title: examination.value?.title ?? strings.areas.examinations,
+  };
+  if (examination.value === undefined || counts.value === undefined) {
+    return (
+      <UnreadPage
+        title={words.title}
+        parent={parent}
+        refusal={examination.refusal ?? counts.refusal}
+      />
+    );
+  }
+  const {
+    state,
+    title,
+    results_released: releasedBy,
+    cohort_scores: cohortScores,
+  } = examination.value;
+  const {
+    not_final: notFinal,
+    released,
+    results: resultCount,
+    least_right: leastRight,
+  } = counts.value;
+  const releases = scopes.includes("results:release") && state === "closed";
+  const toRelease = isChoosing
+    ? final.filter((entry) => chosen.includes(entry))
+    : final;
+  const rescores = scopes.includes("results:write") && state !== "draft";
+  return (
+    <Page
+      title={words.title}
+      parent={parent}
+      lead={
+        <p>
+          {[
+            ...(final.length === 0 ? [] : [words.readyCount(final.length)]),
+            ...(notFinal === 0 ? [] : [words.notFinalCount(notFinal)]),
+            ...(released === 0 ? [] : [words.releasedCount(released)]),
+            ...(state === "published" && releasedBy === "by_staff"
+              ? [words.releasedOnceClosed]
+              : []),
+          ].join(" ")}
+        </p>
+      }
+      actions={
+        <>
+          <Popover look="text" label={strings.more}>
+            {releases && final.length > 1 ? (
+              <Button
+                variant="text"
+                onPress={() => {
+                  choices.clear();
+                  setIsChoosing(!isChoosing);
+                }}
+              >
+                {isChoosing ? words.releaseAll : words.releaseSome}
+              </Button>
+            ) : null}
+            <FileButton
+              label={words.export}
+              variant="text"
+              path={`${path}/results/export?labels=true`}
+              made={(exported) => resultsWorkbook(exported, words, list)}
+              name={`${words.exportFile}.xlsx`}
+            />
+            <StandardisedNote scores={cohortScores} />
+            {examination.value.score_reports ? (
+              <ReportsDownload examination={examination.value} />
+            ) : null}
+            {resultCount === 0 ? null : (
+              <>
+                <FileButton
+                  label={words.exportDocuments(resultCount)}
+                  variant="text"
+                  path={`${path}/results/documents`}
+                  name={`${words.exportFile}.zip`}
+                />
+                <p className="provatia-field-description">
+                  {scopes.includes("content:read")
+                    ? words.documentsPurpose
+                    : words.documentsPurposeWithoutAnswers}
+                </p>
+              </>
+            )}
+            {rescores ? (
+              <ActionLink
+                to={`/examinations/${id}/results/rescoring`}
+                variant="text"
+              >
+                {words.rescore}
+              </ActionLink>
+            ) : null}
+            <Button variant="text" onPress={reload}>
+              {shared.refresh}
+            </Button>
+          </Popover>
+          {releases ? (
+            <Release
+              id={id}
+              title={title}
+              entries={toRelease}
+              others={final.length + notFinal - toRelease.length}
+              releasing={releasing}
+              onAnswered={(isReleased) => {
+                if (isReleased) {
+                  choices.clear();
+                  setIsChoosing(false);
+                }
+                reload();
+              }}
+            />
+          ) : null}
+        </>
+      }
+    >
+      <RefusalNotice refusal={releasing.refusal} />
+      <Progress examination={examination} onEnded={reload} />
+      {notRescored === 0 ? null : (
+        <div className="staff-section">
+          <Notice>{words.notRescoredCount(notRescored)}</Notice>
+          <Button onPress={() => setIsNarrowed(!isNarrowed)}>
+            {isNarrowed ? words.showEveryResult : words.showNotRescored}
+          </Button>
+        </div>
+      )}
+      <LeastRight counted={leastRight} />
+      <div className="staff-section">
+        {leastRight.length === 0 ? null : <h2>{words.count(resultCount)}</h2>}
+        {isChoosing ? <p>{words.chooseWhom}</p> : null}
+        {final.length + notFinal + released < 10 ? null : (
+          <SearchField
+            label={shared.findPerson}
+            sought={sought}
+            onSearch={setSought}
+          />
+        )}
+        <Listing
+          label={words.title}
+          pages={pages}
+          rowKey={({ attempt }) => attempt.attempt}
+          emptyText={sought === "" ? words.noResults : shared.nobodyFound}
+        >
+          {row}
+        </Listing>
+      </div>
+      <Replacements examination={examination.value} scopes={scopes} />
+    </Page>
+  );
+}

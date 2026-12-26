@@ -1,0 +1,117 @@
+{
+  "title": "The item body, prompts, feedback, template content, rubric blocks, and stimulus bodies keep their ids, classes, languages, directions, roles, and ARIA states and properties",
+  "features": ["A-2a", "I-6", "I-11", "I-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-2b ARIA Full",
+      "quote": "Support for all the ARIA 1.0, 1.1 and 1.2 features for all content that could be delivered to candidates, proctors, scorers, and tutors."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.16.3 \"lang\" Characteristic Description",
+      "quote": "This is the preferred approach for identifying the primary language for an element."
+    }
+  ],
+  "scenarios": [
+    "player/accessibility#Alternative text and labels from content"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "body",
+        "language": "ms",
+        "style": {
+          "outline-style": "dotted"
+        }
+      },
+      {
+        "id": "moon-prompt",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The qti-prompt element"
+        }
+      },
+      {
+        "id": "feedback-block",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The qti-feedback-block element"
+        }
+      },
+      {
+        "id": "feedback-inline",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The qti-feedback-inline element"
+        }
+      },
+      {
+        "id": "template-inline",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The qti-template-inline element"
+        }
+      },
+      {
+        "id": "template-block",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The qti-template-block element"
+        }
+      },
+      {
+        "id": "rubric-block",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The qti-rubric-block element"
+        }
+      },
+      {
+        "id": "stimulus-body",
+        "language": "ms",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The qti-stimulus-body element"
+        }
+      }
+    ]
+  }
+}

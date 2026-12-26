@@ -1,0 +1,37 @@
+{
+  "title": "A response processing template that the implementation does not provide is run as the rules of the document its template-location names",
+  "features": ["I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5.1 Response Processing Templates",
+      "quote": "Delivery engines that support generalized response processing do not need to implement special mechanisms to support them as a template file can be parsed directly while processing the assessmentItem that refers to it."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.4.4 Conformance",
+      "quote": "as well as other templates or inline response processing blocks using the same subset of the Domain Specific Language as these two standard templates."
+    }
+  ],
+  "interpretations": ["INT-001"],
+  "scenarios": ["qti/item-processing#Template supplied by its package"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "Mars" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 0.5 } } } }
+      }
+    }
+  ]
+}

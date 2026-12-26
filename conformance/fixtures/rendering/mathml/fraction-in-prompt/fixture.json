@@ -1,0 +1,28 @@
+{
+  "title": "A MathML fraction in a prompt is laid out with its numerator above its denominator",
+  "features": ["I-18", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-18 MathML",
+      "quote": "Support for MathML v2.0 and v3.0"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.3 MathML",
+      "quote": "MathML defines a Markup Language for describing mathematical notation using XML [MathML3, 14]."
+    }
+  ],
+  "scenarios": ["player/rendering#MathML"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "1",
+        "above": "2"
+      }
+    ]
+  }
+}

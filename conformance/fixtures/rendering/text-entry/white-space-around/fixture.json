@@ -1,0 +1,31 @@
+{
+  "title": "A text entry interaction records the text typed without the spaces before and after it, and with the one between its words",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.162 \"TextEntryInteraction\" Class Description",
+      "quote": "A TextEntry Interaction is an inlineInteraction that obtains a simple piece of text from the candidate."
+    }
+  ],
+  "interpretations": ["INT-121"],
+  "scenarios": ["player/rendering#White space around a text entry"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": " Mount Everest "
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "string": "Mount Everest"
+        }
+      }
+    }
+  }
+}

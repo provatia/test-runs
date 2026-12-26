@@ -1,0 +1,83 @@
+{
+  "title": "A subset of the items of a test holds those of the sub-sections of its section, those of any category it includes, and none of a category it excludes, an item being of each category it lists, and holds only what each of these allows",
+  "features": ["T-9", "S-8"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.27.1 \"section-identifier\" Characteristic Description",
+      "quote": "If specified, only variables from items in the qti-assessment-section with matching identifier are matched. Items in sub-sections are included in this definition."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.27.2 \"include-category\" Characteristic Description",
+      "quote": "If specified, only variables from items with a matching category are included."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.27.3 \"exclude-category\" Characteristic Description",
+      "quote": "If specified, only variables from items with no matching category are included."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.6.6 \"category\" Characteristic Description",
+      "quote": "Items can optionally be assigned to one or more categories."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "OF_SECTION": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "OF_EITHER": {
+              "base": {
+                "integer": 3
+              }
+            },
+            "OF_HARD": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "OF_BOTH_RULES": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "OF_SECTION_AND_CATEGORY": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "OF_NEITHER": {
+              "base": {
+                "integer": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

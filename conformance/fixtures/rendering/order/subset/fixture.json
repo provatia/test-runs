@@ -1,0 +1,39 @@
+{
+  "title": "An order interaction with min-choices and max-choices of 2 records the two choices the candidate orders, and a third cannot be added",
+  "features": ["Q-15"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-15 Order Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.1.2 Order Interaction",
+      "quote": "In an order interaction the candidate's task is to reorder the choices, the order in which the choices are displayed initially is significant. By default the candidate's task is to order all of the choices but a subset of the choices can be requested using the max-choices and min-choices attributes."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.97.3 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that the candidate may select and order when responding to the interaction."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "order",
+      "interaction": "RESPONSE",
+      "choices": ["D", "B", "A"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["D", "B"]
+        }
+      }
+    }
+  }
+}

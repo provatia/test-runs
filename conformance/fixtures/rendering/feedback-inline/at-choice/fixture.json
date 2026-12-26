@@ -1,0 +1,30 @@
+{
+  "title": "Inline feedback inside a choice, in the item as presented after response processing, is shown at that choice",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.4 Variable Content",
+      "quote": "When using outcome variables the classes that support this method are: FeedbackBlock; FeedbackInline; RubricBlock; PrintedVariable."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.52 \"FeedbackInline\" Class Description",
+      "quote": "This is feedback that is presented as inline content."
+    }
+  ],
+  "scenarios": ["player/rendering#Inline feedback"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Correct",
+        "within": {
+          "interaction": "RESPONSE",
+          "choice": "Mars"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-html-subset-global-attributes" title="The Moon" adaptive="false" time-dependent="false">
+  <qti-stylesheet href="marked.css" type="text/css"/>
+  <qti-item-body>
+    <p id="planet-note">Each fact names a body of the solar system.</p>
+    <p id="p" class="marked" xml:lang="id" dir="rtl" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The p element" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">The planets:
+      <a id="a" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The a element" href="https://example.org/mercury">Mercury</a>
+      <abbr id="abbr" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The abbr element">AU</abbr>
+      <acronym id="acronym" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The acronym element">NASA</acronym>
+      <b id="b" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The b element">Venus</b>
+      <bdi id="bdi" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The bdi element">Earth</bdi>
+      <bdo id="bdo" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The bdo element">Mars</bdo>
+      <big id="big" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The big element">Jupiter</big>
+      <br id="br" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The br element"/>
+      <cite id="cite" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The cite element">The Planets</cite>
+      <code id="code" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The code element">orbit()</code>
+      <dfn id="dfn" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The dfn element">aphelion</dfn>
+      <em id="em" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The em element">Saturn</em>
+      <i id="i" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The i element">Uranus</i>
+      <img id="img" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The img element" src="moon.svg" alt="The Moon"/>
+      <kbd id="kbd" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The kbd element">M</kbd>
+      <label id="label" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The label element">Neptune</label>
+      <q id="q" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The q element">a pale blue dot</q>
+      <ruby id="ruby" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The ruby element">
+        <rb id="rb" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The rb element">Mars</rb>
+        <rt id="rt" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The rt element">red</rt>
+        <rtc id="rtc" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The rtc element">
+          <rt id="rt-2" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The rt element">planet</rt>
+        </rtc>
+      </ruby>
+      <samp id="samp" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The samp element">687 days</samp>
+      <small id="small" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The small element">Ceres</small>
+      <span id="span" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The span element">Pluto</span>
+      <strong id="strong" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The strong element">Eris</strong>
+      <sub id="sub" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The sub element">2</sub>
+      <sup id="sup" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The sup element">3</sup>
+      <tt id="tt" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The tt element">AU</tt>
+      <var id="var" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The var element">r</var>
+      <picture id="picture" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The picture element">
+        <source srcset="moon.svg"/>
+        <img id="img-2" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The img element" src="moon.svg" alt="The Moon again"/>
+      </picture>
+      <object id="object" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The object element" type="image/png" data="moon.png">The Moon in a photograph</object>
+    </p>
+    <address id="address" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The address element">Mission control</address>
+    <article id="article" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The article element">The Moon has no air.</article>
+    <aside id="aside" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The aside element">The Moon is moving away from Earth.</aside>
+    <blockquote id="blockquote" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The blockquote element">
+      <p id="p-2" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The p element">That's one small step.</p>
+    </blockquote>
+    <div id="div" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The div element">The Moon orbits Earth.
+      <details id="details" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The details element" open="true">
+        <summary id="summary" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The summary element">Phases</summary>
+        <p id="p-3" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The p element">The Moon has eight phases.</p>
+      </details>
+    </div>
+    <dl id="dl" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The dl element">
+      <dt id="dt" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The dt element">Perigee</dt>
+      <dd id="dd" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The dd element">The nearest point.</dd>
+    </dl>
+    <figure id="figure" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The figure element">
+      <img id="img-3" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The img element" src="moon.svg" alt="The Moon once more"/>
+      <figcaption id="figcaption" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The figcaption element">The full Moon</figcaption>
+    </figure>
+    <footer id="footer" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The footer element">Data from the mission.</footer>
+    <h1 id="h1" class="marked" xml:lang="id" dir="rtl" role="heading" aria-label="The h1 element">The Moon</h1>
+    <h2 id="h2" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The h2 element">Its surface</h2>
+    <h3 id="h3" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The h3 element">Its craters</h3>
+    <h4 id="h4" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The h4 element">Its seas</h4>
+    <h5 id="h5" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The h5 element">Its poles</h5>
+    <h6 id="h6" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The h6 element">Its ice</h6>
+    <header id="header" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The header element">Lunar facts</header>
+    <hr id="hr" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The hr element"/>
+    <nav id="nav" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The nav element">Facts, phases, and tides</nav>
+    <ol id="ol" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The ol element">
+      <li id="li" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The li element">New Moon</li>
+    </ol>
+    <pre id="pre" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The pre element">27.3 days</pre>
+    <section id="section" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The section element">The tides follow the Moon.</section>
+    <table id="table" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The table element">
+      <caption id="caption" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The caption element">Moons</caption>
+      <colgroup id="colgroup" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The colgroup element">
+        <col id="col" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The col element"/>
+      </colgroup>
+      <thead id="thead" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The thead element">
+        <tr id="tr" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The tr element">
+          <th id="th" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The th element">Planet</th>
+        </tr>
+      </thead>
+      <tbody id="tbody" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The tbody element">
+        <tr id="tr-2" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The tr element">
+          <td id="td" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The td element">Earth</td>
+        </tr>
+      </tbody>
+      <tfoot id="tfoot" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The tfoot element">
+        <tr id="tr-3" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The tr element">
+          <td id="td-2" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The td element">One moon</td>
+        </tr>
+      </tfoot>
+    </table>
+    <ul id="ul" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The ul element">
+      <li id="li-2" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The li element">Full Moon</li>
+    </ul>
+    <audio id="audio" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The audio element" controls="controls"/>
+    <video id="video" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The video element" width="160" height="90" controls="controls"/>
+    <p id="p-lang" lang="ms">Bulan mengelilingi Bumi.</p>
+  </qti-item-body>
+</qti-assessment-item>

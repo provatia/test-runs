@@ -1,0 +1,64 @@
+# The proxy that publishes the installation of compose.yaml, after which
+# this file is given, over HTTPS at kernel.<domain>, lti.<domain>, and
+# exams.<domain>, with the bounds of docs/installing.md, "In front of the
+# services". The services themselves stay unpublished, so that nothing goes
+# round the bounds.
+services:
+  kernel:
+    ports: !reset []
+
+  lti-tool:
+    ports: !reset []
+
+  platform:
+    ports: !reset []
+
+  proxy:
+    image: nginx:1.31.10@sha256:a786635fd3c7b9a57ea089ab1c0713e510f3b548b65fe699ce3d59e4a926b37e
+    volumes:
+      # The directory and not its files, since a checkout replaces a file,
+      # and a container goes on with the one it was given.
+      - ./proxy:/etc/nginx:ro
+      - ${PROVATIA_CERTIFICATE_DIRECTORY:?set the directory of fullchain.pem and privkey.pem}:/etc/provatia/certificates:ro
+      # What a body larger than the proxy's buffers waits in.
+      - proxy:/var/cache/nginx
+    # IPv4 alone: Docker hands a container without an IPv6 address what
+    # arrives over IPv6 from one address of its own, which would count every
+    # such client as one. The installation's test takes ports free on its
+    # host in place of 443 and 80.
+    ports:
+      - 0.0.0.0:${PROVATIA_HTTPS_PORT:-443}:8443
+      - 0.0.0.0:${PROVATIA_HTTP_PORT:-80}:8080
+    networks:
+      default:
+        aliases:
+          # At which the LTI tool and the assessment platform reach the
+          # kernel, without leaving the network.
+          - kernel.${PROVATIA_DOMAIN:?set the domain whose names kernel, lti, and exams lead to this host}
+    ulimits:
+      nofile: 65536
+    tmpfs:
+      - /run
+    restart: unless-stopped
+    # It logs only what stops it, for which the 100 MB that this driver keeps
+    # by default are enough.
+    logging:
+      driver: local
+    read_only: true
+    # Its first process reads the key as root, whoever owns the file, and
+    # gives its workers to a user of their own.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      kernel:
+        condition: service_started
+      platform:
+        condition: service_started
+      # Not where its profile is off.
+      lti-tool:
+        condition: service_started
+        required: false
+
+volumes:
+  proxy:

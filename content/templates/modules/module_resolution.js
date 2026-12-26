@@ -1,0 +1,5 @@
+{
+  "paths": {
+    "sum": "modules/sum"
+  }
+}

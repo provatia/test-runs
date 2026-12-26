@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-null-operands" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="EQUAL_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EQUAL_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GT_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GT_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GTE_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GTE_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="LT_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="LT_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="LTE_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="LTE_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MATCH_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MATCH_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DURATION_GTE_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DURATION_GTE_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DURATION_LT_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DURATION_LT_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="SUBTRACT_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="SUBTRACT_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DIVIDE_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DIVIDE_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="POWER_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="POWER_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="INTEGER_DIVIDE_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="INTEGER_DIVIDE_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="INTEGER_MODULUS_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="INTEGER_MODULUS_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EQUAL_ROUNDED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="STRING_MATCH" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="SUBSTRING" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PATTERN_MATCH" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="CONTAINS_FIRST" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="CONTAINS_SECOND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MEMBER_VALUE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MEMBER_CONTAINER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="INSIDE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="NOT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="SUM" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PRODUCT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MIN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MAX" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="GCD" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="LCM" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ROUND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="TRUNCATE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="INTEGER_TO_FLOAT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ROUND_TO" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ABSOLUTE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ANGLE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MEAN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="RANDOM" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="INDEX" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="REPEAT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DELETE_VALUE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DELETE_CONTAINER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MULTIPLE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ORDERED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EMPTY_STRING" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EMPTY_STRINGS_MATCH" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="SIZE_OF_NULL" cardinality="single" base-type="integer">
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="EQUAL_FIRST">
+      <qti-is-null><qti-equal><qti-null/><qti-base-value base-type="float">1</qti-base-value></qti-equal></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EQUAL_SECOND">
+      <qti-is-null><qti-equal><qti-base-value base-type="float">1</qti-base-value><qti-null/></qti-equal></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GT_FIRST">
+      <qti-is-null><qti-gt><qti-null/><qti-base-value base-type="float">1</qti-base-value></qti-gt></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GT_SECOND">
+      <qti-is-null><qti-gt><qti-base-value base-type="float">1</qti-base-value><qti-null/></qti-gt></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GTE_FIRST">
+      <qti-is-null><qti-gte><qti-null/><qti-base-value base-type="float">1</qti-base-value></qti-gte></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GTE_SECOND">
+      <qti-is-null><qti-gte><qti-base-value base-type="float">1</qti-base-value><qti-null/></qti-gte></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LT_FIRST">
+      <qti-is-null><qti-lt><qti-null/><qti-base-value base-type="float">1</qti-base-value></qti-lt></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LT_SECOND">
+      <qti-is-null><qti-lt><qti-base-value base-type="float">1</qti-base-value><qti-null/></qti-lt></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LTE_FIRST">
+      <qti-is-null><qti-lte><qti-null/><qti-base-value base-type="float">1</qti-base-value></qti-lte></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LTE_SECOND">
+      <qti-is-null><qti-lte><qti-base-value base-type="float">1</qti-base-value><qti-null/></qti-lte></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MATCH_FIRST">
+      <qti-is-null><qti-match><qti-null/><qti-base-value base-type="identifier">A</qti-base-value></qti-match></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MATCH_SECOND">
+      <qti-is-null><qti-match><qti-base-value base-type="identifier">A</qti-base-value><qti-null/></qti-match></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DURATION_GTE_FIRST">
+      <qti-is-null><qti-duration-gte><qti-null/><qti-base-value base-type="duration">1</qti-base-value></qti-duration-gte></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DURATION_GTE_SECOND">
+      <qti-is-null><qti-duration-gte><qti-base-value base-type="duration">1</qti-base-value><qti-null/></qti-duration-gte></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DURATION_LT_FIRST">
+      <qti-is-null><qti-duration-lt><qti-null/><qti-base-value base-type="duration">1</qti-base-value></qti-duration-lt></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DURATION_LT_SECOND">
+      <qti-is-null><qti-duration-lt><qti-base-value base-type="duration">1</qti-base-value><qti-null/></qti-duration-lt></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUBTRACT_FIRST">
+      <qti-is-null><qti-subtract><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-subtract></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUBTRACT_SECOND">
+      <qti-is-null><qti-subtract><qti-base-value base-type="integer">1</qti-base-value><qti-null/></qti-subtract></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DIVIDE_FIRST">
+      <qti-is-null><qti-divide><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-divide></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DIVIDE_SECOND">
+      <qti-is-null><qti-divide><qti-base-value base-type="integer">1</qti-base-value><qti-null/></qti-divide></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="POWER_FIRST">
+      <qti-is-null><qti-power><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-power></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="POWER_SECOND">
+      <qti-is-null><qti-power><qti-base-value base-type="integer">1</qti-base-value><qti-null/></qti-power></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER_DIVIDE_FIRST">
+      <qti-is-null><qti-integer-divide><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-integer-divide></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER_DIVIDE_SECOND">
+      <qti-is-null><qti-integer-divide><qti-base-value base-type="integer">1</qti-base-value><qti-null/></qti-integer-divide></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER_MODULUS_FIRST">
+      <qti-is-null>
+        <qti-integer-modulus><qti-null/><qti-base-value base-type="integer">1</qti-base-value></qti-integer-modulus>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER_MODULUS_SECOND">
+      <qti-is-null>
+        <qti-integer-modulus><qti-base-value base-type="integer">1</qti-base-value><qti-null/></qti-integer-modulus>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EQUAL_ROUNDED">
+      <qti-is-null>
+        <qti-equal-rounded figures="2"><qti-null/><qti-base-value base-type="float">1</qti-base-value></qti-equal-rounded>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="STRING_MATCH">
+      <qti-is-null>
+        <qti-string-match case-sensitive="true"><qti-base-value base-type="string">Mars</qti-base-value><qti-null/></qti-string-match>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUBSTRING">
+      <qti-is-null>
+        <qti-substring case-sensitive="true"><qti-null/><qti-base-value base-type="string">Mars</qti-base-value></qti-substring>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PATTERN_MATCH">
+      <qti-is-null><qti-pattern-match pattern=".*"><qti-null/></qti-pattern-match></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CONTAINS_FIRST">
+      <qti-is-null>
+        <qti-contains><qti-multiple/><qti-multiple><qti-base-value base-type="identifier">A</qti-base-value></qti-multiple></qti-contains>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CONTAINS_SECOND">
+      <qti-is-null>
+        <qti-contains><qti-multiple><qti-base-value base-type="identifier">A</qti-base-value></qti-multiple><qti-multiple/></qti-contains>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEMBER_VALUE">
+      <qti-is-null>
+        <qti-member><qti-null/><qti-multiple><qti-base-value base-type="identifier">A</qti-base-value></qti-multiple></qti-member>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEMBER_CONTAINER">
+      <qti-is-null><qti-member><qti-base-value base-type="identifier">A</qti-base-value><qti-multiple/></qti-member></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INSIDE">
+      <qti-is-null><qti-inside shape="rect" coords="0,0,9,9"><qti-null/></qti-inside></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NOT"><qti-is-null><qti-not><qti-null/></qti-not></qti-is-null></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUM">
+      <qti-is-null><qti-sum><qti-base-value base-type="integer">3</qti-base-value><qti-null/></qti-sum></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRODUCT">
+      <qti-is-null><qti-product><qti-base-value base-type="integer">2</qti-base-value><qti-null/></qti-product></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MIN">
+      <qti-is-null><qti-min><qti-base-value base-type="integer">2</qti-base-value><qti-null/></qti-min></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MAX">
+      <qti-is-null><qti-max><qti-base-value base-type="integer">2</qti-base-value><qti-null/></qti-max></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GCD">
+      <qti-is-null><qti-gcd><qti-base-value base-type="integer">2</qti-base-value><qti-null/></qti-gcd></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LCM">
+      <qti-is-null><qti-lcm><qti-base-value base-type="integer">2</qti-base-value><qti-null/></qti-lcm></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ROUND"><qti-is-null><qti-round><qti-null/></qti-round></qti-is-null></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TRUNCATE"><qti-is-null><qti-truncate><qti-null/></qti-truncate></qti-is-null></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER_TO_FLOAT">
+      <qti-is-null><qti-integer-to-float><qti-null/></qti-integer-to-float></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ROUND_TO">
+      <qti-is-null><qti-round-to rounding-mode="decimalPlaces" figures="1"><qti-null/></qti-round-to></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ABSOLUTE">
+      <qti-is-null><qti-math-operator name="abs"><qti-null/></qti-math-operator></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ANGLE">
+      <qti-is-null>
+        <qti-math-operator name="atan2"><qti-base-value base-type="integer">1</qti-base-value><qti-null/></qti-math-operator>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEAN">
+      <qti-is-null><qti-stats-operator name="mean"><qti-multiple/></qti-stats-operator></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RANDOM"><qti-is-null><qti-random><qti-multiple/></qti-random></qti-is-null></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INDEX"><qti-is-null><qti-index n="1"><qti-ordered/></qti-index></qti-is-null></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REPEAT">
+      <qti-is-null><qti-repeat number-repeats="2"><qti-null/></qti-repeat></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DELETE_VALUE">
+      <qti-is-null>
+        <qti-delete><qti-null/><qti-multiple><qti-base-value base-type="identifier">A</qti-base-value></qti-multiple></qti-delete>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DELETE_CONTAINER">
+      <qti-is-null><qti-delete><qti-base-value base-type="identifier">A</qti-base-value><qti-multiple/></qti-delete></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MULTIPLE">
+      <qti-is-null><qti-multiple><qti-null/><qti-null/></qti-multiple></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ORDERED"><qti-is-null><qti-ordered/></qti-is-null></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EMPTY_STRING">
+      <qti-is-null><qti-base-value base-type="string"></qti-base-value></qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EMPTY_STRINGS_MATCH">
+      <qti-is-null>
+        <qti-match><qti-base-value base-type="string"></qti-base-value><qti-base-value base-type="string"></qti-base-value></qti-match>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SIZE_OF_NULL"><qti-container-size><qti-null/></qti-container-size></qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

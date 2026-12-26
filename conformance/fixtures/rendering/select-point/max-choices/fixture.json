@@ -1,0 +1,53 @@
+{
+  "title": "A select point interaction with max-choices of 2 records the two points marked, and a third cannot be marked",
+  "features": ["Q-18"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-18 Selection Point Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.5 Select Point Interaction",
+      "quote": "The candidate's task is to select one or more points."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.128.2 \"max-choices\" Characteristic Description",
+      "quote": "This characteristic is interpreted as the maximum number of points that the candidate is allowed to select."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [60, 40]
+    },
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [300, 200]
+    },
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [200, 220]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "point": [
+            [60, 40],
+            [300, 200]
+          ]
+        }
+      }
+    }
+  }
+}

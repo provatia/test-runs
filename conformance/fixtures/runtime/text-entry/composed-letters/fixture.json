@@ -1,0 +1,55 @@
+{
+  "title": "A letter whose accent the keyboard gives as a character of its own matches the same letter as one character, by value, by string, by mapping, by substring, and by pattern, however the pattern writes it",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.28 Match Expression",
+      "quote": "The result is a single boolean with a value of true if the two expressions represent the same value and false if they do not."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.45 String Match Expression",
+      "quote": "The result is a single boolean with a value of true if the two strings match according to the comparison rules defined by the attributes below and false if they don't."
+    }
+  ],
+  "interpretations": ["INT-122"],
+  "scenarios": [
+    "qti/item-processing#Letter and accent typed as two characters"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "Hu\u00ea\u0301" } } }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": { "base": { "string": "Hu\u00ea\u0301" } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "MATCHED": { "base": { "boolean": true } },
+            "STRING_MATCHED": { "base": { "boolean": true } },
+            "FOUND": { "base": { "boolean": true } },
+            "PATTERN_MATCHED": { "base": { "boolean": true } },
+            "PATTERN_IN_PARTS": { "base": { "boolean": true } },
+            "MAPPED": { "base": { "float": 1 } }
+          }
+        }
+      }
+    }
+  ]
+}

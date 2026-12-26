@@ -1,0 +1,142 @@
+/** What the tests of an examination's screens share. */
+import type {
+  Entry,
+  ExaminationInFull,
+  ListedExamination,
+  Me,
+} from "@provatia/platform-client";
+import { onTestFinished, vi } from "vitest";
+
+/**
+ * Holds the clock until the test finishes on the morning of 4 January 2027,
+ * when none of the examinations below has opened.
+ */
+export function holdClock(): void {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 4, 8) });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+/**
+ * A draft whose results and solutions its candidates read as each attempt
+ * ends.
+ */
+export const DRAFT: ExaminationInFull = {
+  id: "exm_1",
+  title: "Mars",
+  test: "tst_1",
+  test_version: 1,
+  opens_at: "2027-01-11T08:00:00Z",
+  closes_at: "2027-01-11T10:00:00Z",
+  attempt_limit: 1,
+  offered_needs: [],
+  other_offered: [],
+  candidates_read: "score_responses_and_solutions",
+  admitted_by: "automatic",
+  device_check: "none",
+  end_waits_for_answers: false,
+  answers_final_when_chosen: false,
+  time_warning_minutes: 5,
+  results_released: "at_completion",
+  solutions_shown: "at_completion",
+  candidates_may_cancel: false,
+  score_board: false,
+  safe_exam_browser: false,
+  score_reports: false,
+  marker_comments_shown: false,
+  marking: { markers: 1 },
+  state: "draft",
+  created_at: "2026-12-01T08:00:00Z",
+  entries: 0,
+  entries_absent: 0,
+  codes_used: false,
+  entries_waiting: 0,
+  replacements: [],
+  rooms: [],
+};
+
+/** A coordinator, of an organisation that holds no photos. */
+export const COORDINATOR = {
+  assignments: [],
+  photos_held: false,
+  roles: ["coordinator"],
+  scopes: [
+    "candidates:read",
+    "examinations:read",
+    "examinations:write",
+    "invigilation:read",
+  ],
+} satisfies Partial<Me> as unknown as Me;
+
+/**
+ * An invigilator who is assigned to "Lab 2" of {@link DRAFT} alone, and who
+ * enters candidates.
+ */
+export const INVIGILATOR_OF_LAB_2: Me = {
+  ...COORDINATOR,
+  assignments: [{ examination: DRAFT.id, room: "Lab 2" }],
+  roles: ["invigilator"],
+  scopes: ["candidates:write", "examinations:write"],
+};
+
+/**
+ * A listed examination of the title `title`, open on the morning of `day`
+ * January 2027 wherever the test runs.
+ */
+export function listed(
+  title: string,
+  day: number,
+  of: Partial<ListedExamination> = {},
+): ListedExamination {
+  return {
+    ...DRAFT,
+    id: `exm_${title}`,
+    title,
+    state: "published",
+    opens_at: new Date(2027, 0, day, 8).toISOString(),
+    closes_at: new Date(2027, 0, day, 10).toISOString(),
+    ...of,
+  };
+}
+
+/** The entry of the candidate `name`, who never entered their code. */
+export function absentEntry(name: string, of: Partial<Entry> = {}): Entry {
+  return {
+    id: `ent_${name}`,
+    candidate_record: `cnd_${name}`,
+    name,
+    reference: `2027-${name}`,
+    state: "absent",
+    attempt_count: 0,
+    attempt_open: false,
+    context_values: {},
+    room: null,
+    created_at: "2026-12-01T08:00:00Z",
+    ...of,
+  };
+}
+
+/** A refusal of the status `status`, for the fields of `errors`. */
+export function refusal(
+  status: number,
+  code: string,
+  errors: readonly object[] = [],
+): readonly [object, object] {
+  return [
+    { type: "about:blank", title: "", status, code, detail: "", errors },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  ];
+}
+
+/** Chooses the option `value` of the select of `host` labelled `label`. */
+export function choose(host: HTMLElement, label: string, value: string): void {
+  const select = [...host.querySelectorAll("select")].find(
+    ({ labels }) => labels[0]?.textContent === label,
+  );
+  if (select === undefined) {
+    throw new Error(`no select is labelled ${label}`);
+  }
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+}

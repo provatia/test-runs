@@ -1,0 +1,45 @@
+{
+  "title": "An interaction whose template variable hides each of its choices is presented with all of them, and takes a response that selects one",
+  "features": ["I-3", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.132.4 \"show-hide\" Characteristic Description",
+      "quote": "If set to 'show' then the choice is hidden by default and shown only if the associated template variable matches, or contains, the identifier of the choice."
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "ChoiceInteractionDType, element qti-simple-choice",
+      "quote": "<xs:element name=\"qti-simple-choice\" type=\"SimpleChoiceDType\" minOccurs=\"1\" maxOccurs=\"unbounded\" />"
+    }
+  ],
+  "interpretations": ["INT-087"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "presented": {
+            "venus": { "text": "Venus" },
+            "mars": { "text": "Mars" }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "Mars" } } }
+      },
+      "expect": {
+        "item": {
+          "variables": { "RESPONSE": { "base": { "identifier": "Mars" } } }
+        }
+      }
+    }
+  ]
+}

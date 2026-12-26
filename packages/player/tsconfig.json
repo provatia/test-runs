@@ -1,0 +1,25 @@
+{
+  // Type-checks the sources, scripts, tests, the entry of the gallery of
+  // `@provatia/player-components`, and the configurations of Vite, Vitest, and
+  // Playwright, with the modules Vite serves, such as a document read as
+  // text; tsconfig.build.json emits the sources.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node", "vite/client"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // The declarations of Storybook, which the gallery is built with, refer
+    // to React's types without depending on them.
+    "skipLibCheck": true
+  },
+  "include": [
+    "src",
+    "scripts",
+    "test",
+    "gallery",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
+}

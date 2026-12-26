@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-arithmetic" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="SUM_OF_INTEGERS" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="SUM_WITH_FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="PRODUCT_OF_INTEGERS" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="PRODUCT_WITH_FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="DIFFERENCE_OF_INTEGERS" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="DIFFERENCE_WITH_FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="MINIMUM_OF_INTEGERS" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="MINIMUM_WITH_FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="MAXIMUM_OF_INTEGERS" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="MAXIMUM_WITH_FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="QUOTIENT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="QUOTIENT_BY_ZERO" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="INTEGER_QUOTIENT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="INTEGER_QUOTIENT_WITHOUT_REMAINDER" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="INTEGER_QUOTIENT_BY_ZERO" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="REMAINDER" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="REMAINDER_OF_NEGATIVE_DIVISOR" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="REMAINDER_BY_ZERO" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DIVISOR" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="DIVISOR_OF_ZEROS" cardinality="single" base-type="integer">
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="COMMON_MULTIPLE" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="COMMON_MULTIPLE_WITH_ZERO" cardinality="single" base-type="integer">
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="POWER" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="AS_FLOAT" cardinality="single" base-type="float"/>
+  <qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SUM_OF_INTEGERS">
+      <qti-sum>
+        <qti-base-value base-type="integer">2</qti-base-value>
+        <qti-multiple>
+          <qti-base-value base-type="integer">3</qti-base-value>
+          <qti-base-value base-type="integer">3</qti-base-value>
+        </qti-multiple>
+        <qti-ordered><qti-base-value base-type="integer">4</qti-base-value></qti-ordered>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUM_WITH_FLOAT">
+      <qti-sum><qti-base-value base-type="integer">2</qti-base-value><qti-base-value base-type="float">0.5</qti-base-value></qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRODUCT_OF_INTEGERS">
+      <qti-product>
+        <qti-base-value base-type="integer">-2</qti-base-value>
+        <qti-multiple>
+          <qti-base-value base-type="integer">3</qti-base-value>
+          <qti-base-value base-type="integer">4</qti-base-value>
+        </qti-multiple>
+      </qti-product>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRODUCT_WITH_FLOAT">
+      <qti-product>
+        <qti-base-value base-type="integer">3</qti-base-value>
+        <qti-base-value base-type="float">0.5</qti-base-value>
+      </qti-product>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DIFFERENCE_OF_INTEGERS">
+      <qti-subtract><qti-variable identifier="RESPONSE"/><qti-base-value base-type="integer">3</qti-base-value></qti-subtract>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DIFFERENCE_WITH_FLOAT">
+      <qti-subtract>
+        <qti-base-value base-type="float">3.5</qti-base-value>
+        <qti-base-value base-type="integer">5</qti-base-value>
+      </qti-subtract>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MINIMUM_OF_INTEGERS">
+      <qti-min>
+        <qti-base-value base-type="integer">-2</qti-base-value>
+        <qti-multiple>
+          <qti-base-value base-type="integer">-7</qti-base-value>
+          <qti-base-value base-type="integer">3</qti-base-value>
+        </qti-multiple>
+      </qti-min>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MINIMUM_WITH_FLOAT">
+      <qti-min><qti-base-value base-type="integer">-2</qti-base-value><qti-base-value base-type="float">3.5</qti-base-value></qti-min>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MAXIMUM_OF_INTEGERS">
+      <qti-max>
+        <qti-base-value base-type="integer">-2</qti-base-value>
+        <qti-ordered>
+          <qti-base-value base-type="integer">-7</qti-base-value>
+          <qti-base-value base-type="integer">3</qti-base-value>
+        </qti-ordered>
+      </qti-max>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MAXIMUM_WITH_FLOAT">
+      <qti-max><qti-base-value base-type="integer">3</qti-base-value><qti-base-value base-type="float">2.5</qti-base-value></qti-max>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="QUOTIENT">
+      <qti-divide><qti-variable identifier="RESPONSE"/><qti-base-value base-type="integer">2</qti-base-value></qti-divide>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="QUOTIENT_BY_ZERO">
+      <qti-is-null>
+        <qti-divide>
+          <qti-base-value base-type="integer">1</qti-base-value>
+          <qti-base-value base-type="integer">0</qti-base-value>
+        </qti-divide>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER_QUOTIENT">
+      <qti-integer-divide><qti-variable identifier="RESPONSE"/><qti-base-value base-type="integer">3</qti-base-value></qti-integer-divide>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER_QUOTIENT_WITHOUT_REMAINDER">
+      <qti-integer-divide>
+        <qti-base-value base-type="integer">-6</qti-base-value>
+        <qti-base-value base-type="integer">3</qti-base-value>
+      </qti-integer-divide>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER_QUOTIENT_BY_ZERO">
+      <qti-is-null>
+        <qti-integer-divide>
+          <qti-base-value base-type="integer">7</qti-base-value>
+          <qti-base-value base-type="integer">0</qti-base-value>
+        </qti-integer-divide>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REMAINDER">
+      <qti-integer-modulus><qti-variable identifier="RESPONSE"/><qti-base-value base-type="integer">3</qti-base-value></qti-integer-modulus>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REMAINDER_OF_NEGATIVE_DIVISOR">
+      <qti-integer-modulus>
+        <qti-base-value base-type="integer">7</qti-base-value>
+        <qti-base-value base-type="integer">-2</qti-base-value>
+      </qti-integer-modulus>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REMAINDER_BY_ZERO">
+      <qti-is-null>
+        <qti-integer-modulus>
+          <qti-base-value base-type="integer">7</qti-base-value>
+          <qti-base-value base-type="integer">0</qti-base-value>
+        </qti-integer-modulus>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DIVISOR">
+      <qti-gcd>
+        <qti-multiple>
+          <qti-base-value base-type="integer">-12</qti-base-value>
+          <qti-base-value base-type="integer">18</qti-base-value>
+        </qti-multiple>
+        <qti-base-value base-type="integer">0</qti-base-value>
+      </qti-gcd>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DIVISOR_OF_ZEROS">
+      <qti-gcd>
+        <qti-base-value base-type="integer">0</qti-base-value>
+        <qti-multiple>
+          <qti-base-value base-type="integer">0</qti-base-value>
+          <qti-base-value base-type="integer">0</qti-base-value>
+        </qti-multiple>
+      </qti-gcd>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="COMMON_MULTIPLE">
+      <qti-lcm><qti-base-value base-type="integer">-4</qti-base-value><qti-base-value base-type="integer">6</qti-base-value></qti-lcm>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="COMMON_MULTIPLE_WITH_ZERO">
+      <qti-lcm><qti-base-value base-type="integer">4</qti-base-value><qti-base-value base-type="integer">0</qti-base-value></qti-lcm>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="POWER">
+      <qti-power><qti-base-value base-type="integer">2</qti-base-value><qti-base-value base-type="integer">10</qti-base-value></qti-power>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="AS_FLOAT">
+      <qti-integer-to-float><qti-variable identifier="RESPONSE"/></qti-integer-to-float>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

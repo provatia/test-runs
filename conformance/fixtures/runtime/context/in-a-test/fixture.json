@@ -1,0 +1,60 @@
+{
+  "title": "A test session's outcome processing reads QTI_CONTEXT and the context variables that the test declares as they were supplied for the session, and its items read the same QTI_CONTEXT",
+  "features": ["I-15"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.1 Context Variable",
+      "quote": "Within the QTI_CONTEXT record, there are three built-in fields: \"testIdentifier\", \"candidateIdentifier\", and \"environmentIdentifier\", all of which have base-type string."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.4.7 \"qti-context-declaration\" Attribute Description",
+      "quote": "This allows globally scoped varables to be defined. These variable can be used within template processing, response processing and outcomes processing."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.34 ContextDeclaration Class Description",
+      "quote": "Context variables are typically used to inject the \"context\" under which an item or test session is operating."
+    }
+  ],
+  "subject": { "test": "test.xml" },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "context": {
+      "candidateIdentifier": "candidate-0417",
+      "environmentIdentifier": "lab-3",
+      "testIdentifier": "geography-2026",
+      "variables": { "LEVEL": { "base": { "string": "advanced" } } }
+    }
+  },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "test": {
+          "variables": {
+            "CANDIDATE": { "base": { "string": "candidate-0417" } },
+            "TEST": { "base": { "string": "geography-2026" } },
+            "ENVIRONMENT": { "base": { "string": "lab-3" } },
+            "LEVEL_SEEN": { "base": { "string": "advanced" } },
+            "REGION_SEEN": { "base": { "string": "EU" } },
+            "GROUP_SEEN": { "base": null }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "CANDIDATE": { "base": { "string": "candidate-0417" } },
+                "TEST": { "base": { "string": "geography-2026" } },
+                "ENVIRONMENT": { "base": { "string": "lab-3" } }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

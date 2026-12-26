@@ -1,0 +1,258 @@
+{
+  "programme": "IELTS for UKVI",
+  "owners": { "$ref": "../ielts-academic/format.json#/owners" },
+  "documents": {
+    "UKVI": {
+      "title": "IELTS for UKVI",
+      "address": "https://ielts.org/take-a-test/test-types/ielts-tests-for-uk-visas-and-immigration",
+      "read": "2026-12-25"
+    },
+    "IGT": {
+      "title": "IELTS General Training for UKVI",
+      "address": "https://ielts.idp.com/about/which-test-do-i-take/general-training-ukvi",
+      "read": "2026-12-25"
+    },
+    "IHK": {
+      "title": "IELTS UKVI Academic, IDP Hong Kong",
+      "address": "https://ielts.idp.com/hongkong/about/which-test-do-i-take/academic-ukvi/en-gb",
+      "read": "2026-12-25"
+    },
+    "IREG": {
+      "title": "IELTS for UKVI registration method and process, IDP Hong Kong",
+      "address": "https://ielts.idp.com/prepare/article-how-to-register-ukvi",
+      "read": "2026-12-25"
+    },
+    "FL": { "$ref": "../ielts-academic/format.json#/documents/FL" },
+    "FR": { "$ref": "../ielts-academic/format.json#/documents/FR" },
+    "FW": { "$ref": "../ielts-academic/format.json#/documents/FW" },
+    "FS": { "$ref": "../ielts-academic/format.json#/documents/FS" },
+    "SD": { "$ref": "../ielts-academic/format.json#/documents/SD" },
+    "ST": { "$ref": "../ielts-academic/format.json#/documents/ST" },
+    "WT": { "$ref": "../ielts-academic/format.json#/documents/WT" },
+    "BC": { "$ref": "../ielts-academic/format.json#/documents/BC" },
+    "IC": { "$ref": "../ielts-academic/format.json#/documents/IC" },
+    "UPD": { "$ref": "../ielts-academic/format.json#/documents/UPD" },
+    "VER": { "$ref": "../ielts-academic/format.json#/documents/VER" },
+    "GTR": { "$ref": "../ielts-general-training/format.json#/documents/GTR" },
+    "GTW": { "$ref": "../ielts-general-training/format.json#/documents/GTW" }
+  },
+  "edition": {
+    "edition": "IELTS for UKVI on computer, in its Academic and General Training forms, as the partners state it in December 2026",
+    "cites": [
+      {
+        "document": "IGT",
+        "at": "What is the difference between IELTS and IELTS for UKVI?",
+        "quote": "IELTS and IELTS for UKVI are exactly the same test in terms of format, content, scoring and level of difficulty."
+      },
+      {
+        "document": "UPD",
+        "at": "body",
+        "quote": "the Secure English Language Test (SELT) for UK Visas & Immigration purposes will only be available in the fully digital format."
+      }
+    ],
+    "note": "A candidate takes the Academic or the General Training form; the reference simulation holds both Reading and both Writing papers, each taken by a candidate who chose its form. IELTS for UKVI Life Skills is another test, of speaking and listening alone, and stays out of the sheet."
+  },
+  "total": {
+    "rule": "mean",
+    "of": [
+      ["LISTENING", "READING_ACADEMIC", "WRITING_ACADEMIC"],
+      ["LISTENING", "READING_GENERAL", "WRITING_GENERAL"]
+    ],
+    "roundTo": 0.5,
+    "maximum": 9,
+    "cites": { "$ref": "../ielts-academic/format.json#/total/cites" },
+    "demands": ["overall-from-part-scores"],
+    "note": "The partners average four bands; the reference simulation, which leaves out Speaking, averages the three of the form a candidate takes by the same rule, and gives none to a candidate who was not given the papers of exactly one form."
+  },
+  "reported": [
+    { "$ref": "../ielts-academic/format.json#/reported/0" },
+    {
+      "score": "The band scores of Listening, Reading, and Writing",
+      "read": [
+        {
+          "outcome": "LISTENING_SCALED",
+          "label": "Listening, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_ACADEMIC_SCALED",
+          "label": "Reading, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_GENERAL_SCALED",
+          "label": "Reading, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "WRITING_ACADEMIC_SCALED",
+          "label": "Writing, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "WRITING_GENERAL_SCALED",
+          "label": "Writing, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": { "$ref": "../ielts-academic/format.json#/reported/1/cites" }
+    },
+    { "$ref": "../ielts-academic/format.json#/reported/2" }
+  ],
+  "scores": { "$ref": "../ielts-academic/format.json#/scores" },
+  "parts": [
+    { "$ref": "../ielts-academic/format.json#/parts/0" },
+    {
+      "identifier": "reading-academic",
+      "title": "Reading, Academic",
+      "timeLimit": {
+        "$ref": "../ielts-academic/format.json#/parts/1/timeLimit"
+      },
+      "sections": [
+        {
+          "identifier": "READING_ACADEMIC",
+          "title": "Reading",
+          "questions": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/questions"
+          },
+          "questionKinds": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/questionKinds"
+          },
+          "sharing": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/sharing"
+          },
+          "scoring": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/scoring"
+          },
+          "maximum": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/maximum"
+          },
+          "scale": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/scale"
+          },
+          "conversion": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/conversion"
+          }
+        }
+      ],
+      "chosen": {
+        "cites": [
+          {
+            "document": "IHK",
+            "at": "What's the difference between IELTS and IELTS UKVI"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      }
+    },
+    {
+      "identifier": "reading-general",
+      "title": "Reading, General Training",
+      "timeLimit": {
+        "$ref": "../ielts-general-training/format.json#/parts/1/timeLimit"
+      },
+      "sections": [
+        {
+          "identifier": "READING_GENERAL",
+          "title": "Reading",
+          "questions": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/questions"
+          },
+          "questionKinds": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/questionKinds"
+          },
+          "sharing": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/sharing"
+          },
+          "scoring": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/scoring"
+          },
+          "maximum": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/maximum"
+          },
+          "scale": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/scale"
+          },
+          "conversion": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/conversion"
+          }
+        }
+      ],
+      "chosen": {
+        "cites": [
+          {
+            "document": "IGT",
+            "at": "intro",
+            "quote": "The IELTS for UKVI General Training test is the same as the IELTS General Training test in terms of content, format, scoring and the level of difficulty."
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      }
+    },
+    {
+      "identifier": "writing-academic",
+      "title": "Writing, Academic",
+      "timeLimit": {
+        "$ref": "../ielts-academic/format.json#/parts/2/timeLimit"
+      },
+      "sections": [
+        {
+          "identifier": "WRITING_ACADEMIC",
+          "title": "Writing",
+          "questions": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/questions"
+          },
+          "questionKinds": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/questionKinds"
+          },
+          "scoring": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/scoring"
+          },
+          "questionWeights": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/questionWeights"
+          },
+          "maximum": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/maximum"
+          },
+          "scale": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/scale"
+          },
+          "conversion": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/conversion"
+          }
+        }
+      ],
+      "chosen": { "$ref": "#/parts/1/chosen" }
+    },
+    {
+      "identifier": "writing-general",
+      "title": "Writing, General Training",
+      "timeLimit": {
+        "$ref": "../ielts-general-training/format.json#/parts/2/timeLimit"
+      },
+      "sections": [
+        {
+          "identifier": "WRITING_GENERAL",
+          "title": "Writing",
+          "questions": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/questions"
+          },
+          "questionKinds": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/questionKinds"
+          },
+          "scoring": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/scoring"
+          },
+          "questionWeights": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/questionWeights"
+          },
+          "maximum": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/maximum"
+          },
+          "scale": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/scale"
+          },
+          "conversion": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/conversion"
+          }
+        }
+      ],
+      "chosen": { "$ref": "#/parts/2/chosen" }
+    }
+  ]
+}

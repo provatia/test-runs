@@ -1,0 +1,44 @@
+{
+  "title": "Headings, lists, and tables of the HTML subset are shown with the roles of their HTML elements",
+  "features": ["I-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-8 HTML5 (QTI Subset)",
+      "quote": "Support for all the HTML 5 elements as detailed within the QTI 3.0 Schema."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.2 XHTML Elements",
+      "quote": "By default, elements and attributes have the same interpretation and restrictions as the corresponding elements and attributes in [XHTML, 10]."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "heading",
+        "name": "The inner planets",
+        "level": 2
+      },
+      {
+        "role": "listitem",
+        "text": "Mercury has no moon."
+      },
+      {
+        "role": "table",
+        "name": "Moons of the inner planets"
+      },
+      {
+        "role": "columnheader",
+        "name": "Moons"
+      },
+      {
+        "role": "cell",
+        "text": "Mars"
+      }
+    ]
+  }
+}

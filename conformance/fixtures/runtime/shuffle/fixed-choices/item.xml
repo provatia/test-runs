@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="shuffle-fixed-choices" title="The solar system" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="LENGTHS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="INLINE" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="CHOICE" shuffle="true" max-choices="1">
+      <qti-prompt>Which planet is nearest the Sun?</qti-prompt>
+      <qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
+      <qti-simple-choice identifier="Venus" fixed="true">Venus</qti-simple-choice>
+      <qti-simple-choice identifier="Earth">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-order-interaction response-identifier="ORDER" shuffle="true">
+      <qti-prompt>Order the giant planets from the Sun outwards.</qti-prompt>
+      <qti-simple-choice identifier="Jupiter" fixed="true">Jupiter</qti-simple-choice>
+      <qti-simple-choice identifier="Saturn">Saturn</qti-simple-choice>
+      <qti-simple-choice identifier="Uranus">Uranus</qti-simple-choice>
+      <qti-simple-choice identifier="Neptune">Neptune</qti-simple-choice>
+    </qti-order-interaction>
+    <qti-associate-interaction response-identifier="ASSOCIATE" shuffle="true" max-associations="2">
+      <qti-prompt>Pair each moon with its planet.</qti-prompt>
+      <qti-simple-associable-choice identifier="Titan" match-max="1">Titan</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Triton" match-max="1">Triton</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="SaturnHost" match-max="1">Saturn</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="NeptuneHost" match-max="1" fixed="true">Neptune</qti-simple-associable-choice>
+    </qti-associate-interaction>
+    <qti-match-interaction response-identifier="MATCH" shuffle="true" max-associations="3">
+      <qti-prompt>Match each planet to its number of moons.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="MercuryMoons" match-max="1" fixed="true">Mercury</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="EarthMoons" match-max="1">Earth</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MarsMoons" match-max="1">Mars</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="None" match-max="1" fixed="true">None</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="One" match-max="1" fixed="true">One</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Two" match-max="1" fixed="true">Two</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-match-interaction response-identifier="LENGTHS" shuffle="true" max-associations="3">
+      <qti-prompt>Match each planet to the length of its day.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="MercuryDay" match-max="1" fixed="true">Mercury</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="EarthDay" match-max="1" fixed="true">Earth</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MarsDay" match-max="1" fixed="true">Mars</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Hours24" match-max="1">24 hours</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Hours25" match-max="1">24.6 hours</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Days176" match-max="1" fixed="true">176 days</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-gap-match-interaction response-identifier="GAPS" shuffle="true" max-associations="2">
+      <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text identifier="Inner" match-max="1">inner</qti-gap-text>
+      <qti-gap-text identifier="Outer" match-max="1">outer</qti-gap-text>
+      <qti-gap-text identifier="Dwarf" match-max="1">dwarf</qti-gap-text>
+      <p>The rocky planets are the <qti-gap identifier="G1"/> planets, and the giant planets the <qti-gap identifier="G2"/> planets.</p>
+    </qti-gap-match-interaction>
+    <p>Pluto is classed as a
+      <qti-inline-choice-interaction response-identifier="INLINE" shuffle="true">
+        <qti-inline-choice identifier="Planet">planet</qti-inline-choice>
+        <qti-inline-choice identifier="Moon">moon</qti-inline-choice>
+        <qti-inline-choice identifier="DwarfPlanet" fixed="true">dwarf planet</qti-inline-choice>
+      </qti-inline-choice-interaction>.</p>
+  </qti-item-body>
+</qti-assessment-item>

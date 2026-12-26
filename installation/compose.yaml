@@ -1,0 +1,138 @@
+# A kernel installation from the release images, with the assessment platform
+# beside it and, where the profile lti-tool is on, the LTI tool, which
+# docs/installing.md#on-one-machine runs. The services share a network of
+# their own, on which each reaches another by its service's name, and the
+# three are published on the host's loopback interface alone, which no other
+# address reaches: compose.proxy.yaml publishes them further. Each connects
+# to PostgreSQL as a role of its own that is no superuser, and no service
+# runs with a capability, gains a privilege, or writes outside its volume and
+# its temporary directories. Docker starts again a service that stops by
+# itself, and each one after the host has started again, and grants the three
+# the 30 s in which they stop (docs/operating.md#stopping), where its default
+# ends them after 10 s.
+name: provatia-installation
+
+# Of the log of each service, Docker keeps the last 1.9 GB or more, each full
+# file compressed. By default it keeps all, until the disk is full, and
+# PostgreSQL stops with it.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 100m
+    max-file: "20"
+
+services:
+  postgres:
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    # The image's own user, which owns the data directory, so that its
+    # entrypoint needs no capability to change owners or users.
+    user: postgres
+    # The three services hold up to 60 connections, a second kernel during an
+    # upgrade 38 more, and the default is 100, 3 of them for superusers alone.
+    # The write-ahead log kept is what may be written during a backup, which
+    # needs all of it (docs/operating.md#backup); by default none is.
+    command: [postgres, -c, max_connections=150, -c, wal_keep_size=2GB]
+    environment:
+      POSTGRES_PASSWORD: ${PROVATIA_POSTGRES_PASSWORD:?set the password of the superuser postgres}
+      PROVATIA_KERNEL_DATABASE_PASSWORD: ${PROVATIA_KERNEL_DATABASE_PASSWORD:?set the password of the kernel's role provatia}
+      PROVATIA_PLATFORM_DATABASE_PASSWORD: ${PROVATIA_PLATFORM_DATABASE_PASSWORD:?set the password of the assessment platform's role provatia_platform}
+    volumes:
+      - ./create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
+      - postgres:/var/lib/postgresql/data
+    # The server's socket and lock files, and the temporary files of its
+    # entrypoint.
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # Over TCP, on which the server that initialises the database on the
+    # first start does not listen.
+    healthcheck:
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres]
+      interval: 2s
+      retries: 15
+
+  kernel:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: kernel
+    environment:
+      PROVATIA_DATABASE_URL: postgres://provatia:${PROVATIA_KERNEL_DATABASE_PASSWORD}@postgres:5432/provatia?sslmode=disable
+      PROVATIA_OBJECT_STORE_URL: file:///var/lib/provatia
+    volumes:
+      - objects:/var/lib/provatia
+    # What an instance that takes content needs at most, with 10,000
+    # candidates waiting; docs/kernel.md#capacity adds it up.
+    mem_limit: 2022m
+    ports:
+      - 127.0.0.1:${PROVATIA_KERNEL_PORT:-8080}:8080
+    stop_grace_period: 30s
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Its variables may be missing, since Compose reads those of the whole file
+  # though the profile is off; the tool itself names one that it lacks.
+  lti-tool:
+    profiles: [lti-tool]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: lti-tool
+    environment:
+      PROVATIA_LTI_DATABASE_URL: postgres://provatia_lti:${PROVATIA_LTI_DATABASE_PASSWORD:-}@postgres:5432/provatia_lti?sslmode=disable
+      PROVATIA_LTI_SECRET_KEY: ${PROVATIA_LTI_SECRET_KEY:-}
+      PROVATIA_LTI_PUBLIC_URL: ${PROVATIA_LTI_PUBLIC_URL:-http://127.0.0.1:8081/}
+      # The kernel's URL as the tool and learners' browsers both reach it,
+      # since the tool gives it to the player it serves.
+      PROVATIA_LTI_KERNEL_URL: ${PROVATIA_KERNEL_PUBLIC_URL:?set the URL at which the LTI tool and browsers reach the kernel}
+    ports:
+      - 127.0.0.1:${PROVATIA_LTI_PORT:-8081}:8081
+    stop_grace_period: 30s
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      - kernel
+
+  platform:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: platform
+    environment:
+      PROVATIA_PLATFORM_DATABASE_URL: postgres://provatia_platform:${PROVATIA_PLATFORM_DATABASE_PASSWORD}@postgres:5432/provatia_platform?sslmode=disable
+      # The kernel's URL as the platform and candidates' browsers both reach
+      # it, since the platform gives it to the player of an admitted entry.
+      PROVATIA_PLATFORM_KERNEL_URL: ${PROVATIA_KERNEL_PUBLIC_URL:?set the URL at which the assessment platform and browsers reach the kernel}
+      PROVATIA_PLATFORM_PUBLIC_URL: ${PROVATIA_PLATFORM_PUBLIC_URL:-http://127.0.0.1:8082/}
+      PROVATIA_PLATFORM_SECRET_KEY: ${PROVATIA_PLATFORM_SECRET_KEY:?set the key the assessment platform seals its secrets with}
+    ports:
+      - 127.0.0.1:${PROVATIA_PLATFORM_PORT:-8082}:8082
+    # What an instance needs at most, with 10,000 candidates waiting;
+    # docs/platform.md#memory adds it up.
+    mem_limit: 1g
+    stop_grace_period: 30s
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      - kernel
+
+volumes:
+  postgres:
+  objects:

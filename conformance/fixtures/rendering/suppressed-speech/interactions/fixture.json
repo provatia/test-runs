@@ -1,0 +1,83 @@
+{
+  "title": "Each interaction and choice that names screen-reader in data-qti-suppress-tts is shown and keeps its place for assistive technology",
+  "features": [
+    "A-40f",
+    "Q-1",
+    "Q-2",
+    "Q-3",
+    "Q-4",
+    "Q-5",
+    "Q-6",
+    "Q-7",
+    "Q-8",
+    "Q-9",
+    "Q-10",
+    "Q-11",
+    "Q-12",
+    "Q-13",
+    "Q-14",
+    "Q-15",
+    "Q-16",
+    "Q-17",
+    "Q-18",
+    "Q-19",
+    "Q-20",
+    "Q-21"
+  ],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-40f Text-to-Speech Suppression",
+      "quote": "For candidates who have the spoken support in their PNP, content that is within an element that contains the attribute “data-qti-suppress-tts” must not be read aloud to the candidate based on their reading-type and the vocabulary provided in the attribute."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.1.1.3 Data-attribute = data-qti-suppress-tts",
+      "quote": "To suppress text-to-speech (i.e., to hide content from assistive technology like screen readers) the accepted web practice and the QTI 3 recommended practice is to use the aria-hidden=\"true\" attribute in the element you are trying to hide and prevent that content from being read aloud."
+    }
+  ],
+  "interpretations": ["INT-107"],
+  "scenarios": ["player/accessibility#Suppression on a choice"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      { "id": "associate", "attributes": { "aria-hidden": null } },
+      { "id": "associable-mars", "attributes": { "aria-hidden": null } },
+      { "id": "choice", "attributes": { "aria-hidden": null } },
+      { "id": "simple-mars", "attributes": { "aria-hidden": null } },
+      { "id": "drawing", "attributes": { "aria-hidden": null } },
+      { "id": "end-attempt", "attributes": { "aria-hidden": null } },
+      { "id": "extended-text", "attributes": { "aria-hidden": null } },
+      { "id": "gap-match", "attributes": { "aria-hidden": null } },
+      { "id": "gap-text-phobos", "attributes": { "aria-hidden": null } },
+      { "id": "gap-larger", "attributes": { "aria-hidden": null } },
+      { "id": "graphic-associate", "attributes": { "aria-hidden": null } },
+      { "id": "associable-mercury", "attributes": { "aria-hidden": null } },
+      { "id": "graphic-gap-match", "attributes": { "aria-hidden": null } },
+      { "id": "gap-img-saturn", "attributes": { "aria-hidden": null } },
+      { "id": "graphic-order", "attributes": { "aria-hidden": null } },
+      { "id": "order-mercury", "attributes": { "aria-hidden": null } },
+      { "id": "hotspot", "attributes": { "aria-hidden": null } },
+      { "id": "hotspot-earth", "attributes": { "aria-hidden": null } },
+      { "id": "hottext", "attributes": { "aria-hidden": null } },
+      { "id": "hottext-orbit", "attributes": { "aria-hidden": null } },
+      { "id": "inline-choice", "attributes": { "aria-hidden": null } },
+      { "id": "label", "attributes": { "aria-hidden": null } },
+      { "id": "inline-two", "attributes": { "aria-hidden": null } },
+      { "id": "match", "attributes": { "aria-hidden": null } },
+      { "id": "source-mariner", "attributes": { "aria-hidden": null } },
+      { "id": "target-mars", "attributes": { "aria-hidden": null } },
+      { "id": "media", "attributes": { "aria-hidden": null } },
+      { "id": "order", "attributes": { "aria-hidden": null } },
+      { "id": "order-earth", "attributes": { "aria-hidden": null } },
+      { "id": "position-object", "attributes": { "aria-hidden": null } },
+      { "id": "select-point", "attributes": { "aria-hidden": null } },
+      { "id": "slider", "attributes": { "aria-hidden": null } },
+      { "id": "text-entry", "attributes": { "aria-hidden": null } },
+      { "id": "upload", "attributes": { "aria-hidden": null } },
+      { "id": "portable-custom", "attributes": { "aria-hidden": null } }
+    ]
+  }
+}

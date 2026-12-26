@@ -1,0 +1,129 @@
+import { BUTTON } from "@provatia/tokens/parts/button";
+import { FOCUS } from "@provatia/tokens/parts/focus";
+import { css, html, nothing, type PropertyValues } from "lit";
+
+import { LocalizedElement } from "../localized-element.js";
+import { hasFailed, playMedia } from "./play-media.js";
+
+/**
+ * The control that starts `media`, an audio or a video of content with
+ * `autoplay` and without `controls`, wherever it stands still before its end:
+ * the browser refused to start media that no person started, the media did not
+ * load, or the device took the sound for a call. It goes as the media plays,
+ * its focus to the volume control before it, and nothing starts media that has
+ * ended, so that it plays once (`specs/player/rendering` "Recording that plays
+ * once", INT-105). Media that left the page, as at a break, goes on once it is
+ * back. Media whose `autoplay` a media interaction took away is not started.
+ */
+class ProvatiaMediaStart extends LocalizedElement {
+  static override properties = {
+    media: { attribute: false },
+  };
+
+  static override styles = [
+    BUTTON,
+    FOCUS,
+    css`
+      :host {
+        display: inline-block;
+        font-family: var(--provatia-semantic-font-family-body);
+        font-size: var(--provatia-semantic-font-size-body);
+        line-height: var(--provatia-semantic-font-line-height-body);
+        vertical-align: middle;
+      }
+    `,
+  ];
+
+  /** The media the control starts. */
+  declare media: HTMLMediaElement | undefined;
+
+  /** The media, once it was to start by itself. */
+  #started: HTMLMediaElement | undefined;
+
+  constructor() {
+    super();
+    this.media = undefined;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.#started !== undefined) {
+      const start = () => this.#start();
+      // After the update of the item now under way, which may ask for this
+      // code to renew the media's asset URL.
+      setTimeout(() => {
+        import("./asset-renewal.js").then(start, start);
+      });
+    }
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    const { media } = this;
+    if (!changed.has("media") || !media?.autoplay || media.controls) {
+      return;
+    }
+    this.#started = media;
+    media.addEventListener("playing", () => {
+      if (this.shadowRoot?.activeElement) {
+        // The control leaves, and its focus would be lost with it. Where the
+        // volume has no control, as on an iPhone, the focus keeps its place.
+        this.shadowRoot.querySelector("span")?.focus();
+        (this.previousElementSibling as HTMLElement | null)?.focus();
+      }
+      this.requestUpdate();
+    });
+    for (const stop of ["pause", "error"]) {
+      media.addEventListener(stop, () => this.requestUpdate());
+    }
+    this.#start();
+  }
+
+  /** Whether the media stands still in the page before its end. */
+  get #isWaiting(): boolean {
+    const media = this.#started;
+    return (
+      media !== undefined &&
+      this.isConnected &&
+      !media.ended &&
+      (media.paused || hasFailed(media))
+    );
+  }
+
+  /** Starts the media where it stands still. */
+  #start(): void {
+    if (this.#isWaiting) {
+      this.#started?.play().catch(() => this.requestUpdate());
+    }
+  }
+
+  protected override render() {
+    const { language, strings } = this.locale;
+    return html`<span tabindex="-1"
+      >${
+        this.#isWaiting
+          ? html`<button
+              class="provatia-button"
+              part="start"
+              lang=${language}
+              @click=${() => {
+                // A play that fails leaves the control, which starts it again.
+                if (this.#started !== undefined) {
+                  playMedia(this.#started).catch(() => undefined);
+                }
+              }}
+            >
+              ${strings.media.play}
+            </button>`
+          : nothing
+      }</span
+    >`;
+  }
+}
+
+customElements.define("provatia-media-start", ProvatiaMediaStart);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "provatia-media-start": ProvatiaMediaStart;
+  }
+}

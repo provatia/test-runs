@@ -1,0 +1,118 @@
+{
+  "title": "A drawing interaction takes a file in the format of its canvas, which its file or its type tells, and refuses one of another format",
+  "features": ["Q-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.4.3 Drawing Interaction",
+      "quote": "It must be bound to a response variable with base-type file and single cardinality. The result is a file in the same format as the original image."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.2.20 Drawing Interaction",
+      "quote": "The image specified within one of the aforementioned elements acts as the canvas on which the drawing takes place."
+    }
+  ],
+  "interpretations": ["INT-035"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": { "item": { "variables": { "ON_PNG": { "base": null } } } }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ON_PNG": {
+            "base": {
+              "file": {
+                "data": "/9j/4AAQSkZJRgABAQ==",
+                "mime": "image/jpeg",
+                "name": "triangle.jpg"
+              }
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ON_SVG": {
+            "base": {
+              "file": {
+                "data": "/9j/4AAQSkZJRgABAQ==",
+                "mime": "image/jpeg",
+                "name": "triangle.jpg"
+              }
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ON_PNG": {
+            "base": {
+              "file": {
+                "data": "iVBORw0KGgo=",
+                "mime": "image/png",
+                "name": "triangle.png"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "ON_PNG": {
+              "base": {
+                "file": { "mime": "image/png", "name": "triangle.png" }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ON_SVG": {
+            "base": {
+              "file": {
+                "data": "PHN2Zy8+",
+                "mime": "image/svg+xml",
+                "name": "triangle.svg"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "ON_SVG": {
+              "base": {
+                "file": { "mime": "image/svg+xml", "name": "triangle.svg" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

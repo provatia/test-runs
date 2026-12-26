@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="text-entry-string-identifier" title="Moons and minutes" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="MOONS" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="MOONS_TYPED" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="MINUTES" cardinality="single" base-type="float"/>
+  <qti-response-declaration identifier="MINUTES_TYPED" cardinality="single" base-type="string"/>
+  <qti-item-body>
+    <p>Mars has <qti-text-entry-interaction response-identifier="MOONS" string-identifier="MOONS_TYPED"/> moons.</p>
+    <qti-extended-text-interaction response-identifier="MINUTES" string-identifier="MINUTES_TYPED">
+      <qti-prompt>How many minutes does light from the Sun take to reach the Earth, to one decimal place?</qti-prompt>
+    </qti-extended-text-interaction>
+  </qti-item-body>
+</qti-assessment-item>

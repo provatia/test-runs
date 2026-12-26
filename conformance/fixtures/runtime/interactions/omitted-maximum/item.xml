@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="interactions-omitted-maximum" title="Two lakes" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="CHOICE" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTTEXT" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTSPOT" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="POSITION" cardinality="multiple" base-type="point"/>
+  <qti-response-declaration identifier="ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GAP" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="GRAPHIC_GAP" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="POINTS" cardinality="multiple" base-type="point"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="CHOICE">
+      <qti-prompt>On which shore of the lake does the river enter?</qti-prompt>
+      <qti-simple-choice identifier="North">North</qti-simple-choice>
+      <qti-simple-choice identifier="South">South</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-hottext-interaction response-identifier="HOTTEXT">
+      <qti-prompt>Which word is wrong?</qti-prompt>
+      <p>The <qti-hottext identifier="Upper">upper</qti-hottext> lake is deeper than the <qti-hottext identifier="Lower">lower</qti-hottext> one.</p>
+    </qti-hottext-interaction>
+    <qti-hotspot-interaction response-identifier="HOTSPOT">
+      <qti-prompt>Which lake is the deeper?</qti-prompt>
+      <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
+      <qti-hotspot-choice identifier="West" shape="circle" coords="50,50,20" hotspot-label="The western lake"/>
+      <qti-hotspot-choice identifier="East" shape="circle" coords="150,50,20" hotspot-label="The eastern lake"/>
+    </qti-hotspot-interaction>
+    <qti-position-object-stage>
+      <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
+      <qti-position-object-interaction response-identifier="POSITION">
+        <img src="boat.svg" alt="A boat" width="20" height="20"/>
+      </qti-position-object-interaction>
+    </qti-position-object-stage>
+    <qti-associate-interaction response-identifier="ASSOCIATE">
+      <qti-prompt>Which two lakes lie in one region?</qti-prompt>
+      <qti-simple-associable-choice identifier="Como" match-max="0">Como</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Garda" match-max="0">Garda</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Iseo" match-max="0">Iseo</qti-simple-associable-choice>
+    </qti-associate-interaction>
+    <qti-match-interaction response-identifier="MATCH">
+      <qti-prompt>Is each lake deep or shallow?</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Baikal" match-max="0">Baikal</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Erie" match-max="0">Erie</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Deep" match-max="0">Deep</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Shallow" match-max="0">Shallow</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-gap-match-interaction response-identifier="GAP">
+      <qti-prompt>Complete the sentences.</qti-prompt>
+      <qti-gap-text identifier="Tanganyika" match-max="0">Tanganyika</qti-gap-text>
+      <qti-gap-text identifier="Chad" match-max="0">Chad</qti-gap-text>
+      <p>The deeper lake: <qti-gap identifier="Deeper"/>. The shallower lake: <qti-gap identifier="Shallower"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-graphic-associate-interaction response-identifier="GRAPHIC_ASSOCIATE">
+      <qti-prompt>Connect two lakes that a river joins.</qti-prompt>
+      <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
+      <qti-associable-hotspot identifier="Huron" shape="circle" coords="50,50,20" hotspot-label="Huron" match-max="0"/>
+      <qti-associable-hotspot identifier="Michigan" shape="circle" coords="150,50,20" hotspot-label="Michigan" match-max="0"/>
+      <qti-associable-hotspot identifier="Superior" shape="circle" coords="100,50,20" hotspot-label="Superior" match-max="0"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="GRAPHIC_GAP">
+      <qti-prompt>Mark the water of each lake.</qti-prompt>
+      <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
+      <qti-gap-text identifier="Fresh" match-max="0">Fresh</qti-gap-text>
+      <qti-gap-text identifier="Salt" match-max="0">Salt</qti-gap-text>
+      <qti-associable-hotspot identifier="Left" shape="circle" coords="50,50,20" hotspot-label="The lake on the left" match-max="0"/>
+      <qti-associable-hotspot identifier="Right" shape="circle" coords="150,50,20" hotspot-label="The lake on the right" match-max="0"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-select-point-interaction response-identifier="POINTS">
+      <qti-prompt>Mark the mouth of the river.</qti-prompt>
+      <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
+    </qti-select-point-interaction>
+  </qti-item-body>
+</qti-assessment-item>

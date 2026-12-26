@@ -1,0 +1,449 @@
+/** The list of an examination's candidates as a file. */
+import type {
+  Entry,
+  ExaminationInFull,
+  Me,
+  TakenList,
+} from "@provatia/platform-client";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+
+import { ENGLISH as CANDIDATES } from "../../../../src/locales/candidates/english.ts";
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { ENGLISH as LISTS } from "../../../../src/locales/list-entry/english.ts";
+import { ExaminationCandidates } from "../../../../src/screens/examinations/candidates.tsx";
+import {
+  readWorkbook,
+  writeWorkbook,
+} from "../../../../src/spreadsheets/workbook.ts";
+import { Toasts } from "../../../../src/toast.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  giveList,
+  press,
+  settle,
+  shownButton,
+  showScreen,
+} from "../../../support.tsx";
+import {
+  COORDINATOR,
+  DRAFT,
+  INVIGILATOR_OF_LAB_2,
+  refusal,
+} from "./support.ts";
+
+const WORDS = EXAMINATIONS.examinations;
+
+const HEADINGS = [
+  LISTS.headings.reference,
+  LISTS.headings.name,
+  LISTS.headings.room,
+  "Nilai SKD",
+  LISTS.headings.context_values,
+];
+
+const NOTHING: TakenList = {
+  entered: 0,
+  registered: 0,
+  unchanged: 0,
+  released: 0,
+  changes: [],
+};
+
+/** The entry of `name`, with `reference`, and what else it holds. */
+function entryOf(
+  reference: string,
+  name: string,
+  held: Partial<Entry> = {},
+): Entry {
+  return {
+    id: reference,
+    candidate_record: reference,
+    name,
+    reference,
+    state: "absent",
+    attempt_count: 0,
+    attempt_open: false,
+    room: null,
+    created_at: "2027-01-11T08:00:00Z",
+    ...held,
+  };
+}
+
+const ANI = entryOf("P001", "Ani", {
+  room: "Sabtu pagi",
+  context_values: { CHOSEN: { list: { identifier: ["PSI"] } } },
+  outcomes: { SKD: 398 },
+});
+const BUDI = entryOf("P002", "Budi", { outcomes: { SKD: 377 } });
+const CITRA = entryOf("P003", "Citra");
+const DIAN = entryOf("P004", "Dian", { state: "withdrawn" });
+
+/** A list as the screen sends it. */
+interface SentList {
+  readonly candidates: readonly { readonly reference: string }[];
+  readonly preview?: boolean;
+  readonly reason?: string;
+}
+
+/** The score and the part that {@link showCandidates} needs of each. */
+const NEEDS: ExaminationInFull["candidate_needs"] = {
+  scores: [
+    {
+      identifier: "SKD",
+      label: "Nilai SKD",
+      number_type: "float",
+      minimum: 0,
+      maximum: 550,
+    },
+  ],
+  parts: [{ identifier: "PSI", title: "Psikotes", variable: "CHOSEN" }],
+};
+
+const ADMINISTRATOR: Me = {
+  ...COORDINATOR,
+  roles: ["administrator"],
+  scopes: ["examinations:write", "candidates:write", "results:write"],
+};
+
+/**
+ * The candidates `entries` of a draft that needs `needs` of each and has
+ * `rooms`, as `me` sees them, whose lists `answer` answers.
+ */
+function showCandidates(
+  entries: readonly Entry[],
+  answer: (list: SentList) => unknown = () => NOTHING,
+  rooms: ExaminationInFull["rooms"] = [],
+  needs = NEEDS,
+  me = ADMINISTRATOR,
+) {
+  const sent: SentList[] = [];
+  answerRequests((path, body) => {
+    if (path.endsWith("/entries/import")) {
+      const list = JSON.parse(body ?? "") as SentList;
+      sent.push(list);
+      return answer(list);
+    }
+    return path.includes("/entries")
+      ? { data: entries }
+      : {
+          ...DRAFT,
+          rooms,
+          entries: entries.length,
+          candidate_needs: needs,
+        };
+  });
+  const { host } = showScreen(
+    <Toasts>
+      <ExaminationCandidates id="exm_1" me={me} />
+    </Toasts>,
+  );
+  return { host, sent };
+}
+
+/** The files that the page saves from here on, none of which leaves it. */
+function savedFiles(): readonly Blob[] {
+  const saved: Blob[] = [];
+  const address = vi
+    .spyOn(URL, "createObjectURL")
+    .mockImplementation((content) => {
+      if (content instanceof Blob) {
+        saved.push(content);
+      }
+      return "blob:saved";
+    });
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => undefined);
+  onTestFinished(() => {
+    address.mockRestore();
+    click.mockRestore();
+  });
+  return saved;
+}
+
+/** The cells of the rows of `workbook`. */
+async function cellsOf(workbook: Blob | undefined): Promise<unknown> {
+  const rows = await readWorkbook(workbook ?? new Blob());
+  return rows.map(({ cells }) => cells);
+}
+
+/** The texts of the cells of the table that `host` shows, by row. */
+function faultsOf(host: HTMLElement): readonly (readonly string[])[] {
+  return [...host.querySelectorAll("tbody tr")].map((row) =>
+    [...row.children].map((cell) => cell.textContent),
+  );
+}
+
+/** platform/staff-interface/examinations#List saved, corrected, and entered */
+test("the list saved is entered again with two scores changed, each shown from what to what first", async () => {
+  const saved = savedFiles();
+  const { host, sent } = showCandidates([ANI, BUDI, CITRA], ({ preview }) => ({
+    ...NOTHING,
+    unchanged: 1,
+    changes: [
+      {
+        reference: "P002",
+        room: null,
+        context_values: {},
+        outcomes: { SKD: 377 },
+      },
+      { reference: "P003", room: null, context_values: {}, outcomes: {} },
+    ],
+    ...(preview === true ? {} : { entered: 0 }),
+  }));
+  await expect.poll(() => host.querySelectorAll("li").length).toBe(3);
+  press(await shownButton(host, WORDS.list.download));
+  await expect.poll(() => saved).toHaveLength(1);
+  expect(await cellsOf(saved[0])).toEqual([
+    HEADINGS,
+    ["P001", "Ani", "Sabtu pagi", "398", "Psikotes"],
+    ["P002", "Budi", "", "377"],
+    ["P003", "Citra"],
+  ]);
+
+  const corrected = await writeWorkbook(HEADINGS, [
+    ["P001", "Ani", "Sabtu pagi", 398, "psikotes "],
+    ["P002", "Budi", "", "387"],
+    ["P003", "Citra", "", 366],
+  ]);
+  giveList(host, corrected, "SKB.xlsx");
+  const change = await shownButton(host, WORDS.list.changeScores(2));
+  expect(host.querySelector("h1")?.textContent).toBe(
+    WORDS.list.wouldChangeScores(2, "Nilai SKD"),
+  );
+  expect(host.textContent).toContain(WORDS.list.same(1));
+  expect(
+    [...host.querySelectorAll("li")].map((row) => row.textContent),
+  ).toEqual([
+    `BudiP002Nilai SKD: ${CANDIDATES.becomes("377", "387")}`,
+    `CitraP003Nilai SKD: ${CANDIDATES.becomes(WORDS.list.nothing, "366")}`,
+  ]);
+  const candidates = [
+    {
+      reference: "P001",
+      name: "Ani",
+      room: "Sabtu pagi",
+      context_values: { CHOSEN: { list: { identifier: ["PSI"] } } },
+      outcomes: { SKD: 398 },
+    },
+    { reference: "P002", name: "Budi", outcomes: { SKD: 387 } },
+    { reference: "P003", name: "Citra", outcomes: { SKD: 366 } },
+  ];
+  expect(sent).toEqual([{ preview: true, candidates }]);
+
+  await userEvent.click(change);
+  await expect.poll(() => host.textContent).toContain(WORDS.list.entered(0, 2));
+  expect(sent.at(-1)).toEqual({ candidates });
+  expect(host.querySelector("h1")?.textContent).toBe(WORDS.entries);
+});
+
+/** platform/staff-interface/examinations#Scores and parts of one name in a list */
+test("the list saved is entered again as it was where a test calls two scores and two parts alike", async () => {
+  const saved = savedFiles();
+  const held = entryOf("P001", "Ani", {
+    context_values: { CHOSEN: { list: { identifier: ["PHYS2", "CHEM"] } } },
+    outcomes: { FIRST: 60, SECOND: 70 },
+  });
+  const { host, sent } = showCandidates([held], () => NOTHING, [], {
+    scores: ["FIRST", "SECOND"].map((identifier) => ({
+      identifier,
+      label: "Nilai SKD",
+      number_type: "float",
+    })),
+    parts: [
+      { identifier: "PHYS1", title: "Fisika", variable: "CHOSEN" },
+      { identifier: "PHYS2", title: "Fisika", variable: "CHOSEN" },
+      { identifier: "CHEM", title: "Kimia; praktik", variable: "CHOSEN" },
+    ],
+  });
+  press(await shownButton(host, WORDS.list.download));
+  await expect.poll(() => saved).toHaveLength(1);
+  giveList(host, saved[0] ?? "", "SKB.xlsx");
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      {
+        preview: true,
+        candidates: [
+          {
+            reference: held.reference,
+            name: held.name,
+            context_values: held.context_values,
+            outcomes: held.outcomes,
+          },
+        ],
+      },
+    ]);
+});
+
+/** platform/staff-interface/examinations#List of candidates with faults */
+test("each fault of a list stands with its line and what may stand there, whoever finds it", async () => {
+  const { host } = showCandidates([ANI], () =>
+    Response.json(
+      ...refusal(422, "invalid_request", [
+        { field: "/candidates/1/name", detail: "is not the name" },
+      ]),
+    ),
+  );
+  await shownButton(host, WORDS.list.download);
+  // Headings in the other language, as a colleague saved them.
+  giveList(
+    host,
+    "Nomor;Nama;Nilai SKD;Bagian pilihan\nP001;Ani;4000;\nP002;Bud;387;Psikotest\nP001;;400;\n",
+    "SKB.csv",
+  );
+  await expect
+    .poll(() => faultsOf(host))
+    .toEqual([
+      ["2", "Nilai SKD", "4000", WORDS.list.scoreRule(false, "0", "550")],
+      [
+        "3",
+        LISTS.headings.context_values,
+        "Psikotest",
+        expect.stringContaining("Psikotes"),
+      ],
+      ["3", LISTS.headings.name, "Bud", WORDS.list.nameRule],
+      ["4", LISTS.headings.reference, "P001", LISTS.alsoAt(2)],
+    ]);
+  expect(host.querySelector("h1")?.textContent).toBe(LISTS.toCorrect(3));
+});
+
+/** platform/staff-interface/examinations#Released scores in a list */
+test("a list that changes released scores is sent with the one reason it asks for, and is held already where its first answer was lost", async () => {
+  const { host, sent } = showCandidates([ANI, BUDI], ({ reason }) =>
+    reason === undefined
+      ? {
+          ...NOTHING,
+          released: 2,
+          changes: [ANI, BUDI].map(({ reference, room, outcomes }) => ({
+            reference,
+            room,
+            context_values: {},
+            outcomes,
+          })),
+        }
+      : { ...NOTHING, unchanged: 2 },
+  );
+  await shownButton(host, WORDS.list.download);
+  giveList(host, "Number,Nilai SKD\nP001,400\nP002,387\n", "SKB.csv");
+  await userEvent.click(await shownButton(host, WORDS.list.changeScores(2)));
+  await expect.poll(() => host.textContent).toContain(WORDS.scoreReasonRule);
+  expect(sent).toHaveLength(1);
+  const [field] = host.querySelectorAll<HTMLInputElement>("[type=text]");
+  expect(document.activeElement).toBe(field);
+  await userEvent.fill(field ?? host, "Corrected list of the first stage");
+  await userEvent.click(buttonOf(host, WORDS.list.changeScores(2)));
+  await expect
+    .poll(() => sent.at(-1)?.reason)
+    .toBe("Corrected list of the first stage");
+  expect(sent).toHaveLength(2);
+  await expect.poll(() => host.textContent).toContain(WORDS.list.same(2));
+});
+
+/** platform/staff-interface/examinations#Room spelt otherwise in a list */
+test("a list says which rooms it brings to an examination that has others, and is entered with them", async () => {
+  const list = "Number,Name,Room\nP001,Ani,Lab 2\nP002,Budi,Lab2\n";
+  const answer = () => ({ ...NOTHING, entered: 2 });
+  const { host, sent } = showCandidates([], answer, [
+    { name: "Lab 2", entries: 0 },
+  ]);
+  await shownButton(host, LISTS.downloadEmpty);
+  giveList(host, list, "SKB.csv");
+  const enter = await shownButton(host, WORDS.list.enter(2));
+  expect(host.textContent).toContain("1 new room: Lab2.");
+  await userEvent.click(enter);
+  await expect.poll(() => sent).toHaveLength(2);
+  expect(sent[1]?.candidates).toEqual([
+    { reference: "P001", name: "Ani", room: "Lab 2" },
+    { reference: "P002", name: "Budi", room: "Lab2" },
+  ]);
+
+  // Where there is no room yet, each is new, and none is another misspelt.
+  const { host: ofNone } = showCandidates([], answer);
+  await shownButton(ofNone, LISTS.downloadEmpty);
+  giveList(ofNone, list, "SKB.csv");
+  await shownButton(ofNone, WORDS.list.enter(2));
+  expect(ofNone.textContent).not.toContain("new room");
+});
+
+/** platform/staff-interface/examinations#Room of one's own not chosen */
+test("a list that names no room enters each in that of the invigilator, and leaves whoever is entered where they are", async () => {
+  const { host, sent } = showCandidates(
+    [entryOf("P001", "Ani", { room: "Lab 2" })],
+    () => ({ ...NOTHING, entered: 1, unchanged: 1 }),
+    [{ name: "Lab 2", entries: 1 }],
+    NEEDS,
+    INVIGILATOR_OF_LAB_2,
+  );
+  await shownButton(host, WORDS.list.download);
+  giveList(host, "Number,Name\nP001,Ani\nP002,Budi\n", "SKB.csv");
+  await expect
+    .poll(() => sent.map(({ candidates }) => candidates))
+    .toEqual([
+      [
+        { reference: "P001", name: "Ani" },
+        { reference: "P002", name: "Budi", room: "Lab 2" },
+      ],
+    ]);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.list.usualRoom("Lab 2"));
+});
+
+/** platform/staff-interface/examinations#List longer than one request takes */
+test("a list longer than a request takes is looked at whole before any of it is entered, each fault at its line", async () => {
+  const { host, sent } = showCandidates([], ({ candidates }) =>
+    candidates.length === 1000
+      ? { ...NOTHING, entered: 1000 }
+      : Response.json(
+          ...refusal(422, "invalid_request", [
+            { field: "/candidates/0/name", detail: "is not the name" },
+          ]),
+        ),
+  );
+  await shownButton(host, LISTS.downloadEmpty);
+  const rows = Array.from(
+    { length: 1001 },
+    (_, place) => `P${String(place)},Candidate`,
+  );
+  giveList(host, ["Number,Name", ...rows].join("\n"), "SKB.csv");
+  await expect
+    .poll(() => faultsOf(host))
+    .toEqual([["1002", LISTS.headings.name, "Candidate", WORDS.list.nameRule]]);
+  expect(
+    sent.map(({ candidates, preview }) => [candidates.length, preview]),
+  ).toEqual([
+    [1000, true],
+    [1, true],
+  ]);
+});
+
+/** platform/staff-interface/examinations#Two candidates without the score */
+test("who has no score yet is counted and shown alone, in the list and in the file of it", async () => {
+  const saved = savedFiles();
+  const eka = entryOf("P005", "Eka");
+  const { host } = showCandidates([ANI, CITRA, DIAN, eka]);
+  const names = () =>
+    [...host.querySelectorAll("li a")].map((link) => link.textContent);
+  await expect.poll(names).toEqual(["Ani", "Citra", "Dian", "Eka"]);
+  expect(host.textContent).toContain(
+    `${WORDS.eachNeeds("Nilai SKD, from 0 to 550")} ${WORDS.eachChooses}`,
+  );
+  expect(host.querySelector("main mark, mark")?.textContent).toBe(
+    WORDS.without(2, "Nilai SKD"),
+  );
+  await userEvent.click(buttonOf(host, WORDS.showThemOnly));
+  await expect.poll(names).toEqual(["Citra", "Eka"]);
+  press(buttonOf(host, WORDS.list.download));
+  await expect.poll(() => saved).toHaveLength(1);
+  expect(await cellsOf(saved[0])).toEqual([
+    HEADINGS,
+    ["P003", "Citra"],
+    ["P005", "Eka"],
+  ]);
+  settle();
+  await userEvent.click(buttonOf(host, WORDS.showEveryone));
+  await expect.poll(names).toHaveLength(4);
+});

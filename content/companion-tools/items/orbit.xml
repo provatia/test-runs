@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="orbit" title="The year of Mars" time-dependent="false" xml:lang="en">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="UNIT" cardinality="single" base-type="string"/>
+  <qti-companion-materials-info>
+    <qti-calculator>
+      <qti-calculator-type>scientific</qti-calculator-type>
+      <qti-description>A scientific calculator</qti-description>
+    </qti-calculator>
+    <qti-digital-material label="Orbital periods" mime-type="text/plain"><qti-file-href>../materials/periods.txt</qti-file-href></qti-digital-material>
+  </qti-companion-materials-info>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-prompt>Mars takes 687 Earth days to orbit the Sun. About how many Earth years is that?</qti-prompt>
+      <qti-simple-choice identifier="One">1.0</qti-simple-choice>
+      <qti-simple-choice identifier="Two">1.9</qti-simple-choice>
+    </qti-choice-interaction>
+    <p>Name the unit of your answer: <qti-text-entry-interaction response-identifier="UNIT" expected-length="10"/></p>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,24 @@
+/*
+ * The ring of the part `focus` in a component of the player, where the control
+ * that the keyboard is on cannot wear it: around the `provatia-frame` of a
+ * control that is not seen, or beneath whose own ring a browser paints no band,
+ * as WebKit does for a range and every browser for SVG; and around a control
+ * that a page places in the component's slot.
+ */
+::slotted(:focus-visible),
+.provatia-frame:has(:focus-visible) {
+  outline: var(--provatia-semantic-size-focus-width) solid
+    var(--provatia-semantic-color-focus);
+  outline-offset: var(--provatia-semantic-size-focus-offset);
+  box-shadow: 0 0 0 var(--provatia-semantic-size-halo-default)
+    var(--provatia-semantic-color-surface-default);
+}
+
+:where(.provatia-frame) {
+  border-radius: var(--provatia-semantic-radius-control);
+}
+
+.provatia-frame :focus-visible {
+  outline: none;
+  box-shadow: none;
+}

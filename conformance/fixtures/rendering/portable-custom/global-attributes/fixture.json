@@ -1,0 +1,40 @@
+{
+  "title": "A portable custom interaction keeps its id, the language and direction it declares, and its role and ARIA states and properties",
+  "features": ["A-2a", "Q-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-2b ARIA Full",
+      "quote": "Support for all the ARIA 1.0, 1.1 and 1.2 features for all content that could be delivered to candidates, proctors, scorers, and tutors."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.13 The Accessibility Features",
+      "quote": "WAI-ARIA - allows the ARIA annotations to be used on the HTML and interaction tags."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.15.3 \"lang\" Characteristic Description",
+      "quote": "This is the preferred approach for identifying the primary language for an element."
+    }
+  ],
+  "scenarios": [
+    "player/accessibility#Alternative text and labels from content"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "portable-custom",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The portable custom interaction"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,88 @@
+# The targets the release build supports: `pnpm build-release` builds for its
+# host's target and refuses any other, and the release images build for the
+# musl target of their host. Windows is not one, since the binaries stop on
+# Unix signals (crates/provatia-service/src/serve.rs), and WASI is not one,
+# where reqwest would bring certificates under a licence outside the list.
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "aarch64-apple-darwin",
+]
+
+# The licences a released crate or package may bundle, which
+# scripts/check-licences.ts also reads.
+[licenses]
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+# The list is a policy, so an entry no current crate uses is kept.
+unused-allowed-license = "allow"
+# Reached through jsonschema, from the tests and the conformance tool only.
+exceptions = [{ allow = ["MIT-0"], crate = "borrow-or-share" }]
+# The licences of the workspace's own crates, which are not published, are
+# for scripts/check-licences.ts.
+private = { ignore = true }
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+# An advisory of a flaw fails wherever the crate stands, one of unsoundness
+# included. One that calls a crate unmaintained fails for a crate that the
+# workspace depends on itself: one that another crate brings is that crate's
+# to replace.
+[advisories]
+unsound = "all"
+unmaintained = "workspace"
+
+# One version of each crate, and no wildcard requirement. Each skipped version
+# is the older one a dependency requires beside the newer one in use.
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+# Workspace crates depend on each other by path, and are not published.
+allow-wildcard-paths = true
+# The layers of the workspace: a crate named here is used by its wrappers
+# alone, tests included. The kernel and the assessment platform are used
+# through their public APIs, and name themselves, since an empty list bans
+# them here too. The conformance runner does not share code with the runtime
+# it judges; tests score with the runtime the questions that authors write,
+# the tests that the platform assembles, and the templates of the testing
+# programmes.
+deny = [
+    { crate = "provatia-kernel", wrappers = ["provatia-kernel"] },
+    { crate = "provatia-platform", wrappers = ["provatia-platform"] },
+    { crate = "provatia-qti-runtime", wrappers = [
+        "provatia-authoring",
+        "provatia-kernel",
+        "provatia-platform",
+        "provatia-programmes",
+        "provatia-runtime-adapter",
+    ] },
+]
+skip = [
+    { crate = "base64@0.22.1", reason = "required by sqlx-core" },
+    { crate = "crypto-common@0.1.6", reason = "required by digest 0.10" },
+    { crate = "digest@0.10.7", reason = "required by crc-fast, of object_store" },
+    { crate = "getrandom@0.3.4", reason = "required by jsonschema" },
+    { crate = "hashbrown@0.16.1", reason = "required by hashlink, of sqlx-core" },
+    { crate = "miniz_oxide@0.8.9", reason = "required by png, of image" },
+    { crate = "nix@0.31.4", reason = "required by object_store" },
+    { crate = "quick-xml@0.41.0", reason = "required by object_store" },
+    { crate = "rand@0.9.5", reason = "required by opentelemetry_sdk" },
+    { crate = "rand_core@0.9.5", reason = "required by rand 0.9" },
+    { crate = "syn@2.0.119", reason = "required by jni-macros, jni-sys-macros, and prost-derive" },
+    { crate = "tower-http@0.6.11", reason = "required by reqwest" },
+    { crate = "untrusted@0.7.1", reason = "required by aws-lc-rs" },
+]

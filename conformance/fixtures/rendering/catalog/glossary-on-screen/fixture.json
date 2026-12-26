@@ -1,0 +1,48 @@
+{
+  "title": "An active glossary-on-screen support shows the definition of the glossary card when the candidate opens it at the term that refers to its catalog, and not that of a term left alone",
+  "features": ["I-14", "A-15"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-15 Glossary (on-screen)",
+      "quote": "The word or phrase will have some form of highlighting to indicate a glossary term that can be clicked to reveal the definition."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    }
+  ],
+  "scenarios": [
+    "player/accessibility#Every predefined card support",
+    "player/accessibility#Glossary entry"
+  ],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "actions": [
+    {
+      "type": "open",
+      "support": "glossary-on-screen",
+      "text": "orbit"
+    }
+  ],
+  "expect": {
+    "shown": [
+      {
+        "text": "The path one body takes around another."
+      }
+    ],
+    "hidden": [
+      {
+        "text": "One turn of a body around its own axis."
+      }
+    ]
+  }
+}

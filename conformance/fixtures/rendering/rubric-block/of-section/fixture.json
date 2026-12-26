@@ -1,0 +1,41 @@
+{
+  "title": "A rubric block for candidates of the section that holds the item is shown with the item, and one for scorers is not",
+  "features": ["S-5", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-5 Rubric Block",
+      "quote": "The container for the rubric block content. A rubric block identifies part of the content that represents instructions to one or more of the actors that view the item."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.6 Rubric Blocks",
+      "quote": "A rubric block identifies part of the content that represents instructions (candidate instructions, scoring instructions, authoring instructions, etc.) to one or more of the actors that view the item in the context of their role."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.120.2 \"view\" Characteristic Description",
+      "quote": "The views in which the rubric block's content are to be shown."
+    }
+  ],
+  "scenarios": ["player/rendering#Rubric block"],
+  "subject": {
+    "item": "item.xml",
+    "test": "test.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Use a pencil"
+      },
+      {
+        "text": "Which planet is known as the red planet?"
+      }
+    ],
+    "hidden": [
+      {
+        "text": "Accept only Mars."
+      }
+    ]
+  }
+}

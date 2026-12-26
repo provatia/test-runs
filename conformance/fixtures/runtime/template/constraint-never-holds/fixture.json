@@ -1,0 +1,33 @@
+{
+  "title": "A template constraint that is NULL counts as false, and once it has been so on the last run allowed, the template variables keep their default values, the rule after it runs, and the text prints the default",
+  "features": ["I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.150 TemplateConstraint Class Description",
+      "quote": "If the expression is 'false' (including if the expression is NULL), the template variables are set to their default values and qti-template-processing is restarted;"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.150 TemplateConstraint Class Description",
+      "quote": "In the event that the maximum number of iterations is reached, any default values provided for the variables during declaration are used."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "variables": {
+            "A": { "base": { "integer": 3 } },
+            "B": { "base": { "integer": 4 } }
+          },
+          "presented": { "number": { "text": "The number is 3." } }
+        }
+      }
+    }
+  ]
+}

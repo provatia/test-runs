@@ -1,0 +1,715 @@
+{
+  "title": "Each interaction keeps its id, the language and direction it declares, and its role and ARIA states and properties; each kind of choice keeps on its content the id, classes, language, and direction it declares, and on its control the ARIA attributes, but the role and states the control reports; a choice with no control of its own keeps them all on its content",
+  "features": [
+    "A-2a",
+    "A-2b",
+    "I-6",
+    "Q-1",
+    "Q-2",
+    "Q-3",
+    "Q-4",
+    "Q-5",
+    "Q-6",
+    "Q-7",
+    "Q-8",
+    "Q-9",
+    "Q-10",
+    "Q-11",
+    "Q-12",
+    "Q-13",
+    "Q-14",
+    "Q-15",
+    "Q-17",
+    "Q-18",
+    "Q-19",
+    "Q-20",
+    "Q-21"
+  ],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-2b ARIA Full",
+      "quote": "Support for all the ARIA 1.0, 1.1 and 1.2 features for all content that could be delivered to candidates, proctors, scorers, and tutors."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.13 The Accessibility Features",
+      "quote": "WAI-ARIA - allows the ARIA annotations to be used on the HTML and interaction tags."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.15.3 \"lang\" Characteristic Description",
+      "quote": "This is the preferred approach for identifying the primary language for an element."
+    }
+  ],
+  "scenarios": [
+    "player/accessibility#Alternative text and labels from content"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "associate",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The associate interaction"
+        }
+      },
+      {
+        "id": "associable-mars",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        }
+      },
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "ASSOCIATE",
+          "choice": "A"
+        },
+        "attributes": {
+          "aria-label": "The associable-mars"
+        }
+      },
+      {
+        "id": "choice",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-checked": "mixed",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-disabled": "false",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-keyshortcuts": "Alt+M",
+          "aria-label": "The choice interaction",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-owns": "planet-note",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-pressed": "false",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-selected": "false",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      {
+        "id": "simple-mars",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        }
+      },
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "CHOICE",
+          "choice": "Mars"
+        },
+        "attributes": {
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-keyshortcuts": "Alt+M",
+          "aria-label": "The simple-mars",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      {
+        "id": "drawing",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The drawing interaction"
+        }
+      },
+      {
+        "id": "end-attempt",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The end-attempt interaction"
+        }
+      },
+      {
+        "id": "extended-text",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The extended-text interaction"
+        }
+      },
+      {
+        "id": "gap-match",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The gap-match interaction"
+        }
+      },
+      {
+        "id": "gap-text-phobos",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        }
+      },
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "GAP_MATCH",
+          "choice": "G1"
+        },
+        "attributes": {
+          "aria-label": "The gap-text-phobos"
+        }
+      },
+      {
+        "id": "gap-larger",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-checked": "mixed",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-label": "The gap-larger",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-owns": "planet-note",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-pressed": "false",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-selected": "false",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      {
+        "id": "graphic-associate",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The graphic-associate interaction"
+        }
+      },
+      {
+        "id": "associable-mercury",
+        "language": "ms",
+        "attributes": {
+          "aria-label": "The associable-mercury"
+        }
+      },
+      {
+        "id": "graphic-gap-match",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The graphic-gap-match interaction"
+        }
+      },
+      {
+        "id": "gap-img-saturn",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        }
+      },
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "GRAPHIC_GAP_MATCH",
+          "choice": "IMG1"
+        },
+        "attributes": {
+          "aria-label": "The gap-img-saturn"
+        }
+      },
+      {
+        "id": "graphic-order",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The graphic-order interaction"
+        }
+      },
+      {
+        "id": "order-mercury",
+        "language": "ms",
+        "attributes": {
+          "aria-label": "The order-mercury"
+        }
+      },
+      {
+        "id": "hotspot",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The hotspot interaction"
+        }
+      },
+      {
+        "id": "hotspot-earth",
+        "language": "ms",
+        "attributes": {
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-label": "The hotspot-earth",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      {
+        "id": "hottext",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The hottext interaction"
+        }
+      },
+      {
+        "id": "hottext-orbit",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-keyshortcuts": "Alt+M",
+          "aria-label": "The hottext-orbit",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-owns": "planet-note",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-pressed": "false",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-selected": "false",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      {
+        "id": "inline-choice",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The inline-choice interaction"
+        }
+      },
+      {
+        "id": "label",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The label"
+        }
+      },
+      {
+        "id": "inline-two",
+        "language": "ms",
+        "direction": "ltr",
+        "attributes": {
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-keyshortcuts": "Alt+M",
+          "aria-label": "The inline-two",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      {
+        "id": "match",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The match interaction"
+        }
+      },
+      {
+        "id": "source-mariner",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        }
+      },
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "MATCH",
+          "choice": "M"
+        },
+        "attributes": {
+          "aria-label": "The source-mariner"
+        }
+      },
+      {
+        "id": "target-mars",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        }
+      },
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "MATCH",
+          "choice": "R1"
+        },
+        "attributes": {
+          "aria-label": "The target-mars"
+        }
+      },
+      {
+        "id": "media",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The media interaction"
+        }
+      },
+      {
+        "id": "order",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The order interaction"
+        }
+      },
+      {
+        "id": "order-earth",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-checked": "mixed",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-disabled": "false",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-keyshortcuts": "Alt+M",
+          "aria-label": "The order-earth",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-owns": "planet-note",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-pressed": "false",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-selected": "false",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      { "id": "stage" },
+      {
+        "id": "position-object",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The position-object interaction"
+        }
+      },
+      {
+        "id": "select-point",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The select-point interaction"
+        }
+      },
+      {
+        "id": "slider",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The slider interaction"
+        }
+      },
+      {
+        "id": "text-entry",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The text-entry interaction"
+        }
+      },
+      {
+        "id": "upload",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-label": "The upload interaction"
+        }
+      },
+      { "id": "simple-venus", "language": "ms" }
+    ]
+  }
+}

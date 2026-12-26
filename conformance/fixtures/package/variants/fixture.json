@@ -1,0 +1,42 @@
+{
+  "title": "A variant of an item resource names the item resource that is its alternative",
+  "features": ["P-12"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-12 Variant",
+      "quote": "the variant structure is used to contain the metadata that describes the conditions under which the alternative forms of an item are available to be used"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.6 Packaging Variants",
+      "quote": "add a 'variant' element with an 'identifierref' attribute value set to the identifier of a variant item resource"
+    }
+  ],
+  "interpretations": ["INT-037"],
+  "scenarios": ["qti/content-packages#Variant"],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "callisto-en",
+        "kind": "item",
+        "path": "en/callisto.xml",
+        "identifier": "callisto-en"
+      },
+      {
+        "resource": "callisto-es",
+        "kind": "item",
+        "path": "es/callisto.xml",
+        "identifier": "callisto-es"
+      }
+    ],
+    "variants": [
+      {
+        "resource": "callisto-en",
+        "identifier": "callisto-in-spanish",
+        "variant": "callisto-es"
+      }
+    ]
+  }
+}

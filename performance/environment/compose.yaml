@@ -1,0 +1,160 @@
+# The reference environment of specs/kernel/performance, its services
+# `kernel-1` and `kernel-2` with what they depend on; and that of
+# specs/platform/performance, `platform` and `platform-2` with what they
+# depend on.
+# lib/environment.ts starts either, and ../README.md draws both.
+name: provatia-performance
+
+x-kernel: &kernel
+  build:
+    context: ../..
+    target: kernel
+  image: provatia-kernel:performance
+  environment: &kernel-environment
+    PROVATIA_DATABASE_URL: postgres://provatia:provatia@postgres/provatia?sslmode=disable
+    PROVATIA_OBJECT_STORE_URL: file:///var/lib/provatia
+    PROVATIA_OPERATOR_CREDENTIAL: performance-performance-performance-performance
+  volumes:
+    - objects:/var/lib/provatia
+
+x-kernel-instance: &kernel-instance
+  <<: *kernel
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  # The two instances share a CPU, half of it for each.
+  cpuset: "0"
+  cpus: 0.5
+  mem_limit: 640m
+
+x-platform: &platform
+  build:
+    context: ../..
+    target: platform
+  image: provatia-platform:performance
+  environment: &platform-environment
+    PROVATIA_PLATFORM_DATABASE_URL: postgres://provatia:provatia@platform-postgres/provatia?sslmode=disable&application_name=platform
+    PROVATIA_PLATFORM_KERNEL_URL: http://nginx:8080
+    PROVATIA_PLATFORM_PUBLIC_URL: http://127.0.0.1:8183/
+    # The key of scripts/serve-local.sh.
+    PROVATIA_PLATFORM_SECRET_KEY: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+
+x-platform-instance: &platform-instance
+  <<: *platform
+  cpus: 0.5
+  mem_limit: 256m
+  depends_on:
+    platform-migrate:
+      condition: service_completed_successfully
+    nginx:
+      condition: service_started
+
+x-postgres: &postgres
+  image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+  environment: &postgres-environment
+    POSTGRES_USER: provatia
+    POSTGRES_PASSWORD: provatia
+  # Over TCP, on which the server that initialises the database on the first
+  # start does not listen.
+  healthcheck:
+    test: [CMD, pg_isready, --host=127.0.0.1, --username=provatia]
+    interval: 2s
+    retries: 15
+
+services:
+  postgres:
+    <<: *postgres
+    # shared_buffers is the quarter of the memory that PostgreSQL's
+    # documentation starts from, and effective_cache_size the rest, of the
+    # 768 MiB beside the log. max_wal_size is a soft limit, so it is half of
+    # the log's 256 MiB.
+    command: >-
+      postgres -c shared_buffers=192MB -c effective_cache_size=576MB
+      -c max_wal_size=128MB -c min_wal_size=32MB
+    environment:
+      <<: *postgres-environment
+      POSTGRES_INITDB_WALDIR: /var/lib/postgresql/wal
+    cpuset: "1-2"
+    cpus: 1.5
+    mem_limit: 1g
+    # Parallel queries' shared memory, for which Docker's 64 MiB can be short.
+    shm_size: 256m
+    # A flush of the write-ahead log to the disk of a development machine's
+    # virtual machine stalled for up to 1.44 s. These pages count towards
+    # the memory limit.
+    tmpfs:
+      - /var/lib/postgresql/wal:size=256m
+
+  migrate:
+    <<: *kernel
+    command: migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  kernel-1:
+    <<: *kernel-instance
+    # The name by which pg_stat_activity tells the instance's connections.
+    environment:
+      <<: *kernel-environment
+      PROVATIA_DATABASE_URL: postgres://provatia:provatia@postgres/provatia?sslmode=disable&application_name=kernel-1
+    ports:
+      - 127.0.0.1:8181:8080
+
+  kernel-2:
+    <<: *kernel-instance
+    ports:
+      - 127.0.0.1:8182:8080
+
+  platform-postgres:
+    <<: *postgres
+    command: postgres -c shared_buffers=128MB -c effective_cache_size=384MB
+    cpuset: "3"
+    cpus: 0.5
+    mem_limit: 512m
+
+  platform-migrate:
+    <<: *platform
+    command: migrate
+    depends_on:
+      platform-postgres:
+        condition: service_healthy
+
+  platform:
+    <<: *platform-instance
+    cpuset: "3"
+    ports:
+      - 127.0.0.1:8183:8082
+
+  # Holds the waiting requests of candidates whom an invigilator admits
+  # through `platform`, on the half of a CPU that the kernel's database
+  # leaves.
+  platform-2:
+    <<: *platform-instance
+    cpuset: "1-2"
+    environment:
+      <<: *platform-environment
+      PROVATIA_PLATFORM_DATABASE_URL: postgres://provatia:provatia@platform-postgres/provatia?sslmode=disable&application_name=platform-2
+    ports:
+      - 127.0.0.1:8184:8082
+
+  nginx:
+    image: nginx:1.31.10@sha256:a786635fd3c7b9a57ea089ab1c0713e510f3b548b65fe699ce3d59e4a926b37e
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      kernel-1:
+        condition: service_started
+      kernel-2:
+        condition: service_started
+
+  # Run by lib/k6.ts, and started with neither environment.
+  k6:
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    environment:
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ../k6:/scripts:ro
+
+volumes:
+  objects:

@@ -1,0 +1,240 @@
+{
+  "title": "18 of the thirty points of Mendengarkan's first three testlets, 12 of the nineteen of Merespons Kaidah's, and 18 of Membaca's thirty open the fourth of each; a right answer of each of the twelve scores 1 and a wrong one 0, and their 52 points give 523 on the scale and the predikat IV Madya",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "answers": {
+        "DENGAR_SINTAS": "ABCDABCB.."
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:05+07:00",
+      "answers": {
+        "DENGAR_SOSIAL": "ABCDABB..."
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:45+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:50+07:00",
+      "answers": {
+        "DENGAR_VOKASIONAL": "ABCDAC...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:05:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:05:20+07:00",
+      "answers": {
+        "DENGAR_AKADEMIK": "ABB......."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:05+07:00",
+      "answers": {
+        "KAIDAH_SINTAS": "ABCDAC."
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:35+07:00",
+      "answers": {
+        "KAIDAH_SOSIAL": "ABCDB."
+      }
+    },
+    {
+      "at": "2026-12-14T08:08:45+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:08:50+07:00",
+      "answers": {
+        "KAIDAH_VOKASIONAL": "ABCA.."
+      }
+    },
+    {
+      "at": "2026-12-14T08:09:45+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:09:50+07:00",
+      "answers": {
+        "KAIDAH_AKADEMIK": "AC...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:10:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:10:20+07:00",
+      "answers": {
+        "MEMBACA_SINTAS": "ABCDABCDB."
+      }
+    },
+    {
+      "at": "2026-12-14T08:12:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:12:35+07:00",
+      "answers": {
+        "MEMBACA_SOSIAL": "ABCDABB..."
+      }
+    },
+    {
+      "at": "2026-12-14T08:14:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:14:20+07:00",
+      "answers": {
+        "MEMBACA_VOKASIONAL": "ABCDB....."
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:35+07:00",
+      "answers": {
+        "MEMBACA_AKADEMIK": "AC........"
+      }
+    },
+    {
+      "at": "2026-12-14T08:16:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "DENGAR_SINTAS": {
+              "base": {
+                "float": 7
+              }
+            },
+            "DENGAR_SOSIAL": {
+              "base": {
+                "float": 6
+              }
+            },
+            "DENGAR_VOKASIONAL": {
+              "base": {
+                "float": 5
+              }
+            },
+            "DENGAR_AKADEMIK": {
+              "base": {
+                "float": 2
+              }
+            },
+            "KAIDAH_SINTAS": {
+              "base": {
+                "float": 5
+              }
+            },
+            "KAIDAH_SOSIAL": {
+              "base": {
+                "float": 4
+              }
+            },
+            "KAIDAH_VOKASIONAL": {
+              "base": {
+                "float": 3
+              }
+            },
+            "KAIDAH_AKADEMIK": {
+              "base": {
+                "float": 1
+              }
+            },
+            "MEMBACA_SINTAS": {
+              "base": {
+                "float": 8
+              }
+            },
+            "MEMBACA_SOSIAL": {
+              "base": {
+                "float": 6
+              }
+            },
+            "MEMBACA_VOKASIONAL": {
+              "base": {
+                "float": 4
+              }
+            },
+            "MEMBACA_AKADEMIK": {
+              "base": {
+                "float": 1
+              }
+            },
+            "UKBI": {
+              "base": {
+                "float": 52
+              }
+            },
+            "UKBI_SCALED": {
+              "base": {
+                "float": 523
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 523
+              }
+            },
+            "UKBI_SCALED_LEVEL": {
+              "base": {
+                "string": "IV Madya"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

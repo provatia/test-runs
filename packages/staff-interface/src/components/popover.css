@@ -1,0 +1,123 @@
+/*
+ * What a button opens stands under it where the browser can place it so, and
+ * in the middle of the screen otherwise.
+ */
+.provatia-popover {
+  /* It is in the top layer, of which the axe-core rules know nothing. */
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: calc(var(--provatia-semantic-size-column) / 2);
+  max-width: min(
+    var(--provatia-semantic-size-column),
+    calc(100% - 2 * var(--provatia-semantic-space-inset-control))
+  );
+  /* A form taller than the screen scrolls within it, its last field and
+     its button reachable. */
+  max-block-size: calc(100% - 2 * var(--provatia-semantic-space-gap-small));
+  overflow-y: auto;
+  padding: var(--provatia-semantic-space-gap-small);
+  font-size: var(--provatia-semantic-font-size-body);
+  font-weight: var(--provatia-semantic-font-weight-body);
+  line-height: var(--provatia-semantic-font-line-height-body);
+}
+
+/*
+ * Beneath its button where it fits there, or else above it. What is taller
+ * than the room of both stands beside the button, or over it on a phone.
+ */
+@supports (position-area: block-end) {
+  .provatia-popover {
+    inset: auto;
+    max-block-size: none;
+    margin: 0;
+    margin-block: var(--provatia-semantic-space-gap-small);
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-inline,
+      flip-block,
+      flip-block flip-inline,
+      --provatia-beside,
+      --provatia-over;
+  }
+}
+
+@position-try --provatia-beside {
+  margin: var(--provatia-semantic-space-gap-small);
+  position-area: span-all inline-end;
+  max-block-size: calc(100% - 2 * var(--provatia-semantic-space-gap-small));
+}
+
+@position-try --provatia-over {
+  margin: var(--provatia-semantic-space-gap-small);
+  position-area: span-all;
+  max-block-size: calc(100% - 2 * var(--provatia-semantic-space-gap-small));
+}
+
+/* What it offers in a list; a button under a form stands in line with that. */
+.provatia-popover > .provatia-button,
+.provatia-popover
+  > :is([data-stays-open], .staff-adding)
+  > .provatia-button:first-child {
+  display: flex;
+  width: 100%;
+  margin: 0;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.provatia-popover > .provatia-button:not(:disabled, [aria-disabled="true"]),
+.provatia-popover
+  > :is([data-stays-open], .staff-adding)
+  > .provatia-button:first-child:not(:disabled, [aria-disabled="true"]) {
+  color: var(--provatia-semantic-color-text-default);
+}
+
+/* What one opens stands between it and the text button beside it. */
+.provatia-button[data-variant="text"]:has(
+    + .provatia-popover + .provatia-button[data-variant="text"]
+  ) {
+  margin-inline-end: 0;
+}
+
+.provatia-button[data-variant="text"]
+  + .provatia-popover
+  + .provatia-button[data-variant="text"] {
+  margin-inline-start: 0;
+}
+
+.provatia-popover > :is(p:not(:empty), .provatia-field, form) {
+  padding: var(--provatia-semantic-space-inset-control);
+}
+
+/* A blank of a sentence, and one that nothing fills yet. */
+.provatia-blank {
+  min-height: var(--provatia-semantic-size-target);
+  padding-block: 0;
+  padding-inline: var(--provatia-semantic-space-gap-small);
+  border: 0;
+  border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-sunken);
+  color: inherit;
+  font: inherit;
+  line-height: var(--provatia-semantic-font-line-height-body);
+  text-align: start;
+  cursor: pointer;
+}
+
+.provatia-blank[data-open="true"] {
+  background: var(--provatia-semantic-color-highlight);
+  color: var(--provatia-semantic-color-text-on-highlight);
+}
+
+@media (hover: hover) {
+  .provatia-blank:hover {
+    box-shadow: inset 0 0 0 var(--provatia-semantic-size-border-default)
+      var(--provatia-semantic-color-border-default);
+  }
+}
+
+@media (forced-colors: active) {
+  .provatia-blank {
+    border: var(--provatia-semantic-size-border-default) solid;
+  }
+}

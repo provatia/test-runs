@@ -1,0 +1,39 @@
+{
+  "title": "An item with two interactions scores the sum of the mapped values of both responses",
+  "features": ["I-17", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.3 Composite Items",
+      "quote": "Composite items are items that contain more than one interaction."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.5 Map Response Exprssion",
+      "quote": "If the response variable has single cardinality then the value returned is simply the mapped target value from the map."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Composite item"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PLANET": { "base": { "identifier": "Jupiter" } },
+          "MOONS": { "base": { "integer": 4 } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 3 } } } }
+      }
+    }
+  ]
+}

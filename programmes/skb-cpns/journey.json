@@ -1,0 +1,88 @@
+{
+  "screens": [
+    { "$ref": "../skd-cpns/journey.json#/screens/0" },
+    { "$ref": "../skd-cpns/journey.json#/screens/1" },
+    { "$ref": "../skd-cpns/journey.json#/screens/2" },
+    { "$ref": "../skd-cpns/journey.json#/screens/3" },
+    { "$ref": "../skd-cpns/journey.json#/screens/4" },
+    {
+      "screen": "Nilai",
+      "statements": [
+        { "$ref": "../skd-cpns/journey.json#/screens/5/statements/1" }
+      ]
+    },
+    {
+      "screen": "Live score",
+      "statements": [
+        {
+          "statement": "The public follows each candidate's number, name, and score as the test runs.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 13, huruf t",
+              "quote": "menampilkan skor peserta untuk seleksi calon PNS, seleksi PPPK, dan seleksi penerimaan mahasiswa/praja/taruna Sekolah Kedinasan melalui siaran langsung yang dapat diakses masyarakat"
+            },
+            {
+              "document": "UKIP",
+              "at": "paragraph on the live score",
+              "quote": "hanya nomor peserta, nama, dan skor tiga komponen ujian"
+            }
+          ],
+          "demands": ["live-score-board"]
+        }
+      ]
+    },
+    {
+      "screen": "Sertifikat",
+      "statements": [
+        {
+          "statement": "A participant of a CASN selection downloads the certificate of their result with CAT BKN by identity number and participant number, and its authenticity is checked with BKN's validator application.",
+          "cites": [
+            {
+              "document": "FAQ10",
+              "at": "answer on where a certificate is downloaded",
+              "quote": "Bagi peserta seleksi CASN dan Sekolah Kedinasan, peserta dapat mengunduh sertifikat hasil seleksi dengan CAT BKN melalui laman https://sertificat.bkn.go.id."
+            },
+            {
+              "document": "SERT",
+              "at": "download page",
+              "quote": "Untuk memastikan keaslian sertifikat yang diunduh, gunakan aplikasi \"Validator SertifiCAT\""
+            }
+          ],
+          "demands": [
+            "report-downloaded-by-candidate",
+            "report-verified-by-code"
+          ],
+          "note": "The download page names the certificates of SKD and of the Seleksi Kompetensi PPPK, and none of SKB, so whether SKB has one is open; the reference simulation issues a report of it. The candidate pages hold no identity number, so a report is downloaded with the access code."
+        }
+      ]
+    },
+    {
+      "screen": "Nilai akhir",
+      "statements": [
+        {
+          "statement": "The final score adds 40% of the SKD score to 60% of the SKB score, and ties go first to the higher SKD total.",
+          "cites": [
+            {
+              "document": "P18",
+              "at": "Pasal 40 ayat (3) and (4), pp. 19 and 20",
+              "quote": "a. SKD sebesar 40% (empat puluh persen); dan b. SKB sebesar 60% (enam puluh persen)."
+            }
+          ],
+          "demands": ["total-across-stages", "rank-among-candidates"]
+        },
+        {
+          "statement": "An agency may add further tests, such as a practical test of the work, a test of fitness, or an interview.",
+          "cites": [
+            {
+              "document": "P18",
+              "at": "Pasal 31 ayat (2), pp. 15 and 16",
+              "quote": "e. tes kebugaran jasmani/tes kesamaptaan; f. tes praktik kerja; g. wawancara"
+            }
+          ],
+          "demands": ["in-person-practical"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "title": "Activating an end-attempt interaction, which shows its title, records true for its response and ends the attempt at the item",
+  "features": ["Q-4", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-4 End Attempt Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.5 Alternative Ways to End an Attempt",
+      "quote": "If the candidate invokes response processing using an end-attempt interaction then the associated response variable is set to true."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.45.2 \"title\" Characteristic Description",
+      "quote": "The string that should be displayed to the candidate as a prompt for ending the attempt using this interaction."
+    }
+  ],
+  "scenarios": ["player/rendering#End attempt"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "activate",
+      "interaction": "HINT"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "HINT": {
+        "base": {
+          "boolean": true
+        }
+      }
+    },
+    "submitted": true,
+    "shown": [
+      {
+        "text": "Hint",
+        "within": {
+          "interaction": "HINT"
+        }
+      }
+    ]
+  }
+}

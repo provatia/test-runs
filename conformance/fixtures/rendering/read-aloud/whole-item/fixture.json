@@ -1,0 +1,54 @@
+{
+  "title": "A candidate whose PNP document gives spoken the reading type computer-read-aloud has an item read aloud, its text, prompt, and choices in their order, without the text that suppresses it and the formula that the restriction-type leaves out",
+  "features": ["A-40b", "A-40c", "A-40f"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-40b Spoken (reading-type = computer-read-aloud)",
+      "quote": "Candidates who have the spoken support in their PNP with a reading-type of “computer-read-aloud” must have access to a computer interface that reads assessment content text aloud during the assessment session."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-40c Spoken Restriction Type",
+      "quote": "Candidates who have the spoken support in their PNP with a specific restriction-type must not have the restricted content read out loud to them during the assessment session."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "9.16 RestrictionTypeEnum Vocabulary Description",
+      "quote": "The spoken mode is should not include mathematical equations."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-40f Text-to-Speech Suppression",
+      "quote": "For candidates who have the spoken support in their PNP, content that is within an element that contains the attribute “data-qti-suppress-tts” must not be read aloud to the candidate based on their reading-type and the vocabulary provided in the attribute."
+    }
+  ],
+  "scenarios": ["player/accessibility#Read-aloud suppression"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "actions": [
+    {
+      "type": "listen"
+    }
+  ],
+  "expect": {
+    "spoken": [
+      "Mars has two moons.",
+      "Its diameter in kilometres is",
+      "Which moon is larger?",
+      "Phobos",
+      "Deimos"
+    ],
+    "unspoken": ["Neither moon is round.", "6779"],
+    "shown": [
+      {
+        "text": "Neither moon is round."
+      },
+      {
+        "text": "Its diameter in kilometres is 6779."
+      }
+    ]
+  }
+}

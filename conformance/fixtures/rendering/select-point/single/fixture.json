@@ -1,0 +1,36 @@
+{
+  "title": "Marking the point 60 40 of the image of a select point interaction records the point 60 40, also where the screen shows the image smaller than it is",
+  "features": ["Q-18"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-18 Selection Point Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.5 Select Point Interaction",
+      "quote": "The candidate's task is to select one or more points."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "viewportWidth": 320,
+  "actions": [
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [60, 40]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "point": [60, 40]
+        }
+      }
+    }
+  }
+}

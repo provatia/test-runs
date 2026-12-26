@@ -1,0 +1,168 @@
+{
+  "fixture": "item-session-control/adaptive-feedback",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "Venus",
+                    "Mars"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 10000,
+                "endedAttempt": "counted",
+                "given": [
+                  "RESPONSE"
+                ],
+                "interactingSince": 1767603615000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "FEEDBACK": {
+                    "single": {
+                      "identifier": "hint"
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "Venus"
+                    }
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "interacting",
+                "stoppedInteracting": 1767603615000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603615000,
+            "durationMilliseconds": {
+              "P1": 15000,
+              "S1": 15000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 15000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 3,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "Venus",
+                    "Mars"
+                  ]
+                },
+                "completionStatus": "completed",
+                "durationMilliseconds": 25000,
+                "furtherAttempts": 1,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 2,
+                "outcomes": {
+                  "FEEDBACK": {
+                    "single": {
+                      "identifier": "correct"
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "Mars"
+                    }
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767603630000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603630000,
+            "durationMilliseconds": {
+              "P1": 30000,
+              "S1": 30000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 30000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 6,
+      "versions": {}
+    }
+  ]
+}

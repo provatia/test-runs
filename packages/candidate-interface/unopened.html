@@ -1,0 +1,27 @@
+<style>
+  .unopened {
+    margin: 2rem;
+    font:
+      1rem/1.5 system-ui,
+      sans-serif;
+    color: var(--provatia-semantic-color-text-default);
+    /* Hidden for 5 seconds, so that it does not flash on each load. */
+    animation: unopened 5s step-end;
+  }
+
+  @keyframes unopened {
+    from {
+      visibility: hidden;
+    }
+  }
+</style>
+<p class="unopened" lang="en">
+  If this page does not open, load it again. It needs Chrome or Edge 135,
+  Firefox 136, Safari 16.4, or a later version. An iPhone or iPad needs iOS 16.4
+  or later.
+</p>
+<p class="unopened" lang="id">
+  Jika halaman ini tidak terbuka, muat ulang. Halaman ini memerlukan Chrome atau
+  Edge 135, Firefox 136, Safari 16.4, atau versi yang lebih baru. iPhone atau
+  iPad memerlukan iOS 16.4 atau yang lebih baru.
+</p>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="feedback-modal" title="Gas giants" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="CHOSEN" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+      <qti-prompt>Which planets are gas giants?</qti-prompt>
+      <qti-simple-choice identifier="Jupiter">Jupiter</qti-simple-choice>
+      <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>
+      <qti-simple-choice identifier="Saturn">Saturn</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="CHOSEN"><qti-variable identifier="RESPONSE"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">incorrect</qti-base-value></qti-set-outcome-value>
+  </qti-response-processing>
+  <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="incorrect">
+    <qti-content-body><p id="incorrect-show">Not quite.</p></qti-content-body>
+  </qti-modal-feedback>
+  <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="correct">
+    <qti-content-body><p id="correct-show">Well done.</p></qti-content-body>
+  </qti-modal-feedback>
+  <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="hide" identifier="incorrect">
+    <qti-content-body><p id="incorrect-hide">You found them.</p></qti-content-body>
+  </qti-modal-feedback>
+  <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="hide" identifier="correct">
+    <qti-content-body><p id="correct-hide">There are two.</p></qti-content-body>
+  </qti-modal-feedback>
+  <qti-modal-feedback outcome-identifier="CHOSEN" show-hide="show" identifier="Jupiter">
+    <qti-content-body><p id="jupiter-show">Jupiter is a gas giant.</p></qti-content-body>
+  </qti-modal-feedback>
+  <qti-modal-feedback outcome-identifier="CHOSEN" show-hide="hide" identifier="Mars">
+    <qti-content-body><p id="mars-hide">Mars is one to leave out.</p></qti-content-body>
+  </qti-modal-feedback>
+</qti-assessment-item>

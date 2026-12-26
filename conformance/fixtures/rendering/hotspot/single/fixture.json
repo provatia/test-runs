@@ -1,0 +1,46 @@
+{
+  "title": "Selecting the hotspot H3, which is named by its hotspot-label, records H3",
+  "features": ["Q-10"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-10 Hot-spot Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.1 Hotspot Interaction",
+      "quote": "The candidate's task is to select one or more of the areas (hotspots)."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "scenarios": ["player/rendering#Hotspot"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "H3"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "identifier": "H3"
+        }
+      }
+    },
+    "shown": [
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "RESPONSE",
+          "choice": "H3"
+        },
+        "name": "Mars"
+      }
+    ]
+  }
+}

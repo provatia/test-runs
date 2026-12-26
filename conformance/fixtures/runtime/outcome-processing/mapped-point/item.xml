@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="outcome-processing-mapped-point-item" title="Centre" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
+    <qti-area-mapping default-value="0">
+      <qti-area-map-entry shape="circle" coords="150,100,20" mapped-value="1"/>
+      <qti-area-map-entry shape="circle" coords="150,100,30" mapped-value="0.25"/>
+    </qti-area-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-select-point-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-prompt>Mark the centre of the sheet.</qti-prompt>
+      <img src="canvas.png" alt="A blank sheet of paper"/>
+    </qti-select-point-interaction>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml"/>
+</qti-assessment-item>

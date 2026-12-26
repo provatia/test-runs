@@ -1,0 +1,70 @@
+import {
+  findThroughShadowRoots,
+  focusedElement,
+  whenShown,
+} from "@provatia/browser-testing/shadow-roots";
+import {
+  resumeAttempt,
+  startAttemptOf,
+  suspendAttempt,
+} from "@provatia/kernel-testing/management";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { ResponseChangedEvent } from "@provatia/player-components";
+import { ENGLISH } from "@provatia/player-components/locales";
+import { expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
+
+import "../../src/index.ts";
+import {
+  noticesOf,
+  placePlayer,
+  recordRequests,
+  textOf,
+} from "./placed-player.ts";
+
+/** player/shell#Suspended attempt */
+test("while a client suspends the attempt, the player shows it suspended, records no response for a click, and resumes at the same item", async () => {
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS);
+  const requests = recordRequests();
+  const element = placePlayer(candidateSessionToken);
+  const notices = () => noticesOf(element);
+  await whenShown(element, '[data-choice-identifier="ChoiceB"]');
+  const next = await whenShown(element, '[part="next"]');
+  next.focus();
+
+  await suspendAttempt(attempt);
+  await expect.poll(notices).toEqual([ENGLISH.strings.notices.suspended]);
+  // The move stays where the focus is, unavailable.
+  expect(next.getAttribute("aria-disabled")).toBe("true");
+  expect(focusedElement()).toBe(next);
+  const choice = findThroughShadowRoots(
+    element,
+    '[data-choice-identifier="ChoiceB"]',
+  ) as HTMLInputElement;
+  // An interaction reports a response as the click is handled, so a click
+  // that reports none leaves the player nothing to save later.
+  const reported: ResponseChangedEvent[] = [];
+  element.addEventListener(ResponseChangedEvent.type, (event) => {
+    reported.push(event);
+  });
+  await userEvent.click(choice);
+  expect(choice.checked).toBe(false);
+  expect(reported).toEqual([]);
+
+  await resumeAttempt(attempt);
+  await expect.poll(notices).toEqual([]);
+  const resumed = await whenShown(
+    element,
+    '[data-choice-identifier="ChoiceB"]',
+  );
+  expect(textOf(element, '[slot="prompt"]')).toBe(
+    "Which planet is known as the red planet?",
+  );
+  expect((resumed as HTMLInputElement).checked).toBe(false);
+  expect(
+    requests().filter(
+      ({ method, url }) => method === "POST" && url.endsWith("/responses"),
+    ),
+  ).toEqual([]);
+  expect(next.getAttribute("aria-disabled")).toBeNull();
+});

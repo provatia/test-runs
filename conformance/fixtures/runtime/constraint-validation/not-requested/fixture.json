@@ -1,0 +1,38 @@
+{
+  "title": "Without validate-responses an attempt that holds fewer choices than min-choices ends, and response processing scores its one choice",
+  "features": ["Q-2", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When turned off (false) invalid responses may be accepted by the system."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Validation not requested"],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "list": { "identifier": ["Red"] } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": { "SCORE": { "base": { "float": 1 } } }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

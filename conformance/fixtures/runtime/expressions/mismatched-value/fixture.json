@@ -1,0 +1,31 @@
+{
+  "title": "A rule sets NULL when the field of a record that it takes has another base type than its outcome: an integer sets no float, a float no integer, and a string no identifier",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "6.39.4 \"qti-set-outcome-value\" Attribute Description",
+      "quote": "Special care is required when using the numeric base-types because floating point values can not be assigned to integer variables and vice-versa."
+    }
+  ],
+  "interpretations": ["INT-109"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "INTEGER_TO_FLOAT": { "base": null },
+            "FLOAT_TO_INTEGER": { "base": null },
+            "STRING_TO_IDENTIFIER": { "base": null },
+            "CONVERTED": { "base": { "float": 1 } }
+          }
+        }
+      }
+    }
+  ]
+}

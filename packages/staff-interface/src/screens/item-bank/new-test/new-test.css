@@ -1,0 +1,79 @@
+/* The layout that only the test of a template has. */
+
+/* The test of a template, whose parts stand apart as those of a screen do. */
+.staff-template {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-section);
+}
+
+/*
+ * On a narrow screen the points of a section stand under what else is said of
+ * it, at the edge they share, and what is done with it beside both.
+ */
+@media (width < 40rem) {
+  .staff-template .provatia-row-body:has(.provatia-row-value) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .staff-template .provatia-row-value {
+    grid-column: 1;
+    margin-inline-start: 0;
+  }
+
+  .staff-template .provatia-row-actions {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+
+/* What a section has of what it asks for, and the way back. */
+.staff-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--provatia-semantic-space-gap-medium);
+  padding-block: var(--provatia-semantic-space-gap-small);
+  border-block-end: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  background: var(--provatia-semantic-color-surface-default);
+}
+
+.staff-sum > [role="status"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--provatia-semantic-space-gap-small);
+  min-width: 0;
+}
+
+/* The way back stays one word. */
+.staff-sum > :last-child {
+  flex: none;
+}
+
+/*
+ * In view of who is far down in what a search found, where there is room, and
+ * over the refusal of a row, which `staff.css` places under it.
+ */
+@media (height >= 24rem) {
+  .staff-sum {
+    position: sticky;
+    z-index: 2;
+    inset-block-start: 0;
+  }
+}
+
+/* What was chosen last may have a title of several lines. */
+.staff-sum ~ .staff-details > summary {
+  box-sizing: border-box;
+  padding-block: calc(
+    (
+        var(--provatia-semantic-size-target) -
+          var(--provatia-semantic-font-size-body) *
+          var(--provatia-semantic-font-line-height-body)
+      ) /
+      2
+  );
+  line-height: var(--provatia-semantic-font-line-height-body);
+}

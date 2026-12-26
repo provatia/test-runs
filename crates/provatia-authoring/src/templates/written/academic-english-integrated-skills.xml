@@ -1,0 +1,633 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="academic-english-integrated-skills" title="Academic English: integrated skills">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Overall, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="90"/>
+  <qti-outcome-declaration identifier="LISTENING_SCALED" view="candidate" interpretation="Listening, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="262.35" target-value="90"/>
+      <qti-interpolation-table-entry source-value="259.05" target-value="89"/>
+      <qti-interpolation-table-entry source-value="255.75" target-value="88"/>
+      <qti-interpolation-table-entry source-value="252.45" target-value="87"/>
+      <qti-interpolation-table-entry source-value="249.15" target-value="86"/>
+      <qti-interpolation-table-entry source-value="245.85" target-value="85"/>
+      <qti-interpolation-table-entry source-value="242.55" target-value="84"/>
+      <qti-interpolation-table-entry source-value="239.25" target-value="83"/>
+      <qti-interpolation-table-entry source-value="235.95" target-value="82"/>
+      <qti-interpolation-table-entry source-value="232.65" target-value="81"/>
+      <qti-interpolation-table-entry source-value="229.35" target-value="80"/>
+      <qti-interpolation-table-entry source-value="226.05" target-value="79"/>
+      <qti-interpolation-table-entry source-value="222.75" target-value="78"/>
+      <qti-interpolation-table-entry source-value="219.45" target-value="77"/>
+      <qti-interpolation-table-entry source-value="216.15" target-value="76"/>
+      <qti-interpolation-table-entry source-value="212.85" target-value="75"/>
+      <qti-interpolation-table-entry source-value="209.55" target-value="74"/>
+      <qti-interpolation-table-entry source-value="206.25" target-value="73"/>
+      <qti-interpolation-table-entry source-value="202.95" target-value="72"/>
+      <qti-interpolation-table-entry source-value="199.65" target-value="71"/>
+      <qti-interpolation-table-entry source-value="196.35" target-value="70"/>
+      <qti-interpolation-table-entry source-value="193.05" target-value="69"/>
+      <qti-interpolation-table-entry source-value="189.75" target-value="68"/>
+      <qti-interpolation-table-entry source-value="186.45" target-value="67"/>
+      <qti-interpolation-table-entry source-value="183.15" target-value="66"/>
+      <qti-interpolation-table-entry source-value="179.85" target-value="65"/>
+      <qti-interpolation-table-entry source-value="176.55" target-value="64"/>
+      <qti-interpolation-table-entry source-value="173.25" target-value="63"/>
+      <qti-interpolation-table-entry source-value="169.95" target-value="62"/>
+      <qti-interpolation-table-entry source-value="166.65" target-value="61"/>
+      <qti-interpolation-table-entry source-value="163.35" target-value="60"/>
+      <qti-interpolation-table-entry source-value="160.05" target-value="59"/>
+      <qti-interpolation-table-entry source-value="156.75" target-value="58"/>
+      <qti-interpolation-table-entry source-value="153.45" target-value="57"/>
+      <qti-interpolation-table-entry source-value="150.15" target-value="56"/>
+      <qti-interpolation-table-entry source-value="146.85" target-value="55"/>
+      <qti-interpolation-table-entry source-value="143.55" target-value="54"/>
+      <qti-interpolation-table-entry source-value="140.25" target-value="53"/>
+      <qti-interpolation-table-entry source-value="136.95" target-value="52"/>
+      <qti-interpolation-table-entry source-value="133.65" target-value="51"/>
+      <qti-interpolation-table-entry source-value="130.35" target-value="50"/>
+      <qti-interpolation-table-entry source-value="127.05" target-value="49"/>
+      <qti-interpolation-table-entry source-value="123.75" target-value="48"/>
+      <qti-interpolation-table-entry source-value="120.45" target-value="47"/>
+      <qti-interpolation-table-entry source-value="117.15" target-value="46"/>
+      <qti-interpolation-table-entry source-value="113.85" target-value="45"/>
+      <qti-interpolation-table-entry source-value="110.55" target-value="44"/>
+      <qti-interpolation-table-entry source-value="107.25" target-value="43"/>
+      <qti-interpolation-table-entry source-value="103.95" target-value="42"/>
+      <qti-interpolation-table-entry source-value="100.65" target-value="41"/>
+      <qti-interpolation-table-entry source-value="97.35" target-value="40"/>
+      <qti-interpolation-table-entry source-value="94.05" target-value="39"/>
+      <qti-interpolation-table-entry source-value="90.75" target-value="38"/>
+      <qti-interpolation-table-entry source-value="87.45" target-value="37"/>
+      <qti-interpolation-table-entry source-value="84.15" target-value="36"/>
+      <qti-interpolation-table-entry source-value="80.85" target-value="35"/>
+      <qti-interpolation-table-entry source-value="77.55" target-value="34"/>
+      <qti-interpolation-table-entry source-value="74.25" target-value="33"/>
+      <qti-interpolation-table-entry source-value="70.95" target-value="32"/>
+      <qti-interpolation-table-entry source-value="67.65" target-value="31"/>
+      <qti-interpolation-table-entry source-value="64.35" target-value="30"/>
+      <qti-interpolation-table-entry source-value="61.05" target-value="29"/>
+      <qti-interpolation-table-entry source-value="57.75" target-value="28"/>
+      <qti-interpolation-table-entry source-value="54.45" target-value="27"/>
+      <qti-interpolation-table-entry source-value="51.15" target-value="26"/>
+      <qti-interpolation-table-entry source-value="47.85" target-value="25"/>
+      <qti-interpolation-table-entry source-value="44.55" target-value="24"/>
+      <qti-interpolation-table-entry source-value="41.25" target-value="23"/>
+      <qti-interpolation-table-entry source-value="37.95" target-value="22"/>
+      <qti-interpolation-table-entry source-value="34.65" target-value="21"/>
+      <qti-interpolation-table-entry source-value="31.35" target-value="20"/>
+      <qti-interpolation-table-entry source-value="28.05" target-value="19"/>
+      <qti-interpolation-table-entry source-value="24.75" target-value="18"/>
+      <qti-interpolation-table-entry source-value="21.45" target-value="17"/>
+      <qti-interpolation-table-entry source-value="18.15" target-value="16"/>
+      <qti-interpolation-table-entry source-value="14.85" target-value="15"/>
+      <qti-interpolation-table-entry source-value="11.55" target-value="14"/>
+      <qti-interpolation-table-entry source-value="8.25" target-value="13"/>
+      <qti-interpolation-table-entry source-value="4.95" target-value="12"/>
+      <qti-interpolation-table-entry source-value="1.65" target-value="11"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="READING_SCALED" view="candidate" interpretation="Reading, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="88.45" target-value="90"/>
+      <qti-interpolation-table-entry source-value="87.34" target-value="89"/>
+      <qti-interpolation-table-entry source-value="86.22" target-value="88"/>
+      <qti-interpolation-table-entry source-value="85.11" target-value="87"/>
+      <qti-interpolation-table-entry source-value="84" target-value="86"/>
+      <qti-interpolation-table-entry source-value="82.89" target-value="85"/>
+      <qti-interpolation-table-entry source-value="81.77" target-value="84"/>
+      <qti-interpolation-table-entry source-value="80.66" target-value="83"/>
+      <qti-interpolation-table-entry source-value="79.55" target-value="82"/>
+      <qti-interpolation-table-entry source-value="78.44" target-value="81"/>
+      <qti-interpolation-table-entry source-value="77.32" target-value="80"/>
+      <qti-interpolation-table-entry source-value="76.21" target-value="79"/>
+      <qti-interpolation-table-entry source-value="75.1" target-value="78"/>
+      <qti-interpolation-table-entry source-value="73.99" target-value="77"/>
+      <qti-interpolation-table-entry source-value="72.87" target-value="76"/>
+      <qti-interpolation-table-entry source-value="71.76" target-value="75"/>
+      <qti-interpolation-table-entry source-value="70.65" target-value="74"/>
+      <qti-interpolation-table-entry source-value="69.54" target-value="73"/>
+      <qti-interpolation-table-entry source-value="68.42" target-value="72"/>
+      <qti-interpolation-table-entry source-value="67.31" target-value="71"/>
+      <qti-interpolation-table-entry source-value="66.2" target-value="70"/>
+      <qti-interpolation-table-entry source-value="65.09" target-value="69"/>
+      <qti-interpolation-table-entry source-value="63.97" target-value="68"/>
+      <qti-interpolation-table-entry source-value="62.86" target-value="67"/>
+      <qti-interpolation-table-entry source-value="61.75" target-value="66"/>
+      <qti-interpolation-table-entry source-value="60.64" target-value="65"/>
+      <qti-interpolation-table-entry source-value="59.52" target-value="64"/>
+      <qti-interpolation-table-entry source-value="58.41" target-value="63"/>
+      <qti-interpolation-table-entry source-value="57.3" target-value="62"/>
+      <qti-interpolation-table-entry source-value="56.19" target-value="61"/>
+      <qti-interpolation-table-entry source-value="55.07" target-value="60"/>
+      <qti-interpolation-table-entry source-value="53.96" target-value="59"/>
+      <qti-interpolation-table-entry source-value="52.85" target-value="58"/>
+      <qti-interpolation-table-entry source-value="51.74" target-value="57"/>
+      <qti-interpolation-table-entry source-value="50.62" target-value="56"/>
+      <qti-interpolation-table-entry source-value="49.51" target-value="55"/>
+      <qti-interpolation-table-entry source-value="48.4" target-value="54"/>
+      <qti-interpolation-table-entry source-value="47.29" target-value="53"/>
+      <qti-interpolation-table-entry source-value="46.17" target-value="52"/>
+      <qti-interpolation-table-entry source-value="45.06" target-value="51"/>
+      <qti-interpolation-table-entry source-value="43.95" target-value="50"/>
+      <qti-interpolation-table-entry source-value="42.84" target-value="49"/>
+      <qti-interpolation-table-entry source-value="41.72" target-value="48"/>
+      <qti-interpolation-table-entry source-value="40.61" target-value="47"/>
+      <qti-interpolation-table-entry source-value="39.5" target-value="46"/>
+      <qti-interpolation-table-entry source-value="38.39" target-value="45"/>
+      <qti-interpolation-table-entry source-value="37.27" target-value="44"/>
+      <qti-interpolation-table-entry source-value="36.16" target-value="43"/>
+      <qti-interpolation-table-entry source-value="35.05" target-value="42"/>
+      <qti-interpolation-table-entry source-value="33.94" target-value="41"/>
+      <qti-interpolation-table-entry source-value="32.82" target-value="40"/>
+      <qti-interpolation-table-entry source-value="31.71" target-value="39"/>
+      <qti-interpolation-table-entry source-value="30.6" target-value="38"/>
+      <qti-interpolation-table-entry source-value="29.49" target-value="37"/>
+      <qti-interpolation-table-entry source-value="28.37" target-value="36"/>
+      <qti-interpolation-table-entry source-value="27.26" target-value="35"/>
+      <qti-interpolation-table-entry source-value="26.15" target-value="34"/>
+      <qti-interpolation-table-entry source-value="25.04" target-value="33"/>
+      <qti-interpolation-table-entry source-value="23.92" target-value="32"/>
+      <qti-interpolation-table-entry source-value="22.81" target-value="31"/>
+      <qti-interpolation-table-entry source-value="21.7" target-value="30"/>
+      <qti-interpolation-table-entry source-value="20.59" target-value="29"/>
+      <qti-interpolation-table-entry source-value="19.47" target-value="28"/>
+      <qti-interpolation-table-entry source-value="18.36" target-value="27"/>
+      <qti-interpolation-table-entry source-value="17.25" target-value="26"/>
+      <qti-interpolation-table-entry source-value="16.14" target-value="25"/>
+      <qti-interpolation-table-entry source-value="15.02" target-value="24"/>
+      <qti-interpolation-table-entry source-value="13.91" target-value="23"/>
+      <qti-interpolation-table-entry source-value="12.8" target-value="22"/>
+      <qti-interpolation-table-entry source-value="11.69" target-value="21"/>
+      <qti-interpolation-table-entry source-value="10.57" target-value="20"/>
+      <qti-interpolation-table-entry source-value="9.46" target-value="19"/>
+      <qti-interpolation-table-entry source-value="8.35" target-value="18"/>
+      <qti-interpolation-table-entry source-value="7.24" target-value="17"/>
+      <qti-interpolation-table-entry source-value="6.12" target-value="16"/>
+      <qti-interpolation-table-entry source-value="5.01" target-value="15"/>
+      <qti-interpolation-table-entry source-value="3.9" target-value="14"/>
+      <qti-interpolation-table-entry source-value="2.79" target-value="13"/>
+      <qti-interpolation-table-entry source-value="1.67" target-value="12"/>
+      <qti-interpolation-table-entry source-value="0.56" target-value="11"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SPEAKING_SCALED" view="candidate" interpretation="Speaking, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="393.53" target-value="90"/>
+      <qti-interpolation-table-entry source-value="388.58" target-value="89"/>
+      <qti-interpolation-table-entry source-value="383.63" target-value="88"/>
+      <qti-interpolation-table-entry source-value="378.68" target-value="87"/>
+      <qti-interpolation-table-entry source-value="373.73" target-value="86"/>
+      <qti-interpolation-table-entry source-value="368.78" target-value="85"/>
+      <qti-interpolation-table-entry source-value="363.83" target-value="84"/>
+      <qti-interpolation-table-entry source-value="358.88" target-value="83"/>
+      <qti-interpolation-table-entry source-value="353.93" target-value="82"/>
+      <qti-interpolation-table-entry source-value="348.98" target-value="81"/>
+      <qti-interpolation-table-entry source-value="344.03" target-value="80"/>
+      <qti-interpolation-table-entry source-value="339.08" target-value="79"/>
+      <qti-interpolation-table-entry source-value="334.13" target-value="78"/>
+      <qti-interpolation-table-entry source-value="329.18" target-value="77"/>
+      <qti-interpolation-table-entry source-value="324.23" target-value="76"/>
+      <qti-interpolation-table-entry source-value="319.28" target-value="75"/>
+      <qti-interpolation-table-entry source-value="314.33" target-value="74"/>
+      <qti-interpolation-table-entry source-value="309.38" target-value="73"/>
+      <qti-interpolation-table-entry source-value="304.43" target-value="72"/>
+      <qti-interpolation-table-entry source-value="299.48" target-value="71"/>
+      <qti-interpolation-table-entry source-value="294.53" target-value="70"/>
+      <qti-interpolation-table-entry source-value="289.58" target-value="69"/>
+      <qti-interpolation-table-entry source-value="284.63" target-value="68"/>
+      <qti-interpolation-table-entry source-value="279.68" target-value="67"/>
+      <qti-interpolation-table-entry source-value="274.73" target-value="66"/>
+      <qti-interpolation-table-entry source-value="269.78" target-value="65"/>
+      <qti-interpolation-table-entry source-value="264.83" target-value="64"/>
+      <qti-interpolation-table-entry source-value="259.88" target-value="63"/>
+      <qti-interpolation-table-entry source-value="254.93" target-value="62"/>
+      <qti-interpolation-table-entry source-value="249.98" target-value="61"/>
+      <qti-interpolation-table-entry source-value="245.03" target-value="60"/>
+      <qti-interpolation-table-entry source-value="240.08" target-value="59"/>
+      <qti-interpolation-table-entry source-value="235.13" target-value="58"/>
+      <qti-interpolation-table-entry source-value="230.18" target-value="57"/>
+      <qti-interpolation-table-entry source-value="225.23" target-value="56"/>
+      <qti-interpolation-table-entry source-value="220.28" target-value="55"/>
+      <qti-interpolation-table-entry source-value="215.33" target-value="54"/>
+      <qti-interpolation-table-entry source-value="210.38" target-value="53"/>
+      <qti-interpolation-table-entry source-value="205.43" target-value="52"/>
+      <qti-interpolation-table-entry source-value="200.48" target-value="51"/>
+      <qti-interpolation-table-entry source-value="195.53" target-value="50"/>
+      <qti-interpolation-table-entry source-value="190.58" target-value="49"/>
+      <qti-interpolation-table-entry source-value="185.63" target-value="48"/>
+      <qti-interpolation-table-entry source-value="180.68" target-value="47"/>
+      <qti-interpolation-table-entry source-value="175.73" target-value="46"/>
+      <qti-interpolation-table-entry source-value="170.78" target-value="45"/>
+      <qti-interpolation-table-entry source-value="165.83" target-value="44"/>
+      <qti-interpolation-table-entry source-value="160.88" target-value="43"/>
+      <qti-interpolation-table-entry source-value="155.93" target-value="42"/>
+      <qti-interpolation-table-entry source-value="150.98" target-value="41"/>
+      <qti-interpolation-table-entry source-value="146.03" target-value="40"/>
+      <qti-interpolation-table-entry source-value="141.08" target-value="39"/>
+      <qti-interpolation-table-entry source-value="136.13" target-value="38"/>
+      <qti-interpolation-table-entry source-value="131.18" target-value="37"/>
+      <qti-interpolation-table-entry source-value="126.23" target-value="36"/>
+      <qti-interpolation-table-entry source-value="121.28" target-value="35"/>
+      <qti-interpolation-table-entry source-value="116.33" target-value="34"/>
+      <qti-interpolation-table-entry source-value="111.38" target-value="33"/>
+      <qti-interpolation-table-entry source-value="106.43" target-value="32"/>
+      <qti-interpolation-table-entry source-value="101.48" target-value="31"/>
+      <qti-interpolation-table-entry source-value="96.53" target-value="30"/>
+      <qti-interpolation-table-entry source-value="91.58" target-value="29"/>
+      <qti-interpolation-table-entry source-value="86.63" target-value="28"/>
+      <qti-interpolation-table-entry source-value="81.68" target-value="27"/>
+      <qti-interpolation-table-entry source-value="76.73" target-value="26"/>
+      <qti-interpolation-table-entry source-value="71.78" target-value="25"/>
+      <qti-interpolation-table-entry source-value="66.83" target-value="24"/>
+      <qti-interpolation-table-entry source-value="61.88" target-value="23"/>
+      <qti-interpolation-table-entry source-value="56.93" target-value="22"/>
+      <qti-interpolation-table-entry source-value="51.98" target-value="21"/>
+      <qti-interpolation-table-entry source-value="47.03" target-value="20"/>
+      <qti-interpolation-table-entry source-value="42.08" target-value="19"/>
+      <qti-interpolation-table-entry source-value="37.13" target-value="18"/>
+      <qti-interpolation-table-entry source-value="32.18" target-value="17"/>
+      <qti-interpolation-table-entry source-value="27.23" target-value="16"/>
+      <qti-interpolation-table-entry source-value="22.28" target-value="15"/>
+      <qti-interpolation-table-entry source-value="17.33" target-value="14"/>
+      <qti-interpolation-table-entry source-value="12.38" target-value="13"/>
+      <qti-interpolation-table-entry source-value="7.43" target-value="12"/>
+      <qti-interpolation-table-entry source-value="2.48" target-value="11"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="WRITING_SCALED" view="candidate" interpretation="Writing, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="79.5" target-value="90"/>
+      <qti-interpolation-table-entry source-value="78.5" target-value="89"/>
+      <qti-interpolation-table-entry source-value="77.5" target-value="88"/>
+      <qti-interpolation-table-entry source-value="76.5" target-value="87"/>
+      <qti-interpolation-table-entry source-value="75.5" target-value="86"/>
+      <qti-interpolation-table-entry source-value="74.5" target-value="85"/>
+      <qti-interpolation-table-entry source-value="73.5" target-value="84"/>
+      <qti-interpolation-table-entry source-value="72.5" target-value="83"/>
+      <qti-interpolation-table-entry source-value="71.5" target-value="82"/>
+      <qti-interpolation-table-entry source-value="70.5" target-value="81"/>
+      <qti-interpolation-table-entry source-value="69.5" target-value="80"/>
+      <qti-interpolation-table-entry source-value="68.5" target-value="79"/>
+      <qti-interpolation-table-entry source-value="67.5" target-value="78"/>
+      <qti-interpolation-table-entry source-value="66.5" target-value="77"/>
+      <qti-interpolation-table-entry source-value="65.5" target-value="76"/>
+      <qti-interpolation-table-entry source-value="64.5" target-value="75"/>
+      <qti-interpolation-table-entry source-value="63.5" target-value="74"/>
+      <qti-interpolation-table-entry source-value="62.5" target-value="73"/>
+      <qti-interpolation-table-entry source-value="61.5" target-value="72"/>
+      <qti-interpolation-table-entry source-value="60.5" target-value="71"/>
+      <qti-interpolation-table-entry source-value="59.5" target-value="70"/>
+      <qti-interpolation-table-entry source-value="58.5" target-value="69"/>
+      <qti-interpolation-table-entry source-value="57.5" target-value="68"/>
+      <qti-interpolation-table-entry source-value="56.5" target-value="67"/>
+      <qti-interpolation-table-entry source-value="55.5" target-value="66"/>
+      <qti-interpolation-table-entry source-value="54.5" target-value="65"/>
+      <qti-interpolation-table-entry source-value="53.5" target-value="64"/>
+      <qti-interpolation-table-entry source-value="52.5" target-value="63"/>
+      <qti-interpolation-table-entry source-value="51.5" target-value="62"/>
+      <qti-interpolation-table-entry source-value="50.5" target-value="61"/>
+      <qti-interpolation-table-entry source-value="49.5" target-value="60"/>
+      <qti-interpolation-table-entry source-value="48.5" target-value="59"/>
+      <qti-interpolation-table-entry source-value="47.5" target-value="58"/>
+      <qti-interpolation-table-entry source-value="46.5" target-value="57"/>
+      <qti-interpolation-table-entry source-value="45.5" target-value="56"/>
+      <qti-interpolation-table-entry source-value="44.5" target-value="55"/>
+      <qti-interpolation-table-entry source-value="43.5" target-value="54"/>
+      <qti-interpolation-table-entry source-value="42.5" target-value="53"/>
+      <qti-interpolation-table-entry source-value="41.5" target-value="52"/>
+      <qti-interpolation-table-entry source-value="40.5" target-value="51"/>
+      <qti-interpolation-table-entry source-value="39.5" target-value="50"/>
+      <qti-interpolation-table-entry source-value="38.5" target-value="49"/>
+      <qti-interpolation-table-entry source-value="37.5" target-value="48"/>
+      <qti-interpolation-table-entry source-value="36.5" target-value="47"/>
+      <qti-interpolation-table-entry source-value="35.5" target-value="46"/>
+      <qti-interpolation-table-entry source-value="34.5" target-value="45"/>
+      <qti-interpolation-table-entry source-value="33.5" target-value="44"/>
+      <qti-interpolation-table-entry source-value="32.5" target-value="43"/>
+      <qti-interpolation-table-entry source-value="31.5" target-value="42"/>
+      <qti-interpolation-table-entry source-value="30.5" target-value="41"/>
+      <qti-interpolation-table-entry source-value="29.5" target-value="40"/>
+      <qti-interpolation-table-entry source-value="28.5" target-value="39"/>
+      <qti-interpolation-table-entry source-value="27.5" target-value="38"/>
+      <qti-interpolation-table-entry source-value="26.5" target-value="37"/>
+      <qti-interpolation-table-entry source-value="25.5" target-value="36"/>
+      <qti-interpolation-table-entry source-value="24.5" target-value="35"/>
+      <qti-interpolation-table-entry source-value="23.5" target-value="34"/>
+      <qti-interpolation-table-entry source-value="22.5" target-value="33"/>
+      <qti-interpolation-table-entry source-value="21.5" target-value="32"/>
+      <qti-interpolation-table-entry source-value="20.5" target-value="31"/>
+      <qti-interpolation-table-entry source-value="19.5" target-value="30"/>
+      <qti-interpolation-table-entry source-value="18.5" target-value="29"/>
+      <qti-interpolation-table-entry source-value="17.5" target-value="28"/>
+      <qti-interpolation-table-entry source-value="16.5" target-value="27"/>
+      <qti-interpolation-table-entry source-value="15.5" target-value="26"/>
+      <qti-interpolation-table-entry source-value="14.5" target-value="25"/>
+      <qti-interpolation-table-entry source-value="13.5" target-value="24"/>
+      <qti-interpolation-table-entry source-value="12.5" target-value="23"/>
+      <qti-interpolation-table-entry source-value="11.5" target-value="22"/>
+      <qti-interpolation-table-entry source-value="10.5" target-value="21"/>
+      <qti-interpolation-table-entry source-value="9.5" target-value="20"/>
+      <qti-interpolation-table-entry source-value="8.5" target-value="19"/>
+      <qti-interpolation-table-entry source-value="7.5" target-value="18"/>
+      <qti-interpolation-table-entry source-value="6.5" target-value="17"/>
+      <qti-interpolation-table-entry source-value="5.5" target-value="16"/>
+      <qti-interpolation-table-entry source-value="4.5" target-value="15"/>
+      <qti-interpolation-table-entry source-value="3.5" target-value="14"/>
+      <qti-interpolation-table-entry source-value="2.5" target-value="13"/>
+      <qti-interpolation-table-entry source-value="1.5" target-value="12"/>
+      <qti-interpolation-table-entry source-value="0.5" target-value="11"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="READ_ALOUD" cardinality="single" base-type="float" normal-maximum="90"/>
+  <qti-outcome-declaration identifier="REPEAT_SENTENCE" cardinality="single" base-type="float" normal-maximum="130"/>
+  <qti-outcome-declaration identifier="DESCRIBE_IMAGE" cardinality="single" base-type="float" normal-maximum="80"/>
+  <qti-outcome-declaration identifier="RETELL_LECTURE" cardinality="single" base-type="float" normal-maximum="32"/>
+  <qti-outcome-declaration identifier="GROUP_DISCUSSION" cardinality="single" base-type="float" normal-maximum="32"/>
+  <qti-outcome-declaration identifier="SITUATION" cardinality="single" base-type="float" normal-maximum="32"/>
+  <qti-outcome-declaration identifier="SUMMARIZE_TEXT" cardinality="single" base-type="float" normal-maximum="18"/>
+  <qti-outcome-declaration identifier="ESSAY" cardinality="single" base-type="float" normal-maximum="26"/>
+  <qti-outcome-declaration identifier="SUMMARIZE_SPOKEN" cardinality="single" base-type="float" normal-maximum="12"/>
+  <qti-outcome-declaration identifier="OVERALL" cardinality="single" base-type="float" normal-maximum="569"/>
+  <qti-outcome-declaration identifier="LISTENING" cardinality="single" base-type="float" normal-maximum="264"/>
+  <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="89"/>
+  <qti-outcome-declaration identifier="SPEAKING" cardinality="single" base-type="float" normal-maximum="396"/>
+  <qti-outcome-declaration identifier="WRITING" cardinality="single" base-type="float" normal-maximum="80"/>
+  <qti-outcome-declaration identifier="OVERALL_SCALED" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="565.45" target-value="90"/>
+      <qti-interpolation-table-entry source-value="558.34" target-value="89"/>
+      <qti-interpolation-table-entry source-value="551.22" target-value="88"/>
+      <qti-interpolation-table-entry source-value="544.11" target-value="87"/>
+      <qti-interpolation-table-entry source-value="537" target-value="86"/>
+      <qti-interpolation-table-entry source-value="529.89" target-value="85"/>
+      <qti-interpolation-table-entry source-value="522.77" target-value="84"/>
+      <qti-interpolation-table-entry source-value="515.66" target-value="83"/>
+      <qti-interpolation-table-entry source-value="508.55" target-value="82"/>
+      <qti-interpolation-table-entry source-value="501.44" target-value="81"/>
+      <qti-interpolation-table-entry source-value="494.32" target-value="80"/>
+      <qti-interpolation-table-entry source-value="487.21" target-value="79"/>
+      <qti-interpolation-table-entry source-value="480.1" target-value="78"/>
+      <qti-interpolation-table-entry source-value="472.99" target-value="77"/>
+      <qti-interpolation-table-entry source-value="465.87" target-value="76"/>
+      <qti-interpolation-table-entry source-value="458.76" target-value="75"/>
+      <qti-interpolation-table-entry source-value="451.65" target-value="74"/>
+      <qti-interpolation-table-entry source-value="444.54" target-value="73"/>
+      <qti-interpolation-table-entry source-value="437.42" target-value="72"/>
+      <qti-interpolation-table-entry source-value="430.31" target-value="71"/>
+      <qti-interpolation-table-entry source-value="423.2" target-value="70"/>
+      <qti-interpolation-table-entry source-value="416.09" target-value="69"/>
+      <qti-interpolation-table-entry source-value="408.97" target-value="68"/>
+      <qti-interpolation-table-entry source-value="401.86" target-value="67"/>
+      <qti-interpolation-table-entry source-value="394.75" target-value="66"/>
+      <qti-interpolation-table-entry source-value="387.64" target-value="65"/>
+      <qti-interpolation-table-entry source-value="380.52" target-value="64"/>
+      <qti-interpolation-table-entry source-value="373.41" target-value="63"/>
+      <qti-interpolation-table-entry source-value="366.3" target-value="62"/>
+      <qti-interpolation-table-entry source-value="359.19" target-value="61"/>
+      <qti-interpolation-table-entry source-value="352.07" target-value="60"/>
+      <qti-interpolation-table-entry source-value="344.96" target-value="59"/>
+      <qti-interpolation-table-entry source-value="337.85" target-value="58"/>
+      <qti-interpolation-table-entry source-value="330.74" target-value="57"/>
+      <qti-interpolation-table-entry source-value="323.62" target-value="56"/>
+      <qti-interpolation-table-entry source-value="316.51" target-value="55"/>
+      <qti-interpolation-table-entry source-value="309.4" target-value="54"/>
+      <qti-interpolation-table-entry source-value="302.29" target-value="53"/>
+      <qti-interpolation-table-entry source-value="295.17" target-value="52"/>
+      <qti-interpolation-table-entry source-value="288.06" target-value="51"/>
+      <qti-interpolation-table-entry source-value="280.95" target-value="50"/>
+      <qti-interpolation-table-entry source-value="273.84" target-value="49"/>
+      <qti-interpolation-table-entry source-value="266.72" target-value="48"/>
+      <qti-interpolation-table-entry source-value="259.61" target-value="47"/>
+      <qti-interpolation-table-entry source-value="252.5" target-value="46"/>
+      <qti-interpolation-table-entry source-value="245.39" target-value="45"/>
+      <qti-interpolation-table-entry source-value="238.27" target-value="44"/>
+      <qti-interpolation-table-entry source-value="231.16" target-value="43"/>
+      <qti-interpolation-table-entry source-value="224.05" target-value="42"/>
+      <qti-interpolation-table-entry source-value="216.94" target-value="41"/>
+      <qti-interpolation-table-entry source-value="209.82" target-value="40"/>
+      <qti-interpolation-table-entry source-value="202.71" target-value="39"/>
+      <qti-interpolation-table-entry source-value="195.6" target-value="38"/>
+      <qti-interpolation-table-entry source-value="188.49" target-value="37"/>
+      <qti-interpolation-table-entry source-value="181.37" target-value="36"/>
+      <qti-interpolation-table-entry source-value="174.26" target-value="35"/>
+      <qti-interpolation-table-entry source-value="167.15" target-value="34"/>
+      <qti-interpolation-table-entry source-value="160.04" target-value="33"/>
+      <qti-interpolation-table-entry source-value="152.92" target-value="32"/>
+      <qti-interpolation-table-entry source-value="145.81" target-value="31"/>
+      <qti-interpolation-table-entry source-value="138.7" target-value="30"/>
+      <qti-interpolation-table-entry source-value="131.59" target-value="29"/>
+      <qti-interpolation-table-entry source-value="124.47" target-value="28"/>
+      <qti-interpolation-table-entry source-value="117.36" target-value="27"/>
+      <qti-interpolation-table-entry source-value="110.25" target-value="26"/>
+      <qti-interpolation-table-entry source-value="103.14" target-value="25"/>
+      <qti-interpolation-table-entry source-value="96.02" target-value="24"/>
+      <qti-interpolation-table-entry source-value="88.91" target-value="23"/>
+      <qti-interpolation-table-entry source-value="81.8" target-value="22"/>
+      <qti-interpolation-table-entry source-value="74.69" target-value="21"/>
+      <qti-interpolation-table-entry source-value="67.57" target-value="20"/>
+      <qti-interpolation-table-entry source-value="60.46" target-value="19"/>
+      <qti-interpolation-table-entry source-value="53.35" target-value="18"/>
+      <qti-interpolation-table-entry source-value="46.24" target-value="17"/>
+      <qti-interpolation-table-entry source-value="39.12" target-value="16"/>
+      <qti-interpolation-table-entry source-value="32.01" target-value="15"/>
+      <qti-interpolation-table-entry source-value="24.9" target-value="14"/>
+      <qti-interpolation-table-entry source-value="17.79" target-value="13"/>
+      <qti-interpolation-table-entry source-value="10.67" target-value="12"/>
+      <qti-interpolation-table-entry source-value="3.56" target-value="11"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-test-part identifier="speaking-and-writing" title="Speaking and Writing" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="5040"/>
+    <qti-assessment-section identifier="READ_ALOUD" title="Read Aloud" visible="true"/>
+    <qti-assessment-section identifier="REPEAT_SENTENCE" title="Repeat Sentence" visible="true"/>
+    <qti-assessment-section identifier="DESCRIBE_IMAGE" title="Describe Image" visible="true"/>
+    <qti-assessment-section identifier="RETELL_LECTURE" title="Retell Lecture" visible="true"/>
+    <qti-assessment-section identifier="SHORT_QUESTION" title="Answer Short Question" visible="true"/>
+    <qti-assessment-section identifier="GROUP_DISCUSSION" title="Summarize Group Discussion" visible="true"/>
+    <qti-assessment-section identifier="SITUATION" title="Respond to a Situation" visible="true"/>
+    <qti-assessment-section identifier="SUMMARIZE_TEXT" title="Summarize Written Text" visible="true">
+      <qti-assessment-item-ref identifier="SUMMARIZE_TEXT-01" href="items/SUMMARIZE_TEXT-01.xml">
+        <qti-time-limits max-time="600"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="SUMMARIZE_TEXT-02" href="items/SUMMARIZE_TEXT-02.xml">
+        <qti-time-limits max-time="600"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="ESSAY" title="Write Essay" visible="true">
+      <qti-assessment-item-ref identifier="ESSAY-01" href="items/ESSAY-01.xml">
+        <qti-time-limits max-time="1200"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="reading" title="Reading" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1380"/>
+    <qti-assessment-section identifier="DROPDOWN" title="Fill in the Blanks (Dropdown)" visible="true"/>
+    <qti-assessment-section identifier="READING_SEVERAL" title="Multiple Choice, Multiple Answers" visible="true"/>
+    <qti-assessment-section identifier="REORDER" title="Reorder Paragraph" visible="true"/>
+    <qti-assessment-section identifier="WORD_BANK" title="Fill in the Blanks (Drag and Drop)" visible="true"/>
+    <qti-assessment-section identifier="READING_ONE" title="Multiple Choice, Single Answer" visible="true"/>
+  </qti-test-part>
+  <qti-test-part identifier="listening" title="Listening" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1860"/>
+    <qti-assessment-section identifier="SUMMARIZE_SPOKEN" title="Summarize Spoken Text" visible="true">
+      <qti-assessment-item-ref identifier="SUMMARIZE_SPOKEN-01" href="items/SUMMARIZE_SPOKEN-01.xml">
+        <qti-time-limits max-time="600"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="LISTENING_SEVERAL" title="Multiple Choice, Multiple Answers" visible="true"/>
+    <qti-assessment-section identifier="TYPED_BLANKS" title="Fill in the Blanks (Type In)" visible="true"/>
+    <qti-assessment-section identifier="CORRECT_SUMMARY" title="Highlight Correct Summary" visible="true"/>
+    <qti-assessment-section identifier="LISTENING_ONE" title="Multiple Choice, Single Answer" visible="true"/>
+    <qti-assessment-section identifier="MISSING_WORD" title="Select Missing Word" visible="true"/>
+    <qti-assessment-section identifier="WRONG_WORDS" title="Highlight Incorrect Words" visible="true"/>
+    <qti-assessment-section identifier="DICTATION" title="Write from Dictation" visible="true"/>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="READ_ALOUD">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READ_ALOUD"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REPEAT_SENTENCE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT_SENTENCE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DESCRIBE_IMAGE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DESCRIBE_IMAGE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RETELL_LECTURE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RETELL_LECTURE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GROUP_DISCUSSION">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GROUP_DISCUSSION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SITUATION">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SITUATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUMMARIZE_TEXT">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_TEXT"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ESSAY">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="ESSAY"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUMMARIZE_SPOKEN">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_SPOKEN"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="OVERALL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READ_ALOUD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT_SENTENCE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DESCRIBE_IMAGE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RETELL_LECTURE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SHORT_QUESTION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GROUP_DISCUSSION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SITUATION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_TEXT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="ESSAY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DROPDOWN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING_SEVERAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REORDER"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WORD_BANK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING_ONE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_SPOKEN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING_SEVERAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TYPED_BLANKS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="CORRECT_SUMMARY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING_ONE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MISSING_WORD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WRONG_WORDS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DICTATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LISTENING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT_SENTENCE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RETELL_LECTURE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SHORT_QUESTION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GROUP_DISCUSSION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_SPOKEN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING_SEVERAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TYPED_BLANKS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="CORRECT_SUMMARY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING_ONE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MISSING_WORD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WRONG_WORDS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DICTATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="READING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_TEXT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DROPDOWN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING_SEVERAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REORDER"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WORD_BANK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING_ONE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="CORRECT_SUMMARY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WRONG_WORDS"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SPEAKING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READ_ALOUD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT_SENTENCE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DESCRIBE_IMAGE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RETELL_LECTURE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GROUP_DISCUSSION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SITUATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WRITING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_TEXT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="ESSAY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_SPOKEN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DICTATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="OVERALL_SCALED">
+      <qti-variable identifier="OVERALL"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="LISTENING_SCALED">
+      <qti-variable identifier="LISTENING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="READING_SCALED">
+      <qti-variable identifier="READING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="SPEAKING_SCALED">
+      <qti-variable identifier="SPEAKING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="WRITING_SCALED">
+      <qti-variable identifier="WRITING"/>
+    </qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-variable identifier="OVERALL_SCALED"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

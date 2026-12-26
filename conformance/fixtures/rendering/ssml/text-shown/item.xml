@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ssml="http://www.w3.org/2001/10/synthesis"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-ssml-text-shown" title="The space station" adaptive="false" time-dependent="false">
+  <qti-item-body>
+    <p>The <ssml:say-as interpret-as="characters">ISS</ssml:say-as> circles Earth every 90 minutes.</p>
+    <p>Its crew drinks recycled <ssml:sub alias="water">H2O</ssml:sub>.</p>
+    <p>The moon <ssml:phoneme alphabet="ipa" ph="ˈfoʊbɒs">Phobos</ssml:phoneme> is falling towards Mars.</p>
+    <p><ssml:emphasis level="strong">Never</ssml:emphasis> look at the Sun.</p>
+    <p><ssml:prosody rate="slow">The station weighs 420 tonnes.</ssml:prosody></p>
+    <p><ssml:voice gender="female">The commander greets the crew.</ssml:voice></p>
+    <p><ssml:audio>The docking bell rings.</ssml:audio></p>
+    <p><ssml:s>The station has a cupola.</ssml:s><ssml:break time="500ms"/><ssml:mark name="cupola"/></p>
+    <div><ssml:p>The cupola has seven windows.</ssml:p></div>
+    <div><ssml:speak version="1.1" xml:lang="en">The crew sees sixteen sunrises a day.</ssml:speak></div>
+  </qti-item-body>
+</qti-assessment-item>

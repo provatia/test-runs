@@ -1,0 +1,68 @@
+{
+  "title": "qti-map-response counts a value repeated in a container once, in other letters too where its entry ignores case, and a pair in either order, but not a directed pair turned round, gives a value without an entry the default value, 0 where the mapping names none, keeps what a container maps to within the bounds and leaves a single value as it is mapped, and maps NULL as an empty container",
+  "features": ["I-1", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.5 Map Response Exprssion",
+      "quote": "If a container contains multiple instances of the same value then that value is counted once only."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.14 BaseTypeEnum Vocabulary Description",
+      "quote": "The association is undirected so (A,B) and (B,A) are equivalent."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.14 BaseTypeEnum Vocabulary Description",
+      "quote": "The two identifiers correspond to the source and destination objects."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.88.3 \"default-value\" Characteristic Description",
+      "quote": "The default value from the target set to be used when no explicit mapping for a source value is given."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.88.1 \"lower-bound\" Characteristic Description",
+      "quote": "The lower bound for the result of mapping a container."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.88.2 \"upper-bound\" Characteristic Description",
+      "quote": "The upper bound for the result of mapping a container."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "If a default value has been provided for a response variable then the variable is set to this value at the start of the first attempt."
+    }
+  ],
+  "interpretations": ["INT-031", "INT-127"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "ONCE_SCORE": { "base": { "float": 1.5 } },
+            "WITHOUT_ENTRY_SCORE": { "base": { "float": 0.5 } },
+            "WITHOUT_DEFAULT_SCORE": { "base": { "float": 1 } },
+            "RAISED_SCORE": { "base": { "float": 0 } },
+            "LOWERED_SCORE": { "base": { "float": 1 } },
+            "SINGLE_SCORE": { "base": { "float": 1 } },
+            "NO_VALUES_SCORE": { "base": { "float": 0.25 } },
+            "NO_VALUE_SCORE": { "base": { "float": 0 } },
+            "IN_OTHER_LETTERS_SCORE": { "base": { "float": 1 } },
+            "PAIRS_SCORE": { "base": { "float": 1 } },
+            "DIRECTED_PAIRS_SCORE": { "base": { "float": 0.5 } }
+          }
+        }
+      }
+    }
+  ]
+}

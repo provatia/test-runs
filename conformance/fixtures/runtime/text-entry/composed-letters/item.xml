@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="composed-letters" title="Imperial city" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
+    <qti-correct-response>
+      <qti-value>Huế</qti-value>
+    </qti-correct-response>
+    <qti-mapping>
+      <qti-map-entry map-key="Huế" mapped-value="1" case-sensitive="true"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="MATCHED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="STRING_MATCHED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="FOUND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PATTERN_MATCHED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PATTERN_IN_PARTS" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MAPPED" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <p>The imperial city of Vietnam was <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="MATCHED">
+      <qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="STRING_MATCHED">
+      <qti-string-match case-sensitive="true"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string">Huế</qti-base-value></qti-string-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FOUND">
+      <qti-substring case-sensitive="false"><qti-base-value base-type="string">UẾ</qti-base-value><qti-variable identifier="RESPONSE"/></qti-substring>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PATTERN_MATCHED">
+      <qti-pattern-match pattern="Hu[eế]"><qti-variable identifier="RESPONSE"/></qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PATTERN_IN_PARTS">
+      <qti-pattern-match pattern="Hue&#x302;&#x301;"><qti-variable identifier="RESPONSE"/></qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MAPPED">
+      <qti-map-response identifier="RESPONSE"/>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

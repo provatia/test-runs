@@ -1,0 +1,167 @@
+{
+  "title": "Listening closes 30 minutes after the test starts, Reading 60 minutes after it starts, and Writing 60 minutes after it starts, each refusing an answer a second later, and the answers given before count",
+  "session": {
+    "at": "2027-03-13T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-03-13T09:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-03-13T09:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": {
+            "base": {
+              "string": "8"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:29:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING2-01"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "listening": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:30:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING2-02"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "reading",
+            "item": "READING-01-1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-03-13T09:30:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T10:29:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-02-2"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "reading": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T10:30:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-03-1"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "writing",
+            "item": "WRITING-01"
+          },
+          "variables": {
+            "LISTENING": {
+              "base": {
+                "float": 1
+              }
+            },
+            "READING": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T10:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-03-13T11:29:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "WRITING-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "writing": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T11:30:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "WRITING-01"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed"
+        }
+      }
+    }
+  ]
+}

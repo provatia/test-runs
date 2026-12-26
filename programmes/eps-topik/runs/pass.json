@@ -1,0 +1,70 @@
+{
+  "title": "A right answer scores 2.5 and each section the sum of its 20: 20 of Reading and 4 of Listening give 60, the pass mark of manufacturing",
+  "session": { "at": "2026-06-04T09:30:00+07:00", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-06-04T09:34:55+07:00",
+      "answers": { "READING": "ABCDABCDABCDABCDABCD" }
+    },
+    { "at": "2026-06-04T09:35:00+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2026-06-04T09:35:05+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2026-06-04T09:35:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2026-06-04T09:35:25+07:00",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    { "at": "2026-06-04T09:35:30+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2026-06-04T09:35:35+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2026-06-04T09:35:50+07:00",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    { "at": "2026-06-04T09:35:55+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2026-06-04T09:36:00+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "C" } } }
+      }
+    },
+    {
+      "at": "2026-06-04T09:36:15+07:00",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    { "at": "2026-06-04T09:36:20+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2026-06-04T09:36:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "D" } } }
+      }
+    },
+    {
+      "at": "2026-06-04T09:36:45+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "READING": { "base": { "float": 50 } },
+            "LISTENING": { "base": { "float": 10 } },
+            "SCORE": { "base": { "float": 60 } },
+            "PASS": { "base": { "boolean": true } }
+          }
+        }
+      }
+    }
+  ]
+}

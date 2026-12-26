@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-gap-match" title="Moons of Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>
+  <qti-item-body>
+    <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="2">
+      <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text identifier="G1" match-max="1">Deimos</qti-gap-text>
+      <qti-gap-text identifier="G2" match-max="1">Phobos</qti-gap-text>
+      <qti-gap-text identifier="G3" match-max="1">Titan</qti-gap-text>
+      <p>Mars has two moons: the larger is <qti-gap identifier="GAP1"/>, and the smaller is <qti-gap identifier="GAP2"/>.</p>
+    </qti-gap-match-interaction>
+  </qti-item-body>
+</qti-assessment-item>

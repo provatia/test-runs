@@ -1,0 +1,23 @@
+/target/
+node_modules/
+dist/
+# Written by the build of @provatia/tokens: the stylesheet, and the font of
+# formulas.
+packages/tokens/src/built-stylesheet.ts
+packages/tokens/src/built-formula-font.ts
+# Written by the build of @provatia/player-components: the scripts the frame of
+# a portable custom interaction runs.
+packages/player-components/src/interactions/portable-custom/built-frame-scripts.ts
+# Written by the build of each client: the types of its API, from the committed
+# description.
+packages/*/src/openapi.ts
+/conformance/sources/
+# The fonts of score reports' documents, which fetch-fonts.sh fetches.
+/crates/provatia-platform/fonts/fetched/
+# Screenshots and attachments of browser test runs.
+.vitest/
+# The built gallery.
+storybook-static/
+# The results of Playwright's test runs, and the player's verdicts on the
+# rendering fixtures.
+test-results/

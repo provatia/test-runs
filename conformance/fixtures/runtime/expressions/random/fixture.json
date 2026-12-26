@@ -1,0 +1,42 @@
+{
+  "title": "A random integer is one of those its range and step allow, a random float lies in its range, and qti-random picks from a container; and a hundred draws of each give every value",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.34 RandomInteger Class Description",
+      "quote": "Selects a random integer from the specified range [min,max] satisfying min + step * n for some integer n. For example, with min=2, max=11 and step=3 the values {2,5,8,11} are possible."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.36 Random Expression",
+      "quote": "The result is a single value randomly selected from the container. The result has the same base-type as the sub-expression but single cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.42 Repeat Expression",
+      "quote": "The container is filled sequentially by evaluating each sub-expression in turn"
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "NO_OTHER_INTEGER": { "base": { "boolean": true } },
+            "EACH_INTEGER": { "base": { "boolean": true } },
+            "NO_OTHER_PICK": { "base": { "boolean": true } },
+            "EACH_PICK": { "base": { "boolean": true } },
+            "LEAST_FLOAT": { "$range": [1, 1.5] },
+            "GREATEST_FLOAT": { "$range": [1.5, 2] }
+          }
+        }
+      }
+    }
+  ]
+}

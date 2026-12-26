@@ -1,0 +1,35 @@
+{
+  "title": "An area in percentages is of the image as its file has it, 300 by 200 pixels, where the item states no size, and the radius of a circle of the shorter side: 10% are 20 pixels, which a point 22 pixels away misses",
+  "features": ["Q-18", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.9 Coords Class Description",
+      "quote": "When the radius value is a percentage value, user agents should calculate the final radius value based on the associated object's width and height."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "map_response_point.xml"
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "point": [150, 122] } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 0.25 } } } }
+      }
+    }
+  ]
+}

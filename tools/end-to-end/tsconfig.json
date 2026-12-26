@@ -1,0 +1,21 @@
+{
+  // Type-checks the tests, their helpers, and the configurations of
+  // Playwright; nothing is built.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "access",
+    "attempts",
+    "examination",
+    "launch",
+    "local-start",
+    "screen-reader",
+    "simulations",
+    "steps"
+  ]
+}

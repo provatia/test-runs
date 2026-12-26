@@ -1,0 +1,116 @@
+{
+  "title": "In a linear test part the candidate proceeds item by item through its section, may neither pass over one nor return, and the moves reported offer only the next item and ending the test",
+  "features": ["T-4", "T-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-4 Test Part"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-7 Sections in TestPart",
+      "quote": "An assessment section groups together individual item references and/or sub-sections."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.2 Navigation and Submission",
+      "quote": "A qti-test-part in linear mode restricts the candidate to attempt each item in turn. Once the candidate moves on they are not permitted to return."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.159 TestPart Class Description",
+      "quote": "A test-part represents a major division of the test and is used to control the basic mode parameters that apply to all sections and sub-sections within that part."
+    }
+  ],
+  "scenarios": [
+    "qti/test-processing#Passing over an item in a linear part",
+    "qti/test-processing#Returning in a linear part",
+    "qti/test-processing#Moves in a linear part"
+  ],
+  "subject": { "test": "test.xml" },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "presented": ["i1", "i2", "i3"],
+        "position": { "testPart": "P1", "item": "i1" },
+        "moves": {
+          "next": true,
+          "previous": false,
+          "items": [],
+          "endTest": true
+        }
+      }
+    }
+  },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    { "at": "2026-01-05T09:00:30Z", "input": { "type": "submit" } },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "navigate", "target": { "item": "i3" } },
+      "expect": {
+        "rejected": true,
+        "test": { "position": { "testPart": "P1", "item": "i1" } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "P1", "item": "i2" },
+          "moves": {
+            "next": true,
+            "previous": false,
+            "items": [],
+            "endTest": true
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": { "type": "navigate", "target": "previous" },
+      "expect": {
+        "rejected": true,
+        "test": { "position": { "testPart": "P1", "item": "i2" } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": { "type": "navigate", "target": { "item": "i1" } },
+      "expect": {
+        "rejected": true,
+        "test": { "position": { "testPart": "P1", "item": "i2" } }
+      }
+    },
+    { "at": "2026-01-05T09:01:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:01:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    { "at": "2026-01-05T09:01:30Z", "input": { "type": "submit" } },
+    {
+      "at": "2026-01-05T09:01:40Z",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": { "test": { "position": { "testPart": "P1", "item": "i3" } } }
+    },
+    {
+      "at": "2026-01-05T09:01:50Z",
+      "input": { "type": "endTest" },
+      "expect": { "test": { "state": "closed", "position": null } }
+    }
+  ]
+}

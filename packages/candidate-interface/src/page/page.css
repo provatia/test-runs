@@ -1,0 +1,10 @@
+/* The page is as high as the screen, which the player fills. */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--provatia-semantic-color-surface-default);
+}

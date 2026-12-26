@@ -1,0 +1,342 @@
+/* The layout that only the screens of examinations have. */
+
+/* What is said first, as large as a question. */
+.staff-said {
+  color: var(--provatia-semantic-color-text-default);
+  font-size: var(--provatia-semantic-font-size-question);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  line-height: var(--provatia-semantic-font-line-height-question);
+  text-wrap: pretty;
+}
+
+.staff-step,
+.staff-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-step:empty {
+  display: none;
+}
+
+/*
+ * The start code an invigilator reads out, at least 48 CSS pixels high
+ * (`specs/platform/staff-interface/invigilation` "Start code on the invigilation
+ * screen"), its six symbols within 320.
+ */
+.staff-start-code {
+  font-family: var(--provatia-semantic-font-family-code);
+  font-size: var(--provatia-semantic-font-size-code);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  line-height: var(--provatia-semantic-font-line-height-score);
+  margin: 0;
+}
+
+/* The new code of one candidate, read out to them or typed by them. */
+.staff-new-code {
+  font-size: var(--provatia-semantic-font-size-heading);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  margin: 0;
+}
+
+/* Beside a code, a name keeps the room of its words on a phone, where the
+   button goes to a line of its own. */
+.staff-new-codes
+  .provatia-row-body:has(.provatia-row-value):has(.provatia-row-actions)
+  > .provatia-row-text {
+  flex-basis: calc(var(--provatia-semantic-size-column) / 2);
+}
+
+/* What is done for one candidate, in line with the head of the screen. */
+.staff-services {
+  display: contents;
+}
+
+/* A search with what else adds to its list beside it. */
+.staff-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+.staff-find > * {
+  max-width: 100%;
+}
+
+.staff-find > [role="search"] {
+  flex: 1 1 var(--provatia-semantic-size-column);
+}
+
+/* What the values at the ends of the rows under it are. */
+.staff-value-head {
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+  text-align: end;
+}
+
+/* Those who need the invigilator, each group with its name and its button. */
+.staff-needs {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+.staff-needs > .provatia-rows + h2 {
+  margin-block-start: var(--provatia-semantic-space-gap-large);
+}
+
+.staff-needs > .provatia-button {
+  align-self: flex-start;
+}
+
+/* The sentence whose blanks make an examination. */
+.staff-sentence {
+  font-size: var(--provatia-semantic-font-size-question);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  line-height: calc(
+    var(--provatia-semantic-size-target) +
+      var(--provatia-semantic-space-gap-small)
+  );
+  text-wrap: pretty;
+}
+
+/* A blank stands on one line with the stop or the comma after it. */
+.staff-blank {
+  white-space: nowrap;
+}
+
+.staff-blank :is(.provatia-blank, .provatia-popover) {
+  white-space: normal;
+}
+
+@media (width >= 40rem) {
+  .staff-sentence {
+    font-size: var(--provatia-semantic-font-size-heading);
+  }
+}
+
+/* The choices of a popover, and one of one's own under them. */
+.staff-options {
+  max-height: var(--provatia-semantic-size-column);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style-type: none;
+}
+
+.staff-options .provatia-button {
+  width: 100%;
+  margin: 0;
+  justify-content: flex-start;
+  color: var(--provatia-semantic-color-text-default);
+  text-align: start;
+}
+
+.staff-options .provatia-button[aria-current="true"] {
+  background: var(--provatia-semantic-color-selected-surface);
+  font-weight: var(--provatia-semantic-font-weight-heading);
+}
+
+.staff-another {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  padding: var(--provatia-semantic-space-inset-control);
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+/* A question nobody opened, in line with those that open. */
+.staff-never-opened {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--provatia-semantic-space-gap-medium);
+  padding-block: var(--provatia-semantic-space-gap-small);
+  color: var(--provatia-semantic-color-text-muted);
+}
+
+/* A response and its mark: side by side, or the mark under the thumb. */
+.staff-marking {
+  display: grid;
+  gap: var(--provatia-semantic-space-gap-large);
+}
+
+.staff-rating {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-medium);
+  min-width: 0;
+}
+
+.staff-marks-given {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: calc(var(--provatia-semantic-space-gap-small) / 2);
+}
+
+.staff-marks-given[data-columns="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.staff-marks-given[data-columns="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.staff-marks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-marks[data-active] {
+  padding-inline-start: var(--provatia-semantic-space-inset-control);
+  border-inline-start: var(--provatia-semantic-size-border-selected) solid
+    var(--provatia-semantic-color-selected-border);
+}
+
+.staff-keys,
+.staff-aside {
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+/* Who marks with a finger has no keys to be told of. */
+@media (hover: none) {
+  .staff-keys {
+    display: none;
+  }
+}
+
+@media (width >= 60rem) {
+  .staff-shell:has(.staff-marking)
+    > :is(.staff-header, .staff-main, .staff-footer) {
+    width: min(
+      100%,
+      calc(
+        var(--provatia-semantic-size-question) +
+          var(--provatia-semantic-size-column) + 4 *
+          var(--provatia-semantic-space-gap-section)
+      )
+    );
+  }
+
+  .staff-marking {
+    grid-template-columns: minmax(0, 1fr) var(--provatia-semantic-size-column);
+    gap: var(--provatia-semantic-space-gap-section);
+  }
+
+  /*
+   * One that is higher than the window scrolls by itself, and the essay stays
+   * where it is read. The ring of what has the focus is drawn in its padding.
+   */
+  .staff-rating {
+    position: sticky;
+    top: var(--provatia-semantic-space-gap-section);
+    align-self: start;
+    box-sizing: border-box;
+    max-height: calc(100vh - 2 * var(--provatia-semantic-space-gap-section));
+    overflow-y: auto;
+    margin: calc(-1 * var(--provatia-semantic-space-gap-small));
+    margin-inline-start: 0;
+    padding: var(--provatia-semantic-space-gap-small);
+    padding-inline-start: var(--provatia-semantic-space-gap-large);
+    border-inline-start: var(--provatia-semantic-size-border-default) solid
+      var(--provatia-semantic-color-border-subtle);
+  }
+}
+
+/* What is said of a list, and the list. */
+.staff-said-of-list {
+  display: grid;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+/* What a candidate wrote, with its lines as they are written. A long word of
+   it breaks in a table as well. */
+.staff-written {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.staff-values {
+  max-width: var(--provatia-semantic-size-measure);
+  margin: 0;
+  padding-inline-start: var(--provatia-semantic-space-inset-region);
+}
+
+/* What is not whole yet keeps its place, so that nothing below it moves. */
+.staff-awaited {
+  visibility: hidden;
+}
+
+/* The slips of access codes, which are for paper alone. */
+.staff-slips,
+.staff-slips-note {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style-type: none;
+}
+
+@media print {
+  /* A report is filed on paper, where nothing is pressed. */
+  .staff-main .provatia-button {
+    display: none;
+  }
+
+  .provatia-table :is(th, td) {
+    padding-block: calc(var(--provatia-semantic-space-gap-small) / 2);
+  }
+
+  .staff-shell:has(.staff-slips)
+    .staff-main
+    > :not(.staff-slips, .staff-slips-note) {
+    display: none;
+  }
+
+  .staff-slips {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .staff-slips-note {
+    display: block;
+  }
+
+  /* A photo of three by four beside the QR code, as large as it. */
+  .staff-slips .staff-slip-photo {
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+  }
+
+  .staff-slips li {
+    display: flex;
+    align-items: center;
+    gap: var(--provatia-semantic-space-gap-medium);
+    padding: var(--provatia-semantic-space-inset-control-wide);
+    border: var(--provatia-semantic-size-border-default) dashed
+      var(--provatia-semantic-color-border-default);
+    break-inside: avoid;
+  }
+
+  .staff-slips img {
+    width: calc(var(--provatia-semantic-size-scanned-code) / 2);
+  }
+
+  .staff-slips div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: var(--provatia-semantic-font-size-small);
+  }
+
+  .staff-slips strong,
+  .staff-slips code {
+    font-size: var(--provatia-semantic-font-size-body);
+  }
+}

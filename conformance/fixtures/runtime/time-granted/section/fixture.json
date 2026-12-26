@@ -1,0 +1,69 @@
+{
+  "title": "Ten minutes granted to the current section with 5 minutes remaining leave 15 minutes remaining in it",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.2 \"max-time\" Characteristic Description",
+      "quote": "This is the maximum duration, in seconds, allocated to the test."
+    }
+  ],
+  "interpretations": ["INT-024", "INT-036"],
+  "scenarios": ["qti/test-processing#Ten minutes added to a section"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "remaining": {
+          "S1": 900
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:00Z",
+      "input": {
+        "type": "grantTime",
+        "scope": "S1",
+        "seconds": 600
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "S1": 900
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:20:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "S1": 300
+          }
+        }
+      }
+    }
+  ]
+}

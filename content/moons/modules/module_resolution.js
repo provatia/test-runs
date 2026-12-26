@@ -1,0 +1,5 @@
+{
+  "paths": {
+    "moons": "modules/moons"
+  }
+}

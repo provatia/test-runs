@@ -1,0 +1,472 @@
+//! The marking settings of an examination, and what there is to mark,
+//! counted, without a kernel: marks, whose values a kernel checks and
+//! receives, are tested against one.
+
+use provatia_kernel_client::{AttemptId, QtiValue};
+use provatia_platform::access::Role;
+use provatia_platform::examinations::entries;
+use provatia_platform::id::{EntryId, MarkId, ResponseToMarkId, StaffMemberId};
+use provatia_platform::marking::marks::{self, Mark};
+use provatia_platform::marking::outcome_values::OutcomeValues;
+use provatia_platform::marking::{self, NewResponse, TakenFor, settlements};
+use provatia_platform::records::StaffActor;
+use provatia_service_testing::database_now;
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::instance::staff_operations::identifier_of_none;
+use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
+use crate::support::{
+    KERNEL, published_entries, signed_in, staff_member_id, transaction_of_the_organization,
+};
+
+/// The answer to the creation of an examination with the marking settings
+/// `marking`.
+async fn create(instance: &Instance, session: &str, marking: &Value) -> Answer {
+    instance
+        .post(
+            "/v1/examinations",
+            session,
+            &json!({
+                "title": "Planets, February",
+                "test": "tst_01m92pkxq2ebc9va3d6mefk9v4",
+                "test_version": 2,
+                "opens_at": "2027-02-11T08:00:00Z",
+                "closes_at": "2027-02-11T12:00:00Z",
+                "attempt_limit": 1,
+                "marking": marking,
+            }),
+        )
+        .await
+}
+
+/// Creates `count` responses to mark of the item `ESSAY`, each of an attempt
+/// of its own of `entry`, gives them `states`, in order, the others
+/// awaiting a first mark, and returns them. Responses come from attempts in
+/// a kernel, which this suite runs without.
+async fn essays(
+    instance: &Instance,
+    entry: EntryId,
+    count: usize,
+    states: &[&str],
+) -> Vec<ResponseToMarkId> {
+    let (mut transaction, organization) = transaction_of_the_organization(instance).await;
+    let entry = entries::load(&mut transaction, entry)
+        .await
+        .expect("the entry is read")
+        .expect("the entry");
+    let attempts: Vec<AttemptId> = (0..count)
+        .map(|number| AttemptId::from(format!("att_{number}")))
+        .collect();
+    let outcomes = ["SCORE".to_owned()];
+    let responses: Vec<_> = attempts
+        .iter()
+        .map(|attempt| NewResponse {
+            examination: entry.examination,
+            entry: entry.id,
+            attempt,
+            key: "ESSAY",
+            title: "Red planet, essay",
+            number: Some(3),
+            outcomes: &outcomes,
+        })
+        .collect();
+    let created: Vec<ResponseToMarkId> =
+        marking::insert(&mut transaction, organization, &responses)
+            .await
+            .expect("the responses")
+            .into_iter()
+            .map(|created| created.expect("the attempt has no response of the item"))
+            .collect();
+    transaction.commit().await.expect("the responses stored");
+    let given: Vec<Uuid> = created
+        .iter()
+        .take(states.len())
+        .map(|response| response.uuid())
+        .collect();
+    sqlx::query(
+        "UPDATE responses
+         SET state = given.state, scores_due_at = CASE given.state WHEN 'settling' THEN now() END
+         FROM unnest($1::uuid[], $2::text[]) AS given (response, state)
+         WHERE response_id = given.response",
+    )
+    .bind(given)
+    .bind(states)
+    .execute(&instance.database.pool)
+    .await
+    .expect("the states given");
+    created
+}
+
+/// Gives each of `responses` a mark of the staff member `marker`, named by
+/// their identifier. A mark is recorded once a kernel, which this suite runs
+/// without, gives the item.
+async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMarkId]) {
+    let values: OutcomeValues = [(
+        "SCORE".to_owned(),
+        QtiValue(json!({ "base": { "float": 4.0 } })),
+    )]
+    .into();
+    let marked_at = database_now(&instance.database.pool).await;
+    let (mut transaction, organization) = transaction_of_the_organization(instance).await;
+    for response in responses {
+        marks::insert(
+            &mut transaction,
+            organization,
+            &Mark {
+                id: MarkId::generate(),
+                response: *response,
+                marked_by: StaffActor::StaffMember(marker.parse().expect("an identifier")),
+                values: values.clone(),
+                comment: None,
+                comment_shown: false,
+                marked_at,
+                refusal: None,
+            },
+        )
+        .await
+        .expect("the mark");
+    }
+    transaction.commit().await.expect("the marks stored");
+}
+
+/// The counts of the responses of an item as a marker reads them: those they
+/// can give a first mark, a second, and an adjudication, those that await
+/// another, and those settled.
+fn counts([first, second, adjudication, others, settled]: [u32; 5]) -> Value {
+    json!({
+        "awaiting_first_mark": first,
+        "awaiting_second_mark": second,
+        "awaiting_adjudication": adjudication,
+        "awaiting_others": others,
+        "settled": settled,
+    })
+}
+
+/// platform/marking#Two markers without a resolution
+/// platform/marking#One marker with a tolerance
+#[tokio::test]
+async fn marking_settings_that_do_not_go_together_are_refused_naming_each_member() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    for (marking, fields) in [
+        (
+            json!({ "markers": 2, "tolerance": 0 }),
+            vec!["/marking/resolution"],
+        ),
+        (
+            json!({ "markers": 2 }),
+            vec!["/marking/tolerance", "/marking/resolution"],
+        ),
+        (
+            json!({ "markers": 1, "tolerance": 1 }),
+            vec!["/marking/tolerance"],
+        ),
+        (
+            json!({ "markers": 2, "tolerance": -0.5, "resolution": "mean" }),
+            vec!["/marking/tolerance"],
+        ),
+        (json!({ "markers": 3 }), vec!["/marking/markers"]),
+        (
+            json!({ "markers": 1, "adjudicators": 1 }),
+            vec!["/marking/adjudicators"],
+        ),
+        (json!(2), vec!["/marking"]),
+    ] {
+        let refused = create(&instance, &session, &marking).await;
+
+        assert_eq!(
+            refused.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{marking}"
+        );
+        let problem: Value = refused.json();
+        let named: Vec<&Value> = problem["errors"]
+            .as_array()
+            .expect("the errors")
+            .iter()
+            .map(|error| &error["field"])
+            .collect();
+        assert_eq!(named, fields, "{marking}");
+    }
+    let created = create(
+        &instance,
+        &session,
+        &json!({ "markers": 2, "tolerance": 0.5, "resolution": "mean" }),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    assert_eq!(
+        created.json::<Value>()["marking"],
+        json!({ "markers": 2, "tolerance": 0.5, "resolution": "mean" })
+    );
+}
+
+/// platform/marking#Marker signed in
+#[tokio::test]
+async fn a_marker_lists_the_examinations_that_have_a_response_to_mark() {
+    let (instance, organization, _, entered) = published_entries(KERNEL, 1).await;
+    let invigilator = instance
+        .staff_session(organization, "rina@example.org", &[Role::Invigilator])
+        .await;
+    let marker = instance
+        .staff_session(organization, "ani@example.org", &[Role::Marker])
+        .await;
+    let other = create(&instance, &invigilator, &json!({ "markers": 1 })).await;
+    assert_eq!(other.status(), StatusCode::CREATED);
+    essays(&instance, entered[0].0, 18, &[]).await;
+
+    let to_mark = instance.read("/v1/examinations-to-mark", &marker).await;
+
+    let listed = to_mark["data"].as_array().expect("the list");
+    assert_eq!(listed.len(), 1, "{to_mark}");
+    assert_eq!(listed[0]["title"], "Planets, January");
+    assert_eq!(listed[0]["responses"], counts([18, 0, 0, 0, 0]));
+}
+
+/// platform/marking#Everything marked by this marker
+/// platform/marking#Counts of each marker
+#[tokio::test]
+async fn a_marker_is_counted_the_responses_that_they_have_not_marked() {
+    let (instance, organization, examination, entered) = published_entries(KERNEL, 1).await;
+    let mut sessions = Vec::new();
+    for marker in ["ani@example.org", "budi@example.org", "citra@example.org"] {
+        sessions.push(
+            instance
+                .staff_session(organization, marker, &[Role::Marker])
+                .await,
+        );
+    }
+    let [ani, budi, citra] = sessions.try_into().expect("three markers");
+    let to_mark = async |session| {
+        let listed = instance.read("/v1/examinations-to-mark", session).await;
+        listed["data"].as_array().expect("the list").clone()
+    };
+    let progress = async |session| {
+        let path = format!("/v1/examinations/{examination}/marking-progress");
+        instance.read(&path, session).await["items"][0]["responses"].clone()
+    };
+    let responses = essays(&instance, entered[0].0, 4, &["awaiting_second"; 4]).await;
+
+    let first = staff_member_id(&instance, "ani@example.org").await;
+    give_marks(&instance, &first, &responses).await;
+    assert_eq!(to_mark(&ani).await, Vec::<Value>::new());
+    let of_budi = to_mark(&budi).await;
+    assert_eq!(of_budi.len(), 1, "{of_budi:?}");
+    assert_eq!(of_budi[0]["responses"], counts([0, 4, 0, 0, 0]));
+
+    let second = staff_member_id(&instance, "budi@example.org").await;
+    give_marks(&instance, &second, &responses[..1]).await;
+    // The two marks lie too far apart.
+    sqlx::query("UPDATE responses SET state = 'awaiting_adjudication' WHERE response_id = $1")
+        .bind(responses[0].uuid())
+        .execute(&instance.database.pool)
+        .await
+        .expect("the state changed");
+    assert_eq!(progress(&ani).await, counts([0, 0, 0, 4, 0]));
+    assert_eq!(progress(&budi).await, counts([0, 3, 0, 1, 0]));
+    assert_eq!(progress(&citra).await, counts([0, 3, 1, 0, 0]));
+}
+
+/// platform/marking#Marking half done
+#[tokio::test]
+async fn the_progress_of_an_item_counts_its_responses_by_where_they_stand() {
+    let (instance, organization, _, entered) = published_entries(KERNEL, 1).await;
+    let marker = instance
+        .staff_session(organization, "ani@example.org", &[Role::Marker])
+        .await;
+    let examination = instance.read("/v1/examinations-to-mark", &marker).await["data"].clone();
+    assert_eq!(examination, json!([]));
+    let states = [["settled"; 8].as_slice(), ["settling"; 4].as_slice()].concat();
+    essays(&instance, entered[0].0, 30, &states).await;
+    let to_mark = instance.read("/v1/examinations-to-mark", &marker).await;
+    let examination = to_mark["data"][0]["id"].as_str().expect("an identifier");
+    let path = format!("/v1/examinations/{examination}/marking-progress");
+
+    let half_done = instance.read(&path, &marker).await;
+    // A mark is recorded once a kernel, which this suite runs without, gives the item.
+    sqlx::query(
+        "UPDATE responses SET state = CASE WHEN attempt_id < 'att_2' THEN 'awaiting_second'
+                                           ELSE 'awaiting_adjudication' END
+         WHERE state = 'awaiting_first'",
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("the states changed");
+    let of_two_markers = instance.read(&path, &marker).await;
+    // A mark is recorded once a kernel, which this suite runs without, gives the item.
+    sqlx::query("UPDATE responses SET state = 'settled' WHERE state <> 'settling'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the responses settled");
+    let once_settled = instance.read("/v1/examinations-to-mark", &marker).await;
+
+    let progress = |responses| {
+        json!({ "title": "Planets, January", "items": [{
+            "item": "ESSAY",
+            "number": 3,
+            "title": "Red planet, essay",
+            "responses": responses,
+        }] })
+    };
+    assert_eq!(half_done, progress(counts([18, 0, 0, 0, 12])));
+    assert_eq!(of_two_markers, progress(counts([0, 8, 10, 0, 12])));
+    assert_eq!(once_settled, json!({ "data": [] }));
+}
+
+#[tokio::test]
+async fn a_marker_who_takes_again_keeps_their_reservation_and_has_a_new_one_once_it_lapsed() {
+    let (instance, _, _, entered) = published_entries(KERNEL, 1).await;
+    essays(&instance, entered[0].0, 1, &[]).await;
+    let marker = StaffActor::StaffMember(StaffMemberId::generate());
+    let mut reserved = Vec::new();
+    for minutes_passed in [0, 20, 20] {
+        // A reservation lasts 30 minutes, longer than a test may wait.
+        sqlx::query("UPDATE responses SET reserved_at = reserved_at - make_interval(mins => $1)")
+            .bind(minutes_passed)
+            .execute(&instance.database.pool)
+            .await
+            .expect("the time passes");
+        let (mut transaction, _) = transaction_of_the_organization(&instance).await;
+        let examination = entries::load(&mut transaction, entered[0].0)
+            .await
+            .expect("the entry is read")
+            .expect("the entry")
+            .examination;
+        let held = marking::update_reservation(
+            &mut transaction,
+            examination,
+            "ESSAY",
+            marker,
+            TakenFor::Mark,
+        )
+        .await
+        .expect("the response is taken")
+        .expect("the response");
+        transaction.commit().await.expect("the reservation");
+        let (_, reserved_at) = held.reservation.expect("the reservation");
+        reserved.push(reserved_at);
+    }
+
+    // Each is a time of the server's clock, which this one may not agree with.
+    assert_eq!(reserved[1], reserved[0] - time::Duration::minutes(20));
+    let between = reserved[2] - reserved[0];
+    assert!(
+        between.is_positive() && between < time::Duration::minutes(1),
+        "reserved anew {between} after the first"
+    );
+}
+
+/// A taken response is shown once the kernel has given its item, which the
+/// kernel of this test, reached by no request, does not.
+#[tokio::test]
+async fn the_key_a_response_was_taken_with_shows_it_to_no_other_marker() {
+    let (instance, organization, examination, entered) = published_entries(KERNEL, 1).await;
+    essays(&instance, entered[0].0, 1, &[]).await;
+    let next = format!("/v1/examinations/{examination}/items/ESSAY/next-response");
+    let mut answers = Vec::new();
+    for marker in ["ani@example.org", "budi@example.org"] {
+        let session = instance
+            .staff_session(organization, marker, &[Role::Marker])
+            .await;
+        for _ in 0..2 {
+            let taken = instance
+                .with_session(Method::POST, &next, &session)
+                .header("Idempotency-Key", "next-1")
+                .send_checked()
+                .await;
+            answers.push(taken.status());
+        }
+    }
+    let (shown, refused) = (
+        StatusCode::SERVICE_UNAVAILABLE,
+        StatusCode::UNPROCESSABLE_ENTITY,
+    );
+    assert_eq!(answers, [shown, shown, refused, refused]);
+}
+
+#[tokio::test]
+async fn a_response_of_an_examination_the_organisation_does_not_have_is_not_found() {
+    let (instance, organization, examination, _) = published_entries(KERNEL, 1).await;
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Marker])
+        .await;
+    let mut answers = Vec::new();
+    for taken in ["next-response", "next-adjudication"] {
+        for examination in [examination.to_string(), identifier_of_none("examination")] {
+            let path = format!("/v1/examinations/{examination}/items/ESSAY/{taken}");
+            let answer = instance.post(&path, &session, None).await;
+            answers.push((answer.status(), answer.json::<Value>()["code"].clone()));
+        }
+    }
+    let nothing = (StatusCode::CONFLICT, json!("no_response_to_mark"));
+    let unknown = (StatusCode::NOT_FOUND, json!("not_found"));
+    assert_eq!(
+        answers,
+        [nothing.clone(), unknown.clone(), nothing, unknown]
+    );
+}
+
+/// platform/staff#Marker deactivated
+#[tokio::test]
+async fn each_mark_of_a_deactivated_marker_still_names_them() {
+    let (instance, organization, _, entered) = published_entries(KERNEL, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let marker = instance
+        .staff_session(organization, "ani@example.org", &[Role::Marker])
+        .await;
+    let ani = staff_member_id(&instance, "ani@example.org").await;
+    let responses = essays(&instance, entered[0].0, 40, &["settled"; 40]).await;
+    give_marks(&instance, &ani, &responses).await;
+
+    let deactivated = instance
+        .post(
+            &format!("/v1/staff-members/{ani}/deactivation"),
+            &administrator,
+            None,
+        )
+        .await;
+
+    assert_eq!(deactivated.status(), StatusCode::OK);
+    let next = instance.get("/v1/examinations-to-mark", &marker).await;
+    assert_eq!(next.status(), StatusCode::UNAUTHORIZED);
+    for response in responses {
+        let marks = instance
+            .read(&format!("/v1/responses/{response}/marks"), &administrator)
+            .await;
+        assert_eq!(marks["marks"][0]["marked_by"], ani, "{marks}");
+        assert_eq!(marks["marks"][0]["values"], json!({ "SCORE": 4.0 }));
+    }
+}
+
+/// The examination is deleted, and the response with it, once the queue's
+/// worker has read the response: the worker, which a panic would end, has
+/// nothing left to send.
+#[tokio::test]
+async fn the_scores_of_an_examination_deleted_meanwhile_are_sent_to_nobody() {
+    let (instance, organization, _, entered) = published_entries(KERNEL, 1).await;
+    let responses = essays(&instance, entered[0].0, 1, &["settling"]).await;
+    // The worker of the instance would send the scores as well.
+    let database = instance.into_database();
+    let mut deletion = database.pool.begin().await.expect("a transaction opens");
+    sqlx::query("LOCK TABLE examinations IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *deletion)
+        .await
+        .expect("the examinations are locked");
+    let tenant = database.tenant(organization, KERNEL).await;
+
+    let (sent, ()) = tokio::join!(settlements::send(&tenant, &responses[0]), async {
+        wait_for_locks(&database.pool, 1).await;
+        // A deletion held between the worker's reads, as no request of the API
+        // holds one.
+        sqlx::query("DELETE FROM examinations")
+            .execute(&mut *deletion)
+            .await
+            .expect("the examination is deleted");
+        deletion.commit().await.expect("the deletion");
+    });
+
+    sent.expect("nothing is left to send");
+}

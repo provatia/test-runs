@@ -1,0 +1,382 @@
+/**
+ * What shows the pages of a candidate whose access code is accepted, from
+ * waiting to the result: it loads the player and the device check as a page
+ * needs them, and draws each page. It loads once a code is entered, so that
+ * the entry page loads without it.
+ */
+import type { AttemptAccess, ProblemCode } from "@provatia/platform-client";
+import { forgetVolume } from "@provatia/player-components/last-volume";
+import { loadLocale } from "@provatia/player-components/load-locale";
+import {
+  type CSSResultOrNative,
+  html,
+  nothing,
+  type TemplateResult,
+} from "lit";
+
+import type { Language, Locale, Strings } from "../../locales/locale.ts";
+import { retry, type Way } from "../flow.ts";
+import { messagePage } from "../pages.ts";
+import type { EnteredView } from "../views.ts";
+import { BEFORE_START_STYLES, startPage, waitingPage } from "./before-start.ts";
+import { END_STYLES, endPage } from "./end-page.ts";
+import * as steps from "./flow.ts";
+import {
+  attemptPage,
+  PLAYER_STYLES,
+  type PlayerLocale,
+  type PlayerModule,
+  playerOf,
+  reviewPage,
+} from "./player-pages.ts";
+import {
+  type Download,
+  RESULT_STYLES,
+  type ResultActions,
+  resultPage,
+} from "./results.ts";
+
+/** What is said of a refused download beyond that it failed, by its code. */
+const REFUSED: Partial<Record<ProblemCode, Download>> = {
+  not_found: "withdrawn",
+  organization_suspended: "suspended",
+  report_not_printable: "unprintable",
+};
+
+/** The styles of these pages, which the interface adopts as they load. */
+const STYLES = [
+  ...RESULT_STYLES,
+  BEFORE_START_STYLES,
+  ...END_STYLES,
+  PLAYER_STYLES,
+];
+
+/** The title of the page `view` in `strings`. */
+function titleOf(strings: Strings, view: EnteredView): string {
+  switch (view.page) {
+    case "end":
+      return view.end === undefined
+        ? strings.result.title
+        : strings.end[view.end];
+    case "start":
+      return strings.start.start;
+    default:
+      return strings[view.page].title;
+  }
+}
+
+/** Saves `content` as the file `name`, which the browser downloads. */
+function save(content: Blob, name: string): void {
+  const address = URL.createObjectURL(content);
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = name;
+  link.click();
+  // The browser has taken the file once the click is handled.
+  setTimeout(() => URL.revokeObjectURL(address));
+}
+
+/** What the pages are given by the element that holds them. */
+interface Holder {
+  /** The way of the candidate, which the controls of the pages lead on. */
+  readonly way: Way;
+  /** Adds `styles` to those of the element. */
+  readonly adopt: (styles: readonly CSSResultOrNative[]) => void;
+  /** Draws the page shown again. */
+  readonly redraw: () => void;
+}
+
+/** The lock that each open tab of a browser shares once a code is entered in it. */
+const ENTERED = "provatia-entered";
+
+/** The pages of a candidate whose code is accepted. */
+export class EnteredPages {
+  /** The steps that lead to these pages. */
+  readonly steps = steps;
+
+  readonly #holder: Holder;
+
+  /** The player, once it has loaded. */
+  #player: PlayerModule | undefined;
+
+  /** The player's own locale of each language of the pages, once loaded. */
+  readonly #playerLocales = new Map<Language, PlayerLocale>();
+
+  /** The strings the player is given, in the language of the pages. */
+  #playerLocale: PlayerLocale | undefined;
+
+  /** Where the download stands of each score report not there, by its number. */
+  readonly #downloads = new Map<string, Download>();
+
+  constructor(holder: Holder) {
+    this.#holder = holder;
+    holder.adopt(STYLES);
+    // A browser has no locks for a page that is served without TLS.
+    if ("locks" in navigator) {
+      void navigator.locks.request(
+        ENTERED,
+        { mode: "shared" },
+        () => new Promise(() => undefined),
+      );
+    }
+  }
+
+  /** Loads the player, with its words in `language`. */
+  async loadPlayer(language: Language): Promise<void> {
+    [this.#player] = await Promise.all([
+      import("@provatia/player"),
+      this.#loadPlayerLocale(language),
+    ]);
+  }
+
+  /**
+   * Loads the device check, with the player's words in `language` for its
+   * control of the volume, for the waiting or start page of an examination
+   * that asks for one, so that the candidates of the others do without it;
+   * and has the device forget an attempt that goes on in another browser.
+   */
+  async prepare(view: EnteredView, language: Language): Promise<void> {
+    if (view.page === "elsewhere") {
+      void this.#forget().catch(() => undefined);
+    }
+    if (
+      (view.page === "waiting" || view.page === "start") &&
+      view.entry.device_check !== "none"
+    ) {
+      await Promise.all([
+        import("../device-check/device-check.ts"),
+        this.#loadPlayerLocale(language),
+      ]);
+    }
+  }
+
+  /** Has the recordings of the tab's next candidate start at the whole volume. */
+  forgetVolume(): void {
+    forgetVolume();
+  }
+
+  /** The title of the page `view`. */
+  title(view: EnteredView, { strings }: Locale): string {
+    return titleOf(strings, view);
+  }
+
+  /** The page `view`, in `locale`. */
+  page(
+    view: EnteredView,
+    locale: Locale,
+  ): TemplateResult | typeof nothing | undefined {
+    const { way } = this.#holder;
+    const { strings } = locale;
+    const actions: ResultActions = {
+      onReview: (attempt) => {
+        void steps.review(way, attempt);
+      },
+      onReport: (number) => {
+        void this.#download(number, locale);
+      },
+      downloads: this.#downloads,
+    };
+    const mayEnterAgain = (title: string, explanation: string) =>
+      html`<main>
+        ${messagePage(title, [explanation], {
+          label: strings.toEntry,
+          onPress: () => {
+            steps.goBack(way);
+          },
+        })}
+      </main>`;
+    switch (view.page) {
+      case "admissionOver":
+      case "elsewhere":
+      case "refused":
+      case "waitingElsewhere":
+        return mayEnterAgain(
+          strings[view.page].title,
+          strings[view.page].explanation,
+        );
+      case "closed":
+        return mayEnterAgain(
+          strings.closed.title,
+          view.candidatesRead === "nothing"
+            ? strings.closed.notShown
+            : strings.closed.notReleased,
+        );
+      case "waiting":
+        return html`<main>${waitingPage(locale, view, actions)}</main>`;
+      case "start":
+        return html`<main>
+          ${startPage(
+            locale,
+            view,
+            (startCode) => {
+              void steps.startAttempt(way, startCode);
+            },
+            actions,
+            this.#playerLocales.get(locale.language),
+          )}
+        </main>`;
+      case "attempt":
+        return attemptPage(
+          strings.attempt,
+          this.#playerOf(locale, view.access, () => {
+            void steps.retake(way);
+          }),
+        );
+      case "serviceSuspended": {
+        const { title, explanation } = strings.serviceSuspended;
+        return html`<main>
+          ${messagePage(title, [explanation], {
+            label: strings.entry.retry,
+            onPress: () => {
+              void retry(way);
+            },
+          })}
+        </main>`;
+      }
+      case "end":
+        return html`<main>
+          ${endPage(
+            locale,
+            view,
+            {
+              onReview: actions.onReview,
+              onChoose: (chosen) => {
+                void steps.choose(way, chosen);
+              },
+            },
+            this.#organization,
+          )}
+        </main>`;
+      case "result":
+        return html`<main>
+          ${resultPage(locale, view, actions, way.entry)}
+        </main>`;
+      case "review":
+        return reviewPage(
+          strings.review,
+          this.#playerOf(locale, view.access, () => {
+            void steps.review(way, view.access.attempt);
+          }),
+          () => {
+            void steps.showResults(way);
+          },
+        );
+    }
+  }
+
+  /** The name of the organisation that holds the candidate's examination. */
+  get #organization(): string | undefined {
+    return this.#holder.way.entry?.organization_name;
+  }
+
+  /**
+   * Downloads the score report numbered `number`, printed in the language of
+   * the pages, with its dates in the time zone of the browser.
+   */
+  async #download(
+    number: string,
+    { language, strings }: Locale,
+  ): Promise<void> {
+    if (this.#downloads.get(number) === "awaited") {
+      return;
+    }
+    const { way, redraw } = this.#holder;
+    this.#downloads.set(number, "awaited");
+    redraw();
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    const printed = { language, time_zone: timeZone };
+    const answer = await steps.downloadReport(way, number, printed);
+    this.#downloads.delete(number);
+    if (answer?.ok === true) {
+      save(answer.value, `${strings.result.reportFile(number)}.pdf`);
+    } else if (answer !== undefined) {
+      const code = answer.problem?.code;
+      this.#downloads.set(number, (code && REFUSED[code]) ?? "failed");
+    }
+    redraw();
+  }
+
+  /**
+   * Drops the highlights, the notes, the answers, the flags, and the supports
+   * this device holds of an attempt that continues on another
+   * (specs/player/attempt-controller "Highlights and notes leave the device" and
+   * "Responses leave a browser the attempt has left", specs/player/shell
+   * "Flagged questions"), also from a page loaded again since, which has not
+   * loaded the player. A highlight the device cannot remove is removed with
+   * the next attempt opened here. Another tab of this browser, where the
+   * attempt may go on, holds the same, and keeps it.
+   */
+  async #forget(): Promise<void> {
+    const { held = [] } =
+      "locks" in navigator ? await navigator.locks.query() : {};
+    if (held.filter(({ name }) => name === ENTERED).length > 1) {
+      return;
+    }
+    const player = await import("@provatia/player");
+    player.forgetFlagsAndSupports();
+    await Promise.all([
+      player.forgetHighlights(),
+      player.forgetHeldResponses(),
+    ]);
+  }
+
+  /** Loads the player's own locale in `language`. */
+  async #loadPlayerLocale(language: Language): Promise<void> {
+    if (!this.#playerLocales.has(language)) {
+      this.#playerLocales.set(language, await loadLocale([language]));
+    }
+  }
+
+  /**
+   * The strings of the player in the language of `locale`, the pages', whose
+   * button names the examination, once loaded.
+   */
+  #stringsOf({ language, strings }: Locale): PlayerLocale | undefined {
+    const locale = this.#playerLocales.get(language);
+    if (locale === undefined) {
+      // The pages changed language since the player loaded.
+      void this.#loadPlayerLocale(language).then(
+        () => {
+          this.#holder.redraw();
+        },
+        // The player stays unshown, and the next page asks again.
+        () => undefined,
+      );
+      return undefined;
+    }
+    if (this.#playerLocale?.language !== language) {
+      this.#playerLocale = {
+        ...locale,
+        strings: {
+          ...locale.strings,
+          navigation: {
+            ...locale.strings.navigation,
+            endTest: strings.attempt.end,
+          },
+        },
+      };
+    }
+    return this.#playerLocale;
+  }
+
+  /**
+   * The player of the attempt `access` gives, or of its review; `onRefused`
+   * is called when the kernel refuses its candidate session token.
+   */
+  #playerOf(
+    locale: Locale,
+    access: AttemptAccess,
+    onRefused: () => void,
+  ): TemplateResult | typeof nothing {
+    const player = this.#player;
+    const strings = this.#stringsOf(locale);
+    return player === undefined || strings === undefined
+      ? nothing
+      : playerOf(player, strings, access, {
+          onCompleted: (change, allSaved) => {
+            void steps.complete(this.#holder.way, change, allSaved);
+          },
+          onRefused,
+        });
+  }
+}

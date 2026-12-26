@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="template-constraint-restarts" title="Constraint" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="DRAWN" cardinality="single" base-type="integer"/>
+  <qti-template-declaration identifier="RUNS" cardinality="single" base-type="integer">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-template-declaration>
+  <qti-template-processing>
+    <qti-set-template-value identifier="RUNS">
+      <qti-sum><qti-variable identifier="RUNS"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum>
+    </qti-set-template-value>
+    <qti-set-template-value identifier="DRAWN"><qti-random-integer min="1" max="8"/></qti-set-template-value>
+    <qti-template-constraint>
+      <qti-gt><qti-variable identifier="DRAWN"/><qti-base-value base-type="integer">4</qti-base-value></qti-gt>
+    </qti-template-constraint>
+    <qti-template-constraint>
+      <qti-lt><qti-variable identifier="DRAWN"/><qti-base-value base-type="integer">6</qti-base-value></qti-lt>
+    </qti-template-constraint>
+  </qti-template-processing>
+</qti-assessment-item>

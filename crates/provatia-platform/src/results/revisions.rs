@@ -1,0 +1,216 @@
+//! How a result came about: each revision of it, what made it, and what it
+//! made of the test's outcomes, as the kernel keeps them.
+
+use std::collections::BTreeMap;
+
+use futures_util::{StreamExt, TryStreamExt, stream};
+use provatia_kernel_client::{
+    AttemptId, AttemptResult, Client, ContentDescription, ItemId, QtiIdentifier, QtiValue,
+    RequestError, RevisionChange, RevisionReason,
+};
+use serde::Serialize;
+use serde::de::IgnoredAny;
+use serde_json::Value;
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+
+use super::annulments::{self, AnnulledItem};
+use super::candidate::outcomes_for_candidates;
+use crate::cohort_scoring;
+use crate::content::outcome_labels::label_of;
+use crate::kernel::REQUESTS_AT_ONCE;
+
+provatia_api::named_values! {
+    /// What made a revision of a result.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum RevisionKind(
+        "a kind of revision",
+        "What made a revision of a result: the attempt completed, the marks of a response settled \
+         it, an administrator corrected a score of one, a score from outside the test was given, \
+         the cohort scores were computed, or a rescoring changed an outcome."
+    ) {
+        /// The attempt completed.
+        Completion = "completion",
+        /// The marks of a response settled it.
+        Mark = "mark",
+        /// An administrator corrected a score of a settled response.
+        Correction = "correction",
+        /// A score from outside the test was given.
+        OutcomeGiven = "outcome_given",
+        /// The cohort scores were computed.
+        CohortScores = "cohort_scores",
+        /// A rescoring changed an outcome.
+        Rescored = "rescored",
+    }
+}
+
+/// A revision of a result.
+#[derive(Debug, PartialEq, Serialize, ToSchema)]
+#[schema(as = RevisionOfResult)]
+pub(crate) struct Revision {
+    /// Its number, counted from 1.
+    #[schema(minimum = 1)]
+    number: u32,
+    /// What made it.
+    kind: RevisionKind,
+    /// When it was made: the `completion`, when the attempt completed.
+    #[serde(with = "time::serde::rfc3339")]
+    revised_at: OffsetDateTime,
+    /// Who gave the scores of one that is `outcome_given`: the identifier of
+    /// a staff member or of a platform credential, or what another client of
+    /// the kernel calls who gave them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    given_by: Option<String>,
+    /// Why, as they wrote it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    reason: Option<String>,
+    /// Each outcome of the test it was given from outside.
+    given: Vec<OutcomeChange>,
+    /// Each other outcome candidates read whose value it changed; none of the
+    /// first revision.
+    changed: Vec<OutcomeChange>,
+    /// Each question annulled that the candidate has the points of since.
+    annulled: Vec<AnnulledItem>,
+}
+
+/// An outcome of the test before and after a change of a result.
+#[derive(Debug, PartialEq, Serialize, ToSchema)]
+pub(super) struct OutcomeChange {
+    /// The outcome's identifier, such as `SCORE`.
+    pub(super) identifier: String,
+    /// What the test says it means, its `interpretation`, when it does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(super) label: Option<String>,
+    /// Its value before, in the JSON binding of QTI values; absent where it
+    /// had none, or one that rested on a score still awaited.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = provatia_api::QtiValue, required = false, nullable = false)]
+    pub(super) before: Option<Value>,
+    /// Its value after, as `before`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = provatia_api::QtiValue, required = false, nullable = false)]
+    pub(super) after: Option<Value>,
+}
+
+/// The values a result holds: none that rests on a score still awaited, which
+/// counts as 0 until it is given.
+type Held<'r> = BTreeMap<&'r QtiIdentifier, &'r QtiValue>;
+
+/// The revisions before `current`, the current result of `attempt`, in order.
+pub(super) async fn read_earlier<Items>(
+    client: &Client,
+    attempt: &AttemptId,
+    current: &AttemptResult<Items>,
+) -> Result<Vec<AttemptResult<IgnoredAny>>, RequestError> {
+    stream::iter(1..current.revision)
+        .map(|number| client.get_result_revision(attempt, number))
+        .buffered(REQUESTS_AT_ONCE)
+        .try_collect()
+        .await
+}
+
+/// Every revision of `current`, a result of the test `described` describes,
+/// whose earlier ones are `earlier`, in order, with those of `annulments`, the
+/// questions annulled in its examination, that each is the first to hold.
+pub(super) fn list<Items>(
+    earlier: &[AttemptResult<IgnoredAny>],
+    current: &AttemptResult<Items>,
+    described: &ContentDescription,
+    annulments: &[AnnulledItem],
+) -> Vec<Revision> {
+    let read = outcomes_for_candidates(described);
+    let mut before = Held::new();
+    let mut annulled: &[ItemId] = &[];
+    let mut revisions = Vec::with_capacity(earlier.len() + 1);
+    for result in earlier {
+        let after = held(result);
+        revisions.push(Revision {
+            annulled: annulments::first_held(annulments, result, annulled),
+            ..revision(result, (&before, &after), &read, described)
+        });
+        before = after;
+        annulled = &result.annulled_items;
+    }
+    revisions.push(Revision {
+        annulled: annulments::first_held(annulments, current, annulled),
+        ..revision(current, (&before, &held(current)), &read, described)
+    });
+    revisions
+}
+
+/// The values `result` holds.
+fn held<Items>(result: &AttemptResult<Items>) -> Held<'_> {
+    result
+        .test_outcomes
+        .iter()
+        .filter(|(outcome, value)| !value.is_null() && !result.unsettled_outcomes.contains(outcome))
+        .collect()
+}
+
+/// The revision `result` is as of, which made the values `after` of `before`,
+/// where candidates read the outcomes `read`.
+fn revision<Items>(
+    result: &AttemptResult<Items>,
+    (before, after): (&Held<'_>, &Held<'_>),
+    read: &[(QtiIdentifier, Option<String>)],
+    described: &ContentDescription,
+) -> Revision {
+    let change_of = |outcome: &QtiIdentifier| OutcomeChange {
+        identifier: outcome.as_str().to_owned(),
+        label: described.outcome(outcome.as_str()).and_then(label_of),
+        before: before.get(outcome).map(|value| value.0.clone()),
+        after: after.get(outcome).map(|value| value.0.clone()),
+    };
+    let mut revision = Revision {
+        number: result.revision,
+        kind: RevisionKind::Completion,
+        revised_at: result.revised_at,
+        given_by: None,
+        reason: None,
+        given: Vec::new(),
+        changed: Vec::new(),
+        annulled: Vec::new(),
+    };
+    match &result.change {
+        None => {
+            return Revision {
+                revised_at: result.completed_at,
+                ..revision
+            };
+        }
+        Some(RevisionChange::Rescoring {}) => revision.kind = RevisionKind::Rescored,
+        Some(RevisionChange::ExternalScore {
+            scorer,
+            explanation,
+            scores,
+        }) => {
+            let of_the_test = scores.iter().filter(|score| score.key.is_none());
+            revision.given = of_the_test.map(|score| change_of(&score.outcome)).collect();
+            revision.kind = if scorer == cohort_scoring::SCORER {
+                RevisionKind::CohortScores
+            } else if !revision.given.is_empty() {
+                revision.given_by = Some(scorer.clone());
+                revision.reason.clone_from(explanation);
+                RevisionKind::OutcomeGiven
+            } else if result.reason == RevisionReason::ExternalScoreCorrected {
+                RevisionKind::Correction
+            } else {
+                RevisionKind::Mark
+            };
+        }
+    }
+    let is_given = |outcome: &QtiIdentifier| {
+        let mut given = revision.given.iter();
+        given.any(|given| given.identifier == outcome.as_str())
+    };
+    revision.changed = read
+        .iter()
+        .map(|(outcome, _)| outcome)
+        .filter(|outcome| !is_given(outcome) && before.get(outcome) != after.get(outcome))
+        .map(change_of)
+        .collect();
+    revision
+}

@@ -1,0 +1,545 @@
+//! The breaks of an examination: their limit, given to its delivery, and
+//! those that may not fit before its end, of which staff learn before its
+//! publication; and the breaks candidates take, as invigilators see them and
+//! act on them.
+
+use provatia_platform::access::Role;
+use reqwest::StatusCode;
+use serde_json::{Value, json};
+
+use crate::instance::Instance;
+use crate::support::{
+    Published, examination_with_entries, open_window, publish, signed_in, taken_attempt,
+    timed_package, with_test_parts,
+};
+
+/// A PNP document that grants breaks, with `supports` besides.
+fn granting_breaks(supports: &str) -> String {
+    format!(
+        r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">{supports}<environment><breaks>true</breaks></environment></access-for-all-pnp>"#
+    )
+}
+
+/// The path of a draft of the test of `files` for `entries` candidates,
+/// which closes admission at 09:00 and ends at 11:00, and the candidate
+/// records entered in it.
+async fn draft(
+    instance: &Instance,
+    session: &str,
+    files: &[(String, Vec<u8>)],
+    entries: usize,
+) -> (String, Vec<String>) {
+    let window = json!({
+        "opens_at": "2047-01-11T08:00:00Z",
+        "closes_at": "2047-01-11T09:00:00Z",
+        "ends_at": "2047-01-11T11:00:00Z",
+        "break_minutes": 15,
+    });
+    let examination = examination_with_entries(instance, session, (files, entries), &window).await;
+    let path = format!("/v1/examinations/{examination}");
+    let listed = instance.read(&format!("{path}/entries"), session).await;
+    let records = listed["data"]
+        .as_array()
+        .expect("the entries")
+        .iter()
+        .map(|entry| {
+            entry["candidate_record"]
+                .as_str()
+                .expect("a record")
+                .to_owned()
+        })
+        .collect();
+    (path, records)
+}
+
+/// Makes `change` to what is at `path`.
+async fn change(instance: &Instance, session: &str, path: &str, change: &Value) {
+    let changed = instance.patch(path, session, change).await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+}
+
+/// Gives the candidate record `record` the PNP document `document`.
+async fn give(instance: &Instance, session: &str, record: &str, document: &str) {
+    let path = format!("/v1/candidate-records/{record}");
+    change(
+        instance,
+        session,
+        &path,
+        &json!({ "pnp_document": document }),
+    )
+    .await;
+}
+
+/// platform/attempt-settings#Ten minutes of breaks
+#[tokio::test]
+async fn the_limit_of_breaks_of_an_examination_is_that_of_its_delivery() {
+    let mut members = open_window();
+    members["break_minutes"] = json!(10);
+    let files = provatia_service_testing::content::files();
+    let published = Published::of_members((&files, 1), &members).await;
+
+    let delivered = published
+        .kernel
+        .get_delivery(&published.delivery)
+        .await
+        .expect("the delivery");
+
+    assert_eq!(delivered.break_seconds, Some(600));
+    assert_eq!(published.read().await["break_minutes"], json!(10));
+}
+
+/// platform/attempt-settings#End too early for the breaks
+/// platform/attempt-settings#End late enough
+/// platform/attempt-settings#Breaks without a limit
+#[tokio::test]
+async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks() {
+    let (instance, session, _) = signed_in(&[Role::Administrator]).await;
+    let (path, records) = draft(&instance, &session, &timed_package(1..=1, 7_200), 30).await;
+    let unfit = async || instance.read(&path, &session).await["unfit_breaks"].clone();
+    assert_eq!(unfit().await, json!({ "entries": 0 }));
+
+    give(&instance, &session, &records[0], &granting_breaks("")).await;
+    assert_eq!(
+        unfit().await,
+        json!({ "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" })
+    );
+
+    // The hours of their room may end before those of the examination.
+    sqlx::query("UPDATE entries SET room = 'Lab 2'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the room");
+    let hours = json!([
+        { "room": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T08:45:00Z" },
+    ]);
+    change(&instance, &session, &path, &json!({ "room_hours": hours })).await;
+    assert_eq!(unfit().await, json!({ "entries": 0 }));
+    change(&instance, &session, &path, &json!({ "room_hours": [] })).await;
+
+    // A candidate with more time finishes last, and one whose document
+    // refuses breaks takes none.
+    let longer =
+        "<additional-testing-time><fixed-minutes>30</fixed-minutes></additional-testing-time>";
+    give(&instance, &session, &records[1], &granting_breaks(longer)).await;
+    let refusing = granting_breaks("").replace("true", "false");
+    give(&instance, &session, &records[2], &refusing).await;
+    assert_eq!(
+        unfit().await,
+        json!({ "entries": 2, "finishes_at": "2047-01-11T11:45:00Z" })
+    );
+
+    change(
+        &instance,
+        &session,
+        &path,
+        &json!({ "break_minutes": null }),
+    )
+    .await;
+    assert_eq!(unfit().await, json!({ "entries": 2 }));
+
+    let later = json!({ "break_minutes": 15, "ends_at": "2047-01-11T11:45:00Z" });
+    change(&instance, &session, &path, &later).await;
+    assert_eq!(unfit().await, json!({ "entries": 0 }));
+
+    change(
+        &instance,
+        &session,
+        &path,
+        &json!({ "ends_at": null, "break_minutes": null }),
+    )
+    .await;
+    assert_eq!(unfit().await, json!({ "entries": 0 }));
+}
+
+/// The time an entry is given takes the place of its candidate's
+/// additional time, in each test part it names.
+///
+/// platform/attempt-settings#Time of the test parts
+#[tokio::test]
+async fn the_times_of_the_test_parts_together_are_the_time_of_a_test_without_its_own() {
+    let part = |number: u32| {
+        format!(
+            r#"<qti-test-part identifier="P{number}" navigation-mode="linear" submission-mode="individual"><qti-time-limits max-time="3600"/><qti-assessment-section identifier="S{number}" title="Part {number}" visible="true"><qti-assessment-item-ref identifier="I{number}" href="items/q{number}.xml"/></qti-assessment-section></qti-test-part>"#
+        )
+    };
+    let files = with_test_parts(
+        &crate::support::numbered_package("parts", 1..=2),
+        &[part(1), part(2)].concat(),
+    );
+    let (instance, session, _) = signed_in(&[Role::Administrator]).await;
+    let (path, records) = draft(&instance, &session, &files, 1).await;
+    give(&instance, &session, &records[0], &granting_breaks("")).await;
+
+    let read_first = instance.read(&path, &session).await;
+    assert_eq!(
+        read_first["unfit_breaks"],
+        json!({ "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" })
+    );
+
+    let entries = instance.read(&format!("{path}/entries"), &session).await;
+    let entry = entries["data"][0]["id"].as_str().expect("an entry");
+    let own = json!({ "additional_seconds": { "P2": 600 } });
+    change(
+        &instance,
+        &session,
+        &format!("{path}/entries/{entry}"),
+        &own,
+    )
+    .await;
+    assert_eq!(
+        instance.read(&path, &session).await["unfit_breaks"]["finishes_at"],
+        "2047-01-11T11:25:00Z"
+    );
+
+    let id = path.rsplit('/').next().expect("an identifier");
+    let published = publish(&instance, &session, id).await;
+    assert_eq!(published.status(), StatusCode::OK, "{}", published.text());
+    let published = instance
+        .get(&path, &session)
+        .await
+        .json_with(StatusCode::OK);
+    assert_eq!(published.get("unfit_breaks"), None);
+}
+
+/// A candidate who may take breaks, at their attempt.
+struct Away {
+    /// Their candidate session token.
+    token: String,
+    /// Their attempt.
+    attempt: String,
+}
+
+impl Away {
+    /// Asks for the break `save`, and answers with its state.
+    async fn leave(&self, save: &str) -> Value {
+        let (status, state) = self.ask("break", &json!({ "save": save })).await;
+        assert_eq!(status, StatusCode::OK, "{state}");
+        state
+    }
+
+    /// The status and the code of the answer to a return from the break
+    /// `save`.
+    async fn come_back(&self, save: &str) -> (StatusCode, Value) {
+        let (status, answer) = self.ask("return", &json!({ "break": save })).await;
+        (status, answer["code"].clone())
+    }
+
+    async fn ask(&self, operation: &str, body: &Value) -> (StatusCode, Value) {
+        provatia_kernel_testing::post_as_candidate(
+            &self.token,
+            &["v1", "attempts", &self.attempt, operation],
+            Some(body.clone()),
+        )
+        .await
+    }
+}
+
+/// An examination of a test of 50 minutes with 6 minutes of breaks, each of
+/// whose `entries` writes, and the candidate of its first, who may take
+/// them.
+async fn writing(entries: usize) -> (Published, Away) {
+    let mut members = open_window();
+    members["break_minutes"] = json!(6);
+    let published = Published::of_members((&timed_package(1..=2, 3_000), entries), &members).await;
+    let first = published.entry().to_string();
+    let record = published
+        .entries()
+        .await
+        .iter()
+        .find(|entry| entry["id"] == first)
+        .and_then(|entry| entry["candidate_record"].as_str().map(str::to_owned))
+        .expect("the first entry's candidate record");
+    give(
+        &published.instance,
+        &published.session,
+        &record,
+        &granting_breaks(""),
+    )
+    .await;
+    let mut away = None;
+    for (entry, _) in &published.codes {
+        let entry_token = published.started(*entry).await;
+        if away.is_none() {
+            let (token, attempt) = taken_attempt(&published, &entry_token).await;
+            away = Some(Away { token, attempt });
+        }
+    }
+    (published, away.expect("an entry"))
+}
+
+/// What is at `path` below the examination.
+async fn below(published: &Published, path: &str) -> Value {
+    let path = format!("/v1/examinations/{}/{path}", published.examination);
+    published.instance.read(&path, &published.session).await
+}
+
+/// The first entry's attempt, as the kernel holds it now.
+async fn first_attempt(published: &Published) -> Value {
+    let path = format!("entries/{}/observation", published.entry());
+    below(published, &path).await["attempt"].clone()
+}
+
+/// Carries out the act at `path`, and answers with how many it changed.
+async fn changed(published: &Published, path: &str) -> Value {
+    let answer = published.act(path).await;
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    answer.json::<Value>()["changed"].clone()
+}
+
+/// platform/invigilation#One on a break
+#[tokio::test]
+async fn an_entry_on_a_break_is_observed_apart_from_those_suspended() {
+    let (published, away) = writing(29).await;
+    let suspended = published.codes[1].0;
+    published
+        .act(&format!("entries/{suspended}/suspension"))
+        .await;
+    away.leave("break-1").await;
+
+    let on_break = below(&published, "observation?standing=on_break").await;
+    let held = below(&published, "observation?standing=suspended").await;
+    let writing = below(&published, "observation?standing=writing").await;
+    let counts = below(&published, "observation/counts").await;
+
+    let ids = |page: &Value| -> Vec<String> {
+        let entries = page["data"].as_array().expect("the entries");
+        entries
+            .iter()
+            .map(|entry| entry["id"].as_str().expect("an identifier").to_owned())
+            .collect()
+    };
+    assert_eq!(ids(&on_break), [published.entry().to_string()]);
+    assert_eq!(ids(&held), [suspended.to_string()]);
+    assert_eq!(ids(&writing).len(), 27);
+    let counted = ["writing", "suspended", "on_break"].map(|standing| counts[standing].clone());
+    assert_eq!(counted, [json!(27), json!(1), json!(1)]);
+    let entry = &on_break["data"][0];
+    let attempt = &entry["attempt"];
+    assert_eq!(attempt["suspension_reason"], "break");
+    assert!(attempt["break"]["started_at"].is_string(), "{attempt}");
+    let left = attempt["break"]["seconds_left"].as_f64();
+    assert!(
+        left.is_some_and(|left| left > 330.0 && left <= 360.0),
+        "{attempt}"
+    );
+    // The grant of breaks shows by a break alone, and no document does.
+    let shown = entry.to_string();
+    for document in ["pnp_document", "access-for-all-pnp"] {
+        assert!(!shown.contains(document), "{entry}");
+    }
+    assert_eq!(held["data"][0]["attempt"].get("break"), None);
+}
+
+/// platform/invigilation#Everyone resumed while one is away
+#[tokio::test]
+async fn a_resumption_of_everyone_leaves_a_candidate_on_their_break() {
+    let (published, away) = writing(29).await;
+    // The candidate leaves once the others are suspended one by one, as an
+    // invigilator with 28 desks beside theirs does.
+    for (entry, _) in &published.codes[1..] {
+        published.act(&format!("entries/{entry}/suspension")).await;
+    }
+    away.leave("break-1").await;
+
+    assert_eq!(changed(&published, "resumption").await, json!(28));
+
+    let counts = below(&published, "observation/counts").await;
+    assert_eq!(
+        [
+            &counts["writing"],
+            &counts["suspended"],
+            &counts["on_break"]
+        ],
+        [&json!(28), &json!(0), &json!(1)]
+    );
+    assert_eq!(away.come_back("break-1").await.0, StatusCode::OK);
+}
+
+/// platform/invigilation#Fire alarm during a break
+#[tokio::test]
+async fn a_suspension_of_everyone_holds_a_candidate_on_a_break_until_the_resumption() {
+    let (published, away) = writing(3).await;
+    away.leave("break-1").await;
+
+    assert_eq!(changed(&published, "suspension").await, json!(3));
+    let (status, code) = away.come_back("break-1").await;
+    assert_eq!(
+        (status, code),
+        (StatusCode::CONFLICT, json!("attempt_suspended"))
+    );
+    assert_eq!(first_attempt(&published).await.get("break"), None);
+    // Time that the kernel would count, whose clock the suite cannot move.
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    assert_eq!(changed(&published, "resumption").await, json!(3));
+
+    assert_eq!(first_attempt(&published).await["state"], "in_progress");
+    let left = away.leave("break-2").await["breaks"]["seconds_left"].as_f64();
+    assert!(
+        left.is_some_and(|left| left > 358.0),
+        "the 2 seconds of the suspension count as no break: {left:?}"
+    );
+}
+
+/// platform/invigilation#Candidate held after a break
+#[tokio::test]
+async fn an_invigilator_ends_a_break_or_holds_the_candidate_after_it() {
+    let (published, away) = writing(1).await;
+    let entry = format!("entries/{}", published.entry());
+    let time_left = |attempt: &Value| attempt["remaining_times"][0]["seconds"].as_f64();
+    away.leave("break-1").await;
+    let at_the_start = time_left(&first_attempt(&published).await);
+
+    let held = published.act(&format!("{entry}/suspension")).await;
+    assert_eq!(held.status(), StatusCode::OK);
+    let (status, code) = away.come_back("break-1").await;
+    assert_eq!(
+        (status, code),
+        (StatusCode::CONFLICT, json!("attempt_suspended"))
+    );
+    let attempt = first_attempt(&published).await;
+    assert_eq!(attempt["state"], "suspended");
+    assert_eq!(attempt.get("break"), None);
+    assert_eq!(time_left(&attempt), at_the_start);
+    published.act(&format!("{entry}/resumption")).await;
+    assert_eq!(first_attempt(&published).await["state"], "in_progress");
+
+    away.leave("break-2").await;
+    let ended = published.act(&format!("{entry}/resumption")).await;
+    assert_eq!(ended.status(), StatusCode::OK);
+    assert_eq!(first_attempt(&published).await["state"], "in_progress");
+}
+
+/// The breaks a report lists: the entry, the times, and what ended each.
+fn reported(report: &Value) -> Vec<&Value> {
+    let happenings = report["happenings"].as_array().expect("the happenings");
+    happenings
+        .iter()
+        .filter(|happening| happening["type"] == "break.taken")
+        .collect()
+}
+
+/// A break the kernel ended at the limit is written in the database, where
+/// the test does not wait a minute for one;
+/// `invigilation::breaks` tests how it is read from the trail.
+///
+/// platform/invigilation#Two breaks in the report
+#[tokio::test]
+async fn the_record_and_the_report_list_each_break_with_what_ended_it() {
+    let (published, away) = writing(2).await;
+    let entry = published.entry();
+    provatia_kernel_testing::move_to_item(&away.token, &away.attempt, "I2").await;
+    away.leave("break-1").await;
+    assert_eq!(away.come_back("break-1").await.0, StatusCode::OK);
+    let ani = published
+        .staff_session("ani@example.org", &[Role::Invigilator])
+        .await;
+    let ani_id = published.instance.read("/v1/me", &ani).await["id"].clone();
+    away.leave("break-2").await;
+    let path = format!("/v1/examinations/{}/entries/{entry}", published.examination);
+    let ended = published
+        .instance
+        .post(&format!("{path}/resumption"), &ani, None)
+        .await;
+    assert_eq!(ended.status(), StatusCode::OK, "{}", ended.text());
+    away.leave("break-3").await;
+    let held = published.act(&format!("entries/{entry}/suspension")).await;
+    assert_eq!(held.status(), StatusCode::OK);
+    published.act(&format!("entries/{entry}/resumption")).await;
+    away.leave("break-4").await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    published.completed(2).await;
+    sqlx::query(
+        "INSERT INTO entry_breaks
+           (organization_id, entry_id, attempt_id, started_at, ended_at, ended_by)
+         SELECT organization_id, entry_id, attempt_id, now(), now() + interval '5 minutes',
+                'kernel'
+         FROM entry_attempts WHERE attempt_id = $1",
+    )
+    .bind(&away.attempt)
+    .execute(&published.instance.database.pool)
+    .await
+    .expect("a break the limit ended");
+
+    let rina = published.instance.read("/v1/me", &published.session).await["id"].clone();
+    let record = below(&published, &format!("entries/{entry}/record")).await;
+    let report = below(&published, "report").await;
+
+    let breaks = reported(&report);
+    let ends: Vec<&Value> = breaks.iter().map(|taken| &taken["ended_by"]).collect();
+    assert_eq!(
+        ends,
+        [
+            &json!("candidate"),
+            &ani_id,
+            &rina,
+            &json!("assessment_platform"),
+            &json!("kernel"),
+        ]
+    );
+    for taken in &breaks {
+        assert_eq!(taken["entry"], entry.to_string());
+        assert_eq!(taken["actor"], "candidate");
+        assert!(taken["occurred_at"].is_string() && taken["ended_at"].is_string());
+    }
+    let told: Vec<&Value> = record["happenings"]
+        .as_array()
+        .expect("the record")
+        .iter()
+        .filter(|happening| happening["reason"] == "break")
+        .collect();
+    assert_eq!(told[0]["type"], "suspended");
+    assert_eq!(told[0]["actor"], "candidate");
+    assert_eq!(told[0]["item"], "I2");
+    assert_eq!(told[0]["occurred_at"], breaks[0]["occurred_at"]);
+    assert_eq!(told[1]["type"], "resumed");
+    assert_eq!(told[1]["occurred_at"], breaks[0]["ended_at"]);
+    let suspended = record["happenings"]
+        .as_array()
+        .expect("the record")
+        .iter()
+        .find(|happening| happening["type"] == "suspended" && happening.get("reason").is_none())
+        .expect("the invigilator's suspension");
+    assert_eq!(suspended["actor"], rina);
+    let incidents = below(&published, "incidents").await;
+    assert_eq!(incidents["data"], json!([]), "a break is no incident");
+}
+
+/// platform/invigilation#Results exported after a break
+#[tokio::test]
+async fn no_export_of_results_tells_who_took_a_break() {
+    let (published, away) = writing(2).await;
+    away.leave("break-1").await;
+    assert_eq!(away.come_back("break-1").await.0, StatusCode::OK);
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    published.completed(2).await;
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+
+    let path = format!("/v1/examinations/{}/results", published.examination);
+    let export = published
+        .instance
+        .get(&format!("{path}/export"), &administrator)
+        .await;
+    let results = published.instance.read(&path, &administrator).await;
+
+    assert_eq!(export.status(), StatusCode::OK);
+    assert_eq!(export.columns(["reference"]).len(), 2);
+    for told in [export.text().to_owned(), results.to_string()] {
+        assert!(
+            !told.contains("break") && !told.contains("suspen"),
+            "{told}"
+        );
+    }
+    let of = |row: usize| {
+        let mut members: Vec<String> = results["data"][row]
+            .as_object()
+            .expect("a result")
+            .keys()
+            .cloned()
+            .collect();
+        members.sort();
+        members
+    };
+    assert_eq!(of(0), of(1), "{results}");
+}

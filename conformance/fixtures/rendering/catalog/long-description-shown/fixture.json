@@ -1,0 +1,43 @@
+{
+  "title": "An active long-description support whose hide-visually is false shows the long-description card of the catalog an image refers to, beside the image, and describes the image with it",
+  "features": ["I-14", "A-29", "A-1"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-29 long-description",
+      "quote": "When content contains long description(s) for object/images."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.14.1 \"hide-visually\" Characteristic Description",
+      "quote": "Defines whether or not the long description is hidden from view as a default setting."
+    }
+  ],
+  "scenarios": ["player/accessibility#Long description shown"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "img",
+        "name": "The Moon",
+        "description": "A grey disc on black: the full Moon as seen from the Earth."
+      },
+      {
+        "text": "A grey disc on black: the full Moon as seen from the Earth."
+      }
+    ]
+  }
+}

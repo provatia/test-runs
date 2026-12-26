@@ -1,0 +1,254 @@
+{
+  "fixture": "constraint-validation/hidden-choices",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "GAPS": [
+                    "Earth",
+                    "Moon"
+                  ],
+                  "METALS": [
+                    "Iron",
+                    "Copper",
+                    "Zinc"
+                  ],
+                  "PAIRS": [
+                    "Bell",
+                    "Telephone",
+                    "Edison",
+                    "Phonograph"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "given": [
+                  "GAPS",
+                  "METALS",
+                  "PAIRS"
+                ],
+                "interactingSince": 1767603605000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "GAPS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Earth",
+                          "second": "First"
+                        }
+                      }
+                    ]
+                  },
+                  "METALS": {
+                    "multiple": [
+                      {
+                        "identifier": "Iron"
+                      }
+                    ]
+                  },
+                  "PAIRS": {
+                    "multiple": [
+                      {
+                        "pair": {
+                          "first": "Bell",
+                          "second": "Telephone"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "interacting",
+                "templates": {
+                  "HIDDEN": {
+                    "multiple": [
+                      {
+                        "identifier": "Zinc"
+                      },
+                      {
+                        "identifier": "Edison"
+                      },
+                      {
+                        "identifier": "Moon"
+                      }
+                    ]
+                  }
+                },
+                "validateResponses": true
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603610000,
+            "durationMilliseconds": {
+              "P1": 10000,
+              "S1": 10000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 10000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 2,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "GAPS": [
+                    "Earth",
+                    "Moon"
+                  ],
+                  "METALS": [
+                    "Iron",
+                    "Copper",
+                    "Zinc"
+                  ],
+                  "PAIRS": [
+                    "Bell",
+                    "Telephone",
+                    "Edison",
+                    "Phonograph"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 20000,
+                "given": [
+                  "GAPS",
+                  "METALS",
+                  "PAIRS"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "GAPS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Earth",
+                          "second": "First"
+                        }
+                      }
+                    ]
+                  },
+                  "METALS": {
+                    "multiple": [
+                      {
+                        "identifier": "Iron"
+                      },
+                      {
+                        "identifier": "Copper"
+                      }
+                    ]
+                  },
+                  "PAIRS": {
+                    "multiple": [
+                      {
+                        "pair": {
+                          "first": "Bell",
+                          "second": "Telephone"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767603625000,
+                "templates": {
+                  "HIDDEN": {
+                    "multiple": [
+                      {
+                        "identifier": "Zinc"
+                      },
+                      {
+                        "identifier": "Edison"
+                      },
+                      {
+                        "identifier": "Moon"
+                      }
+                    ]
+                  }
+                },
+                "validateResponses": true
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603625000,
+            "durationMilliseconds": {
+              "P1": 25000,
+              "S1": 25000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 25000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 5,
+      "versions": {}
+    }
+  ]
+}

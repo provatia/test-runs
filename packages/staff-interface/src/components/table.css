@@ -1,0 +1,60 @@
+/* A table, whose styles load with the first screen that shows one. */
+@import "@provatia/tokens/parts/table.css";
+
+/* A table wraps a long text before it scrolls, and a short value never. */
+.provatia-table {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+/* Weaker than the rule of a cell on a narrow screen, whose name wraps. */
+.provatia-table :where([data-short]) {
+  white-space: nowrap;
+}
+
+/* On a narrow screen a row is its values, each beside its column's name. */
+@media screen and (width < 40rem) {
+  .provatia-table,
+  .provatia-table :is(tbody, tr) {
+    display: block;
+    width: auto;
+  }
+
+  .provatia-table thead {
+    position: absolute;
+    width: var(--provatia-semantic-size-border-default);
+    height: var(--provatia-semantic-size-border-default);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .provatia-table tr {
+    padding-block: var(--provatia-semantic-space-gap-small);
+    border-block-end: var(--provatia-semantic-size-border-default) solid
+      var(--provatia-semantic-color-border-subtle);
+  }
+
+  .provatia-table tbody > tr > :is(th, td) {
+    display: flow-root;
+    max-width: none;
+    padding-block: calc(var(--provatia-semantic-space-gap-small) / 2);
+    padding-inline: 36% 0;
+    border: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  /* In the third that the cell leaves free, of which its values are two. */
+  .provatia-table tbody > tr > :is(th, td)::before {
+    float: inline-start;
+    width: 50%;
+    margin-inline-start: -56.25%;
+    color: var(--provatia-semantic-color-text-muted);
+    font-size: var(--provatia-semantic-font-size-small);
+    content: attr(data-name) / "";
+  }
+
+  .provatia-table tbody > tr > :is(th, td):empty {
+    display: none;
+  }
+}

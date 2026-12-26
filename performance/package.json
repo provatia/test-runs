@@ -1,0 +1,17 @@
+{
+  "name": "@provatia/performance",
+  "version": "0.0.0",
+  "description": "The measurement of the budgets of the specs on the reference environments. Not released.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-types": "tsc --project tsconfig.json && tsc --project k6/tsconfig.json"
+  },
+  "devDependencies": {
+    "@provatia/kernel-client": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@provatia/platform-client": "workspace:*",
+    "@provatia/platform-testing": "workspace:*",
+    "@types/k6": "2.4.1"
+  }
+}

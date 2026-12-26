@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="contract-civil-service-competence" title="Contract civil servants: competence, with an interview">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="670"/>
+  <qti-outcome-declaration identifier="TEKNIS" view="candidate" interpretation="Kompetensi Teknis" cardinality="single" base-type="float" normal-maximum="450"/>
+  <qti-outcome-declaration identifier="MSK" view="candidate" interpretation="Kompetensi Manajerial dan Sosial Kultural" cardinality="single" base-type="float" normal-maximum="180"/>
+  <qti-outcome-declaration identifier="WAWANCARA" view="candidate" interpretation="Wawancara" cardinality="single" base-type="float" normal-maximum="40"/>
+  <qti-outcome-declaration identifier="MANAJERIAL" cardinality="single" base-type="float" normal-maximum="100"/>
+  <qti-outcome-declaration identifier="SOSIAL_KULTURAL" cardinality="single" base-type="float" normal-maximum="80"/>
+  <qti-test-part identifier="SELEKSI_KOMPETENSI" title="Seleksi Kompetensi Teknis, Manajerial, dan Sosial Kultural" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="7200"/>
+    <qti-assessment-section identifier="TEKNIS" title="Kompetensi Teknis" visible="true"/>
+    <qti-assessment-section identifier="MANAJERIAL" title="Kompetensi Manajerial" visible="true"/>
+    <qti-assessment-section identifier="SOSIAL_KULTURAL" title="Kompetensi Sosial Kultural" visible="true"/>
+  </qti-test-part>
+  <qti-test-part identifier="SELEKSI_WAWANCARA" title="Wawancara" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="600"/>
+    <qti-assessment-section identifier="WAWANCARA" title="Wawancara" visible="true"/>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="TEKNIS">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TEKNIS"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MANAJERIAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MANAJERIAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SOSIAL_KULTURAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SOSIAL_KULTURAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WAWANCARA">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WAWANCARA"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MSK">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MANAJERIAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SOSIAL_KULTURAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TEKNIS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MANAJERIAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SOSIAL_KULTURAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WAWANCARA"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

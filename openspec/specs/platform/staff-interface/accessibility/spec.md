@@ -1,0 +1,160 @@
+# platform/staff-interface/accessibility Specification
+
+## Purpose
+
+Defines how every screen of the staff interface is shown and operated: with a keyboard, a screen reader, and on a narrow screen, and in which language, time zone, and form of a number.
+
+## Requirements
+
+### Requirement: Conformance to WCAG 2.2 level AA
+Every screen of the staff interface SHALL conform to WCAG 2.2 level AA.
+
+#### Scenario: Automated check of every screen
+- **WHEN** the accessibility check runs on each screen of the staff interface, in the light, dark, and high-contrast variants of the default theme
+- **THEN** it reports no violation of a WCAG 2.2 level A or AA rule
+
+#### Scenario: Mark chosen in the colours of the system
+- **WHEN** the system forces its own colours, light or dark, and a marker chooses a mark
+- **THEN** the mark chosen is apart from the others, and its number has a contrast of at least 4.5 to 1
+
+### Requirement: Keyboard and screen reader operation
+Every operation of the staff interface SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. The focus of a control that goes with the entry of a form it removes SHALL go to the control that adds one. What stays in place as the page scrolls SHALL neither cover a control that has the focus nor hold one out of view.
+
+#### Scenario: Minutes typed as the choices open
+- **WHEN** an invigilator opens the choice of more time and is at the field of other minutes, by the keyboard, before the browser has told the interface that the choice is open
+- **THEN** the focus stays at the field, and the key that gives these minutes gives no others
+
+#### Scenario: Entry of a form taken out
+- **WHEN** an administrator who publishes an adaptive test, with the keyboard alone, takes out the second of two CAT engines
+- **THEN** the focus is on the button that adds a CAT engine
+
+#### Scenario: Focus on a phone
+- **WHEN** a staff member moves with the Tab key through a list longer than the screen, on one so narrow that the areas are a bar at its end
+- **THEN** each control that takes the focus stands above the bar
+
+#### Scenario: Six criteria beside a long essay
+- **WHEN** a marker goes with the Tab key through the form of a mark of six criteria, from 0 to 9 each, beside an essay much longer than their window of 1,366 by 650 CSS pixels
+- **THEN** each control that takes the focus is in view, down to the button that leaves the response to another marker, and the lower end of the form stays beside the essay as they scroll through it
+
+#### Scenario: Admission by keyboard
+- **WHEN** an invigilator using only a keyboard and a screen reader opens the invigilation screen while one entry waits
+- **THEN** the screen reader announces the waiting candidate's name and reference, and the invigilator admits the entry without a pointer
+
+#### Scenario: Recording read again
+- **WHEN** a marker presses "Try again" with the keyboard beside a recording that was not read
+- **THEN** the button keeps the focus until the recording is read, and the recording's player has it then
+
+### Requirement: Minimum width
+Every screen of the staff interface SHALL need no horizontal scrolling of the page in a viewport 320 CSS pixels wide, also with its text enlarged to 200%; on one narrower than 640, a table of data SHALL show the values of each row under one another, each beside its column's name. On a wider one a table that is wider still SHALL scroll within its own region, and SHALL break no short value over two lines.
+
+#### Scenario: Results on a phone
+- **WHEN** an administrator opens the results of an examination in a viewport 320 CSS pixels wide
+- **THEN** each candidate stands with their score in view, and neither the page nor a part of it scrolls horizontally
+
+#### Scenario: Text enlarged on a phone
+- **WHEN** staff open any screen in a viewport 320 CSS pixels wide with the text of their browser at 200%
+- **THEN** the page does not scroll horizontally, and a date and time shows every digit of its parts
+
+#### Scenario: Table on a phone
+- **WHEN** an invigilator opens the report of an examination in a viewport 320 CSS pixels wide
+- **THEN** each candidate's number, name, room, state, start, and end stand under one another, each beside what it is, and nothing lies out of view
+
+#### Scenario: Long name on a phone
+- **WHEN** a staff member opens the record of "Citra Kusumawardhani Suryaningrat Hadiwinoto" in Indonesian in a viewport 320 CSS pixels wide
+- **THEN** no word of the name breaks, and what can be done stands under it
+
+### Requirement: Controls apart
+No control of the staff interface SHALL lie over a part of another, in a viewport 320 CSS pixels wide as on a wider one. What has no room beside the others SHALL stand on a line of its own. The areas at the foot of a phone SHALL cover neither the end of a page, nor what takes the focus, nor what a notice offers, in any size of text up to 200%. The refusal of a list, which stays in view, SHALL cover at most a third of the screen.
+
+#### Scenario: Three things to do with a candidate on a phone
+- **WHEN** staff open the candidates of a draft examination in a viewport 320 CSS pixels wide
+- **THEN** the room, what items read, and the withdrawal of each are buttons of which none covers another
+
+#### Scenario: Areas on two rows at the foot of a phone
+- **WHEN** an administrator, whose text is enlarged to 130%, or to 200%, so that the names of the four areas take two rows in a viewport 320 CSS pixels wide, reads a page to its end, and moves the focus to a control below what is in view
+- **THEN** the last line of the page and the control stand whole above the areas
+
+#### Scenario: Long refusal of a list
+- **WHEN** a list refuses what a staff member pressed in its last row, on a phone whose text is enlarged to 200%, or in a window enlarged four times, and they go back through the list with the keyboard
+- **THEN** the refusal stays in view on at most a third of the screen, and each control that takes the focus stands below it, and below the sum of a new test where there is one
+
+### Requirement: Menus seen whole
+What a button opens over the page SHALL be seen whole wherever the window is as high as it is, and SHALL scroll within the window otherwise.
+
+#### Scenario: Menu near the end of the screen
+- **WHEN** an author opens the menu of a button that stands 480 pixels below the top of a window 600 pixels high, and the menu is 236 pixels high
+- **THEN** each of its entries is seen without scrolling
+
+### Requirement: Localisation
+The staff interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the locale the staff member chose, which it keeps with the staff member, and otherwise the first language of the browser for which a locale exists, and otherwise English. Its own words inside a question, a passage, or an answer SHALL state its language, as WCAG 2.2 success criterion 3.1.2 Language of Parts requires.
+
+#### Scenario: Staff member's choice
+- **WHEN** a staff member whose browser prefers English chooses Indonesian and signs in a week later on another computer
+- **THEN** every interface string is shown in Indonesian
+
+#### Scenario: Browser language without a locale
+- **WHEN** a staff member who has made no choice signs in with a browser that prefers Japanese
+- **THEN** every interface string is shown in English
+
+#### Scenario: Rubric in another language than the interface
+- **WHEN** a marker whose interface is English takes a response to a question in Indonesian with a rubric for scorers
+- **THEN** a screen reader is told that "Marking guide" is English, and that the rubric is Indonesian
+
+### Requirement: Times in the browser's time zone
+The staff interface SHALL show every time, and take every time a staff member enters, in the time zone of the browser, SHALL name that time zone on each screen of a staff session, and SHALL send times to the API in UTC.
+
+#### Scenario: Opening time entered in Jakarta
+- **WHEN** an invigilator whose browser's time zone is `Asia/Jakarta` enters 2027-01-11 15:00 as an examination's `opens_at`
+- **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone `Asia/Jakarta`
+
+### Requirement: Dates entered by their parts
+The staff interface SHALL ask for a date by its day, its month, and its year, and for a time of the day by its hour and its minute, each in a field named in the words of the locale, since a browser writes a date as its own language does, and 01/11 is two dates. One that limits a list, or stands in the sentence of a new examination, SHALL count once it is entered, and one that does not exist SHALL change nothing, which its field SHALL say.
+
+#### Scenario: Date entered in Indonesian
+- **WHEN** a coordinator who reads the interface in Indonesian, in a browser that writes the month first, enters 1 as "Tanggal", 11 as "Bulan", and 2027 as "Tahun" of another day for a new examination
+- **THEN** the examination opens on 1 November 2027
+
+#### Scenario: Date that does not exist
+- **WHEN** an administrator limits the audit trail to 31 November 2026 as its last day
+- **THEN** the trail stays limited as it was, and the field says that the date must exist
+
+#### Scenario: Whole date pasted as a day
+- **WHEN** a coordinator pastes `01/11/2027` in the place of the day of 26 December 2026
+- **THEN** the field holds `01/11/2027` as its day, the examination opens on 26 December 2026 as before, and the field says that the date must exist
+
+### Requirement: Dates that keep an examination from being created
+While the sentence of a new examination holds a date or a time of the day that does not count, the staff interface SHALL create no examination, and SHALL show the field again as it was entered, until it is corrected or something offered is chosen in its place.
+
+#### Scenario: Day that does not exist in a sentence
+- **WHEN** a coordinator enters 31 November 2027 as another day for a new examination, presses beside the menu that asks for it, which closes, and creates the examination
+- **THEN** no examination is created, and the menu is open again at the field, which holds what was entered and says that the date must exist
+
+### Requirement: Numbers that may be thousands
+The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands. With more than 2 decimals it SHALL take neither points, nor a mark, nor a score that may reach 1,000.
+
+#### Scenario: Right answer that may be thousands
+- **WHEN** an author enters `1.500` as the right number of a question
+- **THEN** the interface says that it counts as 1.5, and how 1500 is written
+
+#### Scenario: Right number with its thousands parted
+- **WHEN** an author enters `1.384,5` as the right number of a question
+- **THEN** the question is saved with 1384.5 as its right answer
+
+#### Scenario: Mark of a thousand
+- **WHEN** a marker enters `1.000` as the mark of an essay of 1000 points and records it
+- **THEN** no mark is recorded, and the field says how a thousand is written
+
+#### Scenario: Ability with 3 decimals
+- **WHEN** a staff member gives an ability from -4 to 4, which a CAT engine left out, the value `-1,234`
+- **THEN** the result has the ability -1.234
+
+### Requirement: Design tokens and gallery
+Every control of the staff interface SHALL take its colours, fonts, spacing, sizes, radii, and durations from the design tokens and themes of `specs/player/design-system`, and SHALL appear in the component gallery with its documentation and each of its states. Every screen SHALL be compared with a picture of each state in which it looks otherwise, on a wide and a narrow screen.
+
+#### Scenario: Variant changed
+- **WHEN** the dark variant of the default theme is applied to the staff interface
+- **THEN** every control takes the dark variant's colours, and the gallery shows each control in the light, dark, and high-contrast variants
+
+#### Scenario: Screen changed
+- **WHEN** a change moves, cuts, or leaves out something of a screen in a state it can be in, such as empty, refused, or shown to an invigilator, 1,280 or 320 CSS pixels wide
+- **THEN** the test of that screen fails, and shows the picture before and after

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="gas-giants-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="jupiter" type="imsqti_item_xmlv3p0" href="jupiter.xml">
+      <file href="jupiter.xml"/>
+      <file href="images/jupiter.svg"/>
+    </resource>
+    <resource identifier="saturn" type="imsqti_item_xmlv3p0" href="saturn.xml">
+      <file href="saturn.xml"/>
+      <dependency identifierref="rings"/>
+    </resource>
+    <resource identifier="rings" type="webcontent" href="images/saturn.svg">
+      <file href="images/saturn.svg"/>
+    </resource>
+  </resources>
+</manifest>

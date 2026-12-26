@@ -1,0 +1,142 @@
+{
+  "title": "A selection past the maximum of an interaction is refused, and the interaction shows its data-max-selections-message",
+  "features": ["I-19", "Q-2", "Q-6", "Q-8", "Q-10", "Q-11", "Q-13", "Q-15"],
+  "sources": [
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.1.8 Choice Interaction Custom max|min-choices Messages",
+      "quote": "Custom message to be rendered by the delivery platform upon violation of the max-choices constraint."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.4.4 Gap Match Custom max|min-associations Messages",
+      "quote": "Custom message to be rendered by the delivery platform upon violation of the max-associations constraint."
+    }
+  ],
+  "scenarios": ["player/rendering#Message past the maximum"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    { "type": "select", "interaction": "CHOICE", "choice": "Jupiter" },
+    { "type": "select", "interaction": "CHOICE", "choice": "Saturn" },
+    { "type": "select", "interaction": "CHOICE", "choice": "Uranus" },
+    {
+      "type": "associate",
+      "interaction": "GAPS",
+      "pair": ["Phobos", "Larger"]
+    },
+    {
+      "type": "associate",
+      "interaction": "GAPS",
+      "pair": ["Deimos", "Smaller"]
+    },
+    {
+      "type": "associate",
+      "interaction": "GAPS",
+      "pair": ["Triton", "Farther"]
+    },
+    {
+      "type": "associate",
+      "interaction": "GRAPHIC_GAPS",
+      "pair": ["Mercury", "Inner"]
+    },
+    {
+      "type": "associate",
+      "interaction": "GRAPHIC_GAPS",
+      "pair": ["Earth", "Middle"]
+    },
+    {
+      "type": "associate",
+      "interaction": "GRAPHIC_GAPS",
+      "pair": ["Mars", "Outer"]
+    },
+    { "type": "select", "interaction": "HOTSPOT", "choice": "First" },
+    { "type": "select", "interaction": "HOTSPOT", "choice": "Second" },
+    { "type": "select", "interaction": "HOTSPOT", "choice": "Third" },
+    { "type": "select", "interaction": "HOTTEXT", "choice": "HottextPhobos" },
+    { "type": "select", "interaction": "HOTTEXT", "choice": "HottextDeimos" },
+    { "type": "select", "interaction": "HOTTEXT", "choice": "HottextMars" },
+    {
+      "type": "associate",
+      "interaction": "MATCH",
+      "pair": ["MatchPhobos", "MatchMars"]
+    },
+    {
+      "type": "associate",
+      "interaction": "MATCH",
+      "pair": ["Io", "MatchJupiter"]
+    },
+    {
+      "type": "associate",
+      "interaction": "MATCH",
+      "pair": ["Titan", "MatchSaturn"]
+    },
+    {
+      "type": "order",
+      "interaction": "ORDER",
+      "choices": ["OrderMercury", "Venus", "OrderEarth"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "CHOICE": { "list": { "identifier": ["Jupiter", "Saturn"] } },
+      "GAPS": {
+        "list": {
+          "directedPair": [
+            ["Phobos", "Larger"],
+            ["Deimos", "Smaller"]
+          ]
+        }
+      },
+      "GRAPHIC_GAPS": {
+        "list": {
+          "directedPair": [
+            ["Mercury", "Inner"],
+            ["Earth", "Middle"]
+          ]
+        }
+      },
+      "HOTSPOT": { "list": { "identifier": ["First", "Second"] } },
+      "HOTTEXT": {
+        "list": { "identifier": ["HottextPhobos", "HottextDeimos"] }
+      },
+      "MATCH": {
+        "list": {
+          "directedPair": [
+            ["MatchPhobos", "MatchMars"],
+            ["Io", "MatchJupiter"]
+          ]
+        }
+      },
+      "ORDER": { "list": { "identifier": ["OrderMercury", "Venus"] } }
+    },
+    "shown": [
+      {
+        "text": "Choose at most two answers",
+        "within": { "interaction": "CHOICE" }
+      },
+      { "text": "Fill two gaps at most", "within": { "interaction": "GAPS" } },
+      {
+        "text": "Name two planets at most",
+        "within": { "interaction": "GRAPHIC_GAPS" }
+      },
+      {
+        "text": "Select two planets at most",
+        "within": { "interaction": "HOTSPOT" }
+      },
+      {
+        "text": "Select two words at most",
+        "within": { "interaction": "HOTTEXT" }
+      },
+      {
+        "text": "Make two matches at most",
+        "within": { "interaction": "MATCH" }
+      },
+      {
+        "text": "Order two planets at most",
+        "within": { "interaction": "ORDER" }
+      }
+    ]
+  }
+}

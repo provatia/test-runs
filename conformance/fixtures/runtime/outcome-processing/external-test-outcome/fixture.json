@@ -1,0 +1,62 @@
+{
+  "title": "A test outcome declared external-scored holds its default whatever an outcome rule sets, and the rules after that rule read the default",
+  "features": ["T-9", "I-2", "T-1"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.5.10 \"external-scored\" Characteristic Description",
+      "quote": "This identifies whether or not the value for this outcome is produced by human or by machine scoring."
+    }
+  ],
+  "interpretations": ["INT-096", "INT-104"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:08Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "ESSAY": {
+              "base": {
+                "float": 2
+              }
+            },
+            "TOTAL": {
+              "base": {
+                "float": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

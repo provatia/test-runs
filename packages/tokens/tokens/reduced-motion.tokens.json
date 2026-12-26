@@ -1,0 +1,16 @@
+{
+  "semantic": {
+    "motion": {
+      "duration": {
+        "$type": "duration",
+        "$description": "Every duration is zero when the candidate's system asks for reduced motion, as docs/interface-design.md decides.",
+        "short": {
+          "$value": "{primitive.duration.0}"
+        },
+        "arrival": {
+          "$value": "{primitive.duration.0}"
+        }
+      }
+    }
+  }
+}

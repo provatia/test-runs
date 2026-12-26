@@ -1,0 +1,67 @@
+{
+  "title": "A select point interaction takes up to max-choices points, and map_response_point counts an area once however many of them fall in it",
+  "features": ["Q-18", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.128.2 \"max-choices\" Characteristic Description",
+      "quote": "This characteristic is interpreted as the maximum number of points that the candidate is allowed to select."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.6 Map Response Point Expression",
+      "quote": "When mapping containers each area can be mapped once only."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "map_response_point.xml"
+    }
+  ],
+  "scenarios": ["qti/item-processing#map_response_point"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "point": [
+                [52, 47],
+                [48, 53],
+                [120, 20]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "point": [
+                [52, 47],
+                [48, 53]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 1 } } } }
+      }
+    }
+  ]
+}

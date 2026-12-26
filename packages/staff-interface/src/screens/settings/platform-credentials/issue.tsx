@@ -1,0 +1,152 @@
+/**
+ * Issuing a platform credential: its name, its scopes, and when it
+ * expires, and then the secret that its issue discloses once.
+ */
+import type { IssuedCredential, Scope } from "@provatia/platform-client";
+import { type ReactNode, useState } from "react";
+
+import { renewActorNames } from "../../../api/actor-names.tsx";
+import { useOperation } from "../../../api/operation.ts";
+import { errorAt } from "../../../api/refusal.tsx";
+import {
+  Button,
+  CheckboxGroup,
+  DateTimeField,
+  Notice,
+  TextField,
+} from "../../../components/index.ts";
+import { Form } from "../../../forms/form.tsx";
+import { focusHeading } from "../../../heading.ts";
+import { useStrings } from "../../../locales/localization.tsx";
+import { settingsStrings } from "../../../locales/part-strings.ts";
+import { Page } from "../../../navigation/page.tsx";
+import { ActionLink } from "../../../navigation/routing.tsx";
+import { ShownOnce } from "../shown-once.tsx";
+
+/** The form; `onIssued` is given the credential it issues. */
+function IssueForm({
+  onIssued,
+}: {
+  readonly onIssued: (issued: IssuedCredential) => void;
+}): ReactNode {
+  const strings = useStrings();
+  const areaStrings = settingsStrings.useStrings();
+  const issuing = useOperation();
+  const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<readonly Scope[]>([]);
+  const [expiresAt, setExpiresAt] = useState("");
+  const { rules, scopeDescriptions } = areaStrings.platformCredentials;
+
+  const issue = async () => {
+    const issued = await issuing.send<IssuedCredential>(
+      "POST",
+      "/v1/platform-credentials",
+      {
+        body: {
+          name,
+          scopes,
+          ...(expiresAt === "" ? {} : { expires_at: expiresAt }),
+        },
+        act: areaStrings.platformCredentials.issueTitle(name),
+      },
+    );
+    if (issued !== undefined) {
+      renewActorNames();
+      onIssued(issued.value);
+    }
+  };
+
+  return (
+    <Form operation={issuing} rules={rules} onSubmit={issue}>
+      <TextField
+        label={areaStrings.platformCredentials.name}
+        description={areaStrings.platformCredentials.nameDescription}
+        name="name"
+        autoComplete="off"
+        isRequired
+        value={name}
+        onChange={setName}
+        {...errorAt(issuing.refusal, rules, "/name")}
+      />
+      <CheckboxGroup<Scope>
+        label={areaStrings.platformCredentials.scopes}
+        options={(Object.keys(scopeDescriptions) as Scope[]).map((scope) => ({
+          value: scope,
+          label: scopeDescriptions[scope],
+          description: <code>{scope}</code>,
+        }))}
+        value={scopes}
+        onChange={setScopes}
+        {...errorAt(issuing.refusal, rules, "/scopes")}
+      />
+      <DateTimeField
+        label={areaStrings.platformCredentials.expiresAt}
+        partLabels={strings.time.parts}
+        description={areaStrings.platformCredentials.expiresAtDescription}
+        value={expiresAt}
+        onChange={setExpiresAt}
+        {...errorAt(issuing.refusal, rules, "/expires_at")}
+      />
+      <Button variant="primary" type="submit">
+        {areaStrings.platformCredentials.submit}
+      </Button>
+    </Form>
+  );
+}
+
+/** The screen that issues a platform credential. */
+export function IssuePlatformCredential(): ReactNode {
+  const areaStrings = settingsStrings.useStrings();
+  const [issued, setIssued] = useState<IssuedCredential>();
+  const parent = {
+    to: "/settings/platform-credentials",
+    title: areaStrings.platformCredentials.title,
+  };
+  if (issued === undefined) {
+    return (
+      <Page
+        key="form"
+        title={areaStrings.platformCredentials.issue}
+        parent={parent}
+      >
+        <IssueForm
+          onIssued={(credential) => {
+            setIssued(credential);
+            focusHeading();
+          }}
+        />
+      </Page>
+    );
+  }
+  return (
+    <Page
+      key="issued"
+      title={areaStrings.platformCredentials.issuedTitle(
+        issued.platform_credential.name,
+      )}
+      parent={parent}
+    >
+      <div className="staff-form">
+        {issued.secret === undefined ? (
+          <Notice tone="error">
+            {areaStrings.platformCredentials.secretLost}
+          </Notice>
+        ) : (
+          <>
+            <p>{areaStrings.platformCredentials.secretInstructions}</p>
+            <ShownOnce
+              kind="secret"
+              label={areaStrings.platformCredentials.secret}
+              value={issued.secret}
+            />
+          </>
+        )}
+        <div className="staff-actions">
+          <ActionLink to="/settings/platform-credentials">
+            {areaStrings.platformCredentials.toList}
+          </ActionLink>
+        </div>
+      </div>
+    </Page>
+  );
+}

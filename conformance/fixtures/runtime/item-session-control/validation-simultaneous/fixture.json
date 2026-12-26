@@ -1,0 +1,77 @@
+{
+  "title": "validate-responses applies only in a part with individual submission: a part that submits its items simultaneously ends with a response of fewer choices than min-choices",
+  "features": ["T-7", "T-4", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "The value of this attribute is only applicable when the item is in a qti-test-part with individual submission mode"
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["Phobos"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": {
+                  "list": {
+                    "identifier": ["Phobos"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

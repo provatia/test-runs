@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-catalog-dormant" title="Moons of Mars" adaptive="false" time-dependent="false">
+  <qti-item-body>
+    <p data-catalog-idref="support">Name the larger moon of Mars.</p>
+  </qti-item-body>
+  <qti-catalog-info>
+    <qti-catalog id="support">
+      <qti-card support="additional-directions">
+        <qti-html-content>Name one moon.</qti-html-content>
+      </qti-card>
+      <qti-card support="keyboard-directions">
+        <qti-html-content>Press Tab to reach the field.</qti-html-content>
+      </qti-card>
+      <qti-card support="linguistic-guidance">
+        <qti-html-content>A moon goes around a planet.</qti-html-content>
+      </qti-card>
+      <qti-card support="long-description">
+        <qti-html-content>Mars has two small moons, drawn as dots.</qti-html-content>
+      </qti-card>
+      <qti-card support="transcript">
+        <qti-html-content>Narrator: Mars has two moons.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+  </qti-catalog-info>
+</qti-assessment-item>

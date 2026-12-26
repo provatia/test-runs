@@ -1,0 +1,175 @@
+/**
+ * The publication of a draft examination, whose button names for how many
+ * candidates, with the credentials of the CAT engines of a test with
+ * adaptive sections once the kernel asks for them, and what the kernel
+ * finds that keeps the test from being delivered. While the draft has no
+ * candidate, the button stands second to adding them. A draft that shares
+ * questions with another examination is published once the staff member
+ * confirms it, having been told which.
+ */
+import type {
+  Examination,
+  ExaminationInFull,
+  Test,
+} from "@provatia/platform-client";
+import { type ReactNode, useState } from "react";
+import { flushSync } from "react-dom";
+
+import { Diagnostics } from "../../api/diagnostics.tsx";
+import { useLoaded } from "../../api/loading.ts";
+import { useOperation } from "../../api/operation.ts";
+import { errorAt, RefusedGroup } from "../../api/refusal.tsx";
+import { Button, Dialog, Highlight } from "../../components/index.ts";
+import {
+  type CatEngine,
+  CatEngineFields,
+  engineMembers,
+  engineRules,
+  lacksEngines,
+} from "../../forms/cat-engines.tsx";
+import { Form } from "../../forms/form.tsx";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
+import { calledOf } from "./needs.tsx";
+import { offeredPath } from "./offered.ts";
+import { FixedByPublication } from "./settings/fixed.tsx";
+import { SharedItems } from "./shared-items.tsx";
+
+/**
+ * Who lacks a score that the test needs, and how many candidates take how many
+ * of the parts they choose: it may still come, and keeps nothing back.
+ */
+function Lacking({
+  examination: { candidate_needs: needs },
+}: {
+  readonly examination: ExaminationInFull;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const list = new Intl.ListFormat(useLanguage());
+  const taken = needs?.parts_taken ?? [];
+  return (
+    <>
+      {(needs?.scores ?? []).map((score) =>
+        score.missing === undefined || score.missing === 0 ? null : (
+          <p key={score.identifier}>
+            <Highlight>
+              {words.without(score.missing, calledOf(score))}
+            </Highlight>
+          </p>
+        ),
+      )}
+      {taken.length === 0 ? null : (
+        <p>
+          {words.chosenParts}:{" "}
+          {list.format(
+            taken.map(({ entries, parts }) => words.taking(entries, parts)),
+          )}
+          .
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The pointer of the Browser Exam Keys, which the settings take. */
+const KEYS = "/browser_exam_keys";
+
+/** What publishes `examination`. */
+export function Publication({
+  examination,
+  onPublished,
+}: {
+  readonly examination: ExaminationInFull;
+  readonly onPublished: () => void;
+}): ReactNode {
+  const strings = useStrings();
+  const words = examinationsStrings.useStrings().examinations;
+  const publishing = useOperation();
+  const [engines, setEngines] = useState<readonly CatEngine[]>([]);
+  const [asking, setAsking] = useState(false);
+  const shared = examination.shared_items ?? [];
+  const isForNobody = examination.entries === 0;
+  const { refusal } = publishing;
+  const rules = {
+    ...engineRules(engines, strings),
+    [KEYS]: words.browserExamKeyNeeded,
+  };
+  const { errorMessage: keyNeeded } = errorAt(refusal, rules, KEYS);
+  // The test says whether candidates see the solutions they are to see.
+  const isTestRead =
+    examination.candidates_read === "score_responses_and_solutions";
+  const { value: test, refusal: unread } = useLoaded<Test>(
+    isTestRead
+      ? offeredPath(examination.test, examination.test_version)
+      : undefined,
+  );
+
+  const publish = async () => {
+    const published = await publishing.send<Examination>(
+      "POST",
+      `/v1/examinations/${examination.id}/publication`,
+      engines.length === 0 ? {} : { body: engineMembers(engines) },
+    );
+    if (published !== undefined) {
+      onPublished();
+    }
+  };
+
+  if (isTestRead && test === undefined && unread === undefined) {
+    // What it says moves the button that a pointer is about to press.
+    return null;
+  }
+  return (
+    <>
+      {isForNobody ? (
+        <p>{words.publicationBeforeCandidates}</p>
+      ) : (
+        <p className="staff-said">{words.publicationPurpose}</p>
+      )}
+      <FixedByPublication examination={examination} test={test} />
+      <Lacking examination={examination} />
+      <Form
+        operation={publishing}
+        rules={rules}
+        onSubmit={async () => {
+          if (shared.length > 0) {
+            setAsking(true);
+            return;
+          }
+          await publish();
+        }}
+      >
+        {engines.length > 0 || lacksEngines(refusal) ? (
+          <CatEngineFields
+            engines={engines}
+            rules={rules}
+            refusal={refusal}
+            onChange={setEngines}
+          />
+        ) : null}
+        {keyNeeded === undefined ? null : (
+          <RefusedGroup>{keyNeeded}</RefusedGroup>
+        )}
+        <Button variant={isForNobody ? "secondary" : "primary"} type="submit">
+          {words.publish(examination.entries)}
+        </Button>
+      </Form>
+      <Diagnostics entries={refusal?.problem?.errors ?? []} />
+      {asking ? (
+        <Dialog
+          title={words.publishTitle(examination.title)}
+          confirmLabel={words.publish(examination.entries)}
+          onConfirm={async () => {
+            // The focus is back on the button before the publication starts.
+            flushSync(() => setAsking(false));
+            await publish();
+          }}
+          cancelLabel={strings.cancel}
+          onCancel={() => setAsking(false)}
+        >
+          <SharedItems shared={shared} />
+        </Dialog>
+      ) : null}
+    </>
+  );
+}

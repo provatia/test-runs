@@ -1,0 +1,255 @@
+{
+  "title": "A session with an adaptive section, saved and restored within a stage, while it awaits the next, past the section, and at its end, goes on from where it was",
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-14 Record and Restore Responses",
+      "quote": "Delivery: A candidate’s responses are correctly saved. When the session is discontinued and reinitiated the candidate’s responses are restored correctly."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.4 Adaptive Sequencing using IMS CAT",
+      "quote": "The delivery engine adds the new items sent in the Submit Results response to the end of the section;"
+    }
+  ],
+  "interpretations": ["INT-043"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["I3", "I1"]
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "restore"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
+          },
+          "presented": ["I3", "I1", "I4"],
+          "items": {
+            "I3": {
+              "state": "interacting",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "S1",
+            "itemResults": [
+              {
+                "identifier": "I3",
+                "sequenceIndex": 1,
+                "sessionStatus": "final"
+              },
+              {
+                "identifier": "I1",
+                "sequenceIndex": 2,
+                "sessionStatus": "initial"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "restore"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "S1",
+            "itemResults": [
+              {
+                "identifier": "I3",
+                "sequenceIndex": 1,
+                "sessionStatus": "final"
+              },
+              {
+                "identifier": "I1",
+                "sequenceIndex": 2,
+                "sessionStatus": "initial"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["I2"]
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          },
+          "presented": ["I3", "I1", "I2", "I4"]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": []
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": {
+        "type": "restore"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          },
+          "presented": ["I3", "I1", "I2", "I4"],
+          "stageRequest": null
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:15Z",
+      "input": {
+        "type": "restore"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "position": null,
+          "items": {
+            "I3": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-interactions-global-attributes" title="Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="DRAWING" cardinality="single" base-type="file"/>
+  <qti-response-declaration identifier="END_ATTEMPT" cardinality="single" base-type="boolean"/>
+  <qti-response-declaration identifier="EXTENDED_TEXT" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="GAP_MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_ASSOCIATE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="GRAPHIC_GAP_MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="GRAPHIC_ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTSPOT" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTTEXT" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="INLINE_CHOICE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="MATCH" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="MEDIA" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="POSITION_OBJECT" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="SELECT_POINT" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="SLIDER" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="TEXT_ENTRY" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="UPLOAD" cardinality="single" base-type="file"/>
+  <qti-stylesheet href="marked.css" type="text/css"/>
+  <qti-item-body xml:lang="en">
+    <p id="planet-note">Each interaction asks about Mars.</p>
+    <qti-associate-interaction response-identifier="ASSOCIATE" max-associations="1" id="associate" xml:lang="id" dir="rtl" role="note" aria-label="The associate interaction">
+      <qti-prompt>Pair a planet with its moon.</qti-prompt>
+      <qti-simple-associable-choice identifier="A" match-max="1" id="associable-mars" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The associable-mars">Mars</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="B" match-max="1">Phobos</qti-simple-associable-choice>
+    </qti-associate-interaction>
+    <qti-choice-interaction response-identifier="CHOICE" max-choices="1" id="choice" xml:lang="id" dir="rtl" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The choice interaction" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">
+      <qti-prompt>Which planet is red?</qti-prompt>
+      <qti-simple-choice identifier="Mars" id="simple-mars" class="marked" xml:lang="ms" dir="ltr" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The simple-mars" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">Mars</qti-simple-choice>
+      <qti-simple-choice identifier="Venus" id="simple-venus" lang="ms">Venus</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-drawing-interaction response-identifier="DRAWING" id="drawing" xml:lang="id" dir="rtl" role="note" aria-label="The drawing interaction">
+      <qti-prompt>Draw the orbit of Phobos.</qti-prompt>
+      <img src="canvas.png" alt="A blank canvas" width="300" height="200"/>
+    </qti-drawing-interaction>
+    <p><qti-end-attempt-interaction response-identifier="END_ATTEMPT" title="Hint" id="end-attempt" xml:lang="id" dir="rtl" role="note" aria-label="The end-attempt interaction"/></p>
+    <qti-extended-text-interaction response-identifier="EXTENDED_TEXT" id="extended-text" xml:lang="id" dir="rtl" role="note" aria-label="The extended-text interaction">
+      <qti-prompt>Explain why Mars looks red.</qti-prompt>
+    </qti-extended-text-interaction>
+    <qti-gap-match-interaction response-identifier="GAP_MATCH" max-associations="1" id="gap-match" xml:lang="id" dir="rtl" role="note" aria-label="The gap-match interaction">
+      <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text identifier="G1" match-max="1" id="gap-text-phobos" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The gap-text-phobos">Phobos</qti-gap-text>
+      <qti-gap-text identifier="G2" match-max="1">Deimos</qti-gap-text>
+      <p>The larger moon of Mars is <qti-gap identifier="GAP1" id="gap-larger" class="marked" xml:lang="ms" dir="ltr" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-label="The gap-larger" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-graphic-associate-interaction response-identifier="GRAPHIC_ASSOCIATE" max-associations="1" id="graphic-associate" xml:lang="id" dir="rtl" role="note" aria-label="The graphic-associate interaction">
+      <qti-prompt>Connect two planets.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-associable-hotspot identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1" id="associable-mercury" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The associable-mercury"/>
+      <qti-associable-hotspot identifier="H2" shape="circle" coords="240,100,30" hotspot-label="Earth" match-max="1"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="GRAPHIC_GAP_MATCH" max-associations="1" id="graphic-gap-match" xml:lang="id" dir="rtl" role="note" aria-label="The graphic-gap-match interaction">
+      <qti-prompt>Place the ringed planet on an orbit.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-gap-img identifier="IMG1" match-max="1" id="gap-img-saturn" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The gap-img-saturn">
+        <img src="saturn.svg" alt="A planet with rings" width="60" height="40"/>
+      </qti-gap-img>
+      <qti-associable-hotspot identifier="H3" shape="circle" coords="140,100,30" hotspot-label="Mercury" match-max="1"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-graphic-order-interaction response-identifier="GRAPHIC_ORDER" id="graphic-order" xml:lang="id" dir="rtl" role="note" aria-label="The graphic-order interaction">
+      <qti-prompt>Order the planets by size.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-hotspot-choice identifier="H4" shape="circle" coords="140,100,30" hotspot-label="Mercury" id="order-mercury" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The order-mercury"/>
+      <qti-hotspot-choice identifier="H5" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
+    </qti-graphic-order-interaction>
+    <qti-hotspot-interaction response-identifier="HOTSPOT" max-choices="1" id="hotspot" xml:lang="id" dir="rtl" role="note" aria-label="The hotspot interaction">
+      <qti-prompt>Select Earth.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-hotspot-choice identifier="H6" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
+      <qti-hotspot-choice identifier="H7" shape="circle" coords="240,100,30" hotspot-label="Earth" id="hotspot-earth" class="marked" xml:lang="ms" dir="ltr" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-label="The hotspot-earth" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet"/>
+    </qti-hotspot-interaction>
+    <qti-hottext-interaction response-identifier="HOTTEXT" max-choices="1" id="hottext" xml:lang="id" dir="rtl" role="note" aria-label="The hottext interaction">
+      <qti-prompt>Select the word for the path of Mars.</qti-prompt>
+      <p>Mars takes 687 days to complete one <qti-hottext identifier="W1" id="hottext-orbit" class="marked" xml:lang="ms" dir="ltr" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The hottext-orbit" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">orbit</qti-hottext> of the <qti-hottext identifier="W2">Sun</qti-hottext>.</p>
+    </qti-hottext-interaction>
+    <p>Mars has <qti-inline-choice-interaction response-identifier="INLINE_CHOICE" id="inline-choice" xml:lang="id" dir="rtl" role="note" aria-label="The inline-choice interaction">
+        <qti-label id="label" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The label">Number of moons</qti-label>
+        <qti-inline-choice identifier="X" id="inline-two" class="marked" xml:lang="ms" dir="ltr" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The inline-two" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">two moons</qti-inline-choice>
+        <qti-inline-choice identifier="Y">no moon</qti-inline-choice>
+      </qti-inline-choice-interaction>.</p>
+    <qti-match-interaction response-identifier="MATCH" max-associations="1" id="match" xml:lang="id" dir="rtl" role="note" aria-label="The match interaction">
+      <qti-prompt>Match the mission with the body it explored.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="M" match-max="1" id="source-mariner" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The source-mariner">Mariner 4</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="R1" match-max="1" id="target-mars" class="marked" xml:lang="ms" dir="ltr" role="note" aria-label="The target-mars">Mars</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-media-interaction response-identifier="MEDIA" autostart="false" max-plays="1" id="media" xml:lang="id" dir="rtl" role="note" aria-label="The media interaction">
+      <qti-prompt>Listen to the tone.</qti-prompt>
+      <audio src="tone.wav"/>
+    </qti-media-interaction>
+    <qti-order-interaction response-identifier="ORDER" id="order" xml:lang="id" dir="rtl" role="note" aria-label="The order interaction">
+      <qti-prompt>Arrange the planets from the Sun.</qti-prompt>
+      <qti-simple-choice identifier="C" id="order-earth" class="marked" xml:lang="ms" dir="ltr" role="note" aria-activedescendant="planet-note" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-colcount="4" aria-colindex="2" aria-colspan="1" aria-controls="planet-note" aria-current="step" aria-describedby="planet-note" aria-details="planet-note" aria-disabled="false" aria-errormessage="planet-note" aria-expanded="true" aria-flowto="planet-note" aria-haspopup="false" aria-hidden="false" aria-invalid="spelling" aria-keyshortcuts="Alt+M" aria-label="The order-earth" aria-labelledby="planet-note" aria-level="2" aria-live="polite" aria-modal="false" aria-multiline="false" aria-multiselectable="false" aria-orientation="vertical" aria-owns="planet-note" aria-placeholder="Planet" aria-posinset="3" aria-pressed="false" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-roledescription="planet fact" aria-rowcount="8" aria-rowindex="3" aria-rowspan="1" aria-selected="false" aria-setsize="8" aria-sort="ascending" aria-valuemax="8" aria-valuemin="1" aria-valuenow="3" aria-valuetext="third planet">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="D">Mars</qti-simple-choice>
+    </qti-order-interaction>
+    <qti-position-object-stage id="stage">
+      <img src="stage.svg" alt="A plain on Mars" width="400" height="300"/>
+      <qti-position-object-interaction response-identifier="POSITION_OBJECT" max-choices="1" id="position-object" xml:lang="id" dir="rtl" role="note" aria-label="The position-object interaction">
+        <img src="rover.svg" alt="A rover" width="40" height="40"/>
+      </qti-position-object-interaction>
+    </qti-position-object-stage>
+    <qti-select-point-interaction response-identifier="SELECT_POINT" max-choices="1" id="select-point" xml:lang="id" dir="rtl" role="note" aria-label="The select-point interaction">
+      <qti-prompt>Mark a crater.</qti-prompt>
+      <img src="map.svg" alt="A map of a region of Mars" width="400" height="300"/>
+    </qti-select-point-interaction>
+    <qti-slider-interaction response-identifier="SLIDER" lower-bound="0" upper-bound="10" step="2" id="slider" xml:lang="id" dir="rtl" role="note" aria-label="The slider interaction">
+      <qti-prompt>How many moons larger than 1,000 km orbit Saturn?</qti-prompt>
+    </qti-slider-interaction>
+    <p>The highest volcano on Mars is <qti-text-entry-interaction response-identifier="TEXT_ENTRY" id="text-entry" xml:lang="id" dir="rtl" role="note" aria-label="The text-entry interaction"/>.</p>
+    <qti-upload-interaction response-identifier="UPLOAD" id="upload" xml:lang="id" dir="rtl" role="note" aria-label="The upload interaction">
+      <qti-prompt>Upload your report.</qti-prompt>
+    </qti-upload-interaction>
+  </qti-item-body>
+</qti-assessment-item>

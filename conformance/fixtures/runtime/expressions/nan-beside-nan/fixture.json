@@ -1,0 +1,35 @@
+{
+  "title": "A NaN is the same value as no other NaN: qti-match, qti-member, and qti-contains find none, and qti-delete removes none",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.28 Match Expression",
+      "quote": "The result is a single boolean with a value of true if the two expressions represent the same value and false if they do not."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.29 Member Expression",
+      "quote": "The member operator should not be used on sub-expressions with a base-type of float because of the poorly defined comparison of values."
+    }
+  ],
+  "interpretations": ["INT-116"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "MATCH": { "base": { "boolean": false } },
+            "MEMBER": { "base": { "boolean": false } },
+            "CONTAINS": { "base": { "boolean": false } },
+            "LEFT_BY_DELETE": { "base": { "integer": 2 } }
+          }
+        }
+      }
+    }
+  ]
+}

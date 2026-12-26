@@ -1,0 +1,88 @@
+{
+  "title": "When an item's time limits allow late submission, its session stays open past its maximum time, accepts a response, and closes with the submission that follows, whatever attempts it has left",
+  "features": ["I-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-16 Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.5 Time Limits",
+      "quote": "The controlled time for a single item is simply the duration of the item session as defined by the builtin response variable duration."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.3 \"allow-late-submission\" Characteristic Description",
+      "quote": "The allow-late-submission attribute regulates whether a candidate's response that is beyond the max-time should still be accepted."
+    }
+  ],
+  "interpretations": ["INT-137"],
+  "scenarios": ["qti/test-processing#Late submission allowed"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

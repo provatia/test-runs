@@ -1,0 +1,70 @@
+{
+  "title": "A section that selects four of its ten item references, one of them required, presents exactly four, the required one among them, in the order in which the section holds them",
+  "features": ["S-3", "S-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-3 Selection"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.129.1 \"select\" Characteristic Description",
+      "quote": "The number of child elements to be selected."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.6.2 \"required\" Characteristic Description",
+      "quote": "If a child element is required it must appear (at least once) in the selection."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.98 Ordering Class Description",
+      "quote": "The ordering class specifies the rule used to arrange the child elements of a section following selection. If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Four of ten selected"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 2,
+    "expect": {
+      "test": {
+        "presented": {
+          "$subsetOf": [
+            "Q01",
+            "Q02",
+            "Q03",
+            "Q04",
+            "Q05",
+            "Q06",
+            "Q07",
+            "Q08",
+            "Q09",
+            "Q10"
+          ],
+          "$size": 4,
+          "$includes": ["Q07"],
+          "$capture": "selected"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "presented": {
+            "$captured": "selected"
+          }
+        }
+      }
+    }
+  ]
+}

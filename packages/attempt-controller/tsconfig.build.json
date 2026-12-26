@@ -1,0 +1,8 @@
+{
+  "extends": ["./tsconfig.json", "../../tsconfig.build.json"],
+  "compilerOptions": {
+    // The worker library has fetch, timers, crypto, and IndexedDB, and no
+    // document or window, so the sources cannot come to depend on a DOM.
+    "lib": ["es2024", "webworker"]
+  }
+}

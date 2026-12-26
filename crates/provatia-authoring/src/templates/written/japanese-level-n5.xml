@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="japanese-level-n5" title="Japanese, level N5">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="180"/>
+  <qti-outcome-declaration identifier="PASS" view="candidate" interpretation="Lulus N5, A1 CEFR (passed N5, CEFR A1), perkiraan simulasi (simulation estimate)" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="KNOWLEDGE_SCALED" view="candidate" interpretation="Language Knowledge (Vocabulary/Grammar)・Reading, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="120">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="43" target-value="120"/>
+      <qti-interpolation-table-entry source-value="42" target-value="117"/>
+      <qti-interpolation-table-entry source-value="41" target-value="114"/>
+      <qti-interpolation-table-entry source-value="40" target-value="112"/>
+      <qti-interpolation-table-entry source-value="39" target-value="109"/>
+      <qti-interpolation-table-entry source-value="38" target-value="106"/>
+      <qti-interpolation-table-entry source-value="37" target-value="103"/>
+      <qti-interpolation-table-entry source-value="36" target-value="100"/>
+      <qti-interpolation-table-entry source-value="35" target-value="98"/>
+      <qti-interpolation-table-entry source-value="34" target-value="95"/>
+      <qti-interpolation-table-entry source-value="33" target-value="92"/>
+      <qti-interpolation-table-entry source-value="32" target-value="89"/>
+      <qti-interpolation-table-entry source-value="31" target-value="87"/>
+      <qti-interpolation-table-entry source-value="30" target-value="84"/>
+      <qti-interpolation-table-entry source-value="29" target-value="81"/>
+      <qti-interpolation-table-entry source-value="28" target-value="78"/>
+      <qti-interpolation-table-entry source-value="27" target-value="75"/>
+      <qti-interpolation-table-entry source-value="26" target-value="73"/>
+      <qti-interpolation-table-entry source-value="25" target-value="70"/>
+      <qti-interpolation-table-entry source-value="24" target-value="67"/>
+      <qti-interpolation-table-entry source-value="23" target-value="64"/>
+      <qti-interpolation-table-entry source-value="22" target-value="61"/>
+      <qti-interpolation-table-entry source-value="21" target-value="59"/>
+      <qti-interpolation-table-entry source-value="20" target-value="56"/>
+      <qti-interpolation-table-entry source-value="19" target-value="53"/>
+      <qti-interpolation-table-entry source-value="18" target-value="50"/>
+      <qti-interpolation-table-entry source-value="17" target-value="47"/>
+      <qti-interpolation-table-entry source-value="16" target-value="45"/>
+      <qti-interpolation-table-entry source-value="15" target-value="42"/>
+      <qti-interpolation-table-entry source-value="14" target-value="39"/>
+      <qti-interpolation-table-entry source-value="13" target-value="36"/>
+      <qti-interpolation-table-entry source-value="12" target-value="33"/>
+      <qti-interpolation-table-entry source-value="11" target-value="31"/>
+      <qti-interpolation-table-entry source-value="10" target-value="28"/>
+      <qti-interpolation-table-entry source-value="9" target-value="25"/>
+      <qti-interpolation-table-entry source-value="8" target-value="22"/>
+      <qti-interpolation-table-entry source-value="7" target-value="20"/>
+      <qti-interpolation-table-entry source-value="6" target-value="17"/>
+      <qti-interpolation-table-entry source-value="5" target-value="14"/>
+      <qti-interpolation-table-entry source-value="4" target-value="11"/>
+      <qti-interpolation-table-entry source-value="3" target-value="8"/>
+      <qti-interpolation-table-entry source-value="2" target-value="6"/>
+      <qti-interpolation-table-entry source-value="1" target-value="3"/>
+      <qti-interpolation-table-entry source-value="0" target-value="0"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="LISTENING_SCALED" view="candidate" interpretation="Listening, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="60">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="24" target-value="60"/>
+      <qti-interpolation-table-entry source-value="23" target-value="58"/>
+      <qti-interpolation-table-entry source-value="22" target-value="55"/>
+      <qti-interpolation-table-entry source-value="21" target-value="53"/>
+      <qti-interpolation-table-entry source-value="20" target-value="50"/>
+      <qti-interpolation-table-entry source-value="19" target-value="48"/>
+      <qti-interpolation-table-entry source-value="18" target-value="45"/>
+      <qti-interpolation-table-entry source-value="17" target-value="43"/>
+      <qti-interpolation-table-entry source-value="16" target-value="40"/>
+      <qti-interpolation-table-entry source-value="15" target-value="38"/>
+      <qti-interpolation-table-entry source-value="14" target-value="35"/>
+      <qti-interpolation-table-entry source-value="13" target-value="33"/>
+      <qti-interpolation-table-entry source-value="12" target-value="30"/>
+      <qti-interpolation-table-entry source-value="11" target-value="28"/>
+      <qti-interpolation-table-entry source-value="10" target-value="25"/>
+      <qti-interpolation-table-entry source-value="9" target-value="23"/>
+      <qti-interpolation-table-entry source-value="8" target-value="20"/>
+      <qti-interpolation-table-entry source-value="7" target-value="18"/>
+      <qti-interpolation-table-entry source-value="6" target-value="15"/>
+      <qti-interpolation-table-entry source-value="5" target-value="13"/>
+      <qti-interpolation-table-entry source-value="4" target-value="10"/>
+      <qti-interpolation-table-entry source-value="3" target-value="8"/>
+      <qti-interpolation-table-entry source-value="2" target-value="5"/>
+      <qti-interpolation-table-entry source-value="1" target-value="3"/>
+      <qti-interpolation-table-entry source-value="0" target-value="0"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="VOCABULARY_LEVEL" view="candidate" interpretation="Vocabulary, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="15" target-value="A"/>
+      <qti-interpolation-table-entry source-value="8" target-value="B"/>
+      <qti-interpolation-table-entry source-value="0" target-value="C"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="GRAMMAR_LEVEL" view="candidate" interpretation="Grammar, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="12" target-value="A"/>
+      <qti-interpolation-table-entry source-value="6" target-value="B"/>
+      <qti-interpolation-table-entry source-value="0" target-value="C"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="READING_LEVEL" view="candidate" interpretation="Reading, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="4" target-value="A"/>
+      <qti-interpolation-table-entry source-value="2" target-value="B"/>
+      <qti-interpolation-table-entry source-value="0" target-value="C"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="VOCABULARY" cardinality="single" base-type="float" normal-maximum="21"/>
+  <qti-outcome-declaration identifier="GRAMMAR" cardinality="single" base-type="float" normal-maximum="17"/>
+  <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="5"/>
+  <qti-outcome-declaration identifier="LISTENING" cardinality="single" base-type="float" normal-maximum="24"/>
+  <qti-outcome-declaration identifier="KNOWLEDGE" cardinality="single" base-type="float" normal-maximum="43"/>
+  <qti-test-part identifier="vocabulary" title="Language Knowledge (Vocabulary)" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1200"/>
+    <qti-assessment-section identifier="VOCABULARY" title="Language Knowledge (Vocabulary)" visible="true"/>
+  </qti-test-part>
+  <qti-test-part identifier="grammar-reading" title="Language Knowledge (Grammar)・Reading" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="2400"/>
+    <qti-assessment-section identifier="GRAMMAR" title="Language Knowledge (Grammar)" visible="true"/>
+    <qti-assessment-section identifier="READING" title="Reading" visible="true"/>
+  </qti-test-part>
+  <qti-test-part identifier="listening" title="Listening" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1800"/>
+    <qti-assessment-section identifier="LISTENING" title="Listening" visible="true"/>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="VOCABULARY">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VOCABULARY"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GRAMMAR">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GRAMMAR"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="READING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LISTENING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KNOWLEDGE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VOCABULARY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GRAMMAR"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="LISTENING_SCALED">
+      <qti-variable identifier="LISTENING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="KNOWLEDGE_SCALED">
+      <qti-variable identifier="KNOWLEDGE"/>
+    </qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-variable identifier="KNOWLEDGE_SCALED"/>
+        <qti-variable identifier="LISTENING_SCALED"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PASS">
+      <qti-and>
+        <qti-gte>
+          <qti-variable identifier="LISTENING_SCALED"/>
+          <qti-base-value base-type="float">19</qti-base-value>
+        </qti-gte>
+        <qti-gte>
+          <qti-variable identifier="KNOWLEDGE_SCALED"/>
+          <qti-base-value base-type="float">38</qti-base-value>
+        </qti-gte>
+        <qti-gte>
+          <qti-variable identifier="SCORE"/>
+          <qti-base-value base-type="float">80</qti-base-value>
+        </qti-gte>
+      </qti-and>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="VOCABULARY_LEVEL">
+      <qti-variable identifier="VOCABULARY"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="GRAMMAR_LEVEL">
+      <qti-variable identifier="GRAMMAR"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="READING_LEVEL">
+      <qti-variable identifier="READING"/>
+    </qti-lookup-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

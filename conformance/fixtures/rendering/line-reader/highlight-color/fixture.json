@@ -1,0 +1,51 @@
+{
+  "title": "The line reader highlights the line of the choice the candidate moves it to, in the highlight colour the PNP document gives, and no other line, that it was on before included",
+  "features": ["A-27", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-27 line-reader",
+      "quote": "A tool that allows the user to move a marker (a colored bar or an underscore) up or down text, line by line, to assist in reading the content."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.13.1 \"highlight-color\" Characteristic Description",
+      "quote": "The highlight color to be used by the display when identifying the position of the line reader."
+    }
+  ],
+  "scenarios": ["player/accessibility#Line reader"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "actions": [
+    {
+      "type": "read",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceC"
+    },
+    {
+      "type": "read",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceB"
+    }
+  ],
+  "expect": {
+    "shown": [
+      {
+        "text": "Venus",
+        "highlight": "rgb(255, 255, 0)"
+      }
+    ],
+    "hidden": [
+      {
+        "text": "Mercury",
+        "highlight": "rgb(255, 255, 0)"
+      },
+      {
+        "text": "Earth",
+        "highlight": "rgb(255, 255, 0)"
+      }
+    ]
+  }
+}

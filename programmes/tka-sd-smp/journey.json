@@ -1,0 +1,132 @@
+{
+  "screens": [
+    { "$ref": "../tka/journey.json#/screens/0" },
+    { "$ref": "../tka/journey.json#/screens/1" },
+    { "$ref": "../tka/journey.json#/screens/2" },
+    {
+      "screen": "Latihan",
+      "statements": [
+        {
+          "statement": "Each day's session opens with ten minutes of practice, which count for nothing.",
+          "cites": [
+            {
+              "document": "SP256",
+              "at": "paragraph on the schedule",
+              "quote": "Pada hari pertama, peserta akan melalui 10 menit latihan, 75 menit tes Matematika dan Numerasi, serta 20 menit survei karakter. Kemudian pada hari kedua, peserta akan mengerjakan 10 menit latihan, 75 menit tes Bahasa Indonesia dan Literasi, serta 20 menit survei lingkungan belajar."
+            }
+          ],
+          "demands": ["practice-before-test"]
+        }
+      ]
+    },
+    {
+      "screen": "Soal",
+      "statements": [
+        {
+          "statement": "Each subject has its own session and time: Matematika dan Numerasi on the first day, and Bahasa Indonesia dan Literasi Membaca on the second.",
+          "cites": [
+            {
+              "document": "SP256",
+              "at": "paragraph on the schedule",
+              "quote": "Pada hari pertama, peserta akan melalui 10 menit latihan, 75 menit tes Matematika dan Numerasi, serta 20 menit survei karakter. Kemudian pada hari kedua, peserta akan mengerjakan 10 menit latihan, 75 menit tes Bahasa Indonesia dan Literasi, serta 20 menit survei lingkungan belajar."
+            },
+            {
+              "document": "K56",
+              "at": "Bab IV A",
+              "quote": "Mata uji TKA untuk kelas 6 SD/MI/sederajat dan kelas 9 SMP/MTs/sederajat terdiri atas: a. bahasa Indonesia; dan b. matematika"
+            }
+          ],
+          "demands": ["time-limit-of-a-part"]
+        },
+        {
+          "statement": "The candidate answers a question by one option of four, by every correct option of several, or by one of two answers for each statement of a table.",
+          "cites": [
+            {
+              "document": "KA47",
+              "at": "pp. 7 and 8",
+              "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks (PGK) model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks (PGK) model kategori."
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        },
+        { "$ref": "../tka/journey.json#/screens/4/statements/2" },
+        {
+          "statement": "Each subject is given in parallel forms, which the districts write to the assessment framework the ministry sets.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "Bab III C angka 2 huruf a angka 24, page 21",
+              "quote": "melakukan penyusunan soal TKA dengan metode luring dan/atau daring pada jenjang SMP/MTs/Paket B/sederajat dan SD/MI/Paket A/sederajat dengan melibatkan pendidik yang mengampu mata pelajaran sesuai dengan mata pelajaran dan jumlah paket paralel yang dibuat berdasarkan kerangka asesmen yang ditetapkan Kementerian"
+            }
+          ],
+          "demands": ["form-to-blueprint-recorded"]
+        }
+      ]
+    },
+    {
+      "screen": "Survei",
+      "statements": [
+        {
+          "statement": "A survey follows each subject in its session, and is no part of its score.",
+          "cites": [
+            {
+              "document": "SP256",
+              "at": "paragraph on the schedule",
+              "quote": "Pada hari pertama, peserta akan melalui 10 menit latihan, 75 menit tes Matematika dan Numerasi, serta 20 menit survei karakter. Kemudian pada hari kedua, peserta akan mengerjakan 10 menit latihan, 75 menit tes Bahasa Indonesia dan Literasi, serta 20 menit survei lingkungan belajar."
+            }
+          ],
+          "demands": ["unscored-items"]
+        }
+      ]
+    },
+    { "$ref": "../tka/journey.json#/screens/6" },
+    {
+      "screen": "Berita acara and TKA susulan",
+      "statements": [
+        { "$ref": "../tka/journey.json#/screens/7/statements/0" },
+        { "$ref": "../tka/journey.json#/screens/7/statements/1" }
+      ]
+    },
+    {
+      "screen": "Hasil",
+      "statements": [
+        {
+          "statement": "No score is shown at the test; the results are announced weeks later, each subject's score from 0 to 100 to two decimals.",
+          "cites": [
+            {
+              "document": "SP428",
+              "at": "first paragraph"
+            },
+            {
+              "document": "K56",
+              "at": "Bab X B",
+              "quote": "Hasil TKA untuk jenjang SD/MI/sederajat dan SMP/MTs/sederajat dilaporkan dalam rentang nilai 0 (nol) sampai dengan 100 (seratus) dengan pembulatan 2 (dua) angka di belakang koma."
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "part-scores-shown-to-candidate",
+            "scaled-score-from-a-table"
+          ]
+        },
+        { "$ref": "../tka/journey.json#/screens/8/statements/1" },
+        { "$ref": "../tka/journey.json#/screens/8/statements/2" },
+        {
+          "statement": "Each score is reported with a category: Baik, Memadai, or Kurang, and Istimewa from 95.00.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "Bab X C angka 3"
+            },
+            {
+              "document": "K56",
+              "at": "Bab X C angka 4",
+              "quote": "mendapatkan nilai 95,00 atau lebih"
+            }
+          ],
+          "demands": ["level-from-score"]
+        }
+      ]
+    }
+  ]
+}

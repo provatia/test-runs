@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="outcome-processing-item-subsets" title="Subsets of the items">
+  <qti-outcome-declaration identifier="OF_SECTION" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="OF_EITHER" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="OF_HARD" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="OF_BOTH_RULES" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="OF_SECTION_AND_CATEGORY" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="OF_NEITHER" cardinality="single" base-type="integer"/>
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="S1" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="item.xml" category="algebra hard"/>
+      <qti-assessment-section identifier="S1A" title="S1A" visible="true">
+        <qti-assessment-item-ref identifier="I2" href="item.xml" category="algebra"/>
+      </qti-assessment-section>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="S2" title="S2" visible="true">
+      <qti-assessment-item-ref identifier="I3" href="item.xml" category="geometry hard"/>
+      <qti-assessment-item-ref identifier="I4" href="item.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="OF_SECTION">
+      <qti-number-selected section-identifier="S1"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="OF_EITHER">
+      <qti-number-selected include-category="algebra geometry"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="OF_HARD">
+      <qti-number-selected include-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="OF_BOTH_RULES">
+      <qti-number-selected include-category="algebra" exclude-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="OF_SECTION_AND_CATEGORY">
+      <qti-number-selected section-identifier="S1" include-category="hard"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="OF_NEITHER">
+      <qti-number-selected exclude-category="algebra geometry"/>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

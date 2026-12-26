@@ -1,0 +1,58 @@
+{
+  "title": "A SCORE that a person scores stays 0, whatever response processing sets, and awaits its scorer once the session is closed",
+  "features": ["I-2", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.4.5 External Scoring",
+      "quote": "This makes QTI compliant systems aware that the final value of SCORE has to be set by a human scorer after the Item Session has closed."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.3 Outcomes Variable",
+      "quote": "If no default value is given in the declaration then the outcome variable is initialized to NULL unless the outcome is of a numeric type (integer or float) in which case it is initialized to 0."
+    }
+  ],
+  "interpretations": ["INT-044"],
+  "scenarios": ["qti/item-processing#Essay awaiting a human score"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:04:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Iron oxide in its dust and rocks reflects red light."
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "string": "Iron oxide in its dust and rocks reflects red light."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:00Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "awaitingExternalScore": [{ "outcome": "SCORE", "kind": "human" }],
+          "variables": { "SCORE": { "base": { "float": 0 } } }
+        }
+      }
+    }
+  ]
+}

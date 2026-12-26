@@ -1,0 +1,1403 @@
+{
+  "title": "Of every subject to choose from, a right answer of each kind scores 1 and a wrong one 0, and the total sums them; one candidate chooses them all here, which no candidate of TKA does",
+  "session": {
+    "at": "2026-10-26T07:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": [
+              "matematika-lanjutan",
+              "bahasa-indonesia-lanjutan",
+              "bahasa-inggris-lanjutan",
+              "fisika",
+              "kimia",
+              "biologi",
+              "ekonomi",
+              "sosiologi",
+              "geografi",
+              "sejarah",
+              "antropologi",
+              "pendidikan-pancasila",
+              "bahasa-arab",
+              "bahasa-jerman",
+              "bahasa-prancis",
+              "bahasa-jepang",
+              "bahasa-korea",
+              "bahasa-mandarin",
+              "produk-kreatif-kewirausahaan",
+              "teori-kompetensi-kejuruan"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-10-26T07:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:25+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:35+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:40+07:00",
+      "answers": {
+        "MATL": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:50+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "MATL-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:55+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:00+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BINL-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B", "E"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:25+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BINL-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:30+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:35+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "BENAR"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:40+07:00",
+      "answers": {
+        "BINL": "...B.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:55+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BINGL-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "SALAH"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:15+07:00",
+      "answers": {
+        "BINGL": "...B.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:35+07:00",
+      "answers": {
+        "FIS": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "FIS-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["D", "E"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "FIS-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:20+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KIM-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:25+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:30+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "B"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:35+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KIM-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:40+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:45+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:55+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIO-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:00+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:10+07:00",
+      "answers": {
+        "BIO": "...D.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:25+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIO-05"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:30+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:35+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:45+07:00",
+      "answers": {
+        "EKO": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:04:55+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "EKO-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:00+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SOS-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "D"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SOS-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "SALAH"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:05:45+07:00",
+      "answers": {
+        "SOS": "...B.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GEO-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "SALAH"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:20+07:00",
+      "answers": {
+        "GEO": "...B.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:35+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:40+07:00",
+      "answers": {
+        "SEJ": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:50+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SEJ-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:06:55+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:00+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["C", "D"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SEJ-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:25+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "ANT-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:30+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:35+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "E"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:40+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "ANT-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:45+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:50+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:07:55+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PPKN-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "BENAR"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:15+07:00",
+      "answers": {
+        "PPKN": "...D.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PPKN-05"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["C"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:45+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:08:50+07:00",
+      "answers": {
+        "ARB": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "ARB-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:20+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "JER-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:25+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:30+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B", "D"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:35+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "JER-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:40+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:45+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "SALAH"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:09:50+07:00",
+      "answers": {
+        "JER": "...B.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PRA-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:25+07:00",
+      "answers": {
+        "PRA": "...B.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:45+07:00",
+      "answers": {
+        "JEP": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:55+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "JEP-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:00+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "D"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "JEP-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:25+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KOR-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "D"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KOR-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "MAN-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:20+07:00",
+      "answers": {
+        "MAN": "...D.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:35+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "MAN-05"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:40+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:45+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:12:55+07:00",
+      "answers": {
+        "PKK": "A............................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PKK-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:25+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKK-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:30+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:35+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["C", "D"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:40+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKK-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:45+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:50+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:13:55+07:00",
+      "answers": {
+        "TKK": "...B.........................."
+      }
+    },
+    {
+      "at": "2026-10-26T07:14:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "MATL": {
+              "base": {
+                "float": 1
+              }
+            },
+            "BINL": {
+              "base": {
+                "float": 2
+              }
+            },
+            "BINGL": {
+              "base": {
+                "float": 1
+              }
+            },
+            "FIS": {
+              "base": {
+                "float": 2
+              }
+            },
+            "KIM": {
+              "base": {
+                "float": 1
+              }
+            },
+            "BIO": {
+              "base": {
+                "float": 2
+              }
+            },
+            "EKO": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SOS": {
+              "base": {
+                "float": 2
+              }
+            },
+            "GEO": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SEJ": {
+              "base": {
+                "float": 2
+              }
+            },
+            "ANT": {
+              "base": {
+                "float": 1
+              }
+            },
+            "PPKN": {
+              "base": {
+                "float": 2
+              }
+            },
+            "ARB": {
+              "base": {
+                "float": 1
+              }
+            },
+            "JER": {
+              "base": {
+                "float": 2
+              }
+            },
+            "PRA": {
+              "base": {
+                "float": 1
+              }
+            },
+            "JEP": {
+              "base": {
+                "float": 2
+              }
+            },
+            "KOR": {
+              "base": {
+                "float": 1
+              }
+            },
+            "MAN": {
+              "base": {
+                "float": 2
+              }
+            },
+            "PKK": {
+              "base": {
+                "float": 1
+              }
+            },
+            "TKK": {
+              "base": {
+                "float": 2
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 30
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

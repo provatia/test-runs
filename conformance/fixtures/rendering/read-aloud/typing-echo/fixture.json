@@ -1,0 +1,20 @@
+{
+  "title": "A candidate whose PNP document gives spoken the typing-echo words hears each word they have typed once it is complete",
+  "features": ["A-40e"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-40e Spoken (typing-echo)",
+      "quote": "For candidates who have the spoken support in their PNP, the delivery system automatically sets the candidate preferences when the assessment session is initiated"
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "9.17 TypingEchoEnum Vocabulary Description",
+      "quote": "Indicates that the typing echo should be words-based."
+    }
+  ],
+  "scenarios": ["player/accessibility#Words echoed"],
+  "subject": { "item": "item.xml", "pnp": "pnp.xml" },
+  "actions": [{ "type": "type", "interaction": "MARS", "text": "red planet " }],
+  "expect": { "spoken": ["red", "planet"] }
+}

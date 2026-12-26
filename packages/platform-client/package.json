@@ -1,0 +1,25 @@
+{
+  "name": "@provatia/platform-client",
+  "version": "0.0.0",
+  "description": "Client of the Provatia assessment platform's HTTP API.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "openapi-typescript \"../../docs/platform-api/openapi.json\" --immutable --root-types --root-types-keep-casing --root-types-no-schema-prefix --output src/openapi.ts && tsc --project tsconfig.build.json",
+    "check-types": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "openapi-typescript": "catalog:"
+  }
+}

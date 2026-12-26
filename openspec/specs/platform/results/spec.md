@@ -1,0 +1,306 @@
+# platform/results Specification
+
+## Purpose
+
+Defines how staff read the results of an examination and of a candidate, how a score from outside the test is given, and the export of the results.
+
+## Requirements
+
+### Requirement: Results of an examination
+The assessment platform SHALL return to a request with `results:read`, for each attempt of an examination, the candidate's name and reference, the attempt's number, when it started and completed, its status, `in_progress`, `awaiting_marking`, `awaiting_cohort_scores` while only cohort scores are missing, `awaiting_outcome`, `final`, or `cancelled`, the test's outcomes with their declared maxima, whether and when the entry's results were released, and the entry's rank (`specs/platform/ranks`).
+
+#### Scenario: One essay not marked
+- **WHEN** an examination has 30 completed attempts of which 29 are fully scored and 1 awaits a mark
+- **THEN** 29 attempts are returned with the status `final` and their `SCORE`, and 1 with `awaiting_marking`
+
+#### Scenario: Awaiting cohort scores
+- **WHEN** an examination with one cohort score has 30 completed attempts, all machine scored, before its cohort scores are computed
+- **THEN** the 30 attempts are returned with the status `awaiting_cohort_scores`
+
+#### Scenario: Cancelled result among the results
+- **WHEN** a candidate of an examination of 30 completed attempts cancels their result
+- **THEN** that attempt is returned with the status `cancelled` and its outcomes, and the other 29 with their own status
+
+### Requirement: Results found by name
+The results of an examination SHALL be listed a page of entries at a time, filterable by the start of the candidate's name or reference, compared without regard to case.
+
+#### Scenario: Result found by name or reference
+- **WHEN** a request lists the results of an examination of "Candidate 1", `2027-0001`, "Candidate 2", `2027-0002`, and "Candidate 3", `2027-0003`, limited to those starting with `2027-0002`, and then to those starting with "candidate 3"
+- **THEN** the results of `2027-0002` alone are returned, and then those of `2027-0003` alone
+
+### Requirement: Results of a withdrawn entry
+The results of an examination and of a candidate record, the result of an attempt, and the export SHALL hold the attempts of a withdrawn entry with their outcomes, and SHALL say that it is withdrawn. The result of an attempt SHALL also give each withdrawal and reinstatement of its entry (`specs/platform/entries` "Record of a withdrawal").
+
+#### Scenario: Withdrawn entry among the results
+- **WHEN** one of 30 entries that completed an attempt is withdrawn after the close
+- **THEN** its attempt is returned with its outcomes and says that its entry is withdrawn, and the other 29 say that theirs is not
+
+### Requirement: Results of a candidate record
+The assessment platform SHALL return to a request with `results:read` the attempts of a candidate record in every examination of the organisation, each as "Results of an examination" states, with its examination.
+
+#### Scenario: Candidate in two examinations
+- **WHEN** a candidate record has one completed attempt in each of two examinations
+- **THEN** both attempts are returned, each with its examination's title and its `SCORE`
+
+### Requirement: Reading a result
+The assessment platform SHALL return to a request with `results:read` the result of one attempt with its status, its outcomes, when it was released and by whom, if it was, and each revision of it with its time and what made it: `completion`, `mark`, `correction`, `outcome_given`, `cohort_scores`, or `rescored`.
+
+#### Scenario: Revisions after a correction
+- **WHEN** an administrator reads the result of an attempt whose one essay was marked and then corrected
+- **THEN** the result lists a revision `completion`, then a `mark`, and then a `correction`
+
+#### Scenario: Who released a result
+- **WHEN** an administrator releases the results of an examination and another reads the result of one of its attempts
+- **THEN** the result names the first as who released it, and it names no one before the release
+
+#### Scenario: Result without the content scope
+- **WHEN** a platform credential with `results:read` and without `content:read` reads the same result
+- **THEN** it is returned with its status, outcomes, and revisions, and with no file and no comment
+
+### Requirement: Moment an attempt completed
+Wherever the assessment platform says when an attempt completed, in the results, the revision `completion` of one, their export, a score report, and the report of an examination, it SHALL give the moment the kernel does (`specs/kernel/results` "Moment an attempt completed"), and by that moment it SHALL tell the candidate whether their time or their examination ended the attempt, however late the kernel or the assessment platform came to it.
+
+#### Scenario: Time that ran out before an end the kernel missed
+- **WHEN** the time of an attempt runs out 10 minutes before its examination ends, and the kernel, which did not run meanwhile, completes the attempt 10 minutes after that end
+- **THEN** the results and the report of the examination say that the attempt completed when its time ran out, and its candidate reads that their time ran out
+
+### Requirement: Scores still awaited
+The results of an examination and of a candidate record and the result of an attempt SHALL give a test outcome that rests on a score still awaited (`specs/kernel/results` "Outcomes not yet settled") without a value, and SHALL leave out an item's outcome that awaits its score or rests on one that does (`specs/kernel/results` "Scores an item awaits"), since the kernel counts such a score as 0 until it is given.
+
+#### Scenario: Final score before a score from elsewhere is given
+- **WHEN** an administrator reads the results of an examination, and the result of an attempt whose `SKB` is 25 of 500 and whose `SKD` nobody has given, in a test whose `FINAL` counts `SKD` for 40 of 100 and `SKB` for 60
+- **THEN** both name `SKD` and `FINAL` without a value, and `SKB` with 25
+
+#### Scenario: Essay not marked among the items
+- **WHEN** a platform credential without `marks:read` reads the result of an attempt whose essay, worth 5 points, awaits its mark
+- **THEN** the essay is returned with its maximum and with no outcome
+
+#### Scenario: Essay of two criteria
+- **WHEN** an administrator reads the result of an attempt whose essay has as `SCORE` the sum of `CONTENT` and `LANGUAGE`, its document, and the essay alone, before and after a marker gives 2 and 1
+- **THEN** each gives the essay no `SCORE` before, and 3 after
+
+### Requirement: What a revision changed
+Each revision of a result after the first SHALL name each test outcome that was given from outside the test, and each other outcome candidates read whose value it changed, with the value before and after, without a value that rests on a score still awaited. One of an outcome staff gave SHALL also name who gave it and why, as they wrote it. The first revision with an annulled item SHALL name who annulled it, when, and why (`specs/platform/rescoring` "Annulling a question").
+
+#### Scenario: Score from elsewhere changed after the release
+- **WHEN** an administrator gives an entry 350 for `SKD`, from 0 to 550, which its test needs from elsewhere, whose `SCORE` is 25 of 500, releases its result, and then gives 450 with the reason `Mistyped`, in a test whose `NILAI_AKHIR` counts `SKD` for 40 of 100 and `SCORE` for 60
+- **THEN** the last revision is `outcome_given`, names the administrator, that reason, `SKD` from 350 to 450, and `NILAI_AKHIR` from 28.455 to 35.727
+
+### Requirement: What the candidate reads of a result
+The result of an attempt SHALL hold the outcomes its candidate reads once it is released (`specs/platform/results-release` "Outcomes candidates read"), with their maxima, and without a value where one rests on a score still awaited; the rank of its entry, where this attempt decides it; the number of its issued score report (`specs/platform/score-reports` "Issuing a report"), where it has one; and the title and the version of the test.
+
+#### Scenario: Score that rests on answers not marked
+- **WHEN** an administrator reads the result of an attempt of which two answers, worth 10 of the 12 points of its test, await a mark
+- **THEN** it names what the candidate reads as `SCORE`, of 12, without a value, though the kernel counts each of the two as 0
+
+#### Scenario: Report replaced after a correction
+- **WHEN** an administrator reads the result of an attempt whose score was corrected after its report was issued, once the report is replaced
+- **THEN** it names the number of the report that replaced the first
+
+### Requirement: Items of a result
+The result of an attempt SHALL hold each item the attempt was given, in the order of the numbers the candidate saw, and SHALL leave out one that a pre-condition or a branch rule passed over. Each SHALL have its number, whether the candidate opened it, whether its answer is right, or that it is annulled, its outcomes, its duration, and the greatest score that the version which scored it declares, or would have.
+
+#### Scenario: Question never opened
+- **WHEN** a candidate answers the first of three questions wrong, opens no other, and ends the attempt
+- **THEN** the result holds the three with the numbers 1, 2, and 3, the first opened and the others not, and none of them right
+
+### Requirement: Answers of a result
+To a request with `results:read` that also has `content:read`, or `results:release` once the examination is closed, the assessment platform SHALL return, for each item, its title, the labels chosen and those right, the correct responses, and the candidate's responses, files, and comment, and, one at a time, the item as the candidate saw it, one that a person scores with its rubric. Before the close `results:release` alone SHALL be refused an item or a file with 409 and `examination_not_closed`.
+
+#### Scenario: Results role before and after the close
+- **WHEN** a staff member holding only the results role opens the first item of a result, which its candidate answered `ChoiceA` in place of `ChoiceB`, before the examination is closed, again after, and then the same item in the item bank
+- **THEN** the first is refused with 409 and `examination_not_closed`, the second gives the question, the answer, and the right one, and the third is refused with 403 and names `content:read`
+
+#### Scenario: Comment and file of a candidate
+- **WHEN** an administrator reads the result of an attempt in which the candidate uploaded a file to one item and saved a comment on another
+- **THEN** the first item is returned with the file and the second with the comment
+
+#### Scenario: File of another attempt
+- **WHEN** an administrator asks for a file as one of an attempt, which another attempt holds
+- **THEN** the assessment platform refuses with 404, as for a file that does not exist
+
+#### Scenario: Question as it was asked
+- **WHEN** an administrator reads the essay item, the third of its test, of a completed attempt whose essay was marked 4 of 5
+- **THEN** the item is returned with the question, its rubric, the candidate's text, and `SCORE` with the value 4 and the maximum 5, and the result gives it the number 3
+
+### Requirement: Outcomes without content
+A result returned to any other request with `results:read` SHALL hold, for each item, what "Items of a result" states, and SHALL hold no response, no correct response, and no part of the item.
+
+#### Scenario: Platform credential without the content
+- **WHEN** a platform credential with `results:read` and without `content:read` reads the result of an attempt
+- **THEN** each item is returned with its `SCORE` and duration and without the candidate's response
+
+#### Scenario: Administrator reading a result
+- **WHEN** an administrator reads the same result
+- **THEN** each item is returned with its outcomes, its duration, and the candidate's response
+
+### Requirement: Results read while they change
+When an entry's results were released, by whom, its rank, and the termination, cancellation, or withdrawal that leaves it without one SHALL be returned as they stood at one moment, in the result of one attempt, the results of an examination, and their export, whatever changes while they are read. A mark SHALL be returned as of when its attempt is read, which in an export is up to its end.
+
+#### Scenario: Release and rank during a reading
+- **WHEN** a release of an entry and a change of its rank commit while an administrator's request for its result, for the results of its examination, or for their export is being read
+- **THEN** that answer shows neither of them, and the answer to a later request shows them
+
+### Requirement: Outcome a CAT engine left out
+A completed result that awaits a test outcome declared `externalMachine` that no cohort score targets, as when the CAT engine that would set it failed, SHALL have the status `awaiting_outcome`, and a release by staff SHALL leave its entry out. The result of an attempt SHALL name each outcome declared so that the entry does not hold (`specs/platform/entries` "Score from elsewhere"), with its label, its base type, its declared range, and whether the result awaits it.
+
+#### Scenario: Engine that reports no ability
+- **WHEN** a candidate completes an adaptive test that declares the test outcome `THETA` `externalMachine`, and its CAT engine has reported no `THETA`
+- **THEN** the attempt is returned with the status `awaiting_outcome`, its result names `THETA` as awaited, and a release after the close names its entry with `result_not_final`
+
+### Requirement: Sections a CAT engine's failure cut short
+The results of an examination, those of a candidate record, and the result of an attempt SHALL name, for each completed attempt, the QTI identifier of each adaptive section that ended with the items presented so far because its CAT engine failed for the whole retry period, and none for an attempt whose sections all ended as their engines said.
+
+#### Scenario: Engine down during one candidate's section
+- **WHEN** two candidates complete an adaptive test, and the CAT engine of its section `S1` failed for 10 minutes during the attempt of the first
+- **THEN** the results of the examination name `S1` for the first candidate's attempt and no section for the second's
+
+### Requirement: Giving an outcome a CAT engine left out
+A request with `results:write` SHALL give an outcome that a result names so ("Outcome a CAT engine left out") a number of its base type within its declared range, or NULL, by which the result goes without it, whether the result awaits it or holds a value. The value SHALL replace the earlier one, and the same value again SHALL change nothing. A change of a released result SHALL state its reason, of at most 2,000 characters.
+
+#### Scenario: Ability given by an administrator
+- **WHEN** an administrator gives `THETA` of a result that awaits it the value 0.7
+- **THEN** the result is `final` with `THETA` 0.7, which it names as no longer awaited, its entry can be released, and the audit trail names the administrator, the attempt, and `THETA`
+
+#### Scenario: Released score changed without a reason
+- **WHEN** an administrator gives `THETA` of a released result, which holds 0.7, the value 0.9 without a reason, and then 0.7
+- **THEN** the assessment platform refuses the first with 422, naming `/reason`, and answers the second, and the result is unchanged
+
+#### Scenario: Result that goes without the ability
+- **WHEN** an administrator gives `THETA` of a result that awaits it NULL
+- **THEN** the result is `final`, `THETA` holds no value, and its entry can be released
+
+#### Scenario: Outcome the test computes
+- **WHEN** an administrator gives the test outcome `SCORE`, which outcome processing sets, the value 5
+- **THEN** the assessment platform refuses with 404, and the result is unchanged
+
+### Requirement: Scores replaced as they were read
+A request that corrects a score of a response, gives an outcome a CAT engine left out, or gives an entry a score from elsewhere SHALL be conditional as a `PATCH` is (`specs/services/api-conventions` "Changes made on what was read"), on the `ETag` of the marks of the response, of the result, or of the entry. A mark taken meanwhile SHALL refuse nobody. A `PUT` of the score held already SHALL be answered as carried out, whatever tag it sends, since the answer to it may have been lost.
+
+#### Scenario: Two people correct one score
+- **WHEN** two administrators read the marks of a response whose score is 3, the first corrects it to 4 with "Appeal 2027-014 upheld", and the second then to 5 on what they read
+- **THEN** the second is refused with 412 and `precondition_failed`, the result holds 4, and the marks read again name the first administrator and their reason
+
+#### Scenario: Two people give one ability at the same moment
+- **WHEN** two administrators read a result that awaits `THETA`, and one gives it 0.7 while the kernel is taking the 0.9 of the other
+- **THEN** the first is refused with 412 and `precondition_failed`, and the result holds 0.9 and one revision more
+
+#### Scenario: Ability given while a mark is taken
+- **WHEN** an administrator gives `THETA` 0.7, and the kernel takes a mark of the same attempt before it takes the 0.7
+- **THEN** the administrator is answered with 0.7, and the result holds both
+
+#### Scenario: Two abilities given while a mark is taken
+- **WHEN** two administrators read a result that awaits `THETA`, and before the kernel takes the 0.7 of the one, it takes a mark of the same attempt and the 0.9 of the other
+- **THEN** the first is refused with 412 and `precondition_failed`, and the result holds the mark and 0.9
+
+#### Scenario: Two people give an entry one score
+- **WHEN** two administrators read an entry that holds 350 for `SKD`, the first gives it 450, and the second 355 on what they read
+- **THEN** the second is refused with 412 and `precondition_failed`, and the entry holds 450
+
+#### Scenario: Score of a program that has not read the entry
+- **WHEN** a program gives an entry that holds 350 for `SKD` the score 398 without `If-Match`, and then with `If-Match: *`
+- **THEN** the first is refused with 428 and `precondition_required`, and the second gives the entry 398
+
+#### Scenario: Score sent again after a lost answer
+- **WHEN** a program gives an entry that it read 398 for `SKD`, gets no answer, and sends the same request again
+- **THEN** the second is answered with the entry and its 398, and the audit trail holds one `outcome.supply`
+
+### Requirement: Export
+The assessment platform SHALL return to a request with `results:read` the results of an examination as UTF-8 comma-separated values, a row for each attempt, with the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, and one for each outcome the test declares, `groups` holding the names of the candidate's groups with `;` between two.
+
+#### Scenario: Export of thirty attempts
+- **WHEN** an administrator exports the results of an examination with 30 attempts whose test declares `SCORE` and `PASSED`
+- **THEN** the file has a header row and 30 rows, each with a `SCORE` and a `PASSED` column
+
+#### Scenario: Export with a withdrawn entry
+- **WHEN** an administrator exports the results of an examination of 2 entries with one attempt each, one of them withdrawn after its release
+- **THEN** its row holds `true` as `withdrawn` beside its status, its outcomes, and when it was released, and the other `false`
+
+#### Scenario: Room and groups of a candidate
+- **WHEN** an administrator exports the results of an examination, one of whose candidates sits in the room "Lab 1" and belongs to the groups "Year 12" and "Resit"
+- **THEN** the candidate's row holds `Lab 1` as `room` and `Resit;Year 12` as `groups`
+
+#### Scenario: Name that holds a comma
+- **WHEN** a candidate is named `Santoso, Budi`
+- **THEN** the row holds the name in double quotes, as RFC 4180 writes a field that holds a comma
+
+### Requirement: Outcomes an export leaves empty
+An export SHALL leave empty an outcome that rests on a score still awaited (`specs/kernel/results` "Outcomes not yet settled"), which counts as 0 until it is given.
+
+#### Scenario: Candidate without the score of an earlier stage
+- **WHEN** an administrator exports the results of a candidate who ended a test with `SCORE` 25, whose `NILAI_AKHIR` is computed from `SCORE` and the score `SKD` from elsewhere, before `SKD` is given and after it is given as 350
+- **THEN** the row first holds `awaiting_outcome`, 25 as `SCORE`, and nothing as `SKD` and `NILAI_AKHIR`, and then `final`, 350, and the final score
+
+### Requirement: Columns of an adaptive or a ranked examination
+An export SHALL hold, between `withdrawn` and the outcomes, the column `sections_cut_short` in an examination whose test has an adaptive section, `terminated` and `rank` in one that states a rank, and `within_cut` where its rank states a cut.
+
+#### Scenario: Export with a rank
+- **WHEN** an administrator exports the results of an examination that ranks, of 3 entries with one attempt each, one of them cancelled
+- **THEN** the `rank` column holds the ranks of the 2 others, and is empty in the row of the cancelled attempt, whose `status` is `cancelled`
+
+#### Scenario: Export of a terminated attempt
+- **WHEN** an administrator exports the results of an examination that ranks, of 2 entries with one attempt each, one of them terminated by an invigilator
+- **THEN** its row holds `true` as `terminated` and an empty `rank`, and the other `false` and 1
+
+#### Scenario: Export with a cut
+- **WHEN** an administrator exports the results of an examination whose rank states a cut, of 3 entries with one attempt each, ranked 1 and 2 within the cut and 3 outside it
+- **THEN** the `within_cut` column holds `true`, `true`, and `false`
+
+#### Scenario: Export of a section cut short
+- **WHEN** an administrator exports the results of an examination of an adaptive test, in one attempt of which its CAT engine's failure cut the sections `S1` and `S2` short, and in another none
+- **THEN** the `sections_cut_short` column holds `S1 S2` in the row of the first, and is empty in the row of the other
+
+### Requirement: Outcomes of an export named for people
+At a request with `labels=true`, an export SHALL name the column of an outcome by its `interpretation`, with its identifier after it where two outcomes have the same. An outcome that has none, or one a spreadsheet program would read as a formula, SHALL keep its identifier.
+
+#### Scenario: Export for people to read
+- **WHEN** an administrator exports with `labels=true` the results of an examination whose test declares `SCORE` without an `interpretation`, and `PASSED` with "Lulus" as its `interpretation`
+- **THEN** the last two columns are named `SCORE` and `Lulus`
+
+### Requirement: Length of an outcome's label
+Wherever the assessment platform names an outcome by the `interpretation` its test declares, or a candidate's outcome by its identifier for want of one, on a page, in a score report, and in an export, the name SHALL have at most 200 characters, as the title of a section ("Assembly", `specs/platform/test-assembly`): a longer one SHALL be cut there and end in `…`. A document of QTI Results Reporting SHALL carry the `interpretation` whole.
+
+#### Scenario: Score named by a whole page of text
+- **WHEN** an imported test declares its `SCORE` for the view `candidate` with an `interpretation` of 5,000 letters, and an attempt of it is released with a score report
+- **THEN** the attempt's result that staff read, the candidate's results, the report, and an export with `labels=true` name the score by its first 199 letters and `…`, and the attempt's `assessmentResult` document holds all 5,000
+
+### Requirement: Exported outcomes are not formulas
+An export SHALL write a text outcome that a spreadsheet program would read as a formula, one that starts with a character `specs/platform/candidates` "Names and references are not formulas" lists, in the JSON binding of QTI values.
+
+#### Scenario: Outcome that starts as a formula
+- **WHEN** an attempt's outcome `COMMENT` is the string `=1+1`
+- **THEN** its column holds `{"base":{"string":"=1+1"}}`, which a spreadsheet program shows as text
+
+### Requirement: Export sent as it is written
+The assessment platform SHALL read, write, and send an export 100 entries at a time, in the order of their candidates' references, holding of every other entry its identifier and what "Results read while they change" has of one moment alone, that at which the export begins. A failure of the kernel after the first rows SHALL end the answer before its last chunk, which a client reads as incomplete.
+
+#### Scenario: Kernel gone during an export
+- **WHEN** an administrator exports the results of an examination of 101 completed attempts, and the kernel fails to answer the second request for them
+- **THEN** the answer begins with 200 and the rows of the first 100 attempts, and ends before its last chunk
+
+#### Scenario: Export of a large examination
+- **WHEN** an administrator exports the results of an examination of 100 ranked entries, and then those of one of 10,000
+- **THEN** the second takes at most 2 MiB of memory more than the first
+
+#### Scenario: Release, ranks, and what takes them away during an export
+- **WHEN** an administrator exports the results of an examination of 101 ranked entries, and while the kernel is asked for the first 100 results, all are released and withdrawn, their ranks change, and their attempts are terminated and their results cancelled
+- **THEN** every row holds the rank its entry had when the export began, and no release, withdrawal, termination, or cancellation
+
+### Requirement: Turns of reading results
+An instance SHALL answer at most 2 readings of one organisation's results at once, and 4 of all organisations': the lists of an examination's results and of a candidate record's, the exports, and the document of an examination's score reports, each to its last byte. Another SHALL wait for its turn before it reads anything, for up to 10 seconds, and SHALL then be refused with 503, `temporarily_unavailable`, and `Retry-After`. No other request SHALL wait for one of these turns.
+
+#### Scenario: Readings beyond the turns
+- **WHEN** two lists of an organisation's results wait for the kernel, and its staff ask for a third, for the results of a candidate record, for both exports, and for the document of the score reports
+- **THEN** each of these five is refused with 503, `temporarily_unavailable`, and `Retry-After: 10` after 10 seconds, and has asked the kernel nothing; once the two lists are answered, each reading is answered again
+
+#### Scenario: Others beside an organisation's readings
+- **WHEN** two lists of an organisation's results wait for the kernel, and four more readings of them for a turn
+- **THEN** a list of another organisation's results is read, a candidate of the first organisation enters, and an invigilator admits them, each without waiting for a turn
+
+#### Scenario: A third organisation beside two busy ones
+- **WHEN** two organisations have each sent 100 readings of their results, and a third organisation sends one
+- **THEN** it waits behind no more than the two turns of each of them
+
+#### Scenario: Every turn of an instance taken
+- **WHEN** two lists of each of two organisations' results wait for the kernel, and a third organisation asks for a list of its own
+- **THEN** it is refused with 503, `temporarily_unavailable`, and `Retry-After: 10` after 10 seconds, and has asked the kernel nothing

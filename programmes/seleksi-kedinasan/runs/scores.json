@@ -1,0 +1,108 @@
+{
+  "title": "A right answer of TWK and TIU scores 5 and a wrong one 0, an option of TKP 5, 4, 3, 2, or 1, and the total the three sections of SKD; a right answer of Seleksi Lanjutan, which follows, scores 1 and an option of its psychological test 5, 4, 3, 2, or 1, each section the sum of its questions",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:10:00+07:00",
+      "answers": {
+        "TWK": "AAC...........................",
+        "TIU": "ABCDA..............................",
+        "TKP": "AAAAA........................................"
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "SL",
+            "item": "VERBAL-01"
+          },
+          "remaining": {
+            "SL": 2700
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:20:00+07:00",
+      "answers": {
+        "VERBAL": "A...E",
+        "NUMERIK": "AB..E",
+        "FIGURAL": "ABCAE",
+        "STRUCTURE": "ABCDE",
+        "READING": "E...E",
+        "PSIKOLOGI": "AAAAA"
+      }
+    },
+    {
+      "at": "2027-01-11T08:20:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "TWK": {
+              "base": {
+                "float": 10
+              }
+            },
+            "TIU": {
+              "base": {
+                "float": 20
+              }
+            },
+            "TKP": {
+              "base": {
+                "float": 15
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 45
+              }
+            },
+            "VERBAL": {
+              "base": {
+                "float": 2
+              }
+            },
+            "NUMERIK": {
+              "base": {
+                "float": 3
+              }
+            },
+            "FIGURAL": {
+              "base": {
+                "float": 4
+              }
+            },
+            "STRUCTURE": {
+              "base": {
+                "float": 5
+              }
+            },
+            "READING": {
+              "base": {
+                "float": 1
+              }
+            },
+            "PSIKOLOGI": {
+              "base": {
+                "float": 15
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

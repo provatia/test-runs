@@ -1,0 +1,64 @@
+{
+  "title": "A shuffled section keeps the items of a visible sub-section in their own order, and those of an invisible one unless it says otherwise",
+  "features": ["S-4", "S-8", "T-11"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.98 Ordering Class Description",
+      "quote": "A visible sub-section is always treated as a single block but an invisible sub-section is only treated as a single block if its keep-together characteristic is 'true'."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.2.7 \"keep-together\" Characteristic Description",
+      "quote": "Default = \"true\"."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 3,
+    "expect": {
+      "test": {
+        "presented": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "B1",
+          "B2",
+          "B3",
+          "B4",
+          "B5"
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "presented": [
+            "A1",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5"
+          ]
+        }
+      }
+    }
+  ]
+}

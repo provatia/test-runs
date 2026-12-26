@@ -1,0 +1,90 @@
+{
+  "screens": [
+    {
+      "screen": "Test day",
+      "statements": [
+        {
+          "statement": "UK Visas and Immigration accepts only a test taken in person at an official centre for IELTS for UKVI, where the centre checks the candidate's identity.",
+          "cites": [
+            {
+              "document": "UKVI",
+              "at": "intro",
+              "quote": "The UKVI will only accept tests taken in person at an official IELTS for UKVI test centre, as UKVI requires an additional layer of security when taking language tests."
+            },
+            {
+              "document": "WT",
+              "at": "Important update to IELTS test delivery from mid-2026",
+              "quote": "All tests that are taken to secure a visa for UK Visas and Immigration (UKVI) must be taken at an official IELTS test centre, where we verify your ID and oversee all elements of the test."
+            }
+          ],
+          "demands": ["identity-check-before-start"]
+        },
+        {
+          "statement": "The centre takes the candidate's photograph, which appears on the Test Report Form, and their finger scan.",
+          "cites": [
+            {
+              "document": "IREG",
+              "at": "4. On the test day",
+              "quote": "Having your photograph taken and this photograph taken by the test centre will appear on the Test Report Form"
+            },
+            {
+              "document": "IREG",
+              "at": "4. On the test day",
+              "quote": "Having your finger-scan taken"
+            }
+          ],
+          "demands": ["biometric-identity", "candidate-photo-at-check-in"]
+        },
+        {
+          "statement": "Video is recorded through the whole test, registration and every test room included.",
+          "cites": [
+            {
+              "document": "IREG",
+              "at": "4. On the test day",
+              "quote": "Video will be recorded during the whole test process including registration and all test sessions in the test rooms"
+            }
+          ],
+          "demands": ["video-proctoring-in-provatia"]
+        }
+      ]
+    },
+    { "$ref": "../ielts-academic/journey.json#/screens/1" },
+    { "$ref": "../ielts-academic/journey.json#/screens/2" },
+    {
+      "screen": "Reading",
+      "statements": [
+        { "$ref": "../ielts-academic/journey.json#/screens/3/statements/0" },
+        {
+          "statement": "The candidate takes the Reading and Writing papers of the form they chose, Academic or General Training.",
+          "cites": [
+            {
+              "document": "IGT",
+              "at": "intro",
+              "quote": "The IELTS for UKVI General Training test is the same as the IELTS General Training test in terms of content, format, scoring and the level of difficulty."
+            }
+          ],
+          "demands": ["chosen-subjects-per-candidate"]
+        }
+      ]
+    },
+    { "$ref": "../ielts-academic/journey.json#/screens/4" },
+    { "$ref": "../ielts-academic/journey.json#/screens/5" },
+    {
+      "screen": "Results",
+      "statements": [
+        { "$ref": "../ielts-academic/journey.json#/screens/6/statements/0" },
+        { "$ref": "../ielts-academic/journey.json#/screens/6/statements/1" },
+        {
+          "statement": "The Test Report Form gives a unique UKVI number.",
+          "cites": [
+            {
+              "document": "IHK",
+              "at": "What's the difference between IELTS and IELTS UKVI",
+              "quote": "Test Report Forms will provide a unique UKVI number due to visa requirement for IELTS UKVI."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

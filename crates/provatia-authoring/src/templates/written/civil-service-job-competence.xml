@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="civil-service-job-competence" title="Civil servants: competence for the job">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="500"/>
+  <qti-outcome-declaration identifier="NILAI_AKHIR" view="candidate" interpretation="Nilai akhir" cardinality="single" base-type="float" normal-maximum="100"/>
+  <qti-outcome-declaration identifier="BIDANG" cardinality="single" base-type="float" normal-maximum="500"/>
+  <qti-outcome-declaration identifier="SKD" interpretation="Nilai SKD" cardinality="single" base-type="float" external-scored="externalMachine" normal-minimum="0" normal-maximum="550"/>
+  <qti-test-part identifier="SKB" title="Seleksi Kompetensi Bidang" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="5400"/>
+    <qti-assessment-section identifier="BIDANG" title="Kompetensi Bidang" visible="true">
+      <qti-ordering shuffle="true"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="BIDANG">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="BIDANG"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-variable identifier="BIDANG"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-outcome-condition>
+      <qti-outcome-if>
+        <qti-and>
+          <qti-gte>
+            <qti-variable identifier="SKD"/>
+            <qti-base-value base-type="float">0</qti-base-value>
+          </qti-gte>
+          <qti-lte>
+            <qti-variable identifier="SKD"/>
+            <qti-base-value base-type="float">550</qti-base-value>
+          </qti-lte>
+        </qti-and>
+        <qti-set-outcome-value identifier="NILAI_AKHIR">
+          <qti-sum>
+            <qti-product>
+              <qti-variable identifier="SKD"/>
+              <qti-base-value base-type="float">0.07272727272727272</qti-base-value>
+            </qti-product>
+            <qti-product>
+              <qti-variable identifier="SCORE"/>
+              <qti-base-value base-type="float">0.12</qti-base-value>
+            </qti-product>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-outcome-if>
+      <qti-outcome-else>
+        <qti-set-outcome-value identifier="NILAI_AKHIR">
+          <qti-null/>
+        </qti-set-outcome-value>
+      </qti-outcome-else>
+    </qti-outcome-condition>
+  </qti-outcome-processing>
+</qti-assessment-test>

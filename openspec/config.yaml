@@ -1,0 +1,31 @@
+schema: spec-driven
+
+context: |
+  Provatia is assessment infrastructure: QTI 3.0.1 libraries, a kernel, a
+  player, an LTI 1.3 tool, an assessment platform with a staff interface
+  and a candidate interface, and, under programmes/, the measure of which
+  testing programmes it simulates. CONTRIBUTING.md holds the standard every
+  change meets, its rules of writing, numbers, and repeats included;
+  docs/glossary.md the terms; docs/interface-design.md the interfaces; and AGENTS.md
+  how an agent works.
+
+rules:
+  proposal:
+    - Why names the demand that the change meets, in at most three sentences
+    - What Changes says what is added or removed, not how
+    - Capabilities lists exactly the spec paths under specs/
+  specs:
+    - A requirement serves a demand of a testing programme, a standard that CONTRIBUTING.md names, or the task of a role, and is left out without one
+    - A requirement states one behaviour that a client, candidate, staff member, host page, or operator can observe, and names no crate, class, or function
+    - The text of a requirement takes at most 500 characters, beyond which `pnpm check` fails; cases and examples go into its scenarios
+    - Each behaviour has a scenario with concrete values that a test can follow
+    - A requirement that ends something says what happens to the work in progress; one that discloses or removes data names the scope it needs
+    - No two requirements contradict each other, and none asks of a role what its scopes refuse
+  design:
+    - A decision states the choice, its reason, and the best alternative with why it was not taken
+    - What a decision says of the repository is true of it
+  tasks:
+    - A task is one commit, built with its tests and documents, and ends with a check that can fail, but for a part that only a later task can check (AGENTS.md "Working")
+    - The check names the requirements or scenarios it verifies, with their spec path
+    - No task depends on a later one
+    - A ticked task stays true; a later decision that changes what it built revises its text

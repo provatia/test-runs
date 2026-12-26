@@ -1,0 +1,30 @@
+{
+  "title": "The stimulus passage-1, which the item item-2 references, is shown alongside the item",
+  "features": ["I-4", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-4 Shared Stimulus reference",
+      "quote": "The stimulus must be contained within its own instance and the item uses the 'qti-assessment-stimulus-ref' structure to provide the link between the item and the stimulus."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.6.2 \"href\" Characteristic Description",
+      "quote": "There is no requirement that this be unique. Several items may refer to the same stimulus."
+    }
+  ],
+  "scenarios": ["player/rendering#Shared stimulus"],
+  "subject": {
+    "item": "item-2.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Mars takes 687 Earth days to orbit the Sun, nearly twice as long as Earth."
+      },
+      {
+        "text": "How long is a year on Mars, compared with a year on Earth?"
+      }
+    ]
+  }
+}

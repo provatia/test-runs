@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="presented-printed-variable" title="Facts about Mars" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="MOONS" cardinality="ordered" base-type="identifier">
+    <qti-default-value>
+      <qti-value>Phobos</qti-value>
+      <qti-value>Deimos</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="FACTS" cardinality="record">
+    <qti-default-value>
+      <qti-value field-identifier="moons" base-type="integer">2</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="DISTANCE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>227900000</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="RADIUS" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>3390</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="BASE" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>16</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-item-body>
+    <p id="moons">Its moons are <qti-printed-variable identifier="MOONS" delimiter=" and "/>, the nearer <qti-printed-variable identifier="MOONS" index="1"/>.</p>
+    <p id="facts">It has <qti-printed-variable identifier="FACTS" field="moons"/> moons, and <qti-printed-variable identifier="FACTS" mapping-indicator=": "/>.</p>
+    <p id="distance">Its mean distance from the Sun is <qti-printed-variable identifier="DISTANCE" format="%.3e" power-form="true"/> km.</p>
+    <p id="radius">Its radius is <qti-printed-variable identifier="RADIUS"/> km, or <qti-printed-variable identifier="RADIUS" base="BASE"/> in base 16.</p>
+  </qti-item-body>
+</qti-assessment-item>

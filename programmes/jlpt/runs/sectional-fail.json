@@ -1,0 +1,40 @@
+{
+  "title": "29 right answers of Language Knowledge・Reading give 81, and 7 of Listening 18, below its sectional pass mark of 19: 99 in all fails, with the least shares of right answers for A in Vocabulary and Grammar and for B in Reading",
+  "session": { "at": "2026-12-06T09:00:00+09:00", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-12-06T09:05:10+09:00",
+      "answers": { "VOCABULARY": "ABCDABCDABCDABC......" }
+    },
+    { "at": "2026-12-06T09:05:15+09:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-06T09:09:55+09:00",
+      "answers": { "GRAMMAR": "ABCDABCDABCD.....", "READING": "AB..." }
+    },
+    { "at": "2026-12-06T09:10:00+09:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-06T09:14:55+09:00",
+      "answers": { "LISTENING": "ABCDABC................." }
+    },
+    {
+      "at": "2026-12-06T09:15:00+09:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "KNOWLEDGE": { "base": { "float": 29 } },
+            "KNOWLEDGE_SCALED": { "base": { "float": 81 } },
+            "LISTENING": { "base": { "float": 7 } },
+            "LISTENING_SCALED": { "base": { "float": 18 } },
+            "SCORE": { "base": { "float": 99 } },
+            "PASS": { "base": { "boolean": false } },
+            "VOCABULARY_LEVEL": { "base": { "string": "A" } },
+            "GRAMMAR_LEVEL": { "base": { "string": "A" } },
+            "READING_LEVEL": { "base": { "string": "B" } }
+          }
+        }
+      }
+    }
+  ]
+}

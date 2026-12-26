@@ -1,0 +1,520 @@
+/**
+ * The candidate interface: the pages the flow leads a candidate
+ * through, the attempt in the complete player among them, in the language
+ * `specs/platform/candidate-interface` "Language of the candidate pages"
+ * decides.
+ */
+import "@provatia/tokens/tokens.css";
+import "../page/page.css";
+
+import { whenShownAfter } from "@provatia/platform-client";
+import { BUTTON } from "@provatia/tokens/parts/button";
+import { FIELD } from "@provatia/tokens/parts/field";
+import { FOCUS } from "@provatia/tokens/parts/focus";
+import { NOTICE } from "@provatia/tokens/parts/notice";
+import { PAGE } from "@provatia/tokens/parts/page";
+import { SELECT } from "@provatia/tokens/parts/select";
+import {
+  adoptStyles,
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+} from "lit";
+
+import { FIRST_LOCALES, LOCALES } from "../locales/load.ts";
+import type { FirstStrings, Language, Locale } from "../locales/locale.ts";
+import { COLUMN } from "../page/column.ts";
+import {
+  chosenLanguage,
+  keepLanguage,
+  LANGUAGE_STYLES,
+  languageChoice,
+} from "../page/language.ts";
+import { tabStorage } from "../page/tab-storage.ts";
+import { nameDocument } from "../page/title.ts";
+import { UNSEEN } from "../page/unseen.ts";
+import type { EnteredPages } from "./accepted-code/drawing.ts";
+import * as endpoints from "./api.ts";
+import { enter, ENTRY_TOKEN_KEY, retry, start, wayOf } from "./flow.ts";
+import { entryPage, loading, messagePage } from "./pages.ts";
+import type { EnteredView, View } from "./views.ts";
+
+/** The pages of a candidate whose code is accepted, and their locale. */
+interface Entered {
+  readonly pages: EnteredPages;
+  readonly locale: Locale;
+}
+
+/** The pages that the first load shows, and not {@link Entered}. */
+const FIRST_PAGES: Readonly<
+  Record<Exclude<View["page"], EnteredView["page"]>, true>
+> = { entry: true, reading: true, unanswered: true };
+
+/** Whether `view` is a page of a candidate whose code is accepted. */
+function isEntered(view: View): view is EnteredView {
+  return !(view.page in FIRST_PAGES);
+}
+
+/**
+ * The pages that offer no choice of their language: one that is loading, and
+ * those that show the player, which the page before them offers it for.
+ */
+const WITHOUT_LANGUAGE_CHOICE: ReadonlySet<View["page"]> = new Set([
+  "attempt",
+  "reading",
+  "review",
+]);
+
+/** The candidate interface. */
+class ProvatiaCandidate extends LitElement {
+  static override properties = {
+    view: { state: true },
+  };
+
+  // A page does one thing, and every page begins at one height.
+  static override styles = [
+    PAGE,
+    FOCUS,
+    BUTTON,
+    FIELD,
+    SELECT,
+    NOTICE,
+    COLUMN,
+    UNSEEN,
+    LANGUAGE_STYLES,
+    css`
+      :host {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      main {
+        display: grid;
+        flex: 1;
+        align-content: start;
+        justify-items: start;
+        gap: var(--provatia-semantic-space-gap-large);
+        padding-block: var(--provatia-semantic-space-gap-section);
+        animation: arrival var(--provatia-semantic-motion-duration-arrival)
+          var(--provatia-semantic-motion-easing-standard);
+      }
+      @keyframes arrival {
+        from {
+          opacity: 0;
+        }
+      }
+      /* Told once it has lasted, as most answers are there before. */
+      .late {
+        animation: arrival var(--provatia-semantic-motion-duration-arrival)
+          calc(5 * var(--provatia-semantic-motion-duration-arrival)) both;
+      }
+      .wordmark {
+        height: var(--provatia-semantic-size-icon);
+      }
+      form,
+      .explanation {
+        display: grid;
+        justify-items: start;
+        width: 100%;
+        gap: var(--provatia-semantic-space-gap-medium);
+      }
+      .provatia-field {
+        width: 100%;
+      }
+      .code {
+        min-block-size: calc(1.4 * var(--provatia-semantic-size-target));
+        font-size: var(--provatia-semantic-font-size-question);
+        font-weight: var(--provatia-semantic-font-weight-strong);
+        text-align: center;
+        text-transform: uppercase;
+      }
+      .beside {
+        color: var(--provatia-semantic-color-text-muted);
+      }
+    `,
+  ];
+
+  /** The page shown. */
+  declare view: View;
+
+  /**
+   * The locale of the interface strings, chosen anew with each entry, from
+   * when the first has loaded; nothing is shown before.
+   */
+  #locale!: Locale<FirstStrings>;
+
+  /** The language of the page last asked for. */
+  #language: Language = "en";
+
+  /** Where the tab keeps the entry token and the language chosen. */
+  readonly #storage = tabStorage();
+
+  /**
+   * Whether the page is shown again in the language just chosen, which
+   * leaves the focus on the choice (WCAG 2.2, success criterion 3.2.2).
+   */
+  #isLanguageChosen = false;
+
+  /** The locales loaded, by language. */
+  readonly #locales = new Map<Language, Locale<FirstStrings>>();
+
+  /** The page last asked for, which is shown once what it needs has loaded. */
+  #asked: View;
+
+  /** Counts the pages asked for, so that a later one is not replaced. */
+  #shown = 0;
+
+  /** The pages of a candidate whose code is accepted, once asked for. */
+  #enteredPages: Promise<EnteredPages> | undefined;
+
+  /** The locale of every page in each language, once asked for. */
+  readonly #enteredLocales = new Map<Language, Promise<Locale>>();
+
+  /** Those pages and their locale, as last shown. */
+  #entered: Entered | undefined;
+
+  /**
+   * Whether code or strings that the pages load later did not load when
+   * they were last asked for.
+   */
+  #isCodeMissing = false;
+
+  /** What the heading of the page shown and its description say. */
+  #words = "";
+
+  /**
+   * The access code the page was last opened with, after the `#` of its
+   * address, which the browser sends to no server; an empty text for none.
+   */
+  #openedWith = "";
+
+  /** The way of the candidates of the tab. */
+  readonly #way = wayOf({
+    endpoints,
+    loadPlayer: async () =>
+      (await this.#loadLater(({ pages }) =>
+        pages.loadPlayer(this.#language),
+      )) !== undefined,
+    loadEntered: async () => (await this.#loadLater())?.pages.steps,
+    schedule: whenShownAfter,
+    storage: this.#storage,
+    show: (view, interfaceLanguages) => {
+      if (view.page === "entry") {
+        this.#entered?.pages.forgetVolume();
+      }
+      void this.#show(view, this.#chosenLanguage(interfaceLanguages));
+    },
+  });
+
+  constructor() {
+    super();
+    this.view = { page: "reading" };
+    this.#asked = this.view;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    void this.#show(this.view, this.#chosenLanguage([]));
+    // None of the steps, here and below, rejects.
+    void start(this.#way, this.#takeCode());
+    addEventListener("hashchange", this.#onAddress);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    removeEventListener("hashchange", this.#onAddress);
+    this.#way.operation.abort();
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (this.#locales.size === 0) {
+      return;
+    }
+    // A new page takes the focus to its heading, which a screen reader then
+    // reads, as it reads a page that loads; and the entry page to its field,
+    // with a code that was not taken selected, to be typed again.
+    const before = changed.get("view");
+    const { view } = this;
+    // A heading the focus moves to is read with its description.
+    let isHeadingFocused = false;
+    if (this.#isLanguageChosen) {
+      // The focus stays on the choice.
+      this.#isLanguageChosen = false;
+    } else if (view.page === "entry" && !view.isEntering) {
+      const field = this.renderRoot.querySelector<HTMLInputElement>("#code");
+      field?.focus();
+      if (view.refusal?.reason === "unknownCode") {
+        field?.select();
+      }
+    } else if (
+      view.page === "start" &&
+      before?.page === "start" &&
+      before.isStarting &&
+      (view.refusal === "startCodeWrong" ||
+        view.refusal === "startCodeNotReleased")
+    ) {
+      // A start code refused is selected, to be typed again.
+      const field =
+        this.renderRoot.querySelector<HTMLInputElement>("#start-code");
+      field?.focus();
+      field?.select();
+    } else if (
+      before !== undefined &&
+      (before.page !== view.page ||
+        (before.page === "end" &&
+          before.choice !== undefined &&
+          !("choice" in view)))
+    ) {
+      // The heading of a new page, and of the end page once a choice is made,
+      // whose controls are gone.
+      this.renderRoot.querySelector<HTMLElement>("h1")?.focus();
+      isHeadingFocused = true;
+    }
+    // What the heading and its description say once they were read, as the
+    // end of an attempt that the close turns out to have ended, is said in
+    // the status region.
+    const words = this.#headingWords();
+    const status = this.renderRoot.querySelector("#changed");
+    if (status !== null && words !== this.#words) {
+      status.textContent =
+        before?.page === view.page && !isHeadingFocused ? words : "";
+    }
+    this.#words = words;
+    nameDocument(
+      this.#locale.language,
+      this.#title(),
+      this.#way.entry?.organization_name,
+    );
+  }
+
+  /**
+   * The language the candidate chose, otherwise the first of
+   * `interfaceLanguages`, those their PNP document asks for, that has a
+   * locale, otherwise of the browser's languages, otherwise English.
+   */
+  #chosenLanguage(interfaceLanguages: readonly string[]): Language {
+    return chosenLanguage(this.#storage, [
+      ...interfaceLanguages,
+      ...navigator.languages,
+    ]);
+  }
+
+  /** Shows the pages in `chosen`, one of theirs, while the tab is open. */
+  readonly #choose = (chosen: Language): void => {
+    keepLanguage(this.#storage, chosen);
+    void this.#show(this.#asked, chosen, true);
+  };
+
+  /**
+   * Shows `view` in `language`, which the candidate chose where `isChosen`,
+   * once its locale has loaded, unless another page was asked for meanwhile.
+   */
+  async #show(view: View, language: Language, isChosen = false): Promise<void> {
+    const shown = ++this.#shown;
+    this.#asked = view;
+    this.#language = language;
+    let entered: Entered | undefined;
+    if (isEntered(view)) {
+      const asked = view;
+      entered = await this.#loadLater(
+        ({ pages }) => pages.prepare(asked, language),
+        language,
+      );
+      if (entered === undefined) {
+        view = { page: "unanswered" };
+      }
+    }
+    let locale = entered?.locale ?? this.#locales.get(language);
+    if (locale === undefined) {
+      try {
+        locale = await FIRST_LOCALES[language]();
+      } catch {
+        // A locale that does not load leaves the strings of the page before,
+        // and the first page waits for a reload; why is in the console.
+        locale = this.#locales.size === 0 ? undefined : this.#locale;
+      }
+    }
+    if (shown !== this.#shown || locale === undefined) {
+      return;
+    }
+    this.#locales.set(locale.language, locale);
+    this.#locale = locale;
+    this.#entered = entered ?? this.#entered;
+    this.#isLanguageChosen = isChosen && view === this.view;
+    this.view = view;
+    this.requestUpdate();
+    if (view.page !== "entry") {
+      // The entry page, shown again, may be for another candidate.
+      this.#openedWith = "";
+    }
+  }
+
+  /**
+   * Enters with a code opened in a tab that shows a page already, which the
+   * browser does not load again for it, unless the tab still has an entry.
+   */
+  readonly #onAddress = (): void => {
+    const accessCode = this.#takeCode();
+    if (accessCode !== "" && this.#storage.getItem(ENTRY_TOKEN_KEY) === null) {
+      void enter(this.#way, accessCode);
+    }
+  };
+
+  /**
+   * Takes the access code out of the address, which neither it nor the
+   * history of the tab keeps.
+   */
+  #takeCode(): string {
+    this.#openedWith = location.hash.slice(1);
+    if (this.#openedWith !== "") {
+      history.replaceState(null, "", location.pathname);
+    }
+    return this.#openedWith;
+  }
+
+  /**
+   * Loads the pages of a candidate whose code is accepted, once, and their
+   * locale in `language`; rejects where they do not load.
+   */
+  async #loadEntered(language: Language): Promise<Entered> {
+    this.#enteredPages ??= import("./accepted-code/drawing.ts").then(
+      ({ EnteredPages }) =>
+        new EnteredPages({
+          way: this.#way,
+          adopt: (styles) => {
+            adoptStyles(this.renderRoot as ShadowRoot, [
+              ...ProvatiaCandidate.elementStyles,
+              ...styles,
+            ]);
+          },
+          redraw: () => this.requestUpdate(),
+        }),
+    );
+    let locale = this.#enteredLocales.get(language);
+    if (locale === undefined) {
+      locale = LOCALES[language]();
+      this.#enteredLocales.set(language, locale);
+    }
+    const [pages, loaded] = await Promise.all([this.#enteredPages, locale]);
+    return { pages, locale: loaded };
+  }
+
+  /**
+   * The pages of an accepted code, once they have loaded and `load` what they
+   * need further; `undefined` where either did not. Why a file did not load
+   * is in the browser's console, and the page loaded again asks for it again.
+   */
+  async #loadLater(
+    load?: (entered: Entered) => Promise<void>,
+    language = this.#language,
+  ): Promise<Entered | undefined> {
+    try {
+      const entered = await this.#loadEntered(language);
+      await load?.(entered);
+      this.#isCodeMissing = false;
+      return entered;
+    } catch {
+      this.#isCodeMissing = true;
+      return undefined;
+    }
+  }
+
+  /**
+   * Asks again for what was not answered for. Code that did not load is
+   * asked for by the page loaded again, whose entry token the tab keeps:
+   * the files a page names are gone once a later release is served.
+   */
+  #retry(): void {
+    if (this.#isCodeMissing) {
+      window.location.reload();
+    } else {
+      void retry(this.#way);
+    }
+  }
+
+  /**
+   * What the heading of the page shown says, and its description as it is
+   * laid out, with a space between two paragraphs.
+   */
+  #headingWords(): string {
+    const heading = this.renderRoot.querySelector("h1");
+    const description = heading?.getAttribute("aria-describedby");
+    return [
+      heading,
+      description == null
+        ? null
+        : this.renderRoot.querySelector<HTMLElement>(`#${description}`),
+    ]
+      .map((element) => element?.innerText.replace(/\s+/g, " ").trim())
+      .filter((text) => text !== undefined && text !== "")
+      .join(" ");
+  }
+
+  /** The title of the page shown. */
+  #title(): string {
+    const { strings } = this.#locale;
+    const { view } = this;
+    // `#show` shows no page of an accepted code before they have loaded.
+    return isEntered(view)
+      ? (this.#entered?.pages.title(view, this.#entered.locale) ?? "")
+      : strings[view.page === "reading" ? "entry" : view.page].title;
+  }
+
+  /** The page shown. */
+  #page() {
+    const { strings } = this.#locale;
+    const { view } = this;
+    if (isEntered(view)) {
+      return this.#entered?.pages.page(view, this.#entered.locale);
+    }
+    switch (view.page) {
+      case "reading":
+        return html`<main>${loading(strings)}</main>`;
+      case "entry":
+        return html`<main>
+          ${entryPage(this.#locale, view, this.#openedWith, (typed) => {
+            void enter(this.#way, typed);
+          })}
+        </main>`;
+      case "unanswered":
+        return html`<main>
+          ${messagePage(
+            strings.unanswered.title,
+            [strings.unanswered.explanation],
+            {
+              label: strings.entry.retry,
+              onPress: () => this.#retry(),
+            },
+          )}
+        </main>`;
+    }
+  }
+
+  /** The choice of the language of the page shown, where it offers one. */
+  #languageChoice() {
+    return WITHOUT_LANGUAGE_CHOICE.has(this.view.page)
+      ? nothing
+      : languageChoice(this.#locale.language, this.#choose);
+  }
+
+  protected override render() {
+    if (this.#locales.size === 0) {
+      // What stands in the element, for a page that does not open.
+      return html`<slot></slot>`;
+    }
+    // The status region stays from page to page, so that what it is given
+    // is said.
+    return html`${this.#languageChoice()} ${this.#page()}
+      <p class="unseen" id="changed" role="status"></p>`;
+  }
+}
+
+customElements.define("provatia-candidate", ProvatiaCandidate);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "provatia-candidate": ProvatiaCandidate;
+  }
+}

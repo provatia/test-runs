@@ -1,0 +1,1042 @@
+{
+  "title": "Each element of the HTML subset the player renders keeps its id, its classes, the language and direction it declares, and its role and ARIA states and properties",
+  "features": ["A-2a", "A-2b", "I-6", "I-8", "A-4b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-8 HTML5 (QTI Subset)",
+      "quote": "Support for all the HTML 5 elements as detailed within the QTI 3.0 Schema."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-2b ARIA Full",
+      "quote": "Support for all the ARIA 1.0, 1.1 and 1.2 features for all content that could be delivered to candidates, proctors, scorers, and tutors."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.16.3 \"lang\" Characteristic Description",
+      "quote": "This characteristic specifies the primary language for the element's contents and for any of the element's characteristics that contain text."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.16.6 \"dir\" Characteristic Description",
+      "quote": "Specifies the element's text directionality."
+    }
+  ],
+  "scenarios": [
+    "player/accessibility#Alternative text and labels from content"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "p",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-checked": "mixed",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-disabled": "false",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-keyshortcuts": "Alt+M",
+          "aria-label": "The p element",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-owns": "planet-note",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-pressed": "false",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-selected": "false",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      {
+        "id": "a",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The a element"
+        }
+      },
+      {
+        "id": "abbr",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The abbr element"
+        }
+      },
+      {
+        "id": "acronym",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The acronym element"
+        }
+      },
+      {
+        "id": "b",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The b element"
+        }
+      },
+      {
+        "id": "bdi",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The bdi element"
+        }
+      },
+      {
+        "id": "bdo",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The bdo element"
+        }
+      },
+      {
+        "id": "big",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The big element"
+        }
+      },
+      {
+        "id": "br",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The br element"
+        }
+      },
+      {
+        "id": "cite",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The cite element"
+        }
+      },
+      {
+        "id": "code",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The code element"
+        }
+      },
+      {
+        "id": "dfn",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The dfn element"
+        }
+      },
+      {
+        "id": "em",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The em element"
+        }
+      },
+      {
+        "id": "i",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The i element"
+        }
+      },
+      {
+        "id": "img",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The img element"
+        }
+      },
+      {
+        "id": "kbd",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The kbd element"
+        }
+      },
+      {
+        "id": "label",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The label element"
+        }
+      },
+      {
+        "id": "q",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The q element"
+        }
+      },
+      {
+        "id": "ruby",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The ruby element"
+        }
+      },
+      {
+        "id": "rb",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The rb element"
+        }
+      },
+      {
+        "id": "rt",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The rt element"
+        }
+      },
+      {
+        "id": "rtc",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The rtc element"
+        }
+      },
+      {
+        "id": "rt-2",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The rt element"
+        }
+      },
+      {
+        "id": "samp",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The samp element"
+        }
+      },
+      {
+        "id": "small",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The small element"
+        }
+      },
+      {
+        "id": "span",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The span element"
+        }
+      },
+      {
+        "id": "strong",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The strong element"
+        }
+      },
+      {
+        "id": "sub",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The sub element"
+        }
+      },
+      {
+        "id": "sup",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The sup element"
+        }
+      },
+      {
+        "id": "tt",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The tt element"
+        }
+      },
+      {
+        "id": "var",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The var element"
+        }
+      },
+      {
+        "id": "picture",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The picture element"
+        }
+      },
+      {
+        "id": "img-2",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The img element"
+        }
+      },
+      {
+        "id": "object",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The object element"
+        }
+      },
+      {
+        "id": "address",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The address element"
+        }
+      },
+      {
+        "id": "article",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The article element"
+        }
+      },
+      {
+        "id": "aside",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The aside element"
+        }
+      },
+      {
+        "id": "blockquote",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The blockquote element"
+        }
+      },
+      {
+        "id": "p-2",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The p element"
+        }
+      },
+      {
+        "id": "div",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The div element"
+        }
+      },
+      {
+        "id": "details",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The details element"
+        }
+      },
+      {
+        "id": "summary",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The summary element"
+        }
+      },
+      {
+        "id": "p-3",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The p element"
+        }
+      },
+      {
+        "id": "dl",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The dl element"
+        }
+      },
+      {
+        "id": "dt",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The dt element"
+        }
+      },
+      {
+        "id": "dd",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The dd element"
+        }
+      },
+      {
+        "id": "figure",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The figure element"
+        }
+      },
+      {
+        "id": "img-3",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The img element"
+        }
+      },
+      {
+        "id": "figcaption",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The figcaption element"
+        }
+      },
+      {
+        "id": "footer",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The footer element"
+        }
+      },
+      {
+        "id": "h1",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "heading",
+          "aria-label": "The h1 element"
+        }
+      },
+      {
+        "id": "h2",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The h2 element"
+        }
+      },
+      {
+        "id": "h3",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The h3 element"
+        }
+      },
+      {
+        "id": "h4",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The h4 element"
+        }
+      },
+      {
+        "id": "h5",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The h5 element"
+        }
+      },
+      {
+        "id": "h6",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The h6 element"
+        }
+      },
+      {
+        "id": "header",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The header element"
+        }
+      },
+      {
+        "id": "hr",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The hr element"
+        }
+      },
+      {
+        "id": "nav",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The nav element"
+        }
+      },
+      {
+        "id": "ol",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The ol element"
+        }
+      },
+      {
+        "id": "li",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The li element"
+        }
+      },
+      {
+        "id": "pre",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The pre element"
+        }
+      },
+      {
+        "id": "section",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The section element"
+        }
+      },
+      {
+        "id": "table",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The table element"
+        }
+      },
+      {
+        "id": "caption",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The caption element"
+        }
+      },
+      {
+        "id": "colgroup",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The colgroup element"
+        }
+      },
+      {
+        "id": "col",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The col element"
+        }
+      },
+      {
+        "id": "thead",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The thead element"
+        }
+      },
+      {
+        "id": "tr",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The tr element"
+        }
+      },
+      {
+        "id": "th",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The th element"
+        }
+      },
+      {
+        "id": "tbody",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The tbody element"
+        }
+      },
+      {
+        "id": "tr-2",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The tr element"
+        }
+      },
+      {
+        "id": "td",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The td element"
+        }
+      },
+      {
+        "id": "tfoot",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The tfoot element"
+        }
+      },
+      {
+        "id": "tr-3",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The tr element"
+        }
+      },
+      {
+        "id": "td-2",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The td element"
+        }
+      },
+      {
+        "id": "ul",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The ul element"
+        }
+      },
+      {
+        "id": "li-2",
+        "language": "ms",
+        "direction": "ltr",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The li element"
+        }
+      },
+      {
+        "id": "audio",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The audio element"
+        }
+      },
+      {
+        "id": "video",
+        "language": "id",
+        "direction": "rtl",
+        "style": {
+          "outline-style": "dotted"
+        },
+        "attributes": {
+          "role": "note",
+          "aria-label": "The video element"
+        }
+      },
+      { "id": "p-lang", "language": "ms" }
+    ]
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "semantic": {
+    "color": {
+      "$type": "color",
+      "$description": "Colours of the light variant, the default, as docs/interface-design.md decides.",
+      "surface": {
+        "default": {
+          "$value": "{primitive.color.neutral.0}"
+        },
+        "sunken": {
+          "$value": "{primitive.color.neutral.50}"
+        },
+        "disabled": {
+          "$value": "{primitive.color.neutral.100}"
+        }
+      },
+      "text": {
+        "default": {
+          "$value": "{primitive.color.neutral.950}"
+        },
+        "muted": {
+          "$value": "{primitive.color.neutral.600}"
+        },
+        "on-action": {
+          "$value": "{primitive.color.neutral.0}"
+        },
+        "on-highlight": {
+          "$value": "{primitive.color.neutral.950}"
+        },
+        "disabled": {
+          "$value": "{primitive.color.neutral.400}"
+        }
+      },
+      "border": {
+        "default": {
+          "$description": "The boundary of a control that nothing else shows.",
+          "$value": "{primitive.color.neutral.400}"
+        },
+        "subtle": {
+          "$description": "A line between things, and around a control its text or its box shows already.",
+          "$value": "{primitive.color.neutral.200}"
+        }
+      },
+      "action": {
+        "default": {
+          "$value": "{primitive.color.neutral.950}"
+        },
+        "hover": {
+          "$value": "{primitive.color.neutral.700}"
+        }
+      },
+      "focus": {
+        "$value": "{primitive.color.blue.600}"
+      },
+      "selected": {
+        "surface": {
+          "$value": "{primitive.color.neutral.50}"
+        },
+        "border": {
+          "$value": "{primitive.color.neutral.950}"
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "{primitive.color.red.600}"
+        }
+      },
+      "highlight": {
+        "$description": "The highlighter, which marks what needs someone now, and the text a candidate highlights, and nothing else.",
+        "$value": "{primitive.color.yellow.200}"
+      },
+      "line-reader": {
+        "$description": "The band a line reader draws over the line being read, which multiplies the colours beneath it: a colour on light content, white, which changes nothing, on dark.",
+        "$value": "{primitive.color.neutral.200}"
+      },
+      "line-reader-screen": {
+        "$description": "The band a line reader draws over the line being read, which screens the colours beneath it: a colour on dark content, black, which changes nothing, on light.",
+        "$value": "{primitive.color.neutral.1000}"
+      },
+      "scrim": {
+        "$description": "The page behind a modal dialog, which it darkens.",
+        "$value": "{primitive.color.neutral.1000-translucent}"
+      }
+    },
+    "shadow": {
+      "$type": "shadow",
+      "floating": {
+        "$description": "Under what floats over a page, and nothing else.",
+        "$value": [
+          {
+            "color": {
+              "colorSpace": "srgb",
+              "components": [0.0941, 0.0902, 0.1059],
+              "alpha": 0.25,
+              "hex": "#18171b"
+            },
+            "offsetX": {
+              "value": 0,
+              "unit": "px"
+            },
+            "offsetY": {
+              "value": 12,
+              "unit": "px"
+            },
+            "blur": {
+              "value": 32,
+              "unit": "px"
+            },
+            "spread": {
+              "value": -12,
+              "unit": "px"
+            }
+          },
+          {
+            "color": {
+              "colorSpace": "srgb",
+              "components": [0.0941, 0.0902, 0.1059],
+              "alpha": 0.08,
+              "hex": "#18171b"
+            },
+            "offsetX": {
+              "value": 0,
+              "unit": "px"
+            },
+            "offsetY": {
+              "value": 2,
+              "unit": "px"
+            },
+            "blur": {
+              "value": 6,
+              "unit": "px"
+            },
+            "spread": {
+              "value": 0,
+              "unit": "px"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

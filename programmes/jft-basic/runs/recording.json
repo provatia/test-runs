@@ -1,0 +1,49 @@
+{
+  "title": "The candidate plays a recording of Listening Comprehension twice, and a third play is refused",
+  "session": { "at": "2026-12-14T09:00:00+07:00", "seed": 1 },
+  "steps": [
+    { "at": "2026-12-14T09:00:05+07:00", "input": { "type": "begin" } },
+    { "at": "2026-12-14T09:00:10+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T09:00:15+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "listening", "item": "LISTENING-01" }
+        }
+      }
+    },
+    { "at": "2026-12-14T09:00:20+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2026-12-14T09:00:25+07:00",
+      "input": { "type": "play", "interaction": "PLAYS" },
+      "expect": {
+        "test": {
+          "items": {
+            "LISTENING-01": {
+              "variables": { "PLAYS": { "base": { "integer": 1 } } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:40+07:00",
+      "input": { "type": "play", "interaction": "PLAYS" },
+      "expect": {
+        "test": {
+          "items": {
+            "LISTENING-01": {
+              "variables": { "PLAYS": { "base": { "integer": 2 } } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:55+07:00",
+      "input": { "type": "play", "interaction": "PLAYS" },
+      "expect": { "rejected": true }
+    }
+  ]
+}

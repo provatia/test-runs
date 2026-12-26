@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="text-entry-record" title="The surface of Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="GRAVITY" cardinality="record"/>
+  <qti-response-declaration identifier="DEPTH" cardinality="record"/>
+  <qti-response-declaration identifier="MASS" cardinality="record"/>
+  <qti-response-declaration identifier="PRESSURE" cardinality="record"/>
+  <qti-outcome-declaration identifier="FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="INTEGER" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="LEFT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="RIGHT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="FRACTIONAL" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="SIGNIFICANT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="EXPONENT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="DEPTH_INTEGER" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="MASS_FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="MASS_INTEGER" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="MASS_EXPONENT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="MASS_FRACTIONAL" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="PRESSURE_SIGNIFICANT" cardinality="single" base-type="integer"/>
+  <qti-item-body>
+    <p>At the surface of Mars, gravity is <qti-text-entry-interaction response-identifier="GRAVITY"/> metres per second squared and the pressure
+      <qti-text-entry-interaction response-identifier="PRESSURE"/> bar. Its deepest valley lies at <qti-text-entry-interaction response-identifier="DEPTH"/> kilometres,
+      and its mass is <qti-text-entry-interaction response-identifier="MASS"/> kilograms.</p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="FLOAT">
+      <qti-field-value field-identifier="floatValue"><qti-variable identifier="GRAVITY"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER">
+      <qti-field-value field-identifier="integerValue"><qti-variable identifier="GRAVITY"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LEFT">
+      <qti-field-value field-identifier="leftDigits"><qti-variable identifier="GRAVITY"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RIGHT">
+      <qti-field-value field-identifier="rightDigits"><qti-variable identifier="GRAVITY"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FRACTIONAL">
+      <qti-field-value field-identifier="ndp"><qti-variable identifier="GRAVITY"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SIGNIFICANT">
+      <qti-field-value field-identifier="nsf"><qti-variable identifier="GRAVITY"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EXPONENT">
+      <qti-field-value field-identifier="exponent"><qti-variable identifier="GRAVITY"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DEPTH_INTEGER">
+      <qti-field-value field-identifier="integerValue"><qti-variable identifier="DEPTH"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MASS_FLOAT">
+      <qti-field-value field-identifier="floatValue"><qti-variable identifier="MASS"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MASS_INTEGER">
+      <qti-field-value field-identifier="integerValue"><qti-variable identifier="MASS"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MASS_EXPONENT">
+      <qti-field-value field-identifier="exponent"><qti-variable identifier="MASS"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MASS_FRACTIONAL">
+      <qti-field-value field-identifier="ndp"><qti-variable identifier="MASS"/></qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRESSURE_SIGNIFICANT">
+      <qti-field-value field-identifier="nsf"><qti-variable identifier="PRESSURE"/></qti-field-value>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

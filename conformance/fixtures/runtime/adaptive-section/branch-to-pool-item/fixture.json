@@ -1,0 +1,79 @@
+{
+  "title": "A true branch rule that targets an item of an adaptive section is ignored: the next branch rule decides, and the session goes to the item that rule targets",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "2.3 Restrictions",
+      "quote": "Branch rules which target items in an adaptive section are also not permitted, and such branch rules should also be ignored."
+    }
+  ],
+  "interpretations": ["INT-043"],
+  "scenarios": ["qti/test-processing#Branch rule into an adaptive section"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:08Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:12Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "S2",
+            "itemResults": []
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:14Z",
+      "input": {
+        "type": "noStage",
+        "section": "S2"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "z1"
+          }
+        }
+      }
+    }
+  ]
+}

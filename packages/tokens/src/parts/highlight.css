@@ -1,0 +1,12 @@
+/*
+ * The highlighter, over the words of a `mark`: what needs someone now, or the
+ * text a candidate highlights, and nothing else. Forced colours take the
+ * browser's own.
+ */
+.provatia-highlight {
+  margin-inline-start: calc(-1 * var(--provatia-component-highlight-inset));
+  padding-inline: var(--provatia-component-highlight-inset);
+  background: var(--provatia-semantic-color-highlight);
+  color: var(--provatia-semantic-color-text-on-highlight);
+  box-decoration-break: clone;
+}

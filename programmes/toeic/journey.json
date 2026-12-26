@@ -1,0 +1,270 @@
+{
+  "screens": [
+    {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "Nobody is admitted once the test materials are handed out.",
+          "cites": [
+            {
+              "document": "HLR",
+              "at": "p. 10",
+              "quote": "No test taker will be admitted after test materials have been distributed."
+            },
+            {
+              "document": "HSW",
+              "at": "p. 12",
+              "quote": "No test taker will be admitted after test materials have been distributed."
+            }
+          ],
+          "demands": ["admission-closes"]
+        },
+        {
+          "statement": "The staff of the centre check the candidate's ID before they give them a seat, and the photo they registered with, and may photograph them and confirm who they are by biometric means.",
+          "cites": [
+            {
+              "document": "HLR",
+              "at": "p. 7",
+              "quote": "Test center personnel will check your identification before assigning you a seat at the test center."
+            },
+            {
+              "document": "EG4",
+              "at": "p. 10",
+              "quote": "All photos are verified and in case of non-compliance, pictures are retaken by the Test Centre Administrator/Proctor on the day of the test."
+            },
+            {
+              "document": "EG4",
+              "at": "p. 12",
+              "quote": "ID verification at the test centre may include photographing, video recording, signature comparison, or other forms of electronic ID or biometric confirmation."
+            }
+          ],
+          "demands": [
+            "identity-check-before-start",
+            "candidate-photo-at-check-in",
+            "biometric-identity"
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "Listening",
+      "statements": [
+        {
+          "statement": "The candidate answers the questions in order and by their deadline, clicking the answer chosen.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "pp. 16 and 17",
+              "quote": "The system requires you to answer the questions in the correct order and by the deadline, by clicking on the answer you have selected."
+            }
+          ],
+          "demands": ["no-return-to-previous-question", "kinds-of-question"]
+        },
+        {
+          "statement": "The statements of Photographs and Question-Response are spoken one time only.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "pp. 16 and 17",
+              "quote": "will not appear on the screen and will be spoken only one time"
+            }
+          ],
+          "demands": ["recording-plays-once-by-itself"]
+        }
+      ]
+    },
+    {
+      "screen": "Reading",
+      "statements": [
+        {
+          "statement": "A timer shows the time left of the section, and clicking it hides the time.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "p. 31",
+              "quote": "Clicking on the timer will hide the time."
+            }
+          ],
+          "demands": ["remaining-time-shown", "timer-hidden-by-candidate"]
+        },
+        {
+          "statement": "The candidate moves with Back and Next between the questions, marks one for review, and a review panel marks each answered, unanswered, or marked.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "p. 31",
+              "quote": "Mark item for review"
+            },
+            {
+              "document": "EG4",
+              "at": "p. 31",
+              "quote": "Review Panel"
+            }
+          ],
+          "demands": [
+            "free-movement-within-a-part",
+            "flag-for-review",
+            "question-list-marks-answered"
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "Speaking",
+      "statements": [
+        {
+          "statement": "For each task the candidate prepares for the time given, then hears that they begin, and their answer is recorded for the time given.",
+          "cites": [
+            {
+              "document": "HSW",
+              "at": "pp. 16 to 23",
+              "quote": "Begin speaking now."
+            },
+            {
+              "document": "EG4",
+              "at": "p. 22",
+              "quote": "A timer will be visible on the screen."
+            }
+          ],
+          "demands": ["preparation-then-response", "spoken-response-recorded"]
+        }
+      ]
+    },
+    {
+      "screen": "Writing",
+      "statements": [
+        {
+          "statement": "Each answer is typed into its box, whose own cut, copy, paste, undo, and redo replace the keyboard's shortcuts, and no text passes between items; the box counts the words.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "pp. 38 and 39",
+              "quote": "Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
+            },
+            {
+              "document": "EG4",
+              "at": "pp. 38 and 39",
+              "quote": "You cannot share text or actions between different items."
+            },
+            {
+              "document": "EG4",
+              "at": "pp. 38 and 39",
+              "quote": "The word count is displayed in the upper right of the text box."
+            }
+          ],
+          "demands": ["writing-box-keeps-text-in", "word-count-shown"]
+        },
+        {
+          "statement": "Questions 1 to 5 share 8 minutes; from question 6 on, each question has its own time, moves on by itself when it ends, and none before opens again.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "pp. 38 and 39",
+              "quote": "Once a test taker moves to question 6, they cannot return to their previous responses."
+            },
+            {
+              "document": "EG4",
+              "at": "pp. 38 and 39",
+              "quote": "The test will automatically move to the next question once the response time expires."
+            },
+            {
+              "document": "EG4",
+              "at": "pp. 38 and 39",
+              "quote": "a pop-up warning will appear to inform the test taker they cannot return to their previous response"
+            }
+          ],
+          "demands": [
+            "time-limit-of-a-part",
+            "time-limit-per-question",
+            "no-return-to-ended-part"
+          ],
+          "note": "From question 6 on, the player leaves an answered question without this warning: it says at the first that none opens again, and asks only before one that is left without an answer."
+        },
+        {
+          "statement": "Certified raters score the responses, and the ratings are converted to a scale of 0 to 200 in steps of 10.",
+          "cites": [
+            {
+              "document": "GSW",
+              "at": "p. 8"
+            },
+            {
+              "document": "HSW",
+              "at": "pp. 34 and 35",
+              "quote": "0 to 200 in increments of 10"
+            }
+          ],
+          "demands": ["marker-scored-response", "scaled-score-from-a-table"]
+        }
+      ]
+    },
+    {
+      "screen": "Scores",
+      "statements": [
+        {
+          "statement": "The score of each section of Listening and Reading arrives 7 to 21 days after the test, each on 5 to 495, and those of Speaking and Writing after about 14 business days.",
+          "cites": [
+            {
+              "document": "HLR",
+              "at": "p. 28",
+              "quote": "anywhere from 7 to 21 days after the test administration"
+            },
+            {
+              "document": "HSW",
+              "at": "p. 34",
+              "quote": "receive their score certificate approximately 14 business days after the test administration"
+            },
+            {
+              "document": "HLR",
+              "at": "p. 28",
+              "quote": "The official score certificates and score reports will provide you with your score on each section of the test."
+            },
+            {
+              "document": "HLR",
+              "at": "p. 5",
+              "quote": "from 5 to 495"
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "part-scores-shown-to-candidate"
+          ]
+        },
+        {
+          "statement": "The candidate opens their digital score certificate, and a QR code on the report leads to it.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "p. 47",
+              "quote": "A QR code to access your digital score report."
+            }
+          ],
+          "demands": [
+            "report-downloaded-by-candidate",
+            "report-verified-by-code"
+          ]
+        },
+        {
+          "statement": "A candidate whom the staff dismiss from the test has their scores cancelled, and cancelled scores are not reported.",
+          "cites": [
+            {
+              "document": "HLR",
+              "at": "p. 11",
+              "quote": "you will be dismissed from the test. Your test fees will be forfeited and your scores will be canceled"
+            },
+            {
+              "document": "HSW",
+              "at": "p. 13",
+              "quote": "you will be dismissed from the test. Your test fees will be forfeited and your scores will be canceled"
+            },
+            {
+              "document": "HSW",
+              "at": "p. 14",
+              "quote": "If your scores are canceled, they will not be reported"
+            }
+          ],
+          "demands": ["no-report-when-terminated"]
+        }
+      ]
+    }
+  ]
+}

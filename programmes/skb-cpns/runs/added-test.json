@@ -1,0 +1,75 @@
+{
+  "title": "A candidate given the added psychological test meets it after SKB, scored by the weights of its options, 5, 4, 3, 2, and 1, and not in the total",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["TAMBAHAN"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:10:00+07:00",
+      "answers": {
+        "BIDANG": "A..................................................................................................."
+      }
+    },
+    {
+      "at": "2027-01-11T08:10:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "TAMBAHAN",
+            "item": "PSIKOTES-01"
+          },
+          "remaining": {
+            "TAMBAHAN": 1800
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:20:00+07:00",
+      "answers": {
+        "PSIKOTES": "AAAAA....."
+      }
+    },
+    {
+      "at": "2027-01-11T08:20:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "BIDANG": {
+              "base": {
+                "float": 5
+              }
+            },
+            "PSIKOTES": {
+              "base": {
+                "float": 15
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

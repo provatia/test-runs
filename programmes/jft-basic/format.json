@@ -1,0 +1,501 @@
+{
+  "programme": "JFT-Basic",
+  "owners": [
+    {
+      "name": "The Japan Foundation",
+      "hosts": ["jpf.go.jp"]
+    },
+    {
+      "name": "Prometric, which delivers the test for the Japan Foundation and publishes its results",
+      "hosts": ["prometric-jp.com"]
+    }
+  ],
+  "documents": {
+    "JFA": {
+      "title": "About the JFT-Basic",
+      "address": "https://www.jpf.go.jp/jft-basic/e/about/index.html",
+      "read": "2026-12-24"
+    },
+    "JFQ": {
+      "title": "JFT-Basic, FAQ",
+      "address": "https://www.jpf.go.jp/jft-basic/e/faq/index.html",
+      "read": "2026-12-22"
+    },
+    "JFD": {
+      "title": "About the JFT-Basic, slides, updated in June 2026",
+      "address": "https://www.jpf.go.jp/jft-basic/e/about/pdf/describing_en_v03.pdf",
+      "read": "2026-12-22"
+    },
+    "PMO": {
+      "title": "Supplementary information about test navigation, JFT-Basic",
+      "address": "https://www.prometric-jp.com/en/ssw/test_sub/jft/operation/",
+      "read": "2026-12-22"
+    }
+  },
+  "edition": {
+    "edition": "JFT-Basic from August 2026, which assesses A1, A2.1, and A2.2",
+    "cites": [
+      {
+        "document": "JFA",
+        "at": "5",
+        "quote": "it has measured A1 and A2.1 as well since August 2026"
+      }
+    ],
+    "note": "Prometric issues the official results (JFA 6) and answers about bookings (JFQ 3) for the Japan Foundation; its page of the messages of the test screen is the only one that shows them."
+  },
+  "timeLimit": {
+    "seconds": 3600,
+    "cites": [
+      {
+        "document": "JFA",
+        "at": "4",
+        "quote": "There are approximately 50 questions, and the test time is 60 minutes. There is no time limit for completing each section."
+      }
+    ],
+    "demands": ["time-limit-of-a-part"]
+  },
+  "scores": [
+    {
+      "identifier": "JFT",
+      "sections": ["SCRIPT", "CONVERSATION", "LISTENING", "READING"],
+      "maximum": 48,
+      "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale; the reference simulation gives each question a point, and places the points on a straight line over the scale.",
+      "scale": {
+        "minimum": 10,
+        "maximum": 250,
+        "cites": [
+          {
+            "document": "JFA",
+            "at": "6",
+            "quote": "The total score ranges from 10 to 250 points"
+          }
+        ],
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "conversion": {
+        "roundTo": 5,
+        "placeholder": { "$ref": "#/scores/0/placeholder" },
+        "demands": ["scaled-score-from-a-table"]
+      }
+    }
+  ],
+  "total": {
+    "rule": "sum",
+    "of": ["JFT"],
+    "maximum": 250,
+    "cites": [
+      {
+        "document": "JFA",
+        "at": "6",
+        "quote": "It is a scaled score calculated using a statistical method called “equating.”"
+      }
+    ],
+    "demands": ["overall-from-part-scores"]
+  },
+  "reported": [
+    {
+      "score": "The total score and the assessment result",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "JFT_SCALED_LEVEL",
+          "label": "Assessment result, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "JFA",
+          "at": "6",
+          "quote": "The total score and assessment results will be displayed on the screen at the end of the test."
+        },
+        {
+          "document": "JFA",
+          "at": "6",
+          "quote": "For scores below 145, assessment results will not be displayed and will appear as ＊."
+        }
+      ]
+    },
+    {
+      "score": "The percentage of correct answers of each section",
+      "read": [
+        {
+          "outcome": "SCRIPT",
+          "label": "Script and Vocabulary, correct answers, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "CONVERSATION",
+          "label": "Conversation and Expression, correct answers, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "LISTENING",
+          "label": "Listening Comprehension, correct answers, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING",
+          "label": "Reading Comprehension, correct answers, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "JFA",
+          "at": "6",
+          "quote": "The percentage of correct answers for each section will also be included for the examinee’s reference."
+        }
+      ],
+      "note": "The Japan Foundation adds the percentage of correct answers of each section in its official notification, within 5 business days; the reference simulation gives them with the total, as the number of right answers of the section's questions."
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["JFT_SCALED"],
+      "reason": "SCORE gives the same score."
+    }
+  ],
+  "levels": [
+    {
+      "of": ["JFT_SCALED"],
+      "table": [
+        [200, "A2.2 (A2)"],
+        [175, "A2.1"],
+        [145, "A1"],
+        [{ "$ref": "#/scores/0/scale/minimum" }, "＊"]
+      ],
+      "cites": [
+        {
+          "document": "JFA",
+          "at": "6",
+          "quote": "145 to 174 points are assessed as A1, 175 to 199 points as A2.1, and 200 to 250 points as A2.2 (A2). For scores below 145, assessment results will not be displayed and will appear as ＊."
+        }
+      ],
+      "note": "＊ stands for every score below 145, from the 10 at which the scale begins.",
+      "demands": ["level-from-score"]
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "script",
+      "title": "Script and Vocabulary",
+      "sections": [
+        {
+          "identifier": "SCRIPT",
+          "title": "Script and Vocabulary",
+          "questions": {
+            "count": 12,
+            "cites": [
+              {
+                "document": "JFA",
+                "at": "Table 1",
+                "quote": "Script and Vocabulary （ Around 12 questions）"
+              }
+            ],
+            "note": "Around 12 questions; the reference simulation sets 12, and divides them among the kinds itself, since the Japan Foundation publishes one sample of each kind and no number of its questions."
+          },
+          "questionKinds": [
+            {
+              "task": "Word meaning",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 3,
+              "figure": true,
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 19, sample 1-1"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Word usage",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 3,
+              "sentence": "blank",
+              "text": "ja",
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 20, sample 1-2"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Kanji reading",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 3,
+              "sentence": "underlined",
+              "text": "ja",
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 21, sample 1-3"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Kanji meaning and usage",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 3,
+              "sentence": "blank",
+              "text": "ja",
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 22, sample 1-4"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": { "$ref": "#/scores/0/placeholder" }
+          },
+          "maximum": {
+            "points": 12,
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "conversation",
+      "title": "Conversation and Expression",
+      "sections": [
+        {
+          "identifier": "CONVERSATION",
+          "title": "Conversation and Expression",
+          "questions": {
+            "count": 12,
+            "cites": [
+              {
+                "document": "JFA",
+                "at": "Table 1",
+                "quote": "Conversation and Expression （ Around 12 questions）"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "task": "Grammar",
+              "interaction": "choice",
+              "count": 6,
+              "choices": 4,
+              "sentence": "dialogue",
+              "figure": true,
+              "text": "ja",
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 23, sample 2-1",
+                  "quote": "Read the dialog and choose the phrase that fits the most."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Expression",
+              "interaction": "choice",
+              "count": 6,
+              "choices": 3,
+              "sentence": "dialogue",
+              "figure": true,
+              "text": "ja",
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 24, sample 2-2",
+                  "quote": "Read the dialog and choose the expression that fits the most."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "listening",
+      "title": "Listening Comprehension",
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "JFA",
+            "at": "4",
+            "quote": "In the Listening Comprehension section, you cannot go to the previous or next question to review and answer again."
+          }
+        ],
+        "demands": ["no-return-to-previous-question"]
+      },
+      "sections": [
+        {
+          "identifier": "LISTENING",
+          "title": "Listening Comprehension",
+          "questions": {
+            "count": 12,
+            "cites": [
+              {
+                "document": "JFA",
+                "at": "Table 1",
+                "quote": "Listening Comprehension （ Around 12 questions）"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "task": "Conversation",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 3,
+              "options": "figures",
+              "recording": true,
+              "plays": 2,
+              "startedBy": "candidate",
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 25, sample 3-1"
+                },
+                {
+                  "document": "JFA",
+                  "at": "3",
+                  "quote": "For listening comprehension, press the play button to play the audio playback. You can listen to the audio up to two times."
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "figure": true
+            },
+            {
+              "task": "Communicating at shops and public places",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 3,
+              "options": "figures",
+              "recording": true,
+              "plays": 2,
+              "startedBy": "candidate",
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 26, sample 3-2"
+                },
+                { "$ref": "#/parts/2/sections/0/questionKinds/0/cites/1" }
+              ],
+              "demands": ["kinds-of-question"],
+              "figure": true
+            },
+            {
+              "task": "Announcements and instructions",
+              "interaction": "choice",
+              "count": 4,
+              "together": 2,
+              "choices": 3,
+              "options": "figures",
+              "recording": true,
+              "plays": 2,
+              "startedBy": "candidate",
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 27, sample 3-3"
+                },
+                { "$ref": "#/parts/2/sections/0/questionKinds/0/cites/1" }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "reading",
+      "title": "Reading Comprehension",
+      "sections": [
+        {
+          "identifier": "READING",
+          "title": "Reading Comprehension",
+          "questions": {
+            "count": 12,
+            "cites": [
+              {
+                "document": "JFA",
+                "at": "Table 1",
+                "quote": "Reading Comprehension （ Around 12 questions）"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "task": "Reading for content",
+              "interaction": "choice",
+              "count": 6,
+              "choices": 3,
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 28, sample 4-1"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Information search",
+              "interaction": "choice",
+              "count": 6,
+              "choices": 3,
+              "directions": "en",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 29, sample 4-2"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [2, 2, 2, 2, 2, 2],
+              "shares": "passage",
+              "length": 150,
+              "text": "ja",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "pp. 28-29, samples 4-1 and 4-2"
+                }
+              ]
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
+        }
+      ]
+    }
+  ]
+}

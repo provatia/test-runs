@@ -1,0 +1,109 @@
+{
+  "screens": [
+    { "$ref": "../skd-cpns/journey.json#/screens/0" },
+    { "$ref": "../skd-cpns/journey.json#/screens/1" },
+    { "$ref": "../skd-cpns/journey.json#/screens/2" },
+    {
+      "screen": "Ujian",
+      "statements": [
+        {
+          "statement": "The candidate answers Teknis, Manajerial, and Sosial Kultural in one run of 120 minutes, and then the interview in 10 minutes.",
+          "cites": [
+            {
+              "document": "M2021",
+              "at": "paragraph on the course of the test",
+              "quote": "peserta akan mengerjakan tiga materi seleksi kompetensi yakni kompetensi teknis, manajerial, dan sosial kultural dalam satu rangkaian waktu selama 120 menit kemudian dilanjutkan dengan wawancara selama 10 menit"
+            }
+          ],
+          "demands": ["time-limit-of-a-part"],
+          "note": "No document of the owners says how the interview begins once the 120 minutes end, or after a candidate ends them early."
+        },
+        {
+          "statement": "The interview is answered on the computer, as the other parts are.",
+          "cites": [
+            {
+              "document": "P18",
+              "at": "Pasal 35 ayat (3), p. 17",
+              "quote": "Wawancara sebagaimana dimaksud pada ayat (2) dilaksanakan dengan metode CAT BKN."
+            },
+            {
+              "document": "R019",
+              "at": "paragraph on the places offered",
+              "quote": "yakni menggunakan standar berbasis Computer Assisted Test atau CAT BKN sesuai dengan Peraturan BKN Nomor 5 Tahun 2024"
+            }
+          ],
+          "demands": ["kinds-of-question"],
+          "note": "No document of the owners shows a screen of PPPK. R019 says that the selection runs on CAT BKN, whose screens only G2018 shows, written for the CPNS selection of 2018."
+        },
+        { "$ref": "../skd-cpns/journey.json#/screens/3/statements/0" },
+        { "$ref": "../skd-cpns/journey.json#/screens/3/statements/1" },
+        { "$ref": "../skd-cpns/journey.json#/screens/3/statements/2" },
+        { "$ref": "../skd-cpns/journey.json#/screens/3/statements/3" },
+        { "$ref": "../skd-cpns/journey.json#/screens/3/statements/4" },
+        { "$ref": "../skd-cpns/journey.json#/screens/3/statements/5" },
+        {
+          "statement": "The answers saved count when the time runs out.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 18",
+              "quote": "skor peserta untuk soal yang dikerjakan langsung tersimpan dalam server ujian dan terakumulasi ketika waktu habis atau tombol \"Selesai Ujian\" diklik"
+            }
+          ],
+          "demands": ["time-limit-of-a-part"]
+        },
+        { "$ref": "../skd-cpns/journey.json#/screens/3/statements/7" }
+      ]
+    },
+    { "$ref": "../skd-cpns/journey.json#/screens/4" },
+    {
+      "screen": "Nilai",
+      "statements": [
+        {
+          "statement": "Once the test ends, the candidate reads the score of each part and the total, and notes it before leaving the room.",
+          "cites": [
+            {
+              "document": "G2018",
+              "at": "p. 20, and its screenshot",
+              "quote": "Setelah tampil halaman nilai, peserta dapat meninggalkan ruangan dengan tertib."
+            },
+            {
+              "document": "PORTAL",
+              "at": "home page",
+              "quote": "Nilai ujian langsung keluar setelah peserta menyelesaikan seluruh soal."
+            },
+            {
+              "document": "J05",
+              "at": "p. 5",
+              "quote": "Peserta dapat keluar dari ruangan seleksi, apabila sudah menyelesaikan soal seleksi dan sudah mencatat hasil skornya"
+            }
+          ],
+          "demands": ["score-shown-at-end", "part-scores-shown-to-candidate"]
+        },
+        { "$ref": "../skd-cpns/journey.json#/screens/5/statements/1" }
+      ]
+    },
+    {
+      "screen": "Live score",
+      "statements": [
+        {
+          "statement": "The public follows the candidates' scores as the test runs.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "Pasal 11 ayat (3) huruf t, p. 13",
+              "quote": "menampilkan skor peserta untuk seleksi calon PNS, seleksi PPPK"
+            },
+            {
+              "document": "M2025",
+              "at": "paragraph on CAT",
+              "quote": "dengan nilai yang bisa dilihat secara real-time"
+            }
+          ],
+          "demands": ["live-score-board"]
+        }
+      ]
+    },
+    { "$ref": "../skd-cpns/journey.json#/screens/7" }
+  ]
+}

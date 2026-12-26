@@ -1,0 +1,23 @@
+/* What adds to a list, and beside it, or under it where both have no room,
+   how many there may be. */
+.staff-adding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+/* The margin of a text button reaches further out than the gap. */
+.staff-adding > .provatia-button:has(+ :not(:empty)) {
+  margin-inline-end: 0;
+}
+
+/* Of a list that is not full it says nothing, and takes no gap either. */
+.staff-adding > .provatia-field-description:empty {
+  position: absolute;
+}
+
+.provatia-popover > .staff-adding > .provatia-field-description:not(:empty) {
+  padding-inline: var(--provatia-semantic-space-inset-control);
+  padding-block-end: var(--provatia-semantic-space-gap-small);
+}

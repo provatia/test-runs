@@ -1,0 +1,36 @@
+{
+  "title": "The field of a text entry interaction with a width class is wide enough for the characters the class names",
+  "features": ["I-17", "I-19", "Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.2.1 Input Width"
+    }
+  ],
+  "interpretations": ["INT-062"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "textbox",
+        "within": {
+          "interaction": "SHORT"
+        },
+        "characters": 10
+      },
+      {
+        "role": "textbox",
+        "within": {
+          "interaction": "LONG"
+        },
+        "characters": 40
+      }
+    ]
+  }
+}

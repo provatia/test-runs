@@ -1,0 +1,103 @@
+{
+  "title": "A candidate whose PNP document gives unlimited additional testing time has no maximum time, and no maximum ends any of the test's timed units",
+  "features": ["T-2", "S-2", "A-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-2 Time Limits Section Level"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-6 additional-testing-time",
+      "quote": "Candidates who have additional-testing-time in their PNP will be allowed the amount of additional time requested to finish the assessment."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "5.2.4 Additional Testing Time",
+      "quote": "The default assignment is \"unlimited\", and is assigned as shown below. It indicates that the candidate can choose when they feel they have completed the assessment."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.2 \"max-time\" Characteristic Description",
+      "quote": "This is the maximum duration, in seconds, allocated to the test."
+    }
+  ],
+  "interpretations": ["INT-024", "INT-065"],
+  "scenarios": ["qti/test-processing#Unlimited time"],
+  "subject": {
+    "test": "test.xml",
+    "pnp": "pnp.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "remaining": {
+          "additional-time-unlimited": null,
+          "S1": null
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T11:00:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "I1"
+          },
+          "remaining": {
+            "additional-time-unlimited": null,
+            "S1": null
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T11:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

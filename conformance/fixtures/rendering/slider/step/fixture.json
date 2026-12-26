@@ -1,0 +1,35 @@
+{
+  "title": "Moving a slider with a step of 2 to 6 records 6",
+  "features": ["Q-19"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-19 Slider Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.3 \"step\" Characteristic Description",
+      "quote": "For example, if the lower-bound and upper-bound are [0,10] and step is 2 then the response would be constrained to the set of values {0,2,4,6,8,10}."
+    }
+  ],
+  "scenarios": ["player/rendering#Slider"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "slide",
+      "interaction": "RESPONSE",
+      "value": 6
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "integer": 6
+        }
+      }
+    }
+  }
+}

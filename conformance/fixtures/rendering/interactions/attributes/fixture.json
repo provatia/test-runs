@@ -1,0 +1,89 @@
+{
+  "title": "The interactions show what their own attributes ask for: the labels of hotspots and gap images, the lines, format, and placeholder of text fields, and media that starts on its own and loops",
+  "features": ["I-8", "Q-5", "Q-7", "Q-8", "Q-14", "Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.7 \"hotspot-label\" Characteristic Description",
+      "quote": "The alternative text for this (hot) area of the image, if specified it must be treated in the same way as alternative text for img."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.56.7 \"object-label\" Characteristic Description",
+      "quote": "An optional label for the image object to be inserted."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.9 \"format\" Characteristic Description",
+      "quote": "also controls the way it should be captured in the delivery engine."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.5 \"placeholder-text\" Characteristic Description",
+      "quote": "Delivery engines should use the value of this attribute (if provided) instead of their default placeholder text when this is required."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.8 \"expected-lines\" Characteristic Description",
+      "quote": "A Delivery Engine should use the value of this attribute to set the size of the response box, where applicable."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.92.1 \"autostart\" Characteristic Description",
+      "quote": "The autostart characteristic determines if the media object should begin as soon as the candidate starts the attempt (true)"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.92.4 \"loop\" Characteristic Description",
+      "quote": "In continuous play mode, once the media object has started to play it should play continuously (subject to max-plays)."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "PAIR",
+          "choice": "H2"
+        },
+        "name": "Earth"
+      },
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "RINGS",
+          "choice": "IMG1"
+        },
+        "name": "Saturn"
+      },
+      {
+        "role": "textbox",
+        "within": {
+          "interaction": "EXPLANATION"
+        },
+        "monospace": true,
+        "lines": 15,
+        "attributes": {
+          "placeholder": "One line for each step"
+        }
+      },
+      {
+        "role": "textbox",
+        "name": "Volcano",
+        "within": {
+          "interaction": "VOLCANO"
+        },
+        "attributes": {
+          "placeholder": "Its name"
+        }
+      },
+      {
+        "media": "audio",
+        "playing": true
+      }
+    ]
+  }
+}

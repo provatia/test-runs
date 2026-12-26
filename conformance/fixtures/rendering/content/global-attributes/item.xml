@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-content-global-attributes" title="Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="MOON" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
+  <qti-assessment-stimulus-ref identifier="attributes-passage" href="passage.xml" title="The passage on Mars"/>
+  <qti-stylesheet href="marked.css" type="text/css"/>
+  <qti-item-body id="body" class="marked" xml:lang="ms">
+    <p id="planet-note">Each part names a fact about Mars.</p>
+    <qti-choice-interaction response-identifier="MOON" max-choices="1">
+      <qti-prompt id="moon-prompt" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-prompt element">Which moon of Mars is the larger?</qti-prompt>
+      <qti-simple-choice identifier="Phobos">Phobos</qti-simple-choice>
+      <qti-simple-choice identifier="Deimos">Deimos</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-block" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-feedback-block element">
+      <qti-content-body>
+        <p>Phobos is the larger moon.</p>
+      </qti-content-body>
+    </qti-feedback-block>
+    <p>Mars is <qti-feedback-inline outcome-identifier="FEEDBACK" identifier="moons" show-hide="show" id="feedback-inline" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-feedback-inline element">the fourth planet</qti-feedback-inline> and is <qti-template-inline template-identifier="UNIT" identifier="km" show-hide="show" id="template-inline" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-template-inline element">228 million km</qti-template-inline> from the Sun.</p>
+    <qti-template-block template-identifier="UNIT" identifier="km" show-hide="show" id="template-block" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-template-block element">
+      <qti-content-body>
+        <p>Distances are given in kilometres.</p>
+      </qti-content-body>
+    </qti-template-block>
+    <qti-rubric-block view="candidate" use="instructions" id="rubric-block" class="marked" xml:lang="id" dir="rtl" role="note" aria-label="The qti-rubric-block element">
+      <qti-content-body>
+        <p>Answer from the passage.</p>
+      </qti-content-body>
+    </qti-rubric-block>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,37 @@
+{
+  "name": "@provatia/candidate-interface",
+  "version": "0.0.0",
+  "description": "The candidate interface of the Provatia assessment platform.",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build && vite build --mode board && vite build --mode report && node ../../scripts/bundles/compress.ts dist",
+    "check-types": "tsc",
+    "serve": "vite",
+    "test": "vitest run",
+    "test-kernel": "playwright test --project=chromium",
+    "test-screen-reader": "playwright test --project=screen-reader"
+  },
+  "dependencies": {
+    "@provatia/kernel-client": "workspace:*",
+    "@provatia/platform-client": "workspace:*",
+    "@provatia/player": "workspace:*",
+    "@provatia/player-components": "workspace:*",
+    "@provatia/tokens": "workspace:*",
+    "lit": "catalog:"
+  },
+  "devDependencies": {
+    "@guidepup/guidepup": "catalog:",
+    "@guidepup/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@provatia/platform-testing": "workspace:*",
+    "@provatia/player-testing": "workspace:*",
+    "vite": "catalog:"
+  }
+}

@@ -1,0 +1,166 @@
+# Candidate guide
+
+[Bahasa Indonesia](candidate-guide.id.md)
+
+How you take an examination in Provatia, and read your result: you need the code on your slip, and a browser. The last section is for anyone who checks a score report. Staff have a [guide of their own](staff-guide.md).
+
+```mermaid
+flowchart LR
+  code["Enter the code<br/>on your slip"] --> wait["Wait<br/>to be let in"]
+  wait --> start["Check your device,<br/>then press Start"]
+  start --> answer["Answer<br/>the questions"]
+  answer --> finish["End the<br/>examination"]
+  finish -. "once released" .-> result["Your result<br/>with the same code"]
+```
+
+A name in bold is a button, a field, or a heading as your screen shows it. "…" stands for what the screen fills in, such as your name or a number. The pages are in the language your access needs ask for, otherwise in your browser's language, English or Indonesian; **Language**, at the top of each page but that of the questions, changes it.
+
+| Task | Section |
+|---|---|
+| Get ready | [Before the day](#before-the-day) |
+| Enter your code | [Enter](#enter) |
+| Wait, then start | [Start](#start) |
+| Check your sound and microphone, where asked | [Device check](#device-check) |
+| Move, flag, highlight, and see the time | [Answer](#answer) |
+| End, and keep or cancel your result | [End](#end) |
+| Read your result, your answers, and your score report | [Your result](#your-result) |
+| Check someone's score report | [Check a score report](#check-a-score-report) |
+| Read a message, and know what to do | [When something goes wrong](#when-something-goes-wrong) |
+
+## Before the day
+
+Your slip holds your name and number, the examination and its time, your room, your code, the address to enter it at, and a QR code.
+
+- Keep the code to yourself. Someone who has it can enter as you. If another has seen it, tell your invigilator: they give you a new one.
+- Bring headphones where the examination plays sound.
+- On a device of your own, use Chrome or Edge 135, Firefox 136, Safari 16.4, or a later version. An iPhone or iPad needs iOS 16.4 or later. Open the address on it beforehand: the page should ask for your code.
+
+## Enter
+
+1. Open the address on your slip, or scan its QR code, which fills in the code.
+2. Type the code in **Code on your slip**: 12 letters and digits. As soon as it is complete, you go in. **Enter** goes in too.
+
+A reload keeps your place. A new tab or a new browser asks for the code again.
+
+## Start
+
+1. "You are in, …." shows your name, your number, the examination, and who holds it. Check them. If they are not yours, press nothing, and tell your invigilator.
+2. Wait. Your time has not begun. When the invigilator lets you in, the page changes by itself: "You may start, …."
+3. Where the page asks for a **Start code**, type the one your invigilator announces in the room.
+4. Where it asks, [check your device](#device-check).
+5. Read what the page says of your attempt: your time, the number of questions, until when you may start, and, where it does, when everyone stops.
+6. Press **Start**. Your time begins now, unless the page says that the parts follow the clock.
+
+Where the examination lets you in with your code alone, you go straight to step 3, and tell whoever gave you the code when something is wrong.
+
+### Device check
+
+**Check your sound**, or **Check your sound and microphone**, comes before **Start**.
+
+1. Put on your headphones, or turn up your speakers. Press **Play the sound**.
+2. "Did you hear the sound?" Press **Yes, I heard it**, or **No**.
+3. Where the microphone is checked, press **Record**, speak, and press **Stop**. Allow the microphone when the browser asks. Your recording plays back, and stays on your device.
+4. "Did you hear your voice?" Press **Yes, I heard it**, or **No**.
+
+When it works, **Start** appears. When it does not, the page says what to check, and to tell your invigilator. Press **Check again**, or **Go on without the check**.
+
+## Answer
+
+```mermaid
+flowchart TB
+  top["Top: what is saved, Time left, Hide the time"]
+  middle["The question, with Flag, and the Tools such as Highlight"]
+  foot["Foot: Back, the number of the question, Next"]
+  top --- middle --- foot
+```
+
+| To | Do |
+|---|---|
+| Know your answer is kept | Read the top: **Saving**, then **Saved**. **On this device** means it is kept here until the network is back. **Not saved** means give it again |
+| Move | Press **Next** or **Back** |
+| See every question | Press the number of the question. The list **Questions** shows each as answered, not answered, or flagged. Choose one to open it |
+| Mark a question to come back to | Press **Flag**. The flag stays on this device |
+| Hide the time | Press **Hide the time**. It shows itself again when a few minutes are left |
+| Highlight words | Select the words, and press **Highlight**. By the keyboard, press it first, and choose the words with the arrow keys and Enter. Press a highlight to add a **Note**, where notes are offered, or to **Take the highlight off**. Highlights and notes stay on this device |
+| Take a break, where you may | Press **Take a break**. The question closes, your time stands still, and the page shows the break time left. Press **Go on with the test** when you are back. Once your break time is used up, the time of the test runs again by itself. A break ends a recording under way |
+| Use larger text or other colours, where offered | Press **Display**, and choose the **Size** and the **Colours**. The question changes at once. **Standard** and the size 100% bring back how it was. Your choice stays on this device |
+
+In some examinations you cannot go back. The first question says so: "Once you go on from a question, you cannot come back to it." **Next** on a question you have not answered asks once more, with **Go on without an answer**.
+
+Where the first answer you confirm is final, choose an option, then press **Confirm “…” as your final answer**.
+
+When the network fails, keep answering. Your answers are kept on this device and sent when the network is back. Leave the page open.
+
+When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over."
+
+If your computer fails, go to another one and enter your code there. Your invigilator lets you in again, and you go on where you stopped, with every saved answer.
+
+## End
+
+1. After the last question, press **Review**. The page lists the questions not answered or flagged. **Open** goes to one; **Back to the questions** returns.
+2. Press **End the examination**. Once you end, you cannot change your answers.
+3. "Done. All your answers are saved." The page shows your result, or says when and how you learn it, and whether you have an attempt left. Then close it.
+
+Where you cannot go back, **End the examination** follows the last question. Where the examination waits for every answer, it offers no end until each is answered, and ends by itself when the time is up.
+
+When the time is up, you need not press anything: "Your time is up." Every answer saved before then is kept. In Safe Exam Browser, press **Leave Safe Exam Browser** at the end.
+
+### Keep or cancel your result
+
+Some examinations show your result as you end, and let you choose.
+
+| Choice | What follows |
+|---|---|
+| **Keep the result** | It stands, and is released to you |
+| **Cancel the result**, then **Cancel the result for good** | It is never released, nor ranked. This cannot be undone. **Go back** leaves it open |
+
+You can choose until the examination closes. If you closed the page first, enter the same code again.
+
+## Your result
+
+Enter the same code again once your result is released. Until then: "The results are not released yet. Enter the same code again later." Where results are not shown here, whoever gave you the code tells you yours.
+
+**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …": before its close the rank so far, which may take half a minute to appear and may change until the close. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, it says that this result may change. Where the examination shows it, **The marker's comment** says why a marker gave the score. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
+
+| To | Press |
+|---|---|
+| See each question with your answer | **See my answers**, or **See the answers and explanations**, then **Back to the result** |
+| Get your score report, a PDF to print or to send | **Download the score report**. On the exam computer it may say to do so in your own browser |
+| See the score board | **Open the score board**. It shows your entry number and scores, never your name |
+
+Where the examination issues score reports, yours is issued once your result is final. An examination ended for you has none.
+
+## Check a score report
+
+For anyone shown a score report, such as a school or an employer.
+
+1. Scan the report's QR code, or open the address printed beside it as "Report page". Or open the page **Check a score report** of the organisation that issued it, and type the **Report number**: 16 letters and digits. Press **Check**.
+2. "This report is issued, and shows the following." Compare the name and scores with the paper.
+
+"This report was withdrawn on …" means it no longer holds, and "No report has this number." that the number is wrong.
+
+## When something goes wrong
+
+| The page says | Do |
+|---|---|
+| "The code has 12 letters and digits. … are missing." | Type the rest of the code |
+| "This code is not known. Check it, or ask whoever gave you the code." | Check each letter and digit against the slip |
+| "Your turn is from …. Enter the code again then." | Come back at that time |
+| "This code is no longer used, as you were moved to another examination. … It opens on …:" | Ask whoever gave you the code for the new one, and enter it once the examination named there opens |
+| "You are no longer registered for this examination. If you do not know why, ask whoever gave you the code." | Ask them. If you are let back in, the same code works again, and shows your result as before |
+| "You have already taken this examination, and your answers are saved." | Nothing: you are done. The same code shows your result once released |
+| "Your examination was ended for you, and your answers are saved. You have no other attempt." | Ask whoever gave you the code why. If it was a mistake, they give you another examination, with a new code |
+| "This examination is taken in Safe Exam Browser." | Press **Open Safe Exam Browser**, and enter your code there |
+| "It is more than 12 hours since your code was entered here. Enter it again to go on." | Enter the code again. An examination you left goes on where you were, while its time runs |
+| **You were not let in** | Ask whoever gave you the code. **Enter a code again** tries once more |
+| **You are no longer waiting here** | Your code was replaced, or entered elsewhere. With a new code, press **Enter a code again**. If it was not you who entered it, tell whoever gave you the code |
+| **Your examination goes on elsewhere** | Your code was replaced, or entered elsewhere. With a new code, press **Enter a code again**. If it was not you who entered it, tell whoever gave you the code now |
+| "The start code is not released yet. Wait until your invigilator announces it." | Wait for the announcement |
+| "This start code is not the one announced. Check it, or ask your invigilator." | Type the code again: it may have changed |
+| "The examination is paused. Press Start once it goes on." | Wait, then press **Start** |
+| "It could not start. …" | Tell your invigilator, or whoever gave you the code, and press **Start** again |
+| **The service is suspended** | Ask whoever gave you the code what to do. Every answer already saved is kept |
+| **This examination is no longer open** | If you took it, your answers are saved. If not, speak to whoever gave you the code |
+| **Your examination was ended for you.** | Ask whoever gave you the code why |
+| "If this page does not open, load it again. …" | Load it again. If it says so once more, update your browser, or use another device |
+| A page did not load, or "Try again in a moment. If this lasts, check your network." | Wait a moment, then press **Try again**. If it goes on, check the network. Every answer already saved is kept |

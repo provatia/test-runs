@@ -1,0 +1,396 @@
+{
+  "programme": "PPPK",
+  "owners": { "$ref": "../skd-cpns/format.json#/owners" },
+  "documents": {
+    "K347": {
+      "title": "Keputusan Menteri PANRB Nomor 347 Tahun 2024 tentang Mekanisme Seleksi Pegawai Pemerintah dengan Perjanjian Kerja Tahun Anggaran 2024",
+      "address": "https://data-jdih.menpan.go.id/dokumen/2024kepmenpanrb3472.pdf",
+      "read": "2026-12-22"
+    },
+    "K348": {
+      "title": "Keputusan Menteri PANRB Nomor 348 Tahun 2024 tentang Mekanisme Seleksi Pegawai Pemerintah dengan Perjanjian Kerja untuk Jabatan Fungsional Guru di Instansi Daerah Tahun Anggaran 2024",
+      "address": "https://data-jdih.menpan.go.id/dokumen/2024kepmenpanrb348.pdf",
+      "read": "2026-12-22"
+    },
+    "P18": { "$ref": "../skd-cpns/format.json#/documents/P18" },
+    "M2021": {
+      "title": "Inilah Nilai Ambang Batas bagi PPPK JF",
+      "address": "https://menpan.go.id/site/berita-terkini/inilah-nilai-ambang-batas-bagi-pppk-jf",
+      "read": "2026-12-22"
+    },
+    "M2025": {
+      "title": "Motivasi Menteri PANRB untuk Peserta Seleksi PPPK di Yogyakarta",
+      "address": "https://www.menpan.go.id/api/posts/motivasi-menteri-panrb-untuk-peserta-seleksi-pppk-di-yogyakarta",
+      "read": "2026-12-22"
+    },
+    "PB5": { "$ref": "../skd-cpns/format.json#/documents/PB5" },
+    "J05": {
+      "title": "Pengumuman 05/PANPEL.BKN/PPPK.TEKNIS/XI/2024, Jadwal Seleksi Kompetensi PPPK BKN TA 2024 Periode I",
+      "address": "https://www.bkn.go.id/storage/2024/11/Pengumuman-Jadwal-Seleksi-Kompetensi-Periode-I-PPPK-BKN-TA-2024.pdf",
+      "read": "2026-12-22"
+    },
+    "R019": {
+      "title": "Seleksi Kompetensi PPPK Tahap II Dimulai, Kepala BKN Minta Petugas CAT Pastikan Kelancaran Ujian 863.993 Pelamar Lewat Pelayanan Maksimal",
+      "address": "https://www.bkn.go.id/seleksi-kompetensi-pppk-tahap-ii-dimulai-kepala-bkn-minta-petugas-cat-pastikan-kelancaran-ujian-863-993-pelamar-lewat-pelayanan-maksimal/",
+      "read": "2026-12-22"
+    },
+    "G2018": { "$ref": "../skd-cpns/format.json#/documents/G2018" },
+    "PORTAL": { "$ref": "../skd-cpns/format.json#/documents/PORTAL" },
+    "SERT": { "$ref": "../skd-cpns/format.json#/documents/SERT" },
+    "FAQ10": { "$ref": "../skd-cpns/format.json#/documents/FAQ10" }
+  },
+  "edition": {
+    "edition": "Tahun Anggaran 2024, for general and technical jobs, from Keputusan Menteri PANRB Nomor 347 Tahun 2024; its Seleksi Kompetensi ran from December 2024 to May 2025",
+    "cites": [
+      {
+        "document": "K347",
+        "at": "p. 1"
+      },
+      {
+        "document": "R019",
+        "at": "paragraph on the parts of the test",
+        "quote": "Untuk komponen yang diujikan dalam seleksi kompetensi PPPK dilakukan sesuai dengan ketentuan yang berlaku, yakni Keputusan Menteri PANRB Nomor 347, 348 dan 349 Tahun 2024."
+      },
+      {
+        "document": "J05",
+        "at": "Lampiran, p. 7",
+        "quote": "Selasa, 3 Desember 2024"
+      },
+      {
+        "document": "P18",
+        "at": "Pasal 34 and 35, p. 17"
+      },
+      {
+        "document": "K348",
+        "at": "Diktum KEDUA PULUH EMPAT, p. 7",
+        "quote": "untuk materi soal seleksi kompetensi teknis, bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 5 (lima), serta tidak menjawab bernilai 0 (nol)"
+      }
+    ],
+    "note": "No later decree sets a national PPPK selection; P18 of 2026 keeps its parts (Pasal 34 and 35). The decree for teachers, Nomor 348, scores Teknis by weights from 1 to 5 instead."
+  },
+  "total": {
+    "rule": "sum",
+    "maximum": 670,
+    "cites": [
+      {
+        "document": "K347",
+        "at": "Diktum KEDUA PULUH EMPAT, p. 7",
+        "quote": "Nilai kumulatif paling tinggi untuk seleksi kompetensi dan wawancara adalah 670 (enam ratus tujuh puluh)"
+      }
+    ],
+    "demands": ["overall-from-part-scores"]
+  },
+  "rank": {
+    "order": ["SCORE", "TEKNIS", "MSK", "WAWANCARA"],
+    "cites": [
+      {
+        "document": "K347",
+        "at": "Diktum KEDUA PULUH SEMBILAN, p. 8",
+        "quote": "Pelamar dinyatakan lulus seleksi jika berperingkat terbaik."
+      },
+      {
+        "document": "P18",
+        "at": "Pasal 42 ayat (3), p. 21",
+        "quote": "nilai Kompetensi Teknis yang tertinggi; b. jika nilai sebagaimana dimaksud dalam huruf a sama, penentuan kelulusan akhir didasarkan pada nilai kumulatif Kompetensi Manajerial dan Sosial Kultural yang tertinggi"
+      }
+    ],
+    "demands": ["rank-among-candidates"],
+    "note": "P18 breaks a tie of Wawancara by the older applicant, whose age an examination does not hold. K347 fills the places from one group of applicants after another, former THK-II first (Diktum KETIGA PULUH, p. 8), and the rank of an examination knows no groups."
+  },
+  "reported": [
+    {
+      "score": "The points of each competence and of the interview, and their sum",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total"
+        },
+        {
+          "outcome": "TEKNIS",
+          "label": "Kompetensi Teknis"
+        },
+        {
+          "outcome": "MSK",
+          "label": "Kompetensi Manajerial dan Sosial Kultural"
+        },
+        {
+          "outcome": "WAWANCARA",
+          "label": "Wawancara"
+        }
+      ],
+      "cites": [
+        {
+          "document": "G2018",
+          "at": "p. 20, and its screenshot",
+          "quote": "Setelah tampil halaman nilai, peserta dapat meninggalkan ruangan dengan tertib."
+        },
+        {
+          "document": "PORTAL",
+          "at": "home page",
+          "quote": "Nilai ujian langsung keluar setelah peserta menyelesaikan seluruh soal."
+        },
+        {
+          "document": "J05",
+          "at": "p. 5",
+          "quote": "Peserta dapat keluar dari ruangan seleksi, apabila sudah menyelesaikan soal seleksi dan sudah mencatat hasil skornya"
+        }
+      ]
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["MANAJERIAL", "SOSIAL_KULTURAL"],
+      "reason": "K347 gives the two one maximum and one place in the rank, as MSK, their sum."
+    }
+  ],
+  "scores": [
+    {
+      "identifier": "MSK",
+      "sections": ["MANAJERIAL", "SOSIAL_KULTURAL"],
+      "maximum": 180,
+      "cites": [
+        {
+          "document": "K347",
+          "at": "Diktum KEDUA PULUH EMPAT, p. 7",
+          "quote": "180 (seratus delapan puluh) untuk seleksi kompetensi manajerial dan sosial kultural"
+        }
+      ],
+      "demands": ["part-score"]
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "SELEKSI_KOMPETENSI",
+      "title": "Seleksi Kompetensi Teknis, Manajerial, dan Sosial Kultural",
+      "timeLimit": {
+        "seconds": 7200,
+        "cites": [
+          {
+            "document": "K347",
+            "at": "Diktum KETUJUH BELAS, p. 6",
+            "quote": "Seleksi kompetensi teknis, manajerial dan sosial kultural sebagaimana dimaksud pada Diktum KETIGA BELAS dilaksanakan dalam durasi waktu 120 (seratus dua puluh) menit."
+          },
+          {
+            "document": "K347",
+            "at": "Diktum KEDUA PULUH, p. 6",
+            "quote": "Seleksi kompetensi teknis, manajerial dan sosial kultural bagi pelamar penyandang disabilitas sensorik netra dilaksanakan dalam durasi waktu 150 (seratus lima puluh) menit."
+          }
+        ],
+        "demands": ["time-limit-of-a-part", "extra-time-per-part"],
+        "note": "One limit covers the three sections; no document of the owners gives a time to a section. Applicants with a visual sensory disability have 150 minutes."
+      },
+      "sections": [
+        {
+          "identifier": "TEKNIS",
+          "title": "Kompetensi Teknis",
+          "questions": {
+            "count": 90,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH DUA, p. 6",
+                "quote": "seleksi kompetensi teknis sejumlah 90 (sembilan puluh) butir soal"
+              }
+            ],
+            "note": "An applicant for the job Pengelola Umum Operasional has 45, for 225 points at most and 445 in all (Diktum KEDUA PULUH ENAM to KEDUA PULUH DELAPAN, pp. 7 and 8)."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "G2018",
+                  "at": "p. 18, and Gambar 3",
+                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "Gambar 3 shows the options A to E of a question of SKD on the same CAT BKN; no document of the owners states the number of options of a PPPK question."
+            }
+          ],
+          "scoring": {
+            "correct": 5,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
+                "quote": "untuk materi soal seleksi kompetensi teknis, bobot jawaban benar bernilai 5 (lima) dan salah atau tidak menjawab bernilai 0 (nol)"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 450,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH EMPAT, p. 7",
+                "quote": "450 (empat ratus lima puluh) untuk seleksi kompetensi teknis"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "A certified teacher of a central agency is given up to the whole of it for the certificate (Diktum KEDUA PULUH LIMA, p. 7), which the reference simulation does not add."
+          }
+        },
+        {
+          "identifier": "MANAJERIAL",
+          "title": "Kompetensi Manajerial",
+          "questions": {
+            "count": 25,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH DUA, p. 6",
+                "quote": "seleksi kompetensi manajerial sejumlah 25 (dua puluh lima) butir soal"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "G2018",
+                  "at": "p. 18",
+                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
+                },
+                {
+                  "document": "K347",
+                  "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
+                  "quote": "bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 4 (empat)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "Four options carry the weights from 1 to 4; no document of the owners states the number of options of a PPPK question."
+            }
+          ],
+          "scoring": {
+            "weights": [4, 3, 2, 1],
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
+                "quote": "untuk materi soal seleksi kompetensi manajerial, sosial kultural, dan wawancara, bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 4 (empat), serta tidak menjawab bernilai 0 (nol)"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 100,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH DUA and KEDUA PULUH TIGA, pp. 6 and 7",
+                "quote": "seleksi kompetensi manajerial sejumlah 25 (dua puluh lima) butir soal"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "25 questions of at most 4 points; the decree states 180 for Manajerial and Sosial Kultural together, the score MSK."
+          }
+        },
+        {
+          "identifier": "SOSIAL_KULTURAL",
+          "title": "Kompetensi Sosial Kultural",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH DUA, p. 6",
+                "quote": "seleksi kompetensi sosial kultural sejumlah 20 (dua puluh) butir soal"
+              }
+            ]
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/1/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" },
+          "maximum": {
+            "points": 80,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH DUA and KEDUA PULUH TIGA, pp. 6 and 7",
+                "quote": "seleksi kompetensi sosial kultural sejumlah 20 (dua puluh) butir soal"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "20 questions of at most 4 points."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "SELEKSI_WAWANCARA",
+      "title": "Wawancara",
+      "timeLimit": {
+        "seconds": 600,
+        "cites": [
+          {
+            "document": "K347",
+            "at": "Diktum KEDELAPAN BELAS, p. 6",
+            "quote": "Wawancara sebagaimana dimaksud pada Diktum KEEMPAT BELAS dilaksanakan dalam durasi waktu 10 (sepuluh) menit."
+          },
+          {
+            "document": "K347",
+            "at": "Diktum KEDUA PULUH SATU, p. 6",
+            "quote": "Wawancara bagi pelamar penyandang disabilitas sensorik netra dilaksanakan dalam durasi waktu 15 (lima belas) menit."
+          }
+        ],
+        "demands": ["time-limit-of-a-part", "extra-time-per-part"],
+        "note": "Applicants with a visual sensory disability have 15 minutes."
+      },
+      "sections": [
+        {
+          "identifier": "WAWANCARA",
+          "title": "Wawancara",
+          "questions": {
+            "count": 10,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH DUA, p. 6",
+                "quote": "wawancara sejumlah 10 (sepuluh) butir soal"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "P18",
+                  "at": "Pasal 35 ayat (3), p. 17",
+                  "quote": "Wawancara sebagaimana dimaksud pada ayat (2) dilaksanakan dengan metode CAT BKN."
+                },
+                {
+                  "document": "K347",
+                  "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
+                  "quote": "bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 4 (empat)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "The interview is a set of questions on the computer, and four options carry the weights from 1 to 4; no document of the owners states the number of options."
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" },
+          "maximum": {
+            "points": 40,
+            "cites": [
+              {
+                "document": "K347",
+                "at": "Diktum KEDUA PULUH EMPAT, p. 7",
+                "quote": "40 (empat puluh) untuk wawancara"
+              }
+            ],
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    }
+  ]
+}

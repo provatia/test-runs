@@ -1,0 +1,37 @@
+{
+  "title": "A hottext interaction whose response starts as its default, W2, shows W2 selected, so that selecting W3 records both",
+  "features": ["Q-11"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.4 Hot Text Interaction",
+      "quote": "The interaction is initialized from the 'defaultValue' of the associated response variable, a NULL value indicating that no choices are selected (the usual case)."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["W2"]
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "W3"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["W2", "W3"]
+        }
+      }
+    }
+  }
+}

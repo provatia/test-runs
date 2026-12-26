@@ -1,0 +1,478 @@
+//! The results a candidate reads with their entry token: each attempt with
+//! the outcomes its test names for candidates, and the review of one.
+
+use std::collections::BTreeMap;
+
+use axum::Json;
+use axum::extract::State;
+use provatia_kernel_client::{
+    AttemptId, BaseType, Cardinality, ContentDescription, EarlierTokens, QtiIdentifier,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::PgConnection;
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+
+use super::ranks::{self, DecidingAttempt, Placed};
+use super::{Results, ScoringVersions, Standing, Values, read_described, with_result};
+use crate::admission;
+use crate::admission::bearer::{Bearer, Presented};
+use crate::admission::candidate::AttemptAccess;
+use crate::api::kernel;
+use crate::api::path_id::PathId;
+use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::content::outcome_labels::{label_of, shortened};
+use crate::content::test_assembly::qti_document::PASS;
+use crate::examinations::entries::{self, AdmittedAttempt, Entry};
+use crate::examinations::{self, Examination, ExaminationState, SolutionsShown};
+use crate::id::{self, EntryId};
+use crate::marking::marks;
+use crate::safe_exam_browser::Hashes;
+use crate::score_reports::{self, endpoints::ReportAbsence};
+use crate::state::ApiState;
+
+/// The results a candidate reads of their entry.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct CandidateResults {
+    /// Whether the candidate may review each attempt, with the token
+    /// `POST /v1/entry/attempts/{attempt}/candidate-session-tokens` returns:
+    /// the examination lets its candidates read their responses.
+    reviewable: bool,
+    /// Whether that review shows the solutions and the explanations now.
+    solutions_readable: bool,
+    /// How many attempts more the entry may start with its access code, none
+    /// once the examination admits no new one.
+    #[schema(minimum = 0)]
+    attempts_left: i64,
+    /// A result for each completed attempt whose result is not cancelled.
+    results: Vec<CandidateResult>,
+    /// The entry's rank, in an examination whose candidates read theirs,
+    /// once the entry is ranked; its `cut` once the examination is closed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    rank: Option<Placed>,
+    /// Which attempt of each entry decides its rank, in an examination whose
+    /// candidates read their rank and may make several attempts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    ranked_attempt: Option<DecidingAttempt>,
+    /// The label of the cut, the rule of the testing programme it applies,
+    /// with the rank's `cut`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    cut_label: Option<String>,
+    /// Whether the entry's rank is still to come, in an examination whose
+    /// candidates read theirs: its result is not final or not yet compared
+    /// with the others, or a rescoring goes on. `false` where the attempt
+    /// that decides the rank was terminated, which leaves the entry without
+    /// one.
+    rank_to_come: bool,
+    /// When the rank is given for good, the examination's `closes_at`, in one
+    /// whose candidates read their rank, before its close: until then `rank`
+    /// is the one so far. Absent where the entry is left without one.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    rank_given_at: Option<OffsetDateTime>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/entry/results",
+    operation_id = "read_released_results",
+    tag = "candidate",
+    summary = "Read the released results",
+    description = "Once the entry's results are released, in an examination that lets its candidates read them, \
+                   the examination's title, the time each attempt completed, where its result stands, and the \
+                   outcomes the test declares for candidates, each with its label and declared maximum, \
+                   or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that \
+                   hold a value, and without one those that rest on a score still awaited, 20 at most, with the \
+                   comments of its markers where the examination's candidates read them; whether \
+                   the candidate may review the attempts, and with the solutions; how many attempts they may still \
+                   make; and, in an examination whose candidates read their rank, the entry's rank and the number \
+                   ranked, before the close so far and with the time of the close, and from it with whether it is \
+                   within the rank's cut and the cut's label where the rank states one, or whether the rank is \
+                   still to come. Ranks are computed within 30 seconds of a result, and returned again once a \
+                   rescoring has ended; a terminated attempt leaves the entry without one.",
+    responses(
+        (status = 200, description = "The results", body = CandidateResults),
+        (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`"),
+        KernelProblems,
+    ),
+    security(("entry_token" = [])),
+)]
+pub(crate) async fn results(
+    State(state): State<ApiState>,
+    presented: Presented,
+    hashes: Hashes,
+) -> Result<Json<CandidateResults>, ApiError> {
+    let (bearer, mut transaction) = Bearer::begin(&state, presented, &hashes).await?;
+    let organization = bearer.organization;
+    let (entry, examination) = released(&mut transaction, bearer.token.entry).await?;
+    let admitted = entries::list_attempts_of_each(&mut transaction, &[entry.id])
+        .await?
+        .remove(&entry.id)
+        .unwrap_or_default();
+    let read_rank = examination
+        .settings
+        .rank
+        .as_ref()
+        .filter(|rank| rank.shown_to_candidates);
+    let closed = examination.state == ExaminationState::Closed;
+    let deciding = DecidingAttempt::of(examination.settings.solutions_shown);
+    let is_ranked = read_rank.is_some()
+        && deciding
+            .among(&admitted)
+            .is_some_and(|attempt| !attempt.terminated);
+    let rank = if is_ranked {
+        ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
+            .await?
+            .remove(&entry.id)
+    } else {
+        None
+    };
+    let reported = if examination.settings.score_reports {
+        Some(score_reports::endpoints::load_of_entry(&mut transaction, entry.id).await?)
+    } else {
+        None
+    };
+    let mut comments: BTreeMap<AttemptId, Vec<MarkerComment>> = BTreeMap::new();
+    if examination.settings.marker_comments_shown {
+        for shown in marks::list_shown(&mut transaction, entry.id).await? {
+            comments
+                .entry(shown.attempt)
+                .or_default()
+                .push(MarkerComment {
+                    number: shown.number,
+                    comment: shown.comment,
+                    score_corrected: shown.corrected,
+                });
+        }
+    }
+    let client = kernel::client_in(&state, &mut transaction, organization).await?;
+    transaction.commit().await?;
+    let reader = (&state, &client);
+    let (results, versions) =
+        read_described(reader, organization, &examination, &with_result(&admitted)).await?;
+    let mut rank = rank.and_then(|computed| computed.beside(read_rank, &results));
+    if let Some(rank) = rank.as_mut().filter(|_| !closed) {
+        rank.cut = None;
+    }
+    let cut_label = rank
+        .as_ref()
+        .and_then(|rank| rank.cut)
+        .and(read_rank)
+        .and_then(|read| read.cut.as_ref())
+        .map(|cut| cut.label.clone());
+    let attempts_left = if admission::admission_closed(&examination, &entry) {
+        0
+    } else {
+        i64::from(examination.settings.attempt_limit) - entry.attempts
+    };
+    let mut results = candidate_results(
+        &examination,
+        (&versions, results),
+        (admitted, reported.as_ref()),
+    );
+    for result in &mut results {
+        result.marker_comments = comments.remove(&result.attempt).unwrap_or_default();
+    }
+    Ok(Json(CandidateResults {
+        reviewable: examination.settings.candidates_read.responses(),
+        solutions_readable: versions.show_solutions()
+            && match examination.settings.solutions_shown {
+                None => false,
+                Some(SolutionsShown::AtClose) => closed,
+                Some(SolutionsShown::AtCompletion) => true,
+            },
+        attempts_left: attempts_left.max(0),
+        rank_to_come: is_ranked && rank.is_none(),
+        rank,
+        ranked_attempt: read_rank
+            .filter(|_| examination.settings.attempt_limit > 1)
+            .map(|_| deciding),
+        cut_label,
+        rank_given_at: is_ranked
+            .then(|| examination.settings.window.closes_at())
+            .filter(|_| !closed),
+        results,
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/entry/attempts/{attempt}/candidate-session-tokens",
+    operation_id = "issue_review_token",
+    tag = "candidate",
+    summary = "Review an attempt",
+    description = "Once the entry's results are released, in an examination that lets its candidates read their \
+                   responses, has the kernel issue a new candidate session token of a completed attempt of the \
+                   entry, which revokes the earlier ones, and returns it with the kernel's base URL: with it the \
+                   player shows each item with the candidate's response, and the correct responses when the \
+                   examination lets its candidates read them.",
+    params(("attempt" = id::AttemptId, Path, description = "The attempt, as a released result names it")),
+    responses(
+        (status = 200, description = "The kernel, the attempt, and its new candidate session token", body = AttemptAccess),
+        (status = 404, description = "No completed attempt of the entry whose result is not cancelled has the identifier: `not_found`"),
+        (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`; or it lets them read the score alone: `attempt_not_reviewable`"),
+        KernelProblems,
+    ),
+    security(("entry_token" = [])),
+)]
+pub(crate) async fn review(
+    State(state): State<ApiState>,
+    presented: Presented,
+    hashes: Hashes,
+    named: Result<PathId<id::AttemptId>, ApiError>,
+) -> Result<Json<AttemptAccess>, ApiError> {
+    let (bearer, mut transaction) = Bearer::begin(&state, presented, &hashes).await?;
+    let PathId(id) = named?;
+    let attempt = AttemptId::from(id.to_string());
+    let organization = bearer.organization;
+    let (entry, examination) = released(&mut transaction, bearer.token.entry).await?;
+    if !examination.settings.candidates_read.responses() {
+        return Err(ApiError::new(
+            Code::AttemptNotReviewable,
+            "the examination lets its candidates read their score alone",
+        ));
+    }
+    // A token of an attempt that is open is given with its admission alone.
+    entries::list_attempts_of_each(&mut transaction, &[entry.id])
+        .await?
+        .remove(&entry.id)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|made| made.id == attempt && made.completed && !made.cancelled())
+        .ok_or_else(|| {
+            ApiError::not_found(format!("the entry has no result of the attempt {id}"))
+        })?;
+    let client = kernel::client_in(&state, &mut transaction, organization).await?;
+    transaction.commit().await?;
+    let issued = client
+        .issue_candidate_session_token(&attempt, EarlierTokens::Revoked)
+        .await
+        .map_err(|error| kernel::failure(&error))?;
+    Ok(Json(AttemptAccess {
+        kernel_url: state.kernel.url().as_url().to_string(),
+        attempt,
+        candidate_session_token: issued.token,
+    }))
+}
+
+/// The entry `entry`, of the organisation `transaction` acts for, with its
+/// examination, when its candidate may read its results; refused with 409
+/// and `results_not_released` otherwise.
+async fn released(
+    transaction: &mut PgConnection,
+    entry: EntryId,
+) -> Result<(Entry, Examination), ApiError> {
+    let entry = entries::load(transaction, entry)
+        .await?
+        .ok_or_else(not_released)?;
+    let examination = examinations::load(transaction, entry.examination)
+        .await?
+        .ok_or_else(not_released)?;
+    if admission::results_readable(&entry, &examination) {
+        Ok((entry, examination))
+    } else {
+        Err(not_released())
+    }
+}
+
+/// The refusal of a candidate who may read no result of their entry.
+fn not_released() -> ApiError {
+    ApiError::new(
+        Code::ResultsNotReleased,
+        "no result of the entry is released for its candidate to read",
+    )
+}
+
+/// A result a candidate reads: the examination's title, when the attempt
+/// completed, where its result stands, and the outcomes the examination
+/// names for its candidates.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct CandidateResult {
+    /// The attempt.
+    #[schema(value_type = id::AttemptId)]
+    attempt: AttemptId,
+    /// The examination's title.
+    examination_title: String,
+    /// When the attempt completed.
+    #[serde(with = "time::serde::rfc3339")]
+    completed_at: OffsetDateTime,
+    /// Where the result stands: `final`, or `awaiting_marking` while a score
+    /// may still change it; never `cancelled`, which no candidate reads.
+    status: Standing,
+    /// The outcomes the test declares for candidates, in its order, 20 at
+    /// most: those that hold a value, and those that rest on a score still
+    /// awaited. Where the test declares none, its `SCORE`, if it declares
+    /// one.
+    outcomes: Vec<CandidateOutcome>,
+    /// The last comment of the marks that made the score of each response a
+    /// person marked, in the order the attempt presented them, in an
+    /// examination whose candidates read them, and where its marker was told
+    /// so; absent when there is none, and in a result whose candidate chooses
+    /// whether to cancel it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    marker_comments: Vec<MarkerComment>,
+    /// The number of its score report, which
+    /// `POST /v1/entry/reports/{report_number}/document` downloads, in an
+    /// examination whose results are issued as reports, once one is issued.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    report_number: Option<String>,
+    /// Why it has no score report, in an examination whose results are
+    /// issued as reports.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    report_absence: Option<ReportAbsence>,
+}
+
+/// The comment of a marker, which the candidate reads.
+#[derive(Debug, Serialize, ToSchema)]
+struct MarkerComment {
+    /// The question's number in the examination's test, unless each attempt
+    /// may be given its questions in an order of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1)]
+    number: Option<u32>,
+    /// The comment, as plain text.
+    comment: String,
+    /// Whether a score of the response was corrected after it was written.
+    score_corrected: bool,
+}
+
+/// An outcome a candidate reads.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct CandidateOutcome {
+    /// The outcome's identifier, such as `SCORE`.
+    pub(crate) identifier: String,
+    /// The label the test gives it, its `interpretation`, in the language
+    /// its author writes in; absent for what the candidate's interface labels
+    /// in its own language: the `SCORE` of a test that names no outcome for
+    /// candidates, and a boolean `PASS` that the test gives none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) label: Option<String>,
+    /// Its value, in the JSON binding of QTI values; absent while it rests on
+    /// a score still awaited.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = provatia_api::QtiValue, required = false, nullable = false)]
+    pub(crate) value: Option<Value>,
+    /// The greatest value the test declares it normally takes, if it does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) maximum: Option<f64>,
+}
+
+/// The outcomes a candidate reads of a result at most, which the one page of
+/// a score report holds with the longest labels.
+pub(crate) const MAX_OUTCOMES_READ: usize = 20;
+
+/// The outcome a candidate reads of a test that names none for candidates.
+const SCORE: &str = "SCORE";
+
+/// The view of the outcomes a candidate reads.
+const CANDIDATE: &str = "candidate";
+
+/// The outcomes the candidates of an examination of the test `described` read,
+/// each with its label, in order (`specs/platform/results-release` "Outcomes
+/// candidates read"): those of single cardinality whose `view` names
+/// `candidate`, each labelled by its `interpretation` or its identifier, or
+/// else its `SCORE`, if it declares one, as interpretation INT-102 of the
+/// conformance suite reads QTI. That `SCORE`, and a boolean [`PASS`] without
+/// an `interpretation`, have no label.
+pub(crate) fn outcomes_for_candidates(
+    described: &ContentDescription,
+) -> Vec<(QtiIdentifier, Option<String>)> {
+    let for_candidates: Vec<_> = described
+        .outcomes
+        .iter()
+        .filter(|outcome| {
+            outcome.cardinality == Cardinality::Single
+                && outcome
+                    .view
+                    .as_ref()
+                    .is_some_and(|views| views.iter().any(|view| view == CANDIDATE))
+        })
+        .map(|outcome| {
+            let says_passed =
+                outcome.identifier.as_str() == PASS && outcome.base_type == Some(BaseType::Boolean);
+            let identifier = (!says_passed).then(|| shortened(outcome.identifier.as_str()));
+            let label = label_of(outcome).or(identifier);
+            (outcome.identifier.clone(), label)
+        })
+        .collect();
+    if !for_candidates.is_empty() {
+        return for_candidates;
+    }
+    described
+        .outcome(SCORE)
+        .map(|score| (score.identifier.clone(), None))
+        .into_iter()
+        .collect()
+}
+
+/// What a candidate reads of a result of the test `described` whose outcomes
+/// are `outcomes`, of which `unsettled` rest on a score still awaited
+/// (`specs/platform/results-release` "Scores without a value").
+pub(crate) fn outcomes_read(
+    described: &ContentDescription,
+    outcomes: &Values,
+    unsettled: &[QtiIdentifier],
+) -> Vec<CandidateOutcome> {
+    let settled = |identifier: &_| super::settled(outcomes, unsettled, identifier);
+    outcomes_for_candidates(described)
+        .into_iter()
+        .filter(|(identifier, _)| unsettled.contains(identifier) || settled(identifier).is_some())
+        .map(|(identifier, label)| CandidateOutcome {
+            value: settled(&identifier).map(|value| value.0.clone()),
+            maximum: described
+                .outcome(identifier.as_str())
+                .and_then(|outcome| outcome.maximum),
+            identifier: identifier.as_str().to_owned(),
+            label,
+        })
+        .take(MAX_OUTCOMES_READ)
+        .collect()
+}
+
+/// The results a candidate reads, of `examination`: each completed attempt
+/// of `admitted`, those their entry was admitted to, whose result, as
+/// [`read_described`] gave it with the versions that scored it, is not
+/// cancelled, and, where the examination issues score reports, the number of
+/// its issued one in `reported`, by attempt.
+pub(super) fn candidate_results(
+    examination: &Examination,
+    (versions, mut results): (&ScoringVersions, Results),
+    (admitted, reported): (Vec<AdmittedAttempt>, Option<&BTreeMap<AttemptId, String>>),
+) -> Vec<CandidateResult> {
+    super::numbered(admitted, &mut results)
+        .into_iter()
+        .filter_map(|numbered| Some((numbered.attempt, numbered.result?)))
+        .filter(|(_, result)| result.standing != Standing::Cancelled)
+        .map(|(attempt, result)| CandidateResult {
+            report_number: reported.and_then(|issued| issued.get(&attempt.id).cloned()),
+            report_absence: reported.and_then(|issued| {
+                if attempt.terminated {
+                    Some(ReportAbsence::Terminated)
+                } else {
+                    (!issued.contains_key(&attempt.id)).then_some(ReportAbsence::Pending)
+                }
+            }),
+            attempt: attempt.id,
+            examination_title: examination.settings.title.clone().into(),
+            completed_at: result.completed_at,
+            status: match result.standing {
+                Standing::AwaitingOutcome => Standing::AwaitingMarking,
+                standing => standing,
+            },
+            outcomes: outcomes_read(versions.of(&result), &result.outcomes, &result.unsettled),
+            marker_comments: Vec::new(),
+        })
+        .collect()
+}

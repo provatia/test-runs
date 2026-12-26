@@ -1,0 +1,221 @@
+/**
+ * A response reserved to the marker, at a path of its own, so that a page
+ * loaded again shows it again: the question with its rubric and the answer,
+ * and beside it the mark. Once it is recorded, the next response of the
+ * question opens by itself.
+ */
+import type { MarkingProgress, TakenResponse } from "@provatia/platform-client";
+import { Fragment, type ReactNode } from "react";
+
+import { useLoaded } from "../../../api/loading.ts";
+import { useOperation } from "../../../api/operation.ts";
+import { RefusalNotice } from "../../../api/refusal.tsx";
+import { Button } from "../../../components/index.ts";
+import { useDrafts } from "../../../forms/draft-store.tsx";
+import { FileButton } from "../../../forms/file-button.tsx";
+import { filesOf, ItemShown } from "../../../item/item-shown.tsx";
+import { Recording } from "../../../item/recording.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { Page, UnreadPage } from "../../../navigation/page.tsx";
+import { useNavigate } from "../../../navigation/routing.tsx";
+import { shownClock } from "../../../time/shown.ts";
+import { useToast } from "../../../toast.tsx";
+import { questionName } from "../question.ts";
+import { UnscannedFiles } from "../unscanned-files.tsx";
+import { markDraft, MarkForm } from "./mark-form.tsx";
+import { awaitingOf, useTaking } from "./taking.ts";
+
+/** What `mark`, which `label` names, gives each outcome, and its comment. */
+function MarkGiven({
+  label,
+  mark: { values, comment },
+}: {
+  readonly label: string;
+  readonly mark: NonNullable<TakenResponse["marks"]>[number];
+}): ReactNode {
+  const words = examinationsStrings.useStrings().marking;
+  const number = new Intl.NumberFormat(useLanguage());
+  return (
+    <dl className="staff-facts">
+      {Object.entries(values).map(([outcome, value]) => (
+        <Fragment key={outcome}>
+          <dt>{label}</dt>
+          <dd>
+            {Object.keys(values).length === 1 ? null : `${outcome}: `}
+            {number.format(value)}
+          </dd>
+        </Fragment>
+      ))}
+      {comment === undefined ? null : (
+        <>
+          <dt>{words.comment}</dt>
+          <dd className="staff-written">{comment}</dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+/**
+ * The marks that `taken` was given: the two to decide between, in the order
+ * given, or the marker's own that a rescoring let go.
+ */
+function EarlierMarks({ taken }: { readonly taken: TakenResponse }): ReactNode {
+  const words = examinationsStrings.useStrings().marking;
+  const { marks, refused_mark: refused } = taken;
+  return (
+    <>
+      {marks === undefined ? null : (
+        <section className="staff-section">
+          <h2>{words.marks}</h2>
+          <p>{words.adjudicationPurpose}</p>
+          {marks.map((mark, index) => (
+            <MarkGiven
+              key={index}
+              label={words.markNumber(String(index + 1))}
+              mark={mark}
+            />
+          ))}
+        </section>
+      )}
+      {refused === undefined ? null : (
+        <section className="staff-section">
+          <h2>{words.refusedMark}</h2>
+          <p>{words.refusedMarkReason}</p>
+          <MarkGiven label={words.yourMark} mark={refused} />
+        </section>
+      )}
+    </>
+  );
+}
+
+/** The screen of the response `response` to `item` of `examination`. */
+export function TakenResponseScreen({
+  examination,
+  item,
+  response,
+}: {
+  readonly examination: string;
+  /** The item's key in the examination's test. */
+  readonly item: string;
+  readonly response: string;
+}): ReactNode {
+  const strings = useStrings();
+  const areaStrings = examinationsStrings.useStrings();
+  const words = areaStrings.marking;
+  const language = useLanguage();
+  const say = useToast();
+  const { value: taken, refusal } = useLoaded<TakenResponse>(
+    `/v1/responses/${response}`,
+  );
+  const progress = useLoaded<MarkingProgress>(
+    `/v1/examinations/${examination}/marking-progress`,
+    { isAside: true },
+  );
+  const taking = useTaking(examination);
+  const navigate = useNavigate();
+  const returning = useOperation();
+  const drafts = useDrafts();
+  const list = `/examinations/${examination}/marking`;
+  const parent = { to: list, title: taken?.examination_title ?? words.title };
+  if (taken === undefined) {
+    const { title } = words;
+    return refusal?.status === 404 ? (
+      <Page title={title} parent={parent}>
+        <p>{words.notReserved}</p>
+      </Page>
+    ) : (
+      <UnreadPage title={title} parent={parent} refusal={refusal} />
+    );
+  }
+
+  const purpose = taken.marks === undefined ? "mark" : "adjudication";
+  const counted = progress.value?.items.find((each) => each.item === item);
+  const left = counted === undefined ? 0 : awaitingOf(counted)[purpose];
+  const files = filesOf(taken.responses);
+  const recorded = async (mark: string) => {
+    // Said before the next response is asked for, which may take a while.
+    say(words.recorded(mark));
+    const next = await taking.take(item, purpose);
+    if (next?.ok !== true) {
+      // What is left is with another marker. The list says why another
+      // answer gave none, as one that was lost.
+      if (next?.problem?.code === "no_response_to_mark" && left > 1) {
+        say(`${words.recorded(mark)} ${strings.problems.no_response_to_mark}`);
+      }
+      navigate(list);
+    }
+  };
+  const giveBack = async () => {
+    const returned = await returning.send(
+      "DELETE",
+      `/v1/responses/${taken.id}/reservation`,
+    );
+    if (returned !== undefined) {
+      drafts.discard(markDraft(taken.id));
+      say(words.returned);
+      navigate(list);
+    }
+  };
+  return (
+    <div className="staff-marking">
+      <div className="staff-response">
+        <Page
+          title={questionName(taken, areaStrings)}
+          parent={parent}
+          lead={left === 0 ? undefined : <p>{words.left(left)}</p>}
+        />
+        <ItemShown answered={taken} files={`/v1/responses/${taken.id}/files`} />
+        {files.length === 0 ? null : <UnscannedFiles />}
+        {files.map((file, index) => (
+          <Fragment key={file.id}>
+            {file.mime.startsWith("audio/") ? (
+              <Recording
+                path={`/v1/responses/${taken.id}/files/${file.id}`}
+                label={words.recording(String(index + 1))}
+              />
+            ) : null}
+            <FileButton
+              label={words.saveFile(
+                String(index + 1),
+                file.extension === undefined ? file.mime : `.${file.extension}`,
+              )}
+              path={`/v1/responses/${taken.id}/files/${file.id}`}
+              // Without an extension, the browser adds that of the media type,
+              // if it knows one.
+              name={[
+                `${taken.id}-${String(index + 1)}`,
+                ...(file.extension === undefined ? [] : [file.extension]),
+              ].join(".")}
+            />
+          </Fragment>
+        ))}
+      </div>
+      <div className="staff-rating">
+        <EarlierMarks taken={taken} />
+        <MarkForm
+          taken={taken}
+          onRecorded={(mark) => {
+            // The taking shows a refusal, and never rejects.
+            void recorded(mark);
+          }}
+        />
+        <div className="staff-aside">
+          {taken.reservation_ends_at === null ? null : (
+            <p>
+              {words.reservedUntil(
+                shownClock(taken.reservation_ends_at, language),
+              )}
+            </p>
+          )}
+          <RefusalNotice refusal={returning.refusal} />
+          <Button variant="text" onPress={giveBack}>
+            {words.return}
+          </Button>
+          <p>{words.returnPurpose}</p>
+        </div>
+      </div>
+    </div>
+  );
+}

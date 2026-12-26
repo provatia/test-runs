@@ -1,0 +1,64 @@
+{
+  "title": "Re-evaluating a closed session against a version whose correct response is the response given yields the outcomes of a correct response; a version that declares the response variable with another base type is refused and changes nothing",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "Once in the closed state the values of the response variables are fixed."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "match_correct.xml"
+    }
+  ],
+  "scenarios": [
+    "qti/item-processing#Corrected answer key",
+    "qti/item-processing#Different response variable"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "Canberra" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 0 } } } }
+      }
+    },
+    {
+      "at": "2026-01-05T10:00:00Z",
+      "input": { "type": "reevaluate", "document": "item-corrected.xml" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "RESPONSE": { "base": { "identifier": "Canberra" } },
+            "SCORE": { "base": { "float": 1 } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T10:05:00Z",
+      "input": { "type": "reevaluate", "document": "item-string.xml" },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "state": "closed",
+          "variables": {
+            "RESPONSE": { "base": { "identifier": "Canberra" } },
+            "SCORE": { "base": { "float": 1 } }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "title": "A right answer scores 1, and a wrong one and none 0: 3 in Penalaran Verbal, 2 in Penalaran Kuantitatif, 1 in Pemecahan Masalah, and 6 in all, with an answer changed after others were opened",
+  "session": {
+    "at": "2026-05-04T08:30:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-05-04T08:30:30+07:00",
+      "answers": {
+        "VERBAL": "BBA.A.................."
+      }
+    },
+    {
+      "at": "2026-05-04T08:30:35+07:00",
+      "answers": {
+        "VERBAL": "A......................"
+      }
+    },
+    {
+      "at": "2026-05-04T08:31:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-05-04T08:32:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-05-04T08:32:30+07:00",
+      "answers": {
+        "KUANTITATIF": "A........A..............A"
+      }
+    },
+    {
+      "at": "2026-05-04T08:33:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-05-04T08:34:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-05-04T08:34:30+07:00",
+      "answers": {
+        "MASALAH": "B...A......."
+      }
+    },
+    {
+      "at": "2026-05-04T08:35:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "VERBAL": {
+              "base": {
+                "float": 3
+              }
+            },
+            "KUANTITATIF": {
+              "base": {
+                "float": 2
+              }
+            },
+            "MASALAH": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 6
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "title": "A match interaction of the class for it is a table, with the choices of its second set as headings, unless they are hidden, and the choices of another stand on the side its class names",
+  "features": ["I-19", "Q-13"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.8.1 Non-Tabular Match Interaction Choice | Target Positioning",
+      "quote": "The first Simple Match Set choices are displayed to the right of the second Simple Match Set choices."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.8.2 Tabular Match Interactions",
+      "quote": "Render a visual table with the choices of the first Simple Match Set as the table row headers, and the choices of the second Simple Match Set as the table column headers."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.8.2 Tabular Match Interactions",
+      "quote": "Do not display the top row of the table where the column headers are displayed."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.8.2 Tabular Match Interactions",
+      "quote": "Custom text to be rendered in the top-left header cell of the table (headings must be visible)."
+    }
+  ],
+  "interpretations": ["INT-153"],
+  "viewportWidth": 1000,
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "associate",
+      "interaction": "PLAYS",
+      "pair": ["P", "T"]
+    },
+    {
+      "type": "associate",
+      "interaction": "MOONS",
+      "pair": ["D", "M"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "PLAYS": {
+        "list": {
+          "directedPair": [["P", "T"]]
+        }
+      },
+      "MOONS": {
+        "list": {
+          "directedPair": [["D", "M"]]
+        }
+      }
+    },
+    "shown": [
+      {
+        "text": "Characters",
+        "above": "Capulet"
+      },
+      {
+        "text": "Characters",
+        "beside": "Romeo and Juliet"
+      },
+      {
+        "text": "Romeo and Juliet",
+        "beside": "The Tempest"
+      },
+      {
+        "text": "Capulet",
+        "above": "Prospero"
+      },
+      {
+        "role": "radio",
+        "name": "Romeo and Juliet",
+        "beside": "Capulet"
+      },
+      {
+        "role": "radio",
+        "name": "The Tempest",
+        "beside": "Prospero"
+      },
+      {
+        "role": "radio",
+        "name": "Jupiter",
+        "beside": "Io"
+      },
+      {
+        "role": "radio",
+        "name": "Mars",
+        "beside": "Deimos"
+      },
+      {
+        "role": "radio",
+        "name": "With rings",
+        "beside": "Saturn"
+      }
+    ],
+    "hidden": [
+      {
+        "text": "Jupiter",
+        "above": "Io"
+      },
+      {
+        "text": "Mars",
+        "above": "Io"
+      }
+    ]
+  }
+}

@@ -1,0 +1,609 @@
+# Operating
+
+How to keep an [installed](installing.md) Provatia running: its commands and customers, what to watch, backups and upgrades, the keys, and what to do when a machine is lost.
+
+## Commands
+
+A command of a service is given to its image, from the root of the checkout that [installed](installing.md#on-one-machine) it:
+
+```sh
+installation/installation.sh compose run --rm --no-deps kernel tenant list
+```
+
+`compose` hands what follows to `docker compose`, with the installation's files, passwords, and keys.
+
+| Exit status | Means |
+|---|---|
+| 0 | It is done |
+| 2 | It is refused for the configuration, for what it was given, or for what it found, such as an identifier the service does not have. Nothing has changed, and the same command is refused again |
+| 1 | It failed otherwise, as at a database that does not answer |
+
+A command that takes a secret reads it from the first line of standard input, where it enters neither the shell's history nor the process list. What a command lists or reads it prints as JSON, an object on a line for each.
+
+Every service has these:
+
+| Command | Does |
+|---|---|
+| `serve` | Serves until `SIGINT` or `SIGTERM`, and does the work that no request triggers. It stops before it serves when its database cannot be reached |
+| `migrate` | Applies the migrations that the database lacks. Given again, it changes nothing |
+| `replace-key` | [Seals every secret under the new key](#replacing-a-key), and prints how many |
+| `replace-lost-key` | [Goes on without the secrets of a lost key](#losing-a-key) |
+| `openapi`, of the kernel and the assessment platform | Prints the OpenAPI description of the HTTP API |
+| `--version` | Prints the version of the release |
+
+All but the last two refuse a database that does not fit the release, naming the migration. `migrate` applies what is lacking, and refuses a database that a later release has migrated:
+
+| The database | Do |
+|---|---|
+| Lacks a migration | Run the service's `migrate` |
+| Holds a migration of a later release that does not declare the kernel compatible | Install that release |
+| Holds a migration as it stood before an edit | Restore the migration, or, in development, create the database anew |
+
+### Of the kernel
+
+Each can be repeated. But for `tenant delete`, which has no endpoint, they act as the [operator endpoints](kernel-api/operator.md) of the same names, without the operator credential.
+
+| Command | Does |
+|---|---|
+| `tenant create --name <name> [--database <database>]` | Creates a tenant on a configured database, `main` by default, and prints its identifier |
+| `tenant list` | Prints each tenant |
+| `tenant suspend --tenant <tenant>`, `tenant reinstate --tenant <tenant>` | Suspends a tenant, whose requests every instance then refuses, or ends its suspension, and prints it |
+| `tenant usage --tenant <tenant> --month <month>` | Prints how many attempts of a tenant started in a month, such as `2026-11`, and how many bytes it stores now ([Reading the use of a tenant](kernel-api/operator.md#reading-the-use-of-a-tenant)) |
+| `tenant delete --tenant <tenant> [--even-if-open]` | [Deletes a tenant](kernel.md#deleting-a-tenant) with everything the kernel holds of it, and logs how much |
+| `credential issue --tenant <tenant> --scope <scope>... [--expires-at <time>] [--even-if-another-starts-attempts]` | Issues an API credential, and prints its secret, which is shown only then. A second one with `attempts:write` is [refused](kernel-api/operator.md#issuing-an-api-credential), unless the last option says that it replaces the first |
+| `credential list --tenant <tenant>` | Prints each API credential, without its secret |
+| `credential revoke --tenant <tenant> --credential <credential>` | Revokes an API credential, and prints it |
+
+### Of the assessment platform
+
+| Command | Does |
+|---|---|
+| `organization create --name <name>` | Creates an [organisation](#organisations) bound to the tenant of the API credential given, and prints its identifier |
+| `organization list` | Prints each organisation: its identifier, name, tenant, and `created_at` |
+| `organization rename --organization <organization> --name <name>` | Gives the organisation another name, which candidates read once their access code is accepted, and score reports issued from then on hold; those issued keep the name they were issued with |
+| `organization replace-credential --organization <organization>` | Replaces the organisation's API credential with the one given |
+| `organization remove --organization <organization> [--even-if-published]` | [Removes the organisation](#removing-an-organisation) with everything the platform stores of it, and prints its tenant |
+| `organization rotate-report-key --organization <organization>` | Stores a new [report key](platform-api/results.md#score-reports) of the organisation, published at once and signing from a minute after, and prints its identifier |
+| `organization revoke-report-key --organization <organization> --key <key>` | Signs each issued report the earlier key signed again under the current one, keeping its number, and then removes the key from the key set and erases its private part. It refuses the current key and one newer. Run again after an interruption, it goes on |
+| `staff create-administrator --organization <organization> --email-address <address> --display-name <name>` | Creates an administrator, and prints their [invitation link](installing.md#the-first-organisation) |
+| `staff reset --email-address <address>` | Resets a staff member's sign-in, and prints their [reset link](#recovering-a-staff-members-sign-in) |
+
+### Of the LTI tool
+
+| Command | Does |
+|---|---|
+| `platform register`, `list`, `update`, `remove` | [Manages the learning platforms](lti-tool.md#learning-platforms) |
+| `platform export` | [Takes out](lti-tool.md#taking-data-out) the links and attempts of a learning platform, with their learners |
+| `link bind` | [Binds a resource link to a delivery](lti-tool.md#resource-links) |
+| `key rotate` | [Rotates the signing key](lti-tool.md#signing-keys), and prints the new one's identifier |
+
+## Organisations
+
+An organisation is bound to one tenant of the kernel, and a tenant to one organisation, through an API credential with the scopes that [its creation](installing.md#the-first-organisation) gives it:
+
+| Command | Refuses, changing nothing | Then |
+|---|---|---|
+| `create` | A credential the kernel does not return or that lacks a scope, and a tenant that has an organisation, which it names | The credential is stored sealed |
+| `replace-credential` | The same, and a credential of another tenant | The next request to the kernel carries the new one, issued with `--even-if-another-starts-attempts`, so the old one may be revoked |
+| `remove` | An organisation with a published examination, which it names, unless given `--even-if-published` | Every row of the organisation is gone, its audit trail included; the kernel keeps the tenant's content, deliveries, attempts, and results |
+
+### What an organisation uses
+
+`tenant usage` tells [how many attempts started in a month, and how many bytes are stored](kernel-api/operator.md#reading-the-use-of-a-tenant), of the tenant that `organization list` prints with each organisation. Nothing the platform itself holds is in those bytes, such as the photos of candidates.
+
+### Suspending an organisation
+
+To stop serving an organisation, as one that does not pay or does harm, [suspend its tenant](kernel-api/operator.md#suspending-and-reinstating-a-tenant) in the kernel, and reinstate it to go on. The platform has no suspension of its own:
+
+| Meanwhile | Is |
+|---|---|
+| A request that needs the kernel | Refused with 403 and `organization_suspended`. Staff read that the service is suspended and to ask who runs the installation, and candidates to ask whoever gave them the access code; no candidate is told why |
+| Any other request, such as a sign-in or a list of candidates | Served |
+| An open attempt | Kept, and its time goes on: one whose time ends meanwhile is completed. The page holds the answers given meanwhile on the candidate's device, and sends them once the tenant is reinstated; one whose question's time has ended by then is refused |
+| Time lost by an open attempt | Given back by an invigilator, who [grants time](platform-api/invigilation.md#granting-time) once the tenant is reinstated |
+| [Work no request triggers](platform.md#queued-work), and the [kernel's events](platform.md#following-the-kernel) | Held back, with no failure counted and no lag reported, and carried out within 5 minutes of the reinstatement |
+
+### Removing an organisation
+
+An organisation whose service ends as agreed has its examinations closed by its staff, and [everything it holds taken out](platform-api/data-export.md#an-organisation), before it is removed. Both need the kernel, which refuses them for a suspended tenant, so a suspended organisation is removed without them, or reinstated for them:
+
+1. Leave the tenant suspended, so that no candidate goes on with an attempt nobody would see the result of.
+2. Remove the organisation with `--even-if-published`. Its published examinations go with it.
+3. Read [what the tenant used](#what-an-organisation-uses) for its last bill, and [delete it](kernel.md#deleting-a-tenant) in the kernel with `--even-if-open`, which deletes the content, deliveries, attempts, and results.
+
+The removal and the deletion stay apart because each has a database of its own, and the platform reaches the kernel through its API alone; this order, which holds for every organisation, leaves nobody signed in to the platform and nothing following the tenant.
+
+### Recovering a staff member's sign-in
+
+An administrator resets the sign-in of a staff member who lost their authenticator or their password ([Staff members](platform-api/staff.md#staff-members)). When no administrator of an organisation can sign in, the operator resets one's:
+
+```sh
+installation/installation.sh compose run --rm --no-deps platform staff reset --email-address rina@example.org
+```
+
+A reset removes the password and the two-step verification secret, and ends the staff sessions, the device cookies, and the counts of failed sign-ins, so that the staff member signs in again only through the reset link the command prints, usable once within 24 hours.
+
+## Health
+
+Two endpoints of each service take no credential:
+
+| Endpoint | Answers | An orchestrator |
+|---|---|---|
+| `GET /health/live` | 200 while the process runs | Restarts an instance that does not answer |
+| `GET /health/ready` | 200 once what the service needs answers, and 503 when it has not within 10 seconds, and from a termination signal on. The log holds `a dependency is not reachable` for each that does not answer, with its name in `dependency` and the reason in `error`: of a database what its server says, or `pool timed out` when it does give a connection, and the instance's own are all in use | Sends requests only to an instance that answers 200 |
+
+| Service | Needs |
+|---|---|
+| Kernel | One of its databases. While another does not answer, its tenants are refused with `temporarily_unavailable`, and while the object store does not, the requests that need it |
+| Assessment platform | Its database. Staff members still sign in while the kernel cannot be reached |
+| LTI tool | Its database, and the signing key in it |
+
+An instance of the kernel starts only once every database and the object store have answered it, and ends with the reason otherwise, so that an upgrade to a wrong address stops at the first new instance.
+
+## Stopping
+
+`SIGINT` or `SIGTERM` stops an instance of any service, within the 30 seconds Kubernetes grants a pod by default:
+
+```mermaid
+flowchart LR
+  signal["SIGINT or SIGTERM"] --> unready["Readiness answers 503, and no worker claims a row"]
+  unready --> delay["Connections are accepted for 5 s more, while proxies learn of it, and each closes with its answer"]
+  delay --> waits["Waiting requests return, and a request that arrives within 1 s on an open connection is answered"]
+  waits --> progress["Requests in progress finish, within 20 s, that second included; one still running is dropped, which is logged"]
+  progress --> release["Workers release the rows they hold, for another instance to claim"]
+  release --> telemetry["The remaining telemetry is exported"]
+  telemetry --> exit["The process exits"]
+```
+
+An instance that does not listen yet, since it still waits for its database, exits at once.
+
+Docker ends a container 10 s after its signal unless told otherwise, and with it the requests in progress: `installation/compose.yaml` grants 30 s, and `docker run` does with `--stop-timeout 30`.
+
+## Backup
+
+One command writes a backup while the services serve:
+
+```sh
+installation/installation.sh backup /var/backups/provatia
+```
+
+It copies the server of PostgreSQL, and with it every database, as of one moment, and the object store after it, into a new directory named by that moment, such as `2027-01-11T0215`, which its owner alone can open. The directory given must be there, so that a disk that is not mounted is noticed:
+
+```mermaid
+flowchart LR
+  databases["Copy the server of PostgreSQL"] --> objects["Copy the object store"]
+  objects --> restore["Restore both into an empty installation"]
+  restore --> check["End again what was ended since, start the services, and read a result"]
+```
+
+- **One moment**, since each database names what another holds: an entry of the assessment platform names an attempt of the kernel. Dumps taken by `pg_dump` one after another, while candidates start, restore entries whose attempts the kernel does not have, and those candidates cannot go on.
+- **The object store second**, because an object is written before the row that names it. The copy then holds every object the databases name, but for those of attempts removed meanwhile.
+- A directory whose name ends in `.unfinished` is no backup: the command was cut off. The next one removes it.
+- A backup needs all that PostgreSQL logged while it ran. `compose.yaml` has it keep the last 2 GB (`wal_keep_size`); a backup during which it logs more fails, saying that a segment "has already been removed". Take it at a quieter hour, or raise the setting.
+
+### A plan for backups
+
+| Plan | Because |
+|---|---|
+| One each night | What was done since the last one is lost with the machine |
+| Those of the last 14 days are kept | When the newest is bad, the older ones are needed. Whoever was erased stays in a backup as long. Chosen, not measured |
+| Each is encrypted, and copied to another machine | It holds what candidates answered, and who the learners are; and a fire takes the machine with all its disks |
+| `/etc/provatia/installation.env` is copied to a third place | No backup opens without the [keys](data-protection.md#keys-and-secrets) of its time, and whoever has both reads every secret. When somebody has, [replace the keys](#replacing-a-key) and what they sealed |
+| One is restored each quarter, on a spare machine | Only a restoration shows that a backup is whole, and how long it takes |
+
+systemd writes one each night at 02:15, and then removes those older than 14 days. A night that fails removes none, so that nights which go on failing do not take the last whole one: room on a disk that they have filled is made by hand. `/etc/systemd/system/provatia-backup.service`:
+
+```ini
+[Unit]
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/provatia/installation/installation.sh backup /var/backups/provatia
+ExecStartPost=find /var/backups/provatia -mindepth 1 -maxdepth 1 -mtime +13 -exec rm -r {} +
+```
+
+`/etc/systemd/system/provatia-backup.timer`, which `systemctl enable --now provatia-backup.timer` starts:
+
+```ini
+[Timer]
+OnCalendar=02:15
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+### Restoring a backup
+
+A machine that takes the place of a lost one has what [every installation needs](installing.md#what-it-needs), a processor of the same architecture, a checkout of the release that was backed up or a later one, and, in `/etc/provatia`, the copy of `installation.env` and the certificate as `certificates/fullchain.pem` and `certificates/privkey.pem`. Then:
+
+```sh
+installation/installation.sh restore /var/backups/provatia/2027-01-11T0215
+```
+
+It refuses where the kernel holds a tenant. Otherwise it does this, in this order, as one does by hand on several machines:
+
+1. It extracts the copy of the server into an empty volume. `pg_verifybackup` fails when a file is missing or damaged.
+2. It moves the positions of the events on, in the databases of the kernel and of the assessment platform: `SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq`. Clients may have read events that were recorded after the backup and are gone. Those recorded from now on follow every position a client stored, so none is missed.
+3. It puts off the deletion of closed examinations, in the database of the assessment platform: `UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL`. An instance that starts deletes each whose [retention](platform-api/examinations.md#retention-of-closed-examinations) has passed, by the retention as it was at the backup, though an administrator took it away since. After this, nothing is deleted for 7 days, in which the administrators look at theirs.
+4. It extracts the objects with their owner, the user 10001 of the image. An instance reads files of another owner, and stays ready, but answers 500 to every upload.
+5. It gives the LTI tool a role and a database where the tool was added after the backup, runs `migrate` of each service, and waits. Once you have ended again what follows, press Enter, and the services start.
+
+After a loss of power half-way, delete what was restored with `installation/installation.sh compose down --volumes`, and give the command again.
+
+### What was ended since a backup
+
+Whatever was ended since the backup is in force again after the restoration, and whoever was shut out gets in. What you ended yourself, end again before the services start. Keep a record of it apart from the backup, since the log does not name it all:
+
+| In | End again |
+|---|---|
+| The kernel, with its [commands](#of-the-kernel) | The tenants that were deleted or suspended, and the API credentials that were revoked. Once the services answer, an organisation or a learning platform whose credential this ended is given another, with `organization replace-credential` or `platform update` |
+| The assessment platform | The organisations that were removed, the report keys that were revoked, and the sign-ins of administrators that were [reset](#recovering-a-staff-members-sign-in) |
+| The LTI tool | The registrations that were removed, and the [signing key](lti-tool.md#signing-keys) that was rotated. Once the services answer, the learners that were [erased](lti-tool.md#erasing-a-learner) |
+
+What others ended, no log of yours names. Tell them the moment of the backup as soon as the services answer:
+
+| Who | Ends again |
+|---|---|
+| The administrators of each organisation, first: who gets in | The staff members deactivated, the roles and assignments taken away, the email addresses changed, the sign-ins reset, the platform credentials revoked, the access codes replaced, and the entries withdrawn. Whoever has joined since is reset too, since their invitation is good again, and whoever has changed their password since changes it again |
+| The same, then: what is seen and kept | The score boards turned off, the candidate records erased, the photos removed, and the names of those who left |
+| Each other client of the kernel | The candidates it [erased](kernel-api/attempts.md#erasing-a-candidate) |
+
+### One database alone
+
+A database restored to an earlier moment than the others, as after an [upgrade](#an-installation-by-compose) that failed, lacks what they name:
+
+| Restored alone | After the restoration |
+|---|---|
+| That of the assessment platform | The kernel holds attempts that no entry names, which no one can mark, release, or find by a name |
+| That of the LTI tool | It reads the events since again: it deletes the attempts erased since, and sends again the scores of the attempts it knows. The score of an attempt first launched since is published when the learner launches its link again. Registrations, links, choices in the picker, new credentials, and rotations of the key made since are gone, and are made again. A link whose choice was made since answers 404 until an instructor chooses again, or `link bind` binds it |
+| That of the kernel | Entries and links name attempts and deliveries the kernel does not hold: a launch of such a link answers 404, and the score of such an attempt is deleted. Both services miss the kernel's new events unless its positions were moved on, as above. Of several databases of the kernel, the one restored gives its tenants the state and the API credentials of that moment, whatever `main` shows: [end again](#what-was-ended-since-a-backup) what was |
+
+The scores that markers, corrections, cohorts, and lists of scores gave since are missing from the results of a kernel restored alone, and the assessment platform takes them for sent: such a result would await them for ever. Once the kernel answers, give the platform's database this, as a superuser, and the platform sends the kernel each score that it lacks, one response after another. Its events tell of every settled response and corrected score anew:
+
+```sql
+UPDATE entry_attempts SET result_revision = 1 WHERE result_revision > 1;
+UPDATE responses SET state = 'settling', scores_due_at = now() WHERE state = 'settled';
+UPDATE entries SET outcomes_due_at = now() WHERE outcomes <> '{}';
+UPDATE cohort_computations SET due_at = now() WHERE ended_at IS NOT NULL;
+INSERT INTO queued_work (organization_id, kind, due_at)
+  SELECT organization_id, kind, now()
+  FROM organizations, unnest(ARRAY['marks', 'given_scores', 'cohort_scores']) AS kind
+  ON CONFLICT (organization_id, kind) DO UPDATE SET due_at = now();
+```
+
+### Other servers
+
+| Where PostgreSQL is | One moment for every database is |
+|---|---|
+| [On servers of your own](installing.md#setting-up-the-servers) | A base backup of the server with its archived log, restored to one `recovery_target_time` (PostgreSQL documentation, "25.3.5. Recovering Using a Continuous Archive Backup"), which may be just before a mistake |
+| Managed by a provider | A snapshot of the server, or its restoration to a point in time |
+| Several servers | Each restored to the same time |
+
+A bucket is copied by its own tools, after the databases. A standby is no backup: it repeats a deletion at once.
+
+## Upgrades
+
+The kernel is upgraded first, since a release [adds to its API and takes nothing from it](releasing.md#compatibility): the assessment platform and the LTI tool of the earlier release go on with a newer kernel, while newer ones may ask for what only the newer kernel has.
+
+Instances of the kernel of two consecutive releases serve the same databases, so attempts stay open:
+
+```mermaid
+flowchart LR
+  migrate["Run provatia-kernel migrate of the new release, while the old instances serve"] --> start["Start a new instance, and wait until it is ready"]
+  start --> stop["Stop an old instance with SIGTERM"]
+  stop -- "an old one is left" --> start
+  stop -- "none is left" --> done["Every instance runs the new release"]
+```
+
+A release whose migrations do not declare the previous one compatible says so ([Migrations](../crates/provatia-kernel/migrations/README.md)): stop every instance, migrate, and start the new ones. So do the two others always. Meanwhile the attempts go on in the kernel; the staff's pages and candidates' entries are away, launches fail, and scores wait.
+
+No command undoes a migration, so [back up](#backup) before `migrate`. When an upgrade fails, start instances of the earlier release again: those of the kernel serve the migrated databases if every new migration declares that release compatible, and otherwise refuse to start; then, and for the two others always, restore the backup.
+
+### An installation by Compose
+
+An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 2,022 MiB of a second kernel meanwhile. The metric `provatia.attempts.in_progress` says how many candidates of every customer sit an examination now, so that you can choose a quiet hour:
+
+```sh
+installation/installation.sh upgrade
+```
+
+```mermaid
+flowchart LR
+  backup["Write a backup<br/>beside the last one"] --> kernel["Replace the kernel:<br/>candidates go on"] --> stop["Stop the platform and the LTI tool:<br/>attempts go on; launches, entry,<br/>and the staff's pages are away"] --> start["Migrate both, and start them"]
+```
+
+When a step fails, the command says why, puts back what the step changed, and ends with status 1. Mend the cause, and give it again, as also after a loss of power half-way:
+
+| What fails | What serves |
+|---|---|
+| The backup, the build, the kernel's `migrate`, or the start of the new kernel within 30 seconds | The earlier release, whole |
+| `migrate` of the platform or the LTI tool, or the start of one within 60 seconds | The new kernel, and the earlier two, whose databases are as they were when both stopped |
+
+A fault may show later. The backup's directory holds both databases as they were when the two services stopped, `provatia_platform.dump` and `provatia_lti.dump`. With its path in `backup`, these commands put them back, and what both [recorded since](#one-database-alone) is lost:
+
+```sh
+installation/installation.sh compose stop lti-tool platform
+for dump in "$backup"/*.dump; do
+  installation/installation.sh compose exec --no-TTY postgres pg_restore --username=postgres --exit-on-error \
+    --clean --create --dbname=postgres < "$dump"
+done
+installation/installation.sh compose exec --no-TTY postgres psql --username=postgres --dbname=provatia_platform \
+  --command="SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq"
+```
+
+Then, in a checkout of the earlier release, give `pnpm install`, `pnpm build`, and `installation/installation.sh compose up --detach --no-deps --build lti-tool platform`. Without the LTI tool, leave it out of the first command and the last.
+
+A release that changes the image or the configuration of PostgreSQL or of the proxy starts it again as the platform starts, and so does a checkout at another path, from which both have files. Answers given in those seconds wait on the candidates' devices.
+
+## Keys
+
+### Replacing a key
+
+A key that too many people have read, or that is due for a change, is replaced without the loss of a secret, while the instances serve:
+
+| Service | The key | Its second |
+|---|---|---|
+| Kernel | `PROVATIA_CAT_CREDENTIAL_KEY` | `PROVATIA_SECOND_CAT_CREDENTIAL_KEY` |
+| Assessment platform | `PROVATIA_PLATFORM_SECRET_KEY` | `PROVATIA_PLATFORM_SECOND_SECRET_KEY` |
+| LTI tool | `PROVATIA_LTI_SECRET_KEY` | `PROVATIA_LTI_SECOND_SECRET_KEY` |
+
+Each step waits until the one before has reached every instance of the service:
+
+| Step | The key | Its second | Instances |
+|---|---|---|---|
+| 1. Start each instance anew | The old key | The new key | Seal under the old, read both |
+| 2. Start each instance anew | The new key | The old key | Seal under the new, read both |
+| 3. Run `replace-key` of the service | The new key | The old key | Go on serving |
+| 4. Start each instance anew, those of the assessment platform after 24 hours | The new key | Unset | Read the new alone |
+
+- A service that may stop for the change begins with step 2.
+- `replace-key` seals again 100 secrets a transaction, passes over a row that a request holds, and comes back to it. A running `pg_dump` holds up that of the kernel. It has ended once it prints `left under the second key: 0`. Interrupted, it is run again and goes on.
+- Until it has ended, the service refuses to start with the new key alone.
+- When it prints `no key opens what is left`, a stored secret is damaged: replace it as one of a [lost key](#losing-a-key).
+- The 24 hours are those in which a publication repeated with its `Idempotency-Key` is recognised by a digest under the old key.
+- Destroy the old key after step 4, but for a copy while a [backup](#backup) from before step 3 is kept.
+
+Whoever has read both the old key and the database knows the secrets themselves, which a new key does not change. Replace them too, by the table that follows, and the signing key with `key rotate`; then revoke the API credentials.
+
+### Losing a key
+
+A secret sealed under a lost key opens under no other. The service goes on without them: stop every instance, set its variable to a new key, record it, run its `replace-lost-key`, and start the instances. Then replace what was sealed:
+
+| Service | Sealed under the lost key | Until it is replaced | Replaced by |
+|---|---|---|---|
+| Kernel | A delivery's credentials of its CAT engines | An attempt that needs the next stage of an adaptive section waits for it, its time standing still | The client that gave them, or [you](#the-credentials-of-a-cat-engine), for each engine that the command prints |
+| LTI tool | A registration's API credential | Its launches fail, and its scores wait | The operator, who revokes it, issues another, and gives that with `platform update --api-credential` |
+| | The signing keys | Nothing: the command deletes them | The tool, which makes one as it starts |
+| Assessment platform | An organisation's API credential | Every request of the organisation to the kernel fails, a candidate's start included | The operator, who revokes it, issues another, and gives that with `organization replace-credential` |
+| | A staff member's two-step verification secret | The staff member cannot sign in | The operator, with `staff reset` for one administrator of each organisation, who resets the others |
+| | An entry's access code | The code admits no one, and cannot be shown | An invigilator, who [replaces](platform-api/examinations.md#access-codes) it |
+| | An organisation's report key | No report of the organisation is issued; those issued still verify, since the key set holds public parts alone | The operator, with `organization rotate-report-key` |
+| | A candidate's photo | The record is shown without it | A staff member, who [stores](platform-api/candidates.md#photos) it again |
+| | The secret of a start code | The code reads as not released, and no candidate starts with one | A coordinator, whose next [release](platform-api/admission.md#start-codes) draws another |
+| | The quit password of a draft taken in Safe Exam Browser | None is needed yet | The next read of it, or of the draft's [configuration](platform-api/examinations.md#safe-exam-browser), draws another, so staff open the configuration on the reference computer again, and list the keys it computes |
+| | The quit password of a published examination | It cannot be read, and the browser is left by the quit link alone | Nothing, since the published configuration holds its SHA-256: an invigilator [moves](platform-api/examinations.md#moving-an-entry) the entries to another examination |
+
+Run while the recorded key is at hand, `replace-lost-key` leaves the same secrets unreadable: a key that is not lost is [replaced](#replacing-a-key).
+
+### The credentials of a CAT engine
+
+The assessment platform passes the credentials that an examination is published with to the kernel, and keeps none. When an engine's owner replaces the secret, or the kernel's key is lost, give them anew to each delivery on the engine, with [a change of the delivery](kernel-api/deliveries.md#adaptive-sections) and an API credential of its tenant:
+
+1. After a lost key, `replace-lost-key` prints how many engines need them, and then each as a JSON object with its `tenant`, `delivery`, and `engine`. Run again, it prints those that are left. For a replaced secret, list the tenant's deliveries, and take those whose `cat_engines` name the engine.
+2. Issue the credential with `credential issue --tenant <tenant> --scope deliveries:read --scope deliveries:write`, and revoke it afterwards.
+
+An attempt that waits then goes on. One whose engine has refused the kernel for 10 minutes has gone on without the rest of its section, so give a replaced secret within that time.
+
+## Losing a machine
+
+[An installation on one machine](installing.md#on-one-machine) is away until that machine is back, or its [backup](#backup) is restored on another. One [on several](installing.md#on-several-machines) goes on, and needs an operator only where the primary, or its last standby, is lost.
+
+### Promoting a standby
+
+```mermaid
+flowchart LR
+  off["Keep the lost primary off"] --> compare["Ask each standby how much it holds"]
+  compare --> promote["Promote the one that holds more"]
+  promote --> move["Move the address to it"]
+  move --> copy["Later: make the lost machine a standby"]
+```
+
+1. Switch the lost primary off, or cut its network. Two primaries would each take answers, and those of one are lost.
+2. Ask each standby how much of the log it holds. An answer that waited is on one of the two, so promote the one with the higher position:
+
+   ```sh
+   psql --tuples-only --no-align --command="SELECT greatest(pg_last_wal_receive_lsn(), pg_last_wal_replay_lsn())"
+   ```
+
+3. Promote it:
+
+   ```sh
+   psql --command="SELECT pg_promote()"
+   ```
+
+4. Only where nothing waits for a standby, move the positions of the events on, for clients that read events now missing ([Backup](#backup)). Where answers wait nothing is missing, and the command would hang until the other standby follows:
+
+   ```sh
+   for database in provatia provatia_platform; do
+     psql --dbname="$database" \
+       --command="SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq"
+   done
+   ```
+
+5. Move the address. The instances connect again by themselves, and the other standby follows the new primary. Until a second one is back, answers wait for that one alone.
+6. Where nothing waited, tell the candidates who were answering what [may be lost](installing.md#how-much-is-lost-with-the-primary).
+
+When the lost machine is back, empty its data directory and [make it a standby](installing.md#setting-up-the-servers). The servers are alike, so nothing moves back. Then take a new base backup into the archive, which may lack the last segment of the lost primary.
+
+### When answers wait for a standby
+
+With both standbys gone, saves are refused with 503, and after about 10 seconds readiness fails on every instance. It does so when the primary is gone too, but then this has no answer:
+
+```sh
+pg_isready --host="$address"
+```
+
+Bring a standby back, or stop the waiting on the primary:
+
+```sh
+echo "synchronous_standby_names = ''" >> "$PGDATA/postgresql.conf"
+pg_ctl reload
+```
+
+- This needs no connection to the database. There may be none left, even for a superuser, since each instance of the kernel gives up the connections whose commits wait, and opens about 30 others a minute.
+- The answers that waited are then stored, and 200 candidates all saved again within 15 seconds. Until a standby is back and the line is, the loss of the primary loses answers.
+- Never end the waiting with `pg_cancel_backend`: PostgreSQL then reports the commit as done, with a warning alone, and a candidate sees an answer as saved that no standby has.
+
+## Logs and telemetry
+
+Each service writes one JSON object a line on standard output, which `installation/installation.sh compose logs <service>` shows:
+
+| Member | Of | Holds |
+|---|---|---|
+| `time`, `level`, `message` | Every record | RFC 3339 in UTC; `info`, `warning`, or `error`; what happened |
+| `version`, `address`, `otlp_endpoint` | `listening`, written once an instance starts, and the settings of the service beside them | The version of the release, the address listened on, and the collector |
+| `trace_id`, `span_id` | A record written within a span | Its trace and span |
+| `method`, `route`, `status`, `duration_milliseconds` | A request | The method is `_OTHER` for one that HTTP does not define. The route is a template, such as `/v1/content/{content}`, or null for a path that is no endpoint |
+| `error` | A failure | What failed, and after each colon its cause |
+| `error`, in place of `status` | A request dropped before its response | `aborted` |
+| `code` | A refused request | The [code](kernel-api/conventions.md#errors) of its problem |
+| `actor` | A request once authenticated | The identifier of its API credential; in the assessment platform, of the staff member, the platform credential, or the entry |
+| `tenant`, `attempt` | The same, in the kernel | The tenant, and the attempt of a candidate session token |
+| `queue`, `row`, `failures` | A queued row's failure, in the kernel, with its `tenant` | [Queues](kernel.md#queues) |
+| `engine`, `call`, `attempt` | A failed call to a CAT engine | The engine's URL, the call, and the attempt that waits |
+| `delivery`, `engine_section`, `engine_session` | An ending call given up, beside its `engine`, `call`, and `tenant` | The delivery, and the engine's own identifiers of the section and, for End Session, the session |
+| `dependency` | What readiness finds not reachable | `database <name>`, or `signing key` |
+
+An installation by Compose keeps the last 20 files of 100 MB of each service's records, which whoever may use Docker on the machine can read. To keep them for longer, send them on.
+
+No record, metric, or trace holds a request's path, a secret, a token, a candidate's name or identifier, responses, comments, files, or PNP document, or content.
+
+Of the kernel, `an ending call to a CAT engine failed for its retry period, and is no longer sent` means that the engine still holds what its `call` was to end: for End Section the section `engine_section`, and for End Session the session `engine_session` alone, whose section others may still be in. No attempt uses it any more, no result waits for it, and Provatia does not try again: give what the record names to whoever runs the engine, who ends it there.
+
+What some records of the assessment platform mean:
+
+| Record | Means |
+|---|---|
+| `the kernel's events after those applied are deleted; its resources are read again` | The platform had not followed the kernel for 90 days ([Following the kernel](platform.md#following-the-kernel)) |
+| `following the kernel failed` | An organisation's events are not applied: attempts do not complete, and nothing new is there to mark. It is tried again after 1 to 30 seconds |
+| `a queued row was not processed` | Work no request triggers failed, for the `organization` and the `kind` it names. It is tried again after 15 seconds to 4 minutes |
+| `the kernel did not serve a request` | A request was answered with 503 and `kernel_unavailable` |
+| `the kernel refused a request of the assessment platform` | The API credential was revoked or lacks a scope, or the two releases do not fit |
+| `the database server does not answer, and a request was given up` | The server, its host, or the network to it failed without closing the connections |
+| `an import named addresses of other organisations` | An import of staff members was refused for so many `rows`: an `actor` who causes it again and again, or with many rows, may be sounding out who works elsewhere |
+
+A record at the level `info` says once that an organisation is [suspended](#suspending-an-organisation) and not followed until its tenant is reinstated.
+
+### Telemetry
+
+With its [`OTLP_ENDPOINT`](installing.md#of-every-service) set, a service exports traces and metrics over OTLP/HTTP, in protobuf, under its own name, such as `provatia-kernel`:
+
+| Signal of every service | Name | Attributes |
+|---|---|---|
+| Span of a request | `<method> <route>` | `http.request.method`, `url.scheme`, `http.route`, `http.response.status_code` or `error.type`, and in the kernel `provatia.tenant`, `provatia.attempt` |
+| Histogram of requests, in seconds | `http.server.request.duration` | Those of the span but for the tenant and the attempt |
+| Gauge of the share of an instance's connections in use, from 0 to 1 | `provatia.db.client.connection.utilization` | `db.client.connection.pool.name`, the configured name of the database, such as `main` |
+| Counter of requests to the kernel, by the assessment platform and the LTI tool | `provatia.kernel.requests` | `outcome`: `answered`, `refused`, or `failed` |
+| Counter of failures of queued work, of the kernel and the assessment platform | `provatia.queue.failures` | `provatia.queue`: the kernel's queue or the assessment platform's kind of work, and `queued_work` for work of any kind that the platform cannot claim |
+
+| Signal of the kernel | Name | Attributes |
+|---|---|---|
+| Span of a database transaction | `transaction` | `db.system.name`, `db.namespace`, `provatia.db.role`, `provatia.db.outcome`, `provatia.tenant` |
+| Counter of test versions read into the cache | `provatia.test_content.builds` | None |
+| Counter of stored data that could not be used | `provatia.stored_data.unusable` | `provatia.stored_data`, the kind of data, such as `attempt` or `content` |
+| Gauge of attempts in progress | `provatia.attempts.in_progress` | `db.client.connection.pool.name`, `db.namespace` |
+| Gauge of attempts whose deadline, such as the end of a maximum time or of a break, has passed and is not yet applied | `provatia.attempts.overdue` | The same |
+| Gauge of the failures in a row of the calls that wait for a CAT engine | `provatia.cat_engine.calls.failed` | The same |
+| Gauge of the seconds since the first event was recorded that a tenant's slowest reader has not read, 0 once it has read all; a suspended tenant reports nothing | `provatia.events.lag` | `provatia.tenant` |
+
+| Signal of the assessment platform | Is |
+|---|---|
+| `provatia.platform.sign_ins` | Sign-ins, by `outcome`: `accepted`, `refused`, or `failed` |
+| `provatia.platform.event_log.lag` | Seconds each `organization`'s follower is behind the kernel's event log; a quiet log reports up to the 55 s of a waiting read, and a suspended organisation nothing |
+
+| Signal of the LTI tool | Is |
+|---|---|
+| `provatia.lti.launches` | Launches whose ID token was looked at, by `provatia.lti.launch.outcome`: `accepted`, or the check that failed, such as `nonce_mismatch` |
+| `provatia.lti.score.publications` | Attempts to publish a score, by `provatia.lti.publication.outcome`: `published`, `not_scored`, `refused`, `retried`, or `expired` |
+| `provatia.lti.scores.pending.oldest_age` | The seconds since the result of the oldest score that waits changed, 0 when none waits. Every instance reports the same value, read every 5 seconds |
+
+- One instance of the kernel reads its gauges for the installation, but for the connections, which each reports of its own.
+- A request's span continues the trace its `traceparent` header names, and a request of the service to another carries it on. The client's sampled flag decides whether the spans are recorded.
+- The collector forwards what it receives with the authentication its backends need; a service sends it plain HTTP. `OTEL_EXPORTER_OTLP_ENDPOINT` is ignored, and the SDK's other variables apply, such as `OTEL_METRIC_EXPORT_INTERVAL`.
+
+## What to watch
+
+Thresholds to begin with, for the installation to adjust to what it sees. Of the machine, by a program on another one:
+
+| Measure | Rises when | Alarm at, because | Do |
+|---|---|---|---|
+| Failed requests of `https://exams.<domain>/health/ready` and `https://kernel.<domain>/health/ready` | Nobody can enter, or nobody can save: the machine, its network, its certificate, or a service is away | 2 in a row, a minute apart. An [upgrade](#an-installation-by-compose) stops the platform for less | See [Health](#health) |
+| The disk used | Everything is written to it, and PostgreSQL stops when it is full | Less free than twice what the day with the most candidates took, which the disk before it and after it tells | Make room, or a larger disk, before the next examination |
+| The age of the newest [backup](#a-plan-for-backups) | The nightly command fails | Above 26 hours | Read `journalctl --unit provatia-backup`. Where the disk is full, remove the oldest, or give them a larger one: the nights to come do neither |
+
+Of every service:
+
+| Measure | Rises when | Alarm at, because | Do |
+|---|---|---|---|
+| `http.server.request.duration`, the count with a status of 500 or more | Candidates and clients are refused | Any in each of 5 minutes. The [budgets](../performance/README.md#checks) are met with none | Read the `code` and the errors in the log: `temporarily_unavailable` is the database, the object store, or a [limit](kernel.md#limits), `internal_error` a fault |
+| `provatia.db.client.connection.utilization` of an instance | Its requests hold every connection: the database is slow, or the instance has too much to do | Above 0.9 for 1 minute. At 1 a request waits for a connection, and is refused after 10 seconds | Look at the load of the database server. While it has room, [run another instance](#scaling) |
+| `provatia.kernel.requests` with the `outcome` `failed` | The kernel does not answer, and nobody can start | An increase in each of 2 minutes. The next try mends a single one | Look at the kernel's [health](#health) and the network to it |
+| The records of the level `error` in the [log](#logs-and-telemetry), by their `message` | Something fails that no measure here counts, such as the deletion of expired records | The same one on 2 days in a row. The [rarest work](kernel.md#background-work) is tried once a day, and what passes, as a restart of PostgreSQL, is over by then | End the cause that its `error` names |
+
+Of the kernel:
+
+| Measure | Rises when | Alarm at, because | Do |
+|---|---|---|---|
+| `provatia.attempts.overdue` | The deadline worker fails, or a database is slow | Above 0 for 3 minutes, in which an instance completes the 4,500 attempts of its budget | Read the log for `a queued row was not processed` and `a deadline is still due` |
+| `provatia.queue.failures` | Work in the background fails | An increase of one queue in each of 2 spans of 6 minutes. A row that keeps failing is tried again within that time, and a passing cause is over by the second | End the cause that the log names; the work follows by itself ([Queues](kernel.md#queues)) |
+| `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented | Read the warnings that name the engine, and call whoever runs it. A secret that they have replaced is [given anew](#the-credentials-of-a-cat-engine) |
+| `provatia.events.lag` of a tenant | Its reader stopped, or a transaction of the kernel that recorded an event stays open | Above 120 seconds. The assessment platform and the LTI tool read an event as it is recorded, and again within a minute of a failure | Look at the reader's log, then for the transaction ([Event visibility](kernel.md#event-visibility)) |
+| `provatia.test_content.builds` | The instance serves more tests than its cache holds | Still rising 10 minutes after an examination began, by when each instance has read its test | Route the candidates of one delivery to the same instances |
+| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 to every request, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff press "End their examination", which scores the answers stored, and give the candidate one more attempt with "Move to another examination" |
+
+Of the assessment platform:
+
+| Measure | Rises when | Alarm at, because | Do |
+|---|---|---|---|
+| `provatia.platform.event_log.lag` of an organisation | Its kernel events are not applied: attempts do not complete, and nothing new is there to mark | Above 120 seconds. A quiet log reports up to 55, and a read that failed is tried again after 30 at most | Read the log for `following the kernel failed`, which gives the cause |
+| `provatia.queue.failures` | [Work no request triggers](platform.md#queued-work) fails: an examination does not close, a mark does not reach the kernel, or whatever else the kind names | An increase of one kind in each of 2 spans of 6 minutes. Work that keeps failing is tried again within that time, and a passing cause is over by the second | End the cause that the log names in `a queued row was not processed`, with the `organization`, in `the kernel did not do the work due on a resource`, with the `resource` too, or for `queued_work` in `the queue cannot be read`; the work follows by itself |
+| `provatia.platform.sign_ins` with the `outcome` `refused` | Somebody guesses passwords, or many staff members mistype | More refused than accepted over 15 minutes, which mistyping seldom gives | The proxy takes 2 a second of one address. It logs no address, so have it log `$remote_addr` for `/v1/sign-in` meanwhile, and refuse the one most come from |
+
+Of the LTI tool:
+
+| Measure | Rises when | Alarm at, because | Do |
+|---|---|---|---|
+| `provatia.lti.scores.pending.oldest_age` | A learning platform takes no scores, or the kernel gives no results, as while a tenant is suspended | Above 1 hour. Six tries have failed by then, and 7 days after the first failure the score is deleted | Read the log, which names the learning platform and the answer ([Scores](lti-tool.md#scores)) |
+| `provatia.lti.score.publications` with the outcome `refused` or `expired` | A score is deleted, and the gradebook will not have it | Any, since nothing sends it again but a later revision | [Find the learner](lti-tool.md#the-learner-of-a-refused-score) of the attempt that the log names, and enter the score in the gradebook by hand |
+| `provatia.lti.launches` with an outcome other than `accepted` | A learning platform changed its keys, its deployment, or its clock, or somebody forges launches | More than those `accepted` over 15 minutes. A reload or a slow login refuses single ones | The outcome names the check that failed: compare the [registration](lti-tool.md#learning-platforms) with the learning platform's settings |
+
+Of a primary with [standbys](installing.md#on-several-machines), by a query:
+
+| Query | Alarm at, because | Do |
+|---|---|---|
+| `SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming'` | Fewer than the standbys there are, for 1 minute: one more loss stops the saves, or loses answers | Bring the standby back |
+| `SELECT max(flush_lag) FROM pg_stat_replication` | Above 1 second for 1 minute, where nothing waits: as much is lost with the primary | Look at the network to the standby, and at its disk |
+| `SELECT last_failed_time > coalesce(last_archived_time, '-infinity') FROM pg_stat_archiver` | True for 5 minutes. The primary keeps what is not archived, and stops once its disk is full | Make room in the archive, or mend its command |
+
+A gauge that cannot be read reports nothing, so let its alarm sound for a missing value too, but for `provatia.events.lag`, which a tenant nobody reads lacks.
+
+## Scaling
+
+Any number of instances of each service serves its database, behind a proxy that needs no session affinity:
+
+```mermaid
+flowchart LR
+  more["More requests"] --> instances["Add instances of the service"]
+  instances -- "a database of the kernel is the limit" --> databases["Add a database, and create new tenants on it"]
+```
+
+[Capacity](kernel.md#capacity) says how much one instance of the kernel serves, the metric `provatia.attempts.in_progress`, summed over the databases, how many candidates sit an examination now, and [Databases](installing.md#databases) how many connections each instance holds, which bound the instances that one server takes. A single tenant that needs more than one database is beyond this design.
+
+Connections waiting to be accepted are bounded by the host's `net.core.somaxconn`, up to 4,096. Raise a lower one before an examination's start, since a connection beyond it waits for its client to try again.
+
+### Content delivery network
+
+Asset URLs are the same for every candidate of a delivery within an hour, and their responses may be cached until the URL expires ([Assets](kernel-api/assets.md#validity-and-caching)). A content delivery network that forwards `/v1/assets/` to the kernel therefore serves the repeats. Nothing else may be cached.

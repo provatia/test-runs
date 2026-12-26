@@ -1,0 +1,45 @@
+{
+  "title": "A slider bound to an integer moves from its lower bound of 2 to 6 in steps of 4, and one bound to a float from 0 to 0.75 in steps of 0.25",
+  "features": ["Q-19"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-19 Slider Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.3 \"step\" Characteristic Description",
+      "quote": "For example, if the lower-bound and upper-bound are [0,10] and step is 2 then the response would be constrained to the set of values {0,2,4,6,8,10}."
+    }
+  ],
+  "scenarios": ["player/rendering#Slider"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "slide",
+      "interaction": "RESPONSE",
+      "value": 6
+    },
+    {
+      "type": "slide",
+      "interaction": "SHARE",
+      "value": 0.75
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "integer": 6
+        }
+      },
+      "SHARE": {
+        "base": {
+          "float": 0.75
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,426 @@
+//! The deletion of a content object of the item bank, recorded once the
+//! kernel has carried it out. Who asks for it is stored before the kernel is
+//! asked, so that the queue's worker, as work of the kind
+//! [`Kind::ContentDeletions`], records one whose answer was lost. The module
+//! owns the table `content_deletions`.
+//!
+//! The kernel knows no examination, so the deletion of a test that one
+//! offers is refused here. The examinations are counted, and the deletion
+//! stored, under a lock of the test that the creation of an examination, and
+//! the change of its test, take too ([`lock_test`]): whichever commits first,
+//! the other sees it, so that no examination is left offering a test that
+//! is gone.
+//!
+//! A preview keeps nothing: a deletion that only previews hold up ends them,
+//! and is carried out when it is asked for again, once the kernel has removed
+//! what they held.
+
+use std::collections::HashMap;
+
+use axum::extract::rejection::PathRejection;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use provatia_api::InvalidField;
+use provatia_kernel_client::{
+    Client, ContentQuery, DeliveryQuery, Problem, ProblemCode, RequestError, ResourceId,
+};
+use serde_json::json;
+use sqlx::PgConnection;
+use time::OffsetDateTime;
+
+use super::ContentKind;
+use super::endpoints::{content_object, missing};
+use super::references::count_offering;
+use super::test_templates::made_tests;
+use super::{outlines, previews, question_sets, test_assembly};
+use crate::access::Scope;
+use crate::api::authenticated::Authenticated;
+use crate::api::change::authorized;
+use crate::api::kernel;
+use crate::api::problem::{ApiError, KernelProblems, PinningTestVersion, ReferencedBy};
+use crate::id::{OrganizationId, PreviewId, TestId};
+use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
+use crate::queue::{self, Kind};
+use crate::records::event_type::EventType;
+use crate::records::{self, Actor, AuditRecord, Event, StaffActor};
+use crate::state::ApiState;
+
+/// What the kernel answers a deletion with.
+#[derive(Debug)]
+pub(crate) enum Deleted {
+    /// The content object is gone.
+    Gone,
+    /// What the problem's `referenced_by` names references the content
+    /// object, so it stays.
+    InUse(Box<Problem>),
+}
+
+/// Records that `actor` asks now for the deletion of `content`, of the
+/// organisation `organization`, which `transaction` acts for. One asked for
+/// before and not settled was not carried out, since the kernel holds the
+/// content object still, so this one takes its place.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn insert_deletion(
+    transaction: &mut PgConnection,
+    organization: OrganizationId,
+    content: &ResourceId,
+    actor: StaffActor,
+) -> Result<(), sqlx::Error> {
+    let asked_at: OffsetDateTime = sqlx::query_scalar(
+        "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
+         VALUES ($1, $2, $3, $4, clock_timestamp())
+         ON CONFLICT (organization_id, content_id) DO UPDATE
+         SET actor = EXCLUDED.actor, actor_id = EXCLUDED.actor_id, asked_at = EXCLUDED.asked_at
+         RETURNING asked_at",
+    )
+    .bind(organization)
+    .bind(content.as_str())
+    .bind(actor.kind())
+    .bind(actor.uuid())
+    .fetch_one(&mut *transaction)
+    .await?;
+    queue::insert(
+        transaction,
+        Kind::ContentDeletions,
+        asked_at + SETTLING_TIME,
+    )
+    .await
+}
+
+/// Locks the test `test`, of the organisation `transaction` acts for, until
+/// the transaction ends, against its deletion and the examinations given it
+/// meanwhile, and returns whether its deletion is asked for and not
+/// settled. The lock's key is a hash of the test's identifier, in the form of
+/// one number, which no lock of the event log takes; two tests whose hashes
+/// meet only wait for each other.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn lock_test(transaction: &mut PgConnection, test: TestId) -> Result<bool, sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(test.to_string())
+        .execute(&mut *transaction)
+        .await?;
+    sqlx::query_scalar("SELECT EXISTS (SELECT FROM content_deletions WHERE content_id = $1)")
+        .bind(test.to_string())
+        .fetch_one(transaction)
+        .await
+}
+
+/// Refuses to give an examination the test `test`, locked by `transaction`
+/// as [`lock_test`] does, while its deletion is asked for.
+///
+/// # Errors
+///
+/// Returns 422 naming `/test`, or the database's error.
+pub(crate) async fn refuse_deleted_test(
+    transaction: &mut PgConnection,
+    test: TestId,
+) -> Result<(), ApiError> {
+    if lock_test(transaction, test).await? {
+        return Err(provatia_api::RequestError::Invalid(vec![InvalidField::new(
+            "/test",
+            "is being deleted from the item bank",
+        )])
+        .into());
+    }
+    Ok(())
+}
+
+/// When the first of the deletions of content of the organisation
+/// `transaction` acts for is to be settled, or `None` when it has none.
+pub(crate) async fn load_due(
+    transaction: &mut PgConnection,
+) -> Result<Option<OffsetDateTime>, sqlx::Error> {
+    sqlx::query_scalar("SELECT min(asked_at) + make_interval(secs => $1) FROM content_deletions")
+        .bind(SETTLING_TIME.as_seconds_f64())
+        .fetch_one(transaction)
+        .await
+}
+
+/// Has the kernel delete `content`, a content object of `kind` of `tenant`
+/// whose deletion was asked for, and settles the deletion: recorded with who
+/// asked for it when the content object is gone, or dropped when the kernel
+/// refuses it. Without an answer of the kernel it stays to be settled.
+///
+/// # Errors
+///
+/// Returns [`TenantError`] when the database fails, or the kernel does not
+/// answer or refuses for another reason than a reference.
+pub(crate) async fn delete(
+    tenant: &Tenant,
+    (kind, content): (ContentKind, &ResourceId),
+) -> Result<Deleted, TenantError> {
+    let client = tenant.client().await?;
+    let Err(error) = client.delete_content(content).await else {
+        record(tenant, (kind, content)).await?;
+        return Ok(Deleted::Gone);
+    };
+    match error {
+        // Another request deleted it meanwhile.
+        RequestError::Problem(problem) if problem.code == ProblemCode::NotFound => {
+            record(tenant, (kind, content)).await?;
+            Ok(Deleted::Gone)
+        }
+        RequestError::Problem(problem) if problem.code == ProblemCode::ContentInUse => {
+            drop_deletion(tenant, content).await?;
+            Ok(Deleted::InUse(problem.into()))
+        }
+        failure => {
+            if failure.is_refusal() {
+                drop_deletion(tenant, content).await?;
+            }
+            Err(failure.into())
+        }
+    }
+}
+
+/// Settles each deletion of `tenant` asked for [`SETTLING_TIME`] ago or
+/// earlier, whose request is no longer at work.
+///
+/// # Errors
+///
+/// As [`Tenant::each`].
+pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
+    let due: Vec<String> = tenant
+        .read(async |transaction| {
+            sqlx::query_scalar(
+                "SELECT content_id FROM content_deletions
+                 WHERE asked_at <= now() - make_interval(secs => $1)",
+            )
+            .bind(SETTLING_TIME.as_seconds_f64())
+            .fetch_all(transaction)
+            .await
+        })
+        .await?;
+    let due = due.into_iter().map(ResourceId::from);
+    tenant
+        .each(Kind::ContentDeletions, due, ToString::to_string, settle)
+        .await
+}
+
+/// Settles the deletion of `content`: recorded with who asked for it when the
+/// kernel holds the content object no more, and dropped when it does, since
+/// the request was answered with a failure and changed nothing.
+async fn settle(tenant: &Tenant, content: &ResourceId) -> Result<(), TenantError> {
+    let Some(kind) = ContentKind::of(content) else {
+        return Ok(());
+    };
+    let client = tenant.client().await?;
+    match client.get_content(content).await {
+        Ok(_) => Ok(drop_deletion(tenant, content).await?),
+        Err(error) if error.is_refused_with(&ProblemCode::NotFound) => {
+            Ok(record(tenant, (kind, content)).await?)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Records, in `tenant`, that `content`, of `kind`, is deleted, with who asked
+/// for it, unless its deletion is settled; what the assessment platform keeps
+/// of it goes with it.
+async fn record(
+    tenant: &Tenant,
+    (kind, content): (ContentKind, &ResourceId),
+) -> Result<(), sqlx::Error> {
+    let mut transaction = tenant.begin().await?;
+    if let Some(actor) = delete_deletion(&mut transaction, content).await? {
+        if kind == ContentKind::Test {
+            test_assembly::delete(&mut transaction, content).await?;
+            made_tests::delete(&mut transaction, content).await?;
+            outlines::delete(&mut transaction, content).await?;
+        }
+        if kind == ContentKind::Section {
+            question_sets::delete(&mut transaction, content).await?;
+        }
+        records::write(
+            &mut transaction,
+            tenant.organization,
+            Actor::from_staff(actor),
+            &[AuditRecord::new("content.delete", content)],
+            &[Event {
+                kind: EventType::ContentDeleted,
+                resource: content.to_string(),
+                state: json!({ "kind": kind }),
+            }],
+        )
+        .await?;
+    }
+    transaction.commit().await
+}
+
+/// Drops the deletion of `content`, of `tenant`, which the kernel did not
+/// carry out.
+async fn drop_deletion(tenant: &Tenant, content: &ResourceId) -> Result<(), sqlx::Error> {
+    let mut transaction = tenant.begin().await?;
+    delete_deletion(&mut transaction, content).await?;
+    transaction.commit().await
+}
+
+/// Deletes the row of the deletion of `content`, and returns who asked for
+/// it, or `None` when it is settled already.
+async fn delete_deletion(
+    transaction: &mut PgConnection,
+    content: &ResourceId,
+) -> Result<Option<StaffActor>, sqlx::Error> {
+    sqlx::query_as("DELETE FROM content_deletions WHERE content_id = $1 RETURNING actor, actor_id")
+        .bind(content.as_str())
+        .fetch_optional(transaction)
+        .await
+}
+
+#[utoipa::path(
+    delete,
+    path = "/content/{content}",
+    operation_id = "delete_content",
+    tag = "content",
+    summary = "Delete a content object",
+    description = "Deletes a content object of the item bank and every version of it, permanently, unless an \
+                   examination, a test version, or a delivery references one of its versions.",
+    params(
+        ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
+    ),
+    responses(
+        (status = 204, description = "The content object was deleted"),
+        (status = 409, description = "An examination, a test version, or a delivery references a version of the content, which `referenced_by` states: `content_in_use`"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
+)]
+pub(crate) async fn delete_content(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    content: Result<Path<String>, PathRejection>,
+) -> Result<StatusCode, ApiError> {
+    let (kind, content) = content_object(content?.0)?;
+    let organization = authenticated.organization();
+    let actor = authenticated.actor();
+    let tenant = state.tenant(organization);
+    let (mut transaction, _) =
+        authorized(state.pool(), organization, actor, Scope::ContentWrite).await?;
+    let client = tenant.client_in(&mut transaction).await?;
+    transaction.commit().await?;
+    let test = (kind == ContentKind::Test)
+        .then(|| content.as_str().parse::<TestId>())
+        .transpose()
+        .map_err(|_| ApiError::not_found(format!("{content} names no content object")))?;
+    // From here on, content the kernel does not hold was deleted.
+    client
+        .get_content(&content)
+        .await
+        .map_err(|error| missing(&error, &content))?;
+    let mut transaction = tenant.begin().await?;
+    if let Some(test) = test {
+        lock_test(&mut transaction, test).await?;
+        let offering = count_offering(&mut transaction, &[content.as_str()]).await?;
+        if let Some(&examinations) = offering.get(content.as_str()) {
+            return Err(ApiError::content_in_use(
+                format!("examinations offer the test {content}, so it stays"),
+                ReferencedBy {
+                    examinations,
+                    ..ReferencedBy::default()
+                },
+            ));
+        }
+    }
+    insert_deletion(
+        &mut transaction,
+        organization,
+        &content,
+        authenticated.staff_actor(),
+    )
+    .await?;
+    transaction.commit().await?;
+    match delete(&tenant, (kind, &content)).await? {
+        Deleted::Gone => Ok(StatusCode::NO_CONTENT),
+        Deleted::InUse(problem) => {
+            let (referenced_by, open) =
+                referencing(tenant.client().await?, (kind, &content), &problem)
+                    .await
+                    .map_err(|error| kernel::failure(&error))?;
+            if referenced_by != ReferencedBy::default() {
+                return Err(ApiError::content_in_use(problem.detail, referenced_by));
+            }
+            for preview in open {
+                previews::end_at_once(&tenant, preview).await;
+            }
+            Err(ApiError::content_in_use(
+                format!("a preview of {content} is ending, after which it can be deleted"),
+                referenced_by,
+            ))
+        }
+    }
+}
+
+/// What references `content`, of `kind`, which the kernel refused to delete as
+/// `problem`, and the previews that hold it: of a test its deliveries, and of
+/// other content the test versions that pin it, whose own deliveries are not
+/// named besides.
+async fn referencing(
+    client: &Client,
+    (kind, content): (ContentKind, &ResourceId),
+    problem: &Problem,
+) -> Result<(ReferencedBy, Vec<PreviewId>), RequestError> {
+    let mut open = Vec::new();
+    let mut is_of_preview = |name: &str| {
+        let preview = previews::named(name);
+        open.extend(preview);
+        preview.is_some()
+    };
+    let mut referenced_by = ReferencedBy::default();
+    if kind == ContentKind::Test {
+        let deliveries = client
+            .list_deliveries(&DeliveryQuery {
+                test: Some(&content.as_str().to_owned().into()),
+                ..DeliveryQuery::default()
+            })
+            .await?;
+        referenced_by.deliveries = deliveries
+            .data
+            .iter()
+            .filter(|delivery| !is_of_preview(&delivery.title))
+            .map(|delivery| delivery.id.to_string())
+            .collect();
+        return Ok((referenced_by, open));
+    }
+    let pinning = problem
+        .referenced_by
+        .as_ref()
+        .map_or(&[][..], |referenced_by| &referenced_by.test_versions);
+    let mut tests: Vec<&str> = pinning
+        .iter()
+        .map(|pinning| pinning.test.as_str())
+        .collect();
+    tests.dedup();
+    if tests.is_empty() {
+        return Ok((referenced_by, open));
+    }
+    let held = client
+        .list_content(&ContentQuery {
+            ids: &tests,
+            ..ContentQuery::default()
+        })
+        .await?;
+    let titles: HashMap<&str, &str> = held
+        .data
+        .iter()
+        .filter(|test| !is_of_preview(&test.qti_identifier))
+        .map(|test| (test.id.as_str(), test.title.as_str()))
+        .collect();
+    referenced_by.test_versions = pinning
+        .iter()
+        // A test deleted meanwhile keeps nothing.
+        .filter_map(|pinning| {
+            Some(PinningTestVersion {
+                test: pinning.test.to_string(),
+                title: (*titles.get(pinning.test.as_str())?).to_owned(),
+                version: pinning.version,
+            })
+        })
+        .collect();
+    Ok((referenced_by, open))
+}

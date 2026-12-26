@@ -1,0 +1,181 @@
+//! Entries: each places one candidate record in one examination, at most
+//! once, holds the access code with which the candidate enters it once the
+//! examination is published, and records each attempt in the kernel it was
+//! admitted to. The module owns the tables `entries` and `entry_attempts`.
+
+mod attempts;
+pub(crate) mod endpoints;
+pub(crate) mod given_scores;
+pub(crate) mod import;
+mod query;
+mod storage;
+
+use std::collections::BTreeMap;
+
+use provatia_kernel_client::AttemptId;
+use serde::Serialize;
+use serde_json::json;
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+
+use super::context::ContextValues;
+use crate::id::{CandidateRecordId, EntryId, ExaminationId};
+use crate::kernel::HeldIdentifier;
+use crate::records::Event;
+use crate::records::event_type::EventType;
+
+pub(crate) use self::attempts::{AdmittedAttempt, AttemptEnd, Choice};
+pub(crate) use self::attempts::{
+    ReadOutcomes, awaits_cohort_score, list_attempts, list_attempts_of_each,
+    list_awaiting_outcomes, list_completed_attempts, list_documented_attempts,
+    list_granting_breaks, list_kept_revisions, list_unfinalized_attempts, load_last_end,
+    load_open_attempt, remove_awaiting_outcome, update_chosen, update_completed_at,
+    update_finalized_at, update_outcomes, update_skipped,
+};
+pub use self::attempts::{StartedAttempt, insert_attempt};
+pub use self::given_scores::{GivenScores, update_given_scores};
+pub(crate) use self::query::{
+    EntryQuery, count, count_awaiting, count_by_parts, count_without, list,
+    list_attempted_by_reference, list_used, unreleased,
+};
+pub(crate) use self::storage::{
+    EntrySettings, count_in_room, delete, end_unanswered_start, list_access_codes, list_by_attempt,
+    list_by_references, list_first, list_numbers, list_rooms, list_settings, list_starting,
+    list_unanswered_starts, list_unreleased, list_with_open_attempt, load_by_access_code,
+    load_by_attempt, load_first_release, load_id_by_candidate, load_releaser, lock,
+    lock_by_references, lock_each, lock_existing, lock_in_state, update_additional_seconds,
+    update_context_values, update_room, update_rooms, update_settings, update_starting_until,
+    update_state, update_stated,
+};
+pub use self::storage::{insert, load, update_access_code, update_numbers, update_released};
+
+provatia_api::named_values! {
+    /// The state of an entry (`specs/platform/admission` "Entry states").
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum EntryState("a state of an entry", "The state of an entry.") {
+        /// The candidate has not entered their access code, or made no attempt
+        /// before their admission ended.
+        Absent = "absent",
+        /// The candidate waits to be admitted.
+        Waiting = "waiting",
+        /// The candidate is admitted, and takes their open attempt or starts
+        /// one.
+        Admitted = "admitted",
+        /// The candidate was refused, and has made no attempt.
+        Refused = "refused",
+        /// The candidate's attempt is completed.
+        Completed = "completed",
+        /// The entry is withdrawn from the examination.
+        Withdrawn = "withdrawn",
+    }
+}
+
+provatia_api::named_values! {
+    /// Where an entry stands as its examination is observed: its state, and,
+    /// while it is admitted, its open attempt as the kernel holds it
+    /// (`specs/platform/invigilation` "Observing an examination").
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum EntryStanding(
+        "a standing of an entry",
+        "Where an entry stands: `waiting` for admission, also with an attempt open at another \
+         computer; admitted with its open attempt `suspended`, its candidate \
+         `on_break`, or `writing` it; admitted and \
+         `not_started`; or `absent`, `refused`, `completed`, or `withdrawn`."
+    ) {
+        /// It waits for admission.
+        Waiting = "waiting",
+        /// It is admitted, and its open attempt is suspended for another
+        /// reason than a break.
+        Suspended = "suspended",
+        /// It is admitted, and its candidate is on a break.
+        OnBreak = "on_break",
+        /// It is admitted, and its open attempt is not suspended.
+        Writing = "writing",
+        /// It is admitted, and has no open attempt.
+        NotStarted = "not_started",
+        /// Its candidate has not entered their access code, or made no attempt
+        /// before their admission ended.
+        Absent = "absent",
+        /// Its candidate was refused, and has made no attempt.
+        Refused = "refused",
+        /// Its attempt is completed.
+        Completed = "completed",
+        /// It is withdrawn.
+        Withdrawn = "withdrawn",
+    }
+}
+
+/// An entry.
+#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
+pub struct Entry {
+    /// Its identifier.
+    #[sqlx(rename = "entry_id")]
+    pub id: EntryId,
+    /// Its examination.
+    #[sqlx(rename = "examination_id")]
+    pub examination: ExaminationId,
+    /// The candidate record it enters.
+    #[sqlx(rename = "candidate_record_id")]
+    pub candidate_record: CandidateRecordId,
+    /// Its state.
+    pub(crate) state: EntryState,
+    /// The attempt its candidate last started, in the kernel.
+    #[sqlx(rename = "attempt_id", try_from = "HeldIdentifier")]
+    pub attempt: Option<AttemptId>,
+    /// The attempts its candidate has started.
+    pub(crate) attempts: i64,
+    /// Whether one of them is open: not known to be completed.
+    pub(crate) open_attempt: bool,
+    /// When its results were released, if they were.
+    pub(crate) released_at: Option<OffsetDateTime>,
+    /// Its number, from its examination's publication on.
+    pub(crate) number: Option<i32>,
+    /// The seconds its attempts add to each timed unit named, by the
+    /// unit's identifier.
+    #[sqlx(json)]
+    pub(crate) additional_seconds: BTreeMap<String, u32>,
+    /// The values of context variables its attempts start with in the place
+    /// of the examination's.
+    #[sqlx(try_from = "String")]
+    pub(crate) context_values: ContextValues,
+    /// The scores from elsewhere it holds.
+    #[sqlx(json)]
+    pub(crate) outcomes: GivenScores,
+    /// The room its candidate sits in, if staff gave it one.
+    pub(crate) room: Option<String>,
+    /// When it was added.
+    pub(crate) created_at: OffsetDateTime,
+}
+
+/// A room of an examination's entries.
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub(crate) struct RoomOfEntries {
+    /// Its name.
+    name: String,
+    /// The entries in it, without those withdrawn.
+    #[schema(minimum = 0)]
+    entries: i64,
+}
+
+impl Entry {
+    /// Whether giving it `scores`, none of which it holds, replaces one that
+    /// its released results were computed with.
+    pub(crate) fn needs_reason(&self, scores: &GivenScores) -> bool {
+        self.released_at.is_some()
+            && (scores.keys()).any(|outcome| self.outcomes.contains_key(outcome))
+    }
+
+    /// The event that the attempt the entry was last admitted to is
+    /// completed, and the entry with it.
+    pub(crate) fn completed_event(&self) -> Event {
+        Event {
+            kind: EventType::EntryCompleted,
+            resource: self.id.to_string(),
+            state: json!({
+                "examination": self.examination,
+                "state": EntryState::Completed,
+                "attempt": self.attempt,
+            }),
+        }
+    }
+}

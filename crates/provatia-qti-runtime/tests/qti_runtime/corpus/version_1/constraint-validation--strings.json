@@ -1,0 +1,233 @@
+{
+  "fixture": "constraint-validation/strings",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "given": [
+                  "HEIGHT",
+                  "LAUNCHES",
+                  "PRICE",
+                  "PRICE_TEXT",
+                  "REASONS",
+                  "WHY",
+                  "YEAR"
+                ],
+                "interactingSince": 1767603605000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "HEIGHT": {
+                    "single": {
+                      "integer": 8849
+                    }
+                  },
+                  "LAUNCHES": {
+                    "multiple": [
+                      {
+                        "string": "1977"
+                      },
+                      {
+                        "string": "late 1977"
+                      }
+                    ]
+                  },
+                  "NAME": "null",
+                  "PRICE": {
+                    "single": {
+                      "float": 2.5
+                    }
+                  },
+                  "PRICE_TEXT": {
+                    "single": {
+                      "string": "2.50"
+                    }
+                  },
+                  "REASONS": {
+                    "multiple": [
+                      {
+                        "string": "Less daylight"
+                      },
+                      {
+                        "string": "Chlorophyll breaks down"
+                      }
+                    ]
+                  },
+                  "WHY": {
+                    "single": {
+                      "string": "The leaves stop making chlorophyll, which breaks down,\nand the yellow that it had covered shows."
+                    }
+                  },
+                  "YEAR": {
+                    "single": {
+                      "string": "1989"
+                    }
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "interacting",
+                "validateResponses": true
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603630000,
+            "durationMilliseconds": {
+              "P1": 30000,
+              "S1": 30000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 30000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 6,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "completionStatus": "unknown",
+                "durationMilliseconds": 60000,
+                "given": [
+                  "HEIGHT",
+                  "LAUNCHES",
+                  "PRICE",
+                  "PRICE_TEXT",
+                  "REASONS",
+                  "WHY",
+                  "YEAR"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "HEIGHT": {
+                    "single": {
+                      "integer": 8849
+                    }
+                  },
+                  "LAUNCHES": {
+                    "multiple": [
+                      {
+                        "string": "1977"
+                      },
+                      {
+                        "string": "1977"
+                      }
+                    ]
+                  },
+                  "NAME": "null",
+                  "PRICE": {
+                    "single": {
+                      "float": 2.5
+                    }
+                  },
+                  "PRICE_TEXT": {
+                    "single": {
+                      "string": "2.50"
+                    }
+                  },
+                  "REASONS": {
+                    "multiple": [
+                      {
+                        "string": "Less daylight"
+                      },
+                      {
+                        "string": "Chlorophyll breaks down"
+                      }
+                    ]
+                  },
+                  "WHY": {
+                    "single": {
+                      "string": "The leaves stop making chlorophyll, which breaks down,\nand the yellow that it had covered shows."
+                    }
+                  },
+                  "YEAR": {
+                    "single": {
+                      "string": "1989"
+                    }
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767603665000,
+                "validateResponses": true
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603665000,
+            "durationMilliseconds": {
+              "P1": 65000,
+              "S1": 65000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 65000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 13,
+      "versions": {}
+    }
+  ]
+}

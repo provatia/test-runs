@@ -1,0 +1,36 @@
+{
+  "title": "The choices of a gap match and a graphic gap match interaction stand above, below, or beside what they fill, as the class of the interaction says",
+  "features": ["I-19", "Q-6", "Q-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.4.1 Gap Choices Container | Gap Positioning",
+      "quote": "The gap choices container is displayed below the passage text."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.10.1 Gap Choices Container | Image Positioning",
+      "quote": "The gap choices container is displayed below the image."
+    }
+  ],
+  "viewportWidth": 1000,
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      { "text": "Phobos", "above": "Mars has two moons." },
+      { "text": "Jupiter has many moons.", "above": "Ganymede" },
+      { "text": "Titan", "beside": "Saturn has rings and moons." },
+      {
+        "role": "img",
+        "name": "The Sun and three planets in a row",
+        "above": "Mercury"
+      }
+    ]
+  }
+}

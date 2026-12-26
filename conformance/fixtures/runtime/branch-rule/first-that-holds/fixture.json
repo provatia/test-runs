@@ -1,0 +1,62 @@
+{
+  "title": "The first branch rule of an item that is true decides, a false one and a NULL one before it being passed over, and without a true one the session goes to the next item",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23 BranchRule Class Description",
+      "quote": "If the expression evaluates to 'true' the test jumps forward to the item, section or part referred to by the target identifier."
+    }
+  ],
+  "interpretations": ["INT-117"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:08Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:12Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          }
+        }
+      }
+    }
+  ]
+}

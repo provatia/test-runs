@@ -1,0 +1,53 @@
+{
+  "title": "26 right answers by the end of Listening give 140, below 145, whose level appears as ＊, and 33 at the end of the test 175, the least score of A2.1",
+  "session": { "at": "2026-12-14T09:00:00+07:00", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-12-14T09:02:55+07:00",
+      "answers": { "SCRIPT": "ABCABCABCABC" }
+    },
+    { "at": "2026-12-14T09:03:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T09:05:55+07:00",
+      "answers": { "CONVERSATION": "ABCDABABCABC" }
+    },
+    { "at": "2026-12-14T09:06:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T09:07:55+07:00",
+      "answers": { "LISTENING": "AB.........." }
+    },
+    {
+      "at": "2026-12-14T09:08:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "variables": {
+            "JFT": { "base": { "float": 26 } },
+            "JFT_SCALED": { "base": { "float": 140 } },
+            "SCORE": { "base": { "float": 140 } },
+            "JFT_SCALED_LEVEL": { "base": { "string": "＊" } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:10:55+07:00",
+      "answers": { "READING": "ABCABCA....." }
+    },
+    {
+      "at": "2026-12-14T09:11:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "JFT": { "base": { "float": 33 } },
+            "JFT_SCALED": { "base": { "float": 175 } },
+            "SCORE": { "base": { "float": 175 } },
+            "JFT_SCALED_LEVEL": { "base": { "string": "A2.1" } }
+          }
+        }
+      }
+    }
+  ]
+}

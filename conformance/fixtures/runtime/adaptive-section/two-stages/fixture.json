@@ -1,0 +1,239 @@
+{
+  "title": "An adaptive section asks for a stage when entered, presents the two items of the stage in the order given, ignoring their pre-condition and branch rule, merges the outcome the engine returns, also one that comes with the end of the section, reports the results of both items when the stage is exhausted, waits there for the next, and ends when the engine returns no further items",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "3.4 Submit Results",
+      "quote": "It also returns the next item stage to be presented to the candidate. Instead of the next item stage, it may also return an indication that the adaptive section has ended"
+    },
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.2 Item Stage",
+      "quote": "with the response returning the CAT engine results and a session-end indication in the response body"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.4 Adaptive Sequencing using IMS CAT",
+      "quote": "The delivery engine adds the new items sent in the Submit Results response to the end of the section;"
+    },
+    {
+      "document": "CAT 1.0 information model",
+      "section": "7.3.6 SessionStatus Vocabulary Description",
+      "quote": "The value to use when the item variables represent the values at the end of an attempt after response processing has taken place."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "4.5 Item Sequencing",
+      "quote": "In such a section, the external CAT engine is invoked to control all aspects of selection and sequencing of items within a section, on an item-by-item basis, based on the candidate’s preferences, estimated ability, responses to previous items in the assessment, and any other information deemed relevant by the CAT engine."
+    }
+  ],
+  "interpretations": ["INT-043"],
+  "scenarios": [
+    "qti/test-processing#Stage of two items",
+    "qti/test-processing#Engine outcomes",
+    "qti/test-processing#Branch rule on an adaptive item",
+    "qti/test-processing#Pre-condition on an adaptive item",
+    "qti/test-processing#Results of a two-item stage",
+    "qti/test-processing#Move while a stage is awaited",
+    "qti/test-processing#No further items"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "state": "awaitingStage",
+        "stageRequest": {
+          "section": "S1",
+          "itemResults": []
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q3", "q5"],
+        "outcomes": {
+          "THETA": {
+            "base": {
+              "float": 0.4
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "initial",
+          "position": {
+            "testPart": "P1",
+            "item": "q3"
+          },
+          "stageRequest": null,
+          "variables": {
+            "THETA": {
+              "base": {
+                "float": 0.4
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "q5"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "S1",
+            "itemResults": [
+              {
+                "identifier": "q3",
+                "sessionStatus": "final"
+              },
+              {
+                "identifier": "q5",
+                "sessionStatus": "final"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "awaitingStage"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": [],
+        "outcomes": { "THETA": { "base": { "float": 0.7 } } }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "z1"
+          },
+          "stageRequest": null,
+          "items": {
+            "q3": {
+              "state": "closed"
+            },
+            "q5": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "THETA": {
+              "base": {
+                "float": 0.7
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

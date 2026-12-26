@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-match-as-a-table" title="Matches as a table" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="PLAYS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="MOONS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="RINGS" cardinality="multiple" base-type="directedPair"/>
+  <qti-item-body>
+    <qti-match-interaction response-identifier="PLAYS" class="qti-match-tabular" data-first-column-header="Characters" max-associations="0">
+      <qti-prompt>In which play does each character appear?</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="C" match-max="1">Capulet</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="P" match-max="1">Prospero</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="R" match-max="2">Romeo and Juliet</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="T" match-max="2">The Tempest</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-match-interaction response-identifier="MOONS" class="qti-match-tabular qti-header-hidden" max-associations="0">
+      <qti-prompt>Which planet does each moon circle?</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="I" match-max="1">Io</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="D" match-max="1">Deimos</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="J" match-max="2">Jupiter</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="M" match-max="2">Mars</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-match-interaction response-identifier="RINGS" class="qti-choices-right" max-associations="0">
+      <qti-prompt>Does each planet have rings?</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="S" match-max="1">Saturn</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Y" match-max="1">With rings</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="N" match-max="1">Without rings</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,70 @@
+{
+  "title": "Strings map, match, and are found in one another with or without regard to case, as the item says; a base value keeps the tab written in it, and a value has its tab read as a space",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.21.3 \"case-sensitive\" Characteristic Description",
+      "quote": "Used to control whether or not a qti-map-entry string is matched case sensitively. The default value is false."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.45 String Match Expression",
+      "quote": "The result is a single boolean with a value of true if the two strings match according to the comparison rules defined by the attributes below"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.138.2 \"substring\" Characteristic Description",
+      "quote": "If true, then the comparison returns true if the first string contains the second one, otherwise it returns true only if they match entirely."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.139.1 \"case-sensitive\" Characteristic Description",
+      "quote": "If 'true' then the match is case sensitive and, for example, \"Hell\" is not a substring of \"Shell\". If 'false' then the match is not case sensitive and \"Hell\" is a substring of \"Shell\"."
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "The complex type BaseValueDType, the type of qti-base-value, whose simple content extends xs:string; the complex type ValueDType, the type of qti-value, whose simple content extends xs:normalizedString"
+    }
+  ],
+  "scenarios": [
+    "qti/item-processing#String base value kept as written",
+    "qti/item-processing#String value with its whitespace replaced"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "UK": { "base": { "string": "LONDON" } },
+          "FRANCE": { "base": { "string": "paris" } },
+          "MOON": { "base": { "string": "Mars\tPhobos" } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "UK_SCORE": { "base": { "float": 1 } },
+            "FRANCE_SCORE": { "base": { "float": 0 } },
+            "MATCH_ANY_CASE": { "base": { "boolean": true } },
+            "MATCH_SAME_CASE": { "base": { "boolean": false } },
+            "MATCH_WHOLE": { "base": { "boolean": false } },
+            "MATCH_PART": { "base": { "boolean": true } },
+            "SUBSTRING_ANY_CASE": { "base": { "boolean": true } },
+            "SUBSTRING_SAME_CASE": { "base": { "boolean": false } },
+            "BASE_VALUE_WITH_TAB": { "base": { "boolean": true } },
+            "VALUE_WITH_TAB": { "base": { "boolean": false } }
+          }
+        }
+      }
+    }
+  ]
+}

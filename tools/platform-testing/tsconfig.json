@@ -1,0 +1,12 @@
+{
+  // Type-checks the sources, which the tests of the assessment platform's
+  // interfaces import unbuilt, and their unit tests.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "test"]
+}

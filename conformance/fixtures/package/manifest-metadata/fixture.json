@@ -1,0 +1,88 @@
+{
+  "title": "The metadata a manifest declares is read with the package and the item it describes",
+  "features": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-9",
+    "M-10",
+    "P-5",
+    "P-6",
+    "P-7",
+    "P-8",
+    "P-13"
+  ],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.6 QTI Metadata, M-1 Item Template to M-10 Scoring Mode",
+      "quote": "The value is true if the item is actually an item template, in other words, the item changes its appearance based on some random or external factor."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-5 Manifest Metadata (LOM)",
+      "quote": "Information about the package as a whole is based upon the 1EdTech binding of IEEE Learning Object Metadata (LOM)."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-6 Resource Metadata (LOM)",
+      "quote": "Information about an Item, Section, Test, etc. is described as part of the resources specifically and is based upon the 1EdTech binding of IEEE Learning Object Metadata (LOM)."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-7 Resource Metadata (QTI)",
+      "quote": "Information about an Item, Section, Test, etc. is described as part of the resources specifically and is based upon the 1EdTech QTI-specific metadata."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-8 Curriculum Standards Metadata",
+      "quote": "Learning Standards annotations for the resources and the manifest as a whole is supported using the 1EdTech Curriculum Standards Metadata (CSM) approach"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-13 CASE",
+      "quote": "Used to associate item, section, test level learning and education competencies that can be exchanged with competency systems or frameworks."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2.1 Simple Packaging Example",
+      "quote": "Firstly there is QTI metadata, which provides QTI specific metadata"
+    },
+    {
+      "document": "QTI 3 content package manifest XSD, the QTI 3 profile of IMS Content Packaging 1.2",
+      "section": "ResourceMetadata.Type"
+    }
+  ],
+  "expect": {
+    "schema": "QTI Package",
+    "lom": "The outer planets",
+    "curriculumStandards": "Compares the planets of the solar system 6b0f3a52-6e5d-4c1c-9a57-1f3d8e2b7a90",
+    "documents": [
+      {
+        "resource": "uranus",
+        "kind": "item",
+        "path": "uranus.xml",
+        "identifier": "uranus",
+        "qtiMetadata": {
+          "itemTemplate": false,
+          "timeDependent": false,
+          "composite": false,
+          "interactionType": ["choiceInteraction"],
+          "feedbackType": "none",
+          "solutionAvailable": true,
+          "scoringMode": ["responseprocessing"],
+          "toolName": "Hand written",
+          "toolVersion": "1",
+          "toolVendor": "Provatia"
+        },
+        "lom": "Uranus",
+        "curriculumStandards": "Names the planet that rotates on its side c1d7e2f4-0a3b-4e8f-8b6a-52d9c4e7f013"
+      }
+    ]
+  }
+}

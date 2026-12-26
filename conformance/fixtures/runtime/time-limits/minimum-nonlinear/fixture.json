@@ -1,0 +1,51 @@
+{
+  "title": "In a nonlinear test part a candidate leaves an item and its section, each with a minimum time of 60 seconds, after 15",
+  "features": ["S-2", "I-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-2 Time Limits Section Level"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-16 Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.5 Time Limits",
+      "quote": "Minimum times are applicable to qti-assessment-sections and qti-assessment-items only when linear navigation mode is in effect."
+    }
+  ],
+  "interpretations": ["INT-024"],
+  "scenarios": ["qti/test-processing#Minimum time in a nonlinear part"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    }
+  ]
+}

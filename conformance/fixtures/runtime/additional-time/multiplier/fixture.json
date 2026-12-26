@@ -1,0 +1,118 @@
+{
+  "title": "A time multiplier of 1.5 in the candidate's PNP document makes each maximum time of a test, its test part, its section, and its item one and a half times as long",
+  "features": ["T-2", "T-6", "S-2", "I-16", "A-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-6 additional-testing-time",
+      "quote": "Candidates who have additional-testing-time in their PNP will be allowed the amount of additional time requested to finish the assessment."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "5.2.4 Additional Testing Time",
+      "quote": "For example, if the candidate is to be given one and a half the amount of testing time, and the original testing time of a particular test is 60 minutes, you would put the number 1.5 to indicate the candidate should have 90 minutes of testing time"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.2 \"max-time\" Characteristic Description",
+      "quote": "This is the maximum duration, in seconds, allocated to the test."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.5 Time Limits",
+      "quote": "Note that the durations may be changed depending on the relevant accessibility values in the Personal Needs & Preferences settings for the learner."
+    }
+  ],
+  "interpretations": ["INT-024", "INT-036", "INT-065"],
+  "scenarios": ["qti/test-processing#Time multiplier"],
+  "subject": {
+    "test": "test.xml",
+    "pnp": "pnp.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "remaining": {
+          "additional-time-multiplier": 5400,
+          "P1": 3600,
+          "S1": 1800,
+          "I1": 900
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "additional-time-multiplier": 5390,
+            "P1": 3590,
+            "S1": 1790,
+            "I1": 900
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:14:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "I1": 60
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:15:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

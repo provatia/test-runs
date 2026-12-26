@@ -1,0 +1,43 @@
+{
+  "title": "A stylesheet the item declares styles the item's content, its interactions' included, and not an element of the host page with the same class",
+  "features": ["I-6", "I-8", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-6 stylesheet",
+      "quote": "The stylesheet node is used to associate an external stylesheet for the item."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.5 Formatting Items with Stylesheets",
+      "quote": "Stylesheets are applicable to the content in the following classes"
+    }
+  ],
+  "scenarios": ["player/rendering#Content stylesheet"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "host": "<p class=\"slice-backdrop\">The host page's banner</p>",
+  "expect": {
+    "shown": [
+      {
+        "text": "The night sky over Mars",
+        "style": {
+          "background-color": "rgb(10, 12, 32)"
+        }
+      },
+      {
+        "text": "Phobos",
+        "style": {
+          "background-color": "rgb(10, 12, 32)"
+        }
+      },
+      {
+        "text": "The host page's banner",
+        "style": {
+          "background-color": "rgba(0, 0, 0, 0)"
+        }
+      }
+    ]
+  }
+}

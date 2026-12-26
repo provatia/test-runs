@@ -1,0 +1,894 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Runtime fixture",
+  "description": "A QTI 3.0.1 item or test, a session to create from it, a script of timestamped inputs, and what an implementation reports after each. conformance/README.md describes the format.",
+  "type": "object",
+  "required": ["title", "sources", "subject", "session", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "features": {
+      "$ref": "fixture-definitions.schema.json#/$defs/features"
+    },
+    "sources": {
+      "$ref": "fixture-definitions.schema.json#/$defs/sources"
+    },
+    "interpretations": {
+      "$ref": "fixture-definitions.schema.json#/$defs/interpretations"
+    },
+    "scenarios": {
+      "$ref": "fixture-definitions.schema.json#/$defs/scenarios"
+    },
+    "subject": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["item"],
+          "additionalProperties": false,
+          "properties": {
+            "item": {
+              "$ref": "fixture-definitions.schema.json#/$defs/path"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["test"],
+          "additionalProperties": false,
+          "properties": {
+            "test": {
+              "$ref": "fixture-definitions.schema.json#/$defs/path"
+            },
+            "pnp": {
+              "$ref": "fixture-definitions.schema.json#/$defs/path"
+            }
+          }
+        }
+      ]
+    },
+    "session": {
+      "$ref": "#/$defs/session"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "session": {
+        "properties": {
+          "expect": {
+            "properties": {
+              "rejected": {
+                "const": true
+              }
+            },
+            "required": ["rejected"]
+          }
+        },
+        "required": ["expect"]
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "session": {
+        "properties": {
+          "expect": {
+            "properties": {
+              "item": false,
+              "test": false
+            }
+          }
+        }
+      },
+      "steps": {
+        "maxItems": 0
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "steps": {
+        "minItems": 1
+      }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "session": {
+      "type": "object",
+      "required": ["at", "seed"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "candidateIdentifier": {
+              "type": "string"
+            },
+            "environmentIdentifier": {
+              "type": "string"
+            },
+            "testIdentifier": {
+              "type": "string"
+            },
+            "variables": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "fixture-definitions.schema.json#/$defs/value"
+              }
+            }
+          }
+        },
+        "additionalSeconds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "partSchedule": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["testPart", "opensAt", "closesAt"],
+            "additionalProperties": false,
+            "properties": {
+              "testPart": { "type": "string" },
+              "opensAt": { "$ref": "#/$defs/timestamp" },
+              "closesAt": { "$ref": "#/$defs/timestamp" }
+            }
+          }
+        },
+        "expect": {
+          "$ref": "#/$defs/expectation"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["at", "input"],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "input": {
+          "$ref": "#/$defs/input"
+        },
+        "expect": {
+          "$ref": "#/$defs/expectation"
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "begin",
+            "respond",
+            "submit",
+            "navigate",
+            "endTestPart",
+            "endTest",
+            "terminate",
+            "suspend",
+            "resume",
+            "grantTime",
+            "stage",
+            "noStage",
+            "externalScore",
+            "reevaluate",
+            "comment",
+            "play",
+            "restore"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "begin",
+                  "endTestPart",
+                  "endTest",
+                  "terminate",
+                  "suspend",
+                  "resume",
+                  "restore"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "type": true
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "respond"
+              }
+            }
+          },
+          "then": {
+            "required": ["responses"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "responses": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": {
+                  "$ref": "#/$defs/valueOrCaptured"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "submit"
+              }
+            }
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "endAttemptInteraction": {
+                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "navigate"
+              }
+            }
+          },
+          "then": {
+            "required": ["target"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "target": {
+                "oneOf": [
+                  {
+                    "enum": ["next", "previous"]
+                  },
+                  {
+                    "type": "object",
+                    "required": ["item"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "item": {
+                        "$ref": "#/$defs/itemKey"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "grantTime"
+              }
+            }
+          },
+          "then": {
+            "required": ["scope", "seconds"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "scope": {
+                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              },
+              "seconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "stage"
+              }
+            }
+          },
+          "then": {
+            "required": ["section", "items"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "section": {
+                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+                }
+              },
+              "outcomes": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "fixture-definitions.schema.json#/$defs/value"
+                }
+              },
+              "itemOutcomes": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "fixture-definitions.schema.json#/$defs/value"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "noStage"
+              }
+            }
+          },
+          "then": {
+            "required": ["section"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "section": {
+                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "externalScore"
+              }
+            }
+          },
+          "then": {
+            "required": ["outcome", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "item": {
+                "$ref": "#/$defs/itemKey"
+              },
+              "outcome": {
+                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              },
+              "value": {
+                "$ref": "fixture-definitions.schema.json#/$defs/value"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "reevaluate"
+              }
+            }
+          },
+          "then": {
+            "required": ["document"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "item": {
+                "$ref": "#/$defs/itemKey"
+              },
+              "document": {
+                "$ref": "fixture-definitions.schema.json#/$defs/path"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "comment"
+              }
+            }
+          },
+          "then": {
+            "required": ["text"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "play"
+              }
+            }
+          },
+          "then": {
+            "required": ["interaction"],
+            "additionalProperties": false,
+            "properties": {
+              "type": true,
+              "interaction": {
+                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "itemKey": {
+      "type": "string",
+      "pattern": "^[^\\[\\]]+(\\[[1-9][0-9]*\\])?$"
+    },
+    "expectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rejected": {
+          "type": "boolean"
+        },
+        "item": {
+          "$ref": "#/$defs/itemExpectation"
+        },
+        "test": {
+          "$ref": "#/$defs/testExpectation"
+        }
+      }
+    },
+    "itemExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": ["initial", "interacting", "suspended", "closed"]
+        },
+        "variables": {
+          "$ref": "#/$defs/variableExpectations"
+        },
+        "feedback": {
+          "$ref": "#/$defs/itemFeedback"
+        },
+        "awaitingExternalScore": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["outcome", "kind"],
+            "additionalProperties": false,
+            "properties": {
+              "outcome": {
+                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              },
+              "kind": {
+                "enum": ["human", "externalMachine"]
+              }
+            }
+          }
+        },
+        "comment": {
+          "type": ["string", "null"]
+        },
+        "order": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/identifiersOrMatcher"
+          }
+        },
+        "solution": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/variableExpectations" }
+          ]
+        },
+        "solutionAvailable": {
+          "type": "boolean"
+        },
+        "presented": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "element": { "type": "string" },
+                  "text": { "type": "string" },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "testExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "initial",
+            "interacting",
+            "suspended",
+            "awaitingStage",
+            "awaitingOpening",
+            "closed"
+          ]
+        },
+        "position": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "testPart": {
+                  "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+                },
+                "item": {
+                  "$ref": "#/$defs/itemKey"
+                }
+              }
+            }
+          ]
+        },
+        "moves": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "next": {
+              "type": "boolean"
+            },
+            "previous": {
+              "type": "boolean"
+            },
+            "items": {
+              "$ref": "#/$defs/identifiersOrMatcher"
+            },
+            "endTestPart": {
+              "type": "boolean"
+            },
+            "endTest": {
+              "type": "boolean"
+            }
+          }
+        },
+        "variables": {
+          "$ref": "#/$defs/variableExpectations"
+        },
+        "feedback": {
+          "$ref": "#/$defs/testFeedback"
+        },
+        "presented": {
+          "$ref": "#/$defs/identifiersOrMatcher"
+        },
+        "items": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/itemKey"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/itemExpectation"
+          }
+        },
+        "remaining": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/matcher"
+              }
+            ]
+          }
+        },
+        "rubricBlocks": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "author",
+              "candidate",
+              "proctor",
+              "scorer",
+              "testConstructor",
+              "tutor"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "stageRequest": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": ["section"],
+              "additionalProperties": false,
+              "properties": {
+                "section": {
+                  "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+                },
+                "itemResults": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "variableExpectations": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/valueOrMatcher"
+      }
+    },
+    "itemFeedback": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["element", "outcome", "identifier", "showHide"],
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "enum": [
+              "qti-modal-feedback",
+              "qti-feedback-block",
+              "qti-feedback-inline"
+            ]
+          },
+          "outcome": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "identifier": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "showHide": {
+            "enum": ["show", "hide"]
+          }
+        }
+      }
+    },
+    "testFeedback": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["access", "outcome", "identifier", "showHide"],
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "enum": ["during", "atEnd"]
+          },
+          "outcome": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "identifier": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "showHide": {
+            "enum": ["show", "hide"]
+          }
+        }
+      }
+    },
+    "identifiersOrMatcher": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          }
+        },
+        {
+          "$ref": "#/$defs/matcher"
+        }
+      ]
+    },
+    "valueOrCaptured": {
+      "oneOf": [
+        {
+          "$ref": "fixture-definitions.schema.json#/$defs/value"
+        },
+        {
+          "$ref": "#/$defs/captured"
+        }
+      ]
+    },
+    "valueOrMatcher": {
+      "oneOf": [
+        {
+          "$ref": "fixture-definitions.schema.json#/$defs/value"
+        },
+        {
+          "$ref": "#/$defs/matcher"
+        }
+      ]
+    },
+    "captured": {
+      "type": "object",
+      "required": ["$captured"],
+      "additionalProperties": false,
+      "properties": {
+        "$captured": {
+          "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+        }
+      }
+    },
+    "matcher": {
+      "type": "object",
+      "minProperties": 1,
+      "dependentRequired": {
+        "$fixed": ["$permutationOf"],
+        "$reordered": ["$permutationOf"],
+        "$subsetOf": ["$size"],
+        "$size": ["$subsetOf"],
+        "$includes": ["$subsetOf"]
+      },
+      "additionalProperties": false,
+      "properties": {
+        "$capture": {
+          "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+        },
+        "$captured": {
+          "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+        },
+        "$range": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "$permutationOf": {
+          "type": "array",
+          "items": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "uniqueItems": true
+        },
+        "$fixed": {
+          "type": "array",
+          "items": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "uniqueItems": true
+        },
+        "$reordered": {
+          "const": true
+        },
+        "$subsetOf": {
+          "type": "array",
+          "items": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          }
+        },
+        "$size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "$includes": {
+          "type": "array",
+          "items": {
+            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          },
+          "uniqueItems": true
+        }
+      },
+      "dependentRequired": {
+        "$fixed": ["$permutationOf"],
+        "$reordered": ["$permutationOf"],
+        "$size": ["$subsetOf"],
+        "$includes": ["$subsetOf"]
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": ["$captured", "$capture"]
+          },
+          {
+            "required": ["$captured", "$range"]
+          },
+          {
+            "required": ["$captured", "$permutationOf"]
+          },
+          {
+            "required": ["$captured", "$subsetOf"]
+          },
+          {
+            "required": ["$range", "$permutationOf"]
+          },
+          {
+            "required": ["$range", "$subsetOf"]
+          },
+          {
+            "required": ["$permutationOf", "$subsetOf"]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,481 @@
+{
+  "programme": "TOEFL ITP",
+  "owners": [
+    {
+      "name": "ETS",
+      "hosts": ["ets.org"]
+    }
+  ],
+  "documents": {
+    "TC": {
+      "title": "Test Content I The TOEFL ITP Assessment Series",
+      "address": "https://www.ets.org/toefl/itp/test-content.html",
+      "read": "2026-12-25"
+    },
+    "SC": {
+      "title": "Scoring I The TOEFL ITP Assessment Series",
+      "address": "https://www.ets.org/toefl/itp/scoring.html",
+      "read": "2026-12-25"
+    },
+    "HB": {
+      "title": "TOEFL ITP Test Taker Handbook",
+      "address": "https://www.ets.org/pdfs/toefl-itp-test-taker-handbook.pdf",
+      "read": "2026-12-25"
+    },
+    "PT": {
+      "title": "TOEFL ITP Practice Tests, Level 1, Volume 3",
+      "address": "https://www.ets.org/s/toefl-itp/l1v3_ebook/itp-practice-test-level-1-volume-3-ebook.pdf",
+      "read": "2026-12-25"
+    },
+    "SQ": {
+      "title": "TOEFL ITP interactive sample questions, Level 1, Section 1, Listening Comprehension",
+      "address": "https://rt.ets.org/toefl_www/toefl_itp/test_preparation/sample_questions/level1_section1_listening_comprehension.html",
+      "read": "2026-12-25"
+    },
+    "TS": {
+      "title": "TOEFL ITP Test and Score Data Summary, January–December 2025",
+      "address": "https://www.ets.org/pdfs/toefl/toefl-itp-test-score-data-2025.pdf",
+      "read": "2026-12-25"
+    }
+  },
+  "edition": {
+    "edition": "TOEFL ITP Level 1, on paper or digital, as ETS's Test Content page and its handbook of 2025 state it",
+    "cites": [
+      {
+        "document": "TC",
+        "at": "table of Level 1"
+      },
+      {
+        "document": "HB",
+        "at": "p. 6"
+      }
+    ],
+    "note": "Level 2, of 95 questions in 70 minutes, and the Speaking test have no sheet. The Speaking test is a test of its own, taken only with the digital test and reported apart: HB p. 6, \"The Speaking score is not reported as a sub score to the Level 1/Level 2 test.\" HB pp. 5 and 11 say that some questions of the test may not count, and not how many; in the reference simulation all 140 do."
+  },
+  "total": {
+    "rule": "sum",
+    "of": ["LISTENING", "STRUCTURE", "READING"],
+    "multiply": 10,
+    "divide": 3,
+    "roundTo": 1,
+    "maximum": 677,
+    "cites": [
+      {
+        "document": "HB",
+        "at": "p. 11",
+        "quote": "To obtain the total score, add the scaled scores for each section and multiply by ten thirds."
+      },
+      {
+        "document": "PT",
+        "at": "p. 140",
+        "quote": "When multiplication by 10/3 results in a decimal value of .33, round down to the nearest whole number. Round up to the nearest whole number if multiplication by 10/3 results in a decimal value of .66."
+      },
+      {
+        "document": "TC",
+        "at": "table of Level 1"
+      }
+    ],
+    "demands": ["overall-from-part-scores"]
+  },
+  "reported": [
+    {
+      "score": "The total score and the score of each section",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "LISTENING_SCALED",
+          "label": "Listening Comprehension, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "STRUCTURE_SCALED",
+          "label": "Structure and Written Expression, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_SCALED",
+          "label": "Reading Comprehension, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 11",
+          "quote": "Score reports are provided to test takers by the institution responsible for administering the test."
+        },
+        {
+          "document": "SC",
+          "at": "score reports",
+          "quote": "total scores and section scores"
+        }
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "listening",
+      "title": "Listening Comprehension",
+      "timeLimit": {
+        "seconds": 2100,
+        "cites": [
+          {
+            "document": "TC",
+            "at": "table of Level 1"
+          },
+          {
+            "document": "HB",
+            "at": "p. 6"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "TC and HB give the section 35 minutes of administration."
+      },
+      "sections": [
+        {
+          "identifier": "LISTENING",
+          "title": "Listening Comprehension",
+          "questions": {
+            "count": 50,
+            "cites": [
+              {
+                "document": "TC",
+                "at": "table of Level 1"
+              },
+              {
+                "document": "HB",
+                "at": "p. 6"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "task": "Part A, short conversations",
+              "interaction": "choice",
+              "count": 30,
+              "choices": 4,
+              "recording": true,
+              "cites": [
+                {
+                  "document": "HB",
+                  "at": "p. 23",
+                  "quote": "After you hear a question, read the four possible answers in your test book"
+                },
+                {
+                  "document": "SQ",
+                  "at": "directions",
+                  "quote": "After you hear a question, read the 4 possible answers on the screen and select the best answer by clicking on it."
+                },
+                {
+                  "document": "PT",
+                  "at": "pp. 17 to 21"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Part B, longer conversations",
+              "interaction": "choice",
+              "count": 7,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HB",
+                  "at": "p. 23",
+                  "quote": "After you hear a question, read the four possible answers in your test book"
+                },
+                {
+                  "document": "PT",
+                  "at": "p. 23"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Part C, talks",
+              "interaction": "choice",
+              "count": 13,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HB",
+                  "at": "p. 23",
+                  "quote": "After you hear a question, read the four possible answers in your test book"
+                },
+                {
+                  "document": "PT",
+                  "at": "pp. 25 to 27"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [30],
+              "cites": [
+                {
+                  "document": "PT",
+                  "at": "pp. 17 to 21"
+                }
+              ]
+            },
+            {
+              "questions": [4, 3, 4, 5, 4],
+              "shares": "recording",
+              "cites": [
+                {
+                  "document": "PT",
+                  "at": "p. 112",
+                  "quote": "Questions 31 through 34: Listen to a conversation between two students."
+                }
+              ],
+              "note": "PT divides the questions of each form otherwise; these are those of Practice Test A."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HB",
+                "at": "p. 11",
+                "quote": "Each correct answer counts equally toward the score for that section. There is no penalty for wrong answers."
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "maximum": {
+            "points": 50,
+            "cites": [
+              {
+                "document": "HB",
+                "at": "p. 11",
+                "quote": "The total number of correct answers is called the 'raw score.'"
+              }
+            ]
+          },
+          "scale": {
+            "minimum": 31,
+            "maximum": 68,
+            "cites": [
+              {
+                "document": "TC",
+                "at": "table of Level 1",
+                "quote": "31–68"
+              },
+              {
+                "document": "HB",
+                "at": "p. 6"
+              }
+            ],
+            "demands": ["part-scores-shown-to-candidate"]
+          },
+          "conversion": {
+            "roundTo": 1,
+            "placeholder": "ETS converts the points of each form to the scale by equating based on item response theory, and publishes no table of a form it sets; the reference simulation draws a straight line over the scale, from its least score for no points to its greatest for all, each rounded to the nearest whole number, the half up.",
+            "demands": ["scaled-score-from-a-table"],
+            "note": "HB p. 11: \"The process used to convert your raw scores to scaled scores is called 'score equating.'\" PT p. 141 gives ranges of scaled scores for its two practice forms alone."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "structure",
+      "title": "Structure and Written Expression",
+      "timeLimit": {
+        "seconds": 1500,
+        "cites": [
+          {
+            "document": "TC",
+            "at": "table of Level 1"
+          },
+          {
+            "document": "HB",
+            "at": "p. 6"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "TC and HB give the section 25 minutes of administration."
+      },
+      "sections": [
+        {
+          "identifier": "STRUCTURE",
+          "title": "Structure and Written Expression",
+          "questions": {
+            "count": 40,
+            "cites": [
+              {
+                "document": "TC",
+                "at": "table of Level 1"
+              },
+              {
+                "document": "HB",
+                "at": "p. 6"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "task": "Structure",
+              "interaction": "choice",
+              "count": 15,
+              "choices": 4,
+              "sentence": "blank",
+              "text": "en",
+              "cites": [
+                {
+                  "document": "TS",
+                  "at": "p. 3",
+                  "quote": "The test includes multiple-choice questions, each with four answer choices."
+                },
+                {
+                  "document": "PT",
+                  "at": "p. 29",
+                  "quote": "Questions 1-15 are incomplete sentences."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Written Expression",
+              "interaction": "wrongPart",
+              "count": 25,
+              "cites": [
+                {
+                  "document": "TS",
+                  "at": "p. 3",
+                  "quote": "The test includes multiple-choice questions, each with four answer choices."
+                },
+                {
+                  "document": "HB",
+                  "at": "p. 26"
+                },
+                {
+                  "document": "PT",
+                  "at": "p. 32",
+                  "quote": "In questions 16-40, each sentence has 4 underlined words or phrases."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": {
+            "points": 40,
+            "cites": [
+              {
+                "document": "HB",
+                "at": "p. 11",
+                "quote": "The total number of correct answers is called the 'raw score.'"
+              }
+            ]
+          },
+          "scale": { "$ref": "#/parts/0/sections/0/scale" },
+          "conversion": { "$ref": "#/parts/0/sections/0/conversion" }
+        }
+      ]
+    },
+    {
+      "identifier": "reading",
+      "title": "Reading Comprehension",
+      "timeLimit": {
+        "seconds": 3300,
+        "cites": [
+          {
+            "document": "TC",
+            "at": "table of Level 1"
+          },
+          {
+            "document": "HB",
+            "at": "p. 6"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "TC and HB give the section 55 minutes of administration."
+      },
+      "sections": [
+        {
+          "identifier": "READING",
+          "title": "Reading Comprehension",
+          "questions": {
+            "count": 50,
+            "cites": [
+              {
+                "document": "TC",
+                "at": "table of Level 1"
+              },
+              {
+                "document": "HB",
+                "at": "p. 6"
+              }
+            ]
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "TS",
+                  "at": "p. 3",
+                  "quote": "The test includes multiple-choice questions, each with four answer choices."
+                },
+                {
+                  "document": "HB",
+                  "at": "p. 27"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [10, 11, 11, 10, 8],
+              "shares": "passage",
+              "length": 300,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "PT",
+                  "at": "p. 40",
+                  "quote": "Questions 1-10"
+                }
+              ],
+              "note": "The numbers are those of Practice Test A; the length of a passage is the reference simulation's own."
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": {
+            "points": 50,
+            "cites": [
+              {
+                "document": "HB",
+                "at": "p. 11",
+                "quote": "The total number of correct answers is called the 'raw score.'"
+              }
+            ]
+          },
+          "scale": {
+            "minimum": 31,
+            "maximum": 67,
+            "cites": [
+              {
+                "document": "TC",
+                "at": "table of Level 1",
+                "quote": "31–67"
+              },
+              {
+                "document": "HB",
+                "at": "p. 6"
+              }
+            ],
+            "demands": ["part-scores-shown-to-candidate"]
+          },
+          "conversion": { "$ref": "#/parts/0/sections/0/conversion" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "screens": [
+    { "$ref": "../skd-cpns/journey.json#/screens/0" },
+    { "$ref": "../skd-cpns/journey.json#/screens/1" },
+    { "$ref": "../skd-cpns/journey.json#/screens/2" },
+    { "$ref": "../skd-cpns/journey.json#/screens/3" },
+    { "$ref": "../skd-cpns/journey.json#/screens/4" },
+    {
+      "screen": "Nilai",
+      "statements": [
+        { "$ref": "../skd-cpns/journey.json#/screens/5/statements/0" },
+        { "$ref": "../skd-cpns/journey.json#/screens/5/statements/1" },
+        {
+          "statement": "The results announced equal the final score shown on the monitor at the test.",
+          "cites": [
+            {
+              "document": "P13",
+              "at": "Pasal 13 ayat (5), p. 7",
+              "quote": "sama dengan hasil akhir SKD yang ditampilkan pada layar monitor tempat pelaksanaan SKD"
+            }
+          ],
+          "demands": ["score-at-end-equals-published"]
+        }
+      ]
+    },
+    { "$ref": "../skd-cpns/journey.json#/screens/6" },
+    { "$ref": "../skd-cpns/journey.json#/screens/7" },
+    {
+      "screen": "Seleksi Lanjutan on computer",
+      "statements": [
+        {
+          "statement": "Those who pass SKD take the academic potential test of verbal, numeric, and figural questions, the English test of structure and written expression and of reading comprehension, and a psychological test on computer.",
+          "cites": [
+            {
+              "document": "STAN",
+              "at": "p. 6, huruf G angka 3",
+              "quote": "Seleksi Lanjutan terdiri dari Tes Potensi Akademik (TPA), Tes Bahasa Inggris (TBI), dan Tes Psikologi yang dilaksanakan menggunakan Computer-Based Test (CBT)"
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        }
+      ]
+    },
+    {
+      "screen": "Tes Kesehatan and Tes Kebugaran",
+      "statements": [
+        {
+          "statement": "A test of health and a test of fitness follow on the second day.",
+          "cites": [
+            {
+              "document": "STAN",
+              "at": "p. 6, huruf G angka 3",
+              "quote": "serta Tes Kesehatan dan Tes Kebugaran"
+            },
+            {
+              "document": "STAN6",
+              "at": "p. 5, huruf l",
+              "quote": "Tes Kesehatan dan Tes Kebugaran"
+            }
+          ],
+          "demands": ["in-person-practical"]
+        }
+      ]
+    },
+    {
+      "screen": "Final result of PKN STAN",
+      "statements": [
+        {
+          "statement": "A candidate passes who meets the criteria of the psychological test and ranks within the places by a score that weighs TPA by 42%, TBI by 28%, and the tests of health and of fitness by 15% each.",
+          "cites": [
+            {
+              "document": "STAN",
+              "at": "p. 6, huruf G angka 3",
+              "quote": "berada pada peringkat sesuai kuota penerimaan berdasarkan nilai gabungan TPA, TBI, Tes Kesehatan, dan Tes Kebugaran (bobot masing-masing 42%, 28%, 15%, dan 15%) serta memenuhi kriteria Tes Psikologi"
+            }
+          ],
+          "demands": ["quota-cut-by-rank"],
+          "note": "The scores of health and fitness come from a person after the test, so the reference simulation does not weigh them."
+        }
+      ]
+    }
+  ]
+}

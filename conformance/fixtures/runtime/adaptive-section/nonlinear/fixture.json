@@ -1,0 +1,211 @@
+{
+  "title": "An adaptive section of a nonlinear test part asks for a stage when the candidate reaches its place and when the candidate moves on from the last item it presented, reports every item it presented with each request, and leaves those items open to the candidate once it ends",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "2.3 Restrictions",
+      "quote": "Non-linear adaptive sections may continue to \"grow at the end\", item-by-item or stage-by-stage in response to candidate interactions, but for the section to be nonlinear, the candidate must be able to interact with all items presented so far."
+    },
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "2.4 Item Processing Flow",
+      "quote": "If there remain unpresented items in the stage, this step may be deferred until there are no more unpresented items, or the delivery engine opts to proceed to the next stage."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.2 Navigation and Submission",
+      "quote": "A test-part in nonlinear mode removes this restriction - the candidate is free to navigate to any item in the test at any time."
+    }
+  ],
+  "interpretations": ["INT-043", "INT-059"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "state": "awaitingStage",
+        "stageRequest": {
+          "section": "A",
+          "itemResults": []
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": ["Q2"]
+      },
+      "expect": {
+        "test": {
+          "state": "initial",
+          "position": {
+            "testPart": "P1",
+            "item": "Q2"
+          },
+          "stageRequest": null
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "A",
+            "itemResults": [
+              {
+                "identifier": "Q2",
+                "sessionStatus": "final"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": ["Q3"]
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "Q3"
+          },
+          "stageRequest": null
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "navigate",
+        "target": "previous"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "Q2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "Q3"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "A",
+            "itemResults": [
+              {
+                "identifier": "Q2",
+                "sessionStatus": "final"
+              },
+              {
+                "identifier": "Q3",
+                "sessionStatus": "initial"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:20Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": []
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "I5"
+          },
+          "stageRequest": null
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:30Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "Q3"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "Q3"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "title": "The creation of a session of a test whose only section references no item is rejected",
+  "features": ["T-4"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8 Tests, Testparts and Sections",
+      "quote": "A Test must have at lest one TestPart. A TestPart must have at least one Section. A Section may contain child Sections. A Section must contain at least one other Section or Item."
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "The content model of qti-assessment-section, whose choice of item references and sections has minOccurs 0"
+    }
+  ],
+  "scenarios": [
+    "qti/test-processing#Test whose only section references no item"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "rejected": true
+    }
+  },
+  "steps": []
+}
