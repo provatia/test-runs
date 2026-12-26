@@ -13,6 +13,7 @@ use provatia_api::{Page, PageQuery};
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::marks::{self, own::LastMarkView};
 use super::{CountedResponses, ResponseState};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -25,7 +26,8 @@ use crate::id::ExaminationId;
 use crate::state::ApiState;
 
 /// Responses to mark, each counted once, by where it stands for the one who
-/// asks.
+/// asks. Neither marker of two marks is told whether an adjudicator decides
+/// between them, since they would learn how the other marked.
 #[derive(Debug, Default, Serialize, ToSchema)]
 struct ResponseCounts {
     /// Those no marker has marked.
@@ -38,24 +40,26 @@ struct ResponseCounts {
     /// adjudicator.
     #[schema(minimum = 0)]
     awaiting_adjudication: i64,
-    /// Those the one who asks has marked, which await the mark or the
-    /// adjudication of another.
+    /// Those the one who asks has marked, which await the mark of another.
     #[schema(minimum = 0)]
     awaiting_others: i64,
-    /// Those whose marks give their scores.
+    /// Those that no one is to mark any more, as far as the one who asks is
+    /// told: one of two marks of theirs is among them even where an
+    /// adjudicator is to decide.
     #[schema(minimum = 0)]
-    settled: i64,
+    marked: i64,
 }
 
 impl ResponseCounts {
     /// Adds the responses `counted` counts.
     const fn add(&mut self, counted: &CountedResponses) {
-        let count = match counted.state {
-            _ if counted.awaits_another => &mut self.awaiting_others,
-            ResponseState::AwaitingFirst => &mut self.awaiting_first_mark,
-            ResponseState::AwaitingSecond => &mut self.awaiting_second_mark,
-            ResponseState::AwaitingAdjudication => &mut self.awaiting_adjudication,
-            ResponseState::Settling | ResponseState::Settled => &mut self.settled,
+        let count = match (counted.state, counted.awaits_another) {
+            (ResponseState::AwaitingFirst, _) => &mut self.awaiting_first_mark,
+            (ResponseState::AwaitingSecond, false) => &mut self.awaiting_second_mark,
+            (ResponseState::AwaitingSecond, true) => &mut self.awaiting_others,
+            (ResponseState::AwaitingAdjudication, false) => &mut self.awaiting_adjudication,
+            (ResponseState::AwaitingAdjudication, true)
+            | (ResponseState::Settling | ResponseState::Settled, _) => &mut self.marked,
         };
         *count += counted.count;
     }
@@ -96,6 +100,11 @@ pub(crate) struct MarkingProgress {
     title: String,
     /// Each item that has responses to mark, in order of number, or of key.
     items: Vec<ItemToMark>,
+    /// The last mark that the one who asks gave in the examination and may
+    /// still change, if there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    last_mark: Option<LastMarkView>,
 }
 
 /// The responses `counted` counts, by the `key` of each, in its order.
@@ -117,9 +126,8 @@ fn grouped<K: Ord>(
     tag = "marking",
     summary = "List the examinations to mark",
     description = "Each examination that has a response the marker who asks can mark or adjudicate, oldest first, a \
-                   page at a time, with its title and every response of it counted by where it stands, and nothing \
-                   of its entries or its window. A marker marks a response once, so those they have marked await \
-                   another.",
+                   page at a time, with its title and every response of it counted by where it stands for them, and \
+                   nothing of its entries or its window.",
     params(PageQuery),
     responses(
         (status = 200, description = "A page of the examinations to mark", body = Page<ExaminationToMark>),
@@ -183,7 +191,8 @@ pub(crate) async fn examinations_to_mark(
     summary = "Read the progress of an examination's marking",
     description = "Each item of the examination that has responses to mark, by its key in the test, with its \
                    number there, when the order of the test is the same for everyone, its title, and its \
-                   responses counted by where they stand for the marker who asks.",
+                   responses counted by where they stand for the marker who asks, and the last mark that they \
+                   gave and may still change.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The progress of the examination's marking", body = MarkingProgress),
@@ -206,8 +215,10 @@ pub(crate) async fn marking_progress(
     let examination = found(&mut transaction, examination).await?;
     let marker = authenticated.staff_actor();
     let counted = super::list_counts(&mut transaction, marker, &[examination.id]).await?;
+    let last = marks::load_last(&mut transaction, marker, examination.id, None).await?;
     transaction.commit().await?;
     Ok(Json(MarkingProgress {
+        last_mark: last.map(LastMarkView::from),
         title: examination.settings.title.into(),
         items: grouped(&counted, |counted| {
             (counted.number, counted.key.clone(), counted.title.clone())

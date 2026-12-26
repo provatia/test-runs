@@ -34,11 +34,13 @@ use crate::api::parts::body_of;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code};
 use crate::database::organization_transaction;
-use crate::examinations::access_codes;
+use crate::examinations::entries::is_final;
+use crate::examinations::{access_codes, held_back};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
 use crate::records::AuditRecord;
-use crate::results::{self, endpoints::published_or_closed};
+use crate::results::endpoints::published_or_closed;
+use crate::results::{self, files::BegunFile};
 use crate::safe_exam_browser::Hashes;
 use crate::staff::assignments::{self, Coverage, Room};
 use crate::state::ApiState;
@@ -154,14 +156,15 @@ pub(crate) async fn download(
                    writing, ended for misconduct, cancelled by the candidate, not final yet, not released, not issued \
                    yet, or with letters that none of the fonts has. Those without an attempt in a room that no assignment of the staff member covers are \
                    left out. One document holds at most 10,000 reports: those of a larger examination are downloaded a room \
-                   at a time. The export is recorded in the audit trail. It is sent as it is drawn, a page at a time, \
-                   so a failure of the database after the first page ends the answer before its last chunk.",
+                   at a time. The export is recorded in the audit trail. It is sent as it is drawn, a page at a time: a \
+                   failure of the database after the first page, or a rescoring or a computation of the cohort scores \
+                   that began or ended since, ends the answer before its last chunk.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     request_body(content = ReportsRequest, content_type = "application/json"),
     responses(
         (status = 200, description = "The document", body = Vec<u8>, content_type = "application/pdf"),
         (status = 404, description = "No examination has the identifier, or it has no entry in the room, or none at all: `not_found`"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`; or it issues no score reports: `reports_off`"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`; it issues no score reports: `reports_off`; or no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`"),
         (status = 422, description = "A member is missing or invalid: `invalid_request`; or the examination, or its room, has more than 10,000 issued reports: `too_many_reports`"),
         (status = 503, description = "The database did not answer in time, or others leave no turn to read results or to draw a page: `temporarily_unavailable`; the request may be repeated"),
     ),
@@ -184,6 +187,8 @@ pub(crate) async fn download_all(
         let detail = format!("the examination {examination} issues no score reports");
         return Err(ApiError::new(Code::ReportsOff, detail));
     }
+    let of = (organization, examination);
+    let file = BegunFile::begin(&mut transaction, &state.database, of).await?;
     check_count(&mut transaction, examination, room.as_ref()).await?;
     let coverage = assignments::coverage(&mut transaction, actor, examination).await?;
     transaction.commit().await?;
@@ -208,7 +213,7 @@ pub(crate) async fn download_all(
         let part = printing.next_part().await?;
         Ok::<_, ApiError>(part.map(|part| (part, printing)))
     });
-    let written = body_of(pages.boxed()).await?;
+    let written = body_of(file.of(pages).boxed()).await?;
     let access = Access::Scope(Scope::ResultsRead);
     change(&database, organization, actor, access, async |_| {
         let record = AuditRecord::new("examination.export_results", &examination);
@@ -373,7 +378,11 @@ impl Printing {
             terminated!("last"),
             " THEN 'terminated'
                          WHEN last.chosen = 'cancelled' THEN 'cancelled'
-                         WHEN last.finalized_at IS NULL THEN 'not_final'
+                         WHEN NOT ",
+            is_final!("last"),
+            " OR ",
+            held_back!("examination"),
+            " IS NOT NULL THEN 'not_final'
                          WHEN entry.released_at IS NULL THEN 'not_released'
                          ELSE 'not_issued' END AS reason,
                     report.report_number, report.held, report.statement, report.issued_at
@@ -387,6 +396,7 @@ impl Printing {
             .push_bind(i64::try_from(ENTRIES_AT_ONCE).expect("a small number"))
             .push(
                 ") AS entry
+             JOIN examinations AS examination USING (organization_id, examination_id)
              JOIN candidate_records AS record USING (organization_id, candidate_record_id)
              LEFT JOIN LATERAL (
                  SELECT * FROM entry_attempts AS attempt WHERE attempt.entry_id = entry.entry_id

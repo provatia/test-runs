@@ -1,12 +1,11 @@
 //! The attempts of entries: which each has made, which is open, and what is
 //! known of each once it is completed, in the table `entry_attempts`.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 
 use provatia_kernel_client::{AttemptId, DeliveryId, EventActor};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
@@ -47,6 +46,25 @@ provatia_api::named_values! {
     }
 }
 
+/// The condition that the result of an attempt named `$attempt`, a row of
+/// `entry_attempts`, is final: the kernel said so, and no response of it is
+/// reopened since ([`reopened`](crate::marking::reopened)).
+macro_rules! is_final {
+    ($attempt:literal) => {
+        concat!(
+            "(",
+            $attempt,
+            ".finalized_at IS NOT NULL AND NOT EXISTS (
+                 SELECT FROM responses AS response WHERE response.attempt_id = ",
+            $attempt,
+            ".attempt_id AND ",
+            crate::marking::reopened!(),
+            "))"
+        )
+    };
+}
+pub(crate) use is_final;
+
 /// An attempt an entry was admitted to.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub(crate) struct AdmittedAttempt {
@@ -64,6 +82,26 @@ pub(crate) struct AdmittedAttempt {
     /// Whether its result, or an item of it, kept its score in a rescoring
     /// that could not score it again.
     pub(crate) not_rescored: bool,
+    /// What its result waits for.
+    #[sqlx(flatten)]
+    pub(crate) unsettled: Unsettled,
+}
+
+/// What the result of an attempt waits for, as the assessment platform holds
+/// it ([`Standing`](crate::results::Standing)).
+#[derive(Debug, Clone, Default, PartialEq, Eq, sqlx::FromRow)]
+pub(crate) struct Unsettled {
+    /// Whether a response to mark of it is not settled.
+    pub(crate) awaits_mark: bool,
+    /// The key of each item whose response is reopened
+    /// ([`reopened`](crate::marking::reopened)), so that the score the kernel
+    /// holds of it does not count.
+    pub(crate) reopened_items: Vec<String>,
+    /// The test outcomes it awaited when it was last read.
+    pub(crate) awaiting_outcomes: Vec<String>,
+    /// Whether the processing of an item, or of the test, had stopped before
+    /// its end when it was last read.
+    pub(crate) processing_stopped: bool,
 }
 
 impl AdmittedAttempt {
@@ -122,6 +160,42 @@ pub(crate) async fn list_completed_attempts(
     .await
 }
 
+/// The columns of an [`AdmittedAttempt`] of the attempt named `$attempt`, a row
+/// of `entry_attempts`.
+macro_rules! admitted_columns {
+    ($attempt:literal) => {
+        concat!(
+            $attempt,
+            ".attempt_id, ",
+            $attempt,
+            ".started_at, ",
+            $attempt,
+            ".completed_at IS NOT NULL AS completed, ",
+            $attempt,
+            ".chosen, ",
+            crate::invigilation::interventions::terminated!($attempt),
+            " AS terminated, ",
+            $attempt,
+            ".not_rescored, ",
+            $attempt,
+            ".awaiting_outcomes, ",
+            $attempt,
+            ".processing_stopped,
+             EXISTS (SELECT FROM responses AS response
+                     WHERE response.attempt_id = ",
+            $attempt,
+            ".attempt_id AND response.state <> 'settled') AS awaits_mark,
+             ARRAY(SELECT response.item_key FROM responses AS response
+                   WHERE response.attempt_id = ",
+            $attempt,
+            ".attempt_id AND ",
+            crate::marking::reopened!(),
+            ") AS reopened_items"
+        )
+    };
+}
+pub(crate) use admitted_columns;
+
 /// An attempt and its entry.
 #[derive(sqlx::FromRow)]
 struct AttemptOfEntry {
@@ -139,9 +213,9 @@ pub(crate) async fn list_attempts_of_each(
     entries: &[EntryId],
 ) -> Result<HashMap<EntryId, Vec<AdmittedAttempt>>, sqlx::Error> {
     let rows: Vec<AttemptOfEntry> = sqlx::query_as(concat!(
-        "SELECT entry_id, attempt_id, started_at, completed_at IS NOT NULL AS completed, chosen, ",
-        terminated!("attempts"),
-        " AS terminated, not_rescored FROM entry_attempts AS attempts WHERE entry_id = ANY($1)
+        "SELECT entry_id, ",
+        admitted_columns!("attempts"),
+        " FROM entry_attempts AS attempts WHERE entry_id = ANY($1)
          ORDER BY started_at, attempt_id"
     ))
     .bind(entries)
@@ -154,28 +228,36 @@ pub(crate) async fn list_attempts_of_each(
     Ok(attempts)
 }
 
+/// An attempt whose result is written as a document.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct DocumentedAttempt {
+    /// The attempt.
+    #[sqlx(flatten)]
+    pub(crate) attempt: AdmittedAttempt,
+    /// The record of its candidate.
+    #[sqlx(rename = "candidate_record_id")]
+    pub(crate) candidate_record: CandidateRecordId,
+}
+
 /// The attempts of `examination`, of the organisation `transaction` acts for,
 /// that the archive of its results holds, those of no withdrawn entry and of
-/// no cancelled result, each with its candidate's record: in the order of the
-/// entries' identifiers, and those of one as they started.
+/// no cancelled result: in the order of the entries' identifiers, and those of
+/// one as they started.
 pub(crate) async fn list_documented_attempts(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-) -> Result<Vec<(AttemptId, CandidateRecordId)>, sqlx::Error> {
-    let rows: Vec<(String, Uuid)> = sqlx::query_as(
-        "SELECT attempt.attempt_id, entry.candidate_record_id
-         FROM entries AS entry JOIN entry_attempts AS attempt USING (organization_id, entry_id)
+) -> Result<Vec<DocumentedAttempt>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT entry.candidate_record_id, ",
+        admitted_columns!("attempt"),
+        " FROM entries AS entry JOIN entry_attempts AS attempt USING (organization_id, entry_id)
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND attempt.chosen IS DISTINCT FROM 'cancelled'
-         ORDER BY entry.entry_id, attempt.started_at, attempt.attempt_id",
-    )
+         ORDER BY entry.entry_id, attempt.started_at, attempt.attempt_id"
+    ))
     .bind(examination)
     .fetch_all(transaction)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(attempt, record)| (attempt.into(), record.into()))
-        .collect())
+    .await
 }
 
 /// Whether an attempt of an entry of `examination`, of the organisation
@@ -422,31 +504,6 @@ pub(crate) async fn remove_awaiting_outcome(
     .execute(transaction)
     .await?;
     Ok(())
-}
-
-/// The entries of `examination`, of the organisation `transaction` acts for,
-/// with a result, not cancelled, that awaits a test outcome no cohort score
-/// of the examination targets, or whose processing stopped.
-pub(crate) async fn list_awaiting_outcomes(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<HashSet<EntryId>, sqlx::Error> {
-    let held: Vec<_> = sqlx::query_scalar(
-        "SELECT DISTINCT attempts.entry_id
-         FROM examinations
-              JOIN entries USING (organization_id, examination_id)
-              JOIN entry_attempts AS attempts USING (organization_id, entry_id)
-         WHERE examination_id = $1 AND attempts.chosen IS DISTINCT FROM 'cancelled'
-           AND (attempts.processing_stopped
-                OR EXISTS (SELECT FROM unnest(attempts.awaiting_outcomes) AS awaiting (outcome)
-                           WHERE NOT EXISTS (
-                               SELECT FROM jsonb_array_elements(examinations.cohort_scores) AS score
-                               WHERE score ->> 'target' = awaiting.outcome)))",
-    )
-    .bind(examination)
-    .fetch_all(transaction)
-    .await?;
-    Ok(held.into_iter().collect())
 }
 
 /// Whether a result, not cancelled, of `entry`, of the organisation

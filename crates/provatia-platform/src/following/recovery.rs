@@ -97,13 +97,9 @@ pub(super) async fn read_again(
             };
             event(&EventType::ResultRevised, attempt.as_str(), state)
         }))
-        .chain(closed.iter().map(|delivery| {
+        .chain((closed.iter().chain(&rescored)).map(|(delivery, kind)| {
             let state = EventState::default();
-            event(&EventType::DeliveryClosed, delivery.as_str(), state)
-        }))
-        .chain(rescored.iter().map(|delivery| {
-            let state = EventState::default();
-            event(&EventType::DeliveryRescored, delivery.as_str(), state)
+            event(kind, delivery.as_str(), state)
         }))
         .collect();
 
@@ -125,10 +121,11 @@ pub(super) async fn read_again(
 }
 
 /// The deliveries of the published examinations of `tenant`: those open in the
-/// kernel, and those closed or deleted there.
+/// kernel, and those closed or deleted there, each with the type of the event
+/// that said so.
 async fn list_deliveries(
     tenant: &Tenant,
-) -> Result<(Vec<DeliveryId>, Vec<DeliveryId>), TenantError> {
+) -> Result<(Vec<DeliveryId>, Vec<(DeliveryId, EventType)>), TenantError> {
     let client = tenant.client().await?;
     let mut read = stream::iter(tenant.read(examinations::list_published_deliveries).await?)
         .map(async |delivery| {
@@ -140,24 +137,27 @@ async fn list_deliveries(
     while let Some((delivery, held)) = read.next().await {
         match held? {
             Some(held) if held.state == DeliveryState::Open => open.push(delivery),
-            _ => closed.push(delivery),
+            Some(_) => closed.push((delivery, EventType::DeliveryClosed)),
+            None => closed.push((delivery, EventType::DeliveryDeleted)),
         }
     }
     Ok((open, closed))
 }
 
 /// The deliveries of `tenant` of which a rescoring has ended that is not taken
-/// in, and that none changes now.
-async fn list_rescored(tenant: &Tenant) -> Result<Vec<DeliveryId>, TenantError> {
+/// in, and that none changes now, and those deleted, which ends every one of
+/// theirs, each with the type of the event that said so.
+async fn list_rescored(tenant: &Tenant) -> Result<Vec<(DeliveryId, EventType)>, TenantError> {
     let client = tenant.client().await?;
     let rescored = tenant.read(examinations::list_rescored_deliveries).await?;
-    let read: Vec<Option<DeliveryId>> = stream::iter(rescored)
+    let read: Vec<Option<(DeliveryId, EventType)>> = stream::iter(rescored)
         .map(async |(delivery, ended)| {
             let ended = usize::try_from(ended).unwrap_or(0);
-            let is_left = if_held(client.get_delivery(&delivery).await)?.is_some_and(|held| {
-                held.rescoring.is_none() && held.accepted_rescorings.len() > ended
-            });
-            Ok::<_, RequestError>(is_left.then_some(delivery))
+            let Some(held) = if_held(client.get_delivery(&delivery).await)? else {
+                return Ok(Some((delivery, EventType::DeliveryDeleted)));
+            };
+            let is_left = held.rescoring.is_none() && held.accepted_rescorings.len() > ended;
+            Ok::<_, RequestError>(is_left.then_some((delivery, EventType::DeliveryRescored)))
         })
         .buffered(REQUESTS_AT_ONCE)
         .try_collect()

@@ -5,9 +5,9 @@
 -- was due. One is due from due_at, and at work until running_until, which
 -- ends it for whoever asks for another when its instance stopped half-way.
 -- The last ended at ended_at, and wrote every score unless it was refused,
--- with the code refusal and the item or the attempt the refusal names. A
--- change of the cohort scores deletes the row, so that the results await
--- a computation of the new ones.
+-- with the code refusal and the item or the attempt the refusal names; it is
+-- forgotten once another is due. A row that is neither due nor ended waits for
+-- an attempt that is open or awaits a mark.
 CREATE TABLE cohort_computations (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,

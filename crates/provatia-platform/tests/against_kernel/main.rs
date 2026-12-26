@@ -12,6 +12,7 @@ mod cancelled_results;
 mod candidate_exports;
 mod candidate_lists;
 mod candidates;
+mod changed_marks;
 mod changed_questions;
 mod closing;
 mod cohort_scores;

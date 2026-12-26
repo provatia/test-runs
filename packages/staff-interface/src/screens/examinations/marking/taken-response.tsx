@@ -1,8 +1,9 @@
 /**
- * A response reserved to the marker, at a path of its own, so that a page
- * loaded again shows it again: the question with its rubric and the answer,
- * and beside it the mark. Once it is recorded, the next response of the
- * question opens by itself.
+ * A response reserved to the marker, or marked by them and open to a change,
+ * at a path of its own, so that a page loaded again shows it again: the
+ * question with its rubric and the answer, and beside it the mark. Once it is
+ * recorded, the next response of the question opens by itself, and once it is
+ * changed, the one they held before.
  */
 import type { MarkingProgress, TakenResponse } from "@provatia/platform-client";
 import { Fragment, type ReactNode } from "react";
@@ -19,10 +20,16 @@ import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
-import { shownClock } from "../../../time/shown.ts";
+import { shownClock, shownEnd } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { questionName } from "../question.ts";
 import { UnscannedFiles } from "../unscanned-files.tsx";
+import {
+  LastMark,
+  responsePath,
+  useHeld,
+  useWrittenMark,
+} from "./last-mark.tsx";
 import { markDraft, MarkForm } from "./mark-form.tsx";
 import { awaitingOf, useTaking } from "./taking.ts";
 
@@ -106,9 +113,13 @@ export function TakenResponseScreen({
   const words = areaStrings.marking;
   const language = useLanguage();
   const say = useToast();
-  const { value: taken, refusal } = useLoaded<TakenResponse>(
-    `/v1/responses/${response}`,
-  );
+  const written = useWrittenMark();
+  const {
+    value: taken,
+    tag,
+    renew,
+    refusal,
+  } = useLoaded<TakenResponse>(`/v1/responses/${response}`);
   const progress = useLoaded<MarkingProgress>(
     `/v1/examinations/${examination}/marking-progress`,
     { isAside: true },
@@ -117,6 +128,7 @@ export function TakenResponseScreen({
   const navigate = useNavigate();
   const returning = useOperation();
   const drafts = useDrafts();
+  const held = useHeld();
   const list = `/examinations/${examination}/marking`;
   const parent = { to: list, title: taken?.examination_title ?? words.title };
   if (taken === undefined) {
@@ -130,13 +142,22 @@ export function TakenResponseScreen({
     );
   }
 
+  const { last_mark: last, own_mark: own } = taken;
+  const outcomes = taken.outcomes.map(({ identifier }) => identifier);
   const purpose = taken.marks === undefined ? "mark" : "adjudication";
   const counted = progress.value?.items.find((each) => each.item === item);
   const left = counted === undefined ? 0 : awaitingOf(counted)[purpose];
   const files = filesOf(taken.responses);
-  const recorded = async (mark: string) => {
+  const goBack = () => {
+    navigate(held === undefined ? list : `${list}/${held}`);
+  };
+  const goOn = async (mark: string) => {
     // Said before the next response is asked for, which may take a while.
     say(words.recorded(mark));
+    if (own !== undefined) {
+      goBack();
+      return;
+    }
     const next = await taking.take(item, purpose);
     if (next?.ok !== true) {
       // What is left is with another marker. The list says why another
@@ -164,7 +185,35 @@ export function TakenResponseScreen({
         <Page
           title={questionName(taken, areaStrings)}
           parent={parent}
-          lead={left === 0 ? undefined : <p>{words.left(left)}</p>}
+          lead={
+            <>
+              {own === undefined ? null : (
+                <p>
+                  {words.ownMark(
+                    written(own.values, outcomes),
+                    shownEnd(own.marked_at, language),
+                  )}
+                </p>
+              )}
+              <p>
+                {own !== undefined || left === 0
+                  ? null
+                  : `${words.left(left)} `}
+                {last === undefined ? null : (
+                  <LastMark
+                    examination={examination}
+                    last={last}
+                    says={own === undefined ? words.lastMark : words.markBefore}
+                    shown={{ item, outcomes }}
+                    held={
+                      own === undefined ? responsePath(item, response) : held
+                    }
+                  />
+                )}
+              </p>
+              {taken.stands_at_once ? <p>{words.standsAtOnce}</p> : null}
+            </>
+          }
         />
         <ItemShown answered={taken} files={`/v1/responses/${taken.id}/files`} />
         {files.length === 0 ? null : <UnscannedFiles />}
@@ -193,28 +242,32 @@ export function TakenResponseScreen({
         ))}
       </div>
       <div className="staff-rating">
-        <EarlierMarks taken={taken} />
+        {own === undefined ? <EarlierMarks taken={taken} /> : null}
         <MarkForm
           taken={taken}
+          read={{ tag, renew }}
           onRecorded={(mark) => {
             // The taking shows a refusal, and never rejects.
-            void recorded(mark);
+            void goOn(mark);
           }}
+          onKept={goBack}
         />
-        <div className="staff-aside">
-          {taken.reservation_ends_at === null ? null : (
-            <p>
-              {words.reservedUntil(
-                shownClock(taken.reservation_ends_at, language),
-              )}
-            </p>
-          )}
-          <RefusalNotice refusal={returning.refusal} />
-          <Button variant="text" onPress={giveBack}>
-            {words.return}
-          </Button>
-          <p>{words.returnPurpose}</p>
-        </div>
+        {own === undefined ? (
+          <div className="staff-aside">
+            {taken.reservation_ends_at === null ? null : (
+              <p>
+                {words.reservedUntil(
+                  shownClock(taken.reservation_ends_at, language),
+                )}
+              </p>
+            )}
+            <RefusalNotice refusal={returning.refusal} />
+            <Button variant="text" onPress={giveBack}>
+              {words.return}
+            </Button>
+            <p>{words.returnPurpose}</p>
+          </div>
+        ) : null}
       </div>
     </div>
   );

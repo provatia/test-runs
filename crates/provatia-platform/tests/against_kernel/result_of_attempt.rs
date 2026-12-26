@@ -15,8 +15,8 @@ use crate::support::{
     Published, drawing_bytes, end, open_window, taken_attempt, the_attempt, written_and_drawn,
 };
 
-/// Supplies `score` for the item `key` of `attempt` to the kernel, as a
-/// settled mark and a correction do.
+/// Supplies `score` for the item `key` of `attempt` to the kernel, as another
+/// client of the tenant does.
 pub(crate) async fn score(published: &Published, attempt: &AttemptId, key: &str, score: f64) {
     published
         .kernel
@@ -54,12 +54,29 @@ fn item<'r>(result: &'r Value, key: &str) -> &'r Value {
 async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_comment() {
     let published = written_and_drawn().await;
     let attempt = the_attempt(&published).await;
-    score(&published, &attempt, "ESSAY", 4.0).await;
-    score(&published, &attempt, "DRAWING", 5.0).await;
-    score(&published, &attempt, "ESSAY", 3.0).await;
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    let mark_item = async |item: &str, score: u32| -> String {
+        let taken: Value = published.take_item(&marker, item).await.json();
+        let response = taken["id"].as_str().expect("an identifier");
+        let mark = json!({ "SCORE": score });
+        let recorded = published.mark(&marker, response, &mark).await;
+        assert_eq!(recorded.status(), StatusCode::CREATED);
+        response.to_owned()
+    };
+    mark_item("DRAWING", 5).await;
+    let essay = mark_item("ESSAY", 4).await;
+    published.final_results(1).await;
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
+    let correction = json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" });
+    let corrected = published
+        .instance
+        .correct(&essay, &administrator, &correction)
+        .await;
+    assert_eq!(corrected.status(), StatusCode::CREATED);
 
     let result = published
         .instance

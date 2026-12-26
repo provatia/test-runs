@@ -453,7 +453,7 @@ async fn a_mark_and_a_correction_below_0_are_refused_where_no_minimum_is_declare
     let correction = marked.correct(&json!(-1), UPHELD).await;
 
     assert_eq!(taken["outcomes"][0]["minimum"], 0.0, "{taken}");
-    assert_eq!(settled.json::<Value>()["state"], "settled");
+    assert_eq!(settled.status(), StatusCode::CREATED, "{}", settled.text());
     for (refused, field) in [(mark, "/values/SCORE"), (correction, "/value")] {
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(

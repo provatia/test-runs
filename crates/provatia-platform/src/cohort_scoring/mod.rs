@@ -4,19 +4,22 @@
 //! external scores (`specs/platform/cohort-scoring`). The module owns the
 //! table `cohort_computations`; an examination's row holds its settings.
 //!
-//! A computation is due when the examination closes, when an attempt that the
-//! close ended is completed here, when the last of its responses to mark
-//! settles or goes with an entry withdrawn, when an entry that awaits its
-//! scores is reinstated, when the kernel ends its rescoring or takes a
-//! corrected score, when its cohort scores change after the close, and when a
-//! request asks for one. The queue's worker makes it, as work of the kind
-//! [`Kind::CohortScores`], once the end of every attempt is known, and no
-//! response of the examination awaits a mark but those of cancelled results
-//! and withdrawn entries: it reads the results, computes every score, and
-//! writes those the results do not hold, or none when it refuses. A
-//! computation cut off half-way is made again, and writes only what the first
-//! did not. One that ends after a change replaced its row is followed by
-//! another, since it may have written over the scores of a later one: the
+//! A computation is due when the examination closes, and from then on whenever
+//! what the scores are computed from, or over whom, may have changed: when an
+//! attempt that the close ended is completed here, a response to mark settles
+//! or awaits a mark again, the kernel ends a rescoring or takes a corrected
+//! score, the settings change, an entry that awaits its scores is reinstated,
+//! or, while they are awaited, one is withdrawn or erased; and when a request
+//! asks for one. From that moment the last computation counts no more, and
+//! every result of the examination awaits the next
+//! ([`HeldBack`](crate::examinations::HeldBack)). The queue's worker makes it,
+//! as work of the kind [`Kind::CohortScores`], once the end of every attempt is
+//! known, and no response of the examination awaits a mark but those of
+//! cancelled results and withdrawn entries: it reads the results, computes
+//! every score, and writes those the results do not hold, or none when it
+//! refuses. A computation cut off half-way is made again, and writes only what
+//! the first did not. One that ends after another was made due is followed by
+//! that one, since it may have written over the scores of a later one: the
 //! kernel takes them in the order they arrive.
 
 pub mod computation;
@@ -45,7 +48,8 @@ use crate::id::{EntryId, ExaminationId};
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, every_page, supply_scores};
 use crate::marking;
 use crate::queue::{self, Kind};
-use crate::results::rescoring_changes;
+use crate::results::{self, rescoring_changes};
+use crate::score_reports;
 
 /// The scorer identifier of every cohort score the kernel takes.
 pub(crate) const SCORER: &str = "cohort-scoring";
@@ -75,13 +79,19 @@ pub(crate) struct Standing {
     pub(crate) due: bool,
     /// Whether one is at work.
     pub(crate) running: bool,
-    /// The last that ended since its settings last changed, if one has.
+    /// The last, where it has ended and none was due since.
     pub(crate) last: Option<LastComputation>,
 }
 
 /// Makes a computation of the cohort scores of each of `examinations`, of
 /// the organisation `transaction` acts for, due now, where it is closed and
-/// states cohort scores, and queues it.
+/// states cohort scores: the last counts no more, nor does one at work. Where
+/// the scores wait for an attempt, and waited before, whoever ends the wait
+/// makes one due.
+///
+/// It is called after every lock of an examination, an entry, an attempt, or a
+/// response that the transaction takes, and before it queues the check of a
+/// report (`docs/platform.md`, "Locks").
 ///
 /// # Errors
 ///
@@ -90,30 +100,73 @@ pub async fn make_due(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
 ) -> Result<(), sqlx::Error> {
-    // A computation at work ends due no more only while `due_at` is the
-    // time it was due at as it started: one made due meanwhile, which may
-    // read what that one did not, changes it.
-    let made: Vec<OffsetDateTime> = sqlx::query_scalar(
-        "INSERT INTO cohort_computations (organization_id, examination_id, due_at)
-         SELECT organization_id, examination_id, clock_timestamp() FROM examinations
-         WHERE examination_id = ANY($1) AND state = 'closed' AND cohort_scores <> '[]'
-         ON CONFLICT (organization_id, examination_id)
-         DO UPDATE SET due_at = EXCLUDED.due_at
-         RETURNING due_at",
+    // Their rows are locked before what they wait for is read, so that of the
+    // last two marks at once the later finds the other given.
+    let scored: Vec<(ExaminationId, bool)> = sqlx::query_as(
+        "WITH waited AS (
+             SELECT examination_id FROM cohort_computations
+             WHERE examination_id = ANY($1) AND due_at IS NULL AND ended_at IS NULL
+         ), scored AS (
+             INSERT INTO cohort_computations (organization_id, examination_id)
+             SELECT organization_id, examination_id FROM examinations
+             WHERE examination_id = ANY($1) AND state = 'closed' AND cohort_scores <> '[]'
+             ORDER BY examination_id
+             ON CONFLICT (organization_id, examination_id)
+             DO UPDATE SET running_until = NULL, ended_at = NULL, refusal = NULL,
+                           refused_item = NULL, refused_attempt = NULL
+             RETURNING examination_id
+         )
+         SELECT examination_id, examination_id IN (SELECT examination_id FROM waited)
+         FROM scored",
     )
     .bind(examinations)
     .fetch_all(&mut *transaction)
     .await?;
-    if let Some(due_at) = made.into_iter().min() {
-        queue::insert(transaction, Kind::CohortScores, due_at).await?;
+    for (examination, waited) in scored {
+        let is_due = !waited || !awaits_attempts(transaction, examination).await?;
+        let due_at: Option<OffsetDateTime> = sqlx::query_scalar(
+            "UPDATE cohort_computations SET due_at = CASE WHEN $2 THEN clock_timestamp() END
+             WHERE examination_id = $1 RETURNING due_at",
+        )
+        .bind(examination)
+        .bind(is_due)
+        .fetch_one(&mut *transaction)
+        .await?;
+        if let Some(due_at) = due_at {
+            queue::insert(transaction, Kind::CohortScores, due_at).await?;
+        }
     }
     Ok(())
 }
 
-/// Forgets the computations of the cohort scores of `examination`, whose
-/// settings changed, or which left out an entry reinstated or an attempt
-/// completed since, so that its results await them again, and makes one due
-/// now when it is closed and still states some.
+/// As [`make_due`], of each of `examinations` whose cohort scores no
+/// computation has written since it was last made due: an entry that counts no
+/// more, withdrawn or erased, may have been the last they waited for, or the
+/// one they were refused for. Scores that are written stay as they are
+/// (`specs/platform/cohort-scoring` "Cohort scores after a withdrawal").
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn make_awaited_due(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<(), sqlx::Error> {
+    let awaited: Vec<ExaminationId> = sqlx::query_scalar(
+        "SELECT examination_id FROM unnest($1::uuid[]) AS named (examination_id)
+         WHERE NOT EXISTS (SELECT FROM cohort_computations AS computation
+                           WHERE computation.examination_id = named.examination_id
+                             AND computation.ended_at IS NOT NULL
+                             AND computation.refusal IS NULL)",
+    )
+    .bind(examinations)
+    .fetch_all(&mut *transaction)
+    .await?;
+    make_due(transaction, &awaited).await
+}
+
+/// As [`make_due`], of `examination`, whose cohort scores were changed, perhaps
+/// to none, of which nothing is kept.
 ///
 /// # Errors
 ///
@@ -127,44 +180,7 @@ pub async fn restart(
         .execute(&mut *transaction)
         .await?;
     make_due(transaction, &[examination]).await?;
-    rescoring_changes::end_computed(transaction, examination).await
-}
-
-/// Locks `examination` when it has cohort scores, and returns whether it has,
-/// before a response to mark of it is settled or erased, as the follower does
-/// before it completes an attempt: of the last two at once, the later sees
-/// the earlier.
-pub(crate) async fn lock_scored(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<bool, sqlx::Error> {
-    let scored: Option<i32> = sqlx::query_scalar(
-        "SELECT 1 FROM examinations WHERE examination_id = $1 AND cohort_scores <> '[]'
-         FOR NO KEY UPDATE",
-    )
-    .bind(examination)
-    .fetch_optional(transaction)
-    .await?;
-    Ok(scored.is_some())
-}
-
-/// Makes due, now, a computation of `examination`, one of whose responses to
-/// mark settled in `transaction`, which has called [`lock_scored`] before it
-/// locked the response, when it was the last that the scores waited for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn make_due_after_settlement(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<(), sqlx::Error> {
-    if lock_scored(transaction, examination).await?
-        && !awaits_attempts(transaction, examination).await?
-    {
-        make_due(transaction, &[examination]).await?;
-    }
-    Ok(())
+    end(transaction, examination).await
 }
 
 /// Whether a computation of the cohort scores of `examination` waits for an
@@ -210,26 +226,6 @@ pub(crate) async fn list(
         .into_iter()
         .map(|row| (row.examination_id, row.into()))
         .collect())
-}
-
-/// Whether the results of `examination`, of the organisation `transaction`
-/// acts for, await its cohort scores: it states some, and no computation
-/// has written them since they were last changed.
-pub(crate) async fn load_awaited(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT cohort_scores <> '[]' AND NOT EXISTS (
-             SELECT FROM cohort_computations AS computation
-             WHERE computation.examination_id = examination.examination_id
-               AND computation.ended_at IS NOT NULL AND computation.refusal IS NULL)
-         FROM examinations AS examination WHERE examination_id = $1",
-    )
-    .bind(examination)
-    .fetch_optional(transaction)
-    .await
-    .map(|awaited| awaited.unwrap_or(false))
 }
 
 /// A computation as the database holds it.
@@ -296,17 +292,15 @@ struct Started {
     /// Whether a rescoring that has ended is compared as it ends
     /// ([`rescoring_changes`]).
     ends_rescoring: bool,
-    /// When the computation was due, as it started.
-    due_at: OffsetDateTime,
-    /// Until when it holds the examination, as stored, by which its end
-    /// finds its own row.
+    /// Until when it holds the examination, as stored, by which its end finds
+    /// whether another was made due since.
     running_until: OffsetDateTime,
 }
 
 /// Makes the due computation of `examination`, of `tenant`: once it waits for
 /// no attempt, every score is computed, and written where the result does not
-/// hold it, or none when one is refused; then the computation ends, due no
-/// more unless another was asked for meanwhile.
+/// hold it, or none when one is refused; then the computation ends, unless
+/// another was made due meanwhile, which follows it.
 async fn compute(tenant: &Tenant, examination: &ExaminationId) -> Result<(), TenantError> {
     let examination = *examination;
     let Some(started) = start(tenant, examination).await? else {
@@ -327,12 +321,12 @@ async fn compute(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Ten
         keep_outcomes(tenant, client, &started).await?;
     }
     let mut transaction = tenant.begin().await?;
+    examinations::lock(&mut transaction, examination).await?;
     let ended = sqlx::query(
         "UPDATE cohort_computations
          SET ended_at = now(), refusal = $2, refused_item = $3, refused_attempt = $4,
-             running_until = NULL,
-             due_at = CASE WHEN due_at = $5 THEN NULL ELSE due_at END
-         WHERE examination_id = $1 AND running_until = $6",
+             running_until = NULL, due_at = NULL
+         WHERE examination_id = $1 AND running_until = $5",
     )
     .bind(examination)
     .bind(refused.as_ref().map(|refused| refused.refusal))
@@ -342,18 +336,28 @@ async fn compute(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Ten
             .as_ref()
             .and_then(|refused| refused.attempt.as_ref().map(AttemptId::as_str)),
     )
-    .bind(started.due_at)
     .bind(started.running_until)
     .execute(&mut *transaction)
     .await?;
     if ended.rows_affected() == 0 {
-        // The row was replaced, or another computation has held it since.
-        restart(&mut transaction, examination).await?;
-    } else {
-        rescoring_changes::end_computed(&mut transaction, examination).await?;
+        // Another was made due since, or has held the examination.
+        make_due(&mut transaction, &[examination]).await?;
     }
+    end(&mut transaction, examination).await?;
     transaction.commit().await?;
     Ok(())
+}
+
+/// Has what a computation of the cohort scores of `examination` held up go on,
+/// now that `transaction` has ended it, or found that none is to come yet: the
+/// check of its score reports, whose cohort scores may have changed, and what
+/// [`results::resume`] names.
+async fn end(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), sqlx::Error> {
+    score_reports::queue_examination(transaction, examination).await?;
+    results::resume(transaction, examination).await
 }
 
 /// Keeps what the results of the attempts of `started`, of `tenant`, hold once
@@ -397,17 +401,16 @@ async fn start(
     examination: ExaminationId,
 ) -> Result<Option<Started>, sqlx::Error> {
     let mut transaction = tenant.begin().await?;
-    let due_at: Option<OffsetDateTime> = sqlx::query_scalar(
-        "SELECT due_at FROM cohort_computations WHERE examination_id = $1 FOR UPDATE",
+    let found = examinations::lock(&mut transaction, examination).await?;
+    let is_due: Option<bool> = sqlx::query_scalar(
+        "SELECT due_at IS NOT NULL FROM cohort_computations WHERE examination_id = $1 FOR UPDATE",
     )
     .bind(examination)
     .fetch_optional(&mut *transaction)
-    .await?
-    .flatten();
-    let Some(due_at) = due_at else {
+    .await?;
+    if is_due != Some(true) {
         return Ok(None);
-    };
-    let found = examinations::load(&mut transaction, examination).await?;
+    }
     let waits = awaits_attempts(&mut transaction, examination).await?;
     let ready = found.filter(|found| {
         found.state == ExaminationState::Closed
@@ -417,11 +420,14 @@ async fn start(
     let Some((found, delivery)) =
         ready.and_then(|found| found.delivery.clone().map(|delivery| (found, delivery)))
     else {
-        sqlx::query("UPDATE cohort_computations SET due_at = NULL WHERE examination_id = $1")
-            .bind(examination)
-            .execute(&mut *transaction)
-            .await?;
-        rescoring_changes::end_computed(&mut transaction, examination).await?;
+        sqlx::query(
+            "UPDATE cohort_computations SET due_at = NULL, running_until = NULL
+             WHERE examination_id = $1",
+        )
+        .bind(examination)
+        .execute(&mut *transaction)
+        .await?;
+        end(&mut transaction, examination).await?;
         transaction.commit().await?;
         return Ok(None);
     };
@@ -446,7 +452,6 @@ async fn start(
             .map(|attempt| (attempt.attempt, (attempt.entry, attempt.started_at)))
             .collect(),
         ends_rescoring,
-        due_at,
         running_until,
     }))
 }

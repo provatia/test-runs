@@ -41,6 +41,17 @@ const WRITING: &str = "
         FROM entries JOIN staff_members USING (organization_id)
         WHERE email_address = 'rina@example.org';";
 
+/// As [`WRITING`], and the staff member has marked the response, which awaits
+/// another marker.
+const MARKED: &str = r#"
+    INSERT INTO marks (organization_id, mark_id, response_id, marked_by, marked_by_id,
+                       outcome_values, marked_at)
+        SELECT organization_id, gen_random_uuid(), response_id, reserved_by, reserved_by_id,
+               '{"SCORE": {"base": {"float": 4}}}', now()
+        FROM responses;
+    UPDATE responses SET state = 'awaiting_second', reserved_by = NULL, reserved_by_id = NULL,
+                         reserved_at = NULL;"#;
+
 /// As [`WRITING`], and the response awaits adjudication.
 const ADJUDICATED: &str = "
     UPDATE responses SET state = 'awaiting_adjudication', reserved_by = NULL,
@@ -61,6 +72,28 @@ const CHOOSING: &str = "
     UPDATE entry_attempts SET completed_at = now();
     UPDATE entries SET state = 'completed';
     UPDATE examinations SET candidates_may_cancel = true, results_released = 'at_completion';";
+
+/// As [`WRITING`], and the examination, whose candidate may still choose, whose
+/// result is released, and which issues reports, is rescored.
+const RESCORED: &str = "
+    UPDATE examinations SET candidates_may_cancel = true, results_released = 'at_completion',
+                            score_reports = true;
+    INSERT INTO rescorings (organization_id, rescoring_id, examination_id, content_id, version,
+                            actor, actor_id, kernel_key, asked_at, number)
+        SELECT organization_id, examination_id, examination_id, 'itm_1', 2, 'staff_member',
+               examination_id, 'corrected', now(), 2
+        FROM examinations;";
+
+/// The examination, which issues reports, is closed, and a computation of its
+/// cohort scores is at work.
+const COMPUTED: &str = r#"
+    UPDATE examinations SET state = 'closed', score_reports = true,
+                            cohort_scores = '[{ "method": "standardised", "source": "SCORE",
+                                                "target": "SCALED", "mean": 500,
+                                                "standard_deviation": 100 }]';
+    INSERT INTO cohort_computations (organization_id, examination_id, due_at, running_until)
+        SELECT organization_id, examination_id, now(), now() + interval '1 minute'
+        FROM examinations;"#;
 
 /// Another examination offers another version of the test, and holds an entry
 /// of a candidate of its own: every entry states additional time.
@@ -229,6 +262,19 @@ async fn every_endpoint_that_a_closed_examination_ends_refuses_one() {
     stand.all_conflict("examination_closed").await;
 }
 
+/// platform/results#Export while a rescoring goes on
+/// platform/results#Export while cohort scores are computed
+#[tokio::test]
+async fn every_endpoint_that_needs_scores_that_count_refuses_while_they_are_given_again() {
+    for (code, state) in [
+        ("rescoring_in_progress", RESCORED),
+        ("cohort_scoring_in_progress", COMPUTED),
+    ] {
+        let stand = Stand::after(&[WRITING, RELEASED, state]).await;
+        stand.all_conflict(code).await;
+    }
+}
+
 /// platform/safe-exam-browser#Attempt continued in an ordinary browser
 #[tokio::test]
 async fn every_endpoint_that_takes_an_entry_token_refuses_it_from_an_ordinary_browser() {
@@ -263,6 +309,7 @@ fn asking_the_kernel(operation: &Operation) -> (&'static [&'static str], Option<
         ("POST", "/v1/examinations/{examination}/items/{item_key}/next-adjudication") => {
             &[WRITING, ADJUDICATED]
         }
+        ("PUT", "/v1/responses/{response}/own-mark") => &[WRITING, MARKED],
         (_, "/v1/entry/results" | "/v1/entry/attempts/{attempt}/candidate-session-tokens")
         | (
             "GET",
@@ -272,10 +319,7 @@ fn asking_the_kernel(operation: &Operation) -> (&'static [&'static str], Option<
         (_, template) if template.starts_with("/v1/attempts/") => &[WRITING, RELEASED],
         ("GET", "/v1/entry/choice") => &[WRITING, CHOOSING],
         ("GET", "/v1/score-boards/{examination}") => &[ON_A_BOARD],
-        ("POST", "/v1/entry/attempts/{attempt}/choice") => {
-            set("choice", json!("kept"));
-            &[WRITING, CHOOSING]
-        }
+        ("POST", "/v1/entry/attempts/{attempt}/choice") => &[WRITING, CHOOSING],
         ("DELETE", "/v1/examinations/{examination}")
         | ("POST", "/v1/examinations/{examination}/release") => &[CLOSED],
         (
@@ -391,17 +435,9 @@ async fn a_candidate_with_no_completed_attempt_has_no_result_to_choose() {
             (StatusCode::NOT_FOUND, "not_found")
         };
         let request = stand.request(operation);
-        let answer = with_body(
-            request,
-            &operation.method,
-            operation
-                .media_type
-                .is_some()
-                .then(|| json!({ "choice": "kept" }))
-                .as_ref(),
-        )
-        .send_checked()
-        .await;
+        let answer = with_body(request, &operation.method, body_of(operation).as_ref())
+            .send_checked()
+            .await;
         assert_eq!(departure(&answer, status, code, operation), None);
     }
 }
@@ -575,6 +611,7 @@ async fn every_endpoint_that_changes_what_was_read_needs_the_version_it_was_read
             // what the score may be.
             "/v1/content/{content}"
             | "/v1/responses/{response}/corrections"
+            | "/v1/responses/{response}/own-mark"
             | "/v1/attempts/{attempt}/result/outcomes/{outcome}"
             | "/v1/examinations/{examination}/entries/{entry}/outcomes/{outcome}" => continue,
             // Only a closed examination has a report.

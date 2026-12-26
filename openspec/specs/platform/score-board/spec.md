@@ -125,7 +125,7 @@ Each instance of the assessment platform SHALL read which entries a board shows,
 - **THEN** the kernel is asked for them no more often than for one of the 10, and each is answered 503
 
 ### Requirement: Pages of the board
-The board SHALL list its entries in the order of their numbers, those whose result still awaits a mark after every other, 100 to a page, with a control to each other page, and SHALL say how many await one, whichever page is shown.
+The board SHALL list its entries in the order of their numbers, those whose result still awaits a score after every other, 100 to a page, with a control to each other page, and SHALL say how many await one, whichever page is shown.
 
 #### Scenario: Examination of 250 released entries
 - **WHEN** 250 entries of an examination are released
@@ -133,11 +133,11 @@ The board SHALL list its entries in the order of their numbers, those whose resu
 
 #### Scenario: Entry that awaits a mark
 - **WHEN** the entries numbered 4 and 5 are released, and the result of 4 awaits the mark of its essay, which is then given
-- **THEN** the board lists 5 before 4 and says that one result awaits a mark, and after the mark lists 4 before 5 and says nothing of a mark
+- **THEN** the board lists 5 before 4 and says that one result awaits a score, and after the mark lists 4 before 5 and says nothing of a score awaited
 
 #### Scenario: Result that awaits its score again
 - **WHEN** a rescoring leaves the final result of the only entry of a board without a score, since the response processing of the new version stops
-- **THEN** the board shows no value of the entry, and says that one result awaits a mark
+- **THEN** the board shows no value of the entry, and says that one result awaits a score
 
 ### Requirement: Board after the close
 After the examination closes, the board SHALL stay reachable while it is on, SHALL say that the examination is closed, and SHALL show the values the results hold.

@@ -5,10 +5,11 @@
 -- Each version the kernel is asked to rescore an examination's delivery with,
 -- from before it is asked, with who asks: of an item, or of the examination's
 -- test, as the prefix of content_id says; or the item it is asked to annul,
--- with a reason in place of a version. One the kernel accepted has
--- recorded_at, the time its audit record was written, and stays as long as
--- its examination, so that a rescoring the delivery lists and none of them
--- accounts for is one whose answer was lost.
+-- with a reason in place of a version. One whose acceptance is known, which its
+-- audit record says, has a number: how many rescorings of the delivery the
+-- kernel had accepted by then. It goes on until examinations.rescorings_ended
+-- is as great, and is kept as long as its examination, so that a rescoring the
+-- delivery lists and none of them accounts for is one whose answer was lost.
 CREATE TABLE rescorings (
     organization_id uuid        NOT NULL,
     rescoring_id    uuid        NOT NULL,
@@ -20,7 +21,7 @@ CREATE TABLE rescorings (
     actor_id        uuid        NOT NULL,
     kernel_key      text        NOT NULL,
     asked_at        timestamptz NOT NULL,
-    recorded_at     timestamptz,
+    number          integer     CHECK (number > 0),
     PRIMARY KEY (organization_id, rescoring_id),
     UNIQUE (organization_id, kernel_key),
     CHECK (num_nonnulls(version, reason) = 1),
@@ -31,7 +32,7 @@ CREATE INDEX rescorings_of_examination ON rescorings (organization_id, examinati
 
 CALL provatia_isolate('rescorings');
 
-GRANT SELECT, INSERT, UPDATE (asked_at, recorded_at), DELETE ON rescorings
+GRANT SELECT, INSERT, UPDATE (asked_at, number), DELETE ON rescorings
     TO provatia_platform_organization;
 
 -- What the last rescoring of an examination that ended changed

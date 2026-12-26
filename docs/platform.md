@@ -142,8 +142,8 @@ flowchart LR
 | `closes` | Ends the admission of an examination, closes it once no attempt is open, and settles the closes [asked of the kernel](#requests-to-the-kernel) | 10 seconds after `closes_at`, and when an attempt completes after it; 2 minutes after a request | 15 seconds |
 | `publications` | Deletes the deliveries that no examination names | 25 hours after the publication | 15 seconds |
 | `unconfirmed_records` | Moves into the audit trail what was [asked of the kernel](#requests-to-the-kernel) and whose outcome is not known | 2 minutes after it was asked | 15 seconds |
-| `cohort_scores` | Computes the [cohort scores](platform-api/results.md#cohort-scores) of an examination, once the end of every attempt is known and no response awaits a mark, and writes each its results do not hold; after a rescoring it then compares [what that changed](platform-api/results.md#rescoring-an-examination) | At the close, the completion of an attempt after it, the settlement of its last response, the end of a rescoring, a corrected score, a change of its cohort scores after the close, and a request | 15 seconds |
-| `reports` | Checks the [score reports](platform-api/results.md#score-reports) of each entry queued against its results: issues those due, and withdraws those whose values changed, 100 entries a transaction | At a release, a result's completion, finalisation, or revision, a choice, a close that ends one, a name given by an import, a withdrawal, a termination the kernel refused, and a change of the examination's title, outcomes read, or `score_reports` | 15 seconds |
+| `cohort_scores` | Computes the [cohort scores](platform-api/results.md#cohort-scores) of an examination, once the end of every attempt is known and no response awaits a mark, and writes each its results do not hold; after a rescoring it then compares [what that changed](platform-api/results.md#rescoring-an-examination) | At the close, the completion of an attempt after it, a response that settles or awaits a mark again, the end of a rescoring, a corrected score, a change of its cohort scores after the close, a request, and, while they are awaited, a withdrawal, a reinstatement, and an erasure | 15 seconds |
+| `reports` | Checks the [score reports](platform-api/results.md#score-reports) of each entry queued against its results: issues those due, and withdraws those whose values changed or whose result is final no more, 100 entries a transaction, none of an examination while its cohort scores are computed | At a release, a result's completion, finalisation, or revision, the end of a computation of cohort scores, a choice, a close that ends one, a name given by an import, a withdrawal, a termination the kernel refused, and a change of the examination's title, outcomes read, or `score_reports` | 15 seconds |
 | `ranks` | Computes the [ranks](platform-api/results.md#rank) of each examination in which something they depend on changed | At a change, and no sooner than 15 seconds after the last computation | 15 seconds |
 | `right_answers` | Counts how often each question of a closed examination whose results staff release was [answered right](platform-api/results.md#release), 100 candidates a request, for 10 seconds at a time | At the close, and at the end of a rescoring | 15 seconds |
 | `photos` | Erases each [photo](platform-api/candidates.md#photos) whose retention has passed since the later of its storage and the close of its record's last examination, the first 1,000 a transaction; a draft counts as closed at its `closes_at`. A photo whose record has a published examination is looked at again after the retention from then, and one whose entry or draft is deleted, or whose draft is changed, at once | When the first may be due: the retention after its storage, or after it was last looked at | 15 minutes |
@@ -167,12 +167,13 @@ Two transactions that change the same rows wait for each other, and the database
 | 2 | The entry | A move, a withdrawal, the [follower](#following-the-kernel) for each result its events name, an erasure |
 | 3 | The candidate record | A change of a name, a list of candidates, a move, an erasure |
 | 4 | The attempt of the entry | Its completion, a candidate's choice |
-| 5 | The response to mark | A mark, a correction, the [follower](#following-the-kernel) for each mark a rescoring let go |
-| 6 | The report keys | A revocation, and the queue as it issues reports |
-| 7 | The score reports | The same |
-| 8 | The queued checks of reports | Each change of a result or a name |
-| 9 | The ranks of the examination | Each change of what they depend on, beside other such changes, and their computation, alone |
-| 10 | The organisation | A close, beside other closes, and a change of a retention, alone |
+| 5 | The response to mark | A mark, a change of one, a correction, the [follower](#following-the-kernel) for each mark a rescoring let go |
+| 6 | The computation of the cohort scores | Each change after which they count no more, and the computation as it begins and ends |
+| 7 | The report keys | A revocation, and the queue as it issues reports |
+| 8 | The score reports | The same |
+| 9 | The queued checks of reports | Each change of a result or a name |
+| 10 | The ranks of the examination | Each change of what they depend on, beside other such changes, and their computation, alone |
+| 11 | The organisation | A close, beside other closes, and a change of a retention, alone |
 
 Two requests leave this order. A list of candidates that gives an examination its first room, and an erasure that takes away its last, lock the candidate records of its other entries after their own. One that the database ends for it is answered with `503`, and its repeat finds nothing done. The removal of a deleted examination's rows locks the candidate records before the entries, which only the erasure of a record still reaches, in that order.
 

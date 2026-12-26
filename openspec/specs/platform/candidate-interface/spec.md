@@ -405,7 +405,7 @@ Where the examination's candidates may cancel a result, the end page SHALL show 
 - **THEN** the result is neither kept nor cancelled, and both controls are offered again
 
 ### Requirement: Released result
-For an access code of a released entry, whose candidates read anything but `nothing`, the candidate interface SHALL show what `specs/platform/results-release` "What a candidate reads" gives, with the candidate's name: each outcome with its label, value, and declared maximum, and the rank and number ranked where given (`specs/platform/ranks`). It SHALL say that a result awaiting a mark may still change, and offer the review the examination allows, in the player.
+For an access code of a released entry, whose candidates read anything but `nothing`, the candidate interface SHALL show what `specs/platform/results-release` "What a candidate reads" gives, with the candidate's name: each outcome with its label, value, and declared maximum, and the rank and number ranked where given (`specs/platform/ranks`). It SHALL offer the review the examination allows, in the player.
 
 #### Scenario: Result with a review of responses
 - **WHEN** a candidate whose result of 32 of 40 is released, in an examination whose candidates read `score_and_responses`, enters the access code
@@ -414,10 +414,6 @@ For an access code of a released entry, whose candidates read anything but `noth
 #### Scenario: Section scores and rank
 - **WHEN** a candidate whose result holds 412 of 550 in all and three section scores, ranked 2 of 119, enters the access code after the close of an examination whose candidates read their rank
 - **THEN** the page shows the total first, then the three section scores, each with its label, and says that the candidate is 2 of 119
-
-#### Scenario: Result awaiting a mark
-- **WHEN** a candidate whose result was released at completion while their essay awaits a mark enters the access code
-- **THEN** the page shows the outcomes, says of the total, which counts the essay, that it awaits a mark, and says that the result may still change
 
 #### Scenario: Result not released
 - **WHEN** a candidate enters the access code of an unreleased entry after the examination closed
@@ -446,7 +442,19 @@ Before the close, the candidate interface SHALL show a rank as the one so far, w
 - **THEN** the page says that their rank is still to come, and then shows it without a press
 
 ### Requirement: Outcomes without a value
-The candidate interface SHALL show no outcome that `specs/platform/results-release` "Scores without a value" leaves out, such as the score of a part the candidate was not presented, and SHALL show one that rests on a score still awaited by its label, with the words that it awaits a mark in the place of its value and maximum.
+The candidate interface SHALL show no outcome that `specs/platform/results-release` "Scores without a value" leaves out, such as the score of a part the candidate was not presented. One that rests on a score still awaited it SHALL show by its label, with what it awaits, a mark, a score, or its computation, in the place of its value and maximum. It SHALL say of a result awaiting a mark or a score that it may still change, and of one awaiting cohort scores that the same code shows them later.
+
+#### Scenario: Result awaiting a mark
+- **WHEN** a candidate whose result was released at completion while their essay awaits a mark enters the access code
+- **THEN** the page shows the outcomes, says of the total, which counts the essay, that it awaits a mark, and says that the result may still change
+
+#### Scenario: Interview still to come
+- **WHEN** a candidate whose result was released at completion, with every answer marked, enters the access code before their interview is held, whose score the total adds
+- **THEN** the page says of the interview and of the total that they are still to come, and that the result may still change, and speaks of no answer to be marked
+
+#### Scenario: Scores computed again
+- **WHEN** a key is corrected after the release of a tryout with standardised scores, and a candidate enters the access code before these are computed again
+- **THEN** the page says of the total, which rests on them, that it is being computed, and that the same code shows it later
 
 #### Scenario: Score of a part not taken
 - **WHEN** a candidate who took Listening and Reading of TOEIC, and not Speaking and Writing, enters the access code of their final result

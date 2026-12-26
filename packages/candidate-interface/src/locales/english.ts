@@ -160,6 +160,14 @@ export const ENGLISH = {
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
       "Some answers are still to be marked, so this result may change. The same code shows it later.",
+    /** In the place of a value that rests on another score, as of an interview. */
+    stillToCome: "Still to come",
+    awaitingScore:
+      "One of your scores is still to come, so this result may change. The same code shows it later.",
+    /** In the place of a value of a result whose scores are computed again. */
+    beingComputed: "Being computed",
+    computedAgain:
+      "The scores of this examination are being computed again. The same code shows yours later.",
     rank: (rank: string, ranked: string) => `Rank ${rank} of ${ranked}`,
     rankSoFar: (rank: string, ranked: string) =>
       `Rank ${rank} of ${ranked} so far`,

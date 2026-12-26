@@ -160,6 +160,7 @@ A request that replaces a score is made in the same way, on what the score was r
 
 | Request | Its `If-Match` holds the `ETag` of |
 |---|---|
+| [Changing a mark](marking.md#changing-a-mark) | `GET /v1/responses/{response}`, whose tag the marker's own mark alone changes |
 | [Correcting a score](marking.md#correcting-a-score) | `GET /v1/responses/{response}/marks` |
 | Giving [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out) | `GET /v1/attempts/{attempt}/result` |
 | Giving [a score from elsewhere](results.md#scores-from-elsewhere) | `GET /v1/examinations/{examination}/entries/{entry}`, whose tag its scores change too |
@@ -278,7 +279,8 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `start_code_not_released` | A read of a start code, or a start of an attempt that needs one, before a coordinator released it |
 | 409 | `no_response_to_mark` | No response of the item awaits the marker |
 | 409 | `response_not_reserved` | A mark of a response not reserved to the marker |
-| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark, or whose scores the kernel does not hold yet |
+| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark, or a correction or a [change of a mark](marking.md#changing-a-mark) where the kernel does not hold the scores yet |
+| 409 | `mark_stands` | A [change of a mark](marking.md#changing-a-mark) on which something was decided, which only a [correction](marking.md#correcting-a-score) replaces |
 | 409 | `result_cancelled` | The [QTI document](results.md#results-as-qti-documents) of a result its candidate cancelled |
 | 409 | `qti_identifier_in_use` | An assembled test whose QTI identifier another test of the item bank has |
 | 409 | `test_not_assembled` | The assembly, or a revision, of a test that was imported or made from a template |

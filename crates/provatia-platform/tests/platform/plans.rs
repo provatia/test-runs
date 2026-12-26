@@ -24,11 +24,12 @@ use crate::support::KERNEL;
 /// each with an invitation and an assignment, 50,000 candidate records in 500
 /// groups, and 100 examinations, two of each of 50 tests, of 1,000 entries,
 /// each with an attempt, an incident, and a response to mark, of which all but
-/// the last examination's are marked, settled, and released, and gathers the
-/// statistics of them. The first half of the examinations is closed, of which
+/// the last examination's are marked by one of 200 markers, settled, and
+/// released, and a tenth of these corrected, and gathers the statistics of
+/// them. The first half of the examinations is closed, of which
 /// all but the first three show their candidates nothing and release nothing.
 /// The rows refer to others of the same numbers, and not to a kernel's attempt.
-const LARGE_INSTALLATION: [&str; 15] = [
+const LARGE_INSTALLATION: [&str; 16] = [
     // A foreign key is checked by a trigger, which the owner's setting
     // turns off.
     "SET session_replication_role = replica",
@@ -85,17 +86,23 @@ const LARGE_INSTALLATION: [&str; 15] = [
      FROM organizations, generate_series(1, 100000) AS n",
     "INSERT INTO responses
          (organization_id, response_id, examination_id, entry_id, attempt_id, item_key, item_title,
-          outcomes, state)
+          outcomes, state, scored)
      SELECT organization_id, gen_random_uuid(), lpad(to_hex(1 + (n - 1) / 1000), 32, '0')::uuid,
             lpad(to_hex(n), 32, '0')::uuid, 'att_' || lpad(n::text, 26, '0'), 'ESSAY', 'Red planet, essay',
             '{SCORE}',
-            CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END
+            CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END, n <= 99000
      FROM organizations, generate_series(1, 100000) AS n",
     "INSERT INTO marks
          (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values, marked_at)
-     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
-            '{}', now()
+     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member',
+            lpad(to_hex(row_number() OVER () % 200), 32, '0')::uuid, '{}', now()
      FROM responses WHERE state = 'settled'",
+    "INSERT INTO corrections
+         (organization_id, correction_id, response_id, corrected_by, corrected_by_id, outcome,
+          value, reason, corrected_at)
+     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
+            'SCORE', '{}', 'Appeal upheld', now()
+     FROM responses WHERE state = 'settled' LIMIT 9900",
     "INSERT INTO incidents
          (organization_id, incident_id, examination_id, entry_id, text, recorder, recorder_id,
           occurred_at, recorded_at)
@@ -230,6 +237,11 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
             format!("/v1/examinations/{examination}/marking-progress"),
             "responses",
             &["responses_item"],
+        ),
+        (
+            format!("/v1/examinations/{examination}/marking-progress"),
+            "FROM marks AS mark",
+            &["marks_last"],
         ),
         (
             format!("/v1/examinations/{examination}/entries?limit=10"),

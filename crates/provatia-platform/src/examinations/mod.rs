@@ -52,11 +52,11 @@ pub use self::storage::list_by_delivery;
 pub use self::storage::load;
 pub use self::storage::update_delivery;
 pub(crate) use self::storage::{
-    Delivered, ExaminationOrder, ExaminationQuery, list, list_awaiting_release, list_closing_by,
-    list_published, list_published_deliveries, list_rescored_deliveries, load_any_awaiting_release,
-    load_any_keeping_results, load_any_past_admission, load_safe_exam_browser_configuration, lock,
-    lock_by_delivery, lock_each, lock_shared, update, update_end_changes, update_rescored,
-    update_suspended,
+    Delivered, ExaminationOrder, ExaminationQuery, held_back, list, list_awaiting_release,
+    list_closing_by, list_published, list_published_deliveries, list_rescored_deliveries,
+    load_any_awaiting_release, load_any_keeping_results, load_any_past_admission,
+    load_safe_exam_browser_configuration, lock, lock_by_delivery, lock_each, lock_shared, update,
+    update_end_changes, update_rescored, update_suspended,
 };
 
 provatia_api::named_values! {
@@ -69,6 +69,30 @@ provatia_api::named_values! {
         Published = "published",
         /// Closed; no attempt starts.
         Closed = "closed",
+    }
+}
+
+/// Why no result of an examination counts now, whatever the kernel holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub(crate) enum HeldBack {
+    /// It is being rescored: what a rescoring changed is not taken in, or its
+    /// acceptance is not known.
+    Rescoring,
+    /// Its cohort scores are being computed, or are about to be.
+    Computing,
+    /// Its cohort scores await a mark, the close, or a change, since the
+    /// computation of those that the kernel may hold counts no more, or was
+    /// refused.
+    CohortScores,
+}
+
+impl HeldBack {
+    /// Whether it ends within minutes, with nothing to be done for it, so that
+    /// what is made of the results, such as a score report, is left until then
+    /// as it is.
+    pub(crate) fn passes(self) -> bool {
+        matches!(self, Self::Rescoring | Self::Computing)
     }
 }
 
@@ -96,6 +120,9 @@ pub struct Examination {
     /// The later version of its test whose scoring gives its results, once a
     /// rescoring with it has ended.
     pub(crate) scored_test_version: Option<i32>,
+    /// Why none of its results counts, where that is so
+    /// ([`Standing`](crate::results::Standing)).
+    pub(crate) held_back: Option<HeldBack>,
     /// Whether every attempt of it is suspended, from an invigilator's
     /// suspension until their resumption, so that no candidate starts one.
     pub(crate) suspended: bool,

@@ -389,9 +389,15 @@ An examination states whether its results wait for staff or are released as each
 
 *Alternative: parameters fitted from the cohort.* They need a cohort far larger than a simulation has, and the owners do not publish how they fit theirs.
 
+#### A cohort score counts only with the computation of everybody's
+
+A score over the cohort compares with the scores of the same computation and with no other. So from the moment another is due, as after a corrected key, none of those written before counts, though the kernel still holds them (`specs/platform/cohort-scoring` "Cohort scores that count no more").
+
+*Alternative: take the scores back in the kernel.* An external score can be replaced there and not taken back, and a request for each attempt, which may fail half-way, would say what one row says of the examination.
+
 #### What a rescoring changed is compared once, as it ends
 
-The score and the rank of each result are copied with the request, before the kernel is asked, and compared once the rescoring has ended and the ranks are computed. The kernel announces one end for rescorings of which one began before another had ended, so these are compared as one.
+The score and the rank of each result are copied with the request, before the kernel is asked, and compared once the rescoring has ended and the cohort scores and the ranks are computed. The kernel announces one end for rescorings of which one began before another had ended, so these are compared as one.
 
 *Alternative: the revisions that the kernel keeps.* A list of 500 results would take 500 requests, and would miss whoever kept a score and lost a place to another.
 

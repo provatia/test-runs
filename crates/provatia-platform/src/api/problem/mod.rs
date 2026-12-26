@@ -399,7 +399,12 @@ pub(crate) enum Code {
     /// score, or is in progress, so its results are not released; or, of a
     /// computation of cohort scores, an attempt awaits a mark.
     ResultNotFinal,
-    /// A computation of the examination's cohort scores is at work.
+    /// The examination is being rescored, or the kernel is not known to have
+    /// accepted or refused a rescoring of it: no result of it counts, of which
+    /// a file is asked for or a choice made.
+    RescoringInProgress,
+    /// A computation of the examination's cohort scores is at work: no result
+    /// of it counts, of which a file is asked for, and no other is begun.
     CohortScoringInProgress,
     /// The examination states no cohort scores to compute.
     NoCohortScores,
@@ -489,8 +494,12 @@ pub(crate) enum Code {
     /// The response is not reserved to the marker.
     ResponseNotReserved,
     /// The response awaits a mark, or the kernel its scores, and the
-    /// operation corrects one.
+    /// operation corrects one of them, or changes a mark.
     ResponseNotSettled,
+    /// The marker's mark is one that only a correction changes: its result is
+    /// released, a score of the response is corrected, or a third marker has
+    /// decided on it.
+    MarkStands,
     /// The candidate cancelled the result, which a QTI document cannot say.
     ResultCancelled,
     /// Another test of the item bank has the QTI identifier.
@@ -577,6 +586,7 @@ pub(crate) enum Code {
 
 impl Code {
     /// The status a problem with this code is answered with.
+    #[expect(clippy::too_many_lines, reason = "a line for each code")]
     pub(crate) const fn status(self) -> StatusCode {
         match self {
             Self::MalformedRequest => StatusCode::BAD_REQUEST,
@@ -610,6 +620,7 @@ impl Code {
             | Self::ExaminationNotClosed
             | Self::RoomNotFinished
             | Self::ResultNotFinal
+            | Self::RescoringInProgress
             | Self::CohortScoringInProgress
             | Self::NoCohortScores
             | Self::ResultsNotReleased
@@ -646,6 +657,7 @@ impl Code {
             | Self::NoResponseToMark
             | Self::ResponseNotReserved
             | Self::ResponseNotSettled
+            | Self::MarkStands
             | Self::ResultCancelled
             | Self::QtiIdentifierInUse
             | Self::TestNotAssembled

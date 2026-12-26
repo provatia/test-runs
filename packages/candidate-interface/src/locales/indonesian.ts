@@ -146,6 +146,12 @@ export const INDONESIAN: Strings = {
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
+    stillToCome: "Menyusul",
+    awaitingScore:
+      "Salah satu skor Anda menyusul, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
+    beingComputed: "Sedang dihitung",
+    computedAgain:
+      "Skor ujian ini sedang dihitung ulang. Kode yang sama menampilkan skor Anda nanti.",
     rank: (rank, ranked) => `Peringkat ${rank} dari ${ranked}`,
     rankSoFar: (rank, ranked) => `Peringkat ${rank} dari ${ranked} sejauh ini`,
     rankedBy: {

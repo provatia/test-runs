@@ -135,7 +135,7 @@ async fn a_sign_in_sends_what_its_end_needs() {
 
 /// What stores elements of a list for the organisation of an examination,
 /// the number of them `$1`.
-const ELEMENTS: [&str; 9] = [
+const ELEMENTS: [&str; 10] = [
     "INSERT INTO candidate_groups (organization_id, group_id, name)
      SELECT organization_id, gen_random_uuid(), 'Class ' || number
      FROM organizations, generate_series(1, $1) AS number",
@@ -169,6 +169,20 @@ const ELEMENTS: [&str; 9] = [
      SELECT organization_id, gen_random_uuid(), examination_id, entry_id, entry_id::text,
             entry_id::text, 'Red planet, essay', '{SCORE}'
      FROM entries LIMIT $1",
+    r#"WITH marked AS (
+         INSERT INTO responses
+             (organization_id, response_id, examination_id, entry_id, attempt_id, item_key,
+              item_title, outcomes, state)
+         SELECT organization_id, gen_random_uuid(), examination_id, entry_id, entry_id::text,
+                'ESSAY', 'Red planet, essay', '{SCORE}', 'awaiting_second'
+         FROM entries LIMIT $1
+         RETURNING organization_id, response_id)
+     INSERT INTO marks
+         (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values, marked_at)
+     SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', staff_member_id,
+            '{"SCORE": {"base": {"float": 3}}}', now()
+     FROM marked JOIN staff_members USING (organization_id)
+     WHERE email_address = 'rina@example.org'"#,
     "INSERT INTO audit_records
          (organization_id, audit_record_id, recorded_at, actor, actor_id, action, resource)
      SELECT organization_id, gen_random_uuid(), now(), 'staff_member', gen_random_uuid(),

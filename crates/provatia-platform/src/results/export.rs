@@ -15,9 +15,10 @@ use serde_json::Value;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
-use super::endpoints::{AdmittedEntry, load_awaiting_marks, published_or_closed, with_attempts};
+use super::endpoints::{AdmittedEntry, published_or_closed, with_attempts};
+use super::files::BegunFile;
 use super::ranks;
-use super::{NumberedAttempt, Results, Standing, TestResult, Values, read_named};
+use super::{NumberedAttempt, Results, Standing, TestResult, Values};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
@@ -84,18 +85,19 @@ pub(crate) struct ExportQuery {
     description = "The results of a published or closed examination as comma-separated values: a first line that \
                    names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, \
                    `started_at`, `completed_at`, `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a \
-                   row for each attempt. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed, and in every row while a rescoring goes on. The names of the groups the candidate is in stand with `;` between two. \
+                   row for each attempt. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. \
                    The sections a CAT engine's failure cut short are named by their QTI \
                    identifiers, with a space between two. An outcome that is \
                    a single value is written as it is, and any other in the JSON binding of QTI values, as is a \
                    string a spreadsheet program would read as a formula; one without a value is empty. The export is \
-                   recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time, \
-                   so a failure of the kernel after the first part ends the answer before its last chunk.",
+                   recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time: a \
+                   failure of the kernel after the first part, or a rescoring or a computation of the cohort scores \
+                   that began or ended since, ends the answer before its last chunk.",
     params(("examination" = ExaminationId, Path, description = "The examination"), ExportQuery),
     responses(
         (status = 200, description = "The results", body = String, content_type = "text/csv"),
         (status = 422, description = "`labels` is neither `true` nor `false`: `invalid_request`"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`; or no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -136,6 +138,8 @@ pub(crate) async fn export(
         Some(rank) => Some(Ranking::load(&mut transaction, rank, &mut entries).await?),
         None => None,
     };
+    let of = (organization, examination);
+    let file = BegunFile::begin(&mut transaction, &state.database, of).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let description = described_scoring(&state, &client, organization, &found)
@@ -173,7 +177,7 @@ pub(crate) async fn export(
         };
         Ok::<_, ApiError>(Some((written, (export, None))))
     });
-    let written = body_of(parts.boxed()).await?;
+    let written = body_of(file.of(parts).boxed()).await?;
     change(
         &database,
         organization,
@@ -243,10 +247,11 @@ struct Ranked {
 
 impl Ranked {
     /// Whether it stands in the row of `attempt`: that of the one it was
-    /// computed from, whose result has not changed since
+    /// computed from, whose result is final and has not changed since
     /// (`specs/platform/ranks` "Rank beside its result").
     fn is_of(&self, attempt: &NumberedAttempt<Kept>) -> bool {
         let result = attempt.result.as_ref();
+        let result = result.filter(|result| result.standing == Standing::Final);
         let basis = result.and_then(|result| result.outcomes.basis.as_ref());
         self.attempt == attempt.number && basis == Some(&self.basis)
     }
@@ -353,12 +358,6 @@ impl Export {
         };
         let entries = entries::list(&mut transaction, &query).await?;
         let mut entries = with_attempts(&mut transaction, entries).await?;
-        let admitted: Vec<&AdmittedAttempt> = entries
-            .iter()
-            .flat_map(|entered| &entered.admitted)
-            .collect();
-        let awaiting_marks =
-            load_awaiting_marks(&mut transaction, &[&self.examination], &admitted).await?;
         let records: Vec<CandidateRecordId> = entries
             .iter()
             .map(|entered| entered.entry.candidate_record)
@@ -374,10 +373,9 @@ impl Export {
         // Each attempt is named, as the kernel may have completed one whose
         // completion the platform has not read yet; one in progress has no
         // result.
-        let named: Vec<AttemptId> = entries
+        let named: Vec<&AdmittedAttempt> = entries
             .iter()
             .flat_map(|entered| &entered.admitted)
-            .map(|attempt| attempt.id.clone())
             .collect();
         let outcomes: Vec<&str> = self.outcomes.iter().map(String::as_str).collect();
         let rank = self.examination.settings.rank.as_ref();
@@ -385,13 +383,12 @@ impl Export {
             cells: cells(&values, &outcomes),
             basis: rank.map(|rank| ranks::basis_of(rank, &values)),
         };
-        let mut read = read_named(&self.client, &self.examination, &named, keep)
+        let mut read = results::read(&self.client, &self.examination, &named, keep)
             .await
             .map_err(|error| kernel::failure(&error))?;
         for result in read.values_mut() {
             result.leave_out_unsettled(&outcomes);
         }
-        results::restate(&mut read, &self.examination, &awaiting_marks);
         Ok(Some(written(
             entries,
             (&held, &groups),

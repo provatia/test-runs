@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
     AttemptId, AttemptResult, Client, ContentDescription, ItemId, QtiIdentifier, QtiValue,
-    RequestError, RevisionChange, RevisionReason,
+    RequestError, RevisionChange,
 };
 use serde::Serialize;
 use serde::de::IgnoredAny;
@@ -197,7 +197,7 @@ fn revision<Items>(
                 revision.given_by = Some(scorer.clone());
                 revision.reason.clone_from(explanation);
                 RevisionKind::OutcomeGiven
-            } else if result.reason == RevisionReason::ExternalScoreCorrected {
+            } else if explanation.is_some() {
                 RevisionKind::Correction
             } else {
                 RevisionKind::Mark

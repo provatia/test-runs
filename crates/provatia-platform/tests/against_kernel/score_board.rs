@@ -243,7 +243,7 @@ async fn a_board_after_the_close_lists_a_result_that_awaits_its_mark_last_until_
         numbers(read) == [settled.clone(), marked.clone()]
     })
     .await;
-    assert_eq!(listed["awaiting_marking"], 1);
+    assert_eq!(listed["awaiting_score"], 1);
 
     assert_eq!(published.close().await.status(), StatusCode::OK);
     let closed = board_once(&published.instance, &examination, |read| {
@@ -256,7 +256,7 @@ async fn a_board_after_the_close_lists_a_result_that_awaits_its_mark_last_until_
         let (_, read) = board(&published.instance, &examination, 1).await;
         numbers(&read) == [marked.clone(), settled.clone()]
             && read["rows"][0]["values"][0] == json!({ "base": { "float": 4.0 } })
-            && read["awaiting_marking"] == 0
+            && read["awaiting_score"] == 0
     })
     .await;
 }

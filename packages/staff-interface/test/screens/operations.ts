@@ -131,6 +131,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   get_taken_response: "/examinations/:examination/marking/:item/:taken",
   get_taken_response_file: "/examinations/:examination/marking/:item/:taken",
   record_mark: "/examinations/:examination/marking/:item/:taken",
+  change_own_mark: "/examinations/:examination/marking/:item/:taken",
   return_response: "/examinations/:examination/marking/:item/:taken",
 
   // Its results.

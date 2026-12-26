@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use provatia_kernel_client::RoleView;
-use provatia_kernel_testing::recording::RecordingProxy;
+use provatia_kernel_testing::recording::{Held, RecordingProxy};
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 use provatia_platform::results::rescorings;
@@ -13,12 +13,16 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use crate::cancelled_results::{as_candidate, cancelling, choose, release_at_close};
+use crate::following::attempt_of_no_entry;
 use crate::instance::{Answer, SendChecked, wait_for_locks};
 use crate::release_at_completion::answer;
-use crate::score_board::{board_once, started, with_board};
+use crate::score_board::{self, board_once, started, with_board};
+use crate::score_reports::{all_checked, issued, listed, look_up};
 use crate::support::{
-    LateFollower, Published, Unserved, end, essay_worth, hold_next_page, import_package,
-    marked_by_one, open_window, package_of, respond, taken_attempt, the_attempt, within,
+    LateFollower, Published, Unserved, answer_deleted, end, essay_worth, hold_next_page,
+    import_package, marked_by_one, open_window, package_of, respond, taken_attempt, the_attempt,
+    within,
 };
 
 /// The planets package's item, whose right answer is `ChoiceB`.
@@ -78,6 +82,51 @@ impl Rescored {
             published,
             administrator,
         }
+    }
+
+    /// The examination of the planets test with two entries and `members`,
+    /// which reads nothing more of the kernel's event log until the page goes
+    /// on that the proxy holds back; the proxy serves while it is kept.
+    async fn untold(members: &Value) -> (Self, RecordingProxy, Held) {
+        let proxy = RecordingProxy::start().await;
+        let instance = Unserved::new(proxy.url().as_str()).await;
+        let content = (&provatia_service_testing::content::files()[..], 2);
+        let published =
+            Published::as_staff(instance, content, members, &[Role::Administrator]).await;
+        let of_none = attempt_of_no_entry(&published).await;
+        let rescored = Self::of(published).await;
+        let kernel = &rescored.published.kernel;
+        let of_none = kernel.get_attempt(&of_none).await.expect("the attempt");
+        let page = hold_next_page(&proxy).await;
+        // Its erasure ends the read that waits, and the next is held back.
+        kernel
+            .erase_candidate(&of_none.candidate, "of-no-entry")
+            .await
+            .expect("the candidate is erased");
+        page.arrived().await;
+        (rescored, proxy, page)
+    }
+
+    /// Rescores the examination with `ChoiceA` as the right answer of the red
+    /// planet item, and returns once the kernel has scored every attempt again,
+    /// whether or not the assessment platform has read of it.
+    async fn correct_in_the_kernel(&self) {
+        let corrected = self
+            .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
+            .await;
+        let accepted = self.rescore(&corrected, "red-planet").await;
+        assert_eq!(
+            accepted.status(),
+            StatusCode::ACCEPTED,
+            "{}",
+            accepted.text()
+        );
+        let published = &self.published;
+        within(Duration::from_secs(30), async || {
+            let delivery = published.kernel.get_delivery(&published.delivery).await;
+            delivery.expect("the delivery").rescoring.is_none()
+        })
+        .await;
     }
 
     /// The version of the red planet item an import stores once `replaced`
@@ -231,7 +280,7 @@ impl Rescored {
         sqlx::query_as(
             "SELECT (SELECT count(*) FROM audit_records
                      WHERE action = 'examination.rescore' AND actor = 'staff_member'),
-                    (SELECT count(*) FROM rescorings WHERE recorded_at IS NULL)",
+                    (SELECT count(*) FROM rescorings WHERE number IS NULL)",
         )
         .fetch_one(&self.published.instance.database.pool)
         .await
@@ -775,7 +824,7 @@ async fn a_board_counts_a_result_whose_rescoring_stops_among_those_that_await_a_
     end(&token, &attempt).await;
     let shows = async |awaiting: u64, value: Value| {
         board_once(&published.instance, &published.examination, |read| {
-            read["awaiting_marking"] == awaiting && read["rows"][0]["values"][0] == value
+            read["awaiting_score"] == awaiting && read["rows"][0]["values"][0] == value
         })
         .await;
     };
@@ -785,7 +834,183 @@ async fn a_board_counts_a_result_whose_rescoring_stops_among_those_that_await_a_
     let accepted = rescored.rescore(&stopping, "stopping").await;
 
     assert_eq!(accepted.status(), StatusCode::ACCEPTED);
+    within(Duration::from_secs(30), async || {
+        !rescored_events(published).await.is_empty()
+    })
+    .await;
     shows(1, Value::Null).await;
+}
+
+/// The first entry, whose choice the corrected key makes right, is released
+/// before the rescoring, and the second not.
+///
+/// platform/rescoring#Results read while a rescoring goes on
+/// platform/rescoring#Release while a rescoring goes on
+#[tokio::test]
+async fn no_result_counts_until_what_a_rescoring_changed_is_taken_in() {
+    let mut members = open_window();
+    members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": true });
+    let (rescored, _proxy, page) = Rescored::untold(&members).await;
+    let (published, administrator) = (&rescored.published, &rescored.administrator);
+    published.final_results(2).await;
+    let [first, second] = [0, 1].map(|position| published.codes[position].0);
+    let released = published.release(administrator, Some(&[first])).await;
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    published.compute_ranks().await;
+    let (_, token) = published.entered(first).await;
+    let read = async || {
+        let (_, read) = as_candidate(published, "/v1/entry/results", &token).await;
+        read
+    };
+    let before = read().await;
+    assert_eq!(before["rank"]["rank"], 1, "{before}");
+
+    rescored.correct_in_the_kernel().await;
+
+    let meanwhile = read().await;
+    let mut results = rescored.results().await;
+    results.push(meanwhile["results"][0].clone());
+    for result in &results {
+        assert_eq!(result["status"], "awaiting_rescoring", "{result}");
+        assert!(result["outcomes"][0].get("value").is_none(), "{result}");
+    }
+    assert_eq!(rescored.ranks().await, [Value::Null, Value::Null]);
+    assert!(meanwhile.get("rank").is_none(), "{meanwhile}");
+    assert_eq!(meanwhile["rank_to_come"], true);
+    let path = format!("/v1/examinations/{}/release", published.examination);
+    let counts = published.instance.read(&path, administrator).await;
+    assert_eq!(
+        json!([
+            counts["releasable"],
+            counts["not_final"],
+            counts["released"]
+        ]),
+        json!([0, 1, 1])
+    );
+    let of_all = published.release(administrator, None).await;
+    assert_eq!(
+        of_all.json_with(StatusCode::OK),
+        json!({
+            "released": [first],
+            "not_released": [{ "entry": second, "reason": "result_not_final" }],
+        })
+    );
+    let named = published.release(administrator, Some(&[second])).await;
+    assert_eq!(named.status(), StatusCode::CONFLICT, "{}", named.text());
+    assert_eq!(named.json::<Value>()["code"], "result_not_final");
+
+    page.release();
+    within(Duration::from_secs(30), async || {
+        !rescored_events(published).await.is_empty()
+    })
+    .await;
+
+    assert_eq!(rescored.scores().await, [(1.0, 2), (0.0, 2)]);
+    let after = read().await;
+    assert_eq!(after["results"][0]["status"], "final", "{after}");
+    let named = published.release(administrator, Some(&[second])).await;
+    assert_eq!(named.status(), StatusCode::OK, "{}", named.text());
+}
+
+/// The candidate's answer is right by the wrong key alone. The second entry's
+/// attempt ends the read of the event log that waits, so that the next is held
+/// back.
+///
+/// platform/results-release#Choice while a rescoring goes on
+/// platform/results-release#Close while a rescoring goes on
+#[tokio::test]
+async fn a_result_kept_at_the_close_during_a_rescoring_has_a_score_and_a_report_once_that_ends() {
+    let mut members = cancelling("at_completion");
+    members["admitted_by"] = json!("automatic");
+    members["score_reports"] = json!(true);
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let content = (&provatia_service_testing::content::files()[..], 2);
+    let published = Published::as_staff(instance, content, &members, &[Role::Administrator]).await;
+    let (entry_token, attempt) = score_board::ended(&published, 0, true).await;
+    let (token, of_other) = started(&published, 1).await;
+    let page = hold_next_page(&proxy).await;
+    end(&token, &of_other).await;
+    page.arrived().await;
+    let rescored = Rescored {
+        administrator: published.session.clone(),
+        published,
+    };
+    let published = &rescored.published;
+
+    rescored.correct_in_the_kernel().await;
+
+    let (status, offered) = as_candidate(published, "/v1/entry/choice", &entry_token).await;
+    assert_eq!(status, StatusCode::OK, "{offered}");
+    assert_eq!(offered["status"], "awaiting_rescoring", "{offered}");
+    let (status, refused) = choose(published, &entry_token, &attempt, "cancelled").await;
+    assert_eq!(
+        (status, &refused["code"]),
+        (StatusCode::CONFLICT, &json!("rescoring_in_progress"))
+    );
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    release_at_close(published).await;
+    let read = async || {
+        let (status, read) = as_candidate(published, "/v1/entry/results", &entry_token).await;
+        assert_eq!(status, StatusCode::OK, "{read}");
+        read["results"][0].clone()
+    };
+    let meanwhile = read().await;
+    assert_eq!(meanwhile["status"], "awaiting_rescoring", "{meanwhile}");
+    assert!(
+        meanwhile["outcomes"][0].get("value").is_none(),
+        "{meanwhile}"
+    );
+    assert_eq!(meanwhile["report_absence"], "pending", "{meanwhile}");
+    let reports = listed(published, &rescored.administrator).await;
+    assert!(
+        reports.iter().all(|(_, reports)| *reports == json!([])),
+        "{reports:?}"
+    );
+
+    page.release();
+    let number = issued(published, &rescored.administrator, published.codes[0].0).await;
+
+    let (_, looked_up) = look_up(published, &number).await;
+    assert_eq!(looked_up["outcomes"][0]["value"], 0.0, "{looked_up}");
+    all_checked(published).await;
+    let after = read().await;
+    assert_eq!(after["status"], "final", "{after}");
+    assert_eq!(after["report_number"], number, "{after}");
+}
+
+/// The follower reads what happened from the event log, or, once the kernel
+/// has deleted its events, from the kernel's resources.
+///
+/// platform/rescoring#Delivery deleted while a rescoring goes on
+#[tokio::test]
+async fn a_rescoring_ends_with_the_delivery_that_another_client_deletes() {
+    for events_deleted in [false, true] {
+        let (rescored, _proxy, page) = Rescored::untold(&open_window()).await;
+        let published = &rescored.published;
+        published.final_results(2).await;
+        rescored.correct_in_the_kernel().await;
+        let kernel = &published.kernel;
+        let deleted = kernel.delete_delivery(&published.delivery).await;
+        deleted.expect("the delivery is deleted");
+        let counts = format!("/v1/examinations/{}/release", published.examination);
+        let releasable = async || {
+            let counts = published
+                .instance
+                .read(&counts, &rescored.administrator)
+                .await;
+            counts["releasable"].clone()
+        };
+        assert_eq!(releasable().await, 0);
+
+        if events_deleted {
+            answer_deleted(&page, kernel).await;
+        } else {
+            page.release();
+        }
+
+        within(Duration::from_secs(30), async || releasable().await == 2).await;
+    }
 }
 
 /// platform/rescoring#Replacement the kernel refuses
@@ -935,27 +1160,13 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_once_another_has_replaced_
 /// platform/rescoring#Second rescoring before the first has ended
 #[tokio::test]
 async fn two_rescorings_that_end_as_one_are_named_with_who_asked_for_each() {
-    let proxy = RecordingProxy::start().await;
-    let instance = Unserved::new(proxy.url().as_str()).await;
-    let content = (&provatia_service_testing::content::files()[..], 2);
-    let published = Published::on(instance, content, &open_window()).await;
-    // Whose erasure ends the read that waits.
-    let of_none = crate::following::attempt_of_no_entry(&published).await;
-    let mut rescored = Rescored::of(published).await;
+    let (mut rescored, _proxy, page) = Rescored::untold(&open_window()).await;
     let first = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
         .await;
     let second = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceC</qti-value>")
         .await;
-    let kernel = &rescored.published.kernel;
-    let of_none = kernel.get_attempt(&of_none).await.expect("the attempt");
-    let page = hold_next_page(&proxy).await;
-    kernel
-        .erase_candidate(&of_none.candidate, "of-no-entry")
-        .await
-        .expect("the candidate is erased");
-    page.arrived().await;
 
     let one = rescored.rescore(&first, "red-planet").await;
     assert_eq!(one.status(), StatusCode::ACCEPTED, "{}", one.text());
@@ -1056,7 +1267,7 @@ async fn a_rescoring_recorded_while_the_queue_settles_it_is_recorded_once() {
     let mut repeat = pool.begin().await.expect("a transaction");
     // A repeat recording it while the queue settles, which no request can be
     // timed to.
-    sqlx::query("UPDATE rescorings SET recorded_at = now()")
+    sqlx::query("UPDATE rescorings SET number = 1")
         .execute(&mut *repeat)
         .await
         .expect("the rescoring recorded by the repeat");

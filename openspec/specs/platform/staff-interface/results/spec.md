@@ -255,6 +255,13 @@ While an examination is rescored, its results and the result of each attempt SHA
 - **WHEN** an administrator opens the result of an attempt while a rescoring of its examination has done 1 of 2 attempts, and leaves it open
 - **THEN** the result says so above the scores, and once the rescoring has ended shows the new score and the rank, and says nothing of it any more
 
+### Requirement: Results that wait for cohort scores
+While every result of a closed examination awaits its cohort scores and none is being computed (`specs/platform/cohort-scoring` "Cohort scores that count no more"), its results and the result of each attempt SHALL say so and SHALL lead to its cohort scores, which SHALL say what they wait for, or why the last computation was refused and what mends it, with a link to the result of the attempt that the refusal names.
+
+#### Scenario: Computation refused
+- **WHEN** an administrator opens the results of a closed examination whose last cohort score computation was refused with `score_out_of_range`, and from there its cohort scores
+- **THEN** the results say that every one of them waits for the cohort scores, and these that one lies beyond the maximum its outcome declares, and that the test or its questions are to be corrected and the examination rescored, or other scores used until its first release
+
 ### Requirement: Scores a rescoring left are said
 Where a rescoring left the score of a question as it was (`specs/platform/rescoring` "Scores a rescoring left"), the result of the attempt SHALL say, with the question, which version it was not scored with and why, and what can be done, and SHALL lead a staff member with `results:write` to the question, to correct it once more.
 

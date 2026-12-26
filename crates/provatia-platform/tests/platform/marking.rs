@@ -122,6 +122,7 @@ async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMa
                 comment: None,
                 comment_shown: false,
                 marked_at,
+                replaced_at: None,
                 refusal: None,
             },
         )
@@ -133,14 +134,14 @@ async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMa
 
 /// The counts of the responses of an item as a marker reads them: those they
 /// can give a first mark, a second, and an adjudication, those that await
-/// another, and those settled.
-fn counts([first, second, adjudication, others, settled]: [u32; 5]) -> Value {
+/// another's mark, and those marked.
+fn counts([first, second, adjudication, others, marked]: [u32; 5]) -> Value {
     json!({
         "awaiting_first_mark": first,
         "awaiting_second_mark": second,
         "awaiting_adjudication": adjudication,
         "awaiting_others": others,
-        "settled": settled,
+        "marked": marked,
     })
 }
 
@@ -263,8 +264,8 @@ async fn a_marker_is_counted_the_responses_that_they_have_not_marked() {
         .execute(&instance.database.pool)
         .await
         .expect("the state changed");
-    assert_eq!(progress(&ani).await, counts([0, 0, 0, 4, 0]));
-    assert_eq!(progress(&budi).await, counts([0, 3, 0, 1, 0]));
+    assert_eq!(progress(&ani).await, counts([0, 0, 0, 3, 1]));
+    assert_eq!(progress(&budi).await, counts([0, 3, 0, 0, 1]));
     assert_eq!(progress(&citra).await, counts([0, 3, 1, 0, 0]));
 }
 
@@ -404,6 +405,47 @@ async fn a_response_of_an_examination_the_organisation_does_not_have_is_not_foun
     assert_eq!(
         answers,
         [nothing.clone(), unknown.clone(), nothing, unknown]
+    );
+}
+
+/// The database itself keeps a marker from having two marks of a response that
+/// count, and has the one that was replaced count nowhere.
+#[tokio::test]
+async fn one_mark_of_a_marker_counts_beside_those_it_replaced() {
+    let (instance, organization, _, entered) = published_entries(KERNEL, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    instance
+        .staff_session(organization, "ani@example.org", &[Role::Marker])
+        .await;
+    let ani = staff_member_id(&instance, "ani@example.org").await;
+    let responses = essays(&instance, entered[0].0, 1, &["awaiting_second"]).await;
+    give_marks(&instance, &ani, &responses).await;
+
+    let pool = &instance.database.pool;
+    let again = "INSERT INTO marks (organization_id, mark_id, response_id, marked_by, marked_by_id,
+                                    outcome_values, marked_at)
+                 SELECT organization_id, gen_random_uuid(), response_id, marked_by, marked_by_id,
+                        outcome_values, now() FROM marks";
+    let second = sqlx::query(again).execute(pool).await;
+    sqlx::query("UPDATE marks SET replaced_at = now()")
+        .execute(pool)
+        .await
+        .expect("the mark replaced");
+    let in_its_place = sqlx::query(again).execute(pool).await;
+
+    let violated = second.expect_err("two marks that count");
+    let violated = violated.as_database_error().expect("the database's");
+    assert_eq!(violated.constraint(), Some("marks_marker"));
+    in_its_place.expect("a mark in the place of the first");
+    let path = format!("/v1/responses/{}/marks", responses[0]);
+    let read = instance.read(&path, &administrator).await;
+    let replaced = |mark: &Value| mark["replaced_at"].is_string();
+    let marks = read["marks"].as_array().expect("the marks");
+    assert_eq!(
+        marks.iter().map(replaced).collect::<Vec<_>>(),
+        [true, false]
     );
 }
 

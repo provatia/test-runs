@@ -26,12 +26,12 @@ use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::{Results, Values};
+use super::{Results, Standing, Values};
 use crate::database::organization_transaction;
 use crate::decimals::settled;
-use crate::examinations::SolutionsShown;
-use crate::examinations::entries::{AdmittedAttempt, Choice};
+use crate::examinations::entries::{AdmittedAttempt, Choice, Unsettled, is_final};
 use crate::examinations::rank::{Cut, Rank};
+use crate::examinations::{HeldBack, SolutionsShown, held_back};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
 use crate::queue::{self, Kind};
@@ -82,16 +82,22 @@ pub(crate) struct Computed {
 impl Computed {
     /// The rank as it is shown beside `results`, in an examination that ranks
     /// by `rank`: none where the result it was computed from has changed
-    /// since (`specs/platform/ranks` "Rank beside its result").
+    /// since, or is not final (`specs/platform/ranks` "Rank beside its
+    /// result").
     pub(crate) fn beside(self, rank: Option<&Rank>, results: &Results) -> Option<Placed> {
         let result = results.get(&self.placed.attempt)?;
-        self.unless_changed(rank, &result.outcomes)
+        self.beside_one(rank, (result.standing, &result.outcomes))
     }
 
-    /// The rank, as [`Self::beside`] gives it, beside `outcomes`, those of the
-    /// attempt it was computed from.
-    pub(super) fn unless_changed(self, rank: Option<&Rank>, outcomes: &Values) -> Option<Placed> {
-        (basis_of(rank?, outcomes) == self.basis).then_some(self.placed)
+    /// The rank, as [`Self::beside`] gives it, beside the result it was
+    /// computed from, which stands at `standing` and holds `outcomes`.
+    pub(super) fn beside_one(
+        self,
+        rank: Option<&Rank>,
+        (standing, outcomes): (Standing, &Values),
+    ) -> Option<Placed> {
+        let counts = standing == Standing::Final && basis_of(rank?, outcomes) == self.basis;
+        counts.then_some(self.placed)
     }
 }
 
@@ -369,6 +375,10 @@ pub(super) async fn lock(
 /// states no rank, from what the organisation `transaction` acts for holds
 /// now. It locks them, as [`lock`] does, before it reads that, so that of two
 /// at once the later sees the earlier.
+///
+/// While the examination is rescored, or its cohort scores are computed, no
+/// result of it counts, and no rank is shown beside one: the ranks are left as
+/// they are, until the end of that makes them due ([`resume`](super::resume)).
 pub(crate) async fn update(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -377,47 +387,67 @@ pub(crate) async fn update(
     // What it ranks by, when its solutions are shown, whether its candidates
     // may still choose, and when it begins: a change that waited for this
     // computation is held by the one after, which may take as long.
-    let stated = sqlx::query_as::<_, (Json<Rank>, Option<SolutionsShown>, bool, OffsetDateTime)>(
+    let stated: Option<StatedRow> = sqlx::query_as(concat!(
         "WITH stated AS (
              SELECT rank, solutions_shown,
-                    candidates_may_cancel AND state <> 'closed' AS choosing
+                    candidates_may_cancel AND state <> 'closed' AS choosing, ",
+        held_back!("examinations"),
+        " AS held_back
              FROM examinations WHERE examination_id = $1),
          unranked AS (
              DELETE FROM rankings
              WHERE examination_id = $1 AND EXISTS (SELECT FROM stated WHERE rank IS NULL))
-         SELECT rank, solutions_shown, choosing, clock_timestamp()
-         FROM stated WHERE rank IS NOT NULL",
-    )
+         SELECT rank, solutions_shown, choosing, held_back, clock_timestamp()
+         FROM stated WHERE rank IS NOT NULL"
+    ))
     .bind(examination)
     .fetch_optional(&mut *transaction)
     .await?;
-    if let Some((Json(rank), shown, choosing, computed_at)) = stated {
-        let by = (DecidingAttempt::of(shown), choosing);
-        update_stated(transaction, examination, (&rank, by), computed_at).await?;
+    let Some((Json(rank), shown, choosing, held_back, computed_at)) = stated else {
+        return Ok(());
+    };
+    if held_back.is_some_and(HeldBack::passes) {
+        return Ok(());
     }
-    Ok(())
+    let by = (DecidingAttempt::of(shown), choosing);
+    let counts = held_back.is_none();
+    update_stated(transaction, examination, (&rank, by), (counts, computed_at)).await
 }
+
+/// What the ranks of an examination are computed by, as [`update`] reads it:
+/// its rank, when its solutions are shown, whether its candidates may still
+/// choose, what holds its results back, and when the computation begins.
+type StatedRow = (
+    Json<Rank>,
+    Option<SolutionsShown>,
+    bool,
+    Option<HeldBack>,
+    OffsetDateTime,
+);
 
 /// Computes and writes the ranks of `examination`, which ranks by `rank` and,
 /// as [`ranks`] takes them, by which attempt and whether its candidates are
-/// choosing still, as computed at `computed_at`.
+/// choosing still, as computed at `computed_at`: none, unless its results
+/// `count`.
 async fn update_stated(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     (rank, by): (&Rank, (DecidingAttempt, bool)),
-    computed_at: OffsetDateTime,
+    (count, computed_at): (bool, OffsetDateTime),
 ) -> Result<(), sqlx::Error> {
     let rows: Vec<RankedRow> = sqlx::query_as(concat!(
         "SELECT attempts.entry_id, attempts.attempt_id, attempts.started_at,
                 attempts.completed_at IS NOT NULL, attempts.chosen,
-                attempts.finalized_at IS NOT NULL,
-                attempts.numeric_outcomes, ",
+                ",
+        is_final!("attempts"),
+        ", attempts.numeric_outcomes, ",
         terminated!("attempts"),
         " FROM entries JOIN entry_attempts AS attempts USING (organization_id, entry_id)
-         WHERE entries.examination_id = $1 AND entries.state <> 'withdrawn'
+         WHERE entries.examination_id = $1 AND entries.state <> 'withdrawn' AND $2
          ORDER BY attempts.started_at, attempts.attempt_id"
     ))
     .bind(examination)
+    .bind(count)
     .fetch_all(&mut *transaction)
     .await?;
     let (admitted, finals, eligible) = by_entry(rows, rank);
@@ -541,6 +571,7 @@ fn by_entry(
             chosen,
             terminated,
             not_rescored: false,
+            unsettled: Unsettled::default(),
         });
     }
     (admitted, finals, eligible)
@@ -561,8 +592,7 @@ fn compared_by(rank: &Rank, numeric: &HashMap<String, f64>) -> (Compared, bool) 
 /// The rank of each of `entries` that is ranked, given with the attempts of
 /// each in the order they started, of the organisation `transaction` acts
 /// for. An entry that has none any more is left out, though the computation
-/// that leaves it out is still due, and so is every entry of an examination
-/// while a rescoring of it goes on, from before the kernel is asked for it.
+/// that leaves it out is still due.
 pub(crate) async fn list<'a>(
     transaction: &mut PgConnection,
     entries: impl IntoIterator<Item = (EntryId, &'a [AdmittedAttempt])>,
@@ -584,11 +614,7 @@ pub(crate) async fn list<'a>(
          JOIN rankings USING (organization_id, examination_id)
          JOIN examinations USING (organization_id, examination_id)
          JOIN entries USING (organization_id, entry_id)
-         WHERE entries.state <> 'withdrawn'
-         AND coalesce(examinations.rescorings_ended, 0) >=
-             (SELECT count(*) FROM rescorings
-              WHERE rescorings.organization_id = examinations.organization_id
-              AND rescorings.examination_id = examinations.examination_id)",
+         WHERE entries.state <> 'withdrawn'",
     )
     .bind(&ids)
     .fetch_all(transaction)
@@ -675,7 +701,6 @@ mod tests {
     use serde_json::json;
     use uuid::Uuid;
 
-    use super::super::Standing;
     use super::*;
 
     /// An attempt made: where its result stands, and its `SCORE` and `TKP`.
@@ -706,6 +731,7 @@ mod tests {
                         chosen: (*standing == Standing::Cancelled).then_some(Choice::Cancelled),
                         terminated: false,
                         not_rescored: false,
+                        unsettled: Unsettled::default(),
                     });
             }
         }
@@ -1036,12 +1062,17 @@ mod tests {
             },
             basis: basis_of(&rank, &ranked),
         };
-        let shown = |outcomes: &Values| computed().unless_changed(Some(&rank), outcomes).is_some();
+        let beside = |standing, outcomes: &Values| {
+            let shown = computed().beside_one(Some(&rank), (standing, outcomes));
+            shown.is_some()
+        };
+        let shown = |outcomes: &Values| beside(Standing::Final, outcomes);
         assert!(shown(&ranked), "what it was computed from");
         assert!(shown(&of(0.3, None, true, 2.0)), "nothing it compares");
         assert!(!shown(&of(0.4, None, true, 1.0)), "another score");
         assert!(!shown(&of(0.3, Some(0.0), true, 1.0)), "a second one");
         assert!(!shown(&of(0.3, None, false, 1.0)), "not eligible");
+        assert!(!beside(Standing::AwaitingCohortScores, &ranked), "no final");
         let beside_none = computed().beside(Some(&rank), &Results::new());
         assert_eq!(beside_none, None, "no result");
     }
@@ -1200,6 +1231,7 @@ mod tests {
                         chosen: attempt.chosen,
                         terminated: attempt.ended == Some(End::Termination),
                         not_rescored: false,
+                        unsettled: Unsettled::default(),
                     });
                 }
                 admitted.insert(entry(index), made);

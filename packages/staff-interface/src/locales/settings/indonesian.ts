@@ -300,6 +300,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "response.take": "Mengambil jawaban untuk dinilai",
       "response.return": "Mengembalikan jawaban",
       "mark.record": "Mencatat nilai",
+      "mark.change": "Mengubah nilai yang sudah diberikan",
       "score.correct": "Mengoreksi skor",
       "outcome.supply": "Mengisi skor dari luar tes",
       "outcome.supply_unconfirmed":

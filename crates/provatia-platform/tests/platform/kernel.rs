@@ -445,6 +445,68 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
     assert_eq!(export.columns(columns), rows);
 }
 
+/// While the kernel is asked for the results of the first hundred entries of
+/// 101, a rescoring ends that was asked for since the export began, then a
+/// computation of the cohort scores, and then another rescoring is asked for.
+///
+/// platform/results#Rescoring begun during an export
+#[tokio::test]
+async fn an_export_ends_without_its_last_chunk_where_the_scores_were_given_again_meanwhile() {
+    let (asked, answered) = (Arc::new(Semaphore::new(0)), Arc::new(Semaphore::new(0)));
+    let (asking, answer) = (Arc::clone(&asked), Arc::clone(&answered));
+    let results = async move |query: RawQuery| {
+        asking.add_permits(1);
+        answer.acquire().await.expect("the test answers").forget();
+        final_results(query, |_| 4.0)
+    };
+    let kernel = LocalServer::start(std::future::ready(kernel_with_results(get(results)))).await;
+    let (instance, organization, examination, entries) =
+        published_entries(kernel.url().as_str(), 101).await;
+    let pool = &instance.database.pool;
+    rank_by_scores(pool, &entries, &[4.0; 101]).await;
+    let change = async |statement| {
+        let changed = sqlx::query(statement).execute(pool).await;
+        assert_eq!(changed.expect("the change").rows_affected(), 1);
+    };
+    change(
+        r#"UPDATE examinations SET cohort_scores = '[{ "method": "standardised", "source": "SCORE",
+           "target": "SCALED", "mean": 500, "standard_deviation": 100 }]'"#,
+    )
+    .await;
+    change(
+        "INSERT INTO cohort_computations (organization_id, examination_id, ended_at)
+         SELECT organization_id, examination_id, now() - interval '1 minute' FROM examinations",
+    )
+    .await;
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
+        .await;
+
+    let path = format!("/v1/examinations/{examination}/results/export");
+    for meanwhile in [
+        "UPDATE examinations SET rescorings_ended = 1",
+        "UPDATE cohort_computations SET ended_at = now()",
+        "INSERT INTO rescorings
+             (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
+              kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'staff_member',
+                gen_random_uuid(), 'corrected', now()
+         FROM examinations",
+    ] {
+        let export = instance.with_session(Method::GET, &path, &session).send();
+        let (export, ()) = tokio::join!(export, async {
+            asked.acquire().await.expect("the kernel is asked").forget();
+            change(meanwhile).await;
+            answered.add_permits(2);
+        });
+        let export = export.expect("the head of the export");
+        assert_eq!(export.status(), StatusCode::OK, "{meanwhile}");
+        let received = export.bytes().await;
+        assert!(received.is_err(), "{meanwhile}: {received:?}");
+        asked.acquire().await.expect("the second part").forget();
+    }
+}
+
 /// The kernel holds back the results it is asked for: two lists of one
 /// organisation then keep its turns, and each other reading of its results is
 /// refused before it reads anything, while another organisation's lists

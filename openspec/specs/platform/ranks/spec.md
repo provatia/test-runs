@@ -109,7 +109,7 @@ Each change of what the ranks of an examination depend on SHALL show in them wit
 - **THEN** the entry has no rank
 
 ### Requirement: Rank beside its result
-A rank, and its place as to the cut, SHALL be returned only beside the result it was computed from. Where the result returned with it holds another value of an outcome the rank compares, or of the cut's `eligible`, the entry SHALL be returned without a rank until its rank is computed again: to staff, to its candidate, and in an export.
+A rank, and its place as to the cut, SHALL be returned only beside the result it was computed from. Where the result returned with it is not `final`, or holds another value of an outcome the rank compares, or of the cut's `eligible`, the entry SHALL be returned without a rank until its rank is computed again: to staff, to its candidate, and in an export.
 
 #### Scenario: Corrected mark read before the next computation
 - **WHEN** an examination ranks by `SCORE` with a cut of 1 place, its ranks give the entry of 3 the first and that of 2 the second, and a second after the mark of 2 is corrected to 4 its candidate and staff read the results

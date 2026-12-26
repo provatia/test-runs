@@ -208,7 +208,7 @@ A marker takes the essay's response, which shows no candidate, and records the m
 taken=$(staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$examination/items/ESSAY/next-response")
 jq '{responses, outcomes}' <<<"$taken"
 staff "$PROVATIA_PLATFORM_URL/v1/responses/$(jq --raw-output '.id' <<<"$taken")/marks" \
-  --json '{"values": {"SCORE": 4}}' | jq '{state}'
+  --json '{"values": {"SCORE": 4}}' >/dev/null
 ```
 
 ```json
@@ -216,7 +216,6 @@ staff "$PROVATIA_PLATFORM_URL/v1/responses/$(jq --raw-output '.id' <<<"$taken")/
   "responses": { "RESPONSE": { "base": { "string": "Iron oxide in its dust" } } },
   "outcomes": [{ "identifier": "SCORE", "base_type": "float", "minimum": 0.0, "maximum": 5.0 }]
 }
-{ "state": "settled" }
 ```
 
 The examination is closed, and its results, final once the essay is marked, released:

@@ -173,7 +173,7 @@ async fn settle(
     marking::update_state(transaction, response, ResponseState::Settled)
         .await
         .expect("the response is settled");
-    cohort_scoring::make_due_after_settlement(transaction, examination)
+    cohort_scoring::make_due(transaction, &[examination])
         .await
         .expect("the computation");
 }
@@ -194,6 +194,13 @@ async fn a_computation_is_due_once_the_last_two_responses_are_settled_at_once() 
     let [first, second] = responses[..] else {
         panic!("two responses await a mark");
     };
+    sqlx::query(
+        "INSERT INTO cohort_computations (organization_id, examination_id)
+         SELECT organization_id, examination_id FROM examinations",
+    )
+    .execute(pool)
+    .await
+    .expect("the computation waits for both");
     // The requests that record two marks cannot be timed to meet.
     let (mut earlier, organization) = transaction_of_the_organization(&instance).await;
     settle(&mut earlier, examination, first.into()).await;
@@ -248,9 +255,11 @@ async fn a_computation_is_due_once_the_last_response_to_mark_is_erased_with_its_
         let path = format!("/v1/candidate-records/{record}");
         let erased = instance.delete(&path, &session).await;
         assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
-        let due = "WITH due AS (DELETE FROM cohort_computations RETURNING 1)
-                   SELECT count(*) FROM due";
-        sqlx::query_scalar(due)
+        // A computation due then ends, having written every score.
+        let ended = "WITH ended AS (UPDATE cohort_computations SET due_at = NULL, ended_at = now()
+                                    WHERE due_at IS NOT NULL RETURNING 1)
+                     SELECT count(*) FROM ended";
+        sqlx::query_scalar(ended)
             .fetch_one(pool)
             .await
             .expect("the computations")

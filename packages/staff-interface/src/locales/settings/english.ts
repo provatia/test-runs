@@ -303,6 +303,7 @@ export const ENGLISH = {
       "response.take": "Took a response to mark",
       "response.return": "Returned a response",
       "mark.record": "Recorded a mark",
+      "mark.change": "Changed a mark they had given",
       "score.correct": "Corrected a score",
       "outcome.supply": "Gave a score from outside the test",
       "outcome.supply_unconfirmed":

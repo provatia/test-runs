@@ -63,10 +63,9 @@ pub(crate) struct CandidateResults {
     #[schema(required = false, nullable = false)]
     cut_label: Option<String>,
     /// Whether the entry's rank is still to come, in an examination whose
-    /// candidates read theirs: its result is not final or not yet compared
-    /// with the others, or a rescoring goes on. `false` where the attempt
-    /// that decides the rank was terminated, which leaves the entry without
-    /// one.
+    /// candidates read theirs: its result is not final, or not yet compared
+    /// with the others. `false` where the attempt that decides the rank was
+    /// terminated, which leaves the entry without one.
     rank_to_come: bool,
     /// When the rank is given for good, the examination's `closes_at`, in one
     /// whose candidates read their rank, before its close: until then `rank`
@@ -303,8 +302,11 @@ pub(crate) struct CandidateResult {
     /// When the attempt completed.
     #[serde(with = "time::serde::rfc3339")]
     completed_at: OffsetDateTime,
-    /// Where the result stands: `final`, or `awaiting_marking` while a score
-    /// may still change it; never `cancelled`, which no candidate reads.
+    /// Where the result stands: `final`, or what it awaits: the end of a
+    /// rescoring with `awaiting_rescoring`, a mark with `awaiting_marking`,
+    /// another score, such as that of an interview, with `awaiting_outcome`,
+    /// or the scores over everyone in the examination with
+    /// `awaiting_cohort_scores`. Never `cancelled`, which no candidate reads.
     status: Standing,
     /// The outcomes the test declares for candidates, in its order, 20 at
     /// most: those that hold a value, and those that rest on a score still
@@ -321,7 +323,8 @@ pub(crate) struct CandidateResult {
     marker_comments: Vec<MarkerComment>,
     /// The number of its score report, which
     /// `POST /v1/entry/reports/{report_number}/document` downloads, in an
-    /// examination whose results are issued as reports, once one is issued.
+    /// examination whose results are issued as reports, once one is issued,
+    /// while the result is final.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     report_number: Option<String>,
@@ -455,24 +458,26 @@ pub(super) fn candidate_results(
         .into_iter()
         .filter_map(|numbered| Some((numbered.attempt, numbered.result?)))
         .filter(|(_, result)| result.standing != Standing::Cancelled)
-        .map(|(attempt, result)| CandidateResult {
-            report_number: reported.and_then(|issued| issued.get(&attempt.id).cloned()),
-            report_absence: reported.and_then(|issued| {
-                if attempt.terminated {
-                    Some(ReportAbsence::Terminated)
-                } else {
-                    (!issued.contains_key(&attempt.id)).then_some(ReportAbsence::Pending)
-                }
-            }),
-            attempt: attempt.id,
-            examination_title: examination.settings.title.clone().into(),
-            completed_at: result.completed_at,
-            status: match result.standing {
-                Standing::AwaitingOutcome => Standing::AwaitingMarking,
-                standing => standing,
-            },
-            outcomes: outcomes_read(versions.of(&result), &result.outcomes, &result.unsettled),
-            marker_comments: Vec::new(),
+        .map(|(attempt, result)| {
+            // One issued before may hold a value that counts no more.
+            let is_final = result.standing == Standing::Final;
+            let report = reported.map(|issued| issued.get(&attempt.id).filter(|_| is_final));
+            CandidateResult {
+                report_number: report.flatten().cloned(),
+                report_absence: report.and_then(|report| {
+                    if attempt.terminated {
+                        Some(ReportAbsence::Terminated)
+                    } else {
+                        report.is_none().then_some(ReportAbsence::Pending)
+                    }
+                }),
+                attempt: attempt.id,
+                examination_title: examination.settings.title.clone().into(),
+                completed_at: result.completed_at,
+                status: result.standing,
+                outcomes: outcomes_read(versions.of(&result), &result.outcomes, &result.unsettled),
+                marker_comments: Vec::new(),
+            }
         })
         .collect()
 }

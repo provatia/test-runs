@@ -242,7 +242,7 @@ async fn a_list_names_a_candidate_as_they_are_erased() {
 }
 
 /// The examination of one written essay, which one marker marks, with cohort
-/// scores, for which a close, an erasure, and a mark lock the examination.
+/// scores, whose computation a close, an erasure, and a mark make due.
 async fn essay_of_a_cohort() -> Published {
     let published = essays_written(1, &essay_package(), &json!({ "markers": 1 })).await;
     sqlx::query("UPDATE examinations SET cohort_scores = $1")
@@ -273,8 +273,7 @@ async fn a_candidate_is_erased_as_their_examination_is_closed() {
     assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
 }
 
-/// An essay is marked as an erasure, which locks its examination, reaches
-/// it.
+/// An essay is marked as an erasure, which locks its entry, reaches it.
 #[tokio::test]
 async fn an_essay_is_marked_as_an_erasure_reaches_it() {
     let published = essay_of_a_cohort().await;
@@ -284,7 +283,7 @@ async fn an_essay_is_marked_as_an_erasure_reaches_it() {
     let taken: Value = published.take(&marker).await.json();
     let response = taken["id"].as_str().expect("an identifier");
     let mut erasing = impatient(&published).await;
-    run(&mut erasing, "SELECT FROM examinations FOR NO KEY UPDATE").await;
+    run(&mut erasing, "SELECT FROM entries FOR UPDATE").await;
 
     let values = json!({ "SCORE": 4 });
     let (answered, ()) = tokio::join!(published.mark(&marker, response, &values), async {
@@ -299,6 +298,33 @@ async fn an_essay_is_marked_as_an_erasure_reaches_it() {
         "{}",
         answered.text()
     );
+}
+
+/// A mark is changed as an erasure, which locks its examination, reaches it.
+#[tokio::test]
+async fn a_mark_is_changed_as_an_erasure_reaches_its_response() {
+    let published = essay_of_a_cohort().await;
+    let marker = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    let taken: Value = published.take(&marker).await.json();
+    let response = taken["id"].as_str().expect("an identifier");
+    let given = published
+        .mark(&marker, response, &json!({ "SCORE": 4 }))
+        .await;
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+    let mut erasing = impatient(&published).await;
+    run(&mut erasing, "SELECT FROM examinations FOR NO KEY UPDATE").await;
+
+    let values = json!({ "SCORE": 5 });
+    let (changed, ()) = tokio::join!(published.change_mark(&marker, response, &values), async {
+        wait_for_locks(&published.instance.database.pool, 1).await;
+        run(&mut erasing, "SELECT FROM entries FOR UPDATE").await;
+        run(&mut erasing, "SELECT FROM responses FOR UPDATE").await;
+        erasing.rollback().await.expect("the erasure is withdrawn");
+    });
+
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
 }
 
 /// The candidate is erased as the queue replaces their report.

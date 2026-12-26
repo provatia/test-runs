@@ -371,6 +371,7 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(marking::taking::get))
         .routes(routes!(marking::taking::get_file))
         .routes(routes!(marking::taking::return_taken))
+        .routes(routes!(marking::marks::own::put))
         .routes(routes!(
             marking::marks::endpoints::list,
             marking::marks::endpoints::record

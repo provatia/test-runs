@@ -1,7 +1,7 @@
 /**
- * What is at work on the scores of an examination, as its results and the
- * result of each attempt say it: its rescoring, with its progress, or the
- * computation of its cohort scores.
+ * What holds the results of an examination back, as its results and the
+ * result of each attempt say it: its rescoring, with its progress, the
+ * computation of its cohort scores, or that these wait for more than that.
  */
 import {
   type ExaminationInFull,
@@ -10,7 +10,9 @@ import {
 import { type ReactNode, useEffect, useRef } from "react";
 
 import type { Loaded } from "../../../api/loading.ts";
+import { Notice } from "../../../components/index.ts";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { Link } from "../../../navigation/routing.tsx";
 
 /** How long what is at work is shown before it is read again. */
 const PROGRESS_INTERVAL_MILLISECONDS = 2000;
@@ -59,6 +61,44 @@ export function useScoresAtWork(
       );
 }
 
+/**
+ * Whether every result of `examination`, which is closed, waits for its cohort
+ * scores and none is being computed: a mark is awaited, or the last computation
+ * was refused.
+ */
+export function awaitsCohortScores({
+  state,
+  results_released: releasedBy,
+  cohort_scoring: scoring,
+}: ExaminationInFull): boolean {
+  const last = scoring?.last_computation;
+  return (
+    state === "closed" &&
+    releasedBy === "by_staff" &&
+    scoring?.computing === false &&
+    (last === undefined || last.refusal !== undefined)
+  );
+}
+
+/** That every result of `examination` {@link awaitsCohortScores}, if so. */
+export function CohortScoresAwaited({
+  examination,
+}: {
+  readonly examination: ExaminationInFull | undefined;
+}): ReactNode {
+  const { examinations: shared, results: words } =
+    examinationsStrings.useStrings();
+  return examination === undefined ||
+    !awaitsCohortScores(examination) ? null : (
+    <Notice>
+      <p>{words.cohort.awaited}</p>
+      <Link to={`/examinations/${examination.id}/cohort-scores`}>
+        {shared.cohortScores}
+      </Link>
+    </Notice>
+  );
+}
+
 /** What is at work on the scores of `examination`, nothing where they stand. */
 export function ScoresAtWork({
   examination,
@@ -70,5 +110,10 @@ export function ScoresAtWork({
 }): ReactNode {
   const said = useScoresAtWork(examination.value);
   useUntilEnded(said && "scores", examination, onEnded);
-  return <p role="status">{said}</p>;
+  return (
+    <>
+      <p role="status">{said}</p>
+      <CohortScoresAwaited examination={examination.value} />
+    </>
+  );
 }

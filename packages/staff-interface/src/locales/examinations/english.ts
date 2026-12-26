@@ -653,8 +653,17 @@ export const ENGLISH = {
         : `${shown(count)} await another marker.`,
     marked: (count: number) => `${shown(count)} marked.`,
     allMarked: (count: number) => `All ${shown(count)} are marked.`,
+    lastMark: (mark: string, question?: string) =>
+      `You gave ${mark} last${question === undefined ? "" : `, for ${question}`}.`,
+    markBefore: (mark: string, question?: string) =>
+      `Before that you gave ${mark}${question === undefined ? "" : `, for ${question}`}.`,
+    change: "Change",
+    ownMark: (mark: string, time: string) =>
+      `You gave ${mark} (${time}). It can be changed until the result is released.`,
+    standsAtOnce:
+      "The candidate reads the mark at once, and only an administrator can change it.",
     notReserved:
-      "This response is no longer with you: it is marked or returned, or another marker has taken it.",
+      "This response is no longer with you: its mark can no longer be changed, you returned it, or another marker has taken it.",
     reservedUntil: (time: string) => `Yours until ${time}.`,
     return: "Leave it to another marker",
     returnPurpose: "If you can tell whose it is, as by the handwriting.",
@@ -696,6 +705,9 @@ export const ENGLISH = {
     commentRule: "Enter 2,000 characters at most.",
     record: "Record the mark",
     recordMark: (mark: string) => `Record ${mark}`,
+    changeMark: (before: string, mark: string) => `Change ${before} to ${mark}`,
+    keepMark: (mark: string) => `Keep ${mark}`,
+    saveComment: "Save the comment",
     recorded: (mark: string) => `${mark} is recorded.`,
     keysOn: "Type the mark, then Enter.",
     turnKeysOff: "Turn the keys off",
@@ -1232,6 +1244,7 @@ export const ENGLISH = {
     doesNotCount: "Does not count",
     outsideRange:
       "The score was outside the points the question allowed after its rescoring",
+    changedByMarker: "Its marker changed it",
     corrections: "Corrections",
     correctionsOf: (question: string) => `Corrections of ${question}`,
     correctedBy: "Who",
@@ -1280,6 +1293,8 @@ export const ENGLISH = {
     cohort: {
       explanation:
         "A cohort score is computed over every candidate's attempt once the examination is closed and every response is marked, and written to a test outcome. Results wait for it before they can be released.",
+      ofEach:
+        "An ability is computed from each attempt once it is completed and marked, and written to a test outcome. The result waits for it before it is released.",
       scores: "Scores",
       none: "This examination states no cohort score.",
       target: "Written to",
@@ -1303,8 +1318,12 @@ export const ENGLISH = {
         "This test cannot take the scores of the file. Whoever wrote the file has to mend this:",
       lastComputation: "Last computation",
       computing: "Being computed.",
-      notYet:
-        "Not computed yet. They are computed once the examination is closed and every response is marked.",
+      onceClosed:
+        "They are computed once the examination is closed and every response is marked.",
+      awaited: "Every result waits for the cohort scores.",
+      mend: "Correct the test or its questions, and rescore the examination. Until its first release you can use other scores instead.",
+      give: "Give the score that its result waits for. If it waits for none, correct the test, and rescore the examination.",
+      itsResult: "The result of that attempt",
       written: (time: string) => `Written to every result at ${time}.`,
       refusedAt: (time: string, reason: string) =>
         `At ${time} nothing was written: ${reason}`,
@@ -1312,8 +1331,10 @@ export const ENGLISH = {
         no_completed_attempts: "nobody completed an attempt.",
         item_parameters_missing:
           "a question lacks the value of its discrimination or its difficulty.",
-        source_missing: "an attempt has no value of the outcome standardised.",
-        score_out_of_range: "one lies beyond the maximum its outcome declares.",
+        source_missing:
+          "one attempt has no value of the outcome standardised, or waits for a score it rests on.",
+        score_out_of_range:
+          "that of one attempt lies beyond the maximum its outcome declares.",
       },
       withoutWithdrawn:
         "Withdrawn candidates are left out from the next computation on.",

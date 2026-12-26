@@ -610,8 +610,17 @@ export const INDONESIAN: typeof ENGLISH = {
     awaitingOthers: (count) => `${shown(count)} menunggu penilai lain.`,
     marked: (count) => `${shown(count)} sudah dinilai.`,
     allMarked: (count) => `Semua ${shown(count)} sudah dinilai.`,
+    lastMark: (mark, question) =>
+      `Terakhir Anda memberi ${mark}${question === undefined ? "" : ` untuk ${question}`}.`,
+    markBefore: (mark, question) =>
+      `Sebelum itu Anda memberi ${mark}${question === undefined ? "" : ` untuk ${question}`}.`,
+    change: "Ubah",
+    ownMark: (mark, time) =>
+      `Anda memberi ${mark} (${time}). Bisa diubah sampai hasilnya dirilis.`,
+    standsAtOnce:
+      "Peserta langsung membaca nilainya, dan hanya administrator yang bisa mengubahnya.",
     notReserved:
-      "Jawaban ini tidak lagi pada Anda: sudah dinilai atau dikembalikan, atau sudah diambil penilai lain.",
+      "Jawaban ini tidak lagi pada Anda: nilainya tidak bisa diubah lagi, sudah Anda kembalikan, atau sudah diambil penilai lain.",
     reservedUntil: (time) => `Untuk Anda sampai ${time}.`,
     return: "Serahkan ke penilai lain",
     returnPurpose:
@@ -653,6 +662,9 @@ export const INDONESIAN: typeof ENGLISH = {
     commentRule: "Isi paling banyak 2.000 karakter.",
     record: "Catat nilai",
     recordMark: (mark) => `Catat ${mark}`,
+    changeMark: (before, mark) => `Ubah ${before} menjadi ${mark}`,
+    keepMark: (mark) => `Tetap ${mark}`,
+    saveComment: "Simpan komentar",
     recorded: (mark) => `Nilai ${mark} tercatat.`,
     keysOn: "Ketik nilainya, lalu Enter.",
     turnKeysOff: "Matikan cara ini",
@@ -1167,6 +1179,7 @@ export const INDONESIAN: typeof ENGLISH = {
     doesNotCount: "Tidak dihitung",
     outsideRange:
       "Skornya di luar poin yang diizinkan soal setelah hitung ulang",
+    changedByMarker: "Diubah oleh penilainya",
     corrections: "Koreksi",
     correctionsOf: (question) => `Koreksi untuk ${question}`,
     correctedBy: "Siapa",
@@ -1211,6 +1224,8 @@ export const INDONESIAN: typeof ENGLISH = {
     cohort: {
       explanation:
         "Skor kohort dihitung dari percobaan setiap peserta setelah ujian ditutup dan semua jawaban dinilai, lalu ditulis ke sebuah luaran tes. Hasil menunggunya sebelum dapat dirilis.",
+      ofEach:
+        "Kemampuan dihitung dari setiap percobaan setelah percobaan itu selesai dan dinilai, lalu ditulis ke sebuah luaran tes. Hasilnya menunggu skor ini sebelum dirilis.",
       scores: "Skor",
       none: "Ujian ini tidak menyatakan skor kohort.",
       target: "Ditulis ke",
@@ -1234,8 +1249,12 @@ export const INDONESIAN: typeof ENGLISH = {
         "Tes ini tidak bisa memakai skor dari berkas itu. Yang perlu diperbaiki oleh pembuat berkasnya:",
       lastComputation: "Perhitungan terakhir",
       computing: "Sedang dihitung.",
-      notYet:
-        "Belum dihitung. Skor dihitung setelah ujian ditutup dan semua jawaban dinilai.",
+      onceClosed:
+        "Skor dihitung setelah ujian ditutup dan semua jawaban dinilai.",
+      awaited: "Semua hasil menunggu skor kohort.",
+      mend: "Perbaiki tes atau soalnya, lalu hitung ulang ujian ini. Sebelum rilis pertama, Anda juga bisa memakai skor lain.",
+      give: "Isi skor yang masih ditunggu hasilnya. Bila tidak ada yang ditunggu, perbaiki tesnya, lalu hitung ulang ujian ini.",
+      itsResult: "Hasil percobaan itu",
       written: (time) => `Ditulis ke setiap hasil pada ${time}.`,
       refusedAt: (time, reason) =>
         `Pada ${time} tidak ada yang ditulis: ${reason}`,
@@ -1244,8 +1263,9 @@ export const INDONESIAN: typeof ENGLISH = {
         item_parameters_missing:
           "ada soal yang tidak punya daya beda atau tingkat kesulitan.",
         source_missing:
-          "ada percobaan tanpa skor pada luaran yang distandarkan.",
-        score_out_of_range: "ada skor yang melebihi batas maksimum luarannya.",
+          "satu percobaan tidak punya skor pada luaran yang distandarkan, atau masih menunggu skor yang menentukannya.",
+        score_out_of_range:
+          "skor satu percobaan melebihi batas maksimum luarannya.",
       },
       withoutWithdrawn:
         "Peserta yang dikeluarkan tidak diikutkan mulai perhitungan berikutnya.",

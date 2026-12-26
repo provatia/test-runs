@@ -630,6 +630,7 @@ mod tests {
             end_changes: 0,
             rescorings_ended: None,
             scored_test_version: None,
+            held_back: None,
             suspended: false,
             config_key: None,
             created_at: OPENS_AT,

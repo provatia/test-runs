@@ -273,6 +273,10 @@ A result SHALL give the outcomes its candidates read that hold a value or rest o
 - **WHEN** a result released at completion holds `READING` 5 and awaits the mark that gives `WRITING`, which counts as 0 until then, and the mark is then given
 - **THEN** the candidate reads both labels at first, `WRITING` without a value, and its value after the mark
 
+#### Scenario: Score from elsewhere still to come
+- **WHEN** a result released at completion, whose every answer is scored, awaits the score of an earlier stage, from which `NILAI_AKHIR` is computed
+- **THEN** the candidate reads the status `awaiting_outcome`, and the label of `NILAI_AKHIR` without a value
+
 ### Requirement: Comments of markers shown
 An examination SHALL state as `marker_comments_shown` whether its candidates read the comments of their markers ("Comment of a marker"), `false` unless the request states otherwise. It MAY be `true` only where its candidates read anything but `nothing`, and a request with `examinations:write` MAY change it in any state.
 

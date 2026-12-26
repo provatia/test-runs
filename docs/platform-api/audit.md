@@ -96,7 +96,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Attempt completed | | `entry.completed`, and `response.created` for each response to mark |
 | Incident | `incident.record` | `incident.recorded` |
 | Response | `response.take`, `response.return` | |
-| Mark | `mark.record` | `response.settled` or `response.awaiting_adjudication`, when it leads to either |
+| Mark given, or changed by its marker | `mark.record`, `mark.change` | `response.settled` or `response.awaiting_adjudication`, when it leads to either, again too |
 | Score corrected | `score.correct` | `score.corrected` |
 | Score from outside the test given | `outcome.supply`; `outcome.supply_unconfirmed`, with the time it was asked for, when what came of it is not known | |
 | Result final, as at the last score of its responses | | `result.finalized` |

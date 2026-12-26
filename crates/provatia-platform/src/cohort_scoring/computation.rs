@@ -31,7 +31,7 @@ provatia_api::named_values! {
         /// refusal names.
         ItemParametersMissing = "item_parameters_missing",
         /// The source of a standardised score is NULL in the attempt the
-        /// refusal names.
+        /// refusal names, or rests on a score that it still awaits.
         SourceMissing = "source_missing",
         /// A value lies outside the bounds its outcome declares, in the
         /// attempt the refusal names.
@@ -282,9 +282,10 @@ fn basis(
                 .source
                 .as_ref()
                 .expect("a standardised score has a source");
-            result
-                .test_outcomes
+            let is = |outcome: &QtiIdentifier| outcome.as_str() == source.as_str();
+            (result.test_outcomes)
                 .get(source.as_str())
+                .filter(|_| !result.unsettled_outcomes.iter().any(is))
                 .and_then(QtiValue::number)
                 .map(settled)
                 .ok_or_else(|| Refused::naming(Refusal::SourceMissing, &result.attempt))
@@ -590,6 +591,19 @@ mod tests {
                 .as_str(),
             "att_2_1"
         );
+    }
+
+    // platform/cohort-scoring#Interview of one candidate not given yet
+    #[test]
+    fn a_source_that_rests_on_a_score_still_awaited_is_refused_naming_its_attempt() {
+        let mut attempts = [raw(1, 1, Some(10.0)), raw(2, 1, Some(20.0))];
+        let awaiting = &mut attempts[1].result.unsettled_outcomes;
+        awaiting.push(QtiIdentifier::from("PU_RAW".to_owned()));
+        let scores = [standardised_score()];
+        let refused = compute(&scores, attempts, None, &[(None, None)])
+            .expect_err("the computation is refused");
+        let named = AttemptId::from("att_2_1".to_owned());
+        assert_eq!(refused, Refused::naming(Refusal::SourceMissing, &named));
     }
 
     // platform/cohort-scoring#Score beyond its declared maximum

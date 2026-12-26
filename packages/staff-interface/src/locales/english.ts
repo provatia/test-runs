@@ -170,6 +170,8 @@ export const ENGLISH = {
       "The service that holds the tests and the answers did not respond. Try again.",
     last_administrator:
       "This is the last administrator. Make someone else one first.",
+    mark_stands:
+      "This mark can no longer be changed: its result is released, or somebody else has decided on it. An administrator can correct the score.",
     missing_scope:
       "Your roles do not let you do this. They may have changed: reload the page.",
     no_open_attempt: "They are not writing any more.",
@@ -201,7 +203,7 @@ export const ENGLISH = {
     response_not_reserved:
       "This response is no longer with you, so your mark was not recorded.",
     response_not_settled:
-      "This response is not marked yet, or its score is still being stored, so its score cannot be corrected.",
+      "This response is not marked yet, or its score is still being stored, so its score cannot be changed yet.",
     result_not_final:
       "One of those chosen is not final any more, so none was released. Look at the list again.",
     results_released:

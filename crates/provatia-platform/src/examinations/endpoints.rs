@@ -39,8 +39,8 @@ use super::supports::OfferedSupports;
 use super::window::Window;
 use super::{
     Admission, CandidatesRead, DeviceCheck, Examination, ExaminationOrder, ExaminationQuery,
-    ExaminationSettings, ExaminationState, ExaminationTitle, ResultsReleased, SolutionsShown,
-    entries,
+    ExaminationSettings, ExaminationState, ExaminationTitle, HeldBack, ResultsReleased,
+    SolutionsShown, entries,
 };
 use crate::access::Scope;
 use crate::access_needs::{self, SupportNeed};
@@ -960,16 +960,15 @@ impl RescoredExamination {
         examination: Examination,
         described: Option<&ContentDescription>,
     ) -> Result<Self, ApiError> {
-        let ended = examination.rescorings_ended;
         let rescored = match (&examination.delivery, client) {
-            (Some(delivery), Some(client)) if ended.is_some() => {
+            (Some(delivery), Some(client)) if examination.rescorings_ended.is_some() => {
                 load_rescored(client, &state.descriptions, organization, delivery)
                     .await
                     .map_err(|error| kernel::failure(&error))?
             }
             _ => Rescored::default(),
         };
-        let rescoring = Progress::of(&rescored, ended);
+        let rescoring = Progress::of(&rescored, &examination);
         Ok(Self {
             test_title: described.map(|described| described.title.clone()),
             examination: examination.into(),
@@ -1042,8 +1041,8 @@ pub(crate) struct ExaminationInFull {
     #[schema(required = false, nullable = false)]
     counting_right_answers: Option<bool>,
     /// The last of its rescorings that ended, and how much it changed, for a
-    /// request with `results:read`; absent before one has, while the cohort
-    /// scores are computed after it, and once a program that is not the
+    /// request with `results:read`; absent before one has, while the results
+    /// await their cohort scores after it, and once a program that is not the
     /// assessment platform has the kernel rescore the delivery.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
@@ -1120,9 +1119,9 @@ async fn test_description(
     }
 }
 
-/// The progress of a rescoring, in completed attempts: 0 of each once the
-/// last is evaluated, until its ranks are computed and every reading gives
-/// what it changed.
+/// The progress of a rescoring, in completed attempts: 0 of each until the
+/// kernel is known to have accepted it, and once the last is evaluated, until
+/// its ranks are computed and every reading gives what it changed.
 #[derive(Debug, Default, Serialize, ToSchema)]
 #[schema(as = RescoringProgress)]
 #[expect(
@@ -1140,10 +1139,9 @@ struct Progress {
 }
 
 impl Progress {
-    /// That of an examination whose rescorings the kernel holds as
-    /// `rescored`, of which the assessment platform has taken in the first
-    /// `ended`; `None` when it has taken in every one.
-    fn of(rescored: &Rescored, ended: Option<i32>) -> Option<Self> {
+    /// That of `examination`, whose rescorings the kernel holds as `rescored`;
+    /// `None` when the assessment platform has taken in every one.
+    fn of(rescored: &Rescored, examination: &Examination) -> Option<Self> {
         if let Some(progress) = &rescored.progress {
             return Some(Self {
                 attempts_rescored: progress.attempts_rescored,
@@ -1151,8 +1149,11 @@ impl Progress {
                 attempts_remaining: progress.attempts_remaining,
             });
         }
-        let ended = usize::try_from(ended.unwrap_or(0)).unwrap_or(0);
-        (rescored.accepted > ended).then(Self::default)
+        // One that another client of the kernel asked for holds nothing back.
+        let ended = usize::try_from(examination.rescorings_ended.unwrap_or(0)).unwrap_or(0);
+        let goes_on =
+            examination.held_back == Some(HeldBack::Rescoring) || rescored.accepted > ended;
+        goes_on.then(Self::default)
     }
 }
 

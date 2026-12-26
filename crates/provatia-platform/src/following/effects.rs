@@ -45,8 +45,12 @@ pub(super) enum Effect {
     /// The result of the attempt of an entry has a revision that leaves it
     /// awaiting scores, or changes it once final.
     Revision(Revision),
-    /// The kernel has closed the delivery, at its end or on request.
-    Close(DeliveryId),
+    /// The kernel has closed the delivery, at its end or on request, or
+    /// another client has deleted it there, with every result of it.
+    Close {
+        delivery: DeliveryId,
+        is_deleted: bool,
+    },
     /// The rescoring of an examination's delivery has ended.
     Rescoring(Rescoring),
     /// The data of an erased candidate is removed.
@@ -63,7 +67,7 @@ impl Effect {
             Self::Completion(Completion { entry, .. })
             | Self::Finalization(Revision { entry, .. })
             | Self::Revision(Revision { entry, .. }) => Some(entry.id),
-            Self::Close(_) | Self::Rescoring(_) | Self::Removal(_) | Self::None => None,
+            Self::Close { .. } | Self::Rescoring(_) | Self::Removal(_) | Self::None => None,
         }
     }
 }
@@ -351,7 +355,12 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
         return Ok(Effect::Removal(erasure.clone()));
     }
     if let Some(delivery) = closed_delivery(event) {
-        return closing(asking, named, delivery).await;
+        show_solutions(asking, named, &delivery).await?;
+        let is_deleted = event.event_type == EventType::DeliveryDeleted.to_string();
+        return Ok(Effect::Close {
+            delivery,
+            is_deleted,
+        });
     }
     if let Some(delivery) = rescored_delivery(event) {
         return rescoring(asking, named, delivery, event.state.skipped.clone()).await;
@@ -446,24 +455,24 @@ async fn ask_of_completed(
     Ok(())
 }
 
-/// The effect of the close of `delivery`, whose solutions are shown from it on
-/// where a release has opened its reviews: the kernel says whether one has,
-/// since the release may not be recorded yet.
-async fn closing(
+/// Shows the solutions of `delivery`, which is closed, where a release has
+/// opened its reviews: the kernel says whether one has, since the release may
+/// not be recorded yet.
+async fn show_solutions(
     asking: &Asking<'_>,
     named: &Named,
-    delivery: DeliveryId,
-) -> Result<Effect, TenantError> {
-    if let Some(delivered) = named.examinations.get(&delivery)
+    delivery: &DeliveryId,
+) -> Result<(), TenantError> {
+    if let Some(delivered) = named.examinations.get(delivery)
         && delivered.results_released == ResultsReleased::AtCompletion
         && delivered.candidates_read == CandidatesRead::ScoreResponsesAndSolutions
         // One deleted since has no attempt left to show.
-        && let Some(held) = if_held(asking.client.get_delivery(&delivery).await)?
+        && let Some(held) = if_held(asking.client.get_delivery(delivery).await)?
         && held.review_policy != ReviewPolicy::None
     {
-        releases::open_review_policy(asking.tenant, (delivered.examination, &delivery)).await?;
+        releases::open_review_policy(asking.tenant, (delivered.examination, delivery)).await?;
     }
-    Ok(Effect::Close(delivery))
+    Ok(())
 }
 
 /// The effect of the end of a rescoring of `delivery` that skipped `skipped`:
@@ -482,7 +491,8 @@ async fn rescoring(
     let (client, descriptions) = (asking.client, asking.descriptions);
     let organization = asking.tenant.organization;
     let rescored = rescorings::load_rescored(client, descriptions, organization, &delivery).await;
-    // One deleted since took its results with it.
+    // One deleted since took its results with it, and its own event ends the
+    // rescoring.
     let Some(rescored) = if_held(rescored)? else {
         return Ok(Effect::None);
     };

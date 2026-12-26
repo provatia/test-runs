@@ -23,7 +23,7 @@ use crate::marking::{self, NewResponse};
 use crate::notifications::Subject;
 use crate::records::event_type::EventType as RecordedType;
 use crate::records::{self, Actor, Event as Recorded};
-use crate::results::{ranks, rescoring_changes, right_answers};
+use crate::results::{ranks, rescoring_changes, rescorings, right_answers};
 use crate::score_reports;
 
 /// Applies `effects`, those of the events after `from` up to `to` in the log of
@@ -62,8 +62,6 @@ pub(super) async fn apply(
     let finalized = entries::update_finalized_at(&mut transaction, &final_attempts).await?;
     let revised = keep_outcomes(&mut transaction, effects).await?;
     send_rescored(&mut transaction, effects).await?;
-    let resulted: Vec<EntryId> = effects.iter().filter_map(Effect::entry).collect();
-    score_reports::queue(&mut transaction, &resulted).await?;
     let mut changed = Vec::new();
     let mut rescored = BTreeMap::new();
     // In the order of the kernel's events.
@@ -85,8 +83,11 @@ pub(super) async fn apply(
                     }),
                 }));
             }
-            Effect::Close(delivery) => {
-                if let Some(closed) = close(&mut transaction, delivery).await? {
+            Effect::Close {
+                delivery,
+                is_deleted,
+            } => {
+                if let Some(closed) = close(&mut transaction, delivery, *is_deleted).await? {
                     changed.extend(closed.entries.into_iter().map(Subject::Entry));
                     recorded.extend(closed.events);
                 }
@@ -110,6 +111,8 @@ pub(super) async fn apply(
             Effect::Revision(_) | Effect::None => {}
         }
     }
+    let resulted: Vec<EntryId> = effects.iter().filter_map(Effect::entry).collect();
+    score_reports::queue(&mut transaction, &resulted).await?;
     records::write(
         &mut transaction,
         organization,
@@ -159,7 +162,7 @@ async fn lock(transaction: &mut PgConnection, effects: &[Effect]) -> Result<bool
     let deliveries: Vec<&DeliveryId> = effects
         .iter()
         .filter_map(|effect| match effect {
-            Effect::Close(delivery) | Effect::Rescoring(Rescoring { delivery, .. }) => {
+            Effect::Close { delivery, .. } | Effect::Rescoring(Rescoring { delivery, .. }) => {
                 Some(delivery)
             }
             _ => None,
@@ -290,15 +293,21 @@ async fn end_rescoring(
 }
 
 /// Closes the examination whose delivery `delivery` the kernel has closed,
-/// when it is published and no close of it is asked for, which would be the
-/// one that closed the delivery and records the close itself.
+/// or, where it `is_deleted`, holds no more, when it is published and no close
+/// of it is asked for, which would be the one that closed the delivery and
+/// records the close itself.
 async fn close(
     transaction: &mut PgConnection,
     delivery: &DeliveryId,
+    is_deleted: bool,
 ) -> Result<Option<Closed>, sqlx::Error> {
     let Some(examination) = examinations::lock_by_delivery(transaction, delivery).await? else {
         return Ok(None);
     };
+    if is_deleted {
+        // The kernel tells the end of none of them any more.
+        rescorings::end_all(transaction, examination.id).await?;
+    }
     if kernel_requests::load_any(transaction, examination.id, Asked::Close).await? {
         return Ok(None);
     }
@@ -337,9 +346,8 @@ async fn complete(
         .filter(|one| open.contains(&one.attempt))
         .map(|one| one.entry.examination)
         .collect();
-    for examination in scored {
-        cohort_scoring::restart(transaction, examination).await?;
-    }
+    let scored: Vec<ExaminationId> = scored.into_iter().collect();
+    cohort_scoring::make_due(transaction, &scored).await?;
     let is_current = |one: &Completion| {
         one.entry.attempt.as_ref() == Some(&one.attempt) && open.contains(&one.attempt)
     };

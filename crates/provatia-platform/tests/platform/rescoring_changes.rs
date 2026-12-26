@@ -8,9 +8,8 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::id::{EntryId, ExaminationId, ItemId, OrganizationId};
 use provatia_platform::marking::{self, NewResponse};
 use provatia_platform::records::Actor;
-use provatia_platform::results::ranks;
-use provatia_platform::results::rescoring_changes;
 use provatia_platform::results::rescorings::{self, Replacement};
+use provatia_platform::results::{self, ranks, rescoring_changes};
 use reqwest::{Method, StatusCode};
 use serde_json::json;
 use sqlx::PgPool;
@@ -127,24 +126,57 @@ impl Ranked {
         transaction.commit().await.expect("it stays");
     }
 
+    /// Records that the kernel has accepted each rescoring asked for.
+    async fn accept(&self) {
+        self.run(
+            "UPDATE rescorings SET number = (SELECT count(*) FROM rescorings)
+             WHERE number IS NULL",
+        )
+        .await;
+    }
+
+    /// Has the kernel refuse the rescoring asked for last.
+    async fn refuse(&self) {
+        self.run("DELETE FROM rescorings WHERE number IS NULL")
+            .await;
+        self.resume().await;
+    }
+
     /// Ends the rescorings asked for, as the follower does.
     async fn end(&self) {
-        self.rank().await;
+        self.accept().await;
+        self.run("UPDATE examinations SET rescorings_ended = (SELECT max(number) FROM rescorings)")
+            .await;
         let mut transaction = organization_transaction(self.pool(), self.organization)
             .await
             .expect("a transaction");
         cohort_scoring::make_due(&mut transaction, &[self.examination])
             .await
             .expect("the cohort scores are due");
+        transaction.commit().await.expect("they stay due");
+        self.rank().await;
+        let mut transaction = organization_transaction(self.pool(), self.organization)
+            .await
+            .expect("a transaction");
         rescoring_changes::end(&mut transaction, self.examination, &["SCORE".to_owned()])
             .await
             .expect("the results are compared");
         transaction.commit().await.expect("the changes stay");
     }
 
-    /// States a cohort score, and an essay whose mark its computation awaits,
-    /// so that none asks the kernel.
-    async fn await_a_mark(&self) {
+    /// Has what waited for the results to count go on, where they do.
+    async fn resume(&self) {
+        let mut transaction = organization_transaction(self.pool(), self.organization)
+            .await
+            .expect("a transaction");
+        results::resume(&mut transaction, self.examination)
+            .await
+            .expect("what waited goes on");
+        transaction.commit().await.expect("the changes stay");
+    }
+
+    /// States a cohort score, which a computation has written.
+    async fn with_cohort_score(&self) {
         let scores = json!([{ "method": "standardised", "source": "SCORE", "target": "SCALED",
             "mean": 500, "standard_deviation": 100 }]);
         sqlx::query("UPDATE examinations SET cohort_scores = $1")
@@ -152,6 +184,16 @@ impl Ranked {
             .execute(self.pool())
             .await
             .expect("the cohort score is stated");
+        self.run(
+            "INSERT INTO cohort_computations (organization_id, examination_id, ended_at)
+             SELECT organization_id, examination_id, now() FROM examinations",
+        )
+        .await;
+    }
+
+    /// Has an essay await a mark, and the computation of the cohort scores that
+    /// is due find that it does, which asks the kernel for nothing.
+    async fn await_a_mark(&self) {
         let essay = NewResponse {
             examination: self.examination,
             entry: self.entries[0],
@@ -168,16 +210,19 @@ impl Ranked {
             .await
             .expect("the essay to mark");
         transaction.commit().await.expect("it stays");
-    }
-
-    /// Makes the computation of the cohort scores that is due, which ends as
-    /// it finds the mark awaited.
-    async fn compute_cohort_scores(&self) {
         let database = &self.instance.database;
         let tenant = database.tenant(self.organization, KERNEL).await;
         cohort_scoring::compute_due(&tenant)
             .await
             .expect("the kernel is not asked");
+    }
+
+    /// Ends the computation of the cohort scores that is due, as one that has
+    /// written them does.
+    async fn compute_cohort_scores(&self) {
+        self.run("UPDATE cohort_computations SET due_at = NULL, ended_at = now()")
+            .await;
+        self.resume().await;
     }
 
     /// The changes, in their order.
@@ -359,14 +404,9 @@ async fn a_refused_rescoring_leaves_the_changes_of_the_last_and_the_next_compare
     ranked.end().await;
     let first = ranked.changes().await;
     assert_eq!(first.len(), 4);
-    ranked
-        .run("UPDATE rescorings SET recorded_at = now()")
-        .await;
 
     ranked.ask(2).await;
-    ranked
-        .run("DELETE FROM rescorings WHERE recorded_at IS NULL")
-        .await;
+    ranked.refuse().await;
 
     assert_eq!(ranked.changes().await, first);
     assert_eq!(ranked.counted().await, Some((1, 1, 4)));
@@ -394,26 +434,19 @@ async fn nothing_is_said_of_a_rescoring_that_another_client_of_the_kernel_asked_
     assert_eq!(ranked.kept().await, (0, 0));
 }
 
-/// The first computation after the end finds an essay to mark, and the next
-/// has no cohort scores to compute any more.
-///
 /// platform/rescoring#Cohort scores that await a mark
 #[tokio::test]
-async fn a_rescoring_is_compared_though_no_cohort_scores_are_computed_after_it() {
+async fn a_rescoring_is_compared_once_the_cohort_scores_that_await_a_mark_are_taken_away() {
     let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
-    ranked.await_a_mark().await;
+    ranked.with_cohort_score().await;
     ranked.ask(1).await;
-    ranked.score(3, Some(5.0)).await;
-    ranked.end().await;
-    assert_eq!(ranked.counted().await, None);
-    ranked.compute_cohort_scores().await;
-    assert_eq!(ranked.counted().await, Some((1, 1, 4)));
-
-    ranked.ask(2).await;
     ranked.score(3, Some(1.0)).await;
-    ranked.score(2, Some(1.5)).await;
+    ranked.score(2, Some(0.5)).await;
     ranked.end().await;
-    assert_eq!(ranked.counted().await, None);
+    assert_eq!(ranked.counted().await, None, "a computation is due");
+    ranked.await_a_mark().await;
+    assert_eq!(ranked.counted().await, None, "a mark is awaited");
+
     // As a change of the settings does, for which the kernel is asked.
     ranked
         .run("UPDATE examinations SET cohort_scores = '[]'")
@@ -425,21 +458,26 @@ async fn a_rescoring_is_compared_though_no_cohort_scores_are_computed_after_it()
         .await
         .expect("no computation is to come");
     transaction.commit().await.expect("the changes stay");
-    assert_eq!(ranked.counted().await, Some((1, 2, 4)));
+    assert_eq!(ranked.counted().await, Some((1, 1, 2)));
+    assert_eq!(
+        ranked.changes().await,
+        [
+            change("2027-0045", (Some(1.0), Some(1.0)), (Some(4), Some(3))),
+            change("2027-0044", (Some(2.0), Some(0.5)), (Some(3), Some(4))),
+        ]
+    );
 }
 
 /// platform/rescoring#Second rescoring before the cohort scores are computed
 #[tokio::test]
 async fn a_rescoring_asked_for_before_the_cohort_scores_are_computed_is_compared_with_the_first() {
     let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
-    ranked.await_a_mark().await;
+    ranked.with_cohort_score().await;
     ranked.ask(1).await;
     ranked.score(3, Some(5.0)).await;
     ranked.end().await;
     ranked.ask(2).await;
-    ranked
-        .run("UPDATE rescorings SET recorded_at = now()")
-        .await;
+    ranked.accept().await;
     ranked.compute_cohort_scores().await;
     assert_eq!(ranked.counted().await, None, "the second runs");
 
@@ -461,23 +499,18 @@ async fn a_rescoring_asked_for_before_the_cohort_scores_are_computed_is_compared
 
 /// platform/rescoring#Refused rescoring before the cohort scores are computed
 #[tokio::test]
-async fn a_rescoring_that_the_kernel_has_not_accepted_holds_no_comparison_back() {
+async fn a_rescoring_is_compared_once_the_next_which_the_kernel_was_asked_for_is_refused() {
     let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
-    ranked.await_a_mark().await;
+    ranked.with_cohort_score().await;
     ranked.ask(1).await;
-    ranked
-        .run("UPDATE rescorings SET recorded_at = now()")
-        .await;
     ranked.score(3, Some(5.0)).await;
     ranked.end().await;
     ranked.ask(2).await;
 
     ranked.compute_cohort_scores().await;
 
-    assert_eq!(ranked.counted().await, Some((1, 1, 4)));
-    ranked
-        .run("DELETE FROM rescorings WHERE recorded_at IS NULL")
-        .await;
+    assert_eq!(ranked.counted().await, None, "the second may run");
+    ranked.refuse().await;
     assert_eq!(ranked.counted().await, Some((1, 1, 4)));
     ranked.ask(3).await;
     ranked.end().await;

@@ -1,7 +1,7 @@
 /**
  * The questions of an examination that a person marks, each with how many
  * responses are left to the marker, how many await another, and the button
- * that takes the next.
+ * that takes the next, below the mark they gave last.
  */
 import type { ItemToMark, MarkingProgress } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -13,6 +13,7 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { questionName } from "../question.ts";
 import { FOLLOWED_AFTER_MILLISECONDS } from "../stage.ts";
+import { LastMark } from "./last-mark.tsx";
 import { awaitingOf, type Purpose, useTaking } from "./taking.ts";
 
 /** The screen of the marking of the examination `id`. */
@@ -56,12 +57,20 @@ export function Progress({
       {words.takes[purpose]}
     </Button>
   );
-  const { items, title } = value;
+  const { items, last_mark: last, title } = value;
   return (
     <Page
       title={readsExaminations ? words.title : title}
       parent={parent}
-      lead={items.length === 0 ? <p>{words.noItems}</p> : undefined}
+      lead={
+        items.length === 0 ? (
+          <p>{words.noItems}</p>
+        ) : last === undefined ? undefined : (
+          <p>
+            <LastMark examination={id} last={last} says={words.lastMark} />
+          </p>
+        )
+      }
     >
       <RefusalNotice refusal={taking.refusal ?? refusal} isOfRows />
       {items.length === 0 ? null : (
@@ -72,7 +81,7 @@ export function Progress({
         >
           {(item) => {
             const { mark, adjudication } = awaitingOf(item);
-            const { awaiting_others: others, settled } = item.responses;
+            const { awaiting_others: others, marked } = item.responses;
             return (
               <Row
                 title={questionName(item, areaStrings)}
@@ -86,14 +95,14 @@ export function Progress({
                 }
               >
                 {mark + adjudication + others === 0
-                  ? words.allMarked(settled)
+                  ? words.allMarked(marked)
                   : [
                       ...(mark === 0 ? [] : [words.left(mark)]),
                       ...(adjudication === 0
                         ? []
                         : [words.toDecide(adjudication)]),
                       ...(others === 0 ? [] : [words.awaitingOthers(others)]),
-                      ...(settled === 0 ? [] : [words.marked(settled)]),
+                      ...(marked === 0 ? [] : [words.marked(marked)]),
                     ].join(" ")}
               </Row>
             );

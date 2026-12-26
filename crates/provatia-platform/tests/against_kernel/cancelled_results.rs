@@ -20,7 +20,7 @@ use crate::support::{
 /// The members of an examination open now whose candidates read `SCORE`,
 /// may cancel it, and are ranked by it, and whose results are released as
 /// `released`.
-fn cancelling(released: &str) -> Value {
+pub(crate) fn cancelling(released: &str) -> Value {
     let mut members = open_window();
     members["candidates_read"] = json!("score");
     members["results_released"] = json!(released);
@@ -65,7 +65,7 @@ async fn followed(published: &Published, token: &str) -> Value {
 
 /// The answer to the choice `choice` of the result of `attempt`, made with
 /// the entry token `token`.
-async fn choose(
+pub(crate) async fn choose(
     published: &Published,
     token: &str,
     attempt: &str,
@@ -85,7 +85,11 @@ async fn choose(
 }
 
 /// The status and body of a candidate's request with `token` to `path`.
-async fn as_candidate(published: &Published, path: &str, token: &str) -> (StatusCode, Value) {
+pub(crate) async fn as_candidate(
+    published: &Published,
+    path: &str,
+    token: &str,
+) -> (StatusCode, Value) {
     let answer = published.as_candidate(Method::GET, path, token).await;
     (answer.status(), answer.json())
 }
@@ -137,7 +141,7 @@ async fn exported(published: &Published, session: &str) -> Vec<[String; 2]> {
 
 /// Releases what the close of `published` kept, as the queue's worker does
 /// within 15 seconds, which no test may wait for.
-async fn release_at_close(published: &Published) {
+pub(crate) async fn release_at_close(published: &Published) {
     releases::release_due(&published.tenant().await)
         .await
         .expect("the results kept are released");

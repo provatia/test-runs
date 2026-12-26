@@ -89,7 +89,6 @@ async fn a_mark_whose_answer_is_lost_stands_against_another_value_sent_meanwhile
     send_due(&published).await;
 
     assert_eq!(first.status(), StatusCode::CREATED, "{}", first.text());
-    assert_eq!(first.json::<Value>()["state"], "settling");
     assert_eq!(meanwhile.status(), StatusCode::CONFLICT);
     assert_eq!(meanwhile.json::<Value>()["code"], "response_not_reserved");
     assert_eq!(before, "settling");
@@ -160,7 +159,6 @@ async fn an_adjudication_the_kernel_does_not_get_is_sent_by_the_queue_and_releas
     let late: Value = published.release(&dewi, None).await.json();
 
     assert_eq!(decided.status(), StatusCode::CREATED, "{}", decided.text());
-    assert_eq!(decided.json::<Value>()["state"], "settling");
     assert_eq!(
         before,
         (
@@ -210,12 +208,7 @@ async fn a_mark_the_kernel_refuses_is_kept_with_why_and_its_response_awaits_anot
         "5 exceeds the declared maximum 4"
     );
     let again = take_and_mark(&published, &ani, &json!(4)).await;
-    assert_eq!(
-        again.json::<Value>()["state"],
-        "settled",
-        "{}",
-        again.text()
-    );
+    assert_eq!(again.status(), StatusCode::CREATED, "{}", again.text());
     assert_eq!(marks_held(&published).await, (1, 1));
     let (status, _, score) = result(&published).await;
     assert_eq!((status, score), (ResultStatus::Final, Some(4.0)));
@@ -236,12 +229,7 @@ async fn a_mark_that_a_rescoring_lets_go_is_shown_to_its_marker_alone_and_given_
     let marks = format!("/v1/responses/{response}/marks");
     let five = json!({ "values": { "SCORE": 5 }, "comment": "Names iron oxide." });
     let given = published.instance.post(&marks, &ani, &five).await;
-    assert_eq!(
-        given.json::<Value>()["state"],
-        "settled",
-        "{}",
-        given.text()
-    );
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
 
     rescore_essay(&published, &dewi, 4).await;
 
@@ -277,7 +265,7 @@ async fn a_mark_that_a_rescoring_lets_go_is_shown_to_its_marker_alone_and_given_
     let anew = published
         .mark(&ani, &response, &json!({ "SCORE": 4 }))
         .await;
-    assert_eq!(anew.json::<Value>()["state"], "settled", "{}", anew.text());
+    assert_eq!(anew.status(), StatusCode::CREATED, "{}", anew.text());
     assert_eq!(marks_held(&published).await, (1, 1));
     let (status, _, score) = result(&published).await;
     assert_eq!((status, score), (ResultStatus::Final, Some(4.0)));
@@ -296,12 +284,7 @@ async fn a_marker_is_not_told_the_score_of_a_colleague_that_a_rescoring_lets_go(
     let first = take_and_mark(&published, &ani, &json!(3)).await;
     assert_eq!(first.status(), StatusCode::CREATED, "{}", first.text());
     let second = take_and_mark(&published, &budi, &json!(5)).await;
-    assert_eq!(
-        second.json::<Value>()["state"],
-        "settled",
-        "{}",
-        second.text()
-    );
+    assert_eq!(second.status(), StatusCode::CREATED, "{}", second.text());
 
     rescore_essay(&published, &dewi, 4).await;
 
@@ -328,12 +311,7 @@ async fn a_mark_let_go_counts_again_once_a_version_allows_it_unless_one_was_give
         let given = published
             .mark(&ani, &response, &json!({ "SCORE": points }))
             .await;
-        assert_eq!(
-            given.json::<Value>()["state"],
-            "settled",
-            "{}",
-            given.text()
-        );
+        assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
         response
     };
     // Of the response `response`, where it stands, and each mark with why it
@@ -389,12 +367,7 @@ async fn given_5() -> (Published, String) {
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
     let given = take_and_mark(&published, &ani, &json!(5)).await;
-    assert_eq!(
-        given.json::<Value>()["state"],
-        "settled",
-        "{}",
-        given.text()
-    );
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
     (published, dewi)
 }
 
@@ -458,7 +431,7 @@ async fn a_mark_counts_again_though_its_refusal_is_stored_as_a_version_that_allo
     rescore_with(&published, &dewi, &essay_alone(4), "examination-essay").await;
     waits_in("UPDATE marks SET refusal").await;
     tokio::join!(put_back(&published, &dewi), async {
-        waits_in("AS item (attempt_id, item_key)").await;
+        waits_in("FROM entries WHERE entry_id = ANY($1)").await;
         held.commit().await.expect("the mark is free");
     });
 
@@ -596,7 +569,7 @@ async fn a_first_mark_overtaken_by_another_is_not_recorded_as_the_second() {
 
     assert_eq!(overtaken.status(), StatusCode::CONFLICT);
     assert_eq!(overtaken.json::<Value>()["code"], "response_not_reserved");
-    assert_eq!(second.json::<Value>()["state"], "settled");
+    assert_eq!(second.status(), StatusCode::CREATED, "{}", second.text());
     assert_eq!(marks_held(&published).await, (2, 0));
     assert_eq!(
         result(&published).await,

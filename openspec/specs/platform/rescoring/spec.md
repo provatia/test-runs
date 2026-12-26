@@ -124,7 +124,7 @@ An examination SHALL list the item versions its rescorings put in the place of t
 - **THEN** the log holds no `examination.rescored` event while attempts remain to be re-evaluated, and one once the rescoring has ended
 
 ### Requirement: Last rescoring named
-Once a rescoring that a request asked for has ended, an examination SHALL name it to a request with `results:read`, with who asked for it, of an annulment the reason, when it ended, and how many scores and ranks it changed, until another has ended. Where its cohort scores are computed again after the end, it SHALL name it once they are, or once the computation is refused or awaits a mark. Rescorings of which one is asked for before another is named SHALL be named and compared as one.
+Once a rescoring that a request asked for has ended, an examination SHALL name it to a request with `results:read`, with who asked for it, of an annulment the reason, when it ended, and how many scores and ranks it changed, until another has ended. Where its results then await cohort scores, it SHALL name it once they do no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"). Rescorings of which one is asked for before another is named SHALL be named and compared as one.
 
 #### Scenario: Annulment named
 - **WHEN** Rina Halim annuls the question "Oxide", worth 5 points, for the reason "B and C are both right", in an examination of two candidates of whom one answered it wrong and the other never opened it, and the rescoring ends
@@ -147,8 +147,8 @@ Once a rescoring that a request asked for has ended, an examination SHALL name i
 - **THEN** the examination names no rescoring that ended while the cohort scores are computed again, and then this one with 2 scores and 1 rank changed: the list holds the second with 400 and then 500 and the rank 2 and then 1, and the first with 600 and then 500
 
 #### Scenario: Cohort scores that await a mark
-- **WHEN** a rescoring ends while an essay of the examination with cohort scores awaits a mark, or its cohort scores are then taken from it
-- **THEN** the examination names the rescoring within a minute, with what it changed
+- **WHEN** a rescoring lets go the mark of an essay that every cohort score counts with, and three days later a marker marks it, or an administrator takes the cohort scores from the examination
+- **THEN** the examination names no rescoring that ended for those three days, and within a minute of the mark or the change this one, with what each score and rank was before it and is since
 
 #### Scenario: Second rescoring before the cohort scores are computed
 - **WHEN** a rescoring of an examination with cohort scores has ended, and the kernel accepts another before the cohort scores are computed again

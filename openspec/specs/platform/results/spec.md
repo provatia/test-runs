@@ -7,7 +7,7 @@ Defines how staff read the results of an examination and of a candidate, how a s
 ## Requirements
 
 ### Requirement: Results of an examination
-The assessment platform SHALL return to a request with `results:read`, for each attempt of an examination, the candidate's name and reference, the attempt's number, when it started and completed, its status, `in_progress`, `awaiting_marking`, `awaiting_cohort_scores` while only cohort scores are missing, `awaiting_outcome`, `final`, or `cancelled`, the test's outcomes with their declared maxima, whether and when the entry's results were released, and the entry's rank (`specs/platform/ranks`).
+The assessment platform SHALL return to a request with `results:read`, for each attempt of an examination, the candidate's name and reference, the attempt's number, when it started and completed, its status, `in_progress`, `awaiting_marking`, `awaiting_cohort_scores` while it awaits cohort scores alone, `awaiting_outcome`, `final`, or `cancelled`, the test's outcomes with their declared maxima, whether and when the entry's results were released, and the entry's rank (`specs/platform/ranks`).
 
 #### Scenario: One essay not marked
 - **WHEN** an examination has 30 completed attempts of which 29 are fully scored and 1 awaits a mark

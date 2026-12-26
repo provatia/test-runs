@@ -90,6 +90,28 @@ export const AWAITING_MARK: CandidateResult = {
   outcomes: [{ identifier: "SCORE", maximum: 40 }],
 };
 
+/** The outcomes whose total rests on a score still awaited. */
+const WITHOUT_TOTAL = OUTCOMES.map(({ value, ...outcome }) =>
+  value && outcome.identifier !== "SCORE" ? { ...outcome, value } : outcome,
+);
+
+/** A result whose total adds the score of an interview not held yet. */
+export const AWAITING_INTERVIEW: CandidateResult = {
+  ...RESULT,
+  status: "awaiting_outcome",
+  outcomes: [
+    ...WITHOUT_TOTAL,
+    { identifier: "INTERVIEW", label: "Wawancara", maximum: 100 },
+  ],
+};
+
+/** A result whose total rests on cohort scores that are computed again. */
+export const COMPUTED_AGAIN: CandidateResult = {
+  ...RESULT,
+  status: "awaiting_cohort_scores",
+  outcomes: WITHOUT_TOTAL,
+};
+
 /** The result of two essays whose candidate reads their markers' comments. */
 export const COMMENTED: CandidateResult = {
   ...RESULT,
@@ -161,7 +183,7 @@ export const REPORT_DOCUMENT = `POST /v1/entry/reports/${REPORT.number}/document
 
 /**
  * A score board with a page of `rows` rows, of which the last
- * `awaiting_marking` have no total.
+ * `awaiting_score` have no total.
  */
 export function board(
   rows: number,
@@ -178,12 +200,12 @@ export function board(
     rows: Array.from({ length: rows }, (_, index) => ({
       number: ON_BOARD.entry_number + 97 * index,
       values: [412, 95, 115, 202].map((value, outcome) =>
-        outcome === 0 && index >= rows - (more.awaiting_marking ?? 0)
+        outcome === 0 && index >= rows - (more.awaiting_score ?? 0)
           ? null
           : { base: { float: value - index } },
       ),
     })),
-    awaiting_marking: 0,
+    awaiting_score: 0,
     page: 1,
     pages: 1,
     ...more,

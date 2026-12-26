@@ -242,6 +242,101 @@ for (const { browserLocale, strings } of LANGUAGES) {
       });
       await expect(rowOf("ESSAY")).toContainText(words.marked(1));
     });
+
+    /**
+     * platform/staff-interface/results#Wrong key seen on the next answer
+     * platform/staff-interface/results#Three answers back
+     * platform/staff-interface/results#Wrong key on the last answer
+     */
+    test("a marker changes the mark they see they gave last, looks three marks back, and changes that of the last answer, with the keyboard alone", async ({
+      page,
+      baseURL,
+    }) => {
+      const words = strings.marking;
+      const publicUrl = baseURL ?? "";
+      const { id, title, codes } = await publishedExamination(
+        await importMarkedPackage(),
+        4,
+      );
+      for (const code of codes) {
+        await sitExamination(publicUrl, id, code, ESSAY);
+      }
+      await signInAs(page, publicUrl, await enrolledMember("marker"));
+      const hands = handsOn(page, strings, [
+        /^Why is Mars red\?$/,
+        /^Give 5 for .*$/,
+        ESSAY.ESSAY.base.string,
+      ]);
+      const { heading, check, expectSaid, follow } = hands;
+      const question = words.question(NUMBERS.ESSAY);
+      const button = (label: string) =>
+        page.getByRole("button", { name: label, exact: true });
+      /** Gives the mark `key` to a response, of which `left` are left. */
+      const mark = async (key: string, left: number) => {
+        await expect(button(words.record)).toBeVisible();
+        await expect(page.getByText(words.left(left))).toBeVisible();
+        await page.keyboard.press(key);
+        await expect(button(words.recordMark(key))).toBeVisible();
+        await page.keyboard.press("Enter");
+        await expectSaid(words.recorded(key));
+      };
+
+      await page.goto(`/examinations/${id}/marking`);
+      await hands.press(words.ofItem(words.takes.mark, question));
+      await mark("5", 4);
+      await mark("2", 3);
+      await mark("3", 2);
+
+      // The next response is there, and says what was given last.
+      await expect(page.getByText(words.lastMark("3"))).toBeVisible();
+      const held = shownResponse(page);
+      await follow(words.change);
+      await expect(page.getByText(words.markBefore("2"))).toBeVisible();
+      await expect(heading).toBeFocused();
+      const wrong = shownResponse(page);
+      expect(wrong).not.toBe(held);
+      await expect(button(words.keepMark("3"))).toBeVisible();
+      await check();
+      await page.keyboard.press("4");
+      await expect(button(words.changeMark("3", "4"))).toBeVisible();
+      await check();
+      await page.keyboard.press("Enter");
+      await expectSaid(words.recorded("4"));
+      await expect(page.getByText(words.lastMark("4"))).toBeVisible();
+      expect(shownResponse(page)).toBe(held);
+      const changed = await asStaff("GET", `/v1/responses/${wrong}/marks`);
+      expect(changed).toMatchObject({
+        state: "settled",
+        marks: [{ values: { SCORE: 3 } }, { values: { SCORE: 4 } }],
+      });
+
+      for (const before of ["2", "5"]) {
+        await follow(words.change);
+        await expect(page.getByText(words.markBefore(before))).toBeVisible();
+      }
+      await follow(words.change);
+      await expect(button(words.keepMark("5"))).toBeVisible();
+      await expect(page.getByRole("link", { name: words.change })).toHaveCount(
+        0,
+      );
+      await expect(heading).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(words.lastMark("4"))).toBeVisible();
+      expect(shownResponse(page)).toBe(held);
+
+      await mark("3", 1);
+      await expect(heading).toHaveText(title);
+      await expect(page.getByText(words.lastMark("3", question))).toBeVisible();
+      await check();
+      await follow(words.change);
+      await expect(button(words.keepMark("3"))).toBeVisible();
+      expect(shownResponse(page)).toBe(held);
+      await page.keyboard.press("4");
+      await expect(button(words.changeMark("3", "4"))).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(heading).toHaveText(title);
+      await expect(page.getByText(words.lastMark("4", question))).toBeVisible();
+    });
   });
 }
 

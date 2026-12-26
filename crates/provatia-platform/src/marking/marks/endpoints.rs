@@ -27,30 +27,31 @@ use crate::database::{organization_transaction, read_time};
 use crate::examinations;
 use crate::id::{ExaminationId, MarkId, ResponseToMarkId};
 use crate::marking::corrections::{self, CorrectionView};
-use crate::marking::outcome_values::{checked_values, described_item, numbers, within_ranges};
+use crate::marking::outcome_values::{checked_values, described_item, numbers};
 use crate::marking::settlements::{self, Given};
 use crate::marking::taking::not_reserved;
 use crate::marking::{self, HeldResponse, MAX_COMMENT_CHARACTERS, ResponseState};
 use crate::records::AuditRecord;
 use crate::state::ApiState;
 
-/// A request to record a mark.
+/// What a marker gives a response: a request to record a mark, or to put it in
+/// the place of the one they gave.
 #[derive(Debug, ToSchema)]
-struct RecordMark {
+pub(super) struct RecordMark {
     /// A value for each outcome to mark, by its identifier: a number of the
     /// outcome's type within its range.
     #[schema(value_type = Object)]
-    values: Map<String, Value>,
+    pub(super) values: Map<String, Value>,
     /// What the marker notes, of 1 to 2,000 characters, none a control
     /// character but tabs and line breaks. Its candidate may read it with
     /// their result where the response was taken with `comment_shown` true.
     #[schema(required = false, min_length = 1, max_length = 2000)]
-    comment: Option<String>,
+    pub(super) comment: Option<String>,
 }
 
 impl RecordMark {
     /// The request `members` hold.
-    fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
+    pub(super) fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
         let values = members.required("values", |value| {
             value
                 .as_object()
@@ -71,9 +72,6 @@ pub(crate) struct RecordedMark {
     id: MarkId,
     /// The response it marks.
     response: ResponseToMarkId,
-    /// Where the response stands with it: `settling` or `settled` when its
-    /// marks give it its scores, and otherwise what it awaits.
-    state: ResponseState,
 }
 
 #[utoipa::path(
@@ -86,7 +84,8 @@ pub(crate) struct RecordedMark {
                    response with one marker, and, as the second of two, when the examination's resolution gives each \
                    outcome a score; the kernel then receives each score, with the response's identifier as its \
                    scorer identifier, at once or, where it does not answer, as soon as it does. The first of two \
-                   marks, and two marks no resolution settles, leave the response to another marker.",
+                   marks, and two marks no resolution settles, leave the response to another marker. The answer does \
+                   not say which, since the marker would learn how another marked.",
     params(("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker"), IdempotencyKey),
     request_body(content = RecordMark, content_type = "application/json"),
     responses(
@@ -121,15 +120,7 @@ pub(crate) async fn record(
         None => give(&state, &client, &authenticated, &once, (response, &request)).await?,
     };
     settlements::send_at_once(&state, organization, response).await;
-    let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let held = marking::load(&mut transaction, response).await?;
-    transaction.commit().await?;
-    let recorded = RecordedMark {
-        id: mark,
-        response,
-        // One erased since awaits nothing.
-        state: held.map_or(ResponseState::Settled, |held| held.state),
-    };
+    let recorded = RecordedMark { id: mark, response };
     Ok((StatusCode::CREATED, Json(recorded)))
 }
 
@@ -183,16 +174,12 @@ async fn give(
                 comment: request.comment.clone(),
                 comment_shown: held.comment_shown,
                 marked_at: read_time(&mut *transaction).await?,
+                replaced_at: None,
                 refusal: None,
             };
             super::insert(transaction, organization, &mark).await?;
             let marks = super::list_counted(transaction, response).await?;
-            let state = match settlements::scores(examination.settings.marking, &marks) {
-                // A mark given before a rescoring may lie outside the range
-                // since.
-                Some(scores) if within_ranges(&described, &scores) => ResponseState::Settling,
-                _ => ResponseState::awaiting(marks.len()),
-            };
+            let state = settlements::state_by(examination.settings.marking, &marks, &described);
             marking::update_state(transaction, response, state).await?;
             let events = held.sent_to_adjudication(state).into_iter().collect();
             let record = AuditRecord::new("mark.record", &response);
@@ -222,6 +209,14 @@ struct MarkView {
     /// When.
     #[serde(with = "time::serde::rfc3339")]
     marked_at: OffsetDateTime,
+    /// When its marker gave another in its place, since when it counts no
+    /// more.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    replaced_at: Option<OffsetDateTime>,
     /// Why it counts no more, where a score that its response had, from this
     /// mark, another, or a correction, lies outside the range that a rescoring
     /// has given the outcome since.
@@ -238,6 +233,7 @@ impl From<Mark> for MarkView {
             values: numbers(&mark.values),
             comment: mark.comment,
             marked_at: mark.marked_at,
+            replaced_at: mark.replaced_at,
             refused: mark.refusal,
         }
     }
@@ -253,7 +249,8 @@ pub(crate) struct MarksOfResponse {
     examination: ExaminationId,
     /// Where it stands.
     state: ResponseState,
-    /// Its marks, in the order they were given, an adjudication last.
+    /// Its marks, in the order they were given, those that count no more
+    /// included, and an adjudication last.
     marks: Vec<MarkView>,
     /// The corrections of its scores, in the order they were given.
     corrections: Vec<CorrectionView>,

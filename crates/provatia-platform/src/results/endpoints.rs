@@ -1,7 +1,7 @@
 //! The results of an examination, and of a candidate record, read with
 //! `results:read`.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
@@ -30,7 +30,6 @@ use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, Ent
 use crate::examinations::{self, Examination, ExaminationQuery};
 use crate::id::{AttemptId, CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::kernel::REQUESTS_AT_ONCE;
-use crate::marking;
 use crate::records::Actor;
 use crate::score_reports::{self, endpoints::ListedReport};
 use crate::state::ApiState;
@@ -326,11 +325,6 @@ pub(crate) async fn list(
     .await?;
     let page = page.page(rows, |entry| entry.id.uuid().as_u128());
     let entered = with_attempts(&mut transaction, page.data).await?;
-    let admitted: Vec<&AdmittedAttempt> = entered
-        .iter()
-        .flat_map(|entered| &entered.admitted)
-        .collect();
-    let awaiting_marks = load_awaiting_marks(&mut transaction, &[&found], &admitted).await?;
     let shown: Vec<EntryId> = entered.iter().map(|entered| entered.entry.id).collect();
     let ranked = entered.iter().map(AdmittedEntry::attempts);
     let ranks = ranks::list(&mut transaction, ranked).await?;
@@ -338,9 +332,8 @@ pub(crate) async fn list(
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let reader = (&state, &client);
-    let (mut results, versions) =
-        read_described(reader, organization, &found, &with_result(admitted)).await?;
-    super::restate(&mut results, &found, &awaiting_marks);
+    let made = with_result(entered.iter().flat_map(|entered| &entered.admitted));
+    let (results, versions) = read_described(reader, organization, &found, &made).await?;
     let rank = found.settings.rank.as_ref();
     let mut ranks: HashMap<EntryId, Placed> = ranks
         .into_iter()
@@ -355,26 +348,6 @@ pub(crate) async fn list(
         data,
         next_cursor: page.next_cursor,
     }))
-}
-
-/// Those of `admitted` with a response to mark that is not settled, of the
-/// organisation `transaction` acts for, which a result of one of
-/// `examinations` awaits besides its cohort scores; none is read when no
-/// examination states cohort scores.
-pub(super) async fn load_awaiting_marks(
-    transaction: &mut PgConnection,
-    examinations: &[&Examination],
-    admitted: &[&AdmittedAttempt],
-) -> Result<BTreeSet<provatia_kernel_client::AttemptId>, sqlx::Error> {
-    if examinations
-        .iter()
-        .all(|examination| examination.settings.cohort_scores.is_empty())
-    {
-        return Ok(BTreeSet::new());
-    }
-    let attempts: Vec<&provatia_kernel_client::AttemptId> =
-        admitted.iter().map(|attempt| &attempt.id).collect();
-    marking::list_unsettled_attempts(transaction, &attempts).await
 }
 
 /// An entry that has made an attempt, with what its results are read by.
@@ -502,12 +475,6 @@ pub(crate) async fn list_of_candidate_record(
         },
     )
     .await?;
-    let awaiting_marks = load_awaiting_marks(
-        &mut transaction,
-        &examinations.iter().collect::<Vec<_>>(),
-        &admitted.values().flatten().collect::<Vec<_>>(),
-    )
-    .await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let mut examinations: HashMap<ExaminationId, Examination> = examinations
@@ -532,7 +499,6 @@ pub(crate) async fn list_of_candidate_record(
     let data = read
         .into_iter()
         .map(|(entry, examination, admitted, (mut results, versions))| {
-            super::restate(&mut results, &examination, &awaiting_marks);
             let rank = examination.settings.rank.as_ref();
             let ranked = ranks.remove(&entry.id);
             let ranked = ranked.and_then(|computed| computed.beside(rank, &results));

@@ -151,6 +151,8 @@ export const INDONESIAN: Strings = {
       "Layanan yang menyimpan tes dan jawaban tidak menjawab. Coba lagi.",
     last_administrator:
       "Ini administrator terakhir. Jadikan orang lain administrator dulu.",
+    mark_stands:
+      "Nilai ini tidak bisa diubah lagi: hasilnya sudah dirilis, atau sudah diputuskan oleh orang lain. Administrator bisa mengoreksi skornya.",
     missing_scope:
       "Peran Anda tidak mengizinkan ini. Mungkin peran Anda berubah: muat ulang halaman ini.",
     no_open_attempt: "Mereka tidak mengerjakan lagi.",
@@ -182,7 +184,7 @@ export const INDONESIAN: Strings = {
     response_not_reserved:
       "Jawaban ini tidak lagi pada Anda, jadi nilainya tidak dicatat.",
     response_not_settled:
-      "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa dikoreksi.",
+      "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa diubah.",
     result_not_final:
       "Salah satu yang dipilih belum final lagi, jadi tidak ada yang dirilis. Lihat lagi daftarnya.",
     results_released:

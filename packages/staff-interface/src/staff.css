@@ -286,6 +286,18 @@ body,
   color: var(--provatia-semantic-color-text-muted);
 }
 
+/* Pressed above and below its words as well, which moves nothing. */
+.staff-lead a {
+  position: relative;
+}
+
+.staff-lead a::after {
+  position: absolute;
+  inset-block: calc((1lh - var(--provatia-semantic-size-target)) / 2);
+  inset-inline: 0;
+  content: "";
+}
+
 /* What matters most of a lead stands out from the rest of it. */
 .staff-lead strong {
   color: var(--provatia-semantic-color-text-default);

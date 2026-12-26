@@ -17,7 +17,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
 use provatia_api::{InvalidField, RequestError, from_path, parameter};
-use provatia_kernel_client::{AttemptId, Client, ContentDescription};
+use provatia_kernel_client::{Client, ContentDescription};
 use quick_cache::Weighter;
 use quick_cache::sync::Cache;
 use serde::{Deserialize, Serialize};
@@ -30,13 +30,14 @@ use utoipa::ToSchema;
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::database::{directory_transaction, organization_transaction};
+use crate::examinations::entries::{AdmittedAttempt, admitted_columns};
 use crate::examinations::offered_test::described_scoring;
 use crate::examinations::{self, Examination, ExaminationState};
 use crate::id::{ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
-use crate::results;
 use crate::results::candidate::{MAX_OUTCOMES_READ, outcomes_for_candidates};
 use crate::results::ranks::DecidingAttempt;
+use crate::results::{self, Standing};
 use crate::state::ApiState;
 
 /// The rows of a page of a board.
@@ -117,11 +118,8 @@ struct Board {
     examination: Examination,
     client: Client,
     description: Arc<ContentDescription>,
-    /// The number of the entry of each row and its attempt, in the order
-    /// shown.
-    rows: Vec<(i32, AttemptId)>,
-    /// How many of them await a mark.
-    awaiting_marking: i64,
+    /// Its rows, in the order shown.
+    rows: Vec<Row>,
 }
 
 /// An outcome a board shows, a column of it.
@@ -169,11 +167,11 @@ pub(crate) struct BoardView {
     /// The first 20 outcomes its candidates read, its columns, in order.
     outcomes: Vec<BoardOutcome>,
     /// Its released entries of the page, 100 a page, in the order of their
-    /// numbers, those whose result awaits a mark after every other.
+    /// numbers, those whose result awaits a score after every other.
     rows: Vec<BoardRow>,
-    /// The released entries whose result awaits a mark, on every page.
+    /// The released entries whose result awaits a score, on every page.
     #[schema(minimum = 0)]
-    awaiting_marking: i64,
+    awaiting_score: i64,
     /// The page, from 1.
     #[schema(minimum = 1)]
     page: i64,
@@ -191,42 +189,57 @@ pub(crate) struct BoardQuery {
     page: Option<String>,
 }
 
-/// The number of the entry of each row of the board of `examination`, its
-/// attempt, and whether that awaits a mark, in the order shown: of each
+/// An entry that a board shows, and the attempt whose result it shows.
+#[derive(Debug, sqlx::FromRow)]
+struct Row {
+    /// The entry's number.
+    number: i32,
+    #[sqlx(flatten)]
+    attempt: AdmittedAttempt,
+}
+
+impl Row {
+    /// Whether the result it shows, of `examination`, awaits a score.
+    fn awaits_score(&self, examination: &Examination) -> bool {
+        Standing::kept(examination, &self.attempt) != Standing::Final
+    }
+}
+
+/// The rows of the board of `examination`, in the order shown: of each
 /// released entry that is not withdrawn, the last, or the first where that
 /// decides, of its completed attempts whose result is neither cancelled nor
 /// open to its candidate's choice (`specs/platform/score-board` "What the
 /// board shows" and "Row by the first attempt"). An entry with none has no
 /// row, nor has one whose attempt was terminated ("No row of a terminated
-/// attempt"), cancelled or not.
+/// attempt"), cancelled or not. Those whose result awaits a score come last.
 async fn list_rows(
     transaction: &mut PgConnection,
     examination: &Examination,
-) -> Result<Vec<(i32, String, bool)>, sqlx::Error> {
+) -> Result<Vec<Row>, sqlx::Error> {
     let deciding = DecidingAttempt::of(examination.settings.solutions_shown);
-    sqlx::query_as(concat!(
-        "SELECT number, attempt_id, awaits_mark
-         FROM (SELECT DISTINCT ON (entry.entry_id) entry.number, attempt.attempt_id,
-                      attempt.finalized_at IS NULL AS awaits_mark, ended.terminated
-               FROM entries AS entry
+    let mut rows: Vec<Row> = sqlx::query_as(concat!(
+        "SELECT *
+         FROM (SELECT DISTINCT ON (entry.entry_id) entry.number, ",
+        admitted_columns!("attempt"),
+        "      FROM entries AS entry
                JOIN entry_attempts AS attempt USING (organization_id, entry_id)
-               CROSS JOIN LATERAL (SELECT ",
-        terminated!("attempt"),
-        " AS terminated) AS ended
                WHERE entry.examination_id = $1 AND entry.released_at IS NOT NULL
                  AND entry.state <> 'withdrawn' AND attempt.completed_at IS NOT NULL
-                 AND (ended.terminated
-                      OR (attempt.chosen IS DISTINCT FROM 'cancelled'
+                 AND (",
+        terminated!("attempt"),
+        "     OR (attempt.chosen IS DISTINCT FROM 'cancelled'
                           AND (attempt.chosen IS NOT NULL OR NOT $2)))
                ORDER BY entry.entry_id, CASE WHEN $3 THEN attempt.started_at END,
                         attempt.started_at DESC) AS shown
-         WHERE NOT terminated ORDER BY awaits_mark, number"
+         WHERE NOT terminated ORDER BY number"
     ))
     .bind(examination.id)
     .bind(examination.choosing())
     .bind(deciding == DecidingAttempt::First)
     .fetch_all(transaction)
-    .await
+    .await?;
+    rows.sort_by_key(|row| row.awaits_score(examination));
+    Ok(rows)
 }
 
 /// The organisation of `examination`, when its board is on.
@@ -272,15 +285,7 @@ async fn read_board(state: &ApiState, examination: ExaminationId) -> Result<Boar
         examination,
         client,
         description,
-        awaiting_marking: number(
-            rows.iter()
-                .filter(|(_, _, awaits_mark)| *awaits_mark)
-                .count(),
-        ),
-        rows: rows
-            .into_iter()
-            .map(|(number, attempt, _)| (number, AttemptId::from(attempt)))
-            .collect(),
+        rows,
     })
 }
 
@@ -299,14 +304,14 @@ impl Board {
     /// holds now of its rows: none, past the last.
     async fn read_page(&self, state: &ApiState, page: usize) -> Result<Bytes, ApiError> {
         let rows = self.rows.chunks(ROWS_A_PAGE).nth(page - 1).unwrap_or(&[]);
-        let shown: Vec<AttemptId> = rows.iter().map(|(_, attempt)| attempt.clone()).collect();
+        let shown: Vec<&AdmittedAttempt> = rows.iter().map(|row| &row.attempt).collect();
         let reader = (state, &self.client);
         let (mut held, versions) =
             results::read_described(reader, self.organization, &self.examination, &shown).await?;
         let mut read = outcomes_for_candidates(&self.description);
         read.truncate(MAX_OUTCOMES_READ);
         // That of every value under the heading, or none where two versions
-        // of the test, as while a rescoring goes on, declare two.
+        // of the test, as once a rescoring has skipped an attempt, declare two.
         let maximum = |identifier: &str| {
             let of = |described: &ContentDescription| described.outcome(identifier)?.maximum;
             let mut maxima = held.values().map(|result| of(versions.of(result)));
@@ -326,17 +331,21 @@ impl Board {
             closed: self.examination.state == ExaminationState::Closed,
             rows: rows
                 .iter()
-                .filter_map(|(number, attempt)| {
-                    let result = held.remove(attempt)?;
+                .filter_map(|row| {
+                    let result = held.remove(&row.attempt.id)?;
                     let value = |identifier| Some(result.settled(identifier)?.0.clone());
                     Some(BoardRow {
-                        number: *number,
+                        number: row.number,
                         values: read.iter().map(|(outcome, _)| value(outcome)).collect(),
                     })
                 })
                 .collect(),
             outcomes,
-            awaiting_marking: self.awaiting_marking,
+            awaiting_score: number(
+                (self.rows.iter())
+                    .filter(|row| row.awaits_score(&self.examination))
+                    .count(),
+            ),
             page: number(page),
             pages: number(self.pages()),
         };
@@ -355,7 +364,7 @@ impl Board {
                    maxima, and for each released entry that is not withdrawn its number and the values of its last \
                    completed attempt whose result is neither cancelled nor open to its candidate's choice, unless a \
                    request terminated that attempt, 100 entries a page in the order of their numbers, those whose \
-                   result awaits a mark after every other, and how many of these there are. It names no \
+                   result awaits a score after every other, and how many of these there are. It names no \
                    candidate, attempt, or time. An instance reads it at most once every 5 seconds, whoever asks.",
     params(("examination" = ExaminationId, Path, description = "The examination"), BoardQuery),
     responses(

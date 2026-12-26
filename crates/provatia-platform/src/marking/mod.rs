@@ -15,7 +15,7 @@ pub(crate) mod settings;
 pub mod settlements;
 pub(crate) mod taking;
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::num::TryFromIntError;
 use std::time::Duration;
 
@@ -126,6 +126,8 @@ pub struct HeldResponse {
     /// From when on the queue sends the kernel its scores, while it is
     /// settling, which is another each time it is.
     pub(crate) scores_due_at: Option<OffsetDateTime>,
+    /// Whether the kernel holds scores of it.
+    pub(crate) scored: bool,
 }
 
 /// The number of an item, or none, as an `integer` holds it.
@@ -163,7 +165,7 @@ macro_rules! response_columns {
     () => {
         "response_id, examination_id, entry_id, attempt_id, item_key, item_title,
          item_number, outcomes, state, reserved_by AS actor,
-         reserved_by_id AS actor_id, reserved_at, comment_shown, scores_due_at"
+         reserved_by_id AS actor_id, reserved_at, comment_shown, scores_due_at, scored"
     };
 }
 
@@ -238,7 +240,7 @@ pub async fn update_reservation(
                AND NOT EXISTS (SELECT FROM marks AS mark
                                WHERE mark.response_id = response.response_id
                                  AND mark.marked_by = $3 AND mark.marked_by_id = $4
-                                 AND mark.refusal IS NULL)
+                                 AND mark.counts)
              ORDER BY (response.reserved_by = $3 AND response.reserved_by_id = $4)
                         IS TRUE DESC,
                       $4 = ANY(response.returned_by),
@@ -326,22 +328,6 @@ pub(crate) async fn list_by_attempt(
     .await
 }
 
-/// The responses to mark of the examination `examination`, of the
-/// organisation `transaction` acts for, that are not settled.
-pub(crate) async fn list_unsettled(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<Vec<HeldResponse>, sqlx::Error> {
-    sqlx::query_as(concat!(
-        "SELECT ",
-        response_columns!(),
-        " FROM responses WHERE examination_id = $1 AND state <> 'settled'"
-    ))
-    .bind(examination)
-    .fetch_all(transaction)
-    .await
-}
-
 /// The attempts of the examination `examination`, of the organisation
 /// `transaction` acts for, of which a response to mark is not settled, whose
 /// result their candidate has not cancelled, and whose entry is not
@@ -365,23 +351,6 @@ pub(crate) async fn list_attempts_awaiting_marks(
     .fetch_all(transaction)
     .await?;
     Ok(attempts.into_iter().map(AttemptId::from).collect())
-}
-
-/// Those of `attempts`, of the organisation `transaction` acts for, of which
-/// a response to mark is not settled.
-pub(crate) async fn list_unsettled_attempts(
-    transaction: &mut PgConnection,
-    attempts: &[&AttemptId],
-) -> Result<BTreeSet<AttemptId>, sqlx::Error> {
-    let attempts: Vec<&str> = attempts.iter().map(|attempt| attempt.as_str()).collect();
-    let unsettled: Vec<String> = sqlx::query_scalar(
-        "SELECT DISTINCT attempt_id FROM responses
-         WHERE attempt_id = ANY($1) AND state <> 'settled'",
-    )
-    .bind(&attempts)
-    .fetch_all(transaction)
-    .await?;
-    Ok(unsettled.into_iter().map(AttemptId::from).collect())
 }
 
 /// A response to mark whose marks and corrections a rescoring may let go, or
@@ -453,22 +422,6 @@ pub(crate) async fn list_rescorable(
     Ok(rescorable)
 }
 
-/// The examinations in which a response to mark of one of `entries`, of the
-/// organisation `transaction` acts for, is not settled, in order of
-/// identifier.
-pub(crate) async fn list_examinations_awaiting(
-    transaction: &mut PgConnection,
-    entries: &[EntryId],
-) -> Result<Vec<ExaminationId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT DISTINCT examination_id FROM responses
-         WHERE entry_id = ANY($1) AND state <> 'settled' ORDER BY examination_id",
-    )
-    .bind(entries)
-    .fetch_all(transaction)
-    .await
-}
-
 /// How many responses to mark of an item of an examination stand in one
 /// state.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
@@ -503,6 +456,17 @@ macro_rules! awaits_mark {
 }
 pub(crate) use awaits_mark;
 
+/// The condition that a response named `response` is reopened: it is not
+/// settled, though the kernel holds scores of it, those given before a mark of
+/// it was changed (design decision "A response may await adjudication again
+/// after it was settled"), or before a correction that is on its way.
+macro_rules! reopened {
+    () => {
+        "(response.scored AND response.state <> 'settled')"
+    };
+}
+pub(crate) use reopened;
+
 /// The condition that a response named `response` awaits a mark and that the
 /// marker `$1` `$2` has marked it, so that it awaits another's. An `EXISTS`
 /// could be planned as a reading of every mark of the organisation, which a
@@ -513,7 +477,7 @@ macro_rules! awaits_another {
             "(",
             awaits_mark!(),
             " AND (SELECT true FROM marks AS mark
-                   WHERE mark.response_id = response.response_id AND mark.refusal IS NULL
+                   WHERE mark.response_id = response.response_id AND mark.counts
                      AND mark.marked_by = $1 AND mark.marked_by_id = $2) IS NOT NULL)"
         )
     };
@@ -609,8 +573,9 @@ pub(crate) async fn delete_reservation(
 }
 
 /// Gives the response `response` the state `state`, which ends its
-/// reservation. The queue sends the kernel the scores of one that is settling
-/// once the request that made it so has had time to.
+/// reservation. The kernel holds scores of one from when it is settled on
+/// ([`update_let_go`]). The queue sends the kernel the scores of one that is
+/// settling once the request that made it so has had time to.
 ///
 /// # Errors
 ///
@@ -624,6 +589,7 @@ pub async fn update_state(
     sqlx::query(
         "UPDATE responses
          SET state = $2, scores_due_at = clock_timestamp() + make_interval(secs => $3),
+             scored = scored OR $2 = 'settled',
              reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
          WHERE response_id = $1",
     )
@@ -635,6 +601,18 @@ pub async fn update_state(
     if let Some(left) = left {
         queue::insert_after(transaction, Kind::Marks, left).await?;
     }
+    Ok(())
+}
+
+/// Has the kernel hold no scores of `response`, since a rescoring let them go.
+async fn update_let_go(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE responses SET scored = false WHERE response_id = $1")
+        .bind(response)
+        .execute(transaction)
+        .await?;
     Ok(())
 }
 

@@ -1,18 +1,21 @@
 /**
  * The mark of a response: a button for each mark it may be given, the same
- * by a key, and one more press that records it, since a mark recorded is
- * not taken back. A comment waits until it is asked for.
+ * by a key, and one more press, which records it. A mark given before stands
+ * in the form, and that press changes it, or keeps it as it is. A comment
+ * waits until it is asked for.
  */
 import type {
   OutcomeToMark,
+  OwnMark,
   RecordedMark,
   TakenResponse,
 } from "@provatia/platform-client";
 import { type ReactNode, useId, useState } from "react";
 
-import { useOperation } from "../../../api/operation.ts";
+import { type Read, useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
 import { Button, TextField } from "../../../components/index.ts";
+import { useDrafts } from "../../../forms/draft-store.tsx";
 import { useSentDraft } from "../../../forms/drafts.tsx";
 import { Details } from "../../../forms/form.tsx";
 import { useKeys, useKeysSetting } from "../../../keys.ts";
@@ -24,6 +27,7 @@ import {
   examinationsStrings,
 } from "../../../locales/part-strings.ts";
 import { SavedForm } from "../saved-form.tsx";
+import { useWrittenMark } from "./last-mark.tsx";
 import { afterKey, wholeMarks } from "./mark.ts";
 
 /** The lines a comment starts with. */
@@ -78,44 +82,61 @@ function isGivenByButtons(outcome: OutcomeToMark): boolean {
   return outcome.base_type === "integer" && wholeMarks(outcome).length > 0;
 }
 
-/** A mark as it is entered. */
+/** What is entered of a mark, in place of what was given before. */
 interface EnteredMark {
   /** The value of each outcome, by its identifier. */
   readonly values: Readonly<Record<string, string>>;
-  readonly comment: string;
+  readonly comment?: string;
 }
 
 /** A mark of which nothing is entered. */
-const NO_MARK: EnteredMark = { values: {}, comment: "" };
+const NO_MARK: EnteredMark = { values: {} };
 
 /** The key under which the mark of `response` is kept while it is entered. */
 export function markDraft(response: string): string {
   return `mark ${response}`;
 }
 
-/** The form that records a mark of `taken`, which `onRecorded` is told. */
+/**
+ * The form that records a mark of `taken`, or changes the one its marker gave
+ * it, which `onRecorded` is told.
+ */
 export function MarkForm({
   taken,
+  read,
   onRecorded,
+  onKept,
 }: {
   readonly taken: TakenResponse;
+  /** What `taken` was read as. */
+  readonly read: Read;
   readonly onRecorded: (mark: string) => void;
+  /** Called once the marker leaves the mark they gave as it is. */
+  readonly onKept: () => void;
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
   const words = areaStrings.marking;
   const language = useLanguage();
   const recording = useOperation();
   const [, setKeysOn] = useKeysSetting();
+  const drafts = useDrafts();
+  const draft = markDraft(taken.id);
   const {
-    draft: { values, comment },
+    draft: entered,
     setDraft: setMark,
     isSaving,
     save,
-  } = useSentDraft(markDraft(taken.id), NO_MARK);
+  } = useSentDraft(draft, NO_MARK);
   const id = useId();
   const [isRecorded, setIsRecorded] = useState(false);
   const [active, setActive] = useState(0);
-  const { outcomes } = taken;
+  const { outcomes, own_mark: own } = taken;
+  const written = useWrittenMark();
+  const before = (...of: readonly OutcomeToMark[]) =>
+    written(
+      own?.values ?? {},
+      of.map(({ identifier }) => identifier),
+    );
   const isAlone = outcomes.length === 1;
   const rules = {
     "/comment": words.commentRule,
@@ -126,7 +147,9 @@ export function MarkForm({
       ]),
     ),
   };
-  const valueOf = ({ identifier }: OutcomeToMark) => values[identifier] ?? "";
+  const valueOf = (outcome: OutcomeToMark) =>
+    entered.values[outcome.identifier] ?? before(outcome);
+  const comment = entered.comment ?? own?.comment ?? "";
   const give = (outcome: OutcomeToMark, value: string) => {
     setActive(outcomes.indexOf(outcome));
     setMark((before) => ({
@@ -135,23 +158,30 @@ export function MarkForm({
     }));
   };
   const given = outcomes.map(valueOf).join(" + ");
+  const isWhole = outcomes.every((outcome) => valueOf(outcome) !== "");
+  const isOtherMark = outcomes.some(
+    (outcome) =>
+      enteredPoints(valueOf(outcome)) !== own?.values[outcome.identifier],
+  );
+  const isKept = !isOtherMark && comment === (own?.comment ?? "");
 
   const record = async () => {
-    const recorded = await recording.send<RecordedMark>(
-      "POST",
-      `/v1/responses/${taken.id}/marks`,
-      {
-        body: {
-          values: Object.fromEntries(
-            outcomes.map((outcome) => [
-              outcome.identifier,
-              enteredPoints(valueOf(outcome)),
-            ]),
-          ),
-          ...(comment.trim() === "" ? {} : { comment }),
-        },
-      },
-    );
+    const body = {
+      values: Object.fromEntries(
+        outcomes.map((outcome) => [
+          outcome.identifier,
+          enteredPoints(valueOf(outcome)),
+        ]),
+      ),
+      ...(comment.trim() === "" ? {} : { comment }),
+    };
+    const path = `/v1/responses/${taken.id}`;
+    const recorded = await (own === undefined
+      ? recording.send<RecordedMark>("POST", `${path}/marks`, { body })
+      : recording.send<OwnMark>("PUT", `${path}/own-mark`, {
+          body,
+          changes: read,
+        }));
     if (recorded !== undefined) {
       setIsRecorded(true);
       onRecorded(given);
@@ -160,8 +190,17 @@ export function MarkForm({
   };
   // Once it is recorded, the next response is on its way.
   const isClosed = isSaving || isRecorded;
+  const leave = () => {
+    drafts.discard(draft);
+    onKept();
+  };
   const submit = () => {
-    if (!isClosed) {
+    if (isClosed) {
+      return;
+    }
+    if (isKept) {
+      leave();
+    } else {
       save(record);
     }
   };
@@ -179,7 +218,12 @@ export function MarkForm({
       }
       return true;
     }
-    const typed = afterKey(outcome, valueOf(outcome), key);
+    // The first digit starts a mark in place of the one given before.
+    const typed = afterKey(
+      outcome,
+      entered.values[outcome.identifier] ?? "",
+      key,
+    );
     if (typed !== undefined) {
       give(outcome, typed);
     }
@@ -195,15 +239,28 @@ export function MarkForm({
       onSubmit={submit}
       buttons={
         <>
-          <Button
-            variant="primary"
-            type="submit"
-            {...(areKeysOn ? { shortcut: "Enter" } : {})}
-          >
-            {outcomes.some((outcome) => valueOf(outcome) === "")
-              ? words.record
-              : words.recordMark(given)}
-          </Button>
+          <div className="staff-actions">
+            <Button
+              variant="primary"
+              type="submit"
+              {...(areKeysOn ? { shortcut: "Enter" } : {})}
+            >
+              {!isWhole
+                ? words.record
+                : own === undefined
+                  ? words.recordMark(given)
+                  : isKept
+                    ? words.keepMark(given)
+                    : isOtherMark
+                      ? words.changeMark(before(...outcomes), given)
+                      : words.saveComment}
+            </Button>
+            {own === undefined || isKept ? null : (
+              <Button variant="text" onPress={leave}>
+                {words.keepMark(before(...outcomes))}
+              </Button>
+            )}
+          </div>
           <p className="staff-keys">
             {areKeysOn ? words.keysOn : null}{" "}
             <Button variant="text" onPress={() => setKeysOn(!areKeysOn)}>

@@ -156,6 +156,13 @@ When a value, a label, or a range that an issued report holds changes, by a mark
 - **WHEN** a rescoring changes an item's outcome `RAW` that the examination does not give its candidates, and no value a report shows
 - **THEN** every report keeps its number
 
+### Requirement: Report of a result that is final no more
+Where the result of an issued report is `final` no more, since a mark of it was let go or its cohort scores count no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"), the assessment platform SHALL withdraw the report within 60 seconds, and SHALL issue another once the result is `final`. While cohort scores are being computed, it SHALL leave each report of the examination as it is, so that one whose values they leave keeps its number.
+
+#### Scenario: Cohort scores computed again to the same values
+- **WHEN** an administrator has the cohort scores of an examination computed again whose released results are issued as reports, and no score changes
+- **THEN** every report keeps its number
+
 ### Requirement: Report of a renamed organisation
 A report SHALL name the organisation as it was named when the report was issued. Renaming the organisation SHALL withdraw no report, and a report issued after it SHALL hold the new name.
 
@@ -259,6 +266,10 @@ Before the reports, the document of an examination or of a room SHALL list each 
 #### Scenario: Candidates who have none
 - **WHEN** a staff member downloads in Indonesian the reports of an examination in which the entry 1 made no attempt, and the attempt of the entry 7 awaits a mark
 - **THEN** the first page lists 1 with "Tidak mengerjakan" and 7 with "Belum final", each with its candidate's name and reference, and neither has a page
+
+#### Scenario: Cohort score that counts no more
+- **WHEN** a staff member downloads in Indonesian the reports of an examination in which the entry 9 is released and has no report, while its cohort scores count no more (`specs/platform/cohort-scoring`)
+- **THEN** the first page lists 9 with "Belum final"
 
 #### Scenario: Absent candidate of another room
 - **WHEN** a staff member with the roles `invigilator` and `results`, assigned to the room "Lab 2" alone, downloads the reports of an examination in whose room "Lab 3" the result of one candidate is not released, and the others, one of them withdrawn, made no attempt

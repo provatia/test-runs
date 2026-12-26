@@ -1,7 +1,7 @@
 //! The result of one attempt, read with `results:read`, and what the attempt
 //! asked and its candidate answered, for whoever may read that.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -18,14 +18,14 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::Standing;
-use super::annulments;
 use super::candidate::{CandidateOutcome, outcomes_read};
 use super::endpoints::{TestOutcome, identifiers, outcomes};
 use super::outcomes::{EngineOutcome, entity_tag};
 use super::ranks::{self, Placed};
 use super::rescorings::NotRescored;
 use super::revisions::{self, Revision};
+use super::standing::{item_counts, settle_items};
+use super::{Standing, annulments, settle};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{authorized, authorized_either};
@@ -333,16 +333,16 @@ pub(crate) async fn get(
     PathId(id): PathId<AttemptId>,
 ) -> Result<Tagged<ResultOfOneAttempt>, ApiError> {
     let attempt = provatia_kernel_client::AttemptId::from(id.to_string());
-    let organization = authenticated.organization();
+    let (organization, actor) = (authenticated.organization(), authenticated.actor());
     let unknown = || ApiError::not_found(format!("no completed attempt is {id}"));
-    let (mut transaction, held) = authorized(
-        state.pool(),
-        organization,
-        authenticated.actor(),
-        Scope::ResultsRead,
-    )
-    .await?;
-    let (entry, examination, admitted) = held_attempt(&mut transaction, &attempt)
+    let (mut transaction, held) =
+        authorized(state.pool(), organization, actor, Scope::ResultsRead).await?;
+    let HeldAttempt {
+        entry,
+        examination,
+        admitted,
+        attempt: held_attempt,
+    } = held_attempt(&mut transaction, &attempt)
         .await?
         .ok_or_else(unknown)?;
     let record = candidates::load(&mut transaction, entry.candidate_record)
@@ -372,8 +372,15 @@ pub(crate) async fn get(
         client.get_result(&attempt),
         client.get_result_answers(&attempt),
     );
-    let result = kernel::if_held(result)?.ok_or_else(unknown)?;
-    let answers = kernel::if_held(answers)?.ok_or_else(unknown)?;
+    let mut result = kernel::if_held(result)?.ok_or_else(unknown)?;
+    let mut answers = kernel::if_held(answers)?.ok_or_else(unknown)?;
+    let status = settle(&mut result, &examination, &held_attempt);
+    settle_items(&mut result.items, &examination, &held_attempt);
+    for answer in &mut answers {
+        if !item_counts(&examination, &held_attempt, &answer.key) {
+            answer.correct = None;
+        }
+    }
     let (test, test_version) = examination.settings.tested();
     let scored_by = (&test, result.scored_test_version);
     let (offered, description, earlier) = tokio::try_join!(
@@ -387,18 +394,10 @@ pub(crate) async fn get(
         let key = (&test, test_version);
         readings::record(&state, &authenticated, Scope::ResultsRead, key).await?;
     }
-    let status = if is_cancelled(&admitted, &attempt) {
-        Standing::Cancelled
-    } else {
-        Standing::of(&result, &examination.settings.cohort_scores).with_cohort_scores(
-            &examination,
-            &attempt,
-            &awaiting_marks(&marked),
-        )
-    };
     let awaited = &result.unsettled_outcomes;
     let read_rank = examination.settings.rank.as_ref();
-    let rank = rank.and_then(|computed| computed.unless_changed(read_rank, &result.test_outcomes));
+    let beside = (status, &result.test_outcomes);
+    let rank = rank.and_then(|computed| computed.beside_one(read_rank, beside));
     let cohort_scores = &examination.settings.cohort_scores;
     let tag = entity_tag(&result, &description, cohort_scores);
     let view = ResultOfOneAttempt {
@@ -426,15 +425,6 @@ pub(crate) async fn get(
         items: items(answers, result, (&marked, marks), with_answers),
     };
     Ok(Tagged::new(tag, view))
-}
-
-/// The attempts of `marked` with a response that is not settled.
-fn awaiting_marks(marked: &[marking::HeldResponse]) -> BTreeSet<provatia_kernel_client::AttemptId> {
-    marked
-        .iter()
-        .filter(|response| response.state != marking::ResponseState::Settled)
-        .map(|response| response.attempt.clone())
-        .collect()
 }
 
 /// The items of `result`, each of `answers` with what the result recorded of
@@ -541,10 +531,13 @@ pub(crate) async fn get_item(
         || ApiError::not_found(format!("no item of a completed attempt {attempt} is {key}"));
     let organization = authenticated.organization();
     let attempt = provatia_kernel_client::AttemptId::from(attempt.to_string());
-    let client = with_answers(&state, &authenticated, &attempt, unknown).await?;
-    let recorded = kernel::if_held(client.get_result_scores(&attempt).await)?
+    let (client, held) = with_answers(&state, &authenticated, &attempt, unknown).await?;
+    let mut recorded = kernel::if_held(client.get_result_scores(&attempt).await)?
         .and_then(|result| result.items.into_iter().find(|item| item.key == key))
         .ok_or_else(unknown)?;
+    if !item_counts(&held.examination, &held.attempt, &key) {
+        recorded.unsettled_outcomes = recorded.outcomes.keys().cloned().collect();
+    }
     let version = (&recorded.item, recorded.scored_version);
     let described = state
         .descriptions
@@ -611,7 +604,7 @@ pub(crate) async fn get_file(
     let unknown = || ApiError::not_found(format!("no file of the attempt {attempt} is {file}"));
     let attempt = provatia_kernel_client::AttemptId::from(attempt.to_string());
     let file = provatia_kernel_client::FileId::from(file.to_string());
-    let client = with_answers(&state, &authenticated, &attempt, unknown).await?;
+    let (client, _) = with_answers(&state, &authenticated, &attempt, unknown).await?;
     let result = kernel::if_held(client.get_result(&attempt).await)?.ok_or_else(unknown)?;
     if !result
         .items
@@ -626,23 +619,23 @@ pub(crate) async fn get_file(
 }
 
 /// A client of the kernel for a request of `authenticated` that reads what
-/// `attempt` asked and what its candidate wrote: refused unless
-/// [`reads_answers`] holds of it, and answered with `unknown` unless an entry
-/// of its organisation made `attempt`.
+/// `attempt` asked and what its candidate wrote, and what is held of the
+/// attempt: refused unless [`reads_answers`] holds of it, and answered with
+/// `unknown` unless an entry of its organisation made `attempt`.
 async fn with_answers(
     state: &ApiState,
     authenticated: &Authenticated,
     attempt: &provatia_kernel_client::AttemptId,
     unknown: impl FnOnce() -> ApiError,
-) -> Result<Client, ApiError> {
+) -> Result<(Client, HeldAttempt), ApiError> {
     let (organization, actor) = (authenticated.organization(), authenticated.actor());
     let (_, held) = authorized(state.pool(), organization, actor, Scope::ResultsRead).await?;
     let either = [Scope::ContentRead, Scope::ResultsRelease];
     let mut transaction = authorized_either(state.pool(), organization, actor, either).await?;
-    let (_, examination, _) = held_attempt(&mut transaction, attempt)
+    let of = held_attempt(&mut transaction, attempt)
         .await?
         .ok_or_else(unknown)?;
-    if !reads_answers(&held, &examination) {
+    if !reads_answers(&held, &of.examination) {
         return Err(ApiError::new(
             Code::ExaminationNotClosed,
             "until the examination is closed, its questions are read with `content:read`",
@@ -650,16 +643,26 @@ async fn with_answers(
     }
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    Ok(client)
+    Ok((client, of))
 }
 
-/// The entry that made `attempt`, of the organisation `transaction` acts for,
-/// its examination, and the entry's attempts, in the order they started;
-/// `None` for an attempt of no entry.
+/// An attempt that an entry made, with what its result is read by.
+pub(super) struct HeldAttempt {
+    pub(super) entry: Entry,
+    /// The examination of the entry.
+    pub(super) examination: Examination,
+    /// Every attempt of the entry, in the order they started.
+    pub(super) admitted: Vec<AdmittedAttempt>,
+    /// The one it is.
+    pub(super) attempt: AdmittedAttempt,
+}
+
+/// What is held of `attempt`, of the organisation `transaction` acts for; `None`
+/// for an attempt of no entry.
 pub(super) async fn held_attempt(
     transaction: &mut PgConnection,
     attempt: &provatia_kernel_client::AttemptId,
-) -> Result<Option<(Entry, Examination, Vec<AdmittedAttempt>)>, sqlx::Error> {
+) -> Result<Option<HeldAttempt>, sqlx::Error> {
     let Some(entry) = entries::load_by_attempt(transaction, attempt).await? else {
         return Ok(None);
     };
@@ -670,14 +673,11 @@ pub(super) async fn held_attempt(
         .await?
         .remove(&entry.id)
         .unwrap_or_default();
-    Ok(Some((entry, examination, admitted)))
-}
-
-/// Whether the candidate cancelled the result of `attempt`, one of
-/// `admitted`.
-pub(super) fn is_cancelled(
-    admitted: &[AdmittedAttempt],
-    attempt: &provatia_kernel_client::AttemptId,
-) -> bool {
-    (admitted.iter()).any(|admitted| admitted.id == *attempt && admitted.cancelled())
+    let made = admitted.iter().find(|admitted| admitted.id == *attempt);
+    Ok(made.cloned().map(|attempt| HeldAttempt {
+        entry,
+        examination,
+        admitted,
+        attempt,
+    }))
 }

@@ -19,7 +19,8 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 
 use super::candidate::{CandidateResult, candidate_results};
-use super::{read_described, releases, with_result};
+use super::files::refuse_passing;
+use super::{read_described, releases};
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::last_completed;
 use crate::api::change::{Changed, change_in};
@@ -103,11 +104,9 @@ pub(crate) async fn read(
     let last = last.clone();
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let last = vec![last];
     let reader = (&state, &client);
-    let (results, versions) =
-        read_described(reader, organization, &examination, &with_result(&last)).await?;
-    candidate_results(&examination, (&versions, results), (last, None))
+    let (results, versions) = read_described(reader, organization, &examination, &[&last]).await?;
+    candidate_results(&examination, (&versions, results), (vec![last], None))
         .pop()
         .map(Json)
         .ok_or_else(|| ApiError::not_found("the kernel holds the result no more"))
@@ -129,7 +128,7 @@ pub(crate) async fn read(
     responses(
         (status = 200, description = "The choice made", body = ChosenResult),
         (status = 404, description = "No completed attempt of the entry has the identifier: `not_found`"),
-        (status = 409, description = "The candidate made the other choice already: `result_chosen`; or the examination offers no choice, or is closed: `choice_closed`"),
+        (status = 409, description = "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; or no result of it counts while it is rescored: `rescoring_in_progress`"),
         (status = 422, description = "`choice` is missing or invalid: `invalid_request`"),
         KernelProblems,
     ),
@@ -205,6 +204,7 @@ async fn record_choice(
     if !examination.choosing() {
         return Err(choice_closed(&examination));
     }
+    refuse_passing(examination.id, examination.held_back)?;
     if opened.is_some_and(|opened| opened != examination.settings.candidates_read) {
         return Ok(Changed::unchanged(None));
     }

@@ -48,7 +48,7 @@ pub(super) async fn list(
 ) -> Result<Vec<AnnulledItem>, sqlx::Error> {
     sqlx::query_as(
         "SELECT content_id, actor, actor_id, asked_at, reason FROM rescorings
-         WHERE examination_id = $1 AND reason IS NOT NULL AND recorded_at IS NOT NULL
+         WHERE examination_id = $1 AND reason IS NOT NULL AND number IS NOT NULL
          ORDER BY asked_at, rescoring_id",
     )
     .bind(examination)

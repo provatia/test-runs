@@ -17,6 +17,7 @@ import type {
   ExaminationInFull,
   ExaminationOfQuestion,
   Group,
+  LastMark,
   ListedContent,
   ListedExamination,
   MarkingProgress,
@@ -1101,6 +1102,15 @@ const RESPONSES = {
   ESSAY: { base: { string: "The air scatters blue light more than red." } },
 };
 
+/** The mark that the marker gave last. */
+const LAST_MARK: LastMark = {
+  response: identifier("rsp", 2),
+  item: "sky",
+  number: 12,
+  title: "Why the sky is blue",
+  values: { SCORE: 3 },
+};
+
 /** The response taken. */
 export const TAKEN: TakenResponse = {
   id: RESPONSE,
@@ -1115,7 +1125,9 @@ export const TAKEN: TakenResponse = {
     { identifier: "SCORE", base_type: "float", minimum: 0, maximum: 5 },
   ],
   comment_shown: false,
+  stands_at_once: false,
   reservation_ends_at: "2027-01-11T02:50:00Z",
+  last_mark: LAST_MARK,
 };
 
 /** The result of one attempt, which is final. */
@@ -1208,10 +1220,11 @@ const PROGRESS: MarkingProgress = {
         awaiting_second_mark: 0,
         awaiting_adjudication: 1,
         awaiting_others: 0,
-        settled: 25,
+        marked: 25,
       },
     },
   ],
+  last_mark: LAST_MARK,
 };
 
 /** The access codes of the entries. */

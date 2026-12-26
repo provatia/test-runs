@@ -9,6 +9,7 @@ pub(crate) mod corrected_content;
 pub(crate) mod documents;
 pub(crate) mod endpoints;
 pub(crate) mod export;
+pub(crate) mod files;
 pub(crate) mod of_attempt;
 pub(crate) mod outcomes;
 pub mod ranks;
@@ -17,6 +18,7 @@ pub mod rescoring_changes;
 pub mod rescorings;
 mod revisions;
 pub mod right_answers;
+mod standing;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
@@ -24,87 +26,38 @@ use std::sync::Arc;
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
     AttemptId, AttemptResult, Client, ContentDescription, DeliveryId, QtiIdentifier, QtiValue,
-    RequestError, ResultQuery, ResultStatus,
+    RequestError, ResultQuery,
 };
+use serde::de::IgnoredAny;
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 
+pub use self::standing::Standing;
+pub(crate) use self::standing::settle;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::examinations::Examination;
 use crate::examinations::entries::AdmittedAttempt;
-use crate::id::OrganizationId;
+use crate::id::{ExaminationId, OrganizationId};
 use crate::kernel::{ATTEMPTS_A_REQUEST, if_held};
 use crate::state::ApiState;
 use crate::turns::{SharedTurn, SharedTurns, TURN_WAIT};
 
-provatia_api::named_values! {
-    /// Where an attempt's result stands.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Standing(
-        "a status of a result",
-        "Where an attempt's result stands: the attempt in progress, the result awaiting a mark, \
-         awaiting only the cohort scores of its examination, awaiting another score from outside \
-         the test, final, or cancelled by its candidate."
-    ) {
-        /// The attempt is not completed.
-        InProgress = "in_progress",
-        /// The result awaits a mark.
-        AwaitingMarking = "awaiting_marking",
-        /// The result awaits only the cohort scores of its examination.
-        AwaitingCohortScores = "awaiting_cohort_scores",
-        /// The result awaits another score from outside the test, as one its
-        /// CAT engine left out, which staff give.
-        AwaitingOutcome = "awaiting_outcome",
-        /// The result is final.
-        Final = "final",
-        /// The result is cancelled by its candidate, and never released.
-        Cancelled = "cancelled",
-    }
-}
-
-impl Standing {
-    /// Where `result`, of an examination that states `scores`, stands.
-    pub(crate) fn of<Items>(result: &AttemptResult<Items>, scores: &[CohortScore]) -> Self {
-        if result.status == ResultStatus::Final {
-            Self::Final
-        } else if left_out(result, scores).next().is_some() {
-            Self::AwaitingOutcome
-        } else {
-            Self::AwaitingMarking
-        }
-    }
-
-    /// Where the result of `attempt`, of `examination`, stands, which the
-    /// kernel holds at `self`: one that awaits a score in an examination
-    /// with cohort scores awaits those alone when `attempt` is none of
-    /// `awaiting_marks`, those with a response to mark that is not settled.
-    fn with_cohort_scores(
-        self,
-        examination: &Examination,
-        attempt: &AttemptId,
-        awaiting_marks: &BTreeSet<AttemptId>,
-    ) -> Self {
-        if self == Self::AwaitingMarking
-            && !examination.settings.cohort_scores.is_empty()
-            && !awaiting_marks.contains(attempt)
-        {
-            Self::AwaitingCohortScores
-        } else {
-            self
-        }
-    }
-}
-
-/// The test outcomes `result` awaits that none of `scores`, the cohort scores
-/// of its examination, targets, as one its CAT engine left out.
-pub(crate) fn left_out<'r, Items>(
-    result: &'r AttemptResult<Items>,
-    scores: &[CohortScore],
-) -> impl Iterator<Item = &'r QtiIdentifier> {
-    result
-        .awaiting_scores
-        .iter()
-        .filter(|outcome| !is_target(outcome.as_str(), scores))
+/// Has what waited while no result of `examination` counted go on, now that
+/// `transaction`, which holds the examination, has ended why: the computation
+/// of its ranks, and the comparison of a rescoring. Each waits on while another
+/// reason is left ([`HeldBack`](crate::examinations::HeldBack)), whose end calls
+/// this again. It is called after every other lock the transaction takes.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn resume(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), sqlx::Error> {
+    ranks::make_due(transaction, &[examination]).await?;
+    rescoring_changes::end_held_back(transaction, examination).await
 }
 
 /// The identifier of the item reference that `key`, of an item in a result,
@@ -117,20 +70,6 @@ pub(crate) fn reference_of(key: &str) -> &str {
 /// Whether one of `scores` targets the test outcome `outcome`.
 pub(crate) fn is_target(outcome: &str, scores: &[CohortScore]) -> bool {
     scores.iter().any(|score| score.target.as_str() == outcome)
-}
-
-/// Gives each of `results`, of `examination`, where it stands with the
-/// examination's cohort scores, as [`Standing::with_cohort_scores`] does.
-fn restate<Outcomes>(
-    results: &mut Results<Outcomes>,
-    examination: &Examination,
-    awaiting_marks: &BTreeSet<AttemptId>,
-) {
-    for (attempt, result) in results {
-        result.standing = result
-            .standing
-            .with_cohort_scores(examination, attempt, awaiting_marks);
-    }
 }
 
 /// The values of a test's outcomes, by identifier.
@@ -192,9 +131,9 @@ pub(crate) struct NumberedAttempt<Outcomes = Values> {
 }
 
 /// The attempts `admitted` of an entry, in the order they started, numbered,
-/// each completed one with its result, taken from `results`, which stands
-/// `cancelled` where its candidate cancelled it. One whose result the kernel
-/// holds no more, as of a candidate erased since it was read, is left out.
+/// each completed one with its result, taken from `results`. One whose result
+/// the kernel holds no more, as of a candidate erased since it was read, is
+/// left out.
 pub(crate) fn numbered<Outcomes>(
     admitted: Vec<AdmittedAttempt>,
     results: &mut Results<Outcomes>,
@@ -203,12 +142,7 @@ pub(crate) fn numbered<Outcomes>(
         .into_iter()
         .zip(1..)
         .filter_map(|(attempt, number)| {
-            let result = results.remove(&attempt.id).map(|mut result| {
-                if attempt.cancelled() {
-                    result.standing = Standing::Cancelled;
-                }
-                result
-            });
+            let result = results.remove(&attempt.id);
             (result.is_some() || !attempt.completed).then_some(NumberedAttempt {
                 number,
                 attempt,
@@ -253,26 +187,17 @@ pub(crate) async fn turn(
     })
 }
 
-/// The result of each completed attempt among `admitted`, of `examination`, as
-/// the kernel holds it now, read as many as a request may name at a time; one
-/// the kernel holds no more is left out.
-pub(crate) async fn read(
-    client: &Client,
-    examination: &Examination,
-    admitted: impl Iterator<Item = &AdmittedAttempt>,
-) -> Result<Results, RequestError> {
-    read_named(client, examination, &with_result(admitted), |values| values).await
-}
-
 /// Those of `admitted` that have a result, the completed ones.
-fn with_result<'a>(admitted: impl IntoIterator<Item = &'a AdmittedAttempt>) -> Vec<AttemptId> {
-    let completed = admitted.into_iter().filter(|attempt| attempt.completed);
-    completed.map(|attempt| attempt.id.clone()).collect()
+pub(crate) fn with_result<'a>(
+    admitted: impl IntoIterator<Item = &'a AdmittedAttempt>,
+) -> Vec<&'a AdmittedAttempt> {
+    let admitted = admitted.into_iter();
+    admitted.filter(|attempt| attempt.completed).collect()
 }
 
 /// The versions of a test that scored results, each as the kernel describes
 /// it: two while a rescoring goes on, or once it has skipped an attempt
-/// (`specs/platform/rescoring` "Results while a rescoring goes on").
+/// (`specs/platform/rescoring` "Version that gave a score").
 #[derive(Debug)]
 pub(crate) struct ScoringVersions(HashMap<u32, Arc<ContentDescription>>);
 
@@ -288,16 +213,16 @@ impl ScoringVersions {
     }
 }
 
-/// The result of each of `named`, as [`read_named`] gives it, with the versions
-/// of the test that scored them.
+/// The result of each of `named`, as [`read`] gives it, with the versions of the
+/// test that scored them.
 pub(crate) async fn read_described(
     (state, client): (&ApiState, &Client),
     organization: OrganizationId,
     examination: &Examination,
-    named: &[AttemptId],
+    named: &[&AdmittedAttempt],
 ) -> Result<(Results, ScoringVersions), ApiError> {
     let failed = |error| kernel::failure(&error);
-    let read = read_named(client, examination, named, |values| values).await;
+    let read = read(client, examination, named, |values| values).await;
     let results = read.map_err(failed)?;
     let (test, _) = examination.settings.tested();
     let scored_by: BTreeSet<u32> = results
@@ -313,11 +238,12 @@ pub(crate) async fn read_described(
 }
 
 /// The result of each of `named`, attempts of `examination`, that has one, as
-/// [`read`] gives it, with what `keep` gives of its outcomes.
-async fn read_named<Outcomes>(
+/// the kernel holds it now, with what `keep` gives of its outcomes, read as many
+/// as a request may name at a time.
+pub(crate) async fn read<Outcomes>(
     client: &Client,
     examination: &Examination,
-    named: &[AttemptId],
+    named: &[&AdmittedAttempt],
     keep: impl Fn(Values) -> Outcomes,
 ) -> Result<Results<Outcomes>, RequestError> {
     let mut results = Results::new();
@@ -326,24 +252,36 @@ async fn read_named<Outcomes>(
         return Ok(results);
     };
     for attempts in named.chunks(ATTEMPTS_A_REQUEST) {
-        let scores = &examination.settings.cohort_scores;
-        let read = read_pages(client, delivery, (attempts, scores), &keep).await;
+        let named: Vec<AttemptId> = attempts.iter().map(|attempt| attempt.id.clone()).collect();
         // The delivery is gone where the examination is being deleted.
-        results.extend(if_held(read)?.into_iter().flatten());
+        let read = if_held(read_pages(client, delivery, &named).await)?;
+        let read = read.into_iter().flatten();
+        results.extend(read.filter_map(|mut result| {
+            let attempt = attempts
+                .iter()
+                .find(|attempt| attempt.id == result.attempt)?;
+            let kept = TestResult {
+                standing: settle(&mut result, examination, attempt),
+                completed_at: result.completed_at,
+                scored_test_version: result.scored_test_version,
+                outcomes: keep(result.test_outcomes),
+                unsettled: result.unsettled_outcomes,
+                sections_cut_short: result.sections_cut_short,
+            };
+            Some((result.attempt, kept))
+        }));
     }
     Ok(results)
 }
 
-/// The results of `attempts`, of `delivery`, read a page at a time: a page
-/// may end early; its examination states `scores`. `keep` gives what is kept of
-/// the outcomes of each.
-async fn read_pages<Outcomes>(
+/// The results of `attempts`, of `delivery`, without their items, read a page
+/// at a time: a page may end early.
+async fn read_pages(
     client: &Client,
     delivery: &DeliveryId,
-    (attempts, scores): (&[AttemptId], &[CohortScore]),
-    keep: impl Fn(Values) -> Outcomes,
-) -> Result<Results<Outcomes>, RequestError> {
-    let mut results = Results::new();
+    attempts: &[AttemptId],
+) -> Result<Vec<AttemptResult<Option<IgnoredAny>>>, RequestError> {
+    let mut results = Vec::with_capacity(attempts.len());
     // A list that names no attempt is of every result.
     if attempts.is_empty() {
         return Ok(results);
@@ -355,17 +293,7 @@ async fn read_pages<Outcomes>(
             cursor: cursor.as_ref(),
         };
         let page = client.list_results(delivery, &query).await?;
-        results.extend(page.data.into_iter().map(|result| {
-            let kept = TestResult {
-                standing: Standing::of(&result, scores),
-                completed_at: result.completed_at,
-                scored_test_version: result.scored_test_version,
-                outcomes: keep(result.test_outcomes),
-                unsettled: result.unsettled_outcomes,
-                sections_cut_short: result.sections_cut_short,
-            };
-            (result.attempt, kept)
-        }));
+        results.extend(page.data);
         cursor = page.next_cursor;
         if cursor.is_none() {
             return Ok(results);
@@ -424,8 +352,11 @@ mod tests {
         );
         let named = ["att_1", "att_2"].map(|id| AttemptId::from(id.to_owned()));
         let delivery = DeliveryId::from("dlv_1".to_owned());
-        let read = read_pages(&client, &delivery, (&named, &[]), |values| values).await;
+        let read = read_pages(&client, &delivery, &named).await;
         let read = read.expect("the kernel answers");
-        assert!(read.keys().eq(&named), "{read:?}");
+        assert!(
+            read.iter().map(|result| &result.attempt).eq(&named),
+            "{read:?}"
+        );
     }
 }

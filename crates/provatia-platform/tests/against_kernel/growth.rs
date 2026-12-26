@@ -1754,10 +1754,11 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
     );
 }
 
-/// What two markers send for one response, of whom the second settles it,
-/// and an administrator who then corrects its score. Each request asks the
-/// kernel for the result and the delivery, since a rescoring may have changed
-/// the range of the score, and one that gives the score for the result again.
+/// What two markers send for one response, of whom the second settles it and
+/// then changes their mark, and an administrator who corrects its score. Each
+/// request asks the kernel for the result and the delivery, since a rescoring
+/// may have changed the range of the score, and one that gives the score for the
+/// result again.
 #[tokio::test]
 async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     let mut members = open_window();
@@ -1790,8 +1791,12 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     let mark = counted.count_of(published.mark(&second, response, &four));
     sent.push(("second mark", mark.await.1));
     let correction = json!({ "outcome": "SCORE", "value": 5, "reason": "Appeal upheld" });
-    let response = format!("/v1/responses/{response}");
+    let path = format!("/v1/responses/{response}");
     let instance = &published.instance;
+    let read = instance.tag_of(&path, &second).await;
+    let change = published.change_mark_tagged(&second, response, read.as_deref(), &three);
+    sent.push(("change of a mark", counted.count_of(change).await.1));
+    let response = path;
     let read = instance
         .tag_of(&format!("{response}/marks"), &administrator)
         .await;
@@ -1807,11 +1812,12 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     assert_eq!(
         counts,
         [
-            ("take", 21, 3),
-            ("first mark", 27, 2),
-            ("take by the second", 21, 3),
-            ("second mark", 39, 5),
-            ("correction", 40, 5),
+            ("take", 23, 3),
+            ("first mark", 24, 2),
+            ("take by the second", 23, 3),
+            ("second mark", 36, 5),
+            ("change of a mark", 46, 5),
+            ("correction", 43, 5),
         ],
         "{sent:#?}"
     );

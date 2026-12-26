@@ -609,6 +609,40 @@ export function screens(
           },
         },
       },
+      "response to mark, read at once by its candidate": {
+        at: AT.taken,
+        answers: {
+          [`GET /v1/responses/${TAKEN.id}`]: {
+            ...TAKEN,
+            last_mark: undefined,
+            stands_at_once: true,
+          },
+        },
+      },
+      "response marked, its mark changed": {
+        at: `${AT.taken}?held=sky%2F${TAKEN.id}`,
+        answers: {
+          [`GET /v1/responses/${TAKEN.id}`]: {
+            ...TAKEN,
+            reservation_ends_at: null,
+            own_mark: {
+              id: "mrk_06hzp1s9q4d4m8qz7v3d5r8001",
+              response: TAKEN.id,
+              values: { SCORE: 3 },
+              marked_at: "2027-01-11T02:18:00Z",
+            },
+            last_mark: {
+              ...TAKEN.last_mark,
+              item: "drawing",
+              number: 14,
+              values: { SCORE: 5 },
+            },
+          },
+        },
+        then: async (page) => {
+          await page.getByRole("button", { name: "4", exact: true }).click();
+        },
+      },
     },
     "/examinations/:examination/results": {
       results: { at: `${AT.closed}/results` },

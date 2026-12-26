@@ -36,7 +36,11 @@ import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
 import { LeastRight } from "./least-right.tsx";
 import { Release } from "./release.tsx";
 import { ReportsDownload } from "./reports-download.tsx";
-import { useScoresAtWork, useUntilEnded } from "./scores-at-work.tsx";
+import {
+  CohortScoresAwaited,
+  useScoresAtWork,
+  useUntilEnded,
+} from "./scores-at-work.tsx";
 import { resultsWorkbook } from "./workbook.ts";
 
 /**
@@ -327,6 +331,7 @@ export function ExaminationResults({
     >
       <RefusalNotice refusal={releasing.refusal} />
       <Progress examination={examination} onEnded={reload} />
+      <CohortScoresAwaited examination={examination.value} />
       {notRescored === 0 ? null : (
         <div className="staff-section">
           <Notice>{words.notRescoredCount(notRescored)}</Notice>

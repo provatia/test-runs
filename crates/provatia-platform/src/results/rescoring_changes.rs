@@ -4,9 +4,10 @@
 //! rescoring was asked for, but for those cancelled meanwhile. What stands is
 //! copied before the kernel is asked ([`begin`]), and compared once, when the
 //! follower takes in the end and has computed the ranks ([`end`]), or when the
-//! cohort scores are computed again after it ([`end_computed`]); rescorings of
-//! which one is asked for before another has ended are compared as one (design
-//! decision "What a rescoring changed is compared once, as it ends").
+//! results count again after it, their cohort scores computed or a further
+//! rescoring refused ([`end_held_back`]); rescorings of which one is asked for
+//! before another has ended are compared as one (design decision "What a
+//! rescoring changed is compared once, as it ends").
 //!
 //! Each holds the ranks of the examination against every change of them, and
 //! an entry that leaves its examination, or whose candidate is erased, takes
@@ -41,9 +42,9 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
-use crate::examinations::Examination;
-use crate::examinations::entries::{self, AdmittedAttempt};
+use crate::examinations::entries::{self, AdmittedAttempt, is_final};
 use crate::examinations::offered_test::described_scoring;
+use crate::examinations::{Examination, held_back};
 use crate::id::{AttemptId, EntryId, ExaminationId, ItemId, OrganizationId, RescoringId};
 use crate::state::ApiState;
 
@@ -76,9 +77,9 @@ pub(crate) fn score_identifiers(described: &ContentDescription) -> Vec<String> {
 }
 
 /// Copies what the results of `examination`, of the organisation
-/// `transaction` acts for, hold, for `rescoring`, which it has stored and the
-/// kernel is not asked for yet. What was copied for another stays while that
-/// one has not ended, or is not compared yet.
+/// `transaction` acts for, hold, for `rescoring`, which it is about to store
+/// and the kernel is not asked for yet. What was copied for another stays while
+/// that one has not ended, or is not compared yet.
 ///
 /// # Errors
 ///
@@ -111,12 +112,14 @@ pub(super) async fn begin(
     delete_held(transaction, examination).await?;
     // A result that awaits a mark holds no score that a rescoring could
     // change; one whose processing stopped may get one.
-    sqlx::query(
+    sqlx::query(concat!(
         "INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id,
                                                entry_id, numeric_outcomes, rank)
          SELECT attempt.organization_id, entry.examination_id, attempt.attempt_id,
                 attempt.entry_id,
-                CASE WHEN attempt.finalized_at IS NOT NULL THEN attempt.numeric_outcomes END,
+                CASE WHEN ",
+        is_final!("attempt"),
+        " THEN attempt.numeric_outcomes END,
                 ranked.rank
          FROM entries AS entry
          JOIN entry_attempts AS attempt USING (organization_id, entry_id)
@@ -126,8 +129,10 @@ pub(super) async fn begin(
                AND ranked.attempt_id = attempt.attempt_id
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND attempt.chosen IS DISTINCT FROM 'cancelled'
-           AND (attempt.finalized_at IS NOT NULL OR attempt.processing_stopped)",
-    )
+           AND (",
+        is_final!("attempt"),
+        " OR attempt.processing_stopped)"
+    ))
     .bind(examination)
     .execute(transaction)
     .await?;
@@ -137,8 +142,7 @@ pub(super) async fn begin(
 /// Compares the values of `outcomes`, and the ranks, of the results of
 /// `examination`, of the organisation `transaction` acts for, with what
 /// [`begin`] copied, once the last of its rescorings has ended and the ranks
-/// are computed: at once, or where its cohort scores are to be computed
-/// again, by that computation ([`end_computed`]).
+/// are computed: at once, or once its results count ([`end_held_back`]).
 ///
 /// # Errors
 ///
@@ -163,8 +167,7 @@ pub async fn end(
 }
 
 /// Whether a rescoring of `examination`, of the organisation `transaction`
-/// acts for, has ended and is compared only once its cohort scores are
-/// computed.
+/// acts for, has ended and is compared only once its results count.
 pub(crate) async fn load_awaiting(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -178,10 +181,9 @@ pub(crate) async fn load_awaiting(
     .await
 }
 
-/// Makes the comparison that [`end`] left to a computation of the cohort
-/// scores of `examination`, if it did, now that `transaction` has ended that
-/// computation, or found that none is to come.
-pub(crate) async fn end_computed(
+/// Makes the comparison that [`end`] left until the results of `examination`
+/// count, if it did, now that `transaction` may have them count.
+pub(super) async fn end_held_back(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<(), sqlx::Error> {
@@ -194,10 +196,10 @@ pub(crate) async fn end_computed(
 
 /// Compares the results of `examination`, whose ranks `transaction` has
 /// computed, and keeps what differs in the place of what the rescoring before
-/// changed. While a computation of its cohort scores is due, or a further
-/// rescoring runs that the kernel accepted after the end, it waits for the end
-/// of that. A rescoring that nothing was copied for, as one that another client
-/// of the kernel asked for, leaves nothing to say.
+/// changed. It waits while no result counts, as by a further rescoring, or by
+/// cohort scores that are awaited, without which each score and rank would be
+/// said to have gone. A rescoring that nothing was copied for, as one that
+/// another client of the kernel asked for, leaves nothing to say.
 async fn compare(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -205,19 +207,16 @@ async fn compare(
     // Of two asked for since the results were copied, the kernel may say of
     // each that it has ended: what stood before the first is held until the
     // next is asked for.
-    let ended: Option<(Vec<String>, bool, bool)> = sqlx::query_as(
+    let ended: Option<(Vec<String>, bool, bool)> = sqlx::query_as(concat!(
         "SELECT to_compare, cardinality(rescorings) > 0,
                 (SELECT count(*) > 1 FROM rescorings AS asked
                  WHERE asked.rescoring_id = ANY (comparison.held_for))
          FROM rescoring_comparisons AS comparison
-         WHERE examination_id = $1 AND to_compare IS NOT NULL
-           AND NOT EXISTS (SELECT FROM cohort_computations AS computation
-                           WHERE computation.examination_id = $1 AND computation.due_at IS NOT NULL)
-           AND NOT EXISTS (SELECT FROM rescorings AS asked
-                           WHERE asked.rescoring_id = ANY (comparison.held_for)
-                             AND asked.rescoring_id <> ALL (comparison.rescorings)
-                             AND asked.recorded_at IS NOT NULL)",
-    )
+         JOIN examinations AS examination USING (organization_id, examination_id)
+         WHERE examination_id = $1 AND to_compare IS NOT NULL AND ",
+        held_back!("examination"),
+        " IS NULL"
+    ))
     .bind(examination)
     .fetch_optional(&mut *transaction)
     .await?;
@@ -239,14 +238,16 @@ async fn compare(
     // `decimals::settled` has it. The difference with a missing rank or score
     // is NULL, which stands first in a descending order. Of an entry ranked by
     // another attempt since, no rank is said to have gone.
-    let (scores, ranks): (i64, i64) = sqlx::query_as(
+    let (scores, ranks): (i64, i64) = sqlx::query_as(concat!(
         "WITH compared AS (
              SELECT held.attempt_id, held.entry_id,
                     (SELECT jsonb_object_agg(key, round(value::numeric, 8))
                      FROM jsonb_each(held.numeric_outcomes) WHERE key = ANY($2)) AS scores_before,
                     (SELECT jsonb_object_agg(key, round(value::numeric, 8))
                      FROM jsonb_each(attempt.numeric_outcomes)
-                     WHERE key = ANY($2) AND attempt.finalized_at IS NOT NULL) AS scores_after,
+                     WHERE key = ANY($2) AND ",
+        is_final!("attempt"),
+        ") AS scores_after,
                     CASE WHEN coalesce(ranked.attempt_id, held.attempt_id) = held.attempt_id
                          THEN held.rank END AS rank_before,
                     CASE WHEN ranked.attempt_id = held.attempt_id THEN ranked.rank END AS rank_after
@@ -269,8 +270,8 @@ async fn compare(
              WHERE (scores_before, rank_before) IS DISTINCT FROM (scores_after, rank_after)
              RETURNING scores_before IS DISTINCT FROM scores_after AS score,
                        rank_before IS DISTINCT FROM rank_after AS rank)
-         SELECT count(*) FILTER (WHERE score), count(*) FILTER (WHERE rank) FROM changed",
-    )
+         SELECT count(*) FILTER (WHERE score), count(*) FILTER (WHERE rank) FROM changed"
+    ))
     .bind(examination)
     .bind(outcomes)
     .fetch_one(&mut *transaction)
@@ -619,8 +620,8 @@ fn in_binding(value: f64, base_type: Option<BaseType>) -> Value {
                    the rescoring ran is among the changes. Rescorings of which one was asked for before another had \
                    ended, or before the cohort scores were computed after it, are compared as one. The list is \
                    empty before a rescoring has ended, and once a program that is not the assessment platform has \
-                   the kernel rescore the delivery; while the cohort scores are computed after one, it is that of \
-                   the rescoring before. A result cancelled before the rescoring had ended, an entry \
+                   the kernel rescore the delivery; while the results await their cohort scores after one, it is \
+                   that of the rescoring before. A result cancelled before the rescoring had ended, an entry \
                    withdrawn since, and one whose candidate is erased are left out.",
     params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
     responses(

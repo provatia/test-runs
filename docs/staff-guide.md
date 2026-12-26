@@ -627,11 +627,12 @@ Markers, while responses wait. A marker sees no candidate's name.
 | When | Do |
 |---|---|
 | You can tell whose response it is, as by the handwriting | Press **Leave it to another marker** |
+| You gave the wrong mark | Press **Change** beside "You gave 3 last.", and the answer is there again. Press the right mark, and then **Change … to …**, or go back with **Keep …**. The answer before it is reached from there in the same way |
 | Two marks are too far apart | The question shows **Decide**. Your mark decides the score |
 | It says "… await another marker." | You have marked these. The second mark, or the decision between two, is somebody else's |
 | Keys get in the way | Press **Turn the keys off** |
 
-A response stays yours until the time shown, "Yours until …". A mark recorded is not taken back; an administrator [corrects a score](#correct-a-score).
+A response stays yours until the time shown, "Yours until …". You can change your mark until the result is released, unless an administrator has [corrected the score](#correct-a-score) or a third marker has begun to decide between two marks. Where results are released as soon as candidates end, the candidate reads your mark at once, and only an administrator can change it. The screen says so before you record it.
 
 ## Results
 
@@ -662,7 +663,7 @@ The first pages list whoever has no report, with the reason, such as "Not releas
 Press a candidate's name. The page answers a candidate who asks about their score, from the top down:
 
 1. **What the candidate reads**: their scores, each with its greatest value, and their rank, where candidates read it. A score that is still awaited says so.
-2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the exam stands beside the end, when it came into the result.
+2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the exam stands beside the end, when it came into the result. A mark that its marker changed says that it does not count.
 3. **Questions**: each with the answer given, the right one, and its points. A question the candidate never opened stands there too, so that the points add up. Where the test weighs its questions, as IELTS Writing counts Task 2 twice, they stand here before that. Press a question to see it as the candidate saw it.
 
 Where the examination issues score reports, **Download the score report** beside the name saves the one the candidate holds, to print it.
@@ -721,6 +722,8 @@ Released results change too. A mark stays, unless the version does not allow it,
 "Rescoring: … of … done." shows how far it is. Then **Results** says how many scores and ranks changed. Press that to read whose, with the score and the rank before and after, and **Download what changed** to keep the list: the next rescoring replaces it.
 
 A candidate whose score stayed may have another rank, because others moved. In an examination with cohort scores the list follows once these are computed again, within a minute.
+
+Until then every result of that examination says "Waits for the cohort scores", its candidate reads no score, and none can be released. That lasts while an answer waits for a marker again, or where the scores could not be computed: **Cohort scores** on the examination's page says why, and what to do.
 
 Some imported questions keep an old score, and **Results** then says "The rescoring left an old score in … results."
 

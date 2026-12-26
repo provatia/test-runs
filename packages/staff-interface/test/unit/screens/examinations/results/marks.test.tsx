@@ -36,19 +36,30 @@ async function rowsOf(marks: readonly Mark[]): Promise<readonly string[][]> {
   return rows().map((row) => [...row.cells].map((cell) => cell.innerText));
 }
 
-/** platform/marking#Mark that a rescoring has put outside the range */
-test("a mark that a rescoring has put outside the range is said not to count, and no column says so where each counts", async () => {
+/**
+ * platform/marking#Mark that a rescoring has put outside the range
+ * platform/staff-interface/results#Mark its marker changed
+ */
+test("a mark that a rescoring has put outside the range and one that its marker changed are said not to count, and no column says so where each counts", async () => {
   const refused = {
     ...COUNTED,
     id: "mrk_2",
     values: { SCORE: 5 },
     refused: "5 exceeds the declared maximum 4",
   };
+  const replaced = {
+    ...COUNTED,
+    id: "mrk_3",
+    replaced_at: "2027-01-17T02:02:00Z",
+  };
 
-  const [columns, outside, inside] = await rowsOf([refused, COUNTED]);
+  const [columns, ...rows] = await rowsOf([refused, replaced, COUNTED]);
   expect(columns?.at(-1)).toBe(WORDS.doesNotCount);
-  expect(outside?.at(-1)).toBe(WORDS.outsideRange);
-  expect(inside?.at(-1)).toBe("");
+  expect(rows.map((row) => row.at(-1))).toEqual([
+    WORDS.outsideRange,
+    WORDS.changedByMarker,
+    "",
+  ]);
 
   const [allCount] = await rowsOf([COUNTED]);
   expect(allCount).not.toContain(WORDS.doesNotCount);

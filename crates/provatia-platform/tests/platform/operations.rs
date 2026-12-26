@@ -237,6 +237,7 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
             ("GET", "/v1/responses/{response}/files/{file}"),
             ("DELETE", "/v1/responses/{response}/reservation"),
             ("POST", "/v1/responses/{response}/marks"),
+            ("PUT", "/v1/responses/{response}/own-mark"),
         ],
     ),
     (

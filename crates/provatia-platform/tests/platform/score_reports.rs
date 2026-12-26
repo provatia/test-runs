@@ -223,6 +223,24 @@ async fn each_entry_has_its_page_or_a_line_that_says_why_in_the_order_of_the_num
     assert_eq!(pages.len(), 5);
 }
 
+/// platform/score-reports#Cohort score that counts no more
+#[tokio::test]
+async fn a_released_entry_whose_cohort_score_is_awaited_is_listed_as_not_final() {
+    let (instance, results, examination, _) = examined().await;
+    sqlx::query(
+        r#"UPDATE examinations SET cohort_scores = '[{"method": "standardised",
+             "source": "SCORE", "mean": 500, "standard_deviation": 100, "target": "PU_STD"}]'"#,
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("a cohort score nothing has computed");
+
+    let answer = reports_of(&instance, &results, examination, None).await;
+
+    let of_the_ninth = ["9", "Budi Santoso", "2027-0046", "Belum final"];
+    assert!(listed(&Read::each(answer.body())).contains(&of_the_ninth.map(str::to_owned)));
+}
+
 /// platform/score-reports#Name in letters that no font has
 #[tokio::test]
 async fn a_report_in_letters_that_no_font_has_is_refused_by_their_name() {

@@ -93,7 +93,7 @@ flowchart LR
 | An operation can be taken back | Do it at once, say what was done, and offer to undo it for 6 seconds. The notice goes as soon as the next action has an answer of its own on the page |
 | It cannot | Name what it does and to whom, on the button too: "Release 29 results" |
 | It cannot, and someone waits for it, as for an admission | Do it at once, and say that it is done beside the name |
-| It cannot, and it is done a hundred times, as a mark | Show it on the button before it is done, and make that press the only one: "Record 3" |
+| It is done a hundred times, as a mark | Show it on the button before it is done, and make that press the only one: "Record 3". Name it beside what is next, with the way back to it: "You gave 3 last. Change" |
 | It concerns several | Do it to those the button counted as it was shown, and to nobody who came since |
 | Something is entered and not sent | Keep it while the page is open, and what takes long to enter in the browser too, and show it on return |
 | A form has usual answers | Fill them in. An examination is a sentence whose blanks are highlighted, and whose other words open when pressed |

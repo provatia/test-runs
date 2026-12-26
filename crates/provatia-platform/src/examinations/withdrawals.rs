@@ -184,10 +184,7 @@ pub(crate) async fn withdraw(
             // The browser admitted before its candidate's start starts nothing,
             // and one that reads the entry reads it no longer.
             admission::end_entry_tokens(transaction, held).await?;
-            // The first computation may have awaited a mark of this entry alone.
-            if cohort_scoring::load_awaited(transaction, examination).await? {
-                cohort_scoring::make_due(transaction, &[examination]).await?;
-            }
+            cohort_scoring::make_awaited_due(transaction, &[examination]).await?;
             Ok(Some(to))
         },
     )
@@ -253,7 +250,7 @@ pub(crate) async fn reinstate(
         // A computation made since the withdrawal left it out, and no result
         // is released without its scores.
         if entries::awaits_cohort_score(transaction, entry).await? {
-            cohort_scoring::restart(transaction, examination).await?;
+            cohort_scoring::make_due(transaction, &[examination]).await?;
         }
         Ok(Some(to))
     })

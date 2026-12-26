@@ -149,7 +149,7 @@ async fn a_report_holds_the_scores_that_hold_a_value_of_more_than_twenty_declare
 
 /// The reports of each entry of `published`, by entry, as an
 /// administrator lists its results.
-async fn listed(published: &Published, administrator: &str) -> Vec<(String, Value)> {
+pub(crate) async fn listed(published: &Published, administrator: &str) -> Vec<(String, Value)> {
     let results = published
         .instance
         .read(
@@ -498,18 +498,8 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     published.mark_essays(1).await;
     let first = issued(&published, &administrator, entry).await;
 
-    // Read from the database: no endpoint says that the reports a rescoring
-    // queued were checked.
-    let pool = &published.instance.database.pool;
     crate::rescoring::rescore_essay(&published, &administrator, 10).await;
-    within(ISSUED_WITHIN, || async {
-        let due: i64 = sqlx::query_scalar("SELECT count(*) FROM due_reports")
-            .fetch_one(pool)
-            .await
-            .expect("the reports due");
-        due == 0
-    })
-    .await;
+    all_checked(&published).await;
     let kept = listed(&published, &administrator).await;
     assert_eq!(kept[0].1.as_array().map(Vec::len), Some(1));
     assert_eq!(kept[0].1[0]["number"], first.as_str());
@@ -641,18 +631,20 @@ async fn checked_with(published: &Published, score_reports: bool) {
         .change(&json!({ "score_reports": score_reports }))
         .await;
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
-    let started = std::time::Instant::now();
-    loop {
+    all_checked(published).await;
+}
+
+/// Waits until no report of `published` is still to be checked, which no
+/// endpoint says.
+pub(crate) async fn all_checked(published: &Published) {
+    within(ISSUED_WITHIN, || async {
         let due: i64 = sqlx::query_scalar("SELECT count(*) FROM due_reports")
             .fetch_one(&published.instance.database.pool)
             .await
             .expect("the reports to check");
-        if due == 0 {
-            return;
-        }
-        assert!(started.elapsed() < Duration::from_secs(60), "{due} due");
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+        due == 0
+    })
+    .await;
 }
 
 /// platform/score-reports#Organisation renamed after the report

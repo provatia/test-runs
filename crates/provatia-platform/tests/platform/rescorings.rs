@@ -66,7 +66,7 @@ async fn description(Path((_, version)): Path<(String, u32)>) -> Json<Value> {
     }))
 }
 
-/// A closed examination of two released entries, whose rescoring goes on.
+/// A closed examination of two released entries, which the kernel scores again.
 struct Rescored {
     _kernel: LocalServer,
     /// What the kernel has rescored: at first the attempt of the first entry.
@@ -156,7 +156,7 @@ impl Rescored {
             .collect()
     }
 
-    /// Asks for the rescoring, and has the kernel's acceptance recorded.
+    /// Asks for the rescoring, which the kernel accepts.
     async fn ask(&self) {
         let pool = &self.instance.database.pool;
         let mut transaction = organization_transaction(pool, self.organization)
@@ -174,9 +174,12 @@ impl Rescored {
         .await
         .expect("the rescoring is asked for");
         transaction.commit().await.expect("the rescoring is stored");
-        self.change("UPDATE rescorings SET recorded_at = now()")
-            .await;
-        self.change("UPDATE examinations SET rescorings_ended = 0")
+        self.change("UPDATE rescorings SET number = 1").await;
+    }
+
+    /// Ends the rescoring, as the follower of the kernel's event log does.
+    async fn end(&self) {
+        self.change("UPDATE examinations SET scored_test_version = 2, rescorings_ended = 1")
             .await;
     }
 
@@ -229,55 +232,69 @@ fn score(result: &Value) -> [f64; 2] {
 /// platform/rescoring#Results read while a rescoring goes on
 /// platform/rescoring#Result of an attempt that a rescoring skipped
 #[tokio::test]
-async fn a_score_stands_beside_the_maximum_of_the_version_that_gave_it() {
+async fn a_score_is_read_once_its_rescoring_ends_beside_the_maximum_of_the_version_that_gave_it() {
     let rescored = Rescored::begun().await;
-    for ended in [false, true] {
-        if ended {
-            rescored
-                .change("UPDATE examinations SET scored_test_version = 2, rescorings_ended = 1")
-                .await;
-        }
+    // Each result, as its candidate, a list, and its own page give it.
+    let read = async || {
         let of_candidates = rescored.read_by_candidates().await;
-        let of_candidates = of_candidates
+        let of_candidates: Vec<Value> = of_candidates
             .into_iter()
             .map(|mut read| read["results"][0].take())
             .collect();
         let listed = rescored.listed().await;
-        let mut read = Vec::new();
-        let mut documented = Vec::new();
+        let mut alone = Vec::new();
         for attempt in &listed {
             let attempt = attempt["attempt"].as_str().expect("an attempt");
             let path = format!("/v1/attempts/{attempt}/result");
-            read.push(rescored.instance.read(&path, &rescored.session).await);
-            let path = format!("{path}/document");
-            let document = rescored.instance.get(&path, &rescored.session).await;
-            documented.push([4, 2].map(|maximum| {
-                let declared = format!(r#"normalMaximum="{maximum}""#);
-                document.text().contains(&declared)
-            }));
+            alone.push(rescored.instance.read(&path, &rescored.session).await);
         }
+        [of_candidates, listed, alone]
+    };
 
-        for results in [of_candidates, listed, read] {
-            let scores: Vec<_> = results.iter().map(score).collect();
-            assert_eq!(
-                scores,
-                [[4.0, 4.0], [2.0, 2.0]],
-                "ended: {ended}, {results:?}"
-            );
-        }
-        assert_eq!(documented, [[true, false], [false, true]], "ended: {ended}");
+    rescored.ask().await;
+    for result in read().await.iter().flatten() {
+        assert_eq!(result["status"], "awaiting_rescoring", "{result}");
+        assert!(result["outcomes"][0].get("value").is_none(), "{result}");
     }
+
+    rescored.end().await;
+    let [of_candidates, listed, alone] = read().await;
+    let mut documented = Vec::new();
+    for attempt in &listed {
+        let attempt = attempt["attempt"].as_str().expect("an attempt");
+        let path = format!("/v1/attempts/{attempt}/result/document");
+        let document = rescored.instance.get(&path, &rescored.session).await;
+        documented.push([4, 2].map(|maximum| {
+            let declared = format!(r#"normalMaximum="{maximum}""#);
+            document.text().contains(&declared)
+        }));
+    }
+    for results in [of_candidates, listed, alone] {
+        let scores: Vec<_> = results.iter().map(score).collect();
+        assert_eq!(scores, [[4.0, 4.0], [2.0, 2.0]], "{results:?}");
+    }
+    assert_eq!(documented, [[true, false], [false, true]]);
 }
 
 /// platform/score-board#Board read while a rescoring goes on
+/// platform/score-board#Board of an attempt that a rescoring skipped
 #[tokio::test]
-async fn a_board_names_no_maximum_while_two_versions_gave_its_scores() {
+async fn a_board_shows_no_value_during_a_rescoring_and_no_maximum_where_two_versions_gave_them() {
     let rescored = Rescored::begun().await;
     let rows = |scores: [f64; 2]| {
         let [one, two] = scores.map(|score| json!([{ "base": { "float": score } }]));
         json!([{ "number": 1, "values": one }, { "number": 2, "values": two }])
     };
 
+    rescored.ask().await;
+    let board = rescored.board().await;
+    assert_eq!(board["awaiting_score"], 2, "{board}");
+    assert_eq!(
+        board["rows"],
+        json!([{ "number": 1, "values": [null] }, { "number": 2, "values": [null] }])
+    );
+
+    rescored.end().await;
     let board = rescored.board().await;
     assert_eq!(
         board["outcomes"],
@@ -294,9 +311,6 @@ async fn a_board_names_no_maximum_while_two_versions_gave_its_scores() {
     assert_eq!(board["rows"], rows([4.0, 4.0]));
 }
 
-/// The first entry, rescored to 4 of 4, stands before the second only because
-/// that has 2 of 2 still.
-///
 /// platform/ranks#Ranks read while a rescoring goes on
 /// platform/ranks#Rank read by a candidate while a rescoring goes on
 /// platform/ranks#Result read before the ranks are computed
@@ -324,9 +338,7 @@ async fn no_rank_is_returned_while_a_rescoring_goes_on_and_a_candidate_reads_tha
     rescored
         .change("UPDATE entry_attempts SET numeric_outcomes = '{\"SCORE\": 4}'")
         .await;
-    rescored
-        .change("UPDATE examinations SET scored_test_version = 2, rescorings_ended = 1")
-        .await;
+    rescored.end().await;
     rescored.rank().await;
     assert_eq!(rescored.ranks().await, [json!(1), json!(1)]);
     for read in rescored.read_by_candidates().await {

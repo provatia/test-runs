@@ -20,22 +20,58 @@ use crate::id::{ExaminationId, OrganizationId, TestId};
 use crate::queue::{self, Kind};
 use crate::safe_exam_browser::configuration::Configuration;
 
+/// Why no result of an examination counts now, of one named `$examination`, as
+/// a [`HeldBack`](super::HeldBack), NULL where they do. A rescoring asked for
+/// whose acceptance is not known goes on as well. Where results are released as
+/// each attempt is completed, a cohort score needs no other attempt, and none
+/// awaits a computation over all.
+macro_rules! held_back {
+    ($examination:literal) => {
+        concat!(
+            "(CASE WHEN EXISTS (
+                 SELECT FROM rescorings AS rescoring
+                 WHERE rescoring.examination_id = ",
+            $examination,
+            ".examination_id
+                   AND (rescoring.number > coalesce(",
+            $examination,
+            ".rescorings_ended, 0)) IS NOT FALSE)
+             THEN 'rescoring'
+             ELSE (SELECT CASE WHEN computation.due_at IS NOT NULL THEN 'computing'
+                               WHEN computation.ended_at IS NULL OR computation.refusal IS NOT NULL
+                               THEN 'cohort_scores' END
+                   FROM (SELECT ",
+            $examination,
+            ".examination_id) AS scored
+                        LEFT JOIN cohort_computations AS computation USING (examination_id)
+                   WHERE ",
+            $examination,
+            ".cohort_scores <> '[]' AND ",
+            $examination,
+            ".results_released = 'by_staff') END)"
+        )
+    };
+}
+pub(crate) use held_back;
+
 /// The columns of an [`Examination`]. A list reads the hours of its rooms and
 /// its context values as empty: the context values of one examination may hold
 /// 64 KiB of JSON, of which 100 took 643 MB to read, and it may have 1,000
 /// rooms.
 macro_rules! examination_columns {
     () => {
-        examination_columns!("room_hours", "context_values")
+        examination_columns!("examinations", "room_hours", "context_values")
     };
     (listed) => {
-        examination_columns!("'[]'::jsonb", "'{}'")
+        examination_columns!("examination", "'[]'::jsonb", "'{}'")
     };
-    ($room_hours:literal, $context_values:literal) => {
+    ($examination:literal, $room_hours:literal, $context_values:literal) => {
         concat!(
             "examination_id, state, delivery_id, end_changes, rescorings_ended,
              scored_test_version, suspended, safe_exam_browser_config_key, created_at,
              now() AS read_at, ",
+            held_back!($examination),
+            " AS held_back, ",
             bounded_setting_columns!(),
             ", ",
             $room_hours,

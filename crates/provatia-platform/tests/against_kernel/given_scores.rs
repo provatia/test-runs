@@ -120,6 +120,7 @@ async fn exported(published: &Published) -> [String; 4] {
 /// platform/entries#Score put right after the release
 /// platform/results#Candidate without the score of an earlier stage
 /// platform/results#Score from elsewhere changed after the release
+/// platform/results-release#Score from elsewhere still to come
 #[tokio::test]
 async fn a_score_given_after_the_test_completes_the_result_and_another_with_its_reason_corrects_it()
 {
@@ -128,6 +129,7 @@ async fn a_score_given_after_the_test_completes_the_result_and_another_with_its_
     let entry_token = taken(&published).await;
     let awaited = result(&published).await;
     let without = exported(&published).await;
+    let to_come = read_results(&published, &entry_token).await;
 
     let first = give_skd(&published, json!({ "value": 350 })).await;
     let settled = result(&published).await;
@@ -137,6 +139,11 @@ async fn a_score_given_after_the_test_completes_the_result_and_another_with_its_
 
     assert_eq!(awaited.0, "awaiting_outcome");
     assert_eq!(without, ["awaiting_outcome", "25.0", "", ""]);
+    assert_eq!(to_come["results"][0]["status"], "awaiting_outcome");
+    assert_eq!(
+        to_come["results"][0]["outcomes"],
+        json!([{ "identifier": "NILAI_AKHIR", "label": "NILAI_AKHIR" }])
+    );
     assert_eq!(first.status(), StatusCode::OK, "{}", first.text());
     assert_eq!(with[..3], ["final", "25.0", "350.0"]);
     assert!(with[3].starts_with("28.45"), "{with:?}");

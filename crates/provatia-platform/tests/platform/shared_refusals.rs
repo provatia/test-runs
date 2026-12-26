@@ -207,7 +207,7 @@ pub(crate) fn body_of(operation: &Operation) -> Option<Value> {
         "/v1/entry/reports/{report_number}/document" => {
             Some(json!({ "language": "en", "time_zone": "Asia/Jakarta" }))
         }
-        "/v1/entry/attempts/{attempt}/choice" => Some(json!({})),
+        "/v1/entry/attempts/{attempt}/choice" => Some(json!({ "choice": "kept" })),
         template => body(&operation.method, template, &identifier_of_none("record")),
     }
 }
