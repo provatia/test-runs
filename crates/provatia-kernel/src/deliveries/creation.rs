@@ -94,7 +94,7 @@ struct CreateDelivery {
     /// When each test part of the test opens and closes: each once, in the
     /// test's order, none opening before the one before it closes. No attempt
     /// starts once the last has closed. No schedule when omitted.
-    #[schema(nullable = false, max_items = 100)]
+    #[schema(nullable = false, min_items = 1, max_items = 100)]
     part_schedule: Option<Vec<ScheduledPart>>,
     /// The credentials of each CAT engine the test's adaptive sections
     /// reference, at most 16, one for each engine; required for a test

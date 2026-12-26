@@ -282,7 +282,8 @@ async fn create_delivery(
         .data
         .pop()
         .ok_or_else(|| refuse(StatusCode::NOT_FOUND, Text::NotFound))?;
-    if test.external_scored.contains(&ExternalScored::Human) {
+    let mut scorers = test.external_scored.iter().flatten();
+    if scorers.any(|scorer| *scorer == ExternalScored::Human) {
         return Err(refuse(
             StatusCode::UNPROCESSABLE_ENTITY,
             Text::TestNeedsMarker,
@@ -296,7 +297,7 @@ async fn create_delivery(
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, Text::AdaptiveTest));
     }
     let request = CreateDelivery {
-        review_policy,
+        review_policy: Some(review_policy),
         ..CreateDelivery::of(&test.id, test.version)
     };
     // One choice of a session creates one delivery, which a repeated post

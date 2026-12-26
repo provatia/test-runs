@@ -7,7 +7,7 @@ use std::io::{Cursor, Read as _};
 use std::path::Path;
 use std::process::Command;
 
-use provatia_kernel_client::ResourceId;
+use provatia_kernel_client::{ContentId, Feature};
 use provatia_kernel_testing::IssuedCredential;
 use provatia_platform::access::Role;
 use reqwest::header::CONTENT_TYPE;
@@ -164,7 +164,7 @@ async fn features(
     instance: &Instance,
     session: &str,
     credential: &IssuedCredential,
-) -> BTreeMap<(String, String), Vec<String>> {
+) -> BTreeMap<(String, String), Vec<Feature>> {
     let kernel = kernel(credential);
     let mut features = BTreeMap::new();
     let listed = instance.read("/v1/content?limit=100", session).await;
@@ -172,7 +172,7 @@ async fn features(
     for content in listed["data"].as_array().expect("the content") {
         let text = |name: &str| content[name].as_str().expect("a text").to_owned();
         let described = kernel
-            .describe_content_version(&ResourceId::from(text("id")), 1)
+            .describe_content_version(&ContentId::from(text("id")), 1)
             .await
             .expect("a description");
         features.insert((text("kind"), text("qti_identifier")), described.features);
@@ -187,7 +187,7 @@ async fn a_test_of_each_advanced_feature_is_exported_valid_and_imported_the_same
     let questions = questions(&instance, &session).await;
     let test = assembled(&instance, &session, &questions).await;
     let written = features(&instance, &session, &credential).await;
-    let found: BTreeSet<&str> = written.values().flatten().map(String::as_str).collect();
+    let found: BTreeSet<&str> = written.values().flatten().map(Feature::as_str).collect();
     let missing: Vec<_> = FEATURES
         .iter()
         .filter(|name| !found.contains(**name))

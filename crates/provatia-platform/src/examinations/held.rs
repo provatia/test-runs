@@ -216,6 +216,7 @@ fn token(value: impl Serialize) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use provatia_kernel_testing::answer;
     use serde_json::{Map, Value, json};
 
     use super::*;
@@ -223,36 +224,21 @@ mod tests {
     /// The description of a test `planets` of 3,600 seconds and the part `P1`,
     /// whose section `S1` holds `I1`, declaring `variables`.
     fn planets(variables: &Value) -> ContentDescription {
-        serde_json::from_value(json!({
-            "title": "Planets",
-            "qti_identifier": "planets",
-            "root": "rot_01m92px12qfcma3avvey6jgs5a",
-            "path": "test.xml",
-            "outcomes": [],
-            "interactions": [],
-            "context_variables": variables,
-            "adaptive_sections": [],
-            "features": [],
-            "items": [], "vendor_extensions": [], "plays_sound": false,
-            "structure": {
-                "time_limits": { "maximum_seconds": 3_600.0 },
-                "shows_solutions": false,
-                "parts": [{
-                    "identifier": "P1",
-                    "navigation_mode": "nonlinear",
-                    "submission_mode": "individual",
-                    "time_limits": {},
-                    "sections": [{
-                        "depth": 0,
-                        "identifier": "S1",
-                        "title": "Planets",
-                        "time_limits": {},
-                        "item_references": ["I1"],
+        let described = answer(
+            "ContentDescription",
+            json!({
+                "qti_identifier": "planets",
+                "context_variables": variables,
+                "structure": {
+                    "time_limits": { "maximum_seconds": 3_600.0 },
+                    "parts": [{
+                        "identifier": "P1",
+                        "sections": [{ "identifier": "S1", "item_references": ["I1"] }],
                     }],
-                }],
-            },
-        }))
-        .expect("a description")
+                },
+            }),
+        );
+        serde_json::from_value(described).expect("a description")
     }
 
     /// The fields at fault of the values `values` of a test that declares

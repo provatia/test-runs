@@ -5,7 +5,7 @@
 use std::fmt;
 
 use provatia_api::{Members, member};
-use provatia_kernel_client::CatEngineCredentials;
+use provatia_kernel_client::{CatEngineCredentials, Secret};
 use utoipa::ToSchema;
 
 use crate::api::problem::ApiError;
@@ -64,7 +64,7 @@ impl From<EngineCredentials> for CatEngineCredentials {
         Self {
             engine: credentials.engine,
             client_id: credentials.client_id,
-            client_secret: credentials.client_secret,
+            client_secret: Secret(credentials.client_secret),
             token_endpoint: credentials.token_endpoint,
         }
     }

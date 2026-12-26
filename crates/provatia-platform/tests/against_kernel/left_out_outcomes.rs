@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{OutcomeScore, QtiValue, SupplyScores};
+use provatia_kernel_client::{QtiValue, SuppliedScore, SupplyScores};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_kernel_testing::send_as_candidate;
 use provatia_platform::access::Role;
@@ -497,12 +497,12 @@ async fn a_result_given_null_for_a_text_the_engine_set_goes_without_it() {
         .supply_external_scores(
             &the_attempt(&published).await,
             &SupplyScores {
-                scorer: "engine",
+                scorer: "engine".to_owned(),
                 explanation: None,
-                scores: &[OutcomeScore {
+                scores: vec![SuppliedScore {
                     key: None,
-                    outcome: "LEVEL",
-                    value: &QtiValue(level.clone()),
+                    outcome: "LEVEL".to_owned().into(),
+                    value: QtiValue(level.clone()),
                 }],
             },
             "engine-level",

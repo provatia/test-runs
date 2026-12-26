@@ -4,8 +4,8 @@
 
 use axum::body::{Body, to_bytes};
 use provatia_kernel_client::{
-    AttemptId, Client, EventQuery, EventType, EventWait, FileId, OutcomeScore, ProblemCode,
-    QtiIdentifier, QtiValue, RequestError, ResultQuery, ResultStatus, RoleView, StartAttempt,
+    AttemptId, Client, EventQuery, EventType, EventWait, FileId, ProblemCode, QtiIdentifier,
+    QtiValue, RequestError, ResultQuery, ResultStatus, RoleView, StartAttempt, SuppliedScore,
     SupplyScores,
 };
 use reqwest::Method;
@@ -207,14 +207,14 @@ async fn an_essay_and_an_upload_are_read_by_their_scorer_and_scored() {
 
     let [first, corrected, upload] =
         [3.0, 4.0, 5.0].map(|points: f64| QtiValue(json!({ "base": { "float": points } })));
-    let score = |key, value| OutcomeScore {
-        key: Some(key),
-        outcome: "SCORE",
+    let score = |key: &str, value| SuppliedScore {
+        key: Some(key.to_owned()),
+        outcome: "SCORE".to_owned().into(),
         value,
     };
-    let supply = async |scores: &[OutcomeScore<'_>], key: &str| {
+    let supply = async |scores: Vec<SuppliedScore>, key: &str| {
         let supplied = SupplyScores {
-            scorer: "marker-1",
+            scorer: "marker-1".to_owned(),
             explanation: None,
             scores,
         };
@@ -223,10 +223,10 @@ async fn an_essay_and_an_upload_are_read_by_their_scorer_and_scored() {
             .await
             .expect("the kernel takes the scores")
     };
-    let pending = supply(&[score("ESSAY", &first)], "essay").await;
+    let pending = supply(vec![score("ESSAY", first)], "essay").await;
     assert_eq!(pending.status, ResultStatus::PendingExternalScoring);
-    let both = [score("ESSAY", &corrected), score("DRAWING", &upload)];
-    let last = supply(&both, "both").await;
+    let both = vec![score("ESSAY", corrected), score("DRAWING", upload)];
+    let last = supply(both, "both").await;
     assert_eq!((last.status, last.revision), (ResultStatus::Final, 3));
     assert_eq!(last.test_outcomes["SCORE"].number(), Some(9.0));
 }

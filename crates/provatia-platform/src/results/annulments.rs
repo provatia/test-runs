@@ -164,7 +164,7 @@ pub(crate) async fn get(
         refusal: annulment.refusal.map(|refusal| match refusal {
             kernel_client::AnnulmentRefusal::Annulled => AnnulmentRefusal::Annulled,
             kernel_client::AnnulmentRefusal::ScoredExternally => AnnulmentRefusal::Marked,
-            _ => AnnulmentRefusal::NoHighestScore,
+            kernel_client::AnnulmentRefusal::NoHighestScore => AnnulmentRefusal::NoHighestScore,
         }),
     }))
 }

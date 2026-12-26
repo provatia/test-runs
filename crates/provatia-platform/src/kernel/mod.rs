@@ -17,8 +17,8 @@ use std::panic::AssertUnwindSafe;
 use futures_util::FutureExt;
 use provatia_api::fingerprint;
 use provatia_kernel_client::{
-    AttemptId, Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, OutcomeScore, Page,
-    ProblemCode, RequestError, SupplyScores, TestId,
+    AttemptId, Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, Page, ProblemCode,
+    RequestError, SuppliedScore, SupplyScores, TestId,
 };
 use provatia_service::log;
 use provatia_service::sealing::SealingKeys;
@@ -271,6 +271,16 @@ where
     }
 }
 
+/// `values`, or `None` where there are none: a request to the kernel leaves out
+/// what it says nothing of.
+pub(crate) fn unless_empty<T, C>(values: impl IntoIterator<Item = T>) -> Option<C>
+where
+    C: FromIterator<T>,
+{
+    let mut values = values.into_iter().peekable();
+    values.peek().is_some().then(|| values.collect())
+}
+
 /// What the kernel answered, or `None` when it does not hold what it was asked
 /// for, as after an erasure or a deletion.
 pub(crate) fn if_held<T>(answered: Result<T, RequestError>) -> Result<Option<T>, RequestError> {
@@ -295,13 +305,13 @@ pub(crate) async fn supply_scores(
     attempt: &AttemptId,
     cause: &[u8],
     (by, why): (&str, Option<&str>),
-    scores: &[OutcomeScore<'_>],
+    scores: &[SuppliedScore],
 ) -> Result<(), RequestError> {
     for scores in scores.chunks(SCORES_A_REQUEST) {
         let supplied = SupplyScores {
-            scorer: by,
-            explanation: why,
-            scores,
+            scorer: by.to_owned(),
+            explanation: why.map(str::to_owned),
+            scores: scores.to_vec(),
         };
         let written = serde_json::to_vec(&supplied).expect("scores are written as JSON");
         let parts = [attempt.as_str().as_bytes(), cause, &written];

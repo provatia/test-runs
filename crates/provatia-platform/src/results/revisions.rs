@@ -178,7 +178,7 @@ fn revision<Items>(
                 ..revision
             };
         }
-        Some(RevisionChange::Rescoring {}) => revision.kind = RevisionKind::Rescored,
+        Some(RevisionChange::Rescoring { .. }) => revision.kind = RevisionKind::Rescored,
         Some(RevisionChange::ExternalScore {
             scorer,
             explanation,
