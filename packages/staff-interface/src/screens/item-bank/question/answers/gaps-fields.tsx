@@ -107,6 +107,7 @@ function Gap({
           <RightWord
             label={words.rightWord}
             bank={gaps.bank}
+            language={language}
             value={gap.word}
             onChange={(word) => change({ word })}
             {...faults.at(at("word"))}

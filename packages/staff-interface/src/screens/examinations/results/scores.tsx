@@ -11,6 +11,7 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
+import type { Read } from "../../../api/operation.ts";
 import { Button, Modal, Row, Rows } from "../../../components/index.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
@@ -37,12 +38,15 @@ interface Line {
 export function Scores({
   areRead,
   result,
+  read: readAs,
   examination,
   scopes,
   onChanged,
 }: {
   readonly areRead: boolean;
   readonly result: ResultOfOneAttempt;
+  /** What `result` was read as. */
+  readonly read: Read;
   /** The examination, once it is read. */
   readonly examination: ExaminationInFull | undefined;
   readonly scopes: readonly Scope[];
@@ -142,10 +146,10 @@ export function Scores({
         <Modal title={words.engine.changeOf(changing.name)} onCancel={close}>
           <p>{words.engine.changeConsequence}</p>
           <OutcomeForm
-            attempt={result.attempt}
+            result={result}
+            read={readAs}
             outcome={changing.changeable}
             name={changing.name}
-            isReleased={result.released_at !== undefined}
             onGiven={() => {
               close();
               onChanged();

@@ -3,11 +3,7 @@
  * question sets, and the tests; writing a question and assembling a test; and,
  * seldom used, the import of a package and the export of some items together.
  */
-import type {
-  ContentKind,
-  ListedContent,
-  Scope,
-} from "@provatia/platform-client";
+import type { ContentKind, ListedContent } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
 
 import { type Pages, usePages } from "../../api/lists.ts";
@@ -128,12 +124,8 @@ function Beginning(): ReactNode {
   );
 }
 
-/** The screen of the list, for a staff member whose scopes are `scopes`. */
-export function ItemBank({
-  scopes,
-}: {
-  readonly scopes: readonly Scope[];
-}): ReactNode {
+/** The screen of the list. */
+export function ItemBank(): ReactNode {
   const strings = useStrings();
   const { questionSet, itemBank: words } = itemBankStrings.useStrings();
   const language = useLanguage();
@@ -164,7 +156,6 @@ export function ItemBank({
     .refusal;
   const isNothing =
     refusal === undefined && lists.every(({ pages }) => isEmpty(pages));
-  const isWriter = scopes.includes("content:write");
   // An organisation that has nothing is offered how to begin.
   const isNew = sought.title === "" && !isNarrowed && isNothing;
   const row = useCallback(
@@ -202,45 +193,35 @@ export function ItemBank({
     <Page
       title={strings.areas.itemBank}
       actions={
-        <>
-          {items.rows?.length || (isWriter && !isNew) ? (
+        isNew ? null : (
+          <>
             <Popover look="text" label={strings.more}>
-              {isWriter ? (
-                <ActionLink to="/item-bank/questions/paste" variant="text">
-                  {words.pasteQuestions}
-                </ActionLink>
-              ) : null}
-              {isWriter ? (
-                <ActionLink to="/item-bank/passages/new" variant="text">
-                  {words.newPassage}
-                </ActionLink>
-              ) : null}
-              {isWriter && items.rows?.length ? (
+              <ActionLink to="/item-bank/questions/paste" variant="text">
+                {words.pasteQuestions}
+              </ActionLink>
+              <ActionLink to="/item-bank/passages/new" variant="text">
+                {words.newPassage}
+              </ActionLink>
+              {items.rows?.length ? (
                 <ActionLink to="/item-bank/question-sets/new" variant="text">
                   {questionSet.make}
                 </ActionLink>
               ) : null}
-              {isWriter ? (
-                <ActionLink to="/item-bank/import" variant="text">
-                  {words.import}
-                </ActionLink>
-              ) : null}
+              <ActionLink to="/item-bank/import" variant="text">
+                {words.import}
+              </ActionLink>
               {items.rows?.length ? (
                 <Button variant="text" onPress={() => setIsChoosing(true)}>
                   {words.exportSome}
                 </Button>
               ) : null}
             </Popover>
-          ) : null}
-          {isWriter && !isNew ? (
-            <>
-              <ActionLink to="/item-bank/new-test">{words.newTest}</ActionLink>
-              <ActionLink to="/item-bank/questions/new" variant="primary">
-                {words.newQuestion}
-              </ActionLink>
-            </>
-          ) : null}
-        </>
+            <ActionLink to="/item-bank/new-test">{words.newTest}</ActionLink>
+            <ActionLink to="/item-bank/questions/new" variant="primary">
+              {words.newQuestion}
+            </ActionLink>
+          </>
+        )
       }
     >
       <div className="staff-section">
@@ -258,11 +239,7 @@ export function ItemBank({
       </div>
       <RefusalNotice refusal={refusal} />
       {isNew ? (
-        isWriter ? (
-          <Beginning />
-        ) : (
-          <p>{strings.content.empty}</p>
-        )
+        <Beginning />
       ) : isNothing ? (
         <p>{isNarrowed ? strings.content.noneFound : words.noMatch}</p>
       ) : (

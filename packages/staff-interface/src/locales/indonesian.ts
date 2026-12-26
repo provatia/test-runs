@@ -103,6 +103,8 @@ export const INDONESIAN: Strings = {
       "Hanya administrator yang boleh. Mungkin peran Anda berubah: muat ulang halaman ini.",
     admission_closed:
       "Waktunya sudah lewat, jadi tidak ada yang bisa mulai. Pilih waktu yang lebih akhir dulu.",
+    attempt_changed:
+      "Peserta ini mulai atau selesai mengerjakan sesudah halaman ini dibuka. Lihat keadaannya sekarang, lalu tekan lagi bila ia tetap dipindahkan.",
     attempt_not_suspended: "Mereka tidak sedang dijeda.",
     attempt_open: "Mereka sedang mengerjakan, atau pindah dari komputer lain.",
     attempt_started: "Sudah ada yang mulai, jadi ini tetap seperti semula.",

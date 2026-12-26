@@ -162,7 +162,7 @@ export const ENGLISH = {
   countsAs: (value: number, thousands: number) =>
     `Counts as ${String(value)}. For ${String(thousands)}, write the digits alone.`,
   typedTextDescription:
-    "Capitals and the form of an apostrophe make no difference. Add every spelling you accept.",
+    "Capitals and the form of an apostrophe make no difference, and a hyphen can be typed for a dash. Add every spelling you accept.",
   accepted: (number: number) =>
     number === 1 ? "Right answer" : `Right answer ${String(number)}`,
   addAccepted: "Accept another",
@@ -357,6 +357,7 @@ export const ENGLISH = {
     title: "a title",
     text: "the text itself",
     description: "what a picture shows",
+    formula: "a complete formula",
     long: "a shorter text",
     playedTwice: "one place for each sound and video",
     playedLate: "the sounds and videos before what is marked",
@@ -488,6 +489,8 @@ export const ENGLISH = {
       "1. Which planet is red?\nA. Venus\nB. Mars\nC. Jupiter\nAnswer: B\nExplanation: Its dust is iron oxide.",
     fromSpreadsheet:
       "From a spreadsheet, each row holds a question, its options, the letter of the right one, and an explanation if you have one.",
+    exampleOfSeveral:
+      'Where several options are right, name them all, such as "Answer: A, C".',
     exampleOfExplanation:
       "An explanation may be left out, stand before the answer, and take several lines. It ends at the next number, or at an empty line where questions have no numbers.",
     exampleOfKeys:
@@ -505,7 +508,8 @@ export const ENGLISH = {
     found: (count: number) => `${counted(count, "question")} found`,
     asSeen: "As candidates see them.",
     numbered: (number: number) => `Question ${String(number)}`,
-    isRight: (letter: string) => `${letter} is right`,
+    areRight: (letters: string, count: number) =>
+      `${letters} ${count === 1 ? "is" : "are"} right`,
     withGuide: ", with a guide for markers",
     withExplanation: ", with an explanation",
     isUndescribed: "A picture has no description",

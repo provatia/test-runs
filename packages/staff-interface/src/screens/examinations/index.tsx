@@ -74,9 +74,9 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
     ) : (
       <ExaminationsToMarkScreen />
     ),
-  "/examinations/new": (_, { scopes }) =>
+  "/examinations/new": (_, { scopes }, onMeChanged) =>
     scopes.includes("examinations:write") ? (
-      <NewExamination scopes={scopes} />
+      <NewExamination scopes={scopes} onMeChanged={onMeChanged} />
     ) : undefined,
   "/examinations/:examination": ({ examination }, me) =>
     me.scopes.includes("examinations:read") ? (

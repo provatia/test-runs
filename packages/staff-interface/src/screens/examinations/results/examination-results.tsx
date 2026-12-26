@@ -31,6 +31,7 @@ import {
 import { useKept } from "../../../navigation/kept.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { StandardisedNote } from "../standardised-note.tsx";
 import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
 import { LeastRight } from "./least-right.tsx";
 import { Release } from "./release.tsx";
@@ -272,13 +273,7 @@ export function ExaminationResults({
               made={(exported) => resultsWorkbook(exported, words, list)}
               name={`${words.exportFile}.xlsx`}
             />
-            {(cohortScores ?? []).some(
-              ({ method }) => method === "standardised",
-            ) ? (
-              <p className="provatia-field-description">
-                {words.exportStandardised}
-              </p>
-            ) : null}
+            <StandardisedNote scores={cohortScores} />
             {resultCount === 0 ? null : (
               <>
                 <FileButton
