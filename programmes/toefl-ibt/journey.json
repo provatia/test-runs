@@ -1,44 +1,135 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Nobody who checks in after the start time takes the test.",
+      "cites": [
+        {
+          "document": "BU",
+          "at": "p. 8",
+          "quote": "If you arrive or check in after your assigned start time, you won’t be able to take the test, and your test fee won’t be refunded."
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "The staff check the candidate's ID, and may photograph them and compare their voice and their photo.",
+      "cites": [
+        {
+          "document": "BU",
+          "at": "p. 8",
+          "quote": "In addition to your required ID, verification at the test center may include:"
+        },
+        {
+          "document": "BU",
+          "at": "p. 8",
+          "quote": "Biometric voice and photo identification"
+        }
+      ],
+      "demands": [
+        "identity-check-before-start",
+        "candidate-photo-at-check-in",
+        "biometric-identity"
+      ]
+    },
+    "calculator": {
+      "statement": "A calculator is forbidden.",
+      "cites": [
+        {
+          "document": "BU",
+          "at": "p. 9",
+          "quote": "watches, pens, scan pens or other scanning devices, calculators, books, pamphlets, notes"
+        }
+      ]
+    },
+    "paper": {
+      "statement": "The test center gives pencils and scratch paper and takes all of it back; a candidate at home has a small whiteboard, or a sheet of paper in a transparent protector and an erasable marker.",
+      "cites": [
+        {
+          "document": "BU",
+          "at": "p. 10",
+          "quote": "You may not bring your own scratch paper to the test."
+        },
+        {
+          "document": "CS",
+          "at": "Frequently Asked Questions",
+          "quote": "For testing at home, use a small whiteboard or a blank sheet of paper in a transparent sheet protector with an erasable marker."
+        }
+      ]
+    },
+    "notes": {
+      "statement": "The candidate takes notes on that paper, while listening too.",
+      "cites": [
+        {
+          "document": "LS",
+          "at": "Listening Section",
+          "quote": "You can take notes while listening to help you answer the questions."
+        },
+        {
+          "document": "TF",
+          "at": "Q7",
+          "quote": "Yes, notetaking will still be allowed."
+        }
+      ]
+    },
+    "marks": {
+      "unsaid": ["BU", "CS", "LS", "OV", "TM", "PT1", "PT2"]
+    },
+    "devices": {
+      "statement": "The candidate speaks into the microphone to check it, and sets the volume of the headphones.",
+      "cites": [
+        {
+          "document": "TD",
+          "at": "transcript",
+          "quote": "you will be asked to do a microphone check. Put on your headset, and follow the directions to speak into the microphone."
+        },
+        {
+          "document": "TF",
+          "at": "Q3",
+          "quote": "including steps like adjusting the headphone volume"
+        }
+      ],
+      "demands": ["device-check-before-start", "volume-control"]
+    },
+    "breaks": {
+      "statement": "There is no break.",
+      "cites": [
+        {
+          "document": "BU",
+          "at": "p. 10",
+          "quote": "There are no scheduled breaks in the TOEFL iBT test."
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "The staff watch over the breaks a candidate takes all the same, and nobody leaves the test center without permission.",
+      "cites": [
+        {
+          "document": "BU",
+          "at": "p. 9",
+          "quote": "test center administrators are required to strictly monitor unscheduled breaks and report test takers who take excessive or extended breaks"
+        },
+        {
+          "document": "BU",
+          "at": "p. 9",
+          "quote": "Leaving the test center vicinity without permission during the test or during breaks."
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "Before the test",
       "statements": [
         {
-          "statement": "Nobody who checks in after the start time takes the test. The staff check the candidate's ID, and may photograph them and compare their voice and their photo.",
+          "statement": "The candidate sees their personal information and their photo on the screen before the test begins.",
           "cites": [
             {
-              "document": "BU",
-              "at": "p. 8",
-              "quote": "If you arrive or check in after your assigned start time, you won’t be able to take the test, and your test fee won’t be refunded."
-            },
-            {
-              "document": "BU",
-              "at": "p. 8",
-              "quote": "In addition to your required ID, verification at the test center may include:"
-            },
-            {
-              "document": "BU",
-              "at": "p. 8",
-              "quote": "Biometric voice and photo identification"
+              "document": "TD",
+              "at": "transcript",
+              "quote": "On your screen, you will see your personal information and your photo."
             }
           ],
-          "demands": [
-            "admission-closes",
-            "identity-check-before-start",
-            "candidate-photo-at-check-in",
-            "biometric-identity"
-          ]
-        },
-        {
-          "statement": "The candidate sets the volume of the headphones.",
-          "cites": [
-            {
-              "document": "TF",
-              "at": "Q3",
-              "quote": "including steps like adjusting the headphone volume"
-            }
-          ],
-          "demands": ["volume-control"]
+          "demands": ["identity-confirmed-before-start"]
         }
       ]
     },
@@ -93,6 +184,18 @@
           ]
         },
         {
+          "statement": "The candidate can hide the clock.",
+          "cites": [
+            {
+              "document": "TD",
+              "at": "transcript",
+              "quote": "A clock at the top of the screen shows the time remaining in each section. If you find it distracting, you can hide it."
+            }
+          ],
+          "demands": ["timer-hidden-by-candidate"],
+          "note": "The video names Speaking before Writing, as the test had them before January 2026; no later document of ETS takes the control back."
+        },
+        {
           "statement": "The candidate's answers in the first module choose an easier or a harder second module.",
           "cites": [
             {
@@ -102,6 +205,17 @@
             }
           ],
           "demands": ["two-stage-adaptive"]
+        },
+        {
+          "statement": "Reading and Listening hold questions that count for nothing, and nobody is told which.",
+          "cites": [
+            {
+              "document": "TF",
+              "at": "Q2",
+              "quote": "All test takers will encounter these questions embedded within either the Reading or Listening section."
+            }
+          ],
+          "demands": ["unscored-items"]
         }
       ]
     },
@@ -240,7 +354,7 @@
       "screen": "Scores",
       "statements": [
         {
-          "statement": "The candidate's official scores, a band for each section and the overall band, are in their ETS account 3 days after the test.",
+          "statement": "The candidate's official scores, a band for each section and the overall band with its CEFR level and its comparable score of 0 to 120, are in their ETS account 3 days after the test.",
           "cites": [
             {
               "document": "US",
@@ -253,6 +367,17 @@
             }
           ],
           "demands": ["part-scores-shown-to-candidate"]
+        },
+        {
+          "statement": "A candidate who answers nothing in one of the four sections has no scores.",
+          "cites": [
+            {
+              "document": "CS",
+              "at": "Frequently Asked Questions",
+              "quote": "In other words, skipping any section means no sections will be scored."
+            }
+          ],
+          "demands": ["no-scores-without-an-answer"]
         },
         {
           "statement": "The candidate downloads the report of their scores.",

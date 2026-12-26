@@ -6,119 +6,62 @@
     "context": {
       "variables": {
         "CHOSEN_PARTS": {
-          "list": {
-            "identifier": ["writing-sentences", "writing-tasks"]
-          }
+          "list": { "identifier": ["writing-sentences", "writing-tasks"] }
         }
       }
     }
   },
   "steps": [
-    {
-      "at": "2026-12-12T09:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-12-12T09:00:05+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-12-12T09:00:10+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "string": "Satu kalimat."
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "string": "Satu kalimat." } } }
       }
     },
     {
       "at": "2026-12-12T09:07:59+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "SENTENCES-02"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "SENTENCES-02" } },
       "expect": {
         "test": {
           "state": "interacting",
-          "remaining": {
-            "writing-sentences": 1
-          }
+          "remaining": { "writing-sentences": 1 }
         }
       }
     },
     {
       "at": "2026-12-12T09:08:01+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "SENTENCES-03"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "SENTENCES-03" } },
       "expect": {
         "rejected": true,
         "test": {
-          "position": {
-            "testPart": "writing-tasks",
-            "item": "EMAIL-01"
-          },
-          "remaining": {
-            "writing-tasks": 2999,
-            "EMAIL-01": 600
-          },
-          "moves": {
-            "items": []
-          }
+          "position": { "testPart": "writing-tasks", "item": "EMAIL-01" },
+          "remaining": { "writing-tasks": 2999, "EMAIL-01": 600 },
+          "moves": { "items": [] }
         }
       }
     },
-    {
-      "at": "2026-12-12T09:08:02+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-12-12T09:08:02+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-12-12T09:18:03+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "string": "Terlambat."
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "string": "Terlambat." } } }
       },
-      "expect": {
-        "rejected": true
-      }
+      "expect": { "rejected": true }
     },
     {
       "at": "2026-12-12T09:18:05+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      }
+      "input": { "type": "navigate", "target": "next" }
     },
     {
       "at": "2026-12-12T09:18:10+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      },
+      "input": { "type": "navigate", "target": "next" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "writing-tasks",
-            "item": "ESSAY-01"
-          },
-          "remaining": {
-            "ESSAY-01": 1800
-          }
+          "position": { "testPart": "writing-tasks", "item": "ESSAY-01" },
+          "remaining": { "ESSAY-01": 1800 }
         }
       }
     }

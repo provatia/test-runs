@@ -1,4 +1,5 @@
 {
+  "day": { "$ref": "../tka/journey.json#/day" },
   "screens": [
     { "$ref": "../tka/journey.json#/screens/0" },
     { "$ref": "../tka/journey.json#/screens/1" },

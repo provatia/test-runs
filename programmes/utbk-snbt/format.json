@@ -64,7 +64,7 @@
     }
   },
   "edition": {
-    "edition": "UTBK SNBT 2027, held from 20 to 29 April 2027",
+    "edition": "UTBK SNBT 2027",
     "cites": [
       {
         "document": "I27",
@@ -79,10 +79,18 @@
     ],
     "note": "FW26 states the subtests and their times for 2026; SP27 keeps them for 2027 but for the name of one."
   },
+  "differs": [
+    "the scores compare a candidate with the others of the examination, since Panitia SNPMB does not publish its rule",
+    "how many questions have each form, and how long the texts are, are estimates",
+    "Literasi Ilmu Pengetahuan gives one score, where the certificate of 2026 gives two for the subtest that it replaces"
+  ],
   "total": {
     "rule": "sum",
     "maximum": 160,
-    "placeholder": "Panitia SNPMB reports a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read."
+    "placeholder": {
+      "reason": "Panitia SNPMB reports a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read.",
+      "sought": ["I27", "KP26", "FAQ"]
+    }
   },
   "reported": [
     {
@@ -151,7 +159,10 @@
   "cohortScore": {
     "method": {
       "method": "standardised",
-      "placeholder": "Panitia SNPMB does not state how a subtest's score is formed; the reference simulation standardises the subtest's points over the examination's candidates to the scale's mean and standard deviation."
+      "placeholder": {
+        "reason": "Panitia SNPMB does not state how a subtest's score is formed; the reference simulation standardises the subtest's points over the examination's candidates to the scale's mean and standard deviation.",
+        "sought": ["FW26", "I27", "ST24", "KP26", "FAQ"]
+      }
     },
     "placement": {
       "mean": 500,
@@ -214,7 +225,10 @@
           "title": "Latihan",
           "questions": {
             "count": 3,
-            "placeholder": "WP26 gives five minutes of practice before the test, and no document says what the practice holds; the reference simulation asks one question of each kind."
+            "placeholder": {
+              "reason": "WP26 gives five minutes of practice before the test, and no document says what the practice holds; the reference simulation asks one question of each kind.",
+              "sought": ["WP26", "FW26", "I27", "PP26"]
+            }
           },
           "questionKinds": [
             {
@@ -227,8 +241,7 @@
                   "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+              "demands": ["kinds-of-question"]
             },
             {
               "interaction": "match",
@@ -244,13 +257,10 @@
             },
             {
               "interaction": "textEntry",
-              "cites": [
-                {
-                  "document": "SIM25",
-                  "at": "home page",
-                  "quote": "soal melengkapi rumpang (soal isian)"
-                }
-              ],
+              "placeholder": {
+                "reason": "The simulation of 2025 names a gap to fill beside a question of five options and a table of two choices, for the whole test and for no subtest (SIM25, home page), and no document says how many there are of each; the reference simulation asks the three in turn in every subtest.",
+                "sought": ["SIM25", "FW26", "I27", "FAQ"]
+              },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -314,7 +324,10 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0."
+            "placeholder": {
+              "reason": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+              "sought": ["FW26", "I27", "SIM25", "ST24", "KP26", "FAQ"]
+            }
           }
         },
         {
@@ -405,44 +418,34 @@
           "sharing": [
             {
               "questions": [5],
-              "cites": [
-                {
-                  "document": "FW26",
-                  "at": "uraian Pengetahuan dan Pemahaman Umum",
-                  "quote": "pertanyaan singkat"
-                }
-              ]
+              "placeholder": {
+                "reason": "The framework describes three forms, short questions, short texts with one question, and long texts with several (FW26, uraian Pengetahuan dan Pemahaman Umum), and neither how many there are of each nor how long a text is; the reference simulation asks five short questions, one on each of five texts of 80 words, and five on each of two of 300.",
+                "sought": ["FW26", "I27", "SIM25"]
+              }
             },
             {
               "questions": [1, 1, 1, 1, 1],
               "shares": "passage",
               "length": 80,
-              "cites": [
-                {
-                  "document": "FW26",
-                  "at": "uraian Pengetahuan dan Pemahaman Umum",
-                  "quote": "bacaan pendek dengan satu pertanyaan"
-                }
-              ]
+              "placeholder": {
+                "$ref": "#/parts/2/sections/0/sharing/0/placeholder"
+              }
             },
             {
               "questions": [5, 5],
               "shares": "passage",
               "length": 300,
-              "cites": [
-                {
-                  "document": "FW26",
-                  "at": "uraian Pengetahuan dan Pemahaman Umum",
-                  "quote": "bacaan panjang yang mencakup beberapa pertanyaan"
-                }
-              ],
-              "note": "The numbers of each form and the lengths are the reference simulation's own."
+              "placeholder": {
+                "$ref": "#/parts/2/sections/0/sharing/0/placeholder"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": {
             "points": 20,
-            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
+            "placeholder": {
+              "$ref": "#/parts/1/sections/0/scoring/placeholder"
+            },
             "demands": ["part-score"]
           }
         }
@@ -482,7 +485,10 @@
               "questions": [5, 5, 5, 5],
               "shares": "passage",
               "length": 300,
-              "placeholder": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five."
+              "placeholder": {
+                "reason": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five.",
+                "sought": ["FW26", "I27", "SIM25"]
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -577,7 +583,9 @@
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": {
             "points": 30,
-            "placeholder": "The sum of the subtest's 30 questions at the placeholder scoring.",
+            "placeholder": {
+              "$ref": "#/parts/1/sections/0/scoring/placeholder"
+            },
             "demands": ["part-score"]
           }
         }

@@ -1,0 +1,124 @@
+{
+  "title": "With the psychological test the final score adds 40% of 440 out of 550, 30% of 100 out of 500, 24% of 62 out of 100, which its 31 points are, and 6% of an interview of 80 out of 100, for 57.68, and has no value for whoever has no interview; 62 passes",
+  "scenarios": ["programmes/coverage#Final score with an added test"],
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["TAMBAHAN"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:30:00+07:00",
+      "answers": {
+        "BIDANG": "ABCDEABCDEABCDEABCDE................................................................................"
+      }
+    },
+    {
+      "at": "2027-01-11T08:30:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-01-11T08:40:00+07:00",
+      "answers": {
+        "PSIKOTES": "ABCDEAA..."
+      }
+    },
+    {
+      "at": "2027-01-11T08:40:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 100
+              }
+            },
+            "PSIKOTES": {
+              "base": {
+                "float": 31
+              }
+            },
+            "PSIKOTES_SCALED": {
+              "base": {
+                "float": 62
+              }
+            },
+            "PASS": {
+              "base": {
+                "boolean": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:00:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "outcome": "SKD",
+        "value": {
+          "base": {
+            "float": 440
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:01:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "outcome": "WAWANCARA",
+        "value": {
+          "base": null
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "NILAI_AKHIR": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:02:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "outcome": "WAWANCARA",
+        "value": {
+          "base": {
+            "float": 80
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "NILAI_AKHIR": {
+              "base": {
+                "float": 57.68
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

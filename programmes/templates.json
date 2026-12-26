@@ -55,7 +55,7 @@
           "parts": ["listening", "reading-general", "writing-general"]
         }
       ],
-      "reason": "Its candidates choose the Academic or the General Training form, and each form is the test of a testing programme of its own, whose template serves it."
+      "reason": "Its candidates choose the Academic or the General Training form, and each form is the test of a testing programme of its own, whose template serves it. The template gives the CEFR level of the overall band, and none of each skill."
     }
   ],
   "templates": [
@@ -129,12 +129,12 @@
       "id": "service-college-basic-competence",
       "group": "civil_service",
       "name": {
-        "en": "State service colleges: basic competence, with a further test",
+        "en": "State service colleges: basic competence, with further tests",
         "id": "Kompetensi dasar sekolah kedinasan, dengan tes lanjutan"
       },
       "description": {
-        "en": "As basic competence for civil servants, with other pass marks and a further test",
-        "id": "Seperti kompetensi dasar CPNS, dengan batas lulus lain dan tes lanjutan"
+        "en": "As basic competence for civil servants, with other pass marks and two further tests",
+        "id": "Seperti kompetensi dasar CPNS, dengan batas lulus lain dan dua tes lanjutan"
       },
       "searchWords": ["catar", "praja", "taruna"]
     },
@@ -192,8 +192,8 @@
         "id": "Seleksi beasiswa: penalaran verbal, kuantitatif, pemecahan masalah"
       },
       "description": {
-        "en": "Three subtests, each with a time limit, and a least time of a minute as an example",
-        "id": "Tiga subtes, masing-masing dengan batas waktu, dan contoh waktu paling cepat satu menit"
+        "en": "Three subtests, each with a time limit and a least time",
+        "id": "Tiga subtes, masing-masing dengan batas waktu dan waktu paling cepat untuk selesai"
       },
       "searchWords": [
         "tes",
@@ -718,8 +718,8 @@
         "id": "Kemahiran berbahasa Indonesia"
       },
       "description": {
-        "en": "Listening, grammar, reading",
-        "id": "Mendengarkan, kaidah, membaca"
+        "en": "Listening, grammar, reading; the answers decide which questions follow",
+        "id": "Mendengarkan, kaidah, membaca; jawaban menentukan soal berikutnya"
       },
       "searchWords": ["bipa", "bahasa", "tes", "uji"]
     },
@@ -732,8 +732,8 @@
         "id": "Kemahiran berbahasa Indonesia, ditambah menulis dan berbicara"
       },
       "description": {
-        "en": "Listening, grammar, reading, writing, speaking",
-        "id": "Mendengarkan, kaidah, membaca, menulis, berbicara"
+        "en": "Listening, grammar, reading, whose answers decide which questions follow; then writing and speaking",
+        "id": "Mendengarkan, kaidah, membaca, yang jawabannya menentukan soal berikutnya; lalu menulis dan berbicara"
       },
       "searchWords": ["bipa", "bahasa", "tes", "uji"],
       "parts": [
@@ -741,14 +741,17 @@
         "dengar-sosial",
         "dengar-vokasional",
         "dengar-akademik",
+        "dengar-tambahan",
         "kaidah-sintas",
         "kaidah-sosial",
         "kaidah-vokasional",
         "kaidah-akademik",
+        "kaidah-tambahan",
         "membaca-sintas",
         "membaca-sosial",
         "membaca-vokasional",
         "membaca-akademik",
+        "membaca-tambahan",
         "menulis",
         "berbicara"
       ]

@@ -1,4 +1,114 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Participants come at least 60 minutes before the session and register until 5 minutes before it; whoever is later is not let in, and is out of the selection.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 19, huruf a",
+          "quote": "Peserta hadir paling lambat 60 (enam puluh) menit sebelum seleksi dimulai"
+        },
+        {
+          "document": "PB5",
+          "at": "p. 19, huruf c",
+          "quote": "Pemberian Nomor Identifikasi Pribadi registrasi ditutup 5 (lima) menit sebelum jadwal seleksi dimulai."
+        },
+        {
+          "document": "PB5",
+          "at": "p. 20, angka 2 huruf a",
+          "quote": "tidak diperkenankan masuk untuk mengikuti seleksi atau dianggap gugur"
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "They show an original electronic identity card, or a paper that may stand for it, and their participant card; whoever brings neither is out of the selection.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 19, huruf d",
+          "quote": "wajib membawa kartu tanda penduduk elektronik asli atau surat keterangan pengganti kartu tanda penduduk yang masih berlaku"
+        },
+        {
+          "document": "PB5",
+          "at": "p. 20, angka 2 huruf b",
+          "quote": "tidak diperkenankan mengikuti seleksi atau dianggap gugur"
+        }
+      ]
+    },
+    "calculator": {
+      "statement": "No calculator comes into the room, nor a book, a note, a telephone or another device, a camera, or a watch.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 19, huruf i",
+          "quote": "kalkulator, gawai, kamera dalam bentuk apapun, jam tangan dan alat tulis kecuali pensil kayu"
+        }
+      ]
+    },
+    "paper": {
+      "statement": "Each session has scratch paper, and a participant may bring a wooden pencil and no other writing tool.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 13, huruf j",
+          "quote": "memastikan tersedianya kertas coretan bagi peserta di setiap sesi"
+        },
+        {
+          "document": "PB5",
+          "at": "p. 19, huruf i",
+          "quote": "alat tulis kecuali pensil kayu"
+        }
+      ]
+    },
+    "notes": { "unsaid": ["G2018", "PB5", "PORTAL"] },
+    "marks": { "unsaid": ["G2018", "PB5", "PORTAL"] },
+    "devices": {
+      "statement": "The team that runs the test sees that each computer reaches the server and that every participant can log in.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 12, huruf h",
+          "quote": "memastikan semua komputer klien terkoneksi dengan server"
+        },
+        {
+          "document": "PB5",
+          "at": "p. 13, huruf q",
+          "quote": "memastikan semua peserta dapat masuk ke CAT BKN"
+        }
+      ]
+    },
+    "breaks": {
+      "statement": "There is none: one time of 100 minutes holds all of SKD.",
+      "cites": [
+        {
+          "document": "K674",
+          "at": "Lampiran I huruf F angka 2, p. 18",
+          "quote": "a. 100 (seratus) menit"
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "Nobody leaves the room during the test without the committee's permission, or they are warned and may be struck off; who has ended the test may go.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 20, huruf j angka 3",
+          "quote": "keluar ruangan seleksi, kecuali memperoleh izin dari panitia"
+        },
+        {
+          "document": "PB5",
+          "at": "p. 20, angka 2 huruf d",
+          "quote": "dikenakan sanksi teguran lisan oleh Tim Pelaksana CAT BKN sampai dibatalkan sebagai peserta seleksi"
+        },
+        {
+          "document": "PB5",
+          "at": "p. 20, huruf k",
+          "quote": "Peserta yang telah selesai ujian dapat meninggalkan tempat ujian secara tertib."
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "Registrasi",
@@ -32,17 +142,6 @@
             }
           ],
           "demands": ["biometric-identity", "candidate-photo-at-check-in"]
-        },
-        {
-          "statement": "Registration closes five minutes before the session starts.",
-          "cites": [
-            {
-              "document": "PB5",
-              "at": "p. 19, huruf c",
-              "quote": "Pemberian Nomor Identifikasi Pribadi registrasi ditutup 5 (lima) menit sebelum jadwal seleksi dimulai."
-            }
-          ],
-          "demands": ["admission-closes"]
         }
       ]
     },
@@ -184,6 +283,21 @@
             }
           ],
           "demands": ["content-hidden-until-start"]
+        },
+        {
+          "statement": "A fault of three hours postpones the session, which goes on until 20.00 that day or on another.",
+          "cites": [
+            {
+              "document": "PB5",
+              "at": "p. 14, ayat (4)",
+              "quote": "gangguan koneksi internet dan/atau gangguan lainnya selama 3 (tiga) jam"
+            },
+            {
+              "document": "PB5",
+              "at": "p. 14, ayat (7) and (8)",
+              "quote": "paling lama waktu pelaksanaan seleksi sampai dengan pukul 20.00 waktu setempat"
+            }
+          ]
         }
       ]
     },

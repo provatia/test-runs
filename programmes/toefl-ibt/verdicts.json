@@ -11,6 +11,10 @@
     "verdict": "met",
     "runs": ["skd-cpns/browser: photo beside the waiting entry"]
   },
+  "device-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: device check"]
+  },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["scores.json"]
@@ -19,9 +23,17 @@
     "verdict": "met",
     "runs": ["skd-cpns/browser: refused at the check"]
   },
+  "identity-confirmed-before-start": {
+    "verdict": "met",
+    "runs": ["browser: details before start"]
+  },
   "kinds-of-question": {
     "verdict": "met",
     "runs": ["scores.json", "browser: kinds of question"]
+  },
+  "level-from-score": {
+    "verdict": "met",
+    "runs": ["scores.json", "one-answer.json", "browser: all scores read"]
   },
   "marker-scored-response": {
     "verdict": "met",
@@ -34,6 +46,10 @@
   "no-return-to-previous-question": {
     "verdict": "met",
     "runs": ["question-time-limit.json"]
+  },
+  "no-scores-without-an-answer": {
+    "verdict": "met",
+    "runs": ["no-answer.json", "one-answer.json"]
   },
   "overall-from-part-scores": {
     "verdict": "met",
@@ -61,7 +77,7 @@
   },
   "scaled-score-from-a-table": {
     "verdict": "met",
-    "runs": ["scores.json"]
+    "runs": ["scores.json", "one-answer.json"]
   },
   "score-shown-at-end": {
     "verdict": "met",
@@ -79,7 +95,15 @@
     "verdict": "met",
     "runs": ["question-time-limit.json"]
   },
+  "timer-hidden-by-candidate": {
+    "verdict": "met",
+    "runs": ["browser: time hidden and shown"]
+  },
   "two-stage-adaptive": {
+    "verdict": "met",
+    "runs": ["routing-lower.json", "scores.json"]
+  },
+  "unscored-items": {
     "verdict": "met",
     "runs": ["routing-lower.json", "scores.json"]
   },

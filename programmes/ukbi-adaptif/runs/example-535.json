@@ -1,0 +1,170 @@
+{
+  "title": "12, 20, and 23 right answers give 535 and the predikat IV Madya, as in the first example of PS22",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "answers": {
+        "DENGAR_SINTAS": "ABCDABD..."
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:05+07:00",
+      "answers": {
+        "DENGAR_SOSIAL": "ABCDAC...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:12:45+07:00",
+      "answers": {
+        "DENGAR_TAMBAHAN": "AC..."
+      }
+    },
+    {
+      "at": "2026-12-14T08:14:45+07:00",
+      "answers": {
+        "KAIDAH_SINTAS": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:14:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:14:55+07:00",
+      "answers": {
+        "KAIDAH_SOSIAL": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:05+07:00",
+      "answers": {
+        "KAIDAH_VOKASIONAL": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:15+07:00",
+      "answers": {
+        "KAIDAH_AKADEMIK": "B...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:25+07:00",
+      "answers": {
+        "MEMBACA_SINTAS": "ABCDABCDAC"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:35+07:00",
+      "answers": {
+        "MEMBACA_SOSIAL": "ABCDABCDB."
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:45+07:00",
+      "answers": {
+        "MEMBACA_VOKASIONAL": "ABCA......"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:55+07:00",
+      "answers": {
+        "MEMBACA_AKADEMIK": "ABCA......"
+      }
+    },
+    {
+      "at": "2026-12-14T08:16:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "MENDENGARKAN": {
+              "base": {
+                "float": 12
+              }
+            },
+            "MERESPONS_KAIDAH": {
+              "base": {
+                "float": 20
+              }
+            },
+            "MEMBACA": {
+              "base": {
+                "float": 23
+              }
+            },
+            "MENDENGARKAN_SCALED": {
+              "base": {
+                "float": 380
+              }
+            },
+            "MERESPONS_KAIDAH_SCALED": {
+              "base": {
+                "float": 680
+              }
+            },
+            "MEMBACA_SCALED": {
+              "base": {
+                "float": 545
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 535
+              }
+            },
+            "SCORE_LEVEL": {
+              "base": {
+                "string": "IV Madya"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

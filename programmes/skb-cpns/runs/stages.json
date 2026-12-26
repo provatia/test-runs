@@ -1,6 +1,9 @@
 {
   "title": "The final score adds 40% of an SKD score of 440 out of 550, given once the test has ended, to 60% of an SKB score of 100 out of 500, for 44 out of 100, and an SKD score typed as 4400 gives none",
-  "scenarios": ["programmes/coverage#Stage score mistyped"],
+  "scenarios": [
+    "programmes/coverage#Stage score mistyped",
+    "programmes/coverage#Final score with an added test"
+  ],
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1

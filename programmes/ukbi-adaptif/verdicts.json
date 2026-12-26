@@ -5,7 +5,11 @@
   },
   "chosen-subjects-per-candidate": {
     "verdict": "met",
-    "runs": ["packages.json"]
+    "runs": ["scores.json", "paket-2.json", "paket-3.json"]
+  },
+  "device-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: device check"]
   },
   "kinds-of-question": {
     "verdict": "met",
@@ -17,7 +21,17 @@
   },
   "level-from-score": {
     "verdict": "met",
-    "runs": ["scores.json", "browser: all scores read"]
+    "runs": [
+      "scores.json",
+      "every-testlet.json",
+      "below-the-cuts.json",
+      "example-535.json",
+      "example-650.json",
+      "highest.json",
+      "lowest.json",
+      "below-251.json",
+      "browser: all scores read"
+    ]
   },
   "make-up-examination": {
     "verdict": "met",
@@ -25,15 +39,19 @@
   },
   "marker-scored-response": {
     "verdict": "met",
-    "runs": ["packages.json"]
+    "runs": ["paket-2.json", "paket-3.json"]
+  },
+  "minimum-time-of-a-part": {
+    "verdict": "met",
+    "runs": ["minimum-time.json"]
   },
   "multistage-adaptive": {
     "verdict": "met",
-    "runs": ["routing-upper.json", "routing-lower.json", "every-testlet.json"]
+    "runs": ["every-testlet.json", "below-the-cuts.json", "paket-2.json"]
   },
   "part-score": {
     "verdict": "met",
-    "runs": ["scores.json", "packages.json"]
+    "runs": ["scores.json", "paket-3.json", "browser: all scores read"]
   },
   "preparation-then-response": {
     "verdict": "met",
@@ -57,7 +75,18 @@
   },
   "scaled-score-from-a-table": {
     "verdict": "met",
-    "runs": ["scores.json"]
+    "runs": [
+      "scores.json",
+      "every-testlet.json",
+      "below-the-cuts.json",
+      "example-535.json",
+      "example-650.json",
+      "highest.json",
+      "lowest.json",
+      "below-251.json",
+      "paket-2.json",
+      "paket-3.json"
+    ]
   },
   "score-shown-at-end": {
     "verdict": "met",
@@ -70,5 +99,17 @@
   "timed-group-within-a-part": {
     "verdict": "met",
     "runs": ["writing-time.json"]
+  },
+  "traits-of-one-response": {
+    "verdict": "met",
+    "runs": ["paket-2.json", "paket-3.json"]
+  },
+  "volume-control": {
+    "verdict": "met",
+    "runs": ["browser: volume"]
+  },
+  "word-count-shown": {
+    "verdict": "met",
+    "runs": ["browser: word count"]
   }
 }
