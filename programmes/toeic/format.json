@@ -738,8 +738,8 @@
               "cites": [
                 {
                   "document": "HSW",
-                  "at": "pp. 16 to 23",
-                  "quote": "Begin reading aloud now."
+                  "at": "p. 16",
+                  "quote": "Then you will have 45 seconds to read the text aloud."
                 }
               ],
               "demands": [
@@ -795,8 +795,8 @@
               "cites": [
                 {
                   "document": "HSW",
-                  "at": "pp. 16 to 23",
-                  "quote": "Begin speaking now."
+                  "at": "p. 18",
+                  "quote": "You will have 45 seconds to prepare your response. Then you will have 30 seconds to speak about the picture."
                 }
               ],
               "demands": [
@@ -847,7 +847,7 @@
                 {
                   "document": "HSW",
                   "at": "p. 20",
-                  "quote": "You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
+                  "quote": "You will have 3 seconds to prepare after you hear each question. You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
                 }
               ],
               "demands": [
@@ -872,7 +872,7 @@
                 {
                   "document": "HSW",
                   "at": "p. 20",
-                  "quote": "You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
+                  "quote": "You will have 3 seconds to prepare after you hear each question. You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
                 }
               ],
               "demands": [
@@ -908,7 +908,7 @@
                 {
                   "document": "HSW",
                   "at": "p. 21",
-                  "quote": "three short questions based on a schedule of events"
+                  "quote": "a 3 second pause and then you will hear a beep. You will have 15 seconds to answer the question"
                 }
               ],
               "demands": [
@@ -916,7 +916,7 @@
                 "preparation-then-response",
                 "spoken-response-recorded"
               ],
-              "note": "The 45 seconds to read the schedule before the first question is heard count towards the preparation of that question, which is heard at their start."
+              "note": "The 45 seconds to read the schedule before the first question is heard count towards the preparation of that question, which is heard at their start: 48 with its own 3."
             },
             {
               "interaction": "spokenAnswer",
@@ -928,7 +928,7 @@
                 {
                   "document": "HSW",
                   "at": "p. 21",
-                  "quote": "three short questions based on a schedule of events"
+                  "quote": "a 3 second pause and a beep, and you will have 15 seconds to answer the question"
                 }
               ],
               "demands": [
@@ -948,7 +948,7 @@
                 {
                   "document": "HSW",
                   "at": "p. 21",
-                  "quote": "three short questions based on a schedule of events"
+                  "quote": "a 3 second pause and a beep. After the beep, you will have 30 seconds to answer the question."
                 },
                 {
                   "document": "HSW",
@@ -1000,8 +1000,8 @@
               "cites": [
                 {
                   "document": "HSW",
-                  "at": "pp. 16 to 23",
-                  "quote": "Begin speaking now."
+                  "at": "p. 23",
+                  "quote": "You will have 45 seconds to prepare. Then you will have 60 seconds to speak."
                 }
               ],
               "demands": [
@@ -1111,7 +1111,7 @@
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "Ten minutes for each email and thirty for the essay."
+        "note": "Ten minutes for each email and thirty for the essay, 50 minutes together."
       },
       "chosen": { "$ref": "#/parts/3/chosen" },
       "navigation": {

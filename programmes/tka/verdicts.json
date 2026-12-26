@@ -1,0 +1,98 @@
+{
+  "admission-closes": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: no start after admission closes"]
+  },
+  "candidate-photo-at-check-in": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: photo beside the waiting entry"]
+  },
+  "chosen-subjects-per-candidate": {
+    "verdict": "met",
+    "runs": ["scores.json", "no-subject.json", "browser: subjects of an entry"]
+  },
+  "different-items-per-examination": {
+    "verdict": "met",
+    "runs": ["browser: items shared with another examination"]
+  },
+  "examination-report": {
+    "verdict": "met",
+    "runs": ["browser: report of the examination"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: refused at the check"]
+  },
+  "identity-confirmed-before-start": {
+    "verdict": "met",
+    "runs": ["browser: details before start"]
+  },
+  "kinds-of-question": {
+    "verdict": "met",
+    "runs": ["scores.json", "browser: three kinds of question"]
+  },
+  "level-from-score": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "make-up-examination": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: moved to another examination"]
+  },
+  "part-score": {
+    "verdict": "met",
+    "runs": ["scores.json", "subjects.json"]
+  },
+  "part-scores-shown-to-candidate": {
+    "verdict": "met",
+    "runs": ["browser: all scores read"]
+  },
+  "practice-before-test": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "report-printed-by-staff": {
+    "verdict": "met",
+    "runs": ["browser: reports printed by staff"]
+  },
+  "report-verified-by-code": {
+    "verdict": "met",
+    "runs": ["browser: report verified by code"]
+  },
+  "result-lookup-by-number": {
+    "verdict": "met",
+    "runs": ["browser: report looked up by number"]
+  },
+  "results-released-later": {
+    "verdict": "met",
+    "runs": ["browser: result comes later", "browser: result after release"]
+  },
+  "score-from-irt-model": {
+    "verdict": "met",
+    "runs": ["browser: score on the scale"]
+  },
+  "screen-reader-operation": {
+    "verdict": "met",
+    "runs": ["browser: named for a screen reader"]
+  },
+  "slip-with-photo": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: slip with photo and room"]
+  },
+  "staff-roles-of-an-examination": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: coordinator apart from invigilator"]
+  },
+  "start-code": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: start code"]
+  },
+  "time-limit-of-a-part": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
+  "unscored-items": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  }
+}

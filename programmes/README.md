@@ -12,8 +12,9 @@ flowchart LR
   names["templates.json<br/>their names"] --> templates
   journey -- "name" --> demands
   practice["Practice tests"] -- "source practice" --> demands
-  simulation -- "run by" --> runs["runs/<br/>scripts, and verdicts.json"]
-  runs -- "judge" --> matrix["coverage-matrix.md"]
+  simulation -- "run by" --> runs["runs/<br/>scripts"]
+  runs -- "judged in" --> verdicts["verdicts.json"]
+  verdicts --> matrix["coverage-matrix.md"]
   demands --> matrix
 ```
 
@@ -56,7 +57,8 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 | `templates.json` | The names of the [test templates](#test-templates), and the marks that none of them holds |
 | `<programme>/format.json` | The [format sheet](#format-sheet) of one edition of the testing programme |
 | `<programme>/journey.json` | Its [journey sheet](#journey-sheet) |
-| `<programme>/runs/` | Its [scripts, and `verdicts.json`](#runs-and-verdicts) |
+| `<programme>/runs/` | Its [scripts](#runs-and-verdicts) |
+| `<programme>/verdicts.json` | Its [verdicts](#runs-and-verdicts) |
 
 | Directory | Testing programme | Owners |
 |---|---|---|
@@ -93,13 +95,13 @@ A demand stands only where an owner or practice tests make it. `time-given-back-
 
 ## Format sheet
 
-The types of [`format_sheet.rs`](../tools/provatia-programmes/src/format_sheet.rs) are the reference of its members: which it may have, what each means, and what may stand there. The journey sheet and `demands.json` have theirs in [`sheets.rs`](../tools/provatia-programmes/src/sheets.rs), and `runs/verdicts.json` in [`verdicts.rs`](../tools/provatia-programmes/src/verdicts.rs).
+The types of [`format_sheet.rs`](../tools/provatia-programmes/src/format_sheet.rs) are the reference of its members: which it may have, what each means, and what may stand there. The journey sheet and `demands.json` have theirs in [`sheets.rs`](../tools/provatia-programmes/src/sheets.rs), and `verdicts.json` in [`verdicts.rs`](../tools/provatia-programmes/src/verdicts.rs).
 
 Each value of a format sheet, and each statement of a journey sheet, carries:
 
 | Member | Contents |
 |---|---|
-| `cites` | The documents it is drawn from, each by its key as `document`, the place in it as `at`, such as a page or an article, and a short `quote` where it helps |
+| `cites` | The documents it is drawn from, each by its key as `document`, the place in it as `at`, such as a page or an article, and a short `quote` where it helps, which holds the number of a time, of a scale, and of a pass mark |
 | `placeholder` | In place of `cites`, for a value that the owner keeps to itself and a reference simulation needs: the reason |
 | `demands` | The identifiers of the demands it makes, where it makes one |
 | `note` | What a reader needs beside the value, such as another document of the owner that disagrees with it |
@@ -126,7 +128,7 @@ The tool writes it out as a candidate's inputs, all at that time: a move to each
 
 Behind the scores a script expects stand a right and a wrong answer, unless every option has a weight, and each value is one that the author worked out from the keys and tables of the package, never one copied from what the adapter reports. For a score on a scale, take points whose result no neighbouring row and no other table of the test gives. A score at its least in every script proves nothing, since a wrong key, sum, or table gives it too, and the check refuses it. A cohort score is computed over candidates, so a run in a browser shows it.
 
-`runs/verdicts.json` gives each demand its verdict, with the runs that show it.
+`verdicts.json` gives each demand its verdict, with the runs that show it. Who is admitted, by whom, and with which code is the same for every programme, so a demand on it, which `demands.json` marks with `admission`, is run on SKD CPNS alone, and the verdict of any other programme names that run: `skd-cpns/browser: refused at the check`.
 
 A verdict `met` holds when each of its runs passes, and `unmet` when one of them does not. `run` names each verdict that its runs do not bear out, either way, and one whose run did not run, so the change that meets a demand records it as met in the same commit. Each demand that a programme's sheets name has a verdict, and each practice demand one on the reference simulation of SKD CPNS.
 
@@ -151,7 +153,7 @@ A question has the shape of the task it stands for: what is given, the interacti
 | `media/recording.wav`, `media/recording-after-<s>.wav` | The recording of the questions and the parts that play one: 10 seconds of a tone that sounds and rests by turns, after `s` seconds of silence where the sheet states `silentSeconds` |
 | `stimuli/<section>-<n>-<what>.xml` | The stimulus of a group of questions whose first is the `n`-th of the section, to which each of them refers: their `passage`, `recording`, or `schedule`, in words written for this repository |
 | `stimuli/<part>-recording.xml` | The stimulus that holds the one recording of a part, to which each of its questions refers: it starts by itself and offers no control that would pause it or play it again |
-| `modules/recording.js` | The module of the recording interaction, for a player that does not run its own: it records nothing, and says so |
+| `modules/recording.js` | The module of the recording interaction, for a player that does not run its own: it records once the candidate starts it, where that player gives it the microphone ([`recording.js`](../crates/provatia-authoring/src/questions/recording.js)) |
 | `imsmanifest.xml` | The manifest of them all |
 
 These are the simulation's `package/`. Beside it, `write-simulations` writes `cohort-scores.json` where the sheet states a `cohortScore`: the `cohort_scores` that an examination of the simulation states, as the [platform API](../docs/platform-api/results.md#cohort-scores) takes them, one for each outcome `_COHORT`. A `standardised` one standardises the section's or the score's points; an `irt_2pl` one estimates the ability from the items of its section alone, or, for a score of several sections, from those of the whole test, and none for a score that a marker gives. Each is placed on the sheet's mean and standard deviation. The browser runs give the file to the examination before its publication, on the screen of its cohort scores.
@@ -203,17 +205,20 @@ A template departs from the test of the reference simulation in this:
 | A page of instructions | Kept in its place, with its least time, as a section of 0 questions; the page is the same in every template |
 | Another section that does not count, such as practice or a survey | Left out |
 | `parallelForms` | One version of each question |
+| `questionMinimumTime`, and the `questionTimeLimit` beside it | Left out, since both rest on the length of the simulation's recording; the time of the part stays |
 | The items of a section | None; where each question has a weight or a time of its own, a reference for each, whose `href` names no file |
 | A score, a level, or a label a candidate reads, of a section left out | Left out, and so is a total that combines nothing kept; a total of every section is of those kept |
 | A cohort score by `irt_2pl` | `standardised`, since an author's questions carry no parameters |
 
-`cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
+`cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, without the times of a question that a template leaves out, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
 
 ## What the owners' material did not show
 
 | Testing programme | Not read | Why |
 |---|---|---|
 | SKD CPNS, SKB CPNS, Seleksi Kedinasan, and PPPK | The decrees and regulations of Kementerian PANRB on `data-jdih.menpan.go.id`, on 25 December 2026 | The ministry's name servers know no such host. The Internet Archive's copies of the decrees on CPNS and on Seleksi Kedinasan, of 16 December and 13 October 2026, hold each quote; of the others it has none |
+| SKD CPNS, SKB CPNS, Seleksi Kedinasan, and PPPK | The pages of `menpan.go.id`, again on 25 and 26 December 2026 | Read on 22 December; on these two days it answered no request. The Internet Archive's copies of the pages on CAT and on the thresholds of PPPK bear their quotes; of the announcements of the CPNS schedule of 2026 and of PPPK in Yogyakarta it has none |
+| SKD CPNS, SKB CPNS, and Seleksi Kedinasan | From how many questions those of a candidate are drawn | The ministry's page on CAT gives each candidate other questions than their neighbour, and no document read says how many there are; the simulation gives every candidate the same ones, each in an order of their own |
 | SKD CPNS | BKN's CAT simulation, `https://cat.bkn.go.id/simulasi` | It asks for an account and a captcha |
 | SKD CPNS | The FAQ of SSCASN, `https://sscasn.bkn.go.id/faq` | Its page is drawn by a script and served no text |
 | SKD CPNS | BKN's videos of the technical briefing and of the live score | Videos were not watched |

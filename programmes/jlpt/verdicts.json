@@ -1,0 +1,40 @@
+{
+  "furigana-shown": {
+    "verdict": "met",
+    "runs": ["browser: reading over kanji"]
+  },
+  "kinds-of-question": {
+    "verdict": "met",
+    "runs": ["pass.json", "browser: four options"]
+  },
+  "level-from-score": {
+    "verdict": "met",
+    "runs": ["pass.json", "sectional-fail.json", "browser: all scores read"]
+  },
+  "non-latin-scripts-shown": {
+    "verdict": "met",
+    "runs": ["browser: japanese in its font"]
+  },
+  "overall-from-part-scores": {
+    "verdict": "met",
+    "runs": ["pass.json", "total-fail.json"]
+  },
+  "part-score": { "verdict": "met", "runs": ["pass.json"] },
+  "part-scores-shown-to-candidate": {
+    "verdict": "met",
+    "runs": ["browser: all scores read"]
+  },
+  "results-released-later": {
+    "verdict": "met",
+    "runs": ["browser: result comes later", "browser: result after release"]
+  },
+  "scaled-score-from-a-table": {
+    "verdict": "met",
+    "runs": ["pass.json", "sectional-fail.json"]
+  },
+  "threshold-per-part": {
+    "verdict": "met",
+    "runs": ["pass.json", "sectional-fail.json"]
+  },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
+}

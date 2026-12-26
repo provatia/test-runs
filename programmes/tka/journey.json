@@ -288,7 +288,7 @@
       "screen": "Hasil",
       "statements": [
         {
-          "statement": "No score is shown at the test. The results are announced on a day weeks later, a score of each subject: the candidate reads them on the ministry's page, and receives a certificate of them through their school.",
+          "statement": "No score is shown at the test. The results are announced on a day weeks later, a score of each subject, which the candidate reads on the ministry's page.",
           "cites": [
             {
               "document": "PROD",
@@ -304,7 +304,16 @@
               "document": "K56",
               "at": "Bab X D angka 1 and 2",
               "quote": "Kementerian mengumumkan hasil TKA sesuai dengan jadwal yang telah ditetapkan."
-            },
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "part-scores-shown-to-candidate"
+          ]
+        },
+        {
+          "statement": "The candidate receives from their school a certificate of their scores and the category of each, on paper and as a document.",
+          "cites": [
             {
               "document": "JT26",
               "at": "p. 8, definition 37",
@@ -316,10 +325,7 @@
               "quote": "Satuan pendidikan mendistribusikan SHTKA dalam bentuk cetak dan dokumen digital kepada murid yang telah menempuh TKA."
             }
           ],
-          "demands": [
-            "results-released-later",
-            "part-scores-shown-to-candidate"
-          ]
+          "demands": ["report-printed-by-staff"]
         },
         {
           "statement": "The certificate carries a QR code that shows the result to whoever scans it, and a code of its own, by which anyone may look it up, with the participant number, on the ministry's page.",

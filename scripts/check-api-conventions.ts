@@ -5,13 +5,25 @@
  * `suspension`, or that creates a resource at the singular of its
  * collection ("Names in paths"); a path parameter whose name holds two
  * kinds of value ("Names of path parameters"); a member holding a time
- * whose name does not end in `_at` ("Names of times"); a `201` of a `POST`
- * to a collection without the `Location` of what it created ("Location of a
- * creation"); or a `PATCH` without a required `If-Match`, its `412` and
+ * whose name does not end in `_at` ("Names of times"); a `201` without the
+ * `Location` of what it created, which a `GET` reads ("Location of a
+ * creation"); a `PATCH` without a required `If-Match`, its `412` and
  * `428`, and an `ETag` on its `200` and on that of the `GET` of its path
- * ("Changes made on what was read").
+ * ("Changes made on what was read"); or a `PATCH` whose body requires a
+ * member, or holds an object that does, or takes `null` for a member without
+ * saying what it does ("Changes by merge patch").
  */
 import { type Finding, read, report } from "./lib/workspace.ts";
+
+/** A schema, as far as the rules read it. */
+interface Schema {
+  readonly $ref?: string;
+  readonly format?: string;
+  readonly required?: readonly string[];
+  readonly properties?: Readonly<Record<string, Schema>>;
+  readonly items?: Schema;
+  readonly oneOf?: readonly Schema[];
+}
 
 /** An operation of a description, as far as the rules read it. */
 interface Operation {
@@ -21,13 +33,20 @@ interface Operation {
     readonly required?: boolean;
     readonly schema?: unknown;
   }[];
-  readonly responses?: Readonly<Record<string, { readonly headers?: object }>>;
+  readonly requestBody?: {
+    readonly content: Readonly<Record<string, { readonly schema: Schema }>>;
+  };
+  readonly responses?: Readonly<
+    Record<string, { readonly headers?: object; readonly content?: object }>
+  >;
 }
 
 /** An API description, as far as the rules read it. */
 interface Description {
   readonly paths: Readonly<Record<string, Readonly<Record<string, Operation>>>>;
-  readonly components?: object;
+  readonly components?: {
+    readonly schemas?: Readonly<Record<string, Schema>>;
+  };
 }
 
 /** The verbs whose noun names an act of either API, and is another word. */
@@ -129,20 +148,55 @@ function answersWith(
   return Object.hasOwn(operation?.responses?.[status]?.headers ?? {}, name);
 }
 
-/** The `POST`s to a collection whose members a `GET` reads. */
-function creationsWithoutALocation({ paths }: Description): Finding[] {
+/** The names of the schemas that `value` refers to itself. */
+function namedIn(value: unknown): readonly string[] {
+  return [
+    ...JSON.stringify(value ?? {}).matchAll(/#\/components\/schemas\/(\w+)/g),
+  ].flatMap(([, name]) => name ?? []);
+}
+
+/** The names of the schemas that `value` holds, those within them too. */
+function schemasOf(
+  value: unknown,
+  { components }: Description,
+): ReadonlySet<string> {
+  const held = new Set(namedIn(value));
+  // A set gives what is added to it meanwhile too.
+  for (const name of held) {
+    for (const within of namedIn(components?.schemas?.[name])) held.add(within);
+  }
+  return held;
+}
+
+/**
+ * The `POST`s whose `201` names no path at which a `GET` reads what it
+ * created: a member of the collection, or what holds it, as the marks of a
+ * response hold a correction. What a `GET` of the same path reads is named by
+ * that path already.
+ */
+function creationsWithoutALocation(description: Description): Finding[] {
+  const { paths } = description;
+  const readings = Object.entries(paths).filter(
+    ([, { get }]) => get !== undefined,
+  );
   const readMembers = new Set(
-    Object.entries(paths)
-      .filter(([, operations]) => operations["get"] !== undefined)
-      .map(([route]) => route.replace(/\/\{[^/}]+\}$/, "/{}")),
+    readings.map(([route]) => route.replace(/\/\{[^/}]+\}$/, "/{}")),
+  );
+  const read = schemasOf(
+    readings.map(([, { get }]) => get?.responses?.["200"]?.content),
+    description,
   );
   return Object.entries(paths)
-    .filter(
-      ([route, { post }]) =>
-        readMembers.has(`${route}/{}`) &&
-        post?.responses?.["201"] !== undefined &&
-        !answersWith(post, "201", "Location"),
-    )
+    .filter(([route, { get, post }]) => {
+      const created = post?.responses?.["201"];
+      return (
+        created !== undefined &&
+        !answersWith(post, "201", "Location") &&
+        (readMembers.has(`${route}/{}`) ||
+          (get === undefined &&
+            namedIn(created.content).some((name) => read.has(name))))
+      );
+    })
     .map(([route]) => ({
       place: route,
       message: "the 201 of a creation names what it created in Location",
@@ -172,6 +226,71 @@ function changesOnWhatWasNotRead({ paths }: Description): Finding[] {
   });
 }
 
+/** The schema that `schema` refers to, or itself. */
+function referred(schema: Schema, { components }: Description): Schema {
+  const name = schema.$ref?.split("/").at(-1);
+  return name === undefined ? schema : (components?.schemas?.[name] ?? {});
+}
+
+/** The body of each `PATCH`, with the place of its members. */
+function patchBodies({
+  paths,
+}: Description): readonly { readonly place: string; readonly body: Schema }[] {
+  return Object.entries(paths).flatMap(([route, { patch }]) =>
+    Object.values(patch?.requestBody?.content ?? {}).map(({ schema }) => ({
+      place: `PATCH ${route} `,
+      body: schema,
+    })),
+  );
+}
+
+/**
+ * What a merge patch requires, of its body or of an object within, in any of
+ * the forms that the object may have: whoever changes one member of it would
+ * have to state the others too, which RFC 7396 keeps as they are.
+ */
+function membersAPatchRequires(description: Description): Finding[] {
+  const required = (schema: Schema, place: string): string[] => {
+    const object = referred(schema, description);
+    const members = Object.entries(object.properties ?? {});
+    return [
+      ...members
+        .filter(([member]) => object.required?.includes(member))
+        .map(([member]) => `${place}/${member}`),
+      ...members.flatMap(([member, held]) =>
+        required(held, `${place}/${member}`),
+      ),
+      ...(object.oneOf ?? []).flatMap((form) => required(form, place)),
+    ];
+  };
+  const places = patchBodies(description).flatMap(({ place, body }) =>
+    required(body, place),
+  );
+  return [...new Set(places)].map((place) => ({
+    place,
+    message: "a merge patch may leave out any member",
+  }));
+}
+
+/**
+ * The members of a merge patch that are described as taking `null`, and not
+ * what it does: one that may be left out is described so by mistake, where it
+ * refuses `null`.
+ */
+function nullsUnexplained(description: Description): Finding[] {
+  return patchBodies(description).flatMap(({ place, body }) =>
+    Object.entries(referred(body, description).properties ?? {})
+      .filter(([, member]) => {
+        const written = JSON.stringify(member);
+        return written.includes('"null"') && !written.includes("`null`");
+      })
+      .map(([member]) => ({
+        place: `${place}/${member}`,
+        message: "a member that takes null says what null does",
+      })),
+  );
+}
+
 /** What breaks a rule in `description`. */
 export function conventionFindings(description: Description): Finding[] {
   return [
@@ -181,6 +300,8 @@ export function conventionFindings(description: Description): Finding[] {
     ...timesWithoutAt(description),
     ...creationsWithoutALocation(description),
     ...changesOnWhatWasNotRead(description),
+    ...membersAPatchRequires(description),
+    ...nullsUnexplained(description),
   ];
 }
 

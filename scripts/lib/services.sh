@@ -1,8 +1,8 @@
 # What the shell scripts that start services of their own share, by sourcing
 # this file: the secrets, a port, and an image for a service, a command and a
-# condition given up once their seconds have passed, requests with the timeouts
-# every request of the repository has, a credential's scopes, and a test
-# delivered through a kernel.
+# condition given up once their seconds have passed, the end of what a script
+# started, requests with the timeouts every request of the repository has, a
+# credential's scopes, and a test delivered through a kernel.
 # shellcheck shell=bash
 
 # Prints 32 bytes of /dev/urandom as 64 hexadecimal digits.
@@ -33,7 +33,9 @@ build_images() {
 # Runs its arguments from the second, with this shell's standard input,
 # and stops them, with every process they started, once the first
 # argument's seconds have passed. The watcher stops its own sleep when it
-# is stopped, so that nothing it started outlives the command.
+# is stopped, so that nothing it started outlives the command. To run it in
+# the background, write `(trap '' INT; bounded ...) &`: after `&` alone, Ctrl-C
+# ends a function in Bash 4.4 to 5.2, and what that had started goes on.
 bounded() {
   local seconds=$1
   shift
@@ -57,13 +59,31 @@ bounded() {
 }
 
 # Stops the process of the first argument and every process it started,
-# each after those it started, so that none is left to its own.
+# each after those it started, so that none is left to its own. Each is held
+# while its children are listed, since it may be starting others.
 stop_tree() {
   local child
+  kill -STOP "$1" 2>/dev/null || return 0
   for child in $(pgrep -P "$1"); do
     stop_tree "$child"
   done
   kill "$1" 2>/dev/null || true
+  kill -CONT "$1" 2>/dev/null || true
+}
+
+# Stops every job of the script, the command it was waiting for included, with
+# what each has started, and waits until the jobs have ended: what they had
+# started may still be ending. A script calls it as it exits: told to stop, it
+# ends alone, and Ctrl-C does not reach what it started in the background.
+stop_started() {
+  local started child
+  started=$(jobs -p)
+  for child in $started; do
+    stop_tree "$child"
+  done
+  for child in $started; do
+    wait "$child" 2>/dev/null || true
+  done
 }
 
 # Runs its arguments from the second until they succeed, every 0.2 s,

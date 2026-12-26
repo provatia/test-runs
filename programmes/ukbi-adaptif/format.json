@@ -156,7 +156,7 @@
         {
           "document": "US",
           "at": "1 and 7",
-          "quote": "Istimewa (Skor 725-800)"
+          "quote": "Istimewa (Skor 725-800) … Terbatas (Skor 251-325)"
         },
         {
           "document": "MSAT",
@@ -198,7 +198,7 @@
           {
             "document": "US",
             "at": "1 and 7",
-            "quote": "Istimewa (Skor 725-800)"
+            "quote": "Istimewa (Skor 725-800) … Terbatas (Skor 251-325)"
           },
           {
             "document": "USP",
@@ -207,7 +207,7 @@
           }
         ],
         "demands": ["scaled-score-from-a-table"],
-        "note": "Badan Bahasa does not say how the answers become a score. The reference simulation converts the points of Paket 1 by a table, and estimates an ability beside them as its cohort score."
+        "note": "Badan Bahasa does not say how the answers become a score. The reference simulation converts the points of Paket 1 by a line, and estimates an ability beside them as its cohort score."
       },
       "conversion": {
         "roundTo": 1,
@@ -249,7 +249,7 @@
         {
           "document": "US",
           "at": "1 to 7",
-          "quote": "Istimewa (Skor 725-800)"
+          "quote": "Istimewa (Skor 725-800) … Sangat Unggul (Skor 641-724) … Unggul (Skor 578-640) … Madya (Skor 482-577) … Semenjana (Skor 405-481) … Marginal (Skor 326-404) … Terbatas (Skor 251-325)"
         },
         {
           "document": "US",

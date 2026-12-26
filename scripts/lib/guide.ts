@@ -214,8 +214,8 @@ function pagesOf(directory: string): RepositoryFile[] {
   );
 }
 
-/** The bound of a whole guide's run. */
-const GUIDE_MILLISECONDS = 600_000;
+/** Timeout of a whole guide's run. */
+const GUIDE_TIMEOUT_MILLISECONDS = 600_000;
 
 /**
  * Runs every shell block of the guide in `directory`, page by page, under
@@ -241,7 +241,7 @@ export async function runGuide(
     const guide = spawn("bash", [script], {
       cwd: ROOT,
       stdio: ["ignore", "inherit", "inherit"],
-      timeout: GUIDE_MILLISECONDS,
+      timeout: GUIDE_TIMEOUT_MILLISECONDS,
       env: { ...process.env, ...environment },
     });
     const [status, signal] = (await once(guide, "close")) as [
@@ -257,7 +257,7 @@ export async function runGuide(
           message:
             signal === null
               ? "a command fails"
-              : `still runs ${String(GUIDE_MILLISECONDS / 1000)} s after the guide began`,
+              : `still runs ${String(GUIDE_TIMEOUT_MILLISECONDS / 1000)} s after the guide began`,
         },
       ]);
       return;
