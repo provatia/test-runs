@@ -6,10 +6,13 @@
  */
 import { type Browser, expect, type Page } from "@playwright/test";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
-import { createPublicKey, verify } from "node:crypto";
+import {
+  readReportDocument,
+  verifies,
+} from "@provatia/platform-testing/report-document";
 import { readFileSync } from "node:fs";
 
-import { enterCode, expectPage } from "../../steps/candidate.ts";
+import { enterCode } from "../../steps/candidate.ts";
 import { newPage, publishExamination } from "../../steps/simulation.ts";
 import {
   closeExamination,
@@ -141,41 +144,99 @@ export type ReportRun =
   | "report verified by code"
   | "report looked up by number";
 
-/** A score report as its candidate's page reads it. */
-interface CandidateReport {
-  readonly number: string;
-  readonly name: string;
-  readonly qr_code: string;
-  readonly keys: string;
-}
-
 /** The symbols of a report number: those of an access code. */
 const REPORT_NUMBER = /^[0-9A-Z]{16}$/;
+
+/** A score report as its candidate downloads it. */
+interface DownloadedReport {
+  readonly number: string;
+  /** What its PDF document says, and its QR code. */
+  readonly texts: readonly string[];
+  readonly qrCode: string;
+}
 
 /**
  * Re-enters `code` on `page` until the released result offers its score
  * report, which the assessment platform issues within 60 seconds of the
- * release, and opens it; answers the report as the page read it.
+ * release, and downloads it: a PDF document of one page, named by its
+ * number.
  */
-async function openReport(page: Page, code: string): Promise<CandidateReport> {
-  const open = page.getByRole("button", { name: "Open the score report" });
+async function downloadReport(
+  page: Page,
+  code: string,
+): Promise<DownloadedReport> {
+  const button = page.getByRole("button", {
+    name: "Download the score report",
+  });
   await expect(async () => {
     await enterCode(page, code);
-    await expect(open).toBeVisible({ timeout: 5_000 });
+    await expect(button).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 90_000, intervals: [5_000] });
-  const answer = page.waitForResponse(/\/v1\/entry\/reports\//);
-  await open.click();
-  const report = (await (await answer).json()) as CandidateReport;
-  await expectPage(page, "Score report");
-  return report;
+  const downloading = page.waitForEvent("download");
+  await button.click();
+  const download = await downloading;
+  const [, number = ""] =
+    /^Score report (.*)\.pdf$/.exec(download.suggestedFilename()) ?? [];
+  expect(number).toMatch(REPORT_NUMBER);
+  const pages = readReportDocument(readFileSync(await download.path()));
+  expect(pages).toHaveLength(1);
+  return {
+    number,
+    texts: pages[0]?.texts ?? [],
+    qrCode: pages[0]?.qrCode ?? "",
+  };
+}
+
+/** The value that `texts` of a report give under `label`. */
+function valueOf(texts: readonly string[], label: string): string | undefined {
+  return texts[texts.indexOf(label) + 1];
+}
+
+/** The scores that `texts` of a report give, each its label and value. */
+function scoresOf(texts: readonly string[]): string[] {
+  const scores = texts.slice(
+    texts.indexOf("Scores") + 1,
+    texts.findIndex((text) => text.startsWith("Issued on: ")),
+  );
+  return scores.flatMap((label, index) =>
+    index % 2 === 0 ? [`${label} ${scores[index + 1] ?? ""}`] : [],
+  );
 }
 
 /**
- * The outcomes of the report shown on `page`, each its label and value,
- * which follow the values of the candidate and the examination.
+ * The run "reports printed by staff": `administrator` downloads the score
+ * reports of the examination `id` as one document, which holds a page for each
+ * of `candidates`, in the order of their entry numbers.
  */
-function shownOutcomes(page: Page): Promise<string[]> {
-  return page.locator(".values").nth(1).locator("> div").allInnerTexts();
+export async function printedReportsRun(
+  runs: Runs,
+  administrator: Page,
+  id: string,
+  candidates: readonly string[],
+): Promise<void> {
+  const { downloadReports } = EXAMINATIONS.results;
+  await runs.run("reports printed by staff", async () => {
+    // Until its report is issued, within 60 seconds of the release, a
+    // candidate is listed as one who has none.
+    await expect(async () => {
+      await administrator.goto(`/examinations/${id}/results`);
+      await press(administrator, "More");
+      const downloading = administrator.waitForEvent("download");
+      await press(administrator, downloadReports);
+      const file = readFileSync(await (await downloading).path());
+      const reports = readReportDocument(file).map(({ texts, qrCode }) => ({
+        name: valueOf(texts, "Name"),
+        entry: Number(valueOf(texts, "Entry number")),
+        isVerifiable: qrCode !== undefined,
+      }));
+      expect(reports.every(({ isVerifiable }) => isVerifiable)).toBe(true);
+      expect(reports.map(({ name }) => name).toSorted()).toEqual(
+        [...candidates].sort(),
+      );
+      const entries = reports.map(({ entry }) => entry);
+      expect(entries).toEqual(entries.toSorted((one, other) => one - other));
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
+  });
 }
 
 /** A score as a candidate reads it: its label, and its value. */
@@ -232,30 +293,19 @@ export async function scoresReadRun(
         .poll(() => shownScores(page), { timeout: 5_000 })
         .toEqual(expected);
     }).toPass({ timeout: 30_000 });
-    await openReport(page, code);
-    expect(onOneLine(await shownOutcomes(page))).toEqual(expected);
+    const { texts } = await downloadReport(page, code);
+    expect(scoresOf(texts)).toEqual(expected);
   });
-}
-
-/** Whether `statement`, a JWS in compact form, verifies with `key`. */
-function verifies(statement: string, key: JsonWebKey): boolean {
-  const [header = "", payload = "", signature = ""] = statement.split(".");
-  return verify(
-    null,
-    Buffer.from(`${header}.${payload}`),
-    createPublicKey({ key, format: "jwk" }),
-    Buffer.from(signature, "base64url"),
-  );
 }
 
 /**
  * The runs of `names` on the score report of the released result that
  * `candidate`, of the access code `code`, reads on `page`: the candidate
- * opens it and downloads its PDF document; a reader verifies the signed
- * statement of its QR code with the organisation's keys, and sees a
- * statement changed fail; and another, who has only its number, looks it up
- * and sees the name and the scores the report shows, and that a number of
- * no report has none.
+ * downloads its PDF document, which holds their name; a reader decodes the
+ * signed statement of its QR code, verifies it with the organisation's keys,
+ * and sees a statement changed fail; and another, who has only its number,
+ * looks it up and sees the name and the scores the report shows, and that a
+ * number of no report has none.
  */
 export async function reportRuns(
   runs: Runs,
@@ -271,31 +321,27 @@ export async function reportRuns(
   },
   names: readonly ReportRun[],
 ): Promise<void> {
-  const opened = openReport(page, code);
+  const downloaded = downloadReport(page, code);
   // A report never issued fails each run that asks for it.
-  opened.catch(() => undefined);
+  downloaded.catch(() => undefined);
   const checks: Record<ReportRun, () => Promise<void>> = {
     "report downloaded": async () => {
-      const { number } = await opened;
-      await expect(page.getByText(candidate).first()).toBeVisible();
-      const downloading = page.waitForEvent("download");
-      await page.getByRole("button", { name: "Download the PDF" }).click();
-      const download = await downloading;
-      expect(download.suggestedFilename()).toBe(`Score report ${number}.pdf`);
-      const document = readFileSync(await download.path());
-      expect(document.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+      const { texts } = await downloaded;
+      expect(valueOf(texts, "Name")).toBe(candidate);
+      expect(scoresOf(texts)).not.toHaveLength(0);
     },
     "report verified by code": async () => {
-      const { number, qr_code: qrCode, keys } = await opened;
-      expect(number).toMatch(REPORT_NUMBER);
-      await expect(
-        page.getByRole("img", { name: "QR code of this report" }),
-      ).toBeVisible();
-      const [, statement = ""] = qrCode.split("#");
+      const { number, texts, qrCode } = await downloaded;
+      const [address, statement = ""] = qrCode.split("#");
+      expect(texts).toContain(`Report page: ${address ?? ""}`);
       const [header = "", payload = "", signature = ""] = statement.split(".");
       const { kid } = JSON.parse(
         Buffer.from(header, "base64url").toString(),
       ) as { readonly kid: string };
+      const keys =
+        texts
+          .find((text) => text.startsWith("Keys that verify it: "))
+          ?.split(": ")[1] ?? "";
       const answer = await page.request.get(keys);
       expect(answer.ok(), `${keys}: ${await answer.text()}`).toBe(true);
       const read = (await answer.json()) as {
@@ -316,9 +362,7 @@ export async function reportRuns(
       );
     },
     "report looked up by number": async () => {
-      const { number } = await opened;
-      const shown = await shownOutcomes(page);
-      expect(shown).not.toHaveLength(0);
+      const { number, texts } = await downloaded;
       // The reader mistypes the number on the lookup page, and then types
       // it rightly.
       const reader = await newPage(browser);
@@ -337,7 +381,9 @@ export async function reportRuns(
         }),
       ).toBeVisible();
       await expect(reader.getByText(candidate)).toBeVisible();
-      expect(await shownOutcomes(reader)).toEqual(shown);
+      // The scores follow the values of the candidate and the examination.
+      const shown = reader.locator(".values").nth(1).locator("> div");
+      expect(onOneLine(await shown.allInnerTexts())).toEqual(scoresOf(texts));
     },
   };
   for (const name of names) {
@@ -411,7 +457,7 @@ export async function terminatedRuns(
       ),
     ).toBeVisible();
     await expect(
-      candidate.getByRole("button", { name: "Open the score report" }),
+      candidate.getByRole("button", { name: "Download the score report" }),
     ).toHaveCount(0);
   });
   if (rank === undefined) {

@@ -18,15 +18,11 @@ cd "$(dirname "$0")/.."
 source scripts/lib/services.sh
 
 # The bound of the local start, which builds the kernel on a clean machine.
-START_SECONDS=3600
+START_TIMEOUT_SECONDS=3600
 
 work=$(mktemp -d)
-start_pid=
 cleanup() {
-  if [ -n "$start_pid" ]; then
-    stop_tree "$start_pid"
-    wait "$start_pid" 2>/dev/null || true
-  fi
+  stop_started
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -47,7 +43,7 @@ started() {
   fi
   return 1
 }
-wait_for "$START_SECONDS" started
+wait_for "$START_TIMEOUT_SECONDS" started
 kernel=$(sed -n 's/^kernel: //p' "$work/printed")
 credential=$(sed -n 's/^API credential: //p' "$work/printed")
 delivery=$(sed -n 's/^delivery of the sample test: //p' "$work/printed")

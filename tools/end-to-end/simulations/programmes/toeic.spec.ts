@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import {
@@ -17,9 +17,7 @@ import {
   publishExamination,
   question,
   through,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import {
   reportRuns,
   resultLaterRun,
@@ -33,9 +31,7 @@ import {
   wordCountRun,
   writingBoxRun,
 } from "../steps/question-screen.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -45,8 +41,8 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 
 test("a candidate of TOEIC Listening and Reading hears each recording once and hides the time, and one of Speaking and Writing meets the preparation and the writing box, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("toeic");
   const simulation = { programme: "toeic", test: "TOEIC" };
   const { administrator, id, codeOf } = await publishExamination(browser, {
     ...simulation,
@@ -172,10 +168,5 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
     { page: ani, code: codeOf(ANI), candidate: ANI.name },
     ["report downloaded", "report verified by code"],
   );
-  await admissionRuns(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "photo beside the waiting entry",
-  ]);
   await terminatedRuns(runs, browser, { ...simulation, parts: ["Reading"] });
-  runs.write();
 });

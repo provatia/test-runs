@@ -7,6 +7,7 @@
 | Path | Holds |
 |---|---|
 | `src/vitest-browser.ts` | The browser configuration of a Vitest project |
+| `src/chromium-protocol.ts` | `chromiumProtocol`, Chromium's DevTools Protocol, for a test that runs in every engine: in Firefox and WebKit it ends there as skipped |
 | `src/shadow-roots.ts` | Finding what components show, and where the focus is, through their shadow roots |
 | `src/contrast.ts` | `contrastOf`, the contrast ratio of two colours a page shows |
 | `src/keys.ts` | `pressAt` and `pressEnterAt`, which press a key at a time the test states, for what depends on how soon a key follows another |
@@ -22,5 +23,5 @@
 | `src/suite-configuration.ts`, `src/service-logs.ts` | What the Playwright configurations of the suites share, and their project that hears VoiceOver: a test that fails leaves a picture of each open page and a trace, and a run that fails prints the last lines of its services' logs, and their requests that were slow or got no answer |
 | `src/static-server.ts` | Serving a test page's files as a production server does |
 | `src/ports.ts` | `freePort`, a port of the loopback interface that nothing listens on and the system gives to nobody else; `runPort`, the one a run of Playwright serves its pages on, which its setup and its workers read too; and `listeningPort`, the one a server listens on |
-| `src/microphone.ts` | `fakeMicrophone`, the launch options of Chromium with its fake microphone, granted or refused |
+| `src/microphone.ts` | `fakeMicrophone`, the launch options of Chromium with its fake microphone, granted or refused, and `FIREFOX_FAKE_MICROPHONE`, those of Firefox |
 | `test/` | The unit tests of `src/services.ts` and `src/service-logs.ts` |

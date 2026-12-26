@@ -1,0 +1,59 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+
+import { expect, onTestFinished, test } from "vitest";
+
+import { repositoryFiles, ROOT } from "../lib/workspace.ts";
+
+/** A command that starts another every few milliseconds, as a suite does. */
+const BUSY = "bash -c 'echo begun; while :; do sleep 60 & sleep 0.01; done'";
+
+test.each([
+  ["in the background", "is told to stop", `sleep 60 & bounded 60 ${BUSY}`],
+  ["in the background", "gets Ctrl-C", `sleep 60 & bounded 60 ${BUSY}`],
+  ["in front", "is told to stop", BUSY],
+])("what a script started %s ends with it when it %s", async (_, how, line) => {
+  const script = spawn(
+    "bash",
+    [
+      "-euc",
+      `source scripts/lib/services.sh; trap stop_started EXIT; ${line} || true; echo went on`,
+    ],
+    // A process group of its own, as a terminal gives one.
+    { cwd: ROOT, detached: true, stdio: ["ignore", "pipe", "inherit"] },
+  );
+  const { pid = 0, stdout } = script;
+  onTestFinished(() => {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      // Nothing is left of the group.
+    }
+  });
+  let printed = "";
+  stdout.setEncoding("utf8").on("data", (text: string) => {
+    printed += text;
+  });
+  await once(stdout, "data");
+
+  if (how === "gets Ctrl-C") {
+    process.kill(-pid, "SIGINT");
+  } else {
+    process.kill(pid, "SIGTERM");
+  }
+
+  // The output closes once every process that has it has ended.
+  await once(script, "close");
+  expect(printed).toBe("begun\n");
+});
+
+test("no script puts a bounded command in the background by & alone", () => {
+  // Ctrl-C ends a function there in Bash 4.4 to 5.2, and CI has a later one.
+  const bare = repositoryFiles(/\.sh$/).flatMap(({ path, text }) =>
+    (
+      text.replaceAll("\\\n", "").match(/^ *(?:\w+=\S* )*bounded .*[^&]&$/gm) ??
+      []
+    ).map((line) => `${path}: ${line.trim()}`),
+  );
+  expect(bare).toEqual([]);
+});

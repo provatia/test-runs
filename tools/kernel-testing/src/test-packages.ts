@@ -156,3 +156,15 @@ export const TEMPLATES_ADAPTIVE: TestPackage = {
   test: "templates-adaptive",
   catEngine: true,
 };
+
+/**
+ * The adaptive test of the templates package that is walked freely: a test
+ * part navigated in nonlinear mode, whose section the test CAT engine gives the
+ * same stages as that of {@link TEMPLATES_ADAPTIVE}, between a page that stands
+ * for no question and a section of one item, `PRODUCT`.
+ */
+export const TEMPLATES_ADAPTIVE_NONLINEAR: TestPackage = {
+  directory: TEMPLATES.directory,
+  test: "templates-adaptive-nonlinear",
+  catEngine: true,
+};

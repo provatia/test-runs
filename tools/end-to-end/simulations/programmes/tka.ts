@@ -1,9 +1,10 @@
 /**
- * The runs that TKA and TKA SD/SMP share: one regulation of the ministry
- * states the practice, the login, and the staff of a room for both.
+ * What TKA and TKA SD/SMP share: the practice, which one regulation of the
+ * ministry states for both, and the way through the parts after it.
  */
-import { type Browser, expect, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
+import { expectPage } from "../../steps/candidate.ts";
 import {
   answer,
   endPartOrTest,
@@ -11,12 +12,6 @@ import {
   expectSaved,
   open,
 } from "../../steps/simulation.ts";
-import {
-  admissionRuns,
-  identityRuns,
-  roomStaffRuns,
-  startCodeRun,
-} from "../steps/delivery.ts";
 import {
   answerStatements,
   expectOptions,
@@ -53,19 +48,23 @@ export async function practiceRuns(
 }
 
 /**
- * The runs of the login and the staff of a room, on examinations of the
- * reference simulation `simulation`.
+ * Takes the candidate on `page` from the practice through `parts`, each with
+ * its number of questions, numbered on from those before it, and whether they
+ * answer its first with `A`, to the end of the test.
  */
-export async function roomRuns(
-  runs: Runs,
-  browser: Browser,
-  simulation: { readonly programme: string; readonly test: string },
+export async function takeParts(
+  page: Page,
+  parts: readonly (readonly [questions: number, isAnswered: boolean])[],
 ): Promise<void> {
-  await admissionRuns(runs, browser, simulation);
-  await startCodeRun(runs, browser, simulation);
-  await roomStaffRuns(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "slip with photo and room",
-    "photo beside the waiting entry",
-  ]);
+  // The three questions of the practice come before.
+  let before = 3;
+  for (const [count, isAnswered] of parts) {
+    await expectPlace(page, before + 1, before + count);
+    before += count;
+    if (isAnswered) {
+      await answer(page, "A");
+    }
+    await endPartOrTest(page);
+  }
+  await expectPage(page, "Done. All your answers are saved.");
 }

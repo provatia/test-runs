@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { checkAnswers, endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
@@ -11,17 +11,11 @@ import {
   open as openQuestion,
   option,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
+import { deliveryRuns, noQuestionBeforeStart } from "../steps/delivery.ts";
 import {
-  admissionRuns,
-  deliveryRuns,
-  identityRuns,
-  noQuestionBeforeStart,
-  startCodeRun,
-} from "../steps/delivery.ts";
-import {
+  answeredCountRun,
   answeredRuns,
   beforeEndRuns,
   detailsRun,
@@ -34,9 +28,7 @@ import {
   reportRuns,
   scoreBoardRun,
 } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -73,8 +65,8 @@ async function open(page: Page, number: number): Promise<void> {
 
 test("a candidate of PPPK enters, answers the first part and the interview, ends, and reads the result, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("pppk");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "pppk",
     test: "PPPK",
@@ -103,6 +95,7 @@ test("a candidate of PPPK enters, answers the first part and the interview, ends
     await open(ani, 1);
   });
   await answer(ani, "A");
+  await answeredCountRun(runs, ani);
   await answeredRuns(runs, ani, "A");
 
   // The candidate moves across the sections, and changes an answer: Teknis
@@ -187,18 +180,4 @@ test("a candidate of PPPK enters, answers the first part and the interview, ends
     ["report downloaded", "report verified by code"],
   );
   await deliveryRuns(runs, administrator, id, ["report of the examination"]);
-  runs.write();
-});
-
-test("the staff of PPPK admit its candidates, release the start code, and see who waits, as the rules of its owner ask", async ({
-  browser,
-}) => {
-  const runs = new Runs("pppk");
-  const simulation = { programme: "pppk", test: "PPPK" };
-  await admissionRuns(runs, browser, simulation);
-  await startCodeRun(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "photo beside the waiting entry",
-  ]);
-  runs.write();
 });

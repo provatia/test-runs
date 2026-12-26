@@ -23,10 +23,10 @@ export interface Hand {
   key(key: "ArrowDown" | "ArrowUp"): Promise<void>;
   /**
    * Checks the screen, the first time a screen of its kind is met: every
-   * control within reach of the hand, and, by the keyboard, no failure of
-   * a rule of WCAG 2.2 level AA that axe-core tests, in any variant of the
-   * default theme. A list over the question, `isTransient`, which closes
-   * as the focus leaves it, is checked by axe-core alone.
+   * control within reach of the hand, and, by the keyboard in Chromium, no
+   * failure of a rule of WCAG 2.2 level AA that axe-core tests, in any
+   * variant of the default theme. A list over the question, `isTransient`,
+   * which closes as the focus leaves it, is checked by axe-core alone.
    */
   checkScreen(isTransient?: boolean): Promise<void>;
   /** Expects the focus to be where the candidate sees it. */
@@ -141,11 +141,15 @@ function focusProblem(): string | null {
   ) {
     return null;
   }
+  // A hotspot of a picture has its ring drawn in its own shape.
+  const drawn = focused.querySelector(".focus-line");
   const hasRing = (element: Element) => {
-    const style = getComputedStyle(element);
+    const { outlineStyle, outlineWidth } = getComputedStyle(element);
     return (
-      (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) ||
-      (element === focused && style.boxShadow !== "none")
+      (outlineStyle !== "none" && parseFloat(outlineWidth) > 0) ||
+      (element === focused &&
+        drawn !== null &&
+        getComputedStyle(drawn).display !== "none")
     );
   };
   // A choice draws the ring of its hidden control around itself.
@@ -180,6 +184,17 @@ function focusProblem(): string | null {
   return hit === null || screen.holds(ring, hit) || screen.holds(hit, ring)
     ? null
     : `${screen.describe(focused)} under ${screen.describe(hit)}`;
+}
+
+/**
+ * Gives the top of the page the focus, from where Tab goes to the first
+ * control. In Firefox 159 the Tab that Playwright presses once the focus has
+ * left the page gives it to the second.
+ */
+function startAtTop(): void {
+  document.body.tabIndex = -1;
+  document.body.focus();
+  document.body.removeAttribute("tabindex");
 }
 
 /** Whether `control` has the focus, through shadow roots. */
@@ -226,8 +241,8 @@ function isNewScreen(page: Page, checked: Set<string>): Promise<boolean> {
 
 /**
  * What axe-core leaves undecided that the runs accept: the contrast of
- * text that something lies over as the screen is checked, and a recording
- * that starts by itself.
+ * text that something lies over as the screen is checked, and of an empty
+ * field that shows dashes, and a recording that starts by itself.
  */
 const ACCEPTED: readonly AcceptedIncomplete[] = [
   {
@@ -241,10 +256,31 @@ const ACCEPTED: readonly AcceptedIncomplete[] = [
     holds:
       "A notice, a bar, or the list of questions lies over the text at the moment of the check, and the text is read once it is scrolled clear or the list closes: the hands bring every control clear of them, and the player's tests hold that the question scrolls clear of the notices and the moves.",
   },
+  {
+    rule: "color-contrast",
+    messageKey: "emptyValue",
+    elements: ["input"],
+    part: "dashes",
+    holds:
+      "An empty field beneath dashes shows no text of its own; the tests of @provatia/tokens hold its dashes to the contrast of text on the field.",
+  },
 ];
 
-/** Expects no rule of WCAG 2.2 level AA that axe-core tests to fail. */
+/** The engine of the browser of `page`. */
+function engineOf(page: Page): string | undefined {
+  return page.context().browser()?.browserType().name();
+}
+
+/**
+ * Expects no rule of WCAG 2.2 level AA that axe-core tests to fail, in
+ * Chromium alone: the other engines show the same screens, and Firefox 159
+ * crashes where axe-core and Playwright both read what one element is named
+ * by (`ariaLabelledByElements`).
+ */
 async function expectWcag(page: Page): Promise<void> {
+  if (engineOf(page) !== "chromium") {
+    return;
+  }
   expect(await wcagFailures(page, ACCEPTED), "WCAG 2.2 AA failures").toEqual(
     {},
   );
@@ -257,6 +293,12 @@ async function expectWcag(page: Page): Promise<void> {
  */
 export async function keyboard(page: Page): Promise<Hand> {
   await page.addInitScript(giveScreen);
+  // Safari on a Mac passes over buttons unless the person sets it otherwise,
+  // and reaches them with Option held.
+  const key =
+    engineOf(page) === "webkit" && process.platform === "darwin"
+      ? "Alt+Tab"
+      : "Tab";
   const checked = new Set<string>();
   // The player scrolls a control out from under its bars in the frame after
   // the focus moves, before the browser draws it.
@@ -275,9 +317,10 @@ export async function keyboard(page: Page): Promise<Hand> {
    * is gone.
    */
   const tab = async (mayLeave: boolean): Promise<boolean> => {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(key);
     const found = await problem();
     if (found === "lost" && mayLeave) {
+      await page.evaluate(startAtTop);
       return true;
     }
     expect(found, "where the focus is after Tab").toBeNull();

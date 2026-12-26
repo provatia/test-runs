@@ -27,11 +27,6 @@ pub(crate) fn problems(path: &str, sheet: &FormatSheet) -> Vec<String> {
     problems.collect()
 }
 
-/// Whether `value` is there and is a placeholder.
-fn is_placeholder<T>(value: Option<&Cited<T>>) -> bool {
-    value.is_some_and(|value| value.is_placeholder)
-}
-
 /// Whether `sheet` computes the test outcome `outcome` from a placeholder.
 pub(crate) fn is_estimated(sheet: &FormatSheet, outcome: &str) -> bool {
     let total = sheet.total.as_ref();
@@ -88,6 +83,11 @@ pub(crate) fn is_estimated(sheet: &FormatSheet, outcome: &str) -> bool {
     }
 }
 
+/// Whether `value` is there and is a placeholder.
+fn is_placeholder<T>(value: Option<&Cited<T>>) -> bool {
+    value.is_some_and(|value| value.is_placeholder)
+}
+
 /// Whether the score `identifier` of `sheet` is computed from a placeholder,
 /// on its scale where it has one.
 fn is_estimated_on_scale(sheet: &FormatSheet, identifier: &str) -> bool {
@@ -135,10 +135,10 @@ mod tests {
     }
 
     #[test]
-    fn a_score_read_from_a_placeholder_table_under_the_owners_label_is_named() {
+    fn a_score_read_from_a_placeholder_line_under_the_owners_label_is_named() {
         // programmes/coverage#Score read from a placeholder
-        let kept = json!({ "table": [[0, 0]], "placeholder": "Not published." });
-        let cited = cited(json!({ "table": [[0, 0]] }));
+        let kept = json!({ "roundTo": 1, "placeholder": "Not published." });
+        let cited = cited(json!({ "roundTo": 1 }));
         let owners = ["Listening", "Total"];
         let estimates = [
             "Listening, perkiraan simulasi (simulation estimate)",
@@ -153,13 +153,21 @@ mod tests {
                 unnamed("/reported/0/read/1", "SCORE"),
             ]
         );
+        let in_one_language = [
+            "Listening, perkiraan simulasi",
+            "Total (simulation estimate)",
+        ];
+        assert_eq!(
+            problems_of(&kept, in_one_language),
+            problems_of(&kept, owners)
+        );
         assert_eq!(problems_of(&kept, estimates), Vec::<String>::new());
         assert_eq!(problems_of(&cited, owners), Vec::<String>::new());
     }
 
     #[test]
-    fn a_pass_that_rests_on_a_placeholder_table_is_an_estimate() {
-        let kept = json!({ "table": [[0, 0]], "placeholder": "Not published." });
+    fn a_pass_that_rests_on_a_placeholder_line_is_an_estimate() {
+        let kept = json!({ "roundTo": 1, "placeholder": "Not published." });
         let mut format = format(&kept, ["", ""]);
         format["reported"][0]["read"] = json!([{ "outcome": "PASS", "label": "Passed" }]);
         let problems_of = |format: &Value| problems("format.json", &sheet(format));

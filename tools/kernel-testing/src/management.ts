@@ -17,6 +17,8 @@ interface DeliverySettings {
   readonly ends_at?: string;
   /** How long the breaks of an attempt last together at most. */
   readonly break_seconds?: number | undefined;
+  /** Whether the end of its attempts waits for every answer. */
+  readonly end_waits_for_answers?: boolean;
   readonly part_schedule?: readonly {
     readonly test_part: string;
     readonly opens_at: string;

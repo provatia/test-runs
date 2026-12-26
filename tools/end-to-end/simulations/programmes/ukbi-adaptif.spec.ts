@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
 
 import { enterCode, expectPage } from "../../steps/candidate.ts";
@@ -10,14 +10,10 @@ import {
   expectPlace,
   newPage,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { admissionRuns, roomStaffRuns } from "../steps/delivery.ts";
 import { expectOptions, timeLeftRun } from "../steps/question-screen.ts";
 import { reportRuns, scoresReadRun } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -27,8 +23,8 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 
 test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past the others, chooses the correction of a sentence, reads the score and its predikat at the end, and downloads the report, and one of Paket 3 meets the preparation of Berbicara, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("ukbi-adaptif");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "ukbi-adaptif",
     test: "UKBI Adaptif",
@@ -136,9 +132,4 @@ test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past t
         .filter({ hasText: "UKBI_COHORT" }),
     ).toHaveText(/345\.93 of 800$/);
   });
-
-  const simulation = { programme: "ukbi-adaptif", test: "UKBI Adaptif" };
-  await admissionRuns(runs, browser, simulation);
-  await roomStaffRuns(runs, browser, simulation);
-  runs.write();
 });

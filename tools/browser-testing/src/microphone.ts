@@ -1,4 +1,4 @@
-/** The fake microphone of Chromium, for what records a candidate's voice. */
+/** The fake microphones of the browsers, for what records a candidate's voice. */
 
 /**
  * The launch options of Chromium with its fake microphone, which the browser
@@ -15,3 +15,11 @@ export function fakeMicrophone(isAllowed: boolean) {
     ],
   };
 }
+
+/** The launch options of Firefox with its fake microphone, granted each page. */
+export const FIREFOX_FAKE_MICROPHONE = {
+  firefoxUserPrefs: {
+    "media.navigator.streams.fake": true,
+    "media.navigator.permission.disabled": true,
+  },
+};

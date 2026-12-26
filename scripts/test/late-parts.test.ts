@@ -56,10 +56,10 @@ test("a part of several files is loaded with them all, and one of a single file 
   const [[loader = "", source] = []] = written;
   expect(loader).toMatch(/^assets\/late-parts-[\w-]{8}\.js$/);
   expect(code).toBe(
-    `a(()=>import("./assets/alone.js"));b(()=>import("./${loader}").then(l=>l.load("./essay.js")))`,
+    `a(()=>import("./assets/alone.js"));b(()=>import("./${loader}").then(l=>l.load(0)))`,
   );
   expect(source).toMatch(
-    /^const PARTS = \{"\.\/essay\.js":\["\.\/essay\.js","\.\/field\.js"\]\};/,
+    /^const PARTS = \[\["\.\/essay\.js","\.\/field\.js"\]\];/,
   );
 });
 
