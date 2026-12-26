@@ -201,11 +201,15 @@ In an examination whose results are released `at_completion` ("When results are 
 - **THEN** it is released, and its candidate reads the result
 
 ### Requirement: Result read before the close
-In an examination whose results are released `at_completion`, an access code of a released entry that has no open attempt and no attempt left SHALL be accepted before the close, SHALL leave the entry's state as it is, and SHALL return an entry token with which the candidate reads what "What a candidate reads" gives.
+In an examination whose results are released `at_completion`, an access code of a released entry that has no open attempt and no attempt left SHALL be accepted before the close, SHALL leave the entry's state as it is, and SHALL return an entry token with which the candidate reads what "What a candidate reads" gives. An entry whose last attempt staff terminated has none left (`specs/platform/admission` "No attempt after a termination").
 
 #### Scenario: Code entered again after the attempt
 - **WHEN** a candidate whose only attempt, of an attempt limit of 1, was completed and released at 10:15 enters the access code at 10:40, in an examination whose `closes_at` is 12:00
 - **THEN** the candidate reads the result, and the entry is still `completed`
+
+#### Scenario: Result of an attempt that staff ended
+- **WHEN** an invigilator terminates the first of 2 attempts, whose result is released as it is completed, and the candidate enters the access code again before the close
+- **THEN** the candidate reads the result, and that they have 0 attempts left
 
 ### Requirement: First release of an examination
 With one examination read alone, the assessment platform SHALL return when its first result was released, `first_released_at`, once one is, after which what its candidates read, its cohort scores, and its rank do not change, so that a screen offers no change it would refuse.
