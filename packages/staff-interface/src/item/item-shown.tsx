@@ -9,7 +9,7 @@ import {
   RetrieveFileEvent,
 } from "@provatia/player-components";
 import { NOTICE } from "@provatia/tokens/parts/notice";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { requestFile } from "../api/api.ts";
 import { useElementLocale } from "../language/element-locale.ts";
@@ -124,7 +124,8 @@ export function ItemShown({
   const host = useRef<HTMLDivElement>(null);
   const locale = useElementLocale();
   const { markingGuide: guide } = useStrings();
-  useEffect(() => {
+  // The page is drawn no sooner than the item is in it.
+  useLayoutEffect(() => {
     const leaving = new AbortController();
     const item = document.createElement("provatia-item");
     if (files !== undefined) {

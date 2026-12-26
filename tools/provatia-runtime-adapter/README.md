@@ -7,7 +7,6 @@ flowchart LR
   runner["provatia-conformance run"] -- "open, input" --> main["main.rs<br/>a request on each line"]
   main -- "report.rs: what the session holds" --> runner
   main --> library["The library: opens the session<br/>and applies the input"]
-  corpus["The corpus of saved sessions of<br/>provatia-qti-runtime"] --> library
   programmes["The filled templates and the scores of<br/>provatia-programmes"] --> library
   library --> runtime["provatia-qti-runtime"]
 ```
@@ -22,4 +21,4 @@ flowchart LR
 | `src/input.rs` | Applying an input to the open session |
 | `src/value.rs` | Values in the JSON binding |
 
-The adapter answers with a rejection where the runtime rejects an input, and where an input is for the candidate's item and they are at none, as once a test has ended. An input that is none for the session it answers with an error, which fails the fixture.
+The library restores the session from its saved form before every input, as a delivery system that keeps no session in memory does. The adapter answers with a rejection where the runtime rejects an input, and where an input is for the candidate's item and they are at none, as once a test has ended. An input that is none for the session it answers with an error, which fails the fixture.

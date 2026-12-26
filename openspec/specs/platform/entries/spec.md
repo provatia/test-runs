@@ -62,15 +62,19 @@ An access code SHALL be 12 characters of the 32-symbol alphabet of digits and ca
 - **THEN** the assessment platform reads it as that entry's access code
 
 ### Requirement: Disclosing access codes
-The assessment platform SHALL return the access codes of a published examination, each with its entry's number and the link that enters with it (`specs/platform/candidate-interface` "Access code in the address"), a page at a time, to a request with `examinations:write` and to no other, with the candidate's name and reference where it also has `candidates:read`.
+The assessment platform SHALL return the access codes of a published examination, each with its entry's number and the link that enters with it (`specs/platform/candidate-interface` "Access code in the address"), a page at a time, to a request with `entries:write` and to no other, with the candidate's name and reference where it also has `candidates:read`. Every other answer that discloses a code SHALL hold its link too.
 
 #### Scenario: List for the examination room
 - **WHEN** an invigilator reads the access codes of an examination with 30 entries
 - **THEN** there are 30, each with an entry number, a reference, a name, an access code, and the link that enters with it
 
 #### Scenario: List without candidate records
-- **WHEN** a platform credential with `examinations:write` and without `candidates:read` reads the access codes of that examination
+- **WHEN** a platform credential with `entries:write` and without `candidates:read` reads the access codes of that examination
 - **THEN** there are 30, each with an entry number, an access code, and its link, and no name or reference
+
+#### Scenario: Link of a new code
+- **WHEN** an invigilator adds a candidate record to a published examination, and then replaces the access code of the entry
+- **THEN** each answer holds the code and the link that enters with it
 
 #### Scenario: Access codes a page at a time
 - **WHEN** an invigilator reads the access codes of an examination with 5 entries with a `limit` of 2, and follows the cursors
@@ -79,6 +83,21 @@ The assessment platform SHALL return the access codes of a published examination
 #### Scenario: Entry read without the scope
 - **WHEN** a platform credential with only `examinations:read` retrieves an entry
 - **THEN** the response holds no access code
+
+### Requirement: Entry and code of one reference
+The assessment platform SHALL limit, on request, the list of an examination's entries and its access codes to the one candidate of a reference, whose case counts, so that a system that enters its customers by their numbers there keeps neither the entry nor the code. A request for it without `candidates:read` SHALL be refused with 403 and the code `missing_scope`.
+
+#### Scenario: Link of one buyer
+- **WHEN** the credential of a shop reads the access codes of an examination limited to the reference `customer-1`, which has entries for `customer-1`, `Customer-1`, and `customer-10`
+- **THEN** the code of `customer-1` alone is returned, with its link
+
+#### Scenario: Entry of one buyer whose money was returned
+- **WHEN** the entry of `customer-1` is withdrawn, and the shop reads the codes and then the entries of that reference
+- **THEN** no code is returned, and the one entry, `withdrawn`, whose identifier its reinstatement takes
+
+#### Scenario: Reference without candidate records
+- **WHEN** a platform credential with `entries:write` and `examinations:read`, and without `candidates:read`, limits either list to a reference
+- **THEN** the assessment platform refuses with 403 and the code `missing_scope`, naming `candidates:read`
 
 ### Requirement: Replacing an access code
 The assessment platform SHALL issue a new access code to an entry of a published or a closed examination on request, and SHALL from then refuse the earlier one. While no attempt of the entry is open, it SHALL also end every entry token of the entry, and an entry that was waiting or admitted SHALL be `absent`, or `completed` when it has completed an attempt.
@@ -115,7 +134,7 @@ A request with `examinations:read` SHALL read one entry of an examination as a l
 - **THEN** the first is refused with 403 and the code `not_assigned`, and the second is returned
 
 ### Requirement: Context of an entry
-A request with `examinations:write` MAY state, for an entry, values for context variables, of at most 4,096 bytes of JSON and 100 values of JSON counted as those of a request's body, until "Settings changed before the start" ends it, refused as `specs/platform/attempt-settings` "Context the kernel refuses" states. Each attempt the entry starts SHALL take the examination's context values with the entry's in their place for each variable the entry names.
+A request with `entries:write` MAY state, for an entry, values for context variables, of at most 4,096 bytes of JSON and 100 values of JSON counted as those of a request's body, until "Settings changed before the start" ends it, refused as `specs/platform/attempt-settings` "Context the kernel refuses" states. Each attempt the entry starts SHALL take the examination's context values with the entry's in their place for each variable the entry names.
 
 #### Scenario: Subjects a candidate chose
 - **WHEN** an entry states `SUBJECTS` as the identifiers `physics` and `biology`, of a test whose test parts `physics`, `chemistry`, and `biology` each have a precondition that `SUBJECTS` holds its identifier, and the candidate starts the attempt
@@ -153,7 +172,7 @@ An entry SHALL be able to state additional seconds for each timed unit of the ex
 - **THEN** the assessment platform refuses with 422, naming `/entries/<entry>/additional_seconds/P1`, and the examination is still a draft
 
 ### Requirement: Settings changed before the start
-A request with `examinations:write` SHALL change an entry's additional time and its context values while no attempt of the entry has started or is being started, and SHALL be refused with 409 and `attempt_started` otherwise. After a start that the kernel did not answer, which counts as given up 60 seconds after it began, the assessment platform SHALL ask the kernel whether it holds the attempt before it changes them.
+A request with `entries:write` SHALL change an entry's additional time and its context values while no attempt of the entry has started or is being started, and SHALL be refused with 409 and `attempt_started` otherwise. After a start that the kernel did not answer, which counts as given up 60 seconds after it began, the assessment platform SHALL ask the kernel whether it holds the attempt before it changes them.
 
 #### Scenario: After the start
 - **WHEN** a staff member changes the additional time, and then the parts chosen, of an entry whose attempt has started
@@ -233,7 +252,7 @@ A request that replaces a score from elsewhere that an entry whose results are r
 - **THEN** the first is refused, naming `reason`, and after the second the candidate reads 35.727
 
 ### Requirement: List of candidates
-A request with `examinations:write` and `candidates:write` SHALL give an examination a list of 1 to 1,000 candidates, each once, by their reference. The assessment platform SHALL enter each who is not entered, creating the candidate record of a reference without one, and SHALL give the entry the room, the values of context variables, and the scores from elsewhere that the list states, as a change of that entry alone would. What the list leaves out stays as it is.
+A request with `entries:write` and `candidates:write` SHALL give an examination a list of 1 to 1,000 candidates, each once, by their reference. The assessment platform SHALL enter each who is not entered, creating the candidate record of a reference without one, and SHALL give the entry the room, the values of context variables, and the scores from elsewhere that the list states, as a change of that entry alone would. What the list leaves out stays as it is.
 
 #### Scenario: List of those who passed the earlier stage
 - **WHEN** an administrator gives an examination without entries a list of P001, P002, and P003, each with a name, the room "Saturday", and a score for `SKD`, where P001 alone has a candidate record, and then the same list again
@@ -271,11 +290,15 @@ The assessment platform SHALL refuse a list with 422, naming the place of each f
 - **THEN** the assessment platform refuses it, naming `/candidates/0/context_values`
 
 ### Requirement: What a list would change
-On request, the assessment platform SHALL answer what a list would do, and change nothing: how many candidates it would enter and register, how many of its rows change nothing, how many released results it changes, and, of each entry it changes, its room, values, and scores as they are now.
+On request, the assessment platform SHALL answer what a list would do, and change nothing: how many candidates it would enter and register, how many of its rows change nothing, how many name a withdrawn entry, which stays withdrawn, how many released results it changes, and, of each entry it changes, its room, values, and scores as they are now.
 
 #### Scenario: Two corrected scores among three
 - **WHEN** an administrator asks what a list would change that gives P001 398, P002 387, and P003 366 for `SKD`, of whose entries the first holds 398, the second 377, and the third none
 - **THEN** the answer says that 1 row changes nothing, that P002 has 377, and that P003 has no score, and the entries hold what they held
+
+#### Scenario: Somebody withdrawn in the list
+- **WHEN** a list names P001, whose entry was withdrawn, and P004, who is not entered
+- **THEN** P004 alone is entered, the entry of P001 is still withdrawn, and the answer says that 1 row names a withdrawn entry
 
 ### Requirement: Released scores changed by a list
 A list that replaces a score from elsewhere of entries whose results are released SHALL state one reason for all of them, of 1 to 2,000 characters, and SHALL be refused with 422 naming `reason` otherwise. The assessment platform SHALL compute the results of the entries it changes again within 1 minute, or within 5 minutes of the kernel's answering again.
@@ -292,7 +315,7 @@ A list of an examination's entries SHALL hold, on request, only those that are n
 - **THEN** the list holds the third alone
 
 ### Requirement: Room of an entry
-An entry SHALL hold the room of 1 to 100 characters that a request with `examinations:write` gives it until the close, or none, and the entry's slip (`specs/platform/staff-interface/examinations` "Access codes are handed out"), the invigilation screen, and the attendance list of `specs/platform/invigilation` "Attendance list" SHALL show it.
+An entry SHALL hold the room of 1 to 100 characters that a request with `entries:write` gives it until the close, or none, and the entry's slip (`specs/platform/staff-interface/examinations` "Access codes are handed out"), the invigilation screen, and the attendance list of `specs/platform/invigilation` "Attendance list" SHALL show it.
 
 #### Scenario: Room on the slip
 - **WHEN** an invigilator gives an entry the room "Lab 2" and prints the examination's slips
@@ -303,7 +326,7 @@ An entry SHALL hold the room of 1 to 100 characters that a request with `examina
 - **THEN** the assessment platform refuses with 422, naming `room`
 
 ### Requirement: Another room for everyone of one
-Until the close, a request with `examinations:write` SHALL give every entry of a room another, but one that has an attempt or whose start is under way, and SHALL be answered with how many it gave it to and how many stay. An access code SHALL stay good, and the hours of the other room SHALL be the entry's.
+Until the close, a request with `entries:write` SHALL give every entry of a room another, but one that has an attempt or whose start is under way, and SHALL be answered with how many it gave it to and how many stay. An access code SHALL stay good, and the hours of the other room SHALL be the entry's.
 
 #### Scenario: Session cancelled
 - **WHEN** an administrator gives everyone of "Bandung 2", 2 of whose 176 entries have an attempt, the room "Bandung 1"
@@ -359,10 +382,10 @@ The assessment platform SHALL reinstate a withdrawn entry on request, after the 
 - **THEN** the assessment platform refuses with 409 and the code `entry_moved`, and the candidate record has one entry that is not withdrawn
 
 ### Requirement: Withdrawal after the close
-From the close, released or not, the assessment platform SHALL withdraw and reinstate an entry at a request with `results:release` that gives a reason of 1 to 500 characters; until then at one with `examinations:write`, which may give one. It SHALL refuse with 409 and the code `examination_changed` a request the close overtakes.
+From the close, released or not, the assessment platform SHALL withdraw and reinstate an entry at a request with `results:release` that gives a reason of 1 to 500 characters; until then at one with `entries:write`, which may give one. It SHALL refuse with 409 and the code `examination_changed` a request the close overtakes.
 
 #### Scenario: Cheating found in a recording
-- **WHEN** a staff member with `results:release` and without `examinations:write` withdraws, a week after the release, the first of three ranked entries with the reason "Another person in the recording of 09:14"
+- **WHEN** a staff member with `results:release` and without `entries:write` withdraws, a week after the release, the first of three ranked entries with the reason "Another person in the recording of 09:14"
 - **THEN** the second is ranked 1 of 2, and within 60 seconds the public page of the first one's score report says that it is withdrawn, and shows neither the name nor a score
 
 #### Scenario: Reason left out
@@ -370,7 +393,7 @@ From the close, released or not, the assessment platform SHALL withdraw and rein
 - **THEN** the assessment platform refuses with 422 and `invalid_request`, naming `/reason`, and the entry is not withdrawn
 
 #### Scenario: Withdrawn by who held the examination
-- **WHEN** an invigilator, who has `examinations:write` and not `results:release`, withdraws an entry of a closed examination
+- **WHEN** an invigilator, who has `entries:write` and not `results:release`, withdraws an entry of a closed examination
 - **THEN** the assessment platform refuses with 403 and names `results:release`
 
 #### Scenario: Suspicion refuted
@@ -393,7 +416,7 @@ Each withdrawal and reinstatement SHALL be kept with its reason, if it has one, 
 - **THEN** the report lists the withdrawal with its reason, and gives the signature as one of a report changed since
 
 ### Requirement: Moving an entry to another examination
-A request with `examinations:write` SHALL move an entry to another examination of the organisation, with a reason of 1 to 500 characters: in one step, it SHALL withdraw the entry as "Withdrawing an entry" does, and add to the other examination an entry of the same candidate record that has made no attempt, with its own number and, once published, its own access code. Both entries' records (`specs/platform/invigilation` "Record of an entry") SHALL hold the move, its reason, and its actor.
+A request with `entries:write` SHALL move an entry to another examination of the organisation, with a reason of 1 to 500 characters: in one step, it SHALL withdraw the entry as "Withdrawing an entry" does, and add to the other examination an entry of the same candidate record that has made no attempt, with its own number and, once published, its own access code. Both entries' records (`specs/platform/invigilation` "Record of an entry") SHALL hold the move, its reason, and its actor.
 
 #### Scenario: Candidate moved to the make-up examination
 - **WHEN** an invigilator moves the entry of a candidate whose computer failed for 50 minutes of a 90-minute examination, and whose attempt was completed, to the make-up examination of the next Friday, with the reason "Power cut in Lab 2, 09:10 to 10:00"

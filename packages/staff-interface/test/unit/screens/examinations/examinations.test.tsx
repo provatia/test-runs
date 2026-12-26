@@ -100,7 +100,7 @@ test.for([
         scopes={[
           "invigilation:read",
           "results:read",
-          ...(may === "share them" ? (["examinations:write"] as const) : []),
+          ...(may === "share them" ? (["entries:write"] as const) : []),
         ]}
       />,
     );

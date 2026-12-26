@@ -2,7 +2,7 @@
 
 Starting an attempt with a candidate's PNP document, the additional testing time the kernel gives it, the supports and catalog cards the candidate is given, and the document returned as sent, which `specs/kernel/accommodations` requires.
 
-A PNP document states a candidate's needs and preferences in the QTI 3 profile of AccessForAll PNP 3.0. The [design decision](../../openspec/changes/archive/2026-12-25-provatia/design.md) "A PNP document comes with each attempt" says why a client sends one with each start, and which supports the kernel, the player, and the host page deliver, and which nobody does.
+A PNP document states a candidate's needs and preferences in the QTI 3 profile of AccessForAll PNP 3.0. A client sends one with each start (design decision "A PNP document comes with each attempt"). [Supports](../player.md#supports) says what the player does with each support, and which it leaves to whoever starts the attempt.
 
 ```mermaid
 flowchart LR

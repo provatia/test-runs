@@ -603,7 +603,7 @@ Where it asks for the room of a candidate, of those who are added, or of an assi
 - **THEN** the screen of what the list would do says "1 new room: Lab2.", and the list is entered as it stands once that is asked for
 
 ### Requirement: A move is an action of its own
-The screen of an entry neither waiting nor withdrawn, of a published examination, SHALL offer a staff member whose roles give `examinations:write` to move it to another examination (`specs/platform/entries` "Moving an entry to another examination") as an action of its own, beside pausing and ending its attempt, whether or not an attempt is open, so that a candidate taken ill is moved without first choosing to end their attempt.
+The screen of an entry neither waiting nor withdrawn, of a published examination, SHALL offer a staff member whose roles give `entries:write` to move it to another examination (`specs/platform/entries` "Moving an entry to another examination") as an action of its own, beside pausing and ending its attempt, whether or not an attempt is open, so that a candidate taken ill is moved without first choosing to end their attempt.
 
 #### Scenario: Candidate taken ill moved from their screen
 - **WHEN** an invigilator opens the screen of a candidate taken ill during their attempt and chooses to move them
@@ -617,7 +617,7 @@ The screen that moves a candidate SHALL say whether they have the test open, hav
 - **THEN** the candidate is not moved, the screen says that they have ended the test and that its result leaves the examination with them, and keeps the reason, and the next press moves them
 
 ### Requirement: Several candidates moved at once
-From the invigilation of a room, or of every room, a staff member whose roles give `examinations:write` SHALL be able to move those whose attempt is open to another examination at once, as when the ministry held the TKA of 27 October 2026 again after a fault (circular 22/2026). The page SHALL tick those paused, say where each stands and what time is left, say that each attempt ends with its saved answers and is not taken up again, and name on its button how many go where, and when.
+From the invigilation of a room, or of every room, a staff member whose roles give `entries:write` SHALL be able to move those whose attempt is open to another examination at once, as when the ministry held the TKA of 27 October 2026 again after a fault (circular 22/2026). The page SHALL tick those paused, say where each stands and what time is left, say that each attempt ends with its saved answers and is not taken up again, and name on its button how many go where, and when.
 
 #### Scenario: Power cut in one room
 - **WHEN** Ani and Budi are paused in "Lab 2" with 40 minutes and with 52 minutes 10 seconds left, Citra goes on writing there, and a coordinator opens the move of that room and chooses the make-up examination of 20 January with the reason "Power cut, 09:10"

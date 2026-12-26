@@ -739,10 +739,6 @@ The library SHALL save a test session at any point in a versioned form, made of 
 - **WHEN** a session is saved after five responses, restored, and both the original and the restored session receive the same further inputs
 - **THEN** both sessions end with identical variables and outcomes
 
-#### Scenario: Restore after an upgrade
-- **WHEN** a session saved by the previous release is restored by the current release
-- **THEN** its items, their order, choice orders, and template values are those the candidate was already shown
-
 ### Requirement: Test-level part of constant size
 An item's instance part, which holds the item's seed and which no input changes, SHALL be a part of its own, and SHALL NOT repeat the item's reference, which the caller stores beside the item's parts. The test-level part SHALL name no item but one that time was granted to, and its size SHALL NOT grow with the number of items: of the plan, it records the number of items and positions, as the start and end of each run given to the candidate.
 

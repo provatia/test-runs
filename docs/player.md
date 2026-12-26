@@ -380,7 +380,7 @@ An item whose tool the page supplies nothing for is shown without it.
 
 ### Highlights and notes
 
-Every candidate highlights the text of a question or a shared stimulus; a candidate whose PNP document activates or offers `note-taking-on-screen` writes a note on a highlight. The [attempt controller](../packages/attempt-controller/README.md) holds both on the device with the attempt, and sends them nowhere. Where the device does not take one, it stays shown until the page closes, and the page is told through `provatia-player-failed`.
+Every candidate highlights the text of a question or a shared stimulus; a candidate whose PNP document activates or offers `note-taking-on-screen` writes a note on a highlight. The [attempt controller](../packages/attempt-controller/README.md) holds both on the device with the attempt, and sends them nowhere (design decision "Highlights and notes stay on the device"). Where the device does not take one, it stays shown until the page closes, and the page is told through `provatia-player-failed`.
 
 ```mermaid
 flowchart LR
@@ -562,7 +562,7 @@ stateDiagram-v2
 | What is heard first | Where a media interaction of the item starts by itself, the preparation starts once it has played to its end, with the plays that `loop` adds up to `max-plays`; or once it has stood still for 20 seconds, as where it does not load or is paused, so that no candidate waits for ever. The time limits run on meanwhile |
 | The times | Multiplied by the `time-multiplier` of the PNP document's additional testing time; additional minutes leave them as stated |
 | What is said | Each phase once, as it starts, through a status; the time left shows in a timer, which a screen reader reads when asked |
-| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, so that a reload loses it, after which the interaction says so and starts again; once it has ended, held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, is no answer |
+| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, since one kept on the device would forbid a second try, and leave the voice of its candidate on a shared computer. A reload loses it, after which the interaction says so and starts again; once it has ended, it is held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, is no answer |
 | Leaving the item, or ending the test | Stops the recording and gives what was recorded before the kernel is asked, which takes none for a closed item; left before it records, or during a break then, the preparation starts again |
 
 [`content/moons/`](../content/moons/) is a package with such an interaction, which a test of `@provatia/player` answers against a kernel:

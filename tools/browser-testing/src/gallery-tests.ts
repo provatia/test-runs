@@ -1,7 +1,7 @@
 /**
  * The tests of a gallery a package declares in its Playwright suite: a
- * screenshot of each story in each variant, the axe-core rules of WCAG 2.2
- * level AA on each, and each entry's page of its documentation and every
+ * screenshot of each story, the axe-core rules of WCAG 2.2 level AA on each
+ * in each variant, and each entry's page of its documentation and every
  * story.
  */
 import { expect, type Page, test } from "@playwright/test";
@@ -24,31 +24,41 @@ export type ShowStory = (
 ) => Promise<void>;
 
 /**
- * Each story of `gallery` in the variants `variantsOf` gives it, all unless
- * given, captured in the root of the story, or in the whole viewport while a
- * modal dialog is open, which covers it from outside the root, and compared
- * with its committed screenshot.
+ * Each story of `gallery` in the light variant, and those of `inEachVariant`
+ * in the others too, captured in the root of the story, or in the whole
+ * viewport while a modal dialog is open, which covers it from outside the
+ * root, and compared with its committed screenshot.
+ *
+ * A variant gives colours and a shadow alone, so in dark and in high contrast
+ * most stories look as in light with one colour in the place of another,
+ * whose contrast the tests of `@provatia/tokens` hold. `inEachVariant` names
+ * those that show more: what dims the page or casts a shadow on it, what is
+ * blended, and what keeps its colours.
  */
 export function testScreenshots(
   gallery: BuiltGallery,
   show: ShowStory,
-  variantsOf: (id: string) => readonly Variant[] = () => VARIANTS,
+  inEachVariant: readonly string[],
 ): void {
-  for (const { id } of gallery.stories) {
-    for (const variant of variantsOf(id)) {
-      test(`${id} in the ${variant} variant`, async ({ page }) => {
-        await show(page, id, variant);
-        const name = `${id}--${variant}.png`;
-        const dialog = page
-          .getByRole("alertdialog")
-          .or(page.locator("dialog:modal"));
-        if ((await dialog.count()) > 0) {
-          await expect(page).toHaveScreenshot(name);
-        } else {
-          await expect(page.locator("#storybook-root")).toHaveScreenshot(name);
-        }
-      });
-    }
+  const taken = VARIANTS.flatMap((variant) =>
+    (variant === "light"
+      ? gallery.stories.map(({ id }) => id)
+      : inEachVariant
+    ).map((id) => ({ id, variant })),
+  );
+  for (const { id, variant } of taken) {
+    test(`${id} in the ${variant} variant`, async ({ page }) => {
+      await show(page, id, variant);
+      const name = `${id}--${variant}.png`;
+      const dialog = page
+        .getByRole("alertdialog")
+        .or(page.locator("dialog:modal"));
+      if ((await dialog.count()) > 0) {
+        await expect(page).toHaveScreenshot(name);
+      } else {
+        await expect(page.locator("#storybook-root")).toHaveScreenshot(name);
+      }
+    });
   }
 }
 

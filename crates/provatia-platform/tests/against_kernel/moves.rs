@@ -376,7 +376,7 @@ async fn an_attempt_a_move_completed_is_reported_once_its_entry_is_reinstated() 
 
 /// platform/entries#Moving an entry to another examination
 #[tokio::test]
-async fn a_credential_that_writes_examinations_alone_moves_an_entry_whose_attempt_is_open() {
+async fn a_credential_that_writes_entries_alone_moves_an_entry_whose_attempt_is_open() {
     let published = Published::with_entries(1).await;
     published.started(published.entry()).await;
     let make_up = make_up(&published).await;
@@ -385,7 +385,7 @@ async fn a_credential_that_writes_examinations_alone_moves_an_entry_whose_attemp
         .await;
     let issued = published
         .instance
-        .platform_credential(&administrator, &["examinations:write"])
+        .platform_credential(&administrator, &["entries:write"])
         .await;
 
     let path = format!(

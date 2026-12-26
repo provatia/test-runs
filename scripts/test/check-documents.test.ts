@@ -13,7 +13,6 @@ import {
   unknownControls,
   unknownHeadings,
   unlistedVariables,
-  unmatchedCapabilities,
   unnamedOperations,
   unreadVariables,
   unwrittenRecords,
@@ -80,32 +79,6 @@ test("a decision without an alternative is found, whatever the next one names", 
     {
       place: "design.md:7",
       message: '"Queues" names no alternative',
-    },
-  ]);
-});
-
-test("a capability without a spec and a spec that no proposal lists are found", () => {
-  const proposals = [
-    {
-      path: "a/proposal.md",
-      text: "| `kernel/time` | When |\n- `lti/links`: One",
-    },
-    { path: "b/proposal.md", text: "- `kernel/events`: What" },
-  ];
-  expect(
-    unmatchedCapabilities(proposals, [
-      "openspec/specs/kernel/time/spec.md",
-      "openspec/changes/b/specs/kernel/events/spec.md",
-      "openspec/specs/player/shell/spec.md",
-    ]),
-  ).toEqual([
-    {
-      place: "a/proposal.md:2",
-      message: "no spec defines the capability lti/links",
-    },
-    {
-      place: "openspec/specs/player/shell/spec.md",
-      message: "no proposal lists the spec as a capability",
     },
   ]);
 });

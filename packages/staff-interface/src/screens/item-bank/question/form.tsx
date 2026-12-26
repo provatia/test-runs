@@ -3,7 +3,7 @@
  * the rest behind its name and its value.
  */
 import "./question.css";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { Checkbox, Notice } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
@@ -67,7 +67,7 @@ export function MissingSummary({
 }): ReactNode {
   const words = questionStrings.useStrings();
   const summary = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     summary.current?.focus();
     hush();
   }, [faults]);

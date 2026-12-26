@@ -111,7 +111,7 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
       />
     ) : undefined,
   "/examinations/:examination/absent": ({ examination }, me) =>
-    me.scopes.includes("examinations:write") &&
+    me.scopes.includes("entries:write") &&
     me.scopes.includes("candidates:read") ? (
       <AbsentCandidates id={examination} me={me} />
     ) : undefined,
@@ -128,7 +128,7 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
       <RoomScreen id={examination} me={me} />
     ) : undefined,
   "/examinations/:examination/access-codes": ({ examination }, me) =>
-    me.scopes.includes("examinations:write") ? (
+    me.scopes.includes("entries:write") ? (
       <AccessCodeScreen id={examination} me={me} />
     ) : undefined,
   "/examinations/:examination/invigilation": ({ examination }, me) =>
@@ -136,7 +136,7 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
       <Invigilation id={examination} me={me} arePhotosHeld={me.photos_held} />
     ) : undefined,
   "/examinations/:examination/invigilation/move": ({ examination }, me) =>
-    me.scopes.includes("examinations:write") &&
+    me.scopes.includes("entries:write") &&
     me.scopes.includes("invigilation:read") ? (
       <MoveCandidatesScreen id={examination} me={me} />
     ) : undefined,
@@ -151,7 +151,7 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
     { examination, entry },
     me,
   ) =>
-    me.scopes.includes("examinations:write") &&
+    me.scopes.includes("entries:write") &&
     me.scopes.includes("invigilation:read") ? (
       <MoveEntryScreen id={examination} entry={entry} me={me} />
     ) : undefined,

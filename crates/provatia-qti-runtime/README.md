@@ -168,7 +168,6 @@ Outcome processing reads every item. A submission runs it at once, unless `TestC
 
 | What | Where |
 |---|---|
-| The behaviour of QTI, as another implementation would be judged | The [runtime fixtures](../../conformance/README.md#runtime-fixtures), run by the [runtime adapter](../../tools/provatia-runtime-adapter/README.md) |
+| The behaviour of QTI, as another implementation would be judged, and that a saved session holds all it needs | The [runtime fixtures](../../conformance/README.md#runtime-fixtures), run by the [runtime adapter](../../tools/provatia-runtime-adapter/README.md), which restores the session from its saved form before every input |
 | Why an input is rejected, presentation, time, saving, and adaptive sections | `tests/qti_runtime/` |
 | The same inputs, times, and seed give the same session, also when it is saved and restored between them | `tests/qti_runtime/determinism.rs` and `replay.rs` |
-| Later builds restore what earlier ones saved | `tests/qti_runtime/corpus/version_1/`: sessions that together hold every field of the saved form, but for those that no fixture leaves in a session, which `saved.rs` holds. A change that adds a field or a kind of value adds one with `PROVATIA_WRITE_CORPUS=<fixture> cargo test --package provatia-qti-runtime corpus`. From the first release a file is never changed; before it, a change of the form writes every file again ([Compatibility](../../docs/releasing.md#compatibility)) |

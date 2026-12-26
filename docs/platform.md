@@ -41,7 +41,7 @@ The API guide draws the states of an [examination](platform-api/examinations.md)
 | No attempt starts while every attempt of the examination is suspended | A candidate who presses Start during a fire alarm would otherwise begin as the others stop; a start that passed the check as the suspension began suspends its own attempt |
 | An entry token that a refusal, a withdrawal, a completion, or a later one ended [says so](platform-api/admission.md#entry-tokens) until it expires, to any later request too | A phone sleeps and a connection drops. Refused with 401, as one that has expired is, the candidate of an attempt left open overnight would be told that somebody else entered their code |
 | From when a close is asked for, the examination takes no change that a closed one does not | A delivery once closed stays closed, so a window moved later would admit nobody |
-| An access code is stored sealed, and as a digest keyed by the secret key, by which the entry is found | It has 60 bits: a digest without a key would give every code back to who tries all 2^60 |
+| An access code is stored sealed, and as a digest keyed by the secret key, by which the entry is found | It has 60 bits: a digest without a key would give every code back to who tries all 2^60. What is sealed can be read back, so an invigilator who lost the printed list prints it again, during an examination too, and replaces no code |
 | A release reads no result from the kernel | Results are final once each completion is applied and each response settled |
 
 ## Requests to the kernel
