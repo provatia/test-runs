@@ -31,14 +31,6 @@ export function apiCredential(): string {
   );
 }
 
-/** The operator credential, which creates tenants and issues their API credentials. */
-export function operatorCredential(): string {
-  return requiredEnvironmentVariable(
-    "PROVATIA_OPERATOR_CREDENTIAL",
-    "the operator credential of the kernel under test",
-  );
-}
-
 /**
  * The base URL of the test CAT engine, `tools/provatia-test-cat-engine`,
  * that `scripts/test-with-kernel.sh` starts for its run.

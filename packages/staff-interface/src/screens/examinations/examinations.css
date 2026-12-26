@@ -119,9 +119,10 @@
   }
 }
 
-/* The choices of a popover, and one of one's own under them. */
+/* The choices of a popover, and one of one's own under them. Of more than it
+   has room for, half of one shows that the list goes on. */
 .staff-options {
-  max-height: var(--provatia-semantic-size-column);
+  max-height: calc(7.5 * var(--provatia-semantic-size-target));
   margin: 0;
   padding: 0;
   overflow-y: auto;

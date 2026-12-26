@@ -1,36 +1,23 @@
 //! Tenants: each placed on one configured database, and created, listed,
-//! retrieved, suspended, and reinstated through the operator endpoints,
-//! whose entries the tenant directory on `main` holds.
+//! suspended, and reinstated by the operator's commands, whose entries the
+//! tenant directory on `main` holds.
 
 use std::str::FromStr;
-use std::sync::Arc;
 
-use axum::Json;
-use axum::extract::rejection::{PathRejection, QueryRejection};
-use axum::extract::{Path, Query, State};
-use axum::http::{StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use provatia_api::member;
 use provatia_service::log;
-use provatia_service::transactions::uninterrupted;
 use serde::Serialize;
 use serde_json::{Value, json};
 use thiserror::Error;
 use time::OffsetDateTime;
-use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{Directory, TenantLookupError};
-use provatia_api::member;
-
-use crate::api::body::Members;
-use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiError, Code, OperatorCredentialProblems, Problem};
+use crate::api::problem::{ApiError, Code};
 use crate::configuration::DatabaseName;
 use crate::database::{Database, Transaction, directory_transaction, tenant_transaction};
 use crate::id::TenantId;
 use crate::secret;
-use crate::tenancy::authentication::Operator;
-use provatia_api::{Page, PageQuery, fingerprint};
 
 /// The columns of a tenant's directory entry, as [`Tenant`] reads them.
 macro_rules! tenant_columns {
@@ -40,17 +27,15 @@ macro_rules! tenant_columns {
 }
 
 /// A tenant, as the tenant directory records it.
-#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct Tenant {
     /// The tenant's identifier, which begins its API credentials and
     /// candidate session tokens.
     #[sqlx(try_from = "Uuid")]
     pub id: TenantId,
     /// Its name, as the operator gave it.
-    #[schema(value_type = String)]
     name: TenantName,
     /// The configured database that holds its data.
-    #[schema(value_type = String)]
     database: DatabaseName,
     /// Whether requests with its API credentials and candidate session
     /// tokens are accepted.
@@ -84,7 +69,7 @@ impl FromStr for TenantName {
 }
 
 /// Whether a tenant's requests are accepted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[non_exhaustive]
@@ -123,6 +108,13 @@ impl TenantState {
 /// Creates a tenant named `name` whose data is held by the database
 /// configured as `database_name`, and returns its identifier.
 ///
+/// Its row on that database, with its keys, is committed before its entry in
+/// the tenant directory, so that a tenant is never placed without its row. A
+/// placement that fails deletes the row, but for one whose commit fails: only
+/// the answer to it may be lost, and the tenant placed. That, and a process
+/// that stops between the two commits, may leave a row no request reaches,
+/// holding only the tenant's keys.
+///
 /// # Errors
 ///
 /// Fails when no configured database has that name, or a database fails.
@@ -130,7 +122,7 @@ impl TenantState {
 /// # Panics
 ///
 /// Panics if the operating system cannot supply random bytes for the
-/// tenant's asset key.
+/// tenant's keys.
 pub async fn create(
     directory: &Directory,
     name: &TenantName,
@@ -140,9 +132,32 @@ pub async fn create(
         .databases()
         .named(database_name)
         .ok_or_else(|| TenantProvisionError::UnknownDatabase(database_name.clone()))?;
-    let entry = directory_transaction(directory.databases().directory()).await?;
-    let tenant = insert(entry, TenantId::generate(), name, (database_name, database)).await?;
-    Ok(tenant.id)
+    let id = TenantId::generate();
+    let asset_key: [u8; 32] = secret::random_bytes();
+    let event_key: [u8; 32] = secret::random_bytes();
+    let mut entry = directory_transaction(directory.databases().directory()).await?;
+    let mut data = tenant_transaction(database, id).await?;
+    sqlx::query("INSERT INTO tenants (tenant_id, asset_key, event_key) VALUES ($1, $2, $3)")
+        .bind(id.uuid())
+        .bind(asset_key.as_slice())
+        .bind(event_key.as_slice())
+        .execute(&mut *data)
+        .await?;
+    data.commit().await?;
+    let placed = sqlx::query(
+        "INSERT INTO tenant_directory (tenant_id, name, database_name) VALUES ($1, $2, $3)",
+    )
+    .bind(id.uuid())
+    .bind(name)
+    .bind(database_name)
+    .execute(&mut *entry)
+    .await;
+    if let Err(error) = placed {
+        delete_unplaced(database, id).await;
+        return Err(error.into());
+    }
+    entry.commit().await?;
+    Ok(id)
 }
 
 /// Up to `count` tenants, in order of identifier, after the tenant `after`
@@ -192,9 +207,15 @@ pub(crate) async fn list_identifiers(directory: &Directory) -> Result<Vec<Uuid>,
 /// Fails when the directory has no such tenant, or the database fails.
 pub async fn get(directory: &Directory, id: TenantId) -> Result<Tenant, TenantError> {
     let mut transaction = directory_transaction(directory.databases().directory()).await?;
-    let tenant = load(&mut transaction, id)
-        .await?
-        .ok_or(TenantError::UnknownTenant(id))?;
+    let tenant = sqlx::query_as(concat!(
+        "SELECT ",
+        tenant_columns!(),
+        " FROM tenant_directory WHERE tenant_id = $1"
+    ))
+    .bind(id.uuid())
+    .fetch_optional(&mut *transaction)
+    .await?
+    .ok_or(TenantError::UnknownTenant(id))?;
     transaction.commit().await?;
     Ok(tenant)
 }
@@ -202,6 +223,12 @@ pub async fn get(directory: &Directory, id: TenantId) -> Result<Tenant, TenantEr
 /// Sets the tenant `id`'s state to `state`, which every instance's next
 /// request of the tenant finds, and returns the tenant. Setting the state the
 /// tenant has changes nothing.
+///
+/// The directory entry and the row on the tenant's own database commit one
+/// after the other: the entry first when the tenant is reinstated and last
+/// otherwise, so that no failure between them shows a tenant as suspended
+/// whose requests are accepted. The entry's row stays locked meanwhile, so
+/// that of two changes at once the second finds what the first left on both.
 ///
 /// # Errors
 ///
@@ -213,188 +240,34 @@ pub async fn set_state(
     id: TenantId,
     state: TenantState,
 ) -> Result<Tenant, TenantError> {
-    let entry = directory_transaction(directory.databases().directory()).await?;
-    update_state(directory, entry, id, Some(state)).await
-}
-
-#[utoipa::path(
-    post,
-    path = "/tenants",
-    operation_id = "create_tenant",
-    tag = "operator",
-    summary = "Create a tenant",
-    description = "Creates a tenant whose data the database named in the request holds, and records it in the tenant directory.",
-    params(
-        ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
-    ),
-    request_body(content = CreateTenant, content_type = "application/json"),
-    responses(
-        (
-            status = 201,
-            description = "The tenant created, or created by the first request with the idempotency key",
-            body = Tenant,
-            headers(("Location" = String, description = "The path of the tenant"))
-        ),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Members of the body or the idempotency key are invalid, or the database is not configured: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        OperatorCredentialProblems,
-    ),
-    security(("operator_credential" = [])),
-)]
-pub(crate) async fn create_tenant(
-    _: Operator,
-    State(directory): State<Arc<Directory>>,
-    idempotency_key: IdempotencyKey,
-    body: Result<Members, ApiError>,
-) -> Result<Response, ApiError> {
-    let (request, database) = CreateTenant::read(body, &directory)?;
-    // Two databases commit, so a client that leaves between them ends neither
-    // the placement nor what a failed one is followed by.
-    let tenant =
-        uninterrupted(
-            async move { provision(&directory, &idempotency_key, &request, &database).await },
-        )
-        .await?;
-    Ok((
-        StatusCode::CREATED,
-        [(header::LOCATION, format!("/v1/tenants/{}", tenant.id))],
-        Json(tenant),
-    )
-        .into_response())
-}
-
-#[utoipa::path(
-    get,
-    path = "/tenants",
-    operation_id = "list_tenants",
-    tag = "operator",
-    summary = "List tenants",
-    description = "Every tenant of the installation, oldest first, a page at a time.",
-    params(PageQuery),
-    responses(
-        (status = 200, description = "A page of the tenants", body = Page<Tenant>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit or cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        OperatorCredentialProblems,
-    ),
-    security(("operator_credential" = [])),
-)]
-pub(crate) async fn list_tenants(
-    _: Operator,
-    State(directory): State<Arc<Directory>>,
-    page: Result<Query<PageQuery>, QueryRejection>,
-) -> Result<Json<Page<Tenant>>, ApiError> {
-    let page = page?.0.validate()?;
-    let tenants = list(&directory, page.after(), page.rows_to_fetch()).await?;
-    Ok(Json(
-        page.page(tenants, |tenant| tenant.id.uuid().as_u128()),
-    ))
-}
-
-#[utoipa::path(
-    get,
-    path = "/tenants/{tenant}",
-    operation_id = "get_tenant",
-    tag = "operator",
-    summary = "Retrieve a tenant",
-    description = "The tenant, with its name and the database that holds its data.",
-    params(("tenant" = TenantId, Path, description = "The tenant")),
-    responses(
-        (status = 200, description = "The tenant", body = Tenant),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such tenant, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        OperatorCredentialProblems,
-    ),
-    security(("operator_credential" = [])),
-)]
-pub(crate) async fn get_tenant(
-    _: Operator,
-    State(directory): State<Arc<Directory>>,
-    tenant: Result<Path<String>, PathRejection>,
-) -> Result<Json<Tenant>, ApiError> {
-    let id: TenantId = provatia_api::from_path(&tenant?.0)?;
-    get(&directory, id).await.map(Json).map_err(problem)
-}
-
-#[utoipa::path(
-    post,
-    path = "/tenants/{tenant}/suspension",
-    operation_id = "suspend_tenant",
-    tag = "operator",
-    summary = "Suspend a tenant",
-    description = "Suspends the tenant: from this answer on, every kernel instance refuses every request made with its \
-                   API credentials, candidate session tokens, or asset URLs. Its data is kept.",
-    params(
-        ("tenant" = TenantId, Path, description = "The tenant"),
-        ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
-    ),
-    responses(
-        (status = 200, description = "The tenant, suspended", body = Tenant),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such tenant, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The tenant is being deleted: `tenant_deleting`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The idempotency key is invalid: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        OperatorCredentialProblems,
-    ),
-    security(("operator_credential" = [])),
-)]
-pub(crate) async fn suspend_tenant(
-    _: Operator,
-    State(directory): State<Arc<Directory>>,
-    tenant: Result<Path<String>, PathRejection>,
-    idempotency_key: IdempotencyKey,
-) -> Result<Json<Tenant>, ApiError> {
-    let id: TenantId = provatia_api::from_path(&tenant?.0)?;
-    change_state(directory, id, idempotency_key, TenantState::Suspended).await
-}
-
-#[utoipa::path(
-    post,
-    path = "/tenants/{tenant}/reinstatement",
-    operation_id = "reinstate_tenant",
-    tag = "operator",
-    summary = "Reinstate a tenant",
-    description = "Ends the tenant's suspension: its API credentials and candidate session tokens are accepted again.",
-    params(
-        ("tenant" = TenantId, Path, description = "The tenant"),
-        ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
-    ),
-    responses(
-        (status = 200, description = "The tenant, active", body = Tenant),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such tenant, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The tenant is being deleted: `tenant_deleting`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The idempotency key is invalid: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        OperatorCredentialProblems,
-    ),
-    security(("operator_credential" = [])),
-)]
-pub(crate) async fn reinstate_tenant(
-    _: Operator,
-    State(directory): State<Arc<Directory>>,
-    tenant: Result<Path<String>, PathRejection>,
-    idempotency_key: IdempotencyKey,
-) -> Result<Json<Tenant>, ApiError> {
-    let id: TenantId = provatia_api::from_path(&tenant?.0)?;
-    change_state(directory, id, idempotency_key, TenantState::Active).await
-}
-
-/// The tenant `id`'s directory entry, read in `transaction` on the tenant
-/// directory.
-pub(super) async fn load(
-    transaction: &mut Transaction,
-    id: TenantId,
-) -> Result<Option<Tenant>, sqlx::Error> {
-    sqlx::query_as(concat!(
-        "SELECT ",
-        tenant_columns!(),
-        " FROM tenant_directory WHERE tenant_id = $1"
+    let mut entry = directory_transaction(directory.databases().directory()).await?;
+    let tenant: Tenant = sqlx::query_as(concat!(
+        "UPDATE tenant_directory SET state = $2 WHERE tenant_id = $1 RETURNING ",
+        tenant_columns!()
     ))
     .bind(id.uuid())
-    .fetch_optional(&mut **transaction)
-    .await
+    .bind(state)
+    .fetch_optional(&mut *entry)
+    .await?
+    .ok_or(TenantError::UnknownTenant(id))?;
+    let mut data = tenant_transaction(directory.configured(&tenant.database)?, id).await?;
+    let updated = sqlx::query("UPDATE tenants SET state = $1 WHERE state <> 'deleting'")
+        .bind(state)
+        .execute(&mut *data)
+        .await?;
+    // The row of a tenant being deleted goes before its directory entry.
+    if updated.rows_affected() == 0 {
+        return Err(TenantError::Deleting(id));
+    }
+    let commits = if state == TenantState::Active {
+        [entry, data]
+    } else {
+        [data, entry]
+    };
+    for transaction in commits {
+        transaction.commit().await?;
+    }
+    Ok(tenant)
 }
 
 /// The key that signs the asset URL grants of the transaction's tenant.
@@ -417,11 +290,6 @@ pub(crate) async fn load_event_key(transaction: &mut Transaction) -> Result<Vec<
     sqlx::query_scalar("SELECT event_key FROM tenants")
         .fetch_one(&mut **transaction)
         .await
-}
-
-/// The problem of a tenant that the directory does not hold.
-pub(super) fn not_found(id: TenantId) -> ApiError {
-    ApiError::not_found(format!("no tenant {id}"))
 }
 
 /// Text that is not a tenant's name.
@@ -453,8 +321,8 @@ impl TenantProvisionError {
     }
 }
 
-/// A tenant that cannot be retrieved, suspended, or reinstated. The request
-/// can be repeated.
+/// A tenant that cannot be read, suspended, or reinstated. The command can
+/// be repeated.
 #[derive(Debug, Error)]
 pub enum TenantError {
     /// The tenant directory has no such tenant.
@@ -478,232 +346,6 @@ impl TenantError {
     #[must_use]
     pub fn is_refusal(&self) -> bool {
         matches!(self, Self::UnknownTenant(_) | Self::Deleting(_))
-    }
-}
-
-/// The problem of `error`, of a request to the operator endpoints.
-pub(super) fn problem(error: TenantError) -> ApiError {
-    match error {
-        TenantError::UnknownTenant(id) => not_found(id),
-        TenantError::Deleting(id) => ApiError::new(
-            Code::TenantDeleting,
-            format!("the tenant {id} is being deleted"),
-        ),
-        TenantError::Lookup(error) => error.into(),
-        TenantError::Database(error) => error.into(),
-    }
-}
-
-/// A request to create a tenant.
-#[derive(Debug, ToSchema)]
-struct CreateTenant {
-    /// The tenant's name, of 1 to 255 characters.
-    #[schema(value_type = String, min_length = 1, max_length = 255)]
-    name: TenantName,
-    /// The configured database to hold the tenant's data, such as `main`.
-    #[schema(value_type = String)]
-    database: DatabaseName,
-}
-
-impl CreateTenant {
-    /// The request, and the configured database it names.
-    fn read(
-        body: Result<Members, ApiError>,
-        directory: &Directory,
-    ) -> Result<(Self, Database), ApiError> {
-        let mut members = body?;
-        let name = members.required("name", |value| {
-            value
-                .as_str()
-                .unwrap_or_default()
-                .parse::<TenantName>()
-                .map_err(|error| error.reason)
-        });
-        let database = members.required("database", |value| {
-            value
-                .as_str()
-                .and_then(|name| name.parse::<DatabaseName>().ok())
-                .and_then(|name| Some((directory.databases().named(&name)?.clone(), name)))
-                .ok_or_else(|| {
-                    format!(
-                        "must be the name of a configured database: {}",
-                        directory
-                            .databases()
-                            .names()
-                            .map(DatabaseName::as_str)
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )
-                })
-        });
-        members.finish(name.zip(database).map(|(name, (database, database_name))| {
-            (
-                Self {
-                    name,
-                    database: database_name,
-                },
-                database,
-            )
-        }))
-    }
-}
-
-/// Creates the tenant `request` asks for, whose data `database` holds, unless
-/// the request repeats one with its idempotency key, and returns the tenant.
-async fn provision(
-    directory: &Directory,
-    idempotency_key: &IdempotencyKey,
-    request: &CreateTenant,
-    database: &Database,
-) -> Result<Tenant, ApiError> {
-    let mut entry = directory_transaction(directory.databases().directory()).await?;
-    let fingerprint = fingerprint(
-        "create tenant",
-        &[
-            request.name.0.as_bytes(),
-            request.database.as_str().as_bytes(),
-        ],
-    );
-    let id = TenantId::generate();
-    match idempotency_key
-        .claim_for_operator(&mut entry, &fingerprint, id.uuid())
-        .await?
-    {
-        Claim::New => Ok(insert(entry, id, &request.name, (&request.database, database)).await?),
-        Claim::Repeat(earlier) => {
-            let id = TenantId::from(earlier);
-            let tenant = load(&mut entry, id).await?.ok_or_else(|| not_found(id))?;
-            entry.commit().await?;
-            Ok(tenant)
-        }
-    }
-}
-
-/// Sets the tenant `id`'s state to `state`, unless the request repeats one
-/// with its idempotency key, and returns the tenant.
-async fn change_state(
-    directory: Arc<Directory>,
-    id: TenantId,
-    idempotency_key: IdempotencyKey,
-    state: TenantState,
-) -> Result<Json<Tenant>, ApiError> {
-    let operation = match state {
-        TenantState::Active => "reinstate tenant",
-        TenantState::Suspended => "suspend tenant",
-        TenantState::Deleting => unreachable!("no endpoint deletes a tenant"),
-    };
-    let fingerprint = fingerprint(operation, &[id.to_string().as_bytes()]);
-    // Two databases commit, so a client that leaves between them does not
-    // keep the second from its commit.
-    uninterrupted(async move {
-        let mut entry = directory_transaction(directory.databases().directory()).await?;
-        let state = match idempotency_key
-            .claim_for_operator(&mut entry, &fingerprint, id.uuid())
-            .await?
-        {
-            Claim::New => Some(state),
-            Claim::Repeat(_) => None,
-        };
-        update_state(&directory, entry, id, state)
-            .await
-            .map(Json)
-            .map_err(problem)
-    })
-    .await
-}
-
-/// Sets the tenant `id`'s state to `state` in its directory entry, with
-/// `entry`, a transaction on the tenant directory, and on the tenant's own
-/// database, and returns the tenant. Without `state` the entry keeps the one
-/// it has, and the tenant's database takes it, which a change that reached
-/// the entry alone had left behind.
-///
-/// The two commit one after the other. The entry of a tenant is committed
-/// first when it is reinstated and last otherwise, so that no failure between
-/// them shows a tenant as suspended or deleting whose requests are accepted.
-/// The entry's row stays locked meanwhile, so that of two changes at once the
-/// second finds what the first left on both.
-///
-/// # Errors
-///
-/// Fails when the directory has no such tenant, `state` is another than that
-/// of a tenant being deleted, or a database fails.
-async fn update_state(
-    directory: &Directory,
-    mut entry: Transaction,
-    id: TenantId,
-    state: Option<TenantState>,
-) -> Result<Tenant, TenantError> {
-    let tenant: Tenant = sqlx::query_as(concat!(
-        "UPDATE tenant_directory SET state = coalesce($2, state) WHERE tenant_id = $1 RETURNING ",
-        tenant_columns!()
-    ))
-    .bind(id.uuid())
-    .bind(state)
-    .fetch_optional(&mut *entry)
-    .await?
-    .ok_or(TenantError::UnknownTenant(id))?;
-    let mut data = tenant_transaction(directory.configured(&tenant.database)?, id).await?;
-    let updated = sqlx::query("UPDATE tenants SET state = $1 WHERE state <> 'deleting'")
-        .bind(tenant.state)
-        .execute(&mut *data)
-        .await?;
-    // The row of a tenant being deleted goes before its directory entry.
-    if updated.rows_affected() == 0 && tenant.state != TenantState::Deleting {
-        return Err(TenantError::Deleting(id));
-    }
-    let commits = match tenant.state {
-        TenantState::Active => [entry, data],
-        TenantState::Suspended | TenantState::Deleting => [data, entry],
-    };
-    for transaction in commits {
-        transaction.commit().await?;
-    }
-    Ok(tenant)
-}
-
-/// Creates the tenant `id`, named `name`, on `database`, configured as
-/// `database_name`, and places it there with `entry`, a transaction on the
-/// tenant directory. Its row on `database`, with its keys, is committed
-/// first, so that a tenant is never placed without its row. A placement that
-/// fails deletes the row ([`delete_unplaced`]), but for one whose commit
-/// fails: only the answer to it may be lost, and the tenant placed. That, and
-/// a process that stops between the two commits, may leave a row no request
-/// reaches, holding only the tenant's keys.
-async fn insert(
-    mut entry: Transaction,
-    id: TenantId,
-    name: &TenantName,
-    (database_name, database): (&DatabaseName, &Database),
-) -> Result<Tenant, sqlx::Error> {
-    let mut data = tenant_transaction(database, id).await?;
-    let asset_key: [u8; 32] = secret::random_bytes();
-    let event_key: [u8; 32] = secret::random_bytes();
-    sqlx::query("INSERT INTO tenants (tenant_id, asset_key, event_key) VALUES ($1, $2, $3)")
-        .bind(id.uuid())
-        .bind(asset_key.as_slice())
-        .bind(event_key.as_slice())
-        .execute(&mut *data)
-        .await?;
-    data.commit().await?;
-    let placed = sqlx::query_as(concat!(
-        "INSERT INTO tenant_directory (tenant_id, name, database_name) VALUES ($1, $2, $3) RETURNING ",
-        tenant_columns!()
-    ))
-    .bind(id.uuid())
-    .bind(name)
-    .bind(database_name)
-    .fetch_one(&mut *entry)
-    .await;
-    match placed {
-        Ok(tenant) => {
-            entry.commit().await?;
-            Ok(tenant)
-        }
-        Err(error) => {
-            delete_unplaced(database, id).await;
-            Err(error)
-        }
     }
 }
 

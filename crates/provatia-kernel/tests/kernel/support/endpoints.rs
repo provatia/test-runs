@@ -8,16 +8,13 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_service_testing::content::{archive, files};
-use reqwest::{Method, RequestBuilder, StatusCode, Url};
+use reqwest::{Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use super::documents::{self, IMAGE, item, item_ref, section};
-use super::operations::{Body, EVERY_SCOPE, Kind, OPERATIONS};
-use super::{
-    Api, CANDIDATE, CONFIGURED_OPERATOR_CREDENTIAL, Checked, OperatorClient, TenantClient,
-    image_source,
-};
+use super::operations::{Body, Kind, OPERATIONS};
+use super::{CANDIDATE, Checked, TenantClient, image_source};
 
 /// The longest JSON body or QTI document, 2 MiB (`specs/kernel/api-
 /// conventions` "Request size").
@@ -139,15 +136,15 @@ pub(crate) async fn root_with_an_item(client: &TenantClient) -> (String, String)
     (root, item)
 }
 
-/// Calls every endpoint the description of the kernel at `url` lists,
-/// asserting that each follows the conventions: its kind of credential, its
-/// versioned path, its typed identifiers, its refusal of a parameter it does
-/// not take, the limits of its body, its refusal of U+0000, and the pages of
-/// its list.
-pub(crate) async fn call_every_endpoint(url: &Url) {
-    let setup = set_up(url).await;
+/// Calls every endpoint the description of the kernel of `client` lists,
+/// whose credential has every scope, asserting that each follows the
+/// conventions: its kind of credential, its versioned path, its typed
+/// identifiers, its refusal of a parameter it does not take, the limits of
+/// its body, its refusal of U+0000, and the pages of its list.
+pub(crate) async fn call_every_endpoint(client: &TenantClient) {
+    let setup = set_up(client).await;
     fill_lists(&setup).await;
-    let operations = operations(setup.api.description());
+    let operations = operations(setup.client.api.description());
     let table: BTreeMap<&str, _> = OPERATIONS
         .iter()
         .map(|operation| (operation.id, operation))
@@ -201,26 +198,18 @@ pub(crate) async fn call_every_endpoint(url: &Url) {
 
 /// Every endpoint of a kernel, ready to be asked in a state in which it can
 /// serve none of them.
-pub(crate) struct EveryEndpoint {
-    setup: Setup,
+pub(crate) struct EveryEndpoint<'a> {
+    setup: Setup<'a>,
     operations: BTreeMap<String, Operation>,
 }
 
-impl EveryEndpoint {
-    /// The endpoints of the kernel at `url`.
-    pub(crate) async fn new(url: &Url) -> Self {
-        let setup = set_up(url).await;
-        let operations = operations(setup.api.description());
+impl<'a> EveryEndpoint<'a> {
+    /// The endpoints of the kernel of `client`, whose credential has every
+    /// scope.
+    pub(crate) async fn new(client: &'a TenantClient) -> Self {
+        let setup = set_up(client).await;
+        let operations = operations(client.api.description());
         Self { setup, operations }
-    }
-
-    /// The tenant whose resources the requests name.
-    pub(crate) fn tenant(&self) -> &str {
-        &self.setup.resources["ten"]
-    }
-
-    pub(crate) fn operator(&self) -> &OperatorClient {
-        &self.setup.operator
     }
 
     /// Changes the delivery of the attempt the requests name by `change`.
@@ -246,17 +235,7 @@ impl EveryEndpoint {
                 let operation = &self.operations[asked.id];
                 let path = self.setup.path(operation, None);
                 let request = self.setup.request(operation, &path, Secret::of(asked.kind));
-                // The operator's credential is checked without the database,
-                // which a request that lacks a body or a month never reaches.
-                let request = match asked.id {
-                    "create_tenant" => {
-                        request.json(&json!({ "name": "Northfield", "database": "main" }))
-                    }
-                    "issue_credential" => request.json(&json!({ "scopes": ["content:read"] })),
-                    "get_tenant_usage" => request.query(&[("month", "2026-11")]),
-                    _ => request,
-                };
-                (asked.id, self.setup.api.send(request).await)
+                (asked.id, self.setup.client.send(request).await)
             });
         for (name, response) in futures_util::future::join_all(requests).await {
             assert_problem(&response, status, code, name);
@@ -274,19 +253,12 @@ impl EveryEndpoint {
             self.setup.client.send(root).await.status,
             StatusCode::CREATED
         );
-        let tenant = json!({ "name": "Southfield", "database": "main" });
-        let tenant = self
-            .setup
-            .operator
-            .post_json("/v1/tenants", &tenant, Some(used))
-            .await;
-        assert_eq!(tenant.status, StatusCode::CREATED);
         // The score of a result is supplied once its attempt is completed.
         let end = self.setup.path(&self.operations["end_attempt"], None);
-        let end = self.setup.api.request(Method::POST, &end);
+        let end = self.setup.client.api.request(Method::POST, &end);
         let ended = self
             .setup
-            .api
+            .client
             .send(end.bearer_auth(&self.setup.token))
             .await;
         assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
@@ -308,7 +280,7 @@ impl EveryEndpoint {
                     .served(name, self.setup.request(operation, &path, Secret::of(kind)))
                     .header("idempotency-key", key);
                 assert_problem(
-                    &self.setup.api.send(request).await,
+                    &self.setup.client.send(request).await,
                     StatusCode::UNPROCESSABLE_ENTITY,
                     code,
                     name,
@@ -330,17 +302,12 @@ impl EveryEndpoint {
     /// key, and fails unless both are served, the second says nothing but
     /// what the first did, and it leaves no event.
     pub(crate) async fn acts_once(&self, database: &PgPool, name: &str) {
-        let before = match name {
-            "reinstate_tenant" => Some(("suspend_tenant", Secret::OperatorCredential)),
-            "resume_attempt" => Some(("suspend_attempt", Secret::ApiCredential)),
-            _ => None,
-        };
-        if let Some((before, secret)) = before {
-            let operation = &self.operations[before];
-            let path = self.setup.path(operation, None);
-            let request = self.setup.request(operation, &path, Some(secret));
-            let answer = self.setup.api.send(self.served(before, request)).await;
-            assert_eq!(answer.status, StatusCode::OK, "{before}: {}", answer.text());
+        if name == "resume_attempt" {
+            let suspend = &self.operations["suspend_attempt"];
+            let path = self.setup.path(suspend, None);
+            let request = self.setup.client.request(Method::POST, &path);
+            let answer = self.setup.client.send(request.json(&json!({}))).await;
+            assert_eq!(answer.status, StatusCode::OK, "{}", answer.text());
         }
         let kind = OPERATIONS
             .iter()
@@ -359,7 +326,7 @@ impl EveryEndpoint {
         let ask = async || {
             let request = self.setup.request(operation, &path, Secret::of(kind));
             let request = self.served(name, request).header("idempotency-key", name);
-            let answer = self.setup.api.send(request).await;
+            let answer = self.setup.client.send(request).await;
             assert!(answer.status.is_success(), "{name}: {}", answer.text());
             answer.json()
         };
@@ -411,8 +378,6 @@ impl EveryEndpoint {
         let resources = &self.setup.resources;
         match name {
             "create_root" => json!({ "items": [{ "item": resources["itm"] }] }),
-            "create_tenant" => json!({ "name": "Northfield", "database": "main" }),
-            "issue_credential" => json!({ "scopes": ["content:read"] }),
             "create_delivery" => json!({ "test": resources["tst"], "test_version": 1 }),
             "start_attempt" | "erase_candidate" => json!({ "candidate": "cand-other" }),
             "issue_candidate_session_token" | "suspend_attempt" => json!({}),
@@ -431,7 +396,6 @@ impl EveryEndpoint {
 enum Secret {
     ApiCredential,
     CandidateSessionToken,
-    OperatorCredential,
 }
 
 impl Secret {
@@ -440,20 +404,16 @@ impl Secret {
         match kind {
             Kind::Management(_) | Kind::Credential => Some(Self::ApiCredential),
             Kind::Candidate => Some(Self::CandidateSessionToken),
-            Kind::Operator => Some(Self::OperatorCredential),
             Kind::Open => None,
         }
     }
 }
 
-/// The installation the endpoints are called on, and what a call needs of
-/// it: a credential of every scope, a candidate session token, the
-/// operator credential, and a resource of each kind a path names.
-struct Setup {
-    api: Api,
-    client: TenantClient,
-    operator: OperatorClient,
-    credential: String,
+/// What a call of an endpoint needs: a client with a credential of every
+/// scope, a candidate session token, and a resource of each kind a path
+/// names.
+struct Setup<'a> {
+    client: &'a TenantClient,
     token: String,
     /// The identifier of a resource of each type, by its prefix.
     resources: BTreeMap<&'static str, String>,
@@ -465,12 +425,11 @@ struct Setup {
     added: Cell<usize>,
 }
 
-impl Setup {
+impl Setup<'_> {
     fn secret(&self, secret: Secret) -> &str {
         match secret {
-            Secret::ApiCredential => &self.credential,
+            Secret::ApiCredential => self.client.credential(),
             Secret::CandidateSessionToken => &self.token,
-            Secret::OperatorCredential => CONFIGURED_OPERATOR_CREDENTIAL,
         }
     }
 
@@ -572,24 +531,6 @@ impl Setup {
                     )
                     .await
             }
-            "list_tenants" => {
-                self.operator
-                    .post_json(
-                        "/v1/tenants",
-                        &json!({ "name": format!("Tenant {number}"), "database": "main" }),
-                        None,
-                    )
-                    .await
-            }
-            "list_credentials" => {
-                self.operator
-                    .post_json(
-                        &format!("/v1/tenants/{}/credentials", self.resources["ten"]),
-                        &json!({ "scopes": ["content:read"] }),
-                        None,
-                    )
-                    .await
-            }
             _ => panic!("{list} is a list the test adds nothing to"),
         };
         assert!(added.status.is_success(), "{list}: {}", added.text());
@@ -620,9 +561,10 @@ impl Setup {
     async fn save_response(&self, number: usize) -> Checked {
         let attempt = &self.resources["att"];
         let current = self
-            .api
+            .client
             .send(
-                self.api
+                self.client
+                    .api
                     .get(&format!("/v1/attempts/{attempt}/item"), &self.token),
             )
             .await
@@ -633,9 +575,10 @@ impl Setup {
         } else {
             "ChoiceB"
         };
-        self.api
+        self.client
             .send(
-                self.api
+                self.client
+                    .api
                     .request(
                         Method::POST,
                         &format!("/v1/attempts/{attempt}/items/I1/responses"),
@@ -652,7 +595,7 @@ impl Setup {
 
     /// A request of `operation` to `path`, with `secret` when given.
     fn request(&self, operation: &Operation, path: &str, secret: Option<Secret>) -> RequestBuilder {
-        let request = self.api.request(operation.method.clone(), path);
+        let request = self.client.api.request(operation.method.clone(), path);
         match secret {
             Some(secret) => request.bearer_auth(self.secret(secret)),
             None => request,
@@ -660,16 +603,9 @@ impl Setup {
     }
 }
 
-/// The installation of the calls: a tenant holding the planets test, a
-/// delivery of it, an attempt, and a root holding an item and a test of it.
-async fn set_up(url: &Url) -> Setup {
-    let operator = OperatorClient::new(url).await;
-    let tenant = operator.create_tenant("Northfield", "main").await["id"]
-        .as_str()
-        .expect("the tenant has an identifier")
-        .to_owned();
-    let credential = operator.issue_credential(&tenant, &EVERY_SCOPE).await;
-    let client = TenantClient::new(url, credential.clone()).await;
+/// What the calls through `client` name: the planets test, a delivery of
+/// it, an attempt, and a root holding an item and a test of it.
+async fn set_up(client: &TenantClient) -> Setup<'_> {
     let (import, delivery) = client.deliver_planets().await;
     let test = import["tests"][0]["id"]
         .as_str()
@@ -691,25 +627,13 @@ async fn set_up(url: &Url) -> Setup {
         panic!("an asset URL is /v1/assets/<grant>/<root>/<path>: {asset}")
     };
 
-    let (root, item) = root_with_an_item(&client).await;
+    let (root, item) = root_with_an_item(client).await;
     let of_item = documents::test("of-item", &item_ref("M1", "items/moons.xml"));
     let of_item = client
         .create_content(&root, "test.xml", &of_item, None)
         .await
         .created_id();
-    let credentials = operator
-        .get(&format!("/v1/tenants/{tenant}/credentials"))
-        .await
-        .json();
     let resources = BTreeMap::from([
-        ("ten", tenant),
-        (
-            "crd",
-            credentials["data"][0]["id"]
-                .as_str()
-                .expect("a credential")
-                .to_owned(),
-        ),
         ("rot", root),
         ("itm", item),
         ("tst", test),
@@ -717,10 +641,7 @@ async fn set_up(url: &Url) -> Setup {
         ("att", attempt),
     ]);
     Setup {
-        api: Api::new(url).await,
         client,
-        operator,
-        credential,
         token,
         resources,
         of_item,
@@ -733,10 +654,9 @@ async fn set_up(url: &Url) -> Setup {
     }
 }
 
-/// Adds more tenants, API credentials, items, deliveries, attempts, saved
-/// responses, and results than a page holds; the event log records each
-/// delivery and attempt created.
-async fn fill_lists(setup: &Setup) {
+/// Adds more items, deliveries, attempts, saved responses, and results than
+/// a page holds; the event log records each delivery and attempt created.
+async fn fill_lists(setup: &Setup<'_>) {
     for list in [
         "list_content",
         "list_content_references",
@@ -746,8 +666,6 @@ async fn fill_lists(setup: &Setup) {
         "list_attempts",
         "get_attempt_trail",
         "list_results",
-        "list_tenants",
-        "list_credentials",
     ] {
         for _ in 0..=MAX_LIMIT {
             setup.add(list).await;
@@ -775,7 +693,7 @@ fn assert_problem(response: &Checked, status: StatusCode, code: &str, context: &
 /// to the end; after the first page, one resource is added to the list
 /// when `adding` holds.
 async fn pages(
-    setup: &Setup,
+    setup: &Setup<'_>,
     (list, operation): (&str, &Operation),
     (path, secret): (&str, Option<Secret>),
     limit: usize,
@@ -790,7 +708,7 @@ async fn pages(
             query.push((if events { "after" } else { "cursor" }, next));
         }
         let page = setup
-            .api
+            .client
             .send(setup.request(operation, path, secret).query(&query))
             .await;
         assert_eq!(page.status, StatusCode::OK, "{path}: {}", page.text());
@@ -831,40 +749,33 @@ struct Endpoint<'a> {
     path: String,
 }
 
-/// Kinds of endpoint: the endpoint refuses the secret of each other kind.
-async fn check_credentials(setup: &Setup, endpoint: &Endpoint<'_>) {
-    let Some(own) = endpoint.secret else {
-        return;
+/// Kinds of endpoint: the endpoint refuses the secret of the other kind.
+async fn check_credentials(setup: &Setup<'_>, endpoint: &Endpoint<'_>) {
+    let other = match endpoint.secret {
+        Some(Secret::ApiCredential) => Secret::CandidateSessionToken,
+        Some(Secret::CandidateSessionToken) => Secret::ApiCredential,
+        None => return,
     };
-    for other in [
-        Secret::ApiCredential,
-        Secret::CandidateSessionToken,
-        Secret::OperatorCredential,
-    ] {
-        if other == own {
-            continue;
-        }
-        let refused = setup
-            .api
-            .send(setup.request(endpoint.operation, &endpoint.path, Some(other)))
-            .await;
-        assert_problem(
-            &refused,
-            StatusCode::UNAUTHORIZED,
-            "unauthenticated",
-            &format!("{} with the {other:?}", endpoint.name),
-        );
-    }
+    let refused = setup
+        .client
+        .send(setup.request(endpoint.operation, &endpoint.path, Some(other)))
+        .await;
+    assert_problem(
+        &refused,
+        StatusCode::UNAUTHORIZED,
+        "unauthenticated",
+        &format!("{} with the {other:?}", endpoint.name),
+    );
 }
 
 /// Versioned paths: the endpoint's path without `/v1` names no endpoint.
-async fn check_versioned_path(setup: &Setup, endpoint: &Endpoint<'_>) {
+async fn check_versioned_path(setup: &Setup<'_>, endpoint: &Endpoint<'_>) {
     let unversioned = endpoint
         .path
         .strip_prefix("/v1")
         .expect("every endpoint is under /v1");
     let response = setup
-        .api
+        .client
         .send(setup.request(endpoint.operation, unversioned, endpoint.secret))
         .await;
     assert_problem(&response, StatusCode::NOT_FOUND, "not_found", unversioned);
@@ -872,14 +783,14 @@ async fn check_versioned_path(setup: &Setup, endpoint: &Endpoint<'_>) {
 
 /// Typed identifiers: an identifier of another type in the endpoint's path
 /// is not found, with the type expected stated.
-async fn check_typed_identifiers(setup: &Setup, endpoint: &Endpoint<'_>) {
+async fn check_typed_identifiers(setup: &Setup<'_>, endpoint: &Endpoint<'_>) {
     for (parameter, prefixes) in &endpoint.operation.identifiers {
         let last = prefixes.last().expect("an identifier has a prefix");
         let other = if last == "att" { "dlv" } else { "att" };
         let wrong = format!("{other}_01m92px12tetsrnqd61a3davm3");
         let path = setup.path(endpoint.operation, Some((parameter, &wrong)));
         let response = setup
-            .api
+            .client
             .send(setup.request(endpoint.operation, &path, endpoint.secret))
             .await;
         let context = format!("{} with {wrong} as {parameter}", endpoint.name);
@@ -897,7 +808,7 @@ async fn check_typed_identifiers(setup: &Setup, endpoint: &Endpoint<'_>) {
 
 /// Undecodable path: a parameter that is not UTF-8 once it is decoded is
 /// malformed.
-async fn check_undecodable_path(setup: &Setup, endpoint: &Endpoint<'_>) {
+async fn check_undecodable_path(setup: &Setup<'_>, endpoint: &Endpoint<'_>) {
     let template = &endpoint.operation.path;
     let Some((_, rest)) = template.split_once('{') else {
         return;
@@ -905,7 +816,7 @@ async fn check_undecodable_path(setup: &Setup, endpoint: &Endpoint<'_>) {
     let (parameter, _) = rest.split_once('}').expect("a parameter ends");
     let path = setup.path(endpoint.operation, Some((parameter, "%FF")));
     let response = setup
-        .api
+        .client
         .send(setup.request(endpoint.operation, &path, endpoint.secret))
         .await;
     assert_problem(
@@ -917,13 +828,13 @@ async fn check_undecodable_path(setup: &Setup, endpoint: &Endpoint<'_>) {
 }
 
 /// Undecodable query: a parameter given twice is malformed.
-async fn check_undecodable_query(setup: &Setup, endpoint: &Endpoint<'_>) {
+async fn check_undecodable_query(setup: &Setup<'_>, endpoint: &Endpoint<'_>) {
     let Some(parameter) = endpoint.operation.query.first() else {
         return;
     };
     let path = format!("{}?{parameter}=1&{parameter}=2", endpoint.path);
     let response = setup
-        .api
+        .client
         .send(setup.request(endpoint.operation, &path, endpoint.secret))
         .await;
     assert_problem(
@@ -936,13 +847,13 @@ async fn check_undecodable_query(setup: &Setup, endpoint: &Endpoint<'_>) {
 
 /// Parameter an endpoint does not take: it is refused, naming it, but by the
 /// endpoint of an asset, to which a stylesheet may refer with a query.
-async fn check_unknown_parameter(setup: &Setup, endpoint: &Endpoint<'_>) {
+async fn check_unknown_parameter(setup: &Setup<'_>, endpoint: &Endpoint<'_>) {
     if endpoint.name == "get_asset" {
         return;
     }
     let path = format!("{}?titel=Mars", endpoint.path);
     let request = setup.request(endpoint.operation, &path, endpoint.secret);
-    let response = setup.api.send(request).await;
+    let response = setup.client.send(request).await;
     assert_problem(
         &response,
         StatusCode::UNPROCESSABLE_ENTITY,
@@ -959,7 +870,7 @@ async fn check_unknown_parameter(setup: &Setup, endpoint: &Endpoint<'_>) {
 
 /// The path `endpoint` is sent `body` at: a document is placed at a path of
 /// a root, which its query names.
-fn target(setup: &Setup, endpoint: &Endpoint<'_>, body: Body) -> String {
+fn target(setup: &Setup<'_>, endpoint: &Endpoint<'_>, body: Body) -> String {
     if body == Body::Document {
         format!(
             "{}?root={}&path=documents/large.xml",
@@ -971,12 +882,12 @@ fn target(setup: &Setup, endpoint: &Endpoint<'_>, body: Body) -> String {
 }
 
 /// Media type of a body: another than the endpoint takes is refused.
-async fn check_media_type(setup: &Setup, endpoint: &Endpoint<'_>, body: Body) {
+async fn check_media_type(setup: &Setup<'_>, endpoint: &Endpoint<'_>, body: Body) {
     if matches!(body, Body::Empty | Body::Binary(&["*/*"])) {
         return;
     }
     let response = setup
-        .api
+        .client
         .send(
             setup
                 .request(
@@ -998,7 +909,12 @@ async fn check_media_type(setup: &Setup, endpoint: &Endpoint<'_>, body: Body) {
 
 /// Request size and JSON nesting: a body longer than 2 MiB is refused as
 /// too large, and a JSON body nested deeper than 32 levels as malformed.
-async fn check_body_limits(setup: &Setup, endpoint: &Endpoint<'_>, body: Body, media_type: &str) {
+async fn check_body_limits(
+    setup: &Setup<'_>,
+    endpoint: &Endpoint<'_>,
+    body: Body,
+    media_type: &str,
+) {
     if !matches!(body, Body::Json | Body::MergePatch | Body::Document) {
         return;
     }
@@ -1011,6 +927,7 @@ async fn check_body_limits(setup: &Setup, endpoint: &Endpoint<'_>, body: Body, m
     }
     let target = target(setup, endpoint, body);
     let too_large = setup
+        .client
         .api
         .send_raw(
             &endpoint.operation.method,
@@ -1037,7 +954,7 @@ async fn check_body_limits(setup: &Setup, endpoint: &Endpoint<'_>, body: Body, m
             .header("content-type", media_type)
             .body(body);
         assert_problem(
-            &setup.api.send(request).await,
+            &setup.client.send(request).await,
             StatusCode::BAD_REQUEST,
             "malformed_request",
             endpoint.name,
@@ -1049,7 +966,7 @@ async fn check_body_limits(setup: &Setup, endpoint: &Endpoint<'_>, body: Body, m
 /// naming it, and so is a JSON body with a string that does, naming the
 /// member.
 async fn check_null_characters(
-    setup: &Setup,
+    setup: &Setup<'_>,
     endpoint: &Endpoint<'_>,
     body: Body,
     media_type: &str,
@@ -1068,7 +985,7 @@ async fn check_null_characters(
         requests.push((request, "/names/0".to_owned()));
     }
     for (request, field) in requests {
-        let response = setup.api.send(request).await;
+        let response = setup.client.send(request).await;
         assert_problem(
             &response,
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -1088,7 +1005,7 @@ async fn check_null_characters(
 /// naming `limit`; a page holds 100 resources when no limit is given, and
 /// says where the next begins; and iterated to the end while a resource is
 /// added, the list returns each resource it held once.
-async fn check_pages(setup: &Setup, endpoint: &Endpoint<'_>) {
+async fn check_pages(setup: &Setup<'_>, endpoint: &Endpoint<'_>) {
     let (name, operation, secret, path) = (
         endpoint.name,
         endpoint.operation,
@@ -1097,7 +1014,7 @@ async fn check_pages(setup: &Setup, endpoint: &Endpoint<'_>) {
     );
     for limit in ["0", "101"] {
         let response = setup
-            .api
+            .client
             .send(
                 setup
                     .request(operation, path, secret)
@@ -1114,7 +1031,7 @@ async fn check_pages(setup: &Setup, endpoint: &Endpoint<'_>) {
         assert_eq!(response.json()["errors"][0]["field"], "limit", "{context}");
     }
     let first = setup
-        .api
+        .client
         .send(setup.request(operation, path, secret))
         .await
         .json();

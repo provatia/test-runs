@@ -136,6 +136,16 @@ impl Setting {
     }
 }
 
+/// What the pages of an examination need that the browser gives no page
+/// unasked.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Needs {
+    /// The candidate's microphone.
+    pub(crate) microphone: bool,
+    /// A file of the computer, which the candidate chooses.
+    pub(crate) files: bool,
+}
+
 /// The configuration of Safe Exam Browser for one examination.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Configuration(Setting);
@@ -143,18 +153,18 @@ pub struct Configuration(Setting);
 impl Configuration {
     /// The configuration of `examination`, whose candidates' pages are
     /// those of the candidate interface at `candidate_interface`, with its
-    /// quit page, and of the kernel at `kernel`; the microphone is given to
-    /// them where `microphone` holds. It holds nothing of a candidate, an
-    /// entry, or an access code, and of `quit_password` its SHA-256 alone.
-    /// Its `examKeySalt` is the examination's identifier, which the Browser
-    /// Exam Key a version of the browser computes includes ("Browser Exam
-    /// Key", and `KeyGenerator.cs` of `SafeExamBrowser/seb-win-refactoring`),
-    /// so that the keys of one examination open no other.
+    /// quit page, and of the kernel at `kernel`, and are given what they
+    /// need. It holds nothing of a candidate, an entry, or an access code,
+    /// and of `quit_password` its SHA-256 alone. Its `examKeySalt` is the
+    /// examination's identifier, which the Browser Exam Key a version of the
+    /// browser computes includes ("Browser Exam Key", and `KeyGenerator.cs`
+    /// of `SafeExamBrowser/seb-win-refactoring`), so that the keys of one
+    /// examination open no other.
     pub(crate) fn new(
         examination: ExaminationId,
         (candidate_interface, kernel): (&Url, &Url),
         quit_password: &str,
-        microphone: bool,
+        needs: Needs,
     ) -> Self {
         let allowed = |origin: &Url| {
             Setting::Dictionary(vec![
@@ -212,11 +222,31 @@ impl Configuration {
             // bounds both there.
             (
                 "browserMediaCaptureMicrophone".to_owned(),
-                Setting::Boolean(microphone),
+                Setting::Boolean(needs.microphone),
             ),
             (
                 "browserMediaCaptureCamera".to_owned(),
                 Setting::Boolean(false),
+            ),
+            // Cut, copy, and paste, left to the page. By default,
+            // `SafeExamBrowser.Browser/Content/Clipboard.js` of
+            // `SafeExamBrowser/seb-win-refactoring` v3.10.3 takes them from
+            // it and changes the element that the event names, which for a
+            // field in a shadow root, as each of the player's is, stands
+            // around the field. The browser for macOS gives this key a
+            // default and reads it nowhere.
+            ("clipboardPolicy".to_owned(), Setting::Integer(0)),
+            // A file to hand in, which both browsers refuse by default:
+            // `DataValues.cs` of the first, `Classes/ConfigFiles/SEBSettings.m`
+            // of `SafeExamBrowser/seb-mac` 3.7.2. With the second key, the
+            // window of the browser for Windows offers every drive, a stick
+            // among them, and without it the folder Downloads alone
+            // (`SafeExamBrowser.Browser/BrowserWindow.cs`); the one for macOS
+            // offers every folder.
+            ("allowUploads".to_owned(), Setting::Boolean(needs.files)),
+            (
+                "allowCustomDownUploadLocation".to_owned(),
+                Setting::Boolean(needs.files),
             ),
             (
                 "examKeySalt".to_owned(),
@@ -368,14 +398,20 @@ mod tests {
         );
     }
 
-    fn written(microphone: bool) -> Configuration {
+    /// What an examination with a spoken answer needs.
+    const MICROPHONE: Needs = Needs {
+        microphone: true,
+        files: false,
+    };
+
+    fn written(needs: Needs) -> Configuration {
         let candidate_interface = Url::parse("https://platform.example/candidate/").expect("a URL");
         let kernel = Url::parse("https://kernel.example:8443").expect("a URL");
         Configuration::new(
             ExaminationId::from(uuid::Uuid::from_u128(7)),
             (&candidate_interface, &kernel),
             "abc",
-            microphone,
+            needs,
         )
     }
 
@@ -383,7 +419,7 @@ mod tests {
     /// platform/safe-exam-browser#Link to another site in an item
     #[test]
     fn a_configuration_starts_at_the_entry_page_and_allows_its_two_origins_alone() {
-        let configuration = written(false);
+        let configuration = written(Needs::default());
         let json: Value = serde_json::from_str(&configuration.0.seb_json().replace('\\', "\\\\"))
             .expect("SEB-JSON of no escaped character is JSON");
         assert_eq!(json["startURL"], "https://platform.example/candidate/");
@@ -407,7 +443,7 @@ mod tests {
                 r"^https://kernel\.example:8443/"
             ]
         );
-        let with_microphone = written(true).0.seb_json();
+        let with_microphone = written(MICROPHONE).0.seb_json();
         for setting in [
             "\"browserMediaCaptureMicrophone\":true",
             "\"browserMediaCaptureCamera\":false",
@@ -421,7 +457,7 @@ mod tests {
     /// platform/safe-exam-browser#Password of the configuration
     #[test]
     fn a_configuration_is_quit_by_the_password_or_the_quit_address_alone() {
-        let json = written(false).0.seb_json();
+        let json = written(Needs::default()).0.seb_json();
         for setting in [
             r#""allowQuit":true"#,
             r#""hashedQuitPassword":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad""#,
@@ -429,6 +465,13 @@ mod tests {
         ] {
             assert!(json.contains(setting), "{setting}: {json}");
         }
+    }
+
+    /// platform/safe-exam-browser#Sentence of an essay moved
+    #[test]
+    fn a_configuration_leaves_candidates_the_clipboard() {
+        let json = written(Needs::default()).0.seb_json();
+        assert!(json.contains(r#""clipboardPolicy":0"#), "{json}");
     }
 
     /// platform/safe-exam-browser#Keys of another examination
@@ -443,7 +486,7 @@ mod tests {
                 ExaminationId::from(uuid::Uuid::from_u128(number)),
                 addresses,
                 "abc",
-                false,
+                Needs::default(),
             )
         });
         assert_ne!(first.config_key(), second.config_key());
@@ -459,7 +502,7 @@ mod tests {
 
     #[test]
     fn the_config_key_is_the_sha_256_of_the_seb_json() {
-        let configuration = written(false);
+        let configuration = written(Needs::default());
         assert_eq!(
             configuration.config_key(),
             base16ct::lower::encode_string(&Sha256::digest(configuration.0.seb_json()))
@@ -468,7 +511,7 @@ mod tests {
 
     #[test]
     fn the_file_is_the_property_list_compressed_after_plnd_and_compressed_again() {
-        let configuration = written(true);
+        let configuration = written(MICROPHONE);
         let mut outer = Vec::new();
         GzDecoder::new(configuration.file().as_slice())
             .read_to_end(&mut outer)

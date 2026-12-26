@@ -31,6 +31,7 @@ flowchart TD
 | Cryptography | `aws-lc-rs`, `sha2`, `argon2`, `getrandom` | `aws-lc-rs` is also the provider of rustls in every binary, so there is one |
 | Passwords that are refused as common | [Mark Burnett's ten million](https://github.com/danielmiessler/SecLists/blob/c205c36a445b/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt), in SecLists | The author released them "to the public domain". `common-passwords.txt` holds the 10,908 of them with 15 to 128 characters, most common first, since a password of another length is refused before the list is read. The file read has the SHA-256 digest `424a3e03a17df0a2bc2b3ca749d81b04e79d59cb7aeec8876a5a3f308d0caf51` |
 | Regular expressions of XML Schema | `regex-automata`, `regex-syntax` | Every search takes time linear in its input. The grammar of XML Schema is read here, so no other dialect is accepted |
+| Raising a process's limit of open files | `nix`, which `zip` brings | The standard library has no call for it, and that of `libc` is `unsafe`, which the workspace forbids |
 | The message and the cause of each error | `thiserror` | A message stands beside the variant it describes. It leaves the types as they are, so a crate can stop using it alone |
 | Caches bounded by the memory they take | `quick_cache` | It weighs each entry |
 | A candidate's photo, read as JPEG or PNG and written as a small JPEG without its metadata | `image`, for JPEG and PNG alone | Its decoders are written in Rust and refuse an image beyond the limits given before it is decoded |
