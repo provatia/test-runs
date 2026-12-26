@@ -27,7 +27,6 @@ import { changesWhole, coversWhole, type Reach } from "./reach.ts";
 import { hoursOf, reportOf, roomsOf } from "./rooms/rooms.ts";
 import { SharedNotice } from "./shared-items.tsx";
 import {
-  awaitsCodes,
   FOLLOWED_AFTER_MILLISECONDS,
   needsNobody,
   shownOpening,
@@ -90,7 +89,7 @@ function NextStep({
         ? step(words.codesReady(entries), "/access-codes", words.shareCodes)
         : null;
     case "running":
-      if (enters && awaitsCodes(examination)) {
+      if (enters && !examination.codes_used) {
         return step(
           words.codesUnused(entries),
           "/access-codes",

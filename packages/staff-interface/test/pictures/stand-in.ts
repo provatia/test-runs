@@ -890,6 +890,7 @@ const COUNTS: ObservationCounts = {
   not_started: 1,
   completed: 1,
   absent: 0,
+  still_to_come: 0,
   refused: 0,
   withdrawn: 0,
   examination_suspended: false,
