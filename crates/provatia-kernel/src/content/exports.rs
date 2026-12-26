@@ -287,7 +287,7 @@ struct ExportedItem {
                    with the stimuli they refer to in the version a test created now would pin, \
                    as a QTI 3 content package: each document byte for byte as stored at its path, with the parts \
                    and assets of its root, and those of an item or a section placed in the test's root under the \
-                   directory it is placed in, or the first when the test holds what its root stored in several. A \
+                   directory it is placed in: of several, the shortest, and the first of those as short. A \
                    reference of a test or a section names the document where the package holds it. A file of a root \
                    an import created is declared by the resource that declared it in the package, with its \
                    metadata, unless it is a document's version the import did not store; when every document is a \
