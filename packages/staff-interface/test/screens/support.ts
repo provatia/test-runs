@@ -92,6 +92,12 @@ export const test = base.extend<{ apiRequests: ApiRequest[] }>({
       // pressed just after a test begins to listen may open one that no
       // event tells of. So each page is listened to from its start.
       page.on("filechooser", () => undefined);
+      await page.addInitScript({ content: LOST });
+      page.on("console", (message) => {
+        if (message.text().startsWith("LOST")) {
+          console.log(`${basename(file)} ${message.text()}`);
+        }
+      });
       const recorded = recordApiRequests(page);
       await use(recorded);
       expect(undescribedRequests(recorded)).toEqual([]);
@@ -600,3 +606,6 @@ export async function signInAs(
   const cookie = await staffSessionCookie(origin, enrolled);
   await page.context().addCookies([staffSessionForBrowser(cookie)]);
 }
+
+/** Says in the console where a control that goes leaves the focus nowhere. */
+const LOST = "(() => {\n  let held;\n  const named = (control) =>\n    (control.textContent || control.getAttribute(\"aria-label\") || control.tagName).trim().slice(0, 60);\n  let timer;\n  const start = () => {\n    document.addEventListener(\"focusin\", ({ target }) => {\n      held = target instanceof Element ? { control: target, text: named(target) } : undefined;\n    });\n    new MutationObserver(() => {\n      if (held === undefined || held.control.isConnected || document.activeElement !== document.body) {\n        return;\n      }\n      const { control, text } = held;\n      const path = window.location.pathname;\n      clearTimeout(timer);\n      timer = setTimeout(() => {\n        if (document.activeElement === document.body) {\n          console.info(`LOST | ${text} | ${control.tagName} | ${path} -> ${window.location.pathname} | ${document.querySelector(\"h1\")?.textContent ?? \"\"}`);\n        }\n      }, 400);\n    }).observe(document, { childList: true, subtree: true });\n  };\n  start();\n})();\n";

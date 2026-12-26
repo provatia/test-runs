@@ -17,7 +17,6 @@ import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
 import { shownWindow } from "../../time/shown.ts";
 import {
-  awaitsCodes,
   FOLLOWED_AFTER_MILLISECONDS,
   needsNobody,
   shownOpening,
@@ -135,7 +134,7 @@ function StageLink({
     case "published":
       return enters ? link("/access-codes", words.shareCodes) : null;
     case "running":
-      if (enters && awaitsCodes(examination)) {
+      if (enters && !examination.codes_used) {
         return link("/access-codes", words.shareCodes);
       }
       return needsNobody(examination)

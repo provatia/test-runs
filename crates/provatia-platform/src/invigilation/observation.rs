@@ -468,6 +468,11 @@ pub(crate) struct ObservationCounts {
     /// attempt before their admission ended.
     #[schema(minimum = 0)]
     absent: i64,
+    /// Those of the `absent` whose access code is accepted at this moment, by
+    /// the hours of their room where it has its own: the candidates who are
+    /// still to come.
+    #[schema(minimum = 0)]
+    still_to_come: i64,
     /// Those whose candidate was refused, and has made no attempt.
     #[schema(minimum = 0)]
     refused: i64,
@@ -572,9 +577,12 @@ async fn count_standings(
                 .map(|unit| (attempt.id.to_string(), unit.identifier.as_str().to_owned()))
         })
         .unzip();
+    let (settings, read_at) = (&examination.settings, examination.read_at);
+    let takes_candidates =
+        examination.state == ExaminationState::Published && settings.window.is_open_at(read_at);
     let mut statement = QueryBuilder::new(
         "WITH scope AS (
-             SELECT entry.state, open.attempt_id FROM entries AS entry
+             SELECT entry.state, entry.room, open.attempt_id FROM entries AS entry
              LEFT JOIN LATERAL (SELECT attempt.attempt_id FROM entry_attempts AS attempt
                                 WHERE attempt.entry_id = entry.entry_id
                                   AND attempt.completed_at IS NULL
@@ -611,6 +619,13 @@ async fn count_standings(
                     count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NULL)
                         AS not_started,
                     count(*) FILTER (WHERE state = 'absent') AS absent,
+                    count(*) FILTER (WHERE state = 'absent' AND ",
+        )
+        .push_bind(takes_candidates)
+        .push(" AND (room = ANY(")
+        .push_bind(settings.rooms_shut_at(read_at))
+        .push(
+            ")) IS NOT TRUE) AS still_to_come,
                     count(*) FILTER (WHERE state = 'refused') AS refused,
                     count(*) FILTER (WHERE state = 'completed') AS completed,
                     count(*) FILTER (WHERE state = 'withdrawn') AS withdrawn,

@@ -31442,6 +31442,7 @@
           "writing",
           "not_started",
           "absent",
+          "still_to_come",
           "refused",
           "completed",
           "withdrawn",
@@ -31487,6 +31488,12 @@
             "type": "integer",
             "format": "int64",
             "description": "Those whose candidate was refused, and has made no attempt.",
+            "minimum": 0
+          },
+          "still_to_come": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those of the `absent` whose access code is accepted at this moment, by\nthe hours of their room where it has its own: the candidates who are\nstill to come.",
             "minimum": 0
           },
           "suspended": {

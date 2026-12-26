@@ -537,6 +537,7 @@ export function screens(
             not_started: 0,
             completed: 0,
             absent: 0,
+            still_to_come: 0,
             refused: 0,
             withdrawn: 0,
             examination_suspended: false,

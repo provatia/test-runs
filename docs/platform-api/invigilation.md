@@ -54,7 +54,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/observation" | jq '.data[0]'
 
 The observations asked for within 2 seconds share one reading of the kernel's list of open attempts, unless an attempt was admitted or intervened in meanwhile through the same instance, which the next observation shows. An attempt completed or erased since has no `attempt`, and its entry is `completed` once the assessment platform has followed the kernel. An observation is refused with 503 and `kernel_unavailable` when the kernel does not answer; a page without an open attempt is answered from the platform's database.
 
-`GET /v1/examinations/{examination}/observation/counts` counts the entries that stand each way, limited to a `room` when given, with the most `seconds_left` of an attempt in progress, as `longest_remaining_seconds`, and the QTI identifiers of the timed units active in the open attempts, from the same reading of the kernel. A screen of the room reads the counts, those who need the invigilator, and the page it shows, and nothing of the other entries:
+`GET /v1/examinations/{examination}/observation/counts` counts the entries that stand each way, limited to a `room` when given, with the most `seconds_left` of an attempt in progress, as `longest_remaining_seconds`, and the QTI identifiers of the timed units active in the open attempts, from the same reading of the kernel. Of the `absent`, those are `still_to_come` whose access code is accepted now, by the [hours of their room](examinations.md#rooms). A screen of the room reads the counts, those who need the invigilator, and the page it shows, and nothing of the other entries:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/observation/counts" | jq '{waiting, suspended, writing, timed_units}'
