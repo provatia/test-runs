@@ -46,6 +46,7 @@ function assignedTo(room: string | null): Reach {
       "candidates:read",
       "examinations:read",
       "examinations:write",
+      "entries:write",
       "invigilation:read",
     ],
   };
@@ -89,6 +90,7 @@ test("an examination leads to its marking and its cohort scores where it has any
       "content:read",
       "examinations:read",
       "examinations:write",
+      "entries:write",
       "marks:write",
       "results:read",
     ],

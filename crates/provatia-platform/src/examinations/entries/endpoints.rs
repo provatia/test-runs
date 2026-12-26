@@ -26,7 +26,10 @@ use super::{Entry, EntryQuery, EntryState, given_scores};
 use crate::access::Scope;
 use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once, authorized, change, held_scopes, preview};
+use crate::api::change::{
+    Access, Changed, act_once, authorize, authorized, change, held_scopes, preview,
+};
+use crate::api::filter_text;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{
@@ -123,6 +126,11 @@ pub(crate) struct EntryView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     access_code: Option<String>,
+    /// The link that enters with its access code by itself; beside the code
+    /// alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    entry_url: Option<String>,
     /// Whether its candidate's record holds a photo, beside its access code,
     /// for a request with `admission:write`, which reads the photo.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -156,6 +164,7 @@ impl EntryView {
             released_at: entry.released_at,
             room: entry.room,
             access_code: None,
+            entry_url: None,
             has_photo: None,
             created_at: entry.created_at,
         }
@@ -177,6 +186,7 @@ impl EntryView {
         }
         Self {
             access_code: Some(issued.access_code),
+            entry_url: Some(issued.entry_url),
             has_photo: photos.map(|photos| photos.contains(&entry.candidate_record)),
             ..Self::new(entry, None)
         }
@@ -348,7 +358,7 @@ impl AddEntries {
             return Ok(None);
         };
         let (mut transaction, _) =
-            authorized(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
+            authorized(state.pool(), organization, actor, Scope::EntriesWrite).await?;
         let records = self.named(&mut transaction).await?;
         let named = EntryQuery {
             candidate_records: Some(&records),
@@ -472,7 +482,7 @@ pub(crate) struct AddedEntries {
         (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters, or takes along from what is no other examination of the organisation: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
-    security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
+    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]
 pub(crate) async fn add(
     State(state): State<ApiState>,
@@ -547,7 +557,7 @@ pub(crate) async fn add(
             events,
         ))
     };
-    let access = Access::Scope(Scope::ExaminationsWrite);
+    let access = Access::Scope(Scope::EntriesWrite);
     if is_preview {
         return preview(&state.database, organization, actor, access, work).await;
     }
@@ -655,6 +665,29 @@ pub(crate) struct EntryFilter {
     /// the test outcome of this identifier, such as `SKD`.
     #[param(nullable = false)]
     without_outcome: Option<String>,
+    /// Only the entry of the candidate with this reference, whose case
+    /// counts, for a request with `candidates:read`.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    reference: Option<String>,
+}
+
+impl EntryFilter {
+    /// The state asked for, or each invalid parameter.
+    fn check(&self) -> Result<Option<EntryState>, Vec<InvalidField>> {
+        let refused: Vec<_> = [
+            ("room", &self.room),
+            ("without_outcome", &self.without_outcome),
+            ("reference", &self.reference),
+        ]
+        .into_iter()
+        .filter_map(|(parameter, text)| filter_text(parameter, text.as_deref()).err())
+        .collect();
+        match filter_state(self.state.clone()) {
+            Ok(state) if refused.is_empty() => Ok(state),
+            state => Err(state.err().into_iter().flatten().chain(refused).collect()),
+        }
+    }
 }
 
 #[utoipa::path(
@@ -664,13 +697,15 @@ pub(crate) struct EntryFilter {
     tag = "examinations",
     summary = "List the entries of an examination",
     description = "The examination's entries, oldest first, a page at a time, limited to those in a state, in a \
-                   room, and without a score, when given, each with the candidate's name and reference when the request also has \
-                   `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an \
-                   administrator lists the entries their assignments cover alone.",
+                   room, without a score, and of a reference, when given, each with the candidate's name and \
+                   reference when the request also has `candidates:read`. In an examination with rooms, an \
+                   invigilator or a coordinator who is not an administrator lists the entries their assignments \
+                   cover alone.",
     params(("examination" = ExaminationId, Path, description = "The examination"), EntryFilter, PageQuery),
     responses(
         (status = 200, description = "A page of entries", body = Page<EntryView>),
-        (status = 422, description = "The state, the limit, or the cursor is invalid: `invalid_request`"),
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:read`, or, to limit the entries to a reference, `candidates:read`: `missing_scope`"),
+        (status = 422, description = "The state, the room, the outcome, the reference, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
@@ -682,9 +717,12 @@ pub(crate) async fn list(
     filter: Result<Query<EntryFilter>, QueryRejection>,
 ) -> Result<Json<Page<EntryView>>, ApiError> {
     let Query(filter) = filter?;
-    let (page, in_state) = page?.0.validate_with(filter_state(filter.state))?;
+    let (page, in_state) = page?.0.validate_with(filter.check())?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
+    if filter.reference.is_some() {
+        authorize(state.pool(), organization, actor, Scope::CandidatesRead).await?;
+    }
     let (mut transaction, held) =
         authorized(state.pool(), organization, actor, Scope::ExaminationsRead).await?;
     if examinations::load(&mut transaction, examination)
@@ -701,6 +739,7 @@ pub(crate) async fn list(
             state: in_state,
             rooms: rooms.as_deref(),
             without_outcome: filter.without_outcome.as_deref(),
+            reference: filter.reference.as_deref(),
             page: Some(page),
             ..EntryQuery::of(examination)
         },
@@ -787,7 +826,7 @@ pub(crate) async fn get(
         (status = 403, description = ENTRY_NOT_ASSIGNED),
         (status = 409, description = "The examination is published: `examination_published`; or it is closed: `examination_closed`"),
     ),
-    security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
+    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]
 pub(crate) async fn delete(
     State(state): State<ApiState>,
@@ -799,7 +838,7 @@ pub(crate) async fn delete(
         &state.database,
         authenticated.organization(),
         actor,
-        Access::Scope(Scope::ExaminationsWrite),
+        Access::Scope(Scope::EntriesWrite),
         async |transaction| {
             // Locked, so that no other removes a room meanwhile.
             let held_in = examinations::lock(transaction, examination)
@@ -1003,7 +1042,7 @@ async fn ask_kernel(
     asked: &EntryChange,
 ) -> Result<Option<Arc<ContentDescription>>, ApiError> {
     let (mut transaction, _) =
-        authorized(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
+        authorized(state.pool(), organization, actor, Scope::EntriesWrite).await?;
     let read = examinations::load(&mut transaction, examination)
         .await?
         .ok_or_else(|| unknown(examination))?;
@@ -1047,7 +1086,7 @@ async fn ask_kernel(
         (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or the examination's test does not declare a variable, holds no such unit or gives it no time limit, or declares the variable otherwise than the value is, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`"),
         KernelProblems,
     ),
-    security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
+    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]
 pub(crate) async fn update(
     State(state): State<ApiState>,
@@ -1069,7 +1108,7 @@ pub(crate) async fn update(
         &state.database,
         organization,
         actor,
-        Access::Scope(Scope::ExaminationsWrite),
+        Access::Scope(Scope::EntriesWrite),
         async |transaction| {
             // Whether an examination has rooms decides who reads its entries,
             // so of two changes of a room at once the second sees the first.

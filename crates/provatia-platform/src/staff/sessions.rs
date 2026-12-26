@@ -34,12 +34,16 @@ use crate::id::{OrganizationId, StaffMemberId, StaffSessionId, resource};
 use crate::queue::{self, Kind};
 use crate::records::{self, Actor, AuditRecord};
 
-/// How long a staff session lasts without a request.
+/// How long a staff session lasts without a request: the most that NIST SP
+/// 800-63B-4, section 2, gives at AAL2.
 pub(crate) const IDLE_TIMEOUT: Duration = Duration::from_hours(1);
-/// How long a staff session lasts in all: one working day.
+/// How long a staff session lasts in all: one working day, of the 24 hours
+/// that the same section gives at most.
 pub(crate) const LIFETIME: Duration = Duration::from_hours(12);
 /// How long a password and a one-time password given in a staff session
-/// confirm who its staff member is.
+/// confirm who its staff member is, which OWASP ASVS 5.0.0, 7.5.1 and 7.5.2,
+/// asks for without a time. Chosen: long enough to add ten colleagues, and
+/// shorter than an unattended session.
 pub(crate) const CONFIRMATION_VALIDITY: Duration = Duration::from_mins(10);
 /// The longest `User-Agent` header kept of a sign-in, in bytes. Chosen, not
 /// measured.

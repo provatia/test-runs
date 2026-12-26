@@ -182,7 +182,6 @@ test.each([
       rust: true,
       crates: [
         "crates/provatia-authoring",
-        "crates/provatia-qti-runtime",
         "tools/provatia-runtime-adapter",
         "tools/provatia-conformance",
         "tools/provatia-programmes",

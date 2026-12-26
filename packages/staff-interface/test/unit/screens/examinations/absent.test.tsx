@@ -19,7 +19,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { absentEntry, COORDINATOR, DRAFT, listed } from "./support.ts";
+import { absentEntry, COORDINATOR, DRAFT, issued, listed } from "./support.ts";
 
 const WORDS = EXAMINATIONS.absences;
 const CODES = EXAMINATIONS.examinations;
@@ -119,7 +119,7 @@ const ADDED = ABSENT.map((entry, place) => ({
   reference: undefined,
   room: "Lab 2",
   entry_number: 7 + place,
-  access_code: `AAAABBBBCCC${String(place)}`,
+  ...issued(`AAAABBBBCCC${String(place)}`),
 }));
 
 /** When `examination` opens, as the screens say it. */

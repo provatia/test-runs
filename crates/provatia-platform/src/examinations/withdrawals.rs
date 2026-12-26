@@ -119,7 +119,7 @@ impl EntryReason {
     tag = "examinations",
     summary = "Withdraw an entry",
     description = "Withdraws an entry that neither waits nor has an open attempt, one admitted whose candidate has \
-                   not started included: of a published examination at a request with `examinations:write`, and of \
+                   not started included: of a published examination at a request with `entries:write`, and of \
                    a closed one, whether its result is released or not, at one with `results:release`, which gives \
                    the reason. From then on its access code is refused, its entry token too, it leaves the rank and \
                    the score board, and its score report is withdrawn within 60 seconds, until the entry is \
@@ -134,11 +134,11 @@ impl EntryReason {
     request_body(content = Option<EntryReason>, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, withdrawn", body = EntryView),
-        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`"),
+        (status = 403, description = "the staff session or the platform credential lacks `entries:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`"),
         (status = 409, description = "An attempt of the entry is open: `attempt_open`; the entry is waiting: `entry_waiting`; the examination is a draft, whose entries are deleted: `examination_not_published`; or it was closed as the request was made: `examination_changed`"),
         (status = 422, description = "The reason is outside its bounds, or missing in a closed examination: `invalid_request`"),
     ),
-    security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"]), ("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
+    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"]), ("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
 )]
 pub(crate) async fn withdraw(
     State(state): State<ApiState>,
@@ -213,11 +213,11 @@ pub(crate) async fn withdraw(
     request_body(content = Option<EntryReason>, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, reinstated", body = EntryView),
-        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`"),
+        (status = 403, description = "the staff session or the platform credential lacks `entries:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`"),
         (status = 409, description = "The entry was moved to another examination, where its candidate's entry is not withdrawn: `entry_moved`; the examination is a draft: `examination_not_published`; or it was closed as the request was made: `examination_changed`"),
         (status = 422, description = "The reason is outside its bounds, or missing in a closed examination: `invalid_request`"),
     ),
-    security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"]), ("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
+    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"]), ("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
 )]
 pub(crate) async fn reinstate(
     State(state): State<ApiState>,
@@ -290,7 +290,7 @@ async fn act(
     let scope = if was_closed {
         Scope::ResultsRelease
     } else {
-        Scope::ExaminationsWrite
+        Scope::EntriesWrite
     };
     act_once(
         &state.database,

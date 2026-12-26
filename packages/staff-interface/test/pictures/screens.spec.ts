@@ -1,8 +1,8 @@
 /**
  * Each screen of the staff interface as `pnpm build` writes it, in each of
- * its states, on a laptop and on a phone, compared with its committed
- * screenshot, and with no control over another. The variants change colours
- * alone, which the gallery compares for each component.
+ * its states, on a laptop and on a phone, with no control over another, and
+ * compared with its committed screenshot. The variants change colours alone,
+ * which the gallery compares for each component.
  */
 import { readdir } from "node:fs/promises";
 
@@ -32,9 +32,23 @@ const STATES = [
   ...Object.entries(otherScreens(ALL_ENGLISH)),
 ];
 
-/** The file of the picture of the state `name` in a window `width` wide. */
-function pictureOf(name: string, width: number): string {
-  return `${name.replace(/\W+/g, "-")}--${String(width)}.png`;
+/** The first state of each screen, by its name, and every other screen. */
+const FIRST_STATES = new Set([
+  ...Object.values(screens(ALL_ENGLISH)).map(
+    (states) => Object.keys(states)[0],
+  ),
+  ...Object.keys(otherScreens(ALL_ENGLISH)),
+]);
+
+/**
+ * The file of the picture of the state `name` in a window `width` wide. A
+ * phone has one of the first state of a screen alone: what another changes,
+ * the laptop shows, and that it fits a phone, `layoutFailures`.
+ */
+function pictureOf(name: string, width: number): string | undefined {
+  return width === DEVICES.laptop.viewport.width || FIRST_STATES.has(name)
+    ? `${name.replace(/\W+/g, "-")}--${String(width)}.png`
+    : undefined;
 }
 
 /** For how long a page that is whole asks for nothing and changes nothing. */
@@ -166,9 +180,12 @@ for (const [device, options] of Object.entries(DEVICES)) {
         // that it is pointed at, and at others not.
         await page.mouse.move(0, 0);
         await showWhole(page, width, whole);
-        await expect(page).toHaveScreenshot(pictureOf(name, width), {
-          timeout: PATIENCE_MILLISECONDS,
-        });
+        const picture = pictureOf(name, width);
+        if (picture !== undefined) {
+          await expect(page).toHaveScreenshot(picture, {
+            timeout: PATIENCE_MILLISECONDS,
+          });
+        }
         // platform/staff-interface/accessibility "Minimum width"; after the
         // picture, since a menu keeps the place it took beside larger text.
         expect(await layoutFailures(page)).toEqual([]);

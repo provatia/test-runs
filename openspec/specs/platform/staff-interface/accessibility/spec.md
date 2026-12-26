@@ -149,12 +149,12 @@ The interface SHALL read a point and a comma in a number as the mark before its 
 - **THEN** the result has the ability -1.234
 
 ### Requirement: Design tokens and gallery
-Every control of the staff interface SHALL take its colours, fonts, spacing, sizes, radii, and durations from the design tokens and themes of `specs/player/design-system`, and SHALL appear in the component gallery with its documentation and each of its states. Every screen SHALL be compared with a picture of each state in which it looks otherwise, on a wide and a narrow screen.
+Every control of the staff interface SHALL take its colours, fonts, spacing, sizes, radii, and durations from the design tokens and themes of `specs/player/design-system`, and SHALL appear in the component gallery with its documentation and each of its states. Every screen SHALL be compared with a picture of each state in which it looks otherwise on a wide screen, and of its first state on a narrow one.
 
 #### Scenario: Variant changed
 - **WHEN** the dark variant of the default theme is applied to the staff interface
 - **THEN** every control takes the dark variant's colours, and the gallery shows each control in the light, dark, and high-contrast variants
 
 #### Scenario: Screen changed
-- **WHEN** a change moves, cuts, or leaves out something of a screen in a state it can be in, such as empty, refused, or shown to an invigilator, 1,280 or 320 CSS pixels wide
+- **WHEN** a change moves, cuts, or leaves out something of a screen 1,280 CSS pixels wide in a state it can be in, such as empty, refused, or shown to an invigilator, or 320 wide in its first
 - **THEN** the test of that screen fails, and shows the picture before and after

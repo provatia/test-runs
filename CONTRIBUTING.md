@@ -60,7 +60,7 @@ flowchart LR
   check --> review["Review the diff<br/>against this document"]
 ```
 
-- **Plan.** A change of behaviour starts in the specs, by the rules of `openspec/config.yaml`. It opens an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change under `openspec/changes/`, whose specs, design, and tasks are archived once `main` does what they say; one that only added specs is archived without its copy of them, since a requirement stands once. A correction that the specs already require needs neither.
+- **Plan.** A change of behaviour starts in the specs, by the rules of `openspec/config.yaml`. It opens an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change under `openspec/changes/`, which is archived once `main` does what it says: its requirements move to `openspec/specs/`, its proposal and its design stay, and its tasks and its copy of the specs go. A correction that the specs already require needs none.
 - **Branch.** A branch starts from `main`, never from another branch, and joins `main` within a day: a larger change is parted, each part whole by itself. Before it joins, it takes the latest `main`, and every test that it can alter passes on that state.
 - **Check.** `pnpm check`, and the tests of what changed ([Testing](docs/testing.md)). CI runs what the change can alter.
 - **Commit.** One piece of work, with its tests and documents. The subject is imperative and at most 72 characters; the body says why, and what the check showed.

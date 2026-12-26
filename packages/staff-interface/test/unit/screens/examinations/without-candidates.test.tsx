@@ -25,6 +25,7 @@ function pageOf(examination: ExaminationInFull) {
         roles: ["invigilator"],
         scopes: [
           "examinations:write",
+          "entries:write",
           "invigilation:read",
           "results:read",
           "results:release",

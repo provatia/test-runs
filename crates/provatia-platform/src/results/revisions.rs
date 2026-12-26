@@ -1,5 +1,7 @@
 //! How a result came about: each revision of it, what made it, and what it
-//! made of the test's outcomes, as the kernel keeps them.
+//! made of the test's outcomes, as the kernel keeps them. The assessment
+//! platform keeps no copy, which would lack what another client of the kernel
+//! changed.
 
 use std::collections::BTreeMap;
 

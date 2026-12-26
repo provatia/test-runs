@@ -24,9 +24,10 @@ use crate::support::questions_of_each_kind::{kinds, marked_kinds, question};
 use crate::support::{kernel, signed_in};
 
 /// The features that sections 3.1.1 to 3.1.6 of the QTI 3 Conformance
-/// Certification Guide ask at the Advanced level, those of delivery alone
-/// left out, as the design decision "The editor and the assembly write what
-/// the Advanced level requires" lists them.
+/// Certification Guide ask at the Advanced level, but T-14, A-30a, and A-42a,
+/// which are of delivery alone. The design decision "The editor and the
+/// assembly write what the Advanced level requires" lists the attributes that
+/// no question states.
 const FEATURES: [&str; 41] = [
     "Q-2", "Q-5", "Q-6", "Q-8", "Q-10", "Q-11", "Q-12", "Q-13", "Q-20", "I-0", "I-1", "I-2", "I-4",
     "I-7", "I-8", "I-9a", "I-9b", "I-11", "I-14", "I-17", "I-18", "I-19", "I-20", "A-1", "A-13b",

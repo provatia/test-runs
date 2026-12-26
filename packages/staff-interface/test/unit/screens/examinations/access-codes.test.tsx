@@ -71,7 +71,7 @@ function showCodes(
     assignments: [],
     photos_held: false,
     roles: ["invigilator"],
-    scopes: ["examinations:write"],
+    scopes: ["entries:write"],
     ...reach,
   };
   return showScreen(
@@ -185,7 +185,7 @@ const OPEN = {
 /** An invigilator of an organisation that holds photos. */
 const ADMITTING: Partial<Me> = {
   photos_held: true,
-  scopes: ["admission:write", "examinations:write"],
+  scopes: ["admission:write", "entries:write"],
 };
 
 /** The addresses of the photos the page has asked for, each as often. */

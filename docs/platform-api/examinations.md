@@ -51,7 +51,6 @@ A fault within a member is named by its place, such as `/part_schedule/1/opens_a
 The resit opens a day after the run, for two hours, and ends half an hour after it closes:
 
 ```sh
-at() { jq --null-input --raw-output "now + $1 | floor | todate"; }
 resit=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations" --json "{
   \"title\": \"Mars, resit\", \"test\": \"$test\", \"test_version\": $test_version,
   \"opens_at\": \"$(at 86400)\", \"closes_at\": \"$(at 93600)\", \"ends_at\": \"$(at 95400)\",
@@ -130,7 +129,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations?state=closed&awaiting=true" \
 
 ## Entries
 
-`POST /v1/examinations/{examination}/entries`, with `examinations:write`, enters the candidate records `candidate_records` names, 1 to 1,000 at a time, and answers with the entries it added: a candidate record entered already keeps its one entry, and one the organisation does not hold is refused, naming its position. A published examination has at most 999,999 entries, one for each [number](#publication): what would give it more, its publication included, is refused with `too_many_entries`:
+`POST /v1/examinations/{examination}/entries`, with `entries:write`, enters the candidate records `candidate_records` names, 1 to 1,000 at a time, and answers with the entries it added: a candidate record entered already keeps its one entry, and one the organisation does not hold is refused, naming its position. A published examination has at most 999,999 entries, one for each [number](#publication): what would give it more, its publication included, is refused with `too_many_entries`:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" --json "{\"candidate_records\": [\"$record\", \"$budi\"]}" \
@@ -159,7 +158,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" --json "{\"group\"
 
 With `take_along_from`, another examination, each entry added states what the entry there of the same candidate record does, as one [moved](#moving-an-entry) does, so that whoever was absent begins the make-up examination with the time and the subjects that are theirs. `left_out` names what the test here does not take, such as `{"field": "/additional_seconds/P1", "entries": 2}`; with `"preview": true` the answer says so with nobody entered. A test that has to be read for this while the kernel does not answer is refused with 503.
 
-`GET /v1/examinations/{examination}/entries`, with `examinations:read`, lists the entries a page at a time, limited to those in a `state`, and to those not withdrawn that hold no score for the outcome `without_outcome`, when they are given, each with its candidate record, its state, its `entry_number` once the examination is published, the number of attempts it has made, `attempt_count`, whether one is open, and with the candidate's name and reference when the request also has `candidates:read`:
+`GET /v1/examinations/{examination}/entries`, with `examinations:read`, lists the entries a page at a time, limited to those in a `state`, to those not withdrawn that hold no score for the outcome `without_outcome`, and, to a request that also has `candidates:read`, to the candidate of a `reference`, whose case counts, when they are given, each with its candidate record, its state, its `entry_number` once the examination is published, the number of attempts it has made, `attempt_count`, whether one is open, and with the candidate's name and reference when the request also has `candidates:read`:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries?state=absent" | jq '[.data[] | {name, reference, state}]'
@@ -184,7 +183,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/$first_entry" | jq 
 { "name": "Ani Wulandari", "reference": "2027-0041", "state": "absent" }
 ```
 
-`DELETE /v1/examinations/{examination}/entries/{entry}`, with `examinations:write`, deletes an entry of a draft, as of a candidate entered by mistake, whom a later request can enter again. The audit trail holds `entry.delete`, with the event `entry.deleted`. An entry of a published examination is [withdrawn](#withdrawal) instead, and its deletion refused with 409 and `examination_published`:
+`DELETE /v1/examinations/{examination}/entries/{entry}`, with `entries:write`, deletes an entry of a draft, as of a candidate entered by mistake, whom a later request can enter again. The audit trail holds `entry.delete`, with the event `entry.deleted`. An entry of a published examination is [withdrawn](#withdrawal) instead, and its deletion refused with 409 and `examination_published`:
 
 ```sh
 mistaken=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" | jq --raw-output '.data[2].id')
@@ -193,7 +192,7 @@ staff --request DELETE "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/$m
 
 ### From a list
 
-`POST /v1/examinations/{examination}/entries/import`, with `examinations:write` and `candidates:write`, takes a list of 1 to 1,000 candidates by their `reference`. It enters who is not entered, creates the candidate record of a reference without one, which then needs a `name`, and gives each entry the [`room`](#rooms), the [`context_values`](#context-of-the-attempts), and the [scores from elsewhere](results.md#scores-from-elsewhere), `outcomes`, that the list states. A list with a score needs `results:write` too. What a candidate's object leaves out stays as it is, so the same list again changes nothing, and a list may hold one corrected score alone. With `"preview": true` nothing is taken, and `changes` holds each entry the list would change, as it is now:
+`POST /v1/examinations/{examination}/entries/import`, with `entries:write` and `candidates:write`, takes a list of 1 to 1,000 candidates by their `reference`. It enters who is not entered, creates the candidate record of a reference without one, which then needs a `name`, and gives each entry the [`room`](#rooms), the [`context_values`](#context-of-the-attempts), and the [scores from elsewhere](results.md#scores-from-elsewhere), `outcomes`, that the list states. A list with a score needs `results:write` too. What a candidate's object leaves out stays as it is, so the same list again changes nothing, and a list may hold one corrected score alone. An entry that was [withdrawn](#withdrawal) stays so, which `withdrawn` counts. With `"preview": true` nothing is taken, and `changes` holds each entry the list would change, as it is now:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/import" --json '{
@@ -210,6 +209,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/import" --json '{
   "entered": 1,
   "registered": 1,
   "unchanged": 0,
+  "withdrawn": 0,
   "released": 0,
   "changes": [{ "reference": "2027-0041", "room": null, "context_values": {}, "outcomes": {} }]
 }
@@ -219,7 +219,7 @@ A list with a fault is refused whole with 422, each fault named by its place, su
 
 ## Rooms
 
-An entry may hold the `room` its candidate sits in, of 1 to 100 characters: a creation of entries gives it to each entry it adds, and `PATCH /v1/examinations/{examination}/entries/{entry}`, with `examinations:write` and a merge patch, gives it or, with `null`, removes it, until the close. Its attempt's items read it as the field `environmentIdentifier` of `QTI_CONTEXT`. The slips print it, `GET /v1/examinations/{examination}/entries` and the [observation](invigilation.md#observing-an-examination) take a `room` to list that room's entries alone, and the examination is read with the `rooms` of its entries:
+An entry may hold the `room` its candidate sits in, of 1 to 100 characters: a creation of entries gives it to each entry it adds, and `PATCH /v1/examinations/{examination}/entries/{entry}`, with `entries:write` and a merge patch, gives it or, with `null`, removes it, until the close. Its attempt's items read it as the field `environmentIdentifier` of `QTI_CONTEXT`. The slips print it, `GET /v1/examinations/{examination}/entries` and the [observation](invigilation.md#observing-an-examination) take a `room` to list that room's entries alone, and the examination is read with the `rooms` of its entries:
 
 ```sh
 seated=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" | jq --raw-output '.data[0].id')
@@ -243,7 +243,7 @@ change "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" --data "$hours" | jq '.ro
 ["Lab 2"]
 ```
 
-`POST /v1/examinations/{examination}/room-change`, with `examinations:write` and `{"from": "Lab 2", "to": "Lab 3"}`, gives everyone of one room another, as where a session is cancelled. An entry with an attempt stays, since the report of its room tells of it: the answer counts how many `changed` and how many are `left`. The access codes stay good.
+`POST /v1/examinations/{examination}/room-change`, with `entries:write` and `{"from": "Lab 2", "to": "Lab 3"}`, gives everyone of one room another, as where a session is cancelled. An entry with an attempt stays, since the report of its room tells of it: the answer counts how many `changed` and how many are `left`. The access codes stay good.
 
 An examination one of whose entries has a room binds an invigilator or a coordinator who is not an administrator to their [assignments](staff.md#assignments): they act on an entry, its attempt, and its candidate record, and read it and its access code, photo, and PNP document, only where an assignment of theirs to the examination, or to the entry's room, covers it, and are refused otherwise with 403 and `not_assigned`. Their lists of its entries, of its access codes, and of candidate records leave out what no assignment covers, and an operation on every entry at once acts on those covered. They give an entry without a room, such as a new one, only a room they are assigned to, the first of an examination included, and move an entry they cover to any room. In no examination, with rooms or without, do they enter a candidate record that their list of candidate records leaves out: a group that holds one is refused whole, and `errors` names `/group` and no candidate.
 
@@ -310,7 +310,7 @@ A delivery the kernel refuses leaves the examination a draft, and the refusal ho
 
 ## Access codes
 
-`GET /v1/examinations/{examination}/access-codes`, with `examinations:write`, discloses the access code of each entry of a published or closed examination that is not withdrawn, with its `entry_number` and its `entry_url`, a page at a time in the order of the entries, and records each disclosure. The `entry_url` is the address of the [candidate interface](../platform.md#pages) that enters with that code by itself, and takes it out of the address; a printed slip holds it as a QR code. A request that also has `candidates:read` receives each candidate's name and reference; one without receives the codes with the entry numbers alone, as a room that names no candidate hands them out. To one that has `admission:write`, `has_photo` says whose slip may hold a [photo](candidates.md#photos):
+`GET /v1/examinations/{examination}/access-codes`, with `entries:write`, discloses the access code of each entry of a published or closed examination that is not withdrawn, with its `entry_number` and its `entry_url`, a page at a time in the order of the entries, and records each disclosure. The `entry_url` is the address of the [candidate interface](../platform.md#pages) that enters with that code by itself, and takes it out of the address; a printed slip holds it as a QR code. A request that also has `candidates:read` receives each candidate's name and reference; one without receives the codes with the entry numbers alone, as a room that names no candidate hands them out. To one that has `admission:write`, `has_photo` says whose slip may hold a [photo](candidates.md#photos). A `reference` limits them to one candidate, for a request that has `candidates:read`, as [a shop](selling.md) asks for the link of one buyer:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq '.data[] | del(.entry)'
@@ -321,7 +321,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq '.data[]
 { "entry_number": 73104, "room": null, "name": "Budi Santoso", "reference": "2027-0042", "access_code": "B8T3RZ6PV0CJ", "entry_url": "http://127.0.0.1:8082/candidate/#...", "has_photo": false }
 ```
 
-`POST /v1/examinations/{examination}/entries/{entry}/access-code`, with `examinations:write`, gives an entry of a published or closed examination a new access code, as when another candidate has seen the one it had, which is refused from then on as `unknown_access_code`. Whoever entered with that one is out too, unless an attempt of the entry is open: every [entry token](admission.md#entry-tokens) of the entry ends, and an entry that waited or was admitted is `absent`, or `completed` after an attempt. The answer discloses the new code, once for an idempotency key, and the audit trail holds `entry.replace_access_code`, with the event `entry.refused` where the entry waited or was admitted:
+`POST /v1/examinations/{examination}/entries/{entry}/access-code`, with `entries:write`, gives an entry of a published or closed examination a new access code, as when another candidate has seen the one it had, which is refused from then on as `unknown_access_code`. Whoever entered with that one is out too, unless an attempt of the entry is open: every [entry token](admission.md#entry-tokens) of the entry ends, and an entry that waited or was admitted is `absent`, or `completed` after an attempt. The answer discloses the new code with its `entry_url`, once for an idempotency key, and the audit trail holds `entry.replace_access_code`, with the event `entry.refused` where the entry waited or was admitted:
 
 ```sh
 seen=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq --raw-output '.data[0].entry')
@@ -352,7 +352,7 @@ refused 409 examination_not_published "$PROVATIA_PLATFORM_URL/v1/examinations/$d
 
 ## Withdrawal
 
-`POST /v1/examinations/{examination}/entries/{entry}/withdrawal`, with `examinations:write`, withdraws an entry of a published examination, as of a candidate who will not sit it, also one admitted whose candidate has not pressed Start. While it is withdrawn its access code is refused with 409 and `entry_withdrawn`, its entry token ends, its [score report](results.md#score-reports) reads as withdrawn, and it leaves the [rank](results.md#rank) and the [score board](results.md#score-board). A body `{"reason": "…"}`, of 1 to 500 characters, says why, and may be left out. An entry whose attempt is open is refused with 409 and `attempt_open`, and one that is waiting with `entry_waiting`, until it is [refused](admission.md#refusing-a-waiting-entry):
+`POST /v1/examinations/{examination}/entries/{entry}/withdrawal`, with `entries:write`, withdraws an entry of a published examination, as of a candidate who will not sit it, also one admitted whose candidate has not pressed Start. While it is withdrawn its access code is refused with 409 and `entry_withdrawn`, its entry token ends, its [score report](results.md#score-reports) reads as withdrawn, and it leaves the [rank](results.md#rank) and the [score board](results.md#score-board). A body `{"reason": "…"}`, of 1 to 500 characters, says why, and may be left out. An entry whose attempt is open is refused with 409 and `attempt_open`, and one that is waiting with `entry_waiting`, until it is [refused](admission.md#refusing-a-waiting-entry):
 
 ```sh
 leaving=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq --raw-output '.data[1].entry')
@@ -377,7 +377,7 @@ The [record](invigilation.md#record-of-an-entry) of the entry and the [report](i
 
 ### After the close
 
-From the close on, as when an investigation finds a fraud in a result released already, both requests need `results:release` in place of `examinations:write`, and a reason; one without is refused with 422 and `invalid_request`, naming `/reason`:
+From the close on, as when an investigation finds a fraud in a result released already, both requests need `results:release` in place of `entries:write`, and a reason; one without is refused with 422 and `invalid_request`, naming `/reason`:
 
 | What | After the withdrawal | After the reinstatement |
 |---|---|---|
@@ -390,7 +390,7 @@ A review the candidate has open goes on until its candidate session token ends.
 
 ## Moving an entry
 
-`POST /v1/examinations/{examination}/entries/{entry}/move`, with `examinations:write`, moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with `{"examination": "exm_…", "reason": "Taken ill, 09:20", "room": "Lab 2", "attempt": "att_…", "attempt_open": true}`: a reason of 1 to 500 characters; if any, the room the candidate sits in there; and `attempt` and `attempt_open` as the entry was read, with `null` for an entry without an `attempt`. Where its candidate has begun or ended an attempt since, the move is refused with `attempt_changed`, so that no result is withdrawn that the client has not seen: read the entry again, and move it if it is still to go.
+`POST /v1/examinations/{examination}/entries/{entry}/move`, with `entries:write`, moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with `{"examination": "exm_…", "reason": "Taken ill, 09:20", "room": "Lab 2", "attempt": "att_…", "attempt_open": true}`: a reason of 1 to 500 characters; if any, the room the candidate sits in there; and `attempt` and `attempt_open` as the entry was read, with `null` for an entry without an `attempt`. Where its candidate has begun or ended an attempt since, the move is refused with `attempt_changed`, so that no result is withdrawn that the client has not seen: read the entry again, and move it if it is still to go.
 
 In one step it withdraws the entry, as a [withdrawal](#withdrawal) does, and adds to the other examination an entry of the same candidate record that has made no attempt, with its own number and, once that examination is published, its own access code, which the answer discloses as for an [entry added](#access-codes); it answers with both, `withdrawn` and `added`, and with `left_out`. The entry added states the `additional_seconds`, the `context_values`, and the `outcomes` of the one withdrawn, but for those that the test there does not take: a unit whose time it does not limit, a variable it does not declare, a score it does not need. `left_out` names each of these, such as `{"field": "/additional_seconds/P1", "entries": 1}`; the answer to a repeat names none. What the [candidate record](candidates.md) holds, such as its accommodations, applies there by itself. An attempt open at the move is completed with the responses saved so far, as soon as the kernel answers, which is no termination: the [record](invigilation.md#record-of-an-entry) of each entry and the [report](invigilation.md#report-of-an-examination) of the examination hold the move, with its reason and actor. The moved entry is neither released, ranked, nor reported, its access code is refused with 409, `entry_moved`, and the other examination's `examination_title` and `opens_at`, and its reinstatement with `entry_moved`. The move stays in the record and the report, with the title the other examination had, when that examination, a draft, or the entry added to it is deleted: its `to_entry` is then `null`. Once the entry added is deleted, or withdrawn, as after a move to the wrong examination, the entry moved may be reinstated, or moved again. A move is refused, changing nothing, for an entry that is waiting with `entry_waiting`, for one moved already with `entry_moved`, from or into a closed examination with `examination_closed`, and into one where the candidate record has an entry with `entry_exists`.
 
@@ -466,7 +466,7 @@ curl "${curl_options[@]}" "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" \
 }
 ```
 
-An entry may state values of its own, in the place of the examination's for each variable it names, such as the subjects its candidate chose, of a test whose test parts have pre-conditions on them: `PATCH /v1/examinations/{examination}/entries/{entry}`, with `examinations:write`, merges `context_values` into the entry's as a change of the examination does, at most 4,096 bytes of JSON and 100 values in all, until its attempt starts, each checked as the examination's are. The audit trail holds `entry.update`, with no event. The Mars test declares no `SUBJECTS`:
+An entry may state values of its own, in the place of the examination's for each variable it names, such as the subjects its candidate chose, of a test whose test parts have pre-conditions on them: `PATCH /v1/examinations/{examination}/entries/{entry}`, with `entries:write`, merges `context_values` into the entry's as a change of the examination does, at most 4,096 bytes of JSON and 100 values in all, until its attempt starts, each checked as the examination's are. The audit trail holds `entry.update`, with no event. The Mars test declares no `SUBJECTS`:
 
 ```sh
 entry=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" | jq --raw-output '.data[0].id')

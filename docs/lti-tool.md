@@ -181,7 +181,7 @@ sequenceDiagram
 | A learner without a subject claim | That an anonymous launch cannot take the assessment |
 | Anyone else, such as an instructor | The delivery's title and review policy, and the link's attempt limit |
 
-A learner has 10 minutes to choose, and one choice starts one attempt, however often it is sent. Its page posts to an address that holds a secret and that no `GET` answers, so the history of a shared computer opens nobody's answers.
+A launch after a completed attempt asks first, since an attempt started by a look at a finished quiz would run out empty, and its score replace the one the learner earned. A learner has 10 minutes to choose, and one choice starts one attempt, however often it is sent. Its page posts to an address that holds a secret and that no `GET` answers, so the history of a shared computer opens nobody's answers.
 
 Attempts are counted in the delivery, through whichever link they were launched. The kernel knows the learner by the SHA-256 digest of the issuer and the subject claim, which holds neither.
 

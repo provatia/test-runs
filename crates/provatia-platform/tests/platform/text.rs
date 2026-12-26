@@ -120,6 +120,29 @@ async fn a_null_character_in_a_filter_is_refused_naming_the_parameter() {
 }
 
 #[tokio::test]
+async fn a_control_character_in_a_text_a_list_is_limited_to_is_refused_naming_the_parameter() {
+    let (instance, session) = signed_in(&Role::ALL).await;
+    let examination = format!("/v1/examinations/{}", ExaminationId::generate());
+    for (path, parameter) in [
+        ("/v1/candidate-records", "starts_with"),
+        ("/v1/staff-members", "starts_with"),
+        (&format!("{examination}/access-codes"), "reference"),
+        (&format!("{examination}/entries"), "reference"),
+        (&format!("{examination}/entries"), "room"),
+        (&format!("{examination}/entries"), "without_outcome"),
+        (&format!("{examination}/observation"), "room"),
+        (&format!("{examination}/observation"), "starts_with"),
+        (&format!("{examination}/results"), "starts_with"),
+    ] {
+        let refused = instance
+            .get(&format!("{path}?{parameter}=20%0127"), &session)
+            .await;
+
+        assert_refused(&refused, parameter);
+    }
+}
+
+#[tokio::test]
 async fn an_item_key_with_a_null_character_names_no_response_to_mark() {
     let (instance, organization, examination, _) = published_entries(KERNEL, 1).await;
     let session = instance

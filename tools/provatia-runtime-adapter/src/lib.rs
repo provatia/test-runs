@@ -12,7 +12,6 @@ use serde::de::DeserializeOwned;
 use serde_json::Value as Json;
 
 pub use answers::{assert_scores_are_read_as_run, score_by};
-pub use content::item_content;
 pub use input::apply;
 pub use session::{OpenSession, open, parse_timestamp};
 

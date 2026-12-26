@@ -79,7 +79,7 @@ A staff member holds one or more roles, and each role gives scopes, each of whic
 |---|---|
 | Administrator | Every scope |
 | Author | `content:read`, `content:write` |
-| Invigilator | `candidates:read`, `candidates:write`, `examinations:read`, `examinations:write`, `admission:write`, `invigilation:read`, `invigilation:write` |
+| Invigilator | `candidates:read`, `candidates:write`, `examinations:read`, `examinations:write`, `entries:write`, `admission:write`, `invigilation:read`, `invigilation:write` |
 | Coordinator | Those of the invigilator, and `coordination:write`, which [releases a start code](admission.md#start-codes) |
 | Marker | `marks:write` |
 | Results | `examinations:read`, `marks:read`, `results:read`, `results:release` |
@@ -136,7 +136,7 @@ refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/candidate-records?starts_
   --cookie "__Host-provatia-staff-session=$session"
 ```
 
-A candidate's name and reference, a group's name, a room, and a staff member's display name and email address are held in Unicode Normalization Form C, in which `é` is one code point, and are answered so, whichever way they were sent. White space at either end of these, and of any other name or title, is taken off, as are characters without a width, such as U+200B, so a cell of a spreadsheet with a blank names nobody new; a name of nothing else is refused as an empty one is. A `starts_with` or a `room` that limits a list is read in the same form (`specs/platform/api-conventions` "One spelling of names").
+A candidate's name and reference, a group's name, a room, and a staff member's display name and email address are held in Unicode Normalization Form C, in which `é` is one code point, and are answered so, whichever way they were sent. White space at either end of these, and of any other name or title, is taken off, as are characters without a width, such as U+200B, so a cell of a spreadsheet with a blank names nobody new; a name of nothing else is refused as an empty one is. A `starts_with`, a `reference`, or a `room` that limits a list is read in the same form (`specs/platform/api-conventions` "One spelling of names").
 
 ## Changes
 

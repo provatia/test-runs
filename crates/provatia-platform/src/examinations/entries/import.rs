@@ -19,7 +19,7 @@ use utoipa::ToSchema;
 
 use super::endpoints::MAX_RECORDS_ENTERED;
 use super::given_scores::{self, GivenScore, GivenScores};
-use super::{Entry, EntryQuery};
+use super::{Entry, EntryQuery, EntryState};
 use crate::access::Scope;
 use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
@@ -132,6 +132,8 @@ pub(crate) struct TakenList {
     registered: usize,
     /// The candidates whose entry was as the list gives it.
     unchanged: usize,
+    /// The candidates whose entry is withdrawn, which it stays.
+    withdrawn: usize,
     /// The entries whose results are released of which it replaces a score.
     released: usize,
     /// Each entry it changed, in the order of the list.
@@ -207,7 +209,7 @@ fn refuse(faults: Vec<InvalidField>) -> Result<(), ApiError> {
         (status = 422, description = "The list names a reference twice, a candidate by another name than their candidate record holds, or one without a candidate record by none, or gives a value that a change of the entry is refused for, one of a context variable once an attempt of the entry has started included, each named by its place, such as `/candidates/2/outcomes/SKD`; or it replaces a score of an entry whose results are released, and states no reason: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
-    security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
+    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]
 pub(crate) async fn import(
     State(state): State<ApiState>,
@@ -225,7 +227,7 @@ pub(crate) async fn import(
         .any(|listed| listed.outcomes.is_some());
     let gives_values = (list.candidates.iter()).any(|listed| listed.context_values.is_some());
     let (mut transaction, _) =
-        authorized(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
+        authorized(state.pool(), organization, actor, Scope::EntriesWrite).await?;
     let read = examinations::load(&mut transaction, examination)
         .await?
         .ok_or_else(|| unknown(examination))?;
@@ -263,7 +265,7 @@ pub(crate) async fn import(
         )
         .await
     };
-    let access = Access::Scope(Scope::ExaminationsWrite);
+    let access = Access::Scope(Scope::EntriesWrite);
     if list.preview == Some(true) {
         preview(&state.database, organization, actor, access, work).await
     } else {
@@ -491,6 +493,9 @@ async fn take(
         entered: added.len(),
         registered: created.len(),
         unchanged: 0,
+        withdrawn: (entries.iter())
+            .filter(|entry| entry.state == EntryState::Withdrawn)
+            .count(),
         released: 0,
         changes: Vec::new(),
     };
