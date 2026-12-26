@@ -17,7 +17,7 @@ use crate::attempts::background::bulk_jobs::BulkJobs;
 use crate::attempts::background::deadlines::Deadlines;
 use crate::attempts::background::engine_calls::CatEngineCalls;
 use crate::cat_engines::{CatEngines, CredentialKeys};
-use crate::configuration::{Configuration, OperatorCredential};
+use crate::configuration::Configuration;
 use crate::content::cache::ContentCache;
 use crate::content::creation::DocumentTurns;
 use crate::content::packages::PackageTurns;
@@ -34,8 +34,6 @@ use crate::{collection, endpoints, expiry, metrics};
 pub struct Instance {
     /// The tenant directory, with the configured databases.
     directory: Arc<Directory>,
-    /// The credential of the operator endpoints, if one is configured.
-    operator_credential: Option<Arc<OperatorCredential>>,
     /// The object store.
     storage: Storage,
     /// What asset URLs are signed with.
@@ -152,7 +150,6 @@ impl Instance {
         Ok(Self {
             _background: background.into(),
             directory,
-            operator_credential: configuration.operator_credential.clone().map(Arc::new),
             storage,
             asset_urls: AssetUrls::default(),
             content_cache,
@@ -179,7 +176,6 @@ macro_rules! parts {
 
 parts! {
     directory: Arc<Directory>,
-    operator_credential: Option<Arc<OperatorCredential>>,
     storage: Storage,
     asset_urls: AssetUrls,
     content_cache: Arc<ContentCache>,

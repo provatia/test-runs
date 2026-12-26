@@ -132,7 +132,7 @@ function fieldOf(host: HTMLElement, label: string): HTMLInputElement {
  * and each picture with its place, and keeps what each item is filed under.
  */
 function bank(
-  fails: (count: number) => boolean = () => false,
+  fails: (count: number) => boolean | Promise<boolean> = () => false,
   refuses: (picture: number) => boolean = () => false,
 ) {
   const stored = new Map<string, unknown>();
@@ -140,7 +140,7 @@ function bank(
   const pictures: string[] = [];
   const changes: (readonly [string, unknown])[] = [];
   let count = 0;
-  answerRequests((path, body) => {
+  answerRequests(async (path, body) => {
     if (path.startsWith("/v1/question-files")) {
       pictures.push(path);
       const { length } = pictures;
@@ -186,7 +186,7 @@ function bank(
       return {};
     }
     count += 1;
-    if (fails(count)) {
+    if (await fails(count)) {
       throw new TypeError("the network is gone");
     }
     const [, item] = /^\/v1\/questions\/(itm_\d+)\/versions$/.exec(path) ?? [];
@@ -488,6 +488,20 @@ test("saving again after the network failed, in a browser that was killed, repea
     .toBe(words.done(100));
   expect(stored.size).toBe(100);
   expect(count()).toBe(101);
+});
+
+test("how many questions are saved is read out once the saving stops, and not at each", async () => {
+  const third = Promise.withResolvers<boolean>();
+  bank((sent) => sent === 3 && third.promise);
+  const { host, field } = open();
+  paste(field, `${THREE}\nAnswer: A`);
+  await expect.poll(() => host.textContent).toContain(words.found(3));
+  press(buttonOf(host, words.save(3)));
+  await expect.poll(() => host.textContent).toContain(words.keptOf(2, 3));
+  // Only what enters a region while it is live is read out.
+  const region = host.querySelector("[role=status]:empty");
+  third.resolve(true);
+  await expect.poll(() => region?.textContent).toBe(words.keptOf(2, 3));
 });
 
 /** platform/staff-interface/questions#Key corrected after a part was saved */

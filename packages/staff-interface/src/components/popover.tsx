@@ -44,6 +44,10 @@ export function Popover({
   // What it holds is rendered once it is first opened, and stays, with a
   // dialog that a button in it opens as it closes.
   const [wasOpened, setWasOpened] = useState(false);
+  // What the button showed as the popover was opened, which it shows until that
+  // is closed: the popover stands at its edge, and would move under the pointer
+  // with each choice that changes its words.
+  const [shown, setShown] = useState<{ readonly label: ReactNode }>();
   const isBlank = look === "blank" || look === "open";
   return (
     <>
@@ -56,7 +60,7 @@ export function Popover({
         aria-label={name}
         popoverTarget={id}
       >
-        {label}
+        {shown === undefined ? label : shown.label}
       </button>
       <div
         ref={popover}
@@ -85,7 +89,10 @@ export function Popover({
             popover.current?.hidePopover();
           }
         }}
-        onBeforeToggle={() => setWasOpened(true)}
+        onBeforeToggle={({ newState }) => {
+          setWasOpened(true);
+          setShown(newState === "open" ? { label } : undefined);
+        }}
         onToggle={(event) => {
           // The event comes some time after the popover has opened: whoever has
           // gone on in it, or elsewhere, by then keeps the focus.
@@ -95,17 +102,18 @@ export function Popover({
               (each) => each === document.activeElement,
             )
           ) {
-            const focusFirst = () => {
-              popover.current
-                ?.querySelector<HTMLElement>(
-                  "[aria-current='true'], a, button, input, select",
-                )
-                ?.focus();
+            const moveInto = () => {
+              const within = (what: string) =>
+                popover.current?.querySelector<HTMLElement>(what);
+              (
+                within("[aria-current='true']") ??
+                within("a, button, input, select")
+              )?.focus();
             };
             if (isFinal) {
-              moveFocus(focusFirst);
+              moveFocus(moveInto);
             } else {
-              focusFirst();
+              moveInto();
             }
           }
         }}

@@ -18,8 +18,8 @@ use crate::support::adaptive::{
 use crate::support::documents::{PDF, item_package};
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    BACKENDS, Backend, CandidateAttempt, Installation, OperatorClient, Tenant, TenantClient,
-    hold_after_insertion, image_source, kernel_month, server_process, waiting_for,
+    BACKENDS, Backend, CandidateAttempt, Installation, Tenant, TenantClient, hold_after_insertion,
+    image_source, kernel_month, server_process, waiting_for,
 };
 
 /// The declaration of the response of an upload interaction.
@@ -339,25 +339,19 @@ async fn an_interrupted_deletion_is_completed_by_the_command_given_again() {
             && left.iter().any(|(table, _)| *table == "deliveries"),
         "{left:?}"
     );
-    let operator = tenant.operator().await;
-    let path = format!("/v1/tenants/{id}");
-    assert_eq!(operator.get(&path).await.json()["state"], "deleting");
-    for change in ["suspension", "reinstatement"] {
-        let refused = operator
-            .post_json(&format!("{path}/{change}"), &json!({}), None)
-            .await;
-        assert_eq!(
-            (refused.status, refused.code()),
-            (StatusCode::CONFLICT, json!("tenant_deleting")),
-            "{change}"
-        );
-    }
+    let listed = tenant.installation().objects(&["tenant", "list"]);
+    assert_eq!(listed[0]["state"], "deleting");
     let month = kernel_month(&database).await;
-    let refused = operator.get(&format!("{path}/usage?month={month}")).await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::CONFLICT, json!("tenant_deleting"))
-    );
+    for command in [
+        &["tenant", "suspend"][..],
+        &["tenant", "reinstate"],
+        &["tenant", "usage", "--month", &month],
+    ] {
+        let refusal = tenant
+            .installation()
+            .run_refused(&[command, &["--tenant", id]].concat());
+        assert!(refusal.contains("is being deleted"), "{refusal}");
+    }
 
     sqlx::query("GRANT DELETE ON deliveries TO provatia_tenant")
         .execute(&database)
@@ -456,30 +450,4 @@ async fn an_asset_url_of_a_deleted_tenant_is_not_found() {
         (refused.status, refused.code()),
         (StatusCode::NOT_FOUND, json!("not_found"))
     );
-}
-
-/// kernel/access#Tenant deleted
-///
-/// The instance placed the tenant before its deletion.
-#[tokio::test]
-async fn the_credentials_of_a_deleted_tenant_are_not_found() {
-    let installation = Installation::new().await;
-    let server = installation.serve().await;
-    let operator = OperatorClient::new(server.url()).await;
-    let tenant = operator.create_tenant("Northfield", "main").await;
-    let id = tenant["id"].as_str().expect("the tenant has an identifier");
-    operator.issue_credential(id, &["content:read"]).await;
-    let path = format!("/v1/tenants/{id}/credentials");
-    assert_eq!(operator.get(&path).await.status, StatusCode::OK);
-    deleted(&installation, id, &[]);
-
-    let listed = operator.get(&path).await;
-    let scopes = json!({ "scopes": ["content:read"] });
-    let issued = operator.post_json(&path, &scopes, None).await;
-    for refused in [listed, issued] {
-        assert_eq!(
-            (refused.status, refused.code()),
-            (StatusCode::NOT_FOUND, json!("not_found"))
-        );
-    }
 }

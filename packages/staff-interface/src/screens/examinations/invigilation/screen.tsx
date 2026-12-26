@@ -25,6 +25,7 @@ import {
   Popover,
   Select,
 } from "../../../components/index.ts";
+import { byName } from "../../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
@@ -250,10 +251,9 @@ function Room({
         label={words.room}
         options={[
           { value: "", label: words.everyRoom },
-          ...examination.rooms.map(({ name }) => ({
-            value: name,
-            label: name,
-          })),
+          ...byName(examination.rooms, ({ name }) => name, language).map(
+            ({ name }) => ({ value: name, label: name }),
+          ),
         ]}
         value={room}
         onChange={onRoomChosen}

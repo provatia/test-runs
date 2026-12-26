@@ -662,12 +662,11 @@ async fn a_save_and_a_view_cost_as_much_after_every_item_has_a_response_as_befor
 /// What makes each text of the elements of the lists of a tenant with one
 /// delivery, of 100 attempts, as long as it may be, in characters of 4
 /// bytes where it is text, and each attempt's PNP document 64 KiB.
-const AT_BOUNDS: [&str; 4] = [
+const AT_BOUNDS: [&str; 3] = [
     "UPDATE attempts
      SET candidate = rpad(candidate, 255, '𝄞'), pnp_document = repeat('a', 65536)",
     "UPDATE deliveries SET title = rpad(title, 200, '𝄞')",
     "UPDATE content_objects SET title = rpad(title, 200, '𝄞')",
-    "UPDATE tenant_directory SET name = rpad(name, 255, '𝄞')",
 ];
 
 /// A page of a list carries what its clients read: an element takes its
@@ -691,9 +690,7 @@ async fn a_page_of_a_list_carries_its_texts_and_512_bytes_an_element() {
     let reader = tenant
         .client_with(&["attempts:read", "content:read", "deliveries:read"])
         .await;
-    let operator = tenant.operator().await;
     let attempt = &template.id;
-    let tenant_id = client.tenant();
     let (title, candidate) = (800, 1_020);
     for (name, listed, texts) in [
         (
@@ -708,14 +705,6 @@ async fn a_page_of_a_list_carries_its_texts_and_512_bytes_an_element() {
         (
             "the activity trail",
             reader.get(&format!("/v1/attempts/{attempt}/trail")).await,
-            0,
-        ),
-        ("tenants", operator.get("/v1/tenants").await, 1_020 + 63),
-        (
-            "credentials",
-            operator
-                .get(&format!("/v1/tenants/{tenant_id}/credentials"))
-                .await,
             0,
         ),
     ] {

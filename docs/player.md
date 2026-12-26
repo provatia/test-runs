@@ -71,7 +71,7 @@ stateDiagram-v2
 | The page is closed after the attempt has ended, before the kernel has answered | Leaves the device; its save identifier stays, by which the page opened again learns whether the kernel took it, and says so if not |
 | The time ends | Is reported each second of the last 5; one that arrives later is refused, and the candidate told |
 | The attempt is suspended | Stays held, with what was typed or recorded until then, and is sent once the attempt resumes, also where the page was closed meanwhile |
-| The operator [suspends the tenant](kernel-api/operator.md#suspending-and-reinstating-a-tenant) | Stays held, and is sent within a minute of the reinstatement; the time goes on, and the candidate is told that the service is suspended and whom to ask |
+| The operator [suspends the tenant](kernel.md#suspending-a-tenant) | Stays held, and is sent within a minute of the reinstatement; the time goes on, and the candidate is told that the service is suspended and whom to ask |
 | The candidate takes a break | Is saved before the break starts; what is typed or recorded as it starts is held, and sent once the question is back |
 | The device cannot store it, or takes over 5 seconds to | Is sent from memory, and the page told through `provatia-player-failed` |
 | A proxy takes no body of its size | Stays held and unsent. The candidate is told of which question it is, and asked to give it again before going on, which would leave it unsaved; the end opens the first such question |

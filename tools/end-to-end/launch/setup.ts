@@ -24,11 +24,10 @@ import {
 } from "@provatia/browser-testing/services";
 import {
   kernelUrl,
-  operatorCredential,
   requiredEnvironmentVariable,
 } from "@provatia/kernel-testing/environment";
 import { deliverPackage, manage } from "@provatia/kernel-testing/management";
-import { sendToKernel } from "@provatia/kernel-testing/requests";
+import { issueCredential } from "@provatia/kernel-testing/operator";
 import { MOONS, PLANETS } from "@provatia/kernel-testing/test-packages";
 
 import {
@@ -68,14 +67,7 @@ function executable(name: string): string {
  */
 async function issueToolCredential(): Promise<string> {
   const { tenant } = await manage("GET", "/v1/credential");
-  const { secret } = await sendToKernel(
-    kernelUrl(),
-    operatorCredential(),
-    "POST",
-    `/v1/tenants/${String(tenant)}/credentials`,
-    { scopes: TOOL_SCOPES, even_if_another_starts_attempts: true },
-  );
-  return String(secret);
+  return issueCredential(String(tenant), TOOL_SCOPES);
 }
 
 export default async function setup(): Promise<() => Promise<void>> {

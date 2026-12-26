@@ -883,6 +883,27 @@ const INVIGILATION = (
   />
 );
 
+/** platform/staff-interface/accessibility#Ten rooms */
+test("the rooms to look at stand by their names, a number in one by its value", async () => {
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? {
+          id: "exm_1",
+          title: "Planets",
+          state: "published",
+          rooms: ["Lab 1", "Lab 10", "Lab 2"].map((name) => ({
+            name,
+            entries: 20,
+          })),
+        }
+      : room([])(path),
+  );
+  const { host } = showScreen(INVIGILATION);
+  await expect
+    .poll(() => [...host.querySelectorAll("option")].map(({ value }) => value))
+    .toEqual(["", "Lab 1", "Lab 2", "Lab 10"]);
+});
+
 /** platform/staff-interface/invigilation#Room chosen on a slow connection */
 test("nothing is done with the room before while the one chosen is awaited, and nothing of it stays once that is refused", async () => {
   const lab3 = heldAnswer();

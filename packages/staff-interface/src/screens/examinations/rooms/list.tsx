@@ -13,6 +13,7 @@ import { staffMemberName } from "../../../api/actor-names.tsx";
 import { useEvery } from "../../../api/lists.ts";
 import { useLoaded } from "../../../api/loading.ts";
 import { Highlight, Row, Rows } from "../../../components/index.ts";
+import { byName } from "../../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
@@ -57,10 +58,15 @@ export function RoomsScreen({
       />
     );
   }
-  const rooms = roomsOf(examination, members.entries);
-  const everywhere = assignedToWhole(members.entries, id);
-  const namesOf = (staff: readonly StaffMember[]) =>
-    names.format(staff.map((each) => staffMemberName(each, strings)));
+  const staff = byName(
+    members.entries,
+    (member) => staffMemberName(member, strings),
+    language,
+  );
+  const rooms = roomsOf(examination, staff, language);
+  const everywhere = assignedToWhole(staff, id);
+  const namesOf = (some: readonly StaffMember[]) =>
+    names.format(some.map((each) => staffMemberName(each, strings)));
   const placed = rooms.reduce((sum, { candidates }) => sum + candidates, 0);
   const without = examination.entries - placed;
   return (

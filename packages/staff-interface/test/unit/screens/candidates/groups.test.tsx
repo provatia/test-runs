@@ -11,6 +11,23 @@ import {
   showScreen,
 } from "../../../support.tsx";
 
+/** platform/staff-interface/accessibility#Ten classes */
+test("the groups stand by their names, whichever page of the API gives one", async () => {
+  const listed = (...names: readonly string[]) =>
+    names.map((name) => ({ id: name, name }));
+  answerRequests((path) =>
+    path.includes("cursor")
+      ? { data: listed("X-2") }
+      : { data: listed("X-1", "X-10"), next_cursor: "X-10" },
+  );
+  const { host } = showScreen(<Groups isWriter={false} />);
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("li")].map(({ textContent }) => textContent),
+    )
+    .toEqual(["X-1", "X-2", "X-10"]);
+});
+
 /** platform/staff-interface/actions#Value another has */
 test.each([
   [

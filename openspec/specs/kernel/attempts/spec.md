@@ -242,6 +242,10 @@ The kernel SHALL answer an erasure request with the identifier of the erasure, a
 - **WHEN** a candidate who uploaded a file to an attempt started with a PNP document and an idempotency key is erased, and the removal completes
 - **THEN** no row of the database and no object of the object store holds the candidate identifier, a digest of it, the PNP document, the start's idempotency key, or the file
 
+#### Scenario: Erasure while the directory of the files is not mounted
+- **WHEN** a candidate who uploaded a file is erased while the directory of the object store is unmounted, and it is then mounted again
+- **THEN** no `candidate.removed` event is recorded before, and once it is, no object holds the file
+
 #### Scenario: Upload under way at an erasure
 - **WHEN** a candidate is erased while a file they upload is still arriving, and the rest of it arrives once the removal has completed
 - **THEN** the kernel refuses the upload as not found, and no object of the object store holds the file

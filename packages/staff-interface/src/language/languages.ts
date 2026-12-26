@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import type { FieldOption } from "../components/index.ts";
 import { useLanguage } from "../locales/localization.tsx";
+import { byName } from "./by-name.ts";
 
 /** The letters of the codes of languages. */
 const LETTERS = Array.from("abcdefghijklmnopqrstuvwxyz");
@@ -18,22 +19,24 @@ function languageOptions(shown: string): readonly FieldOption<string>[] {
     type: "language",
     fallback: "none",
   });
-  const byName = new Map<string, string>();
+  const codes = new Map<string, string>();
   for (const code of LETTERS.flatMap((first) =>
     LETTERS.map((second) => first + second),
   )) {
     const name = names.of(code);
     if (
       name !== undefined &&
-      !byName.has(name) &&
+      !codes.has(name) &&
       Intl.getCanonicalLocales(code)[0] === code
     ) {
-      byName.set(name, code);
+      codes.set(name, code);
     }
   }
-  return [...byName]
-    .map(([label, value]) => ({ label, value }))
-    .sort((one, other) => one.label.localeCompare(other.label, shown));
+  return byName(
+    [...codes].map(([label, value]) => ({ label, value })),
+    ({ label }) => label,
+    shown,
+  );
 }
 
 /**
@@ -67,7 +70,9 @@ export function signLanguageOptions(
   names: readonly (readonly [string, string])[],
   shown: string,
 ): readonly FieldOption<string>[] {
-  return names
-    .map(([value, label]) => ({ label, value }))
-    .sort((one, other) => one.label.localeCompare(other.label, shown));
+  return byName(
+    names.map(([value, label]) => ({ label, value })),
+    ({ label }) => label,
+    shown,
+  );
 }
