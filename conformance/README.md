@@ -156,6 +156,7 @@ Provatia also answers otherwise, in these cases, than an engine or a player that
 | Takes a letter and its accent, typed as two characters, for the one character that looks the same | Finds two strings that differ | `runtime/text-entry/composed-letters` | INT-122 |
 | Leaves out the white space around the text typed into a text entry | Keeps it, so that a right answer with a space after it is wrong | `rendering/text-entry/white-space-around` | INT-121 |
 | Shows no feedback that rests on a score still awaited | Shows the feedback that the initial value of the outcome gives | `runtime/feedback/awaited-score`, `runtime/test-feedback/awaited-score` | INT-044, INT-151 |
+| Awaits a score for an outcome that a CAT engine reports outside its declared range | Holds whatever the engine reports | `runtime/adaptive-section/estimate-outside-range` | INT-155 |
 | Processes the responses of an item never attempted when its session closes | Leaves the outcomes at their defaults | `runtime/completion/never-attempted` | INT-108 |
 | Takes a drawing as a PNG file whatever its canvas is | Takes the format of the canvas alone | `runtime/drawing/png-from-any-canvas`, `rendering/drawing/svg-canvas` | INT-035 |
 
@@ -230,7 +231,7 @@ What may be expected of a test session (`test`):
 
 | Member | Contents |
 |---|---|
-| `state` | `initial`, `interacting`, `suspended`, `awaitingStage`, `awaitingOpening` while a test part of `partSchedule` has not opened, or `closed` |
+| `state` | `interacting`, `suspended`, `awaitingStage`, `awaitingOpening` while a test part of `partSchedule` has not opened, or `closed` |
 | `position` | `testPart` and `item` (an item key), or `null` once the session has ended |
 | `moves` | `next`, `previous`, `endTestPart`, `endTest` (each a boolean), and `items`, the item keys a candidate may navigate to |
 | `variables` | Test-level values by variable identifier |

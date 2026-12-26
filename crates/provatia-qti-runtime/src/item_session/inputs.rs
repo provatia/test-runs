@@ -13,6 +13,7 @@ use super::{
     AttemptEnd, BrokenConstraint, CompletionStatus, InvalidResponse, ItemContent, ItemInput,
     ItemInputError, ItemSession, ItemState, RefusedResponse, processing, supplied,
 };
+use crate::processing::is_score;
 use crate::time::Timestamp;
 
 impl ItemSession {
@@ -73,11 +74,22 @@ impl ItemSession {
     /// Merges `outcomes`, which a CAT engine reports for the item and
     /// `content` lets it set ([`ItemContent::set_by_engines`]), into the
     /// session's, in whatever state it is. An outcome that an external
-    /// scorer has given a value keeps it.
-    pub(crate) fn merge_engine_outcomes(&mut self, outcomes: BTreeMap<Identifier, VariableValue>) {
+    /// scorer has given a value keeps it, and one reported with no score of
+    /// it awaits one (interpretation INT-155).
+    pub(crate) fn merge_engine_outcomes(
+        &mut self,
+        content: &ItemContent,
+        outcomes: impl IntoIterator<Item = (Identifier, VariableValue)>,
+    ) {
         for (identifier, value) in outcomes {
-            if !self.externally_scored.contains(&identifier) {
-                self.engine_outcomes.insert(identifier, value.normalized());
+            let value = value.normalized();
+            if self.externally_scored.contains(&identifier) {
+                continue;
+            }
+            if is_score(content.outcome_declaration(&identifier), &value) {
+                self.engine_outcomes.insert(identifier, value);
+            } else {
+                self.engine_outcomes.remove(&identifier);
             }
         }
     }

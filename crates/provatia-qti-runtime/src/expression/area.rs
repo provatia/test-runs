@@ -5,9 +5,10 @@ use provatia_qti::{Point, Shape, Single, VariableValue};
 
 use super::boolean;
 
-/// An area, its coordinates in pixels of the graphic, each in the range of
-/// a 32-bit integer, so that testing whether a point lies in it overflows
-/// no 128-bit integer.
+/// An area, its coordinates in hundredths of a pixel of the graphic, since a
+/// percentage of a whole number of pixels is a whole number of them; each is
+/// in the range of a 32-bit integer, so that testing whether a point lies in
+/// the area overflows no 128-bit integer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Area {
     /// The whole graphic.
@@ -41,11 +42,12 @@ impl Area {
     /// not the one `shape` takes, which reading a document rejects. A
     /// percentage of a horizontal length is of the width of the space, of a
     /// vertical one of its height, and of the radius of a circle of the
-    /// smaller of the two (section 7.9), rounded to the nearest pixel
-    /// within the range of a 32-bit integer (interpretation INT-061). The
-    /// default area ignores its coordinates. An ellipse with a radius of 0,
-    /// like a circle with one, holds the points of its edge: the segment of
-    /// its other radius, or its centre.
+    /// smaller of the two (section 7.9). A length that is no whole number of
+    /// hundredths of a pixel is taken to the nearest, and one beyond the
+    /// range of the area's coordinates as its end (interpretation INT-061).
+    /// The default area ignores its coordinates. An ellipse with a radius of
+    /// 0, like a circle with one, holds the points of its edge: the segment
+    /// of its other radius, or its centre.
     pub(crate) fn of(shape: Shape, coords: &str, space: Option<Space>) -> Option<Self> {
         if shape == Shape::Default {
             return Some(Area::Default);
@@ -55,7 +57,7 @@ impl Area {
             .enumerate()
             .map(|(index, length)| {
                 let Some(percentage) = length.strip_suffix('%') else {
-                    return length.parse::<i32>().ok();
+                    return Some(length.parse::<i32>().ok()?.saturating_mul(100));
                 };
                 let percentage = f64::from(percentage.parse::<i32>().ok()?);
                 let Space { width, height } = space?;
@@ -69,8 +71,8 @@ impl Area {
                     clippy::cast_possible_truncation,
                     reason = "a length beyond a 32-bit integer is taken as its end"
                 )]
-                let pixels = (percentage * whole / 100.0).round() as i32;
-                Some(pixels)
+                let hundredths = (percentage * whole).round() as i32;
+                Some(hundredths)
             })
             .collect::<Option<Vec<i32>>>()?;
         Some(match (shape, lengths.as_slice()) {
@@ -116,7 +118,7 @@ impl Area {
     /// difference is within 2^33, and each product of the tests within
     /// 2^125.
     pub(crate) fn contains(&self, point: Point) -> bool {
-        let (x, y) = (i128::from(point.x), i128::from(point.y));
+        let (x, y) = (i128::from(point.x) * 100, i128::from(point.y) * 100);
         let (left, top, right, bottom) = self.bounds();
         if !((left..=right).contains(&x) && (top..=bottom).contains(&y)) {
             return false;
@@ -336,50 +338,28 @@ mod tests {
     #[test]
     fn a_percentage_is_of_the_width_the_height_or_the_smaller_of_the_two() {
         let space = Some(Space {
-            width: 300.0,
-            height: 150.5,
+            width: 50.0,
+            height: 30.5,
         });
-        let cases = [
-            (
-                Shape::Rect,
-                "10%,10%,50%,100%",
-                Area::Rect {
-                    left: 30,
-                    top: 15,
-                    right: 150,
-                    bottom: 151,
-                },
-            ),
-            (
-                Shape::Circle,
-                "50%,50,10%",
-                Area::Circle {
-                    x: 150,
-                    y: 50,
-                    radius: 15,
-                },
-            ),
-            (
-                Shape::Ellipse,
-                "0,0,10%,10%",
-                Area::Ellipse {
-                    x: 0,
-                    y: 0,
-                    horizontal: 30,
-                    vertical: 15,
-                },
-            ),
+        for (shape, coords, held, beyond) in [
+            (Shape::Rect, "0%,0%,33%,100%", (16, 30), (17, 30)),
+            (Shape::Rect, "0%,0%,33%,100%", (16, 30), (16, 31)),
+            (Shape::Circle, "50%,15,15%", (29, 15), (30, 15)),
+            (Shape::Ellipse, "0,0,33%,15%", (0, 4), (0, 5)),
+            (Shape::Ellipse, "0,0,33%,15%", (16, 0), (17, 0)),
+            (Shape::Poly, "0,0,33%,0,33%,20,0,20", (16, 9), (17, 9)),
             (
                 Shape::Poly,
                 "0%,0%,100%,0%,1000000000%,100%",
-                Area::Poly(vec![(0, 0), (300, 0), (i32::MAX, 151)]),
+                (50, 0),
+                (0, 1),
             ),
-        ];
-        for (shape, coords, area) in cases {
-            assert_eq!(
-                Area::of(shape, coords, space),
-                Some(area),
-                "{shape} {coords}"
+        ] {
+            let area = Area::of(shape, coords, space).expect("the area resolves");
+            assert!(area.contains(point(held.0, held.1)), "{shape} {coords}");
+            assert!(
+                !area.contains(point(beyond.0, beyond.1)),
+                "{shape} {coords} {beyond:?}"
             );
         }
     }

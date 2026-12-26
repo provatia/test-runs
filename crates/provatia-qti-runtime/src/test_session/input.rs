@@ -44,7 +44,6 @@ impl TestSession {
                 let minimum = limits.and_then(|limits| limits.minimum);
                 session.item_begun = minimum.map_or(Duration::ZERO, |_| session.test_duration);
             }
-            session.start();
             Ok(())
         })
     }
@@ -148,7 +147,6 @@ impl TestSession {
                 Destination::Forward => session.forward(content, at),
                 Destination::Stage(slot) => {
                     session.leave_item(content, at, session.position)?;
-                    session.start();
                     let test_part = session.test_part.clone();
                     if let Some(section) = session.adaptive_at(content, slot, &test_part) {
                         session.await_stage(at, slot, &test_part, section);
@@ -160,7 +158,6 @@ impl TestSession {
                         session.leave_item(content, at, session.position)?;
                         session.reach_item(content, at, target)?;
                     }
-                    session.start();
                     session.position = target;
                     Ok(())
                 }
@@ -185,7 +182,6 @@ impl TestSession {
     ) -> Result<(), TestInputError> {
         self.timed(content, at, |session| {
             session.check_end_part(content, at)?;
-            session.start();
             session.cut_part(content, at);
             Ok(())
         })
@@ -207,31 +203,23 @@ impl TestSession {
     /// current item was restored.
     pub fn suspend(&mut self, content: &TestContent, at: Timestamp) -> Result<(), TestInputError> {
         self.timed(content, at, |session| {
-            if let Phase::Awaiting { section, begun } = &session.phase {
+            if let Phase::Awaiting { section } = &session.phase {
                 // No item session is interacting, and the session's time
                 // stands still already, but in a scheduled test part.
-                session.phase = Phase::Suspended {
-                    begun: *begun,
-                    awaiting: Some(section.clone()),
-                };
+                let awaiting = Some(section.clone());
+                session.phase = Phase::Suspended { awaiting };
                 session.clock = None;
                 return Ok(());
             }
             if session.opening.is_some() && session.phase != Phase::Closed {
                 // No item session is interacting, and the session's time
                 // stands still already.
-                session.phase = Phase::Suspended {
-                    begun: session.phase.begun(),
-                    awaiting: None,
-                };
+                session.phase = Phase::Suspended { awaiting: None };
                 return Ok(());
             }
             session.accept(content)?;
             session.leave_item(content, at, session.position)?;
-            session.phase = Phase::Suspended {
-                begun: session.phase.begun(),
-                awaiting: None,
-            };
+            session.phase = Phase::Suspended { awaiting: None };
             session.clock = None;
             Ok(())
         })
@@ -253,26 +241,22 @@ impl TestSession {
     /// restored.
     pub fn resume(&mut self, content: &TestContent, at: Timestamp) -> Result<(), TestInputError> {
         self.timed(content, at, |session| {
-            let (begun, awaiting) = match &session.phase {
+            let awaiting = match &session.phase {
                 Phase::Closed => return Err(TestInputError::Closed),
-                Phase::Suspended { begun, awaiting } => (*begun, awaiting.clone()),
-                Phase::Initial | Phase::Interacting | Phase::Awaiting { .. } => {
+                Phase::Suspended { awaiting } => awaiting.clone(),
+                Phase::Interacting | Phase::Awaiting { .. } => {
                     return Err(TestInputError::NotSuspended);
                 }
             };
             if let Some(section) = awaiting {
-                return session.resume_awaiting(content, at, section, begun);
+                return session.resume_awaiting(content, at, section);
             }
             if session.opening.is_some() {
-                return session.resume_opening(content, at, begun);
+                return session.resume_opening(content, at);
             }
             session.require_restored(content, session.position)?;
             session.reach_item(content, at, session.position)?;
-            session.phase = if begun {
-                Phase::Interacting
-            } else {
-                Phase::Initial
-            };
+            session.phase = Phase::Interacting;
             session.clock = Some(at);
             Ok(())
         })
@@ -748,9 +732,7 @@ impl<P: Plan> TestSession<P> {
             }
             session.apply_to_named_item(content, at, index, |session, item| {
                 session.attach_comment(item, text)
-            })?;
-            session.start();
-            Ok(())
+            })
         })
     }
 
@@ -786,10 +768,8 @@ impl<P: Plan> TestSession<P> {
             Phase::Closed => Err(TestInputError::Closed),
             Phase::Suspended { .. } => Err(TestInputError::Suspended),
             Phase::Awaiting { .. } => Err(TestInputError::AwaitingStage),
-            Phase::Initial | Phase::Interacting if self.opening.is_some() => {
-                Err(TestInputError::AwaitingOpening)
-            }
-            Phase::Initial | Phase::Interacting => {
+            Phase::Interacting if self.opening.is_some() => Err(TestInputError::AwaitingOpening),
+            Phase::Interacting => {
                 if self.place_at(content, self.position).is_some() {
                     Ok(())
                 } else {
@@ -868,13 +848,5 @@ impl<P: Plan> TestSession<P> {
             *session = answered;
             Ok(())
         })
-    }
-
-    /// Marks the session as taking candidate input, once it has accepted
-    /// the first.
-    pub(super) fn start(&mut self) {
-        if self.phase == Phase::Initial {
-            self.phase = Phase::Interacting;
-        }
     }
 }

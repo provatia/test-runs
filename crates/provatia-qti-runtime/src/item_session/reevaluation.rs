@@ -25,7 +25,7 @@ impl ItemSession {
     /// outside the range `version` declares
     /// ([`provatia_qti::OutcomeDeclaration::out_of_range`]), when the outcome
     /// awaits another. An outcome a CAT engine set keeps its value when
-    /// `version` lets an engine set it alike.
+    /// `version` lets an engine set it alike, within that range.
     ///
     /// # Errors
     ///
@@ -51,14 +51,13 @@ impl ItemSession {
         session.validate_responses = self.validate_responses;
         session.max_attempts = self.max_attempts;
         session.comment.clone_from(&self.comment);
-        session.engine_outcomes = self
-            .engine_outcomes
-            .iter()
-            .filter(|(identifier, value)| {
-                version.set_by_engines(identifier) && version.fits_declaration(identifier, value)
-            })
-            .map(|(identifier, value)| (identifier.clone(), value.clone()))
-            .collect();
+        let returned = self.engine_outcomes.iter().filter(|(identifier, value)| {
+            version.set_by_engines(identifier) && version.fits_declaration(identifier, value)
+        });
+        session.merge_engine_outcomes(
+            version,
+            returned.map(|(identifier, value)| (identifier.clone(), value.clone())),
+        );
         session.process_again(version);
         let scores = self.externally_scored.iter().filter_map(|scored| {
             let value = self.outcomes.get(scored)?;

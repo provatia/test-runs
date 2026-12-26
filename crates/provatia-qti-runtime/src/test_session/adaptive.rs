@@ -15,6 +15,7 @@ use super::{
     ItemInstance, ItemKey, ItemsNeeded, Phase, Place, Plan, TestContent, TestInputError,
     TestSession, plan,
 };
+use crate::processing::is_score;
 use crate::random::Random;
 use crate::time::Timestamp;
 
@@ -157,10 +158,10 @@ impl TestSession {
     /// Applies a stage of the adaptive section `section`, as its CAT engine
     /// selects it: the engine's `outcomes` are merged into those of the test
     /// and of its items, which every run of outcome and response processing
-    /// keeps, and the session presents the items of the item references
-    /// `items`, in that order, their pre-conditions and branch rules ignored.
-    /// A stage of no items ends the section, and the session moves on past
-    /// it.
+    /// keeps, outcome processing runs on them, and the session presents the
+    /// items of the item references `items`, in that order, their
+    /// pre-conditions and branch rules ignored. A stage of no items ends the
+    /// section, and the session moves on past it.
     ///
     /// An outcome the test, or the item, does not declare joins its outcomes
     /// as if it did. One that names a variable of another kind, a built-in
@@ -168,7 +169,11 @@ impl TestSession {
     /// is one that another CAT engine has set (CAT 1.0 implementation guide,
     /// section 4.3.2), and one of an item that neither this stage nor
     /// an earlier one of the section names
-    /// (interpretation INT-112).
+    /// (interpretation INT-112). A declared one reported without a value, or
+    /// with one outside its range
+    /// ([`provatia_qti::OutcomeDeclaration::out_of_range`]), holds its initial
+    /// value and awaits an external score, whatever the engine reported
+    /// before (interpretation INT-155).
     ///
     /// ```
     /// # use std::collections::BTreeMap;
@@ -210,12 +215,13 @@ impl TestSession {
     }
 
     /// Applies a stage of the adaptive section `section`, which the session
-    /// awaits: the engine's `outcomes` are merged into those of the test and
-    /// its items, and the items of `items`, in that order, follow those the section
-    /// presented; with no items, the section ends and the session moves on
-    /// past it, as the section's branch rules direct. A suspended session
-    /// stays suspended: it presents the stage, or moves past the section,
-    /// once it resumes.
+    /// awaits: the items of `items`, in that order, follow those the section
+    /// presented; the engine's `outcomes` are merged into those of the test
+    /// and its items; and outcome processing runs on them, if there are any,
+    /// before a rule or a template default reads what it makes of them. With
+    /// no items, the section ends and the session moves on past it, as the
+    /// section's branch rules direct. A suspended session stays suspended: it
+    /// presents the stage, or moves past the section, once it resumes.
     fn apply_stage(
         &mut self,
         content: &TestContent,
@@ -239,6 +245,7 @@ impl TestSession {
             }
         }
         let of_section = self.items_of(content, section);
+        let reported = of_section.len();
         let of_section = of_section.into_iter().map(|key| key.reference);
         let of_section = of_section.chain(items.iter().cloned()).collect();
         let of_items = Self::taken_by_items(content, &of_section, outcomes.items)?;
@@ -260,40 +267,42 @@ impl TestSession {
                 return Err(TestInputError::StageOutcome(identifier.clone()));
             }
         }
+        let has_outcomes = !taken.is_empty() || !of_items.is_empty();
+        self.merge_test_outcomes(content, section, taken);
         if let Some(adaptive) = self.adaptive_section_mut(section) {
-            let identifiers = taken.iter().map(|(identifier, _)| identifier.clone());
-            adaptive.outcomes.extend(identifiers);
+            adaptive.reported = reported;
         }
-        for (identifier, value) in taken {
-            let value = value.normalized();
-            self.outcomes.insert(identifier.clone(), value.clone());
-            self.engine_outcomes.insert(identifier, value);
+        if !places.is_empty() {
+            self.insert_stage(&places);
+        }
+        self.merge_item_outcomes(content, section, of_items)?;
+        if has_outcomes {
+            self.process_outcomes(content);
         }
         if places.is_empty() {
-            self.merge_item_outcomes(content, section, of_items)?;
-            self.end_adaptive(content, at, section, suspended)?;
-        } else {
-            if suspended {
-                self.phase = Phase::Suspended {
-                    begun: self.phase.begun(),
-                    awaiting: None,
-                };
-            } else {
-                self.stop_waiting(at);
-            }
-            let reported = self.items_of(content, section).len();
-            let position = self.position;
-            self.insert_stage(content, position, &places);
-            self.merge_item_outcomes(content, section, of_items)?;
-            if let Some(adaptive) = self.adaptive_section_mut(section) {
-                adaptive.reported = reported;
-            }
+            return self.end_adaptive(content, at, section, suspended);
         }
+        if suspended {
+            self.phase = Phase::Suspended { awaiting: None };
+        } else {
+            self.stop_waiting(at);
+        }
+        self.give_reached(content);
+        // The session enters the first item of the stage, and, in a test part
+        // navigated in nonlinear mode, which started before, each of them.
+        let entered = if content.linear(&self.test_part) {
+            1
+        } else {
+            places.len()
+        };
+        let entered = (self.position..).take(entered).collect();
+        self.evaluate_template_defaults(content, entered, false);
         Ok(())
     }
 
     /// The outcomes of `reported`, by the reference of the item a CAT engine
-    /// reports them for, that the items `presented` take from it.
+    /// reports them for, that the items `presented` take from it, of each
+    /// item that takes any.
     fn taken_by_items(
         content: &TestContent,
         presented: &BTreeSet<Identifier>,
@@ -313,9 +322,33 @@ impl TestSession {
             {
                 return Err(TestInputError::StageItemOutcome { item, outcome });
             }
-            taken.insert(item, outcomes);
+            if !outcomes.is_empty() {
+                taken.insert(item, outcomes);
+            }
         }
         Ok(taken)
+    }
+
+    /// Merges the outcomes `taken` into those that the CAT engine of the
+    /// adaptive section `section` has set, from which one reported with no
+    /// score of it goes.
+    fn merge_test_outcomes(
+        &mut self,
+        content: &TestContent,
+        section: &Identifier,
+        taken: Vec<(Identifier, VariableValue)>,
+    ) {
+        for (identifier, value) in taken {
+            let value = value.normalized();
+            if !is_score(content.outcome_declaration(&identifier), &value) {
+                self.engine_outcomes.remove(&identifier);
+                continue;
+            }
+            if let Some(adaptive) = self.adaptive_section_mut(section) {
+                adaptive.outcomes.insert(identifier.clone());
+            }
+            self.engine_outcomes.insert(identifier, value);
+        }
     }
 
     /// Merges the outcomes `taken`, by item reference, into the sessions of
@@ -329,8 +362,8 @@ impl TestSession {
         for key in self.items_of(content, section) {
             let outcomes = taken.remove(&key.reference);
             if let Some((outcomes, index)) = outcomes.zip(self.position_of(&key)) {
-                self.apply_to_item(content, index, |item, _| {
-                    item.merge_engine_outcomes(outcomes);
+                self.apply_to_item(content, index, |session, item| {
+                    session.merge_engine_outcomes(item, outcomes);
                     Ok(())
                 })?;
             }
@@ -389,7 +422,6 @@ impl TestSession {
         let ended = match &self.phase {
             Phase::Suspended {
                 awaiting: Some(section),
-                ..
             } => self
                 .adaptive_section(section)
                 .is_some_and(|adaptive| adaptive.ended),
@@ -405,14 +437,12 @@ impl TestSession {
     /// Takes up, at `at`, the stage of the adaptive section `section` that
     /// the session, suspended while it awaited the stage, still awaits: it
     /// awaits the stage again, or moves past the section when the section
-    /// ended meanwhile. `begun` says whether the session had accepted an
-    /// input.
+    /// ended meanwhile.
     pub(super) fn resume_awaiting(
         &mut self,
         content: &TestContent,
         at: Timestamp,
         section: Identifier,
-        begun: bool,
     ) -> Result<(), TestInputError> {
         if self
             .adaptive_section(&section)
@@ -421,12 +451,11 @@ impl TestSession {
             self.require_all_restored(content)?;
             self.phase = Phase::Awaiting {
                 section: section.clone(),
-                begun,
             };
             return self.move_past(content, at, &section);
         }
         self.clock = self.closes_in.map(|_| at);
-        self.phase = Phase::Awaiting { section, begun };
+        self.phase = Phase::Awaiting { section };
         Ok(())
     }
 
@@ -457,7 +486,7 @@ impl TestSession {
 
     /// Ends the adaptive section `section`, and moves on past it unless the
     /// session is `suspended`, which then moves past it once it resumes.
-    fn end_adaptive(
+    pub(super) fn end_adaptive(
         &mut self,
         content: &TestContent,
         at: Timestamp,
@@ -515,17 +544,12 @@ impl TestSession {
         Ok(())
     }
 
-    /// Stops waiting for a stage at `at`: the session's time runs again, and
-    /// the session takes up the test as it was, interacting once the
-    /// candidate has begun it and initial before.
-    fn stop_waiting(&mut self, at: Timestamp) {
-        self.clock = Some(at);
-        if let Phase::Awaiting { begun, .. } = self.phase {
-            self.phase = if begun {
-                Phase::Interacting
-            } else {
-                Phase::Initial
-            };
+    /// Stops waiting at `at` for the stage that the session awaits, if any:
+    /// its time runs again, and the candidate takes the test.
+    pub(super) fn stop_waiting(&mut self, at: Timestamp) {
+        if matches!(self.phase, Phase::Awaiting { .. }) {
+            self.clock = Some(at);
+            self.phase = Phase::Interacting;
         }
     }
 
@@ -570,21 +594,18 @@ impl TestSession {
         if let Some(adaptive) = self.adaptive_section_mut(&section) {
             adaptive.requested = Some(at);
         }
-        self.phase = Phase::Awaiting {
-            section,
-            begun: self.phase.begun(),
-        };
+        self.phase = Phase::Awaiting { section };
         // The close of a scheduled test part comes nearer all the same.
         if self.closes_in.is_none() {
             self.clock = None;
         }
     }
 
-    /// Places the items of `places`, a stage, at `position`, in that order,
-    /// each drawing its seed from the session's random source; what follows
-    /// them moves on, adaptive sections at or after `position` included.
-    fn insert_stage(&mut self, content: &TestContent, position: usize, places: &[&Place]) {
-        let count = places.len();
+    /// Places the items of `places`, a stage, where the session awaits it, in
+    /// that order, each drawing its seed from the session's random source;
+    /// what follows them moves on, the adaptive sections there included.
+    fn insert_stage(&mut self, places: &[&Place]) {
+        let (position, count) = (self.position, places.len());
         let shifted: BTreeMap<usize, ItemInstance> = std::mem::take(&mut self.items)
             .into_iter()
             .map(|(at, instance)| {
@@ -606,15 +627,6 @@ impl TestSession {
         let keys = places.iter().map(|place| place.key.clone());
         self.plan.insert(position, keys);
         self.given.make_room(position, count);
-        self.give_reached(content);
-        // The session enters the first item of the stage, and, in a test part
-        // navigated in nonlinear mode, which started before, each of them.
-        let entered = if content.linear(&self.test_part) {
-            vec![position]
-        } else {
-            (position..position + count).collect()
-        };
-        self.evaluate_template_defaults(content, entered, false);
     }
 
     /// The items of the adaptive section `section` the session presents, in

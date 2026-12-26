@@ -92,27 +92,24 @@ An input is applied to a session, or rejected and leaves it as it was. The runti
 
 ```mermaid
 stateDiagram-v2
-  [*] --> initial: new, with a seed
-  [*] --> closed: new, with no item left to present
+  [*] --> interacting: new, with a seed
+  [*] --> awaitingStage: new, before an adaptive section
   [*] --> awaitingOpening: new, before its first test part opens
-  initial --> interacting: first input accepted
-  initial --> suspended: suspend
-  initial --> closed: end_test, or terminate
-  initial --> awaitingStage: enter an adaptive section
-  interacting --> awaitingStage: last item of a stage left
+  [*] --> closed: new, with no item left to present
+  interacting --> awaitingStage: an adaptive section entered, or the last item of a stage left
   awaitingStage --> interacting: stage, or no_stage
+  interacting --> awaitingOpening: a part ended before the next opens
+  awaitingOpening --> interacting: the part opens
   interacting --> suspended: suspend
   awaitingStage --> suspended: suspend
-  suspended --> interacting: resume, where an input was accepted
-  suspended --> initial: resume, where none was
-  suspended --> awaitingStage: resume
-  interacting --> awaitingOpening: a part ended before the next opens
-  awaitingOpening --> initial: the first part opens
-  awaitingOpening --> interacting: a later part opens
   awaitingOpening --> suspended: suspend
+  suspended --> interacting: resume
+  suspended --> awaitingStage: resume
   suspended --> awaitingOpening: resume, before the part opens
-  awaitingOpening --> closed: terminate
   interacting --> closed: last part ended, end_test, a branch rule, terminate, or the maximum time
+  awaitingStage --> closed: no_stage, or terminate
+  awaitingOpening --> closed: terminate
+  suspended --> closed: terminate
   closed --> closed: external score or re-evaluation, then outcome processing
 ```
 

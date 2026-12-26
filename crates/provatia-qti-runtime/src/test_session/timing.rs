@@ -267,10 +267,8 @@ impl TestSession {
     }
 
     /// Ends `unit` at `moment`: an item's session closes, and outcome
-    /// processing runs; a section's item sessions close, outcome processing
-    /// runs, and in a part navigated in linear mode the candidate moves past
-    /// it; a part or the test ends as the candidate ends it. The opening of
-    /// a scheduled test part enters it.
+    /// processing runs; a section, a part, or the test ends as no rule ends
+    /// it. The opening of a scheduled test part enters it.
     fn end_unit(&mut self, content: &TestContent, moment: Timestamp, unit: &Unit) {
         match unit {
             Unit::Opening => self.open(content, moment),
@@ -280,19 +278,7 @@ impl TestSession {
                 self.process_outcomes(content);
             }
             Unit::Group(group) if *group == self.test_part => self.cut_part(content, moment),
-            Unit::Group(section) => {
-                self.ended.insert(section.clone());
-                if let Some(adaptive) = self.adaptive_section_mut(section) {
-                    adaptive.ended = true;
-                }
-                self.close_items(content, moment, |_, place| place.sections.contains(section));
-                self.process_outcomes(content);
-                if content.linear(&self.test_part)
-                    && self.current_sections(content).contains(section)
-                {
-                    self.leave_section(content, moment, section);
-                }
-            }
+            Unit::Group(section) => self.cut_section(content, moment, section),
         }
     }
 

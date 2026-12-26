@@ -1,11 +1,21 @@
 {
-  "title": "Outcome processing reads the response last submitted: an answer not yet submitted counts neither as correct nor as given, and an answer changed after its submission counts as it was submitted until it is submitted again",
+  "title": "Outcome processing reads the response last submitted: an answer not yet submitted counts neither as given nor as correct or incorrect, and an answer changed after its submission counts as it was submitted until it is submitted again",
   "features": ["T-9"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.1.2 Variable Expression",
       "quote": "When looking up the value of a response variable it always takes the value assigned to it by the candidate's last submission. Unsubmitted responses are not available during expression evaluation."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.2 Number Incorrect Expression",
+      "quote": "Only items for which all declared response variables have correct responses defined and have been attempted at least once are considered."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "The value defaults to '0' initially and then increases by '1' at the start of each attempt."
     }
   ],
   "interpretations": ["INT-095", "INT-104"],
@@ -81,6 +91,26 @@
                 "integer": 1
               }
             },
+            "INCORRECT": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "RESPONDED": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "PRESENTED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "ATTEMPTS": {
+              "base": {
+                "integer": 1
+              }
+            },
             "FIRST": {
               "base": null
             }
@@ -108,6 +138,26 @@
             "CORRECT": {
               "base": {
                 "integer": 2
+              }
+            },
+            "INCORRECT": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "RESPONDED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "PRESENTED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "ATTEMPTS": {
+              "base": {
+                "integer": 1
               }
             },
             "FIRST": {
@@ -166,6 +216,26 @@
                 "integer": 2
               }
             },
+            "INCORRECT": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "RESPONDED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "PRESENTED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "ATTEMPTS": {
+              "base": {
+                "integer": 2
+              }
+            },
             "FIRST": {
               "base": {
                 "identifier": "B"
@@ -187,6 +257,26 @@
             "CORRECT": {
               "base": {
                 "integer": 1
+              }
+            },
+            "INCORRECT": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "RESPONDED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "PRESENTED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "ATTEMPTS": {
+              "base": {
+                "integer": 2
               }
             },
             "FIRST": {

@@ -144,8 +144,8 @@ For a media interaction, the library SHALL record the number of plays as the res
 - **THEN** the library rejects it and the response value remains 2
 
 #### Scenario: Media without a play limit
-- **WHEN** a 42nd play is reported for a media interaction that declares no `max-plays`
-- **THEN** the library accepts it and the response value is 42
+- **WHEN** a third play is reported for a media interaction that declares no `max-plays`
+- **THEN** the library accepts it and the response value is 3
 
 ### Requirement: Response processing templates
 The library SHALL process the six standard response processing templates, `match_correct`, `map_response`, `map_response_point`, `CC2_match`, `CC2_match_basic`, and `CC2_map_response`, with the results QTI 3.0.1 defines, recognising each by the locations that entry INT-001 of the interpretation record lists. It SHALL process any other template as the response rules of the document its package supplies (`specs/qti/content-packages` "Response processing templates in the package").
