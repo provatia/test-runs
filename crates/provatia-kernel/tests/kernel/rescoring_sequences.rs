@@ -3,8 +3,9 @@
 //! of its attempts. Whatever is read meanwhile is scored by one answer key and
 //! one version of the test, and at the end each result is scored by the last
 //! of both, which it names, with the answer and the external score it was
-//! given.
+//! given, and every earlier revision is what it was as it was read.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use futures_util::future::{join_all, try_join_all};
@@ -129,6 +130,8 @@ struct Taken<'t> {
     points: Option<u8>,
     /// The latest revision of its result read.
     read: i64,
+    /// Its result as of each revision the kernel has answered with.
+    results: BTreeMap<i64, Value>,
 }
 
 /// A delivery of the item `I1`, of the versions of [`KEYS`], and an essay.
@@ -167,6 +170,7 @@ impl<'t> Rescored<'t> {
             answer: None,
             points: None,
             read: 0,
+            results: BTreeMap::new(),
         })
     }
 
@@ -232,7 +236,11 @@ impl<'t> Rescored<'t> {
                 self.attempts[attempt].answer = Some(answer);
                 self.attempts[attempt].revision = body["revision"].as_i64().expect("a revision");
             }
-            Step::Score(attempt, points) => self.attempts[attempt].points = Some(points),
+            Step::Score(attempt, points) => {
+                let revision = scored_by_one_of_each(&body)?;
+                self.attempts[attempt].points = Some(points);
+                self.attempts[attempt].results.insert(revision, body);
+            }
             Step::Review(_) => {
                 reviewed_key(&body)?;
             }
@@ -244,6 +252,7 @@ impl<'t> Rescored<'t> {
                     "revision {read} is followed by {revision}"
                 );
                 *read = revision;
+                self.attempts[attempt].results.insert(revision, body);
             }
             Step::Start | Step::End(_) | Step::Hold(_) => {}
         }
@@ -343,6 +352,10 @@ impl<'t> Rescored<'t> {
                 "versions": [result["items"][0]["scored_version"], result["scored_test_version"]],
             });
             prop_assert_eq!(recorded, expected, "{:#}", result);
+            for (revision, earlier) in &taken.results {
+                let path = format!("{path}/revisions/{revision}");
+                prop_assert_eq!(&self.client.get(&path).await.json(), earlier);
+            }
             prop_assert_eq!(reviewed_key(&taken.attempt.review().await)?, key);
 
             // One event tells each revision, beside the start and the end.

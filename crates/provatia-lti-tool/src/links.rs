@@ -21,6 +21,16 @@ pub struct Link<'a> {
     pub resource_link_id: &'a str,
 }
 
+/// A link as it is bound.
+#[derive(Debug)]
+pub(crate) struct BoundLink {
+    pub(crate) deployment_id: String,
+    pub(crate) resource_link_id: String,
+    pub(crate) binding: Binding,
+    /// When the command bound it, or its deep link was created.
+    pub(crate) bound_at: OffsetDateTime,
+}
+
 /// Binds `link` to `binding`, which a deep link chose at `chosen_at`, in place
 /// of a binding made earlier; one made later stays, as the command's after the
 /// deep link was created. `None` is the command's, made now. Every time is the
@@ -83,6 +93,49 @@ pub async fn load(pool: &PgPool, link: &Link<'_>) -> Result<Option<Binding>, sql
     transaction.commit().await?;
     row.map(|(delivery, attempt_limit)| Binding::from_stored(delivery, attempt_limit))
         .transpose()
+}
+
+/// The first `limit` links bound of the learning platform of
+/// `registration_id`, ordered by deployment and identifier, or those that
+/// follow the link `after`, by the same two.
+///
+/// # Errors
+///
+/// Returns a failure of the database, or a stored attempt limit below 1.
+pub(crate) async fn list(
+    pool: &PgPool,
+    registration_id: RegistrationId,
+    after: Option<(&str, &str)>,
+    limit: usize,
+) -> Result<Vec<BoundLink>, sqlx::Error> {
+    let limit = i64::try_from(limit).map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
+    let (after_deployment, after_link) = after.unzip();
+    let mut transaction = registration_transaction(pool, registration_id).await?;
+    let rows: Vec<(String, String, String, Option<i32>, OffsetDateTime)> = sqlx::query_as(
+        "SELECT deployment_id, resource_link_id, delivery_id, attempt_limit, bound_at FROM links
+         WHERE registration_id = $1
+             AND ($2::text IS NULL OR (deployment_id, resource_link_id) > ($2, $3))
+         ORDER BY deployment_id, resource_link_id LIMIT $4",
+    )
+    .bind(registration_id.0)
+    .bind(after_deployment)
+    .bind(after_link)
+    .bind(limit)
+    .fetch_all(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    rows.into_iter()
+        .map(
+            |(deployment_id, resource_link_id, delivery, attempt_limit, bound_at)| {
+                Ok(BoundLink {
+                    deployment_id,
+                    resource_link_id,
+                    binding: Binding::from_stored(delivery, attempt_limit)?,
+                    bound_at,
+                })
+            },
+        )
+        .collect()
 }
 
 /// What `link` is bound to as its launch shows it, if it is bound: when the

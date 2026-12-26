@@ -14,11 +14,12 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::deliveries::{create, deliveries, imported, members_named};
 use crate::delivery_ends::assert_seconds_until;
+use crate::large_tests::start_beside;
 use crate::support::documents::{ITEM_TYPE, TEST_TYPE, item, item_ref, package};
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, POLL_DEADLINE, Tenant, attempt_uuid, kernel_time, poll_within,
-    seconds_left,
+    CANDIDATE, CandidateAttempt, POLL_DEADLINE, Tenant, TenantClient, attempt_uuid, kernel_time,
+    poll_within, seconds_left,
 };
 
 /// The seconds from the setting of a schedule at which `math` closes and
@@ -110,6 +111,25 @@ pub(crate) async fn scheduled(
     assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
     let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
     (attempt, now)
+}
+
+/// kernel/content-repository#Delivery whose test is being read
+#[tokio::test]
+async fn a_change_of_schedule_that_reads_the_test_keeps_no_start_waiting() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let from = |seconds: i64| {
+        let now = OffsetDateTime::now_utc();
+        json!({ "part_schedule": schedule(now, seconds, seconds + 60, seconds + 120) })
+    };
+    let (_, delivery) = tenant.client.deliver_with(&subtests(), &from(86_400)).await;
+    // An instance that has not read the test yet.
+    let server = tenant.serve_again().await;
+    let client = TenantClient::new(server.url(), tenant.client.credential().to_owned()).await;
+    let path = format!("/v1/deliveries/{delivery}");
+    let later = from(90_000);
+    let changed = start_beside(&tenant, &delivery, client.merge_patch(&path, &later)).await;
+    assert_eq!(changed.status, StatusCode::CONFLICT, "{}", changed.text());
+    assert_eq!(changed.json()["code"], "attempt_started");
 }
 
 /// kernel/deliveries#Part left out of the schedule

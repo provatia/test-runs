@@ -25,7 +25,7 @@ flowchart LR
   launch & picker & follower --> db[("The tool's database")]
 ```
 
-`registrations`, `links`, `deep_links`, and `signing_keys` own the tables of their names, and `registrations` that of the deployments; `launch` those of the logins, the launches under way, the attempts with their line items, and the choices of a further one; `deep_linking` that of the sessions; and `score_publication::queue` those of the positions, the scores that wait, and the holds on them.
+`registrations`, `links`, `deep_links`, and `signing_keys` own the tables of their names, and `registrations` that of the deployments; `attempts` those of the attempts and their line items, and `starts` that of the launches under way, which `launch` and `score_publication` both use; `launch` those of the logins and the choices of a further attempt; `deep_linking` that of the sessions; and `score_publication::queue` those of the positions, the scores that wait, and the holds on them. `expiry` deletes the logins, choices, and sessions that expired.
 
 ## Tests
 

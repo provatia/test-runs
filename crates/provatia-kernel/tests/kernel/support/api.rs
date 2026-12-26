@@ -209,34 +209,6 @@ pub(crate) struct Checked {
 }
 
 impl Checked {
-    /// The response an HTTP/1.1 server wrote, read to its end.
-    fn parse(answer: &[u8]) -> Self {
-        let split = answer
-            .windows(4)
-            .position(|window| window == b"\r\n\r\n")
-            .expect("the answer has a head");
-        let head = std::str::from_utf8(&answer[..split]).expect("the head is text");
-        let mut lines = head.split("\r\n");
-        let status = lines
-            .next()
-            .and_then(|line| line.split(' ').nth(1))
-            .and_then(|code| code.parse().ok())
-            .expect("the answer has a status");
-        let mut headers = HeaderMap::new();
-        for line in lines {
-            let (name, value) = line.split_once(':').expect("a header has a name");
-            headers.append(
-                HeaderName::try_from(name).expect("a header name"),
-                HeaderValue::try_from(value.trim()).expect("a header value"),
-            );
-        }
-        Self {
-            status,
-            headers,
-            body: answer[split + 4..].to_vec(),
-        }
-    }
-
     /// The value of the header `name`, empty when it is absent or not
     /// visible ASCII.
     pub(crate) fn header(&self, name: &str) -> &str {
@@ -280,6 +252,34 @@ impl Checked {
             .expect("a created resource has an identifier")
             .to_owned()
     }
+
+    /// The response an HTTP/1.1 server wrote, read to its end.
+    fn parse(answer: &[u8]) -> Self {
+        let split = answer
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
+            .expect("the answer has a head");
+        let head = std::str::from_utf8(&answer[..split]).expect("the head is text");
+        let mut lines = head.split("\r\n");
+        let status = lines
+            .next()
+            .and_then(|line| line.split(' ').nth(1))
+            .and_then(|code| code.parse().ok())
+            .expect("the answer has a status");
+        let mut headers = HeaderMap::new();
+        for line in lines {
+            let (name, value) = line.split_once(':').expect("a header has a name");
+            headers.append(
+                HeaderName::try_from(name).expect("a header name"),
+                HeaderValue::try_from(value.trim()).expect("a header value"),
+            );
+        }
+        Self {
+            status,
+            headers,
+            body: answer[split + 4..].to_vec(),
+        }
+    }
 }
 
 /// A client of a kernel's API authenticated with an API credential of one
@@ -299,7 +299,6 @@ impl TenantClient {
         }
     }
 
-    /// The API credential.
     pub(crate) fn credential(&self) -> &str {
         &self.credential
     }
@@ -432,21 +431,6 @@ impl TenantClient {
             .await
     }
 
-    async fn post_document(
-        &self,
-        endpoint: &str,
-        (root, path): (&str, &str),
-        document: &str,
-        key: Option<&str>,
-    ) -> Checked {
-        let request = self
-            .request(Method::POST, endpoint)
-            .query(&[("root", root), ("path", path)])
-            .header("content-type", "application/xml")
-            .body(document.to_owned());
-        self.send(with_idempotency_key(request, key)).await
-    }
-
     /// Uploads `bytes` declared as `media_type` as the asset at `path` of
     /// `root`, with the idempotency key `key` when given.
     pub(crate) async fn upload(
@@ -572,7 +556,6 @@ impl TenantClient {
         self.send(request).await
     }
 
-    /// The file at `path` of `root`.
     pub(crate) async fn root_file(&self, root: &str, path: &str) -> Checked {
         let request = self
             .request(Method::GET, &format!("/v1/roots/{root}/file"))
@@ -696,5 +679,20 @@ impl TenantClient {
                 .expect("a candidate session token is issued")
                 .to_owned(),
         )
+    }
+
+    async fn post_document(
+        &self,
+        endpoint: &str,
+        (root, path): (&str, &str),
+        document: &str,
+        key: Option<&str>,
+    ) -> Checked {
+        let request = self
+            .request(Method::POST, endpoint)
+            .query(&[("root", root), ("path", path)])
+            .header("content-type", "application/xml")
+            .body(document.to_owned());
+        self.send(with_idempotency_key(request, key)).await
     }
 }

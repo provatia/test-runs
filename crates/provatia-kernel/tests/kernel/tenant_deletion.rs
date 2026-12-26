@@ -1,20 +1,19 @@
 //! The deletion of a tenant from the command line, with everything the
 //! kernel holds of it.
 
-use std::collections::BTreeSet;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::TenantId;
-use provatia_service_testing::{output, wait_for_locks};
+use provatia_service_testing::{output, rows_by_table, wait_for_locks};
 use provatia_test_cat_engine::TestCatEngine;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::PgPool;
 
 use crate::support::adaptive::{
-    CAT_ENGINE_VARIABLES, adaptive_attempt_of, adaptive_section, presented,
+    CAT_ENGINE_VARIABLES, adaptive_delivery, adaptive_section, presented,
 };
 use crate::support::documents::{PDF, item_package};
 use crate::support::operations::EVERY_SCOPE;
@@ -34,7 +33,7 @@ const UPLOAD: &str = r#"<qti-upload-interaction response-identifier="RESPONSE">
 /// Adds rows of the tenant `$1` to every table its requests leave empty, and
 /// more rows than one transaction deletes to a table of each kind. What is
 /// queued is never due.
-const FILLED: [&str; 19] = [
+const FILLED: [&str; 20] = [
     "INSERT INTO deliveries (tenant_id, delivery_id, test_id, test_version, title, review_policy, state,
                              end_waits_for_answers, answers_final_when_chosen, time_warning_minutes)
      SELECT tenant_id, gen_random_uuid(), test_id, test_version, title, 'none', 'closed',
@@ -49,6 +48,8 @@ const FILLED: [&str; 19] = [
     "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at)
      SELECT tenant_id, attempt_id, 'infinity' FROM attempts WHERE tenant_id = $1
      ON CONFLICT DO NOTHING",
+    "INSERT INTO break_requests (tenant_id, attempt_id, save)
+     SELECT tenant_id, attempt_id, 'break-1' FROM attempts WHERE tenant_id = $1",
     "INSERT INTO bulk_jobs (tenant_id, job_id, kind, preview, queued_at, claimed_until)
      VALUES ($1, gen_random_uuid(), 'rescoring', false, now(), 'infinity')",
     "INSERT INTO candidate_files (tenant_id, file_id, attempt_id, media_type, size)
@@ -78,44 +79,22 @@ const FILLED: [&str; 19] = [
      SELECT tenant_id, attempt_id, 0, '{}', 0, '{}' FROM attempts WHERE tenant_id = $1",
     "INSERT INTO parts (tenant_id, root_id, path, bytes)
      SELECT tenant_id, root_id, path, '' FROM root_paths WHERE tenant_id = $1",
-    "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision)
-     SELECT tenant_id, attempt_id, attempt_id, delivery_id, candidate, preview, 'final', 1
+    "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision, completed_at)
+     SELECT tenant_id, attempt_id, attempt_id, delivery_id, candidate, preview, 'final', 1, now()
      FROM attempts WHERE tenant_id = $1",
-    "INSERT INTO result_revisions (tenant_id, result_id, revision, reason, status, content, items)
-     SELECT tenant_id, result_id, 1, 'completion', 'final', '{}', '[]' FROM results WHERE tenant_id = $1",
+    "INSERT INTO result_revisions (tenant_id, result_id, revision, reason, status, content, presented, items, created_at)
+     SELECT tenant_id, result_id, 1, 'completion', 'final', '{}', '[]', '{}', completed_at FROM results WHERE tenant_id = $1",
     "INSERT INTO test_version_documents (tenant_id, test_id, test_version, content_id, content_version, path)
      SELECT tenant_id, content_id, version, content_id, version, 'test.xml' FROM content_versions WHERE tenant_id = $1",
     "INSERT INTO topics (tenant_id, topic_id, topic, key)
      VALUES ($1, gen_random_uuid(), 'Ratios', 'ratios')",
 ];
 
-/// The tables of `database` that hold rows of tenants, with how many rows of
-/// `tenant` each holds, read as the test server's user, whom row-level
-/// security does not limit.
+/// How many rows of `tenant` each table of `database` holds that names a
+/// tenant, read as the test server's user, whom row-level security does not
+/// limit.
 async fn rows_of(database: &PgPool, tenant: &str) -> Vec<(String, i64)> {
-    let tables: Vec<String> = sqlx::query_scalar(
-        "SELECT held.relname::text FROM pg_attribute key
-         JOIN pg_class held ON held.oid = key.attrelid
-         WHERE key.attname = 'tenant_id' AND held.relkind = 'r'
-           AND held.relnamespace = 'public'::regnamespace
-         ORDER BY held.relname",
-    )
-    .fetch_all(database)
-    .await
-    .expect("the tables are listed");
-    let mut rows = Vec::new();
-    for table in tables {
-        // The name comes from the catalogue of the test's own database.
-        let count = sqlx::query_scalar(AssertSqlSafe(format!(
-            "SELECT count(*) FROM {table} WHERE tenant_id = $1"
-        )))
-        .bind(uuid(tenant))
-        .fetch_one(database)
-        .await
-        .expect("the rows are counted");
-        rows.push((table, count));
-    }
-    rows
+    rows_by_table(database, "tenant_id", &uuid(tenant).to_string()).await
 }
 
 /// Those of `rows` that are not 0.
@@ -126,7 +105,6 @@ fn held(rows: &[(String, i64)]) -> Vec<(&str, i64)> {
         .collect()
 }
 
-/// The UUID of `tenant`.
 fn uuid(tenant: &str) -> uuid::Uuid {
     tenant
         .parse::<TenantId>()
@@ -233,41 +211,48 @@ async fn a_deleted_tenant_leaves_no_row_and_no_object_and_another_tenant_as_it_w
 
 /// kernel/access#Tenant with an open delivery deleted all the same
 ///
-/// Every table that holds rows of tenants holds some of this one, so that a
-/// table the deletion forgets fails it.
+/// Every table that names a tenant holds rows of this one and of another, but
+/// `deleted_tenants`, which keeps the record of the deletion alone. One that a
+/// migration adds fails this by its name until [`FILLED`] fills it, and from
+/// then on if the deletion forgets it.
 #[tokio::test]
-async fn a_tenant_with_rows_in_every_table_is_deleted_though_in_use() {
+async fn a_tenant_with_rows_in_every_table_is_deleted_though_in_use_and_another_keeps_its_own() {
     let engine = TestCatEngine::start().await;
     let pool = ["Q1", "Q2", "Q3"];
     let sections = [adaptive_section("S1", engine.url().as_str(), &pool)];
     let tenant = Tenant::with_variables(&EVERY_SCOPE, &CAT_ENGINE_VARIABLES).await;
-    let attempt = adaptive_attempt_of(tenant, &[&engine], &sections, None).await;
-    presented(&attempt, None).await;
-    let tenant = &attempt.tenant;
-    tenant.client.deliver_planets().await;
-    let id = tenant.client.tenant().to_owned();
+    let other = tenant.other_tenant(&EVERY_SCOPE).await;
     let database = tenant.database();
-    for statement in FILLED {
-        sqlx::query(statement)
-            .bind(uuid(&id))
-            .execute(&database)
+    for client in [&tenant.client, &other] {
+        let delivery = adaptive_delivery(client, &[&engine], &sections).await;
+        let attempt = CandidateAttempt::start_through(client, &delivery, "candidate").await;
+        presented(&attempt, None).await;
+        client.deliver_planets().await;
+        for statement in FILLED {
+            sqlx::query(statement)
+                .bind(uuid(client.tenant()))
+                .execute(&database)
+                .await
+                .unwrap_or_else(|error| panic!("{statement}: {error}"));
+        }
+        let empty: Vec<String> = rows_of(&database, client.tenant())
             .await
-            .unwrap_or_else(|error| panic!("{statement}: {error}"));
+            .into_iter()
+            .filter(|(_, count)| *count == 0)
+            .map(|(table, _)| table)
+            .collect();
+        assert_eq!(empty, ["deleted_tenants"]);
     }
-    let empty: BTreeSet<String> = rows_of(&database, &id)
-        .await
-        .into_iter()
-        .filter(|(_, count)| *count == 0)
-        .map(|(table, _)| table)
-        .collect();
-    assert_eq!(empty, BTreeSet::from(["deleted_tenants".to_owned()]));
+    let id = tenant.client.tenant();
+    let others = rows_of(&database, other.tenant()).await;
 
-    deleted(tenant.installation(), &id, &["--even-if-open"]);
+    deleted(tenant.installation(), id, &["--even-if-open"]);
 
     assert_eq!(
-        held(&rows_of(&database, &id).await),
+        held(&rows_of(&database, id).await),
         [("deleted_tenants", 1)]
     );
+    assert_eq!(rows_of(&database, other.tenant()).await, others);
 }
 
 /// kernel/access#Tenant with an open delivery
