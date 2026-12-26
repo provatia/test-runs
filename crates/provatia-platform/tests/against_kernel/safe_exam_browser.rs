@@ -16,8 +16,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::support::{
-    Published, Unserved, access_codes, examination_with_entries, from_now, open_window, pass,
-    publish, run_queue, signed_in, timed_package,
+    Published, Unserved, access_codes, examination_package, examination_with_entries, from_now,
+    open_window, pass, publish, run_queue, signed_in, timed_package,
 };
 use provatia_platform::access::Role;
 
@@ -268,6 +268,20 @@ async fn assert_microphone(published: &Published, is_allowed: bool) {
     let microphone = format!("<key>browserMediaCaptureMicrophone</key><{is_allowed}/>");
     let camera = "<key>browserMediaCaptureCamera</key><false/>";
     assert!(xml.contains(&microphone) && xml.contains(camera), "{xml}");
+}
+
+/// platform/safe-exam-browser#Examination with a file to hand in
+/// platform/safe-exam-browser#Examination without a file to hand in
+#[tokio::test]
+async fn the_configuration_lets_candidates_choose_a_file_where_a_question_asks_for_one() {
+    let (with_upload, _) = published_of((&examination_package(&[]), 1), &json!({})).await;
+    let (without, _) = published(1, &json!({})).await;
+
+    for (published, is_allowed) in [(&with_upload, true), (&without, false)] {
+        let xml = configuration(published).await;
+        let uploads = format!("<key>allowUploads</key><{is_allowed}/>");
+        assert!(xml.contains(&uploads), "{uploads}: {xml}");
+    }
 }
 
 /// The configuration of the examination of `published`, as staff download

@@ -25,7 +25,6 @@ use utoipa::ToSchema;
 
 pub(crate) use self::responses::{
     ApiCredentialProblems, BreakProblems, CandidateSessionTokenProblems, InternalErrorProblem,
-    OperatorCredentialProblems,
 };
 use crate::id::{ContentId, DeliveryId, TestId};
 use crate::storage::NamingLate;
@@ -344,8 +343,7 @@ impl From<NamingLate> for ApiError {
             service_failed: true,
             ..ApiError::new(
                 Code::TemporarilyUnavailable,
-                "what the request stored was not recorded within 15 minutes of being written; \
-                 the request may be repeated",
+                "what the request stored was not recorded in time; the request may be repeated",
             )
         }
     }
@@ -389,11 +387,9 @@ pub(crate) enum Code {
     /// No endpoint at the path takes the request's method; `Allow` names
     /// those that one takes.
     MethodNotAllowed,
-    /// The tenant is being deleted, so it is neither suspended nor
-    /// reinstated.
-    TenantDeleting,
-    /// Another API credential of the tenant starts attempts already.
-    AnotherStartsAttempts,
+    /// The body stopped arriving, or a short one did not arrive in time; the
+    /// request may be sent again.
+    RequestTimeout,
     /// The path of the root already holds another content object or an
     /// asset.
     PathInUse,
@@ -470,6 +466,9 @@ pub(crate) enum Code {
     PreconditionFailed,
     /// The body is longer than the endpoint takes.
     BodyTooLarge,
+    /// A package or a file did not arrive in the time the endpoint gives it,
+    /// so it is too long for the client's connection.
+    BodyTooSlow,
     /// The body is not in the media type the endpoint takes.
     UnsupportedMediaType,
     /// Request fields are missing or invalid.
@@ -516,9 +515,8 @@ impl Code {
             | Code::BreaksNotGranted => StatusCode::FORBIDDEN,
             Code::NotFound => StatusCode::NOT_FOUND,
             Code::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-            Code::TenantDeleting
-            | Code::AnotherStartsAttempts
-            | Code::PathInUse
+            Code::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
+            Code::PathInUse
             | Code::QtiIdentifierInUse
             | Code::ContentInUse
             | Code::DeliveryClosed
@@ -544,7 +542,7 @@ impl Code {
             | Code::AwaitingOpening => StatusCode::CONFLICT,
             Code::PositionExpired => StatusCode::GONE,
             Code::PreconditionFailed => StatusCode::PRECONDITION_FAILED,
-            Code::BodyTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Code::BodyTooLarge | Code::BodyTooSlow => StatusCode::PAYLOAD_TOO_LARGE,
             Code::UnsupportedMediaType => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Code::InvalidRequest
             | Code::InvalidContent
@@ -567,7 +565,9 @@ impl From<RequestCode> for Code {
             RequestCode::MalformedRequest => Code::MalformedRequest,
             RequestCode::NotFound => Code::NotFound,
             RequestCode::MethodNotAllowed => Code::MethodNotAllowed,
+            RequestCode::RequestTimeout => Code::RequestTimeout,
             RequestCode::BodyTooLarge => Code::BodyTooLarge,
+            RequestCode::BodyTooSlow => Code::BodyTooSlow,
             RequestCode::UnsupportedMediaType => Code::UnsupportedMediaType,
             RequestCode::InvalidRequest => Code::InvalidRequest,
             RequestCode::PreconditionFailed => Code::PreconditionFailed,

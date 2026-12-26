@@ -421,3 +421,63 @@ async fn peak_of<T>(work: impl Future<Output = T>) -> usize {
     assert!(peak > 0, "nothing the work held was counted");
     peak
 }
+
+/// The declaration of the response of an upload interaction, and the
+/// interaction.
+const UPLOAD: [&str; 2] = [
+    r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>"#,
+    r#"<qti-upload-interaction response-identifier="RESPONSE"/>"#,
+];
+
+/// A file of nearly a part of an upload, 5 MiB.
+static SCAN: [u8; 5_000_000] = [0; 5_000_000];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn probe_of_files_that_arrive() {
+    let [declaration, interaction] = UPLOAD;
+    let first = CandidateAttempt::presenting(declaration, interaction).await;
+    let named = ("scan.pdf", "application/pdf");
+    let attempts = async |group: &str, count: usize| {
+        let started = (0..count).map(async |number| {
+            let attempt = first.start_for(&format!("{group}-{number}")).await;
+            attempt.view().await;
+            attempt
+        });
+        join_all(started).await
+    };
+    for count in [4, 8] {
+        let attempts = attempts(&format!("slow{count}"), count).await;
+        let database = first.tenant.database();
+        let begun = attempts
+            .iter()
+            .map(|attempt| attempt.begin_upload(&database, "I1", ("upload-1", 0), named, b"a"));
+        let mut uploads = join_all(begun).await;
+        let peak = peak_of(async {
+            for packet in SCAN.chunks(1_448) {
+                for upload in &mut uploads {
+                    upload.send(packet).await;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            }
+            for answer in join_all(uploads.into_iter().map(|upload| upload.finish(b"a"))).await {
+                assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+            }
+        })
+        .await;
+        println!("{count} files in packets of 1,448 bytes: {} kB", peak / 1000);
+    }
+    for count in [40, 80, 160] {
+        let attempts = attempts(&format!("fast{count}"), count).await;
+        let began = std::time::Instant::now();
+        let peak = peak_of(async {
+            let sent = attempts
+                .iter()
+                .map(|attempt| attempt.upload("I1", ("upload-1", 0), named, &SCAN[..]));
+            for answer in join_all(sent).await {
+                assert_eq!(answer.status, StatusCode::OK, "{}", answer.text());
+            }
+        })
+        .await;
+        println!("{count} files at once: {} kB in {:?}", peak / 1000, began.elapsed());
+    }
+}

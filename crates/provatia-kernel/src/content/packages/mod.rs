@@ -114,7 +114,7 @@ pub(crate) struct Import {
     request_body(content = Vec<u8>, content_type = "application/zip", description = "A QTI 3.0 content package"),
     responses(
         (status = 201, description = "What the import created, or what the first request with the idempotency key created", body = Import),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The package or the idempotency key is invalid: `invalid_content`, `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
@@ -179,7 +179,7 @@ async fn store(
         .await?;
     let held = assets::load_objects_by_digest(&mut transaction, &digests).await?;
     transaction.commit().await?;
-    let naming = Naming::begin();
+    let naming = Naming::begin(MAX_BODY_READ_TIME);
     let mut written = Vec::new();
     if earlier.is_none() {
         let held: BTreeSet<&[u8]> = held.iter().map(|object| object.digest.as_slice()).collect();
@@ -256,7 +256,8 @@ async fn store_asset(
     let mut body = received_body(receiver);
     let (written, expanded) = tokio::join!(
         async {
-            let written = assets::write(upload, &mut body, MAX_ASSET_BYTES, |_| ()).await;
+            let bounds = (MAX_ASSET_BYTES, MAX_BODY_READ_TIME);
+            let written = assets::write(upload, &mut body, bounds, |_| ()).await;
             // The expansion ends once nothing receives it.
             drop(body);
             written

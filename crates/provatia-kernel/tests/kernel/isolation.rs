@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::support::documents::{IMAGE, PDF, item};
 use crate::support::endpoints::{ROOT_ITEM_QTI_IDENTIFIER, root_with_an_item};
-use crate::support::operations::{EVERY_SCOPE, Kind, OPERATIONS};
+use crate::support::operations::{EVERY_SCOPE, OPERATIONS};
 use crate::support::{CANDIDATE, CandidateAttempt, Checked, TenantClient, image_source};
 
 /// The declaration of the response of the upload interaction of the other
@@ -136,19 +136,14 @@ const WITHOUT_IDENTIFIERS: [&str; 7] = [
 ];
 
 /// The call of `operation` that names `ids`, made by a tenant holding
-/// `own`; `None` for an operation of [`WITHOUT_IDENTIFIERS`] or an operator
-/// endpoint, which acts on every tenant with the operator credential, a
-/// credential of no tenant.
+/// `own`; `None` for an operation of [`WITHOUT_IDENTIFIERS`].
 ///
 /// # Panics
 ///
 /// Panics for an operation the suite does not know, so that an endpoint
 /// added without a call here fails the suite.
 fn call(operation: &str, ids: &Identifiers, own: &Own) -> Option<Call> {
-    let operator = OPERATIONS
-        .iter()
-        .any(|listed| listed.id == operation && listed.kind == Kind::Operator);
-    if operator || WITHOUT_IDENTIFIERS.contains(&operation) {
+    if WITHOUT_IDENTIFIERS.contains(&operation) {
         return None;
     }
     let call = content_call(operation, ids)

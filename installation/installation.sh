@@ -145,7 +145,9 @@ has_volumes() {
 build() {
   local log
   echo "Building the images, which takes some minutes."
-  log=$(pnpm --dir "$root" install --frozen-lockfile 2>&1 && pnpm --dir "$root" build 2>&1) || {
+  # Node.js can leave the input that it is given non-blocking, and what the
+  # script asks afterwards would then go unanswered.
+  log=$({ pnpm --dir "$root" install --frozen-lockfile && pnpm --dir "$root" build; } </dev/null 2>&1) || {
     echo "$log" >&2
     return 1
   }

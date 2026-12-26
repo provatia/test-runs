@@ -127,6 +127,8 @@ export const ENGLISH = {
     attempt_started: "Someone has started already, so this stays as it is.",
     attempt_suspended: "They are paused already.",
     body_too_large: "This is too large to be taken.",
+    body_too_slow:
+      "This took too long to arrive. Send a smaller file, or use a faster connection.",
     cat_engine_failed:
       "A CAT engine did not answer, or refused. Check its addresses and credentials, and try again.",
     cat_engine_refused:

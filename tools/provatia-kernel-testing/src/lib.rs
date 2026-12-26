@@ -1,14 +1,15 @@
 //! Helpers for the Rust tests against a running kernel: its base URL is
 //! read from `PROVATIA_URL`, an API credential from `PROVATIA_CREDENTIAL`,
-//! and the operator credential from `PROVATIA_OPERATOR_CREDENTIAL`, as
+//! and the program that runs its commands from `PROVATIA_KERNEL_COMMAND`, as
 //! `docs/testing.md` describes.
 
 pub mod documented;
 pub mod recording;
 
+use std::process::Command;
 use std::time::Duration;
 
-use provatia_service_testing::http_client;
+use provatia_service_testing::{http_client, output};
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 
@@ -52,8 +53,6 @@ pub fn credential() -> String {
 /// An API credential the operator issued to a tenant.
 #[derive(Debug, Clone)]
 pub struct IssuedCredential {
-    /// The credential's identifier.
-    pub id: String,
     /// The tenant it was issued to.
     pub tenant: String,
     /// The credential, its secret included.
@@ -61,21 +60,14 @@ pub struct IssuedCredential {
 }
 
 impl IssuedCredential {
-    /// Issues an API credential with `scopes` to a tenant created for it on
-    /// the database `main`, named `name`.
+    /// Issues an API credential with `scopes` to a tenant created for it,
+    /// named `name`.
     ///
     /// # Panics
     ///
-    /// Panics if the kernel cannot be reached or refuses a request.
+    /// Panics if a command of the kernel fails.
     pub async fn for_new_tenant(name: &str, scopes: &[&str]) -> Self {
-        let tenant = json(
-            operate(Method::POST, &["v1", "tenants"])
-                .json(&json!({ "name": name, "database": "main" })),
-        )
-        .await["id"]
-            .as_str()
-            .expect("the tenant's identifier")
-            .to_owned();
+        let tenant = operate(&["tenant", "create", "--name", name]).await;
         Self::for_tenant(&tenant, scopes).await
     }
 
@@ -84,23 +76,14 @@ impl IssuedCredential {
     ///
     /// # Panics
     ///
-    /// Panics if the kernel cannot be reached or refuses the request.
+    /// Panics if the kernel's command fails.
     pub async fn for_tenant(tenant: &str, scopes: &[&str]) -> Self {
-        let issued = json(
-            operate(Method::POST, &["v1", "tenants", tenant, "credentials"])
-                .json(&json!({ "scopes": scopes, "even_if_another_starts_attempts": true })),
-        )
-        .await;
-        let field = |name: &str| {
-            issued[name]
-                .as_str()
-                .unwrap_or_else(|| panic!("the credential's {name}"))
-                .to_owned()
-        };
+        let mut issue = vec!["credential", "issue", "--tenant", tenant];
+        issue.push("--even-if-another-starts-attempts");
+        issue.extend(scopes.iter().flat_map(|scope| ["--scope", scope]));
         Self {
-            id: field("id"),
             tenant: tenant.to_owned(),
-            secret: field("secret"),
+            secret: operate(&issue).await,
         }
     }
 
@@ -108,20 +91,13 @@ impl IssuedCredential {
     ///
     /// # Panics
     ///
-    /// Panics if the kernel cannot be reached or refuses the request.
+    /// Panics if the kernel cannot be reached, or its command fails.
     pub async fn revoke(&self) {
-        json(operate(
-            Method::POST,
-            &[
-                "v1",
-                "tenants",
-                &self.tenant,
-                "credentials",
-                &self.id,
-                "revocation",
-            ],
-        ))
-        .await;
+        let read = manage_with(&self.secret, Method::GET, &["v1", "credential"]);
+        let read = json(read).await;
+        let id = read["id"].as_str().expect("the credential's identifier");
+        let revoke = ["credential", "revoke", "--tenant", &self.tenant];
+        operate(&[revoke.as_slice(), &["--credential", id]].concat()).await;
     }
 }
 
@@ -130,26 +106,18 @@ impl IssuedCredential {
 ///
 /// # Panics
 ///
-/// Panics if the kernel cannot be reached or refuses the request.
+/// Panics if the kernel's command fails.
 pub async fn suspend(tenant: &str) {
-    json(operate(
-        Method::POST,
-        &["v1", "tenants", tenant, "suspension"],
-    ))
-    .await;
+    operate(&["tenant", "suspend", "--tenant", tenant]).await;
 }
 
 /// Reinstates `tenant`, whose requests the kernel serves again.
 ///
 /// # Panics
 ///
-/// Panics if the kernel cannot be reached or refuses the request.
+/// Panics if the kernel's command fails.
 pub async fn reinstate(tenant: &str) {
-    json(operate(
-        Method::POST,
-        &["v1", "tenants", tenant, "reinstatement"],
-    ))
-    .await;
+    operate(&["tenant", "reinstate", "--tenant", tenant]).await;
 }
 
 /// The identifier of the planets test the tenant holds, importing the planets
@@ -452,21 +420,23 @@ fn manage_with(credential: &str, method: Method, segments: &[&str]) -> RequestBu
         .bearer_auth(credential)
 }
 
-/// The kernel's operator credential, which creates tenants and issues
-/// their API credentials.
-fn operator_credential() -> String {
-    variable(
-        "PROVATIA_OPERATOR_CREDENTIAL",
-        "the operator credential of the kernel at PROVATIA_URL",
-    )
-}
-
-/// An operator's request for the path `segments`, authenticated with the
-/// operator credential.
-fn operate(method: Method, segments: &[&str]) -> RequestBuilder {
-    http_client()
-        .request(method, kernel_endpoint(segments))
-        .bearer_auth(operator_credential())
+/// What the kernel's command `arguments` prints, as its operator runs it.
+async fn operate(arguments: &[&str]) -> String {
+    let mut command = Command::new(variable(
+        "PROVATIA_KERNEL_COMMAND",
+        "a program that runs the kernel at PROVATIA_URL with the arguments given",
+    ));
+    command.args(arguments);
+    let ended = tokio::task::spawn_blocking(move || output(&mut command))
+        .await
+        .expect("the command is waited for")
+        .expect("the command runs");
+    assert!(
+        ended.status.success(),
+        "{arguments:?}: {}",
+        String::from_utf8_lossy(&ended.stderr)
+    );
+    String::from_utf8_lossy(&ended.stdout).trim().to_owned()
 }
 
 /// The JSON answer to `request`.

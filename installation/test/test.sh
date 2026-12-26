@@ -411,7 +411,13 @@ restore_backup() {
 
   bounded "$COMMAND_TIMEOUT_SECONDS" installation down --volumes </dev/null
   mkfifo "$work/confirmation"
-  (trap '' INT; bounded 3600 operate restore "$backup") <"$work/confirmation" >"$work/restoration" &
+  mkdir "$work/reading"
+  # What the operator types is the script's: a build that reads finds nothing.
+  # shellcheck disable=SC2016 # The shell of the script printed expands them.
+  printf '#!/bin/sh\ncat >/dev/null\nexec "%s" "$@"\n' "$(command -v pnpm)" >"$work/reading/pnpm"
+  chmod +x "$work/reading/pnpm"
+  (trap '' INT; PATH=$work/reading:$PATH bounded 3600 operate restore "$backup") \
+    <"$work/confirmation" >"$work/restoration" &
   restoring=$!
   exec 7>"$work/confirmation"
   wait_for 600 grep --quiet "Whatever was ended since is back" "$work/restoration"

@@ -71,15 +71,19 @@ An API SHALL refuse with 413 and the code `body_too_large` a JSON body or a QTI 
 - **THEN** the answer is 413 with the code `body_too_large`
 
 ### Requirement: Time for a body
-An API SHALL refuse with 400 and the code `malformed_request` a JSON body or a QTI document it has not received within 1 minute, and a package or a file it has not received within 10 minutes, so that a client sending slowly holds no more of an instance's time.
+An API SHALL refuse with 408 and the code `request_timeout` a body of which nothing has arrived for 1 minute, and a JSON body, a QTI document, or a list that is not whole within 1 minute: the client may send it again. It SHALL refuse with 413 and the code `body_too_slow` a package or another file that is not whole within 10 minutes, or the time that its specification gives: it is too long for the client's connection. A client sending slowly holds no more of an instance's time.
 
 #### Scenario: Body that stops arriving
 - **WHEN** a client sends half of a JSON body and then nothing
-- **THEN** the request is refused 1 minute after the reading of the body began
+- **THEN** the request is refused with 408 and `request_timeout` 1 minute after the reading of the body began
 
 #### Scenario: Package that stops arriving
 - **WHEN** a client sends half of a content package and then nothing
-- **THEN** the request is refused 10 minutes after the reading of the package began
+- **THEN** the request is refused with 408 and `request_timeout` 1 minute after the last of it arrived
+
+#### Scenario: Package over a slow line
+- **WHEN** a client sends a content package that goes on arriving for more than 10 minutes
+- **THEN** the request is refused with 413 and `body_too_slow` 10 minutes after the reading of the package began
 
 ### Requirement: Answer before the end of a body
 An API SHALL give an answer that needs no more of the request's body, such as a refusal for a credential, at once and whole, before the rest of the body has arrived. It SHALL then read and drop the rest until the body ends, for at most 30 seconds, and until 5 seconds pass without a byte, so that a client that reads only once it has sent the body still reads the answer. It SHALL serve the next request of a connection whose body has ended, and close any other.
@@ -263,7 +267,7 @@ The entity tag of a resource SHALL change when a member that a conditional reque
 - **THEN** its answer's `ETag` is the one a `GET` of the examination then answers with, and a second `PATCH` with it as `If-Match` is carried out
 
 ### Requirement: Idempotency keys
-Every `POST` of the kernel's management and operator endpoints but the export, and of the assessment platform's staff endpoints but those of "Requests that take no key" in `specs/platform/api-conventions`, SHALL accept an `Idempotency-Key` header of 1 to 255 visible ASCII characters and refuse any other with 422. Keys SHALL be kept apart for each tenant, each organisation, and the operator. A `PUT`, a `PATCH`, and a `DELETE` take none, since each names the state it leaves.
+Every `POST` of the kernel's management endpoints but the export, and of the assessment platform's staff endpoints but those of "Requests that take no key" in `specs/platform/api-conventions`, SHALL accept an `Idempotency-Key` header of 1 to 255 visible ASCII characters and refuse any other with 422. Keys SHALL be kept apart for each tenant and each organisation. A `PUT`, a `PATCH`, and a `DELETE` take none, since each names the state it leaves.
 
 #### Scenario: Idempotency key with a space
 - **WHEN** a client creates an item with the idempotency key `create red planet`
@@ -281,8 +285,8 @@ A repeat of a creation with the same key and body SHALL create nothing and retur
 - **THEN** the kernel returns the delivery created by the first request and creates no second delivery
 
 #### Scenario: Repeated issue of a secret
-- **WHEN** an operator repeats a request that issues an API credential, or an administrator the creation of a staff member, with the same idempotency key and body
-- **THEN** the same credential is returned without its secret, or the same staff member without an invitation link, and no second one exists
+- **WHEN** an administrator repeats the creation of a staff member with the same idempotency key and body
+- **THEN** the same staff member is returned without an invitation link, and no second one exists
 
 #### Scenario: Repeated attempt start
 - **WHEN** a client repeats an attempt-starting request with the same idempotency key and body

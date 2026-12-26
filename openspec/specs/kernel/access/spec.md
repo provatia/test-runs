@@ -18,11 +18,11 @@ Every resource SHALL belong to exactly one tenant, and no request SHALL read, ch
 - **THEN** the first finds no row, and the database refuses the second
 
 ### Requirement: API credentials
-Each API credential SHALL belong to one tenant, and its secret SHALL be disclosed only in the response that issues it.
+Each API credential SHALL belong to one tenant, and its secret SHALL be disclosed only by the command that issues it.
 
 #### Scenario: Secret shown once
 - **WHEN** an API credential is issued and API credentials are later listed
-- **THEN** the issuing response contains the secret and the listing does not
+- **THEN** the command that issues it prints the secret, and the listing does not
 
 ### Requirement: Secrets the kernel compares
 The kernel SHALL store the secret of an API credential and a candidate session token only as a digest, from which neither can be read.
@@ -87,7 +87,7 @@ Each write scope SHALL authorise:
 - **THEN** the kernel refuses the request and names `deliveries:write`, and the attempt's review is as before
 
 ### Requirement: One client that starts attempts
-The kernel SHALL refuse to issue an API credential with `attempts:write` to a tenant that has another with it which is neither revoked nor expired, naming that one, unless the request says that both are wanted. This SHALL hold for the command and for the operator endpoint, and for two requests at once.
+The kernel SHALL refuse to issue an API credential with `attempts:write` to a tenant that has another with it which is neither revoked nor expired, naming that one, unless the command says that both are wanted. This SHALL hold for two commands at once.
 
 #### Scenario: Second client of a tenant
 - **WHEN** an operator issues a tenant that has a valid API credential with `attempts:write` another with it
@@ -106,7 +106,7 @@ The kernel SHALL refuse to issue an API credential with `attempts:write` to a te
 - **THEN** the kernel issues it
 
 #### Scenario: Two issued at once
-- **WHEN** two requests at once each issue a credential with `attempts:write` to a tenant without one
+- **WHEN** two commands at once each issue a credential with `attempts:write` to a tenant without one
 - **THEN** one is issued, and the other refused, naming it
 
 ### Requirement: Candidate session tokens
@@ -134,27 +134,8 @@ A candidate session token SHALL expire 12 hours after it is issued, and SHALL NO
 - **WHEN** a candidate session token is used 12 hours and 1 second after it was issued
 - **THEN** the kernel refuses the request as unauthenticated
 
-### Requirement: Operator endpoints
-The kernel SHALL expose operator endpoints to create, list, retrieve, suspend, and reinstate tenants, to read the use of each, and to issue, list, retrieve, and revoke their API credentials.
-
-#### Scenario: Tenant created by a control plane
-- **WHEN** a request with the operator credential creates a tenant and issues an API credential for it
-- **THEN** that API credential authenticates requests for the new tenant
-
-#### Scenario: Listing tenants
-- **WHEN** the operator creates the tenants `Northfield` and `Southfield` and lists tenants
-- **THEN** the list holds both, each with its identifier, its name, and the database that holds it
-
-#### Scenario: Retrieving a tenant and an API credential
-- **WHEN** the operator creates the tenant `Northfield`, issues it an API credential, and retrieves each
-- **THEN** the tenant is returned as its creation answered, and the credential as its issuing answered without its secret
-
-#### Scenario: Reinstating a tenant
-- **WHEN** a suspended tenant is reinstated
-- **THEN** requests with its API credentials are accepted again
-
 ### Requirement: Tenant placement
-In an installation with several databases, the request that creates a tenant SHALL name the database that holds it, and the tenant's data SHALL be stored only on that database. A creation that is refused SHALL leave no data of the tenant on that database, and one naming a database the installation does not configure SHALL be refused.
+In an installation with several databases, the command that creates a tenant SHALL name the database that holds it, and the tenant's data SHALL be stored only on that database. A creation that is refused SHALL leave no data of the tenant on that database, and one naming a database the installation does not configure SHALL be refused.
 
 #### Scenario: Tenant created on a named database
 - **WHEN** the operator creates a tenant on the database `eu_2` of an installation configured with `main` and `eu_2`, and the tenant creates a delivery
@@ -162,33 +143,14 @@ In an installation with several databases, the request that creates a tenant SHA
 
 #### Scenario: Creation whose directory entry fails
 - **WHEN** the operator creates a tenant on the database `eu_2` and the entry in the tenant directory on `main` cannot be written
-- **THEN** the request is refused, and `eu_2` holds no row of the tenant
+- **THEN** the command fails, and `eu_2` holds no row of the tenant
 
 #### Scenario: Database not configured
 - **WHEN** the operator creates a tenant on the database `eu_2` of an installation configured with `main` alone
-- **THEN** the request is refused, naming the database, and no tenant is created
-
-### Requirement: Operator credential
-The operator endpoints SHALL be authorised only by an operator credential that is set by configuration and differs from every API credential, and the operator credential SHALL authorise no other endpoint. It SHALL have 43 characters or more, those of 32 random bytes in base64, and while none is set the kernel SHALL refuse every request to an operator endpoint.
-
-#### Scenario: API credential on an operator endpoint
-- **WHEN** an API credential is used to list tenants
-- **THEN** the kernel refuses the request
-
-#### Scenario: Operator credential on a management endpoint
-- **WHEN** the operator credential is used to list deliveries
-- **THEN** the kernel refuses the request
-
-#### Scenario: Short operator credential
-- **WHEN** a kernel is started with an operator credential of 42 characters
-- **THEN** it exits with status 2 before it serves, naming `PROVATIA_OPERATOR_CREDENTIAL`
-
-#### Scenario: No operator credential
-- **WHEN** a kernel configured without an operator credential receives a request to an operator endpoint
-- **THEN** it refuses the request as unauthenticated
+- **THEN** the command is refused, naming the database, and no tenant is created
 
 ### Requirement: Use of a tenant
-The kernel SHALL return to the operator, for a tenant and a month in UTC, how many attempts of the tenant started in it, previews left out, and how many bytes the tenant's content and candidate files take at the moment of the request, each stored object counted once. The answer SHALL name no candidate, no content, and no delivery.
+The kernel SHALL print to the operator, for a tenant and a month in UTC, how many attempts of the tenant started in it, previews left out, and how many bytes the tenant's content and candidate files take at that moment, each stored object counted once. The answer SHALL name no candidate, no content, and no delivery.
 
 #### Scenario: Attempts on both sides of a month's end
 - **WHEN** a tenant starts 3 attempts and 1 preview on 30 November 2026 and 2 attempts on 1 December, all in UTC, and the operator reads its use of `2026-11`
@@ -210,22 +172,22 @@ The erasure of a candidate and the deletion of a delivery SHALL leave the attemp
 - **THEN** the use of that month states 5 attempts, and 4,000,000 bytes fewer than before
 
 ### Requirement: Months whose use can be read
-The kernel SHALL refuse with 422, naming `month`, a month whose first day in UTC lies more than 89 days back, whose events may be gone (`specs/kernel/events` "Events kept for 90 days"), and one that has not begun.
+The kernel SHALL refuse a month whose first day in UTC lies more than 89 days back, whose events may be gone (`specs/kernel/events` "Events kept for 90 days"), and one that has not begun, saying which of the two it is.
 
 #### Scenario: Month that is too long ago
 - **WHEN** the operator reads on 15 December 2026 the use of `2026-08`, and then that of `2026-11`
-- **THEN** the kernel refuses the first, naming `month`, and answers the second
+- **THEN** the kernel refuses the first and answers the second
 
 ### Requirement: Tenant suspension
-From the answer to a tenant's suspension on, every kernel instance SHALL refuse every request it receives with the tenant's API credentials, candidate session tokens, or asset URLs as forbidden with the code `tenant_suspended`, a request whose secret is invalid being refused as unauthenticated instead. A request received before, such as one that waits for a change, SHALL be answered as an active tenant's.
+Once the command that suspends a tenant has ended, and until one reinstates it, every kernel instance SHALL refuse every request it receives with the tenant's API credentials, candidate session tokens, or asset URLs as forbidden with the code `tenant_suspended`, a request whose secret is invalid being refused as unauthenticated instead. A request received before, such as one that waits for a change, SHALL be answered as an active tenant's.
 
 #### Scenario: Suspended tenant
 - **WHEN** a request to create a delivery is made with an API credential of a suspended tenant
 - **THEN** the kernel refuses it with 403 and the code `tenant_suspended`, and no delivery is created
 
-#### Scenario: Suspension seen by another instance
-- **WHEN** a tenant is suspended through one kernel instance, and a request with its API credential then reaches another instance
-- **THEN** the other instance refuses the request
+#### Scenario: Reinstating a tenant
+- **WHEN** a suspended tenant is reinstated
+- **THEN** requests with its API credentials are accepted again
 
 #### Scenario: Asset URL of a suspended tenant
 - **WHEN** an asset URL of a suspended tenant is retrieved within its validity
@@ -247,18 +209,18 @@ The kernel SHALL keep the data of a suspended tenant, and its times and its queu
 - **THEN** listing its deliveries returns the same two deliveries
 
 ### Requirement: Suspension that fails half-way
-When a database fails while the kernel suspends or reinstates a tenant, the kernel SHALL show the tenant as suspended only while it refuses the tenant's requests, and SHALL complete the change when the same request is given again, with its idempotency key or without.
+When a database fails while the kernel suspends or reinstates a tenant, the kernel SHALL show the tenant as suspended only while it refuses the tenant's requests, and SHALL complete the change when the same command is given again.
 
 #### Scenario: Suspension not recorded in the tenant directory
 - **WHEN** a tenant on the database `eu_2` is suspended, and `main` refuses the commit in the tenant directory
-- **THEN** the operator's request is answered with 500, and the tenant is shown as `active` while its requests are refused, until the suspension given again shows it as `suspended`
+- **THEN** the command fails, and the tenant is shown as `active` while its requests are refused, until the suspension given again shows it as `suspended`
 
 #### Scenario: Reinstatement not recorded on the tenant's database
 - **WHEN** the tenant is reinstated, and `eu_2` refuses the commit
-- **THEN** the operator's request is answered with 500, and the tenant is shown as `active` while its requests are refused, until the reinstatement given again has them accepted
+- **THEN** the command fails, and the tenant is shown as `active` while its requests are refused, until the reinstatement given again has them accepted
 
 ### Requirement: Tenant deletion
-The kernel SHALL delete a tenant at the operator's command line, and through no endpoint, with everything it holds of it: its entry in the tenant directory, API credentials, content, deliveries, attempts, results, events, and objects in the object store. It SHALL refuse, naming how many there are and changing nothing, while a delivery of the tenant is open or an attempt of it is not completed, unless the command says that they are deleted too.
+The kernel SHALL delete a tenant at the operator's command line with everything it holds of it: its entry in the tenant directory, API credentials, content, deliveries, attempts, results, events, and objects in the object store. It SHALL refuse, naming how many there are and changing nothing, while a delivery of the tenant is open or an attempt of it is not completed, unless the command says that they are deleted too.
 
 #### Scenario: Tenant deleted
 - **WHEN** the operator deletes a tenant whose deliveries are closed and whose attempts are completed, one with a candidate file, on an installation that holds another tenant
@@ -281,7 +243,7 @@ From the start of a tenant's deletion the kernel SHALL refuse its requests as th
 
 #### Scenario: Deletion interrupted
 - **WHEN** the deletion of a tenant with an open delivery stops once some of its rows are deleted, and the operator gives the command again without saying that what is open is deleted too
-- **THEN** the tenant is listed as `deleting` in between, reinstating it and reading its use are refused with 409 and the code `tenant_deleting`, and the second command deletes what is left
+- **THEN** the tenant is listed as `deleting` in between, reinstating it and reading its use are refused, and the second command deletes what is left
 
 #### Scenario: Deletion given again
 - **WHEN** the operator deletes a tenant that is already deleted
@@ -293,7 +255,7 @@ From the start of a tenant's deletion the kernel SHALL refuse its requests as th
 
 #### Scenario: Object written during the deletion
 - **WHEN** a request accepted before a tenant's deletion began writes an object of it after the deletion has ended
-- **THEN** the first collection that begins 45 minutes or more after the object was written removes it
+- **THEN** the first collection that begins 1 hour or more after the object was written removes it
 
 ### Requirement: Reading the API credential of a request
 The kernel SHALL return, to a request that carries an API credential and whatever its scopes, that API credential's identifier, tenant, scopes, and expiry, and no secret.

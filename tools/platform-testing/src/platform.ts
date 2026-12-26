@@ -17,10 +17,12 @@ import {
 } from "@provatia/browser-testing/services";
 import {
   kernelUrl,
-  operatorCredential,
   requiredEnvironmentVariable,
 } from "@provatia/kernel-testing/environment";
-import { sendToKernel } from "@provatia/kernel-testing/requests";
+import {
+  createTenant,
+  issueCredential,
+} from "@provatia/kernel-testing/operator";
 
 /**
  * The key the platform seals its secrets with in the tests: that of
@@ -96,24 +98,10 @@ function command(args: readonly string[], input = ""): string {
  * Creates an organisation bound to a tenant of its own, and returns its
  * identifier.
  */
-async function createOrganization(): Promise<string> {
-  const tenant = await sendToKernel(
-    kernelUrl(),
-    operatorCredential(),
-    "POST",
-    "/v1/tenants",
-    { name: "Platform suite", database: "main" },
-  );
-  const credential = await sendToKernel(
-    kernelUrl(),
-    operatorCredential(),
-    "POST",
-    `/v1/tenants/${String(tenant["id"])}/credentials`,
-    { scopes: CREDENTIAL_SCOPES },
-  );
+function createOrganization(): string {
   return command(
     ["organization", "create", "--name", "Northfield Examinations Board"],
-    String(credential["secret"]),
+    issueCredential(createTenant("Platform suite"), CREDENTIAL_SCOPES),
   );
 }
 
@@ -127,7 +115,7 @@ export async function startPlatform(
 ): Promise<() => Promise<void>> {
   const url = `http://127.0.0.1:${port}/`;
   process.env["PROVATIA_PLATFORM_PUBLIC_URL"] = url;
-  process.env[ORGANIZATION_VARIABLE] = await createOrganization();
+  process.env[ORGANIZATION_VARIABLE] = createOrganization();
   const service = startService(EXECUTABLE, ["serve"], {
     ...environment(),
     PROVATIA_PLATFORM_LISTEN_ADDRESS: new URL(url).host,

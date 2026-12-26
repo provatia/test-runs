@@ -24,6 +24,7 @@ use provatia_service_testing::{
     CONNECT_TIMEOUT, LocalServer, TOTAL_TIMEOUT, TestDatabase, http_client, output, remove_on_drop,
 };
 use reqwest::Url;
+use serde_json::Value;
 use sqlx::PgPool;
 use time::OffsetDateTime;
 use tokio::net::TcpStream;
@@ -41,10 +42,9 @@ const PROCESS_DEADLINE: Duration = Duration::from_secs(30);
 /// a bucket.
 const S3_ENDPOINT: &str = "PROVATIA_TEST_S3_ENDPOINT";
 
-/// The variables whose values a kernel's records may not hold: the
-/// operator credential, and the keys CAT engine credentials are sealed with.
-const SECRET_VARIABLES: [&str; 3] = [
-    configuration::OPERATOR_CREDENTIAL,
+/// The variables whose values a kernel's records may not hold: the keys CAT
+/// engine credentials are sealed with.
+const SECRET_VARIABLES: [&str; 2] = [
     configuration::CAT_CREDENTIAL_KEY,
     configuration::SECOND_CAT_CREDENTIAL_KEY,
 ];
@@ -60,10 +60,6 @@ const KERNEL_BINARY: &str = env!("CARGO_BIN_EXE_provatia-kernel");
 /// tenant directory's pool, and the two of its notifications, so a pool of
 /// 8 holds what the most demanding test uses.
 const POOL_SIZE: &str = "8";
-
-/// The operator credential every installation is configured with.
-pub(crate) const CONFIGURED_OPERATOR_CREDENTIAL: &str =
-    "operator-credential-of-the-kernel-s-tests-4b9e7d21c6";
 
 /// The object store backends of the kernel, on each of which the tests of
 /// storage run.
@@ -294,13 +290,6 @@ impl Installation {
         self.spawn_with(binary, self.variables()).await
     }
 
-    /// [`Self::spawn`], with no operator credential configured.
-    pub(crate) async fn spawn_without_operator_credential(&self) -> KernelProcess {
-        let mut environment = self.variables();
-        environment.retain(|(name, _)| name != configuration::OPERATOR_CREDENTIAL);
-        self.spawn_with(Path::new(KERNEL_BINARY), environment).await
-    }
-
     /// What the clients of the installation's kernels sent or received that
     /// its records may not hold.
     pub(crate) fn sensitive_texts(&self) -> Texts {
@@ -395,6 +384,14 @@ impl Installation {
         Self::run_with(Path::new(KERNEL_BINARY), arguments, environment)
     }
 
+    /// The JSON objects that [`Self::run`] prints, each on a line of its own.
+    pub(crate) fn objects(&self, arguments: &[&str]) -> Vec<Value> {
+        self.run(arguments)
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("each line is a JSON object"))
+            .collect()
+    }
+
     /// [`Self::run`], configured with the installation's object store too.
     pub(crate) fn run_with_stores(&self, arguments: &[&str]) -> String {
         self.run_build(Path::new(KERNEL_BINARY), arguments)
@@ -461,8 +458,7 @@ impl Installation {
         let mut lines = Vec::new();
         let record = tokio::time::timeout(PROCESS_DEADLINE, async {
             while let Some(line) = received.recv().await {
-                let record: serde_json::Value =
-                    serde_json::from_str(&line).expect("a log record is JSON");
+                let record: Value = serde_json::from_str(&line).expect("a log record is JSON");
                 lines.push(line);
                 if record["message"] == "listening" {
                     return record;
@@ -553,8 +549,8 @@ impl Installation {
             .expect("the configuration is valid")
     }
 
-    /// The variables that configure the installation's databases and their
-    /// pool size, its object store, and the operator credential.
+    /// The variables that configure the installation's databases, their pool
+    /// size, and its object store.
     fn variables(&self) -> Vec<(String, String)> {
         self.databases
             .iter()
@@ -571,16 +567,10 @@ impl Installation {
                 (variable, database.url().to_owned())
             })
             .chain(self.object_store.variables())
-            .chain([
-                (
-                    configuration::DATABASE_POOL_SIZE.to_owned(),
-                    POOL_SIZE.to_owned(),
-                ),
-                (
-                    configuration::OPERATOR_CREDENTIAL.to_owned(),
-                    CONFIGURED_OPERATOR_CREDENTIAL.to_owned(),
-                ),
-            ])
+            .chain([(
+                configuration::DATABASE_POOL_SIZE.to_owned(),
+                POOL_SIZE.to_owned(),
+            )])
             .collect()
     }
 }

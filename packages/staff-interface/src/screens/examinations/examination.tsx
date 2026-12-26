@@ -13,6 +13,7 @@ import { RefusalNotice } from "../../api/refusal.tsx";
 import { Highlight, Popover, Row, Rows } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { focusHeading } from "../../heading.ts";
+import { byName } from "../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { ChangesLink, seesChanges } from "../../navigation/changes-link.tsx";
@@ -304,7 +305,7 @@ export function ExaminationScreen({
     cohort_scores: scores = [],
   } = value;
   const stage = stageOf(value);
-  const rooms = roomsOf(value, []);
+  const rooms = roomsOf(value, [], language);
   const path = `/examinations/${id}`;
   const { scopes } = me;
   const changes = changesWhole(me, value);
@@ -331,7 +332,7 @@ export function ExaminationScreen({
     ...(!scopes.includes("invigilation:read") || !isHeld
       ? []
       : !coversWhole(me, value)
-        ? value.rooms
+        ? byName(value.rooms, ({ name }) => name, language)
             .filter(
               ({ name }) =>
                 state === "closed" ||

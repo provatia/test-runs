@@ -372,7 +372,8 @@ export function CandidatesImport({
   const { headings, rules } = listEntryStrings.useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const { written, listRuleOf } = useScores();
-  const titles = new Intl.ListFormat(useLanguage());
+  const language = useLanguage();
+  const titles = new Intl.ListFormat(language);
   const needs = examination.candidate_needs ?? NO_NEEDS;
   const scores = me.scopes.includes("results:write") ? needs.scores : [];
   const scoreName = namingOf(scores);
@@ -521,7 +522,7 @@ export function CandidatesImport({
     );
     saveFile(workbook, `${words.list.fileName}.xlsx`);
   };
-  const rooms = roomsOf(examination, []).map(({ name }) => name);
+  const rooms = roomsOf(examination, [], language).map(({ name }) => name);
   const newRoomsOf = (rows: readonly ListRow[]) =>
     rooms.length === 0
       ? []

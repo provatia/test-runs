@@ -17,15 +17,14 @@ use serde_json::Value;
 
 /// The members of a JSON body whose text values a record may not hold: a
 /// candidate identifier, a PNP document, a candidate's comment, CAT engine
-/// credentials, an API credential's secret, a candidate session token, and
-/// an item's markup, a content body as the candidate is shown it.
-const SENSITIVE_MEMBERS: [&str; 8] = [
+/// credentials, a candidate session token, and an item's markup, a content
+/// body as the candidate is shown it.
+const SENSITIVE_MEMBERS: [&str; 7] = [
     "candidate",
     "pnp_document",
     "comment",
     "client_id",
     "client_secret",
-    "secret",
     "token",
     "markup",
 ];

@@ -13,11 +13,8 @@ import { CREDENTIAL_SCOPES } from "@provatia/platform-testing/platform";
 
 import { BUDGETS, type Operation } from "../k6/budgets.ts";
 import type { Attempt, Instance, Load } from "../k6/script-input.ts";
-import { ADDRESSES } from "./environment.ts";
+import { ADDRESSES, compose, query } from "./environment.ts";
 import { generatedPackage, type GeneratedTest } from "./generated-test.ts";
-
-/** The operator credential that `environment/compose.yaml` sets. */
-const OPERATOR_CREDENTIAL = "performance-performance-performance-performance";
 
 /** Both instances, for a load that is spread over them. */
 export const INSTANCES: readonly Instance[] = ["kernel-1", "kernel-2"];
@@ -53,31 +50,41 @@ export function send(
   return sendToKernel(ADDRESSES[instance], bearerToken, method, path, body);
 }
 
-/** Issues an API credential of `tenant` with `scopes`. */
-export async function issueCredential(
-  tenant: string,
-  scopes: readonly string[],
-): Promise<string> {
-  const issued = await send(
-    OPERATOR_CREDENTIAL,
-    "POST",
-    `/v1/tenants/${tenant}/credentials`,
-    { scopes },
-  );
-  return issued["secret"] as string;
+/** What the kernel's command `args` prints. */
+function command(...args: string[]): Promise<string> {
+  return compose(["exec", "-T", "kernel-1", "provatia-kernel", ...args]);
 }
 
 /** Creates a tenant. */
 export async function prepareTenant(): Promise<Tenant> {
-  const created = await send(OPERATOR_CREDENTIAL, "POST", "/v1/tenants", {
-    name: "Performance",
-    database: "main",
-  });
-  const tenant = created["id"] as string;
-  return {
-    tenant,
-    credential: await issueCredential(tenant, CREDENTIAL_SCOPES),
-  };
+  const tenant = await command("tenant", "create", "--name", "Performance");
+  const credential = await command(
+    ...["credential", "issue", "--tenant", tenant],
+    ...CREDENTIAL_SCOPES.map((scope) => `--scope=${scope}`),
+  );
+  return { tenant, credential };
+}
+
+/**
+ * Issues `count` API credentials of `tenant` that read its event log, stored
+ * as the command stores one: it would take minutes for a thousand.
+ */
+export async function issueFollowers(
+  tenant: string,
+  count: number,
+): Promise<string[]> {
+  const issued = await query(
+    `WITH issued AS (
+       SELECT 'pvk_${tenant}_' || encode(sha256(number::text::bytea), 'hex') AS secret
+       FROM generate_series(1, ${String(count)}) AS number
+     ), stored AS (
+       INSERT INTO api_credentials (tenant_id, credential_id, secret_digest, scopes)
+       SELECT tenant_id, gen_random_uuid(), sha256(secret::bytea), '{events:read}'
+       FROM tenants, issued
+     )
+     SELECT secret FROM issued`,
+  );
+  return issued.flat();
 }
 
 /** Creates a tenant, and delivers `test` in it, until `endsAt` if given. */

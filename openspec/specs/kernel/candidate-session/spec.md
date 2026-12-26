@@ -471,6 +471,17 @@ The kernel SHALL accept a file as the response to an upload or drawing interacti
 - **WHEN** a candidate uploads a PNG image to an upload interaction that accepts only PDF
 - **THEN** the kernel refuses the upload
 
+### Requirement: Time for a candidate file
+A candidate file SHALL have 27 minutes to arrive, in which one of 20 MB does at 100 kbit/s, which each of 100 candidates has of 10 Mbit/s they share. The kernel SHALL refuse one that is not whole by then with 413 and the code `body_too_slow`, which tells the player that the file is too long for the candidate's connection, and SHALL keep nothing of it.
+
+#### Scenario: File over a slow line
+- **WHEN** a candidate uploads a file of 20 MB that arrives at 100 kbit/s
+- **THEN** the kernel stores it whole, after 1,600 seconds
+
+#### Scenario: File over a line too slow for it
+- **WHEN** a candidate uploads a file of 20 MB that arrives at 80 kbit/s
+- **THEN** the kernel refuses it with 413 and `body_too_slow` after 27 minutes, and keeps nothing of it
+
 ### Requirement: Access to candidate files
 The kernel SHALL make a candidate file retrievable only with a candidate session token of the attempt it was uploaded in, and by clients of the tenant holding `results:read`.
 

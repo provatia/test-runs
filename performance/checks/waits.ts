@@ -12,7 +12,7 @@ import type { Check } from "../lib/check.ts";
 import { ADDRESSES, COMPOSE } from "../lib/environment.ts";
 import {
   type Delivery,
-  issueCredential,
+  issueFollowers,
   prepareDelivery,
   send,
   SMALL_TEST_ITEMS,
@@ -189,10 +189,9 @@ export const waitingRequests: Check = {
     const clients = await holdWaiting(
       "`kernel/performance#A thousand clients following the event log`",
       "kernel-1",
-      await forEachOf(Array.from({ length: short ? 50 : 1000 }), async () => ({
-        path,
-        bearerToken: await issueCredential(delivery.tenant, ["events:read"]),
-      })),
+      (await issueFollowers(delivery.tenant, short ? 50 : 1000)).map(
+        (bearerToken) => ({ path, bearerToken }),
+      ),
     );
     return [candidates, clients];
   },

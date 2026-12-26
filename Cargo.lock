@@ -2645,6 +2645,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hyper",
  "hyper-util",
+ "nix 0.32.0",
  "opentelemetry",
  "opentelemetry-http",
  "opentelemetry-otlp",

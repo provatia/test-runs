@@ -65,7 +65,11 @@ async function settingsShown(
   held = SIMAK,
 ): Promise<HTMLElement> {
   answerRequests((path) =>
-    path.startsWith("/v1/tests/tst_1") ? held : examination,
+    path.startsWith("/v1/tests/tst_1")
+      ? held
+      : path === "/v1/groups"
+        ? { data: [] }
+        : examination,
   );
   const { host } = showScreen(
     <ChangeExamination id={examination.id} scopes={scopes} />,
@@ -981,7 +985,9 @@ test.for([
         ? outline.answer
         : path === "/v1/tests/tst_1"
           ? { ...SIMAK, version: 2 }
-          : DRAFT,
+          : path === "/v1/groups"
+            ? { data: [] }
+            : DRAFT,
     );
     const { host } = showScreen(
       <>

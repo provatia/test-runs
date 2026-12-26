@@ -110,11 +110,19 @@ The screen that creates an examination SHALL say, before it is created, until wh
 - **THEN** the screen says that the time has passed and that nobody could start, and says until when they can once tomorrow is chosen
 
 ### Requirement: Groups of a new examination
-The screen that creates an examination SHALL let one group or several be chosen to take it, or nobody yet. It SHALL propose a title that names the test and, where they fit, the groups, and SHALL enter the candidates of each group once the examination is created. Of a group that is not entered it SHALL say so by its name, and SHALL enter the others.
+The screen that creates an examination SHALL let one group, several, or all of them be chosen to take it, or nobody yet, and SHALL find groups by a part of their names. It SHALL propose a title that names the test and, where they are at most five and fit, the groups, and SHALL enter the candidates of each group once the examination is created. Of a group that is not entered it SHALL say so by its name, and SHALL enter the others.
 
 #### Scenario: Try-out for two classes
 - **WHEN** a coordinator chooses the groups "Class A" and "Class B" and creates an examination of the test "Try-out 1"
 - **THEN** it is titled "Try-out 1, Class A, Class B", and holds the candidates of both classes, each once
+
+#### Scenario: Ten classes at once
+- **WHEN** a coordinator whose organisation has the groups X-1 to X-10 chooses all of them for an examination of the test "Mars"
+- **THEN** one press chooses them, the sentence says "10 groups", and the examination is titled "Mars" and holds the candidates of the ten
+
+#### Scenario: Classes of one year
+- **WHEN** an organisation has the classes 1 to 4 of the years X, XI, and XII, and a coordinator who has chosen X-2 looks for "xi-" and chooses all that are found
+- **THEN** X-2, XI-1, XI-2, XI-3, and XI-4 are chosen
 
 #### Scenario: Second of three groups not entered
 - **WHEN** the connection is lost while the second of three groups is entered, and is there again for the third

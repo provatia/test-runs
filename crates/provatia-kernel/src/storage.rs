@@ -77,14 +77,9 @@ const REPEATS: RetryConfig = RetryConfig {
 /// reference device of `specs/player/performance` at its 1.6 Mbit/s, since
 /// an asset is read from the store as the candidate's browser receives it.
 pub(crate) const TOTAL_TIMEOUT: Duration = Duration::from_secs(600);
-/// How long a request has, from starting to write an object, to commit the row
-/// that names it: 10 minutes for the write, as long as receiving an upload's
-/// body may take (`provatia_api::MAX_BODY_READ_TIME`) and as one request to an
-/// S3-compatible service may ([`TOTAL_TIMEOUT`]), and 5 minutes, chosen, for
-/// the transaction. A request past it commits nothing, so that an object last
-/// written longer ago that no row names will never be named
-/// (`specs/kernel/operations` "Object store collection").
-pub(crate) const NAMING_DEADLINE: Duration = Duration::from_mins(15);
+/// How long a request has to commit the row that names an object, beyond the
+/// time it may take to write it: 5 minutes. Chosen, not measured.
+const NAMING_TIME: Duration = Duration::from_mins(5);
 
 /// Where the object store holds an asset's bytes: their SHA-256 digest, and
 /// the object of the write that stored them, as the columns `digest` and
@@ -108,15 +103,18 @@ impl AssetObject {
     }
 }
 
-/// The deadline of the transaction that names what a request wrote,
-/// [`NAMING_DEADLINE`] after the request began to write.
+/// The deadline of the transaction that names what a request wrote. A request
+/// past it commits nothing, so that an object that no row names, last written
+/// longer ago, will never be named (`specs/kernel/operations` "Object store
+/// collection").
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Naming(tokio::time::Instant);
 
 impl Naming {
-    /// The deadline of a request that begins to write now.
-    pub(crate) fn begin() -> Self {
-        Self(tokio::time::Instant::now() + NAMING_DEADLINE)
+    /// The deadline of a request that begins to write now and may take
+    /// `writing` to do so: [`NAMING_TIME`] after that.
+    pub(crate) fn begin(writing: Duration) -> Self {
+        Self(tokio::time::Instant::now() + writing + NAMING_TIME)
     }
 
     /// The result of `naming`, the transaction that names what the request
@@ -569,6 +567,17 @@ impl Storage {
     }
 }
 
+#[cfg(test)]
+impl Storage {
+    /// An object store in the memory of the process.
+    pub(crate) fn in_memory() -> Self {
+        Self {
+            store: Arc::new(object_store::memory::InMemory::new()),
+            directory: None,
+        }
+    }
+}
+
 impl fmt::Debug for Storage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Storage({})", self.store)
@@ -809,17 +818,15 @@ mod tests {
     /// answered.
     #[tokio::test(start_paused = true)]
     async fn a_transaction_that_has_not_committed_by_the_deadline_is_late() {
-        let naming = Naming::begin();
-        let in_time = naming.within(async { Ok::<_, NamingLate>(()) }).await;
-        assert!(in_time.is_ok());
-        let naming = Naming::begin();
-        let late = naming
-            .within(async {
-                tokio::time::sleep(NAMING_DEADLINE + Duration::from_secs(1)).await;
+        let writing = Duration::from_mins(10);
+        for (seconds, in_time) in [(15 * 60 - 1, true), (15 * 60 + 1, false)] {
+            let naming = Naming::begin(writing);
+            let named = naming.within(async {
+                tokio::time::sleep(Duration::from_secs(seconds)).await;
                 Ok::<_, NamingLate>(())
-            })
-            .await;
-        assert!(late.is_err());
+            });
+            assert_eq!(named.await.is_ok(), in_time, "{seconds} s");
+        }
     }
 
     /// The bucket `assets` of the service at `address`.

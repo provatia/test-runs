@@ -125,7 +125,7 @@ export function AbsentCandidates({
       return;
     }
     const examination = read.value;
-    const [only, ...more] = roomsOf(examination, []);
+    const [only, ...more] = roomsOf(examination, [], language);
     if (inRoom === undefined && more.length > 0) {
       setWithRooms(examination);
       focusHeading();
@@ -180,7 +180,7 @@ export function AbsentCandidates({
   );
 
   if (withRooms !== undefined) {
-    const rooms = roomsOf(withRooms, []);
+    const rooms = roomsOf(withRooms, [], language);
     return (
       <Page
         title={words.title}

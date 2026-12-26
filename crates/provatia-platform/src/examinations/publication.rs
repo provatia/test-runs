@@ -614,6 +614,7 @@ mod tests {
     use super::*;
     use crate::examinations::ExaminationSettings;
     use crate::examinations::window::Window;
+    use crate::safe_exam_browser::configuration::Needs;
 
     const OPENS_AT: OffsetDateTime = datetime!(2027-01-11 08:00 UTC);
     const CLOSES_AT: OffsetDateTime = datetime!(2027-01-11 12:00 UTC);
@@ -666,8 +667,13 @@ mod tests {
             url("https://platform.example/candidate/"),
             url("https://kernel.example/"),
         );
-        let configuration =
-            |microphone| Configuration::new(draft.id, (&candidate, &kernel), "abc", microphone);
+        let configuration = |microphone| {
+            let needs = Needs {
+                microphone,
+                files: false,
+            };
+            Configuration::new(draft.id, (&candidate, &kernel), "abc", needs)
+        };
         let first = key_of(&draft, &key, None, &[]);
         assert_eq!(first, key_of(&examination(None, 2), &key, None, &[]));
         assert!(first.starts_with(&draft.id.to_string()));

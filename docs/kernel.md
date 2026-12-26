@@ -4,7 +4,7 @@ How the kernel works, the binary `provatia-kernel`, for whoever builds on it or 
 
 ```mermaid
 flowchart LR
-  clients["Clients, operators, and candidates' browsers"] --> instances["Kernel instances, each serving any request"]
+  clients["Clients and candidates' browsers"] --> instances["Kernel instances, each serving any request"]
   instances --> main[("main: tenant directory, leases, and tenants")]
   instances --> further[("Further databases, for tenants")]
   instances --> store[("Object store: assets and candidate files")]
@@ -26,6 +26,30 @@ Three layers keep tenants apart, and each has tests that fail without it:
 | The policies | Row-level security, forced on every table that names a tenant, shows a transaction only the rows of the tenant it acts for, so a query without a condition on the tenant answers `not_found` for another's |
 | The roles | A transaction takes a role that may do only its work, as `provatia_tenant` for a tenant's data and `provatia_directory` for the directory |
 
+A tenant has one client that starts attempts, since whoever holds a second API credential with `attempts:write` starts attempts in every delivery of the tenant, those of the other client included. While one is neither revoked nor expired, `credential issue` refuses another and names the first: create a tenant for the new client. To replace the credential of the client there is, issue the second with `--even-if-another-starts-attempts`, and revoke the first once the client has it.
+
+### What a tenant uses
+
+`provatia-kernel tenant usage --tenant <tenant> --month 2026-11` prints what a tenant used in a month in UTC, by which to bill it:
+
+```json
+{ "month": "2026-11", "attempts_started": 1204, "stored_bytes": 734003200 }
+```
+
+| Member | Counts |
+|---|---|
+| `attempts_started` | The attempts that started in the month, previews left out. One whose candidate was erased or whose delivery was deleted since still counts |
+| `stored_bytes` | The bytes of the content and the candidate files stored now, whatever the month. An asset in several packages counts once. Responses, activity trails, results, and what the database adds to a row are left out |
+
+- Read each month soon after it ends, and keep the answer. It can be read until its first day lies 89 days back, as `2026-11` until the end of 29 January 2027, since the events it is counted by are [kept for 90 days](kernel-api/events.md#how-long-events-are-kept).
+- To bill by the bytes of a whole month, read them each day.
+
+### Suspending a tenant
+
+`provatia-kernel tenant suspend --tenant <tenant>` suspends a tenant, and `tenant reinstate` ends the suspension. Its data is kept meanwhile, and a request with a valid API credential, candidate session token, or asset URL of it is answered with `403` and `tenant_suspended`. Every instance refuses the requests it receives once the command has ended; one received before, such as a read that waits for an event, is answered. The suspension stops no time and no work asked for before: an attempt whose time ends is completed, a delivery closes at its `ends_at`, and an erasure is carried out.
+
+The state is stored on the tenant's database, where each request finds it, and in the tenant directory on `main`, which `tenant list` shows. When a database fails between the two, the command fails, and the tenant may be shown as `active` while its requests are refused, never as `suspended` while they are accepted. Give the command again to complete it.
+
 ### Deleting a tenant
 
 `provatia-kernel tenant delete --tenant <tenant>` deletes a tenant for good. While a delivery of it is open or an attempt not completed, it refuses, with exit status 2 and how many there are; `--even-if-open` deletes those too.
@@ -37,7 +61,7 @@ flowchart LR
   objects --> entry["Replace its entry in the directory by its identifier"]
 ```
 
-- Read [what the tenant used](kernel-api/operator.md#reading-the-use-of-a-tenant) first, where you bill by it: the deletion takes the events and files it is counted by.
+- Read [what the tenant used](#what-a-tenant-uses) first, where you bill by it: the deletion takes the events and files it is counted by.
 - An interrupted deletion leaves the tenant listed as `deleting`; the same command goes on with it. A tenant already deleted is left as it is, with exit status 0.
 - A request that outlasts the deletion may still write an object. The [collection](#collection) removes it, knowing the tenant's identifier as a deleted one's.
 - Calls to CAT engines not yet sent are dropped, so an engine is not told that the sections of an open delivery ended. Close the deliveries first, and wait until their attempts are completed.
@@ -61,12 +85,12 @@ A request that fails after it wrote an object leaves one that no row names, and 
 ```mermaid
 flowchart LR
   lease["Take the lease object_store_collection, 24 hours after the last collection ended"] --> roots["Delete each tenant's roots that hold no content and were added to more than 30 days ago"]
-  roots --> list["List its objects last written more than 45 minutes ago"]
+  roots --> list["List its objects last written more than an hour ago"]
   list --> check["Look for the row that names each, 1,000 at a time"]
   check --> remove["Remove those that none names, and every upload left"]
 ```
 
-No object still needed is removed, since a request commits the row that names an object within 15 minutes of starting to write it, or is refused with `temporarily_unavailable`. A tenant whose objects cannot be collected is logged as `the objects of a tenant were not collected`, and the next collection tries again.
+No object still needed is removed, since a request commits the row that names an object within 15 minutes of starting to write it, or 32 for a candidate file, or is refused with `temporarily_unavailable`. A tenant whose objects cannot be collected is logged as `the objects of a tenant were not collected`, and the next collection tries again.
 
 ## Capacity
 
@@ -318,8 +342,9 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | A statement | 30 seconds | The same |
 | A request, or work in the background, that holds a connection and hears nothing, the database server gone without closing it | 50 seconds, more than a lock and a statement may take | The request is answered `temporarily_unavailable`; the work fails, and is tried again |
 | Receiving a request's head, the wait of an idle connection included | 30 seconds | The connection is closed; a proxy in front keeps its idle connections for less |
-| Receiving a JSON body or a QTI document | 1 minute | `malformed_request` |
-| Receiving a package or a file | 10 minutes | `malformed_request` |
+| Receiving nothing of a body, and receiving a JSON body or a QTI document | 1 minute | `request_timeout`; the request can be repeated |
+| Receiving a package or an asset | 10 minutes | `body_too_slow` |
+| Receiving a candidate file | 27 minutes, in which 20 MB arrive at 100 kbit/s | `body_too_slow` |
 | Sending an export | 10 minutes | The connection is closed before the length the response states |
 | A request to the object store | 10 seconds until a read, a removal, or the beginning of an upload is answered; 2 minutes to store an asset or 5 MiB of one, to copy one, or to read one whole; 10 minutes for 5 MiB of a candidate's file, and for an asset that a browser receives | `temporarily_unavailable`, with `Retry-After: 1`, and the cause in the log |
 | A call to a CAT engine or its token endpoint | 10 seconds to look its host up, 10 seconds to connect, 30 seconds for the answer | [CAT engines](#cat-engines) |

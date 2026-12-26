@@ -48,7 +48,7 @@ jq '.errors' <<<"$refused"
 ]
 ```
 
-A package longer than 128 MiB is refused with 413 and `body_too_large`, and one for which other imports leave an instance no room with 503 and `temporarily_unavailable`: it may be repeated after the seconds that the header `Retry-After` names.
+A package longer than 128 MiB is refused with 413 and `body_too_large`, one that is not whole within 10 minutes with 413 and `body_too_slow`, and one for which other imports leave an instance no room with 503 and `temporarily_unavailable`: it may be repeated after the seconds that the header `Retry-After` names.
 
 ## Listing content
 

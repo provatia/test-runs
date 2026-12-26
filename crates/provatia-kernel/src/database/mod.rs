@@ -29,13 +29,11 @@ use crate::configuration::{ConfiguredDatabase, DatabaseConfiguration, DatabaseNa
 use crate::id::TenantId;
 
 /// The connections an instance keeps to `main` for transactions on the
-/// tenant directory, apart from the pool of tenant data. An operator request
-/// holds a directory transaction, for its idempotency key, while it opens a
-/// transaction on the tenant's database: with one pool, as many concurrent
-/// operator requests as the pool holds would each hold one connection and
-/// wait for another until the pool's acquire timeout. The other directory
-/// transactions, such as the lookup of a tenant not cached, hold their
-/// connection for one statement. The number is chosen, not measured.
+/// tenant directory, apart from the pool of tenant data, since a command
+/// that creates a tenant, or changes its state, holds one while it opens a
+/// transaction on the tenant's database. The others, such as the lookup of a
+/// tenant not cached, hold their connection for one statement. The number is
+/// chosen, not measured.
 const DIRECTORY_POOL_SIZE: u32 = 4;
 
 /// A configured database: a pool of connections to it, and what the instance

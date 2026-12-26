@@ -109,6 +109,8 @@ export const INDONESIAN: Strings = {
     attempt_started: "Sudah ada yang mulai, jadi ini tetap seperti semula.",
     attempt_suspended: "Mereka sudah dijeda.",
     body_too_large: "Ini terlalu besar.",
+    body_too_slow:
+      "Pengiriman ini terlalu lama. Kirim berkas yang lebih kecil, atau pakai koneksi yang lebih cepat.",
     cat_engine_failed:
       "Mesin CAT tidak menjawab atau menolak. Periksa alamat dan kredensialnya, lalu coba lagi.",
     cat_engine_refused:
