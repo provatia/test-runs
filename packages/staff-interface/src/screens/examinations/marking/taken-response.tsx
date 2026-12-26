@@ -26,38 +26,67 @@ import { UnscannedFiles } from "../unscanned-files.tsx";
 import { markDraft, MarkForm } from "./mark-form.tsx";
 import { awaitingOf, useTaking } from "./taking.ts";
 
-/** The marks `marks` of a response to decide between, in the order given. */
-function MarksToAdjudicate({
-  marks,
+/** What `mark`, which `label` names, gives each outcome, and its comment. */
+function MarkGiven({
+  label,
+  mark: { values, comment },
 }: {
-  readonly marks: NonNullable<TakenResponse["marks"]>;
+  readonly label: string;
+  readonly mark: NonNullable<TakenResponse["marks"]>[number];
 }): ReactNode {
   const words = examinationsStrings.useStrings().marking;
   const number = new Intl.NumberFormat(useLanguage());
   return (
-    <section className="staff-section">
-      <h2>{words.marks}</h2>
-      <p>{words.adjudicationPurpose}</p>
-      {marks.map(({ values, comment }, index) => (
-        <dl key={index} className="staff-facts">
-          {Object.entries(values).map(([outcome, value]) => (
-            <Fragment key={outcome}>
-              <dt>{words.markNumber(String(index + 1))}</dt>
-              <dd>
-                {Object.keys(values).length === 1 ? null : `${outcome}: `}
-                {number.format(value)}
-              </dd>
-            </Fragment>
-          ))}
-          {comment === undefined ? null : (
-            <>
-              <dt>{words.comment}</dt>
-              <dd className="staff-written">{comment}</dd>
-            </>
-          )}
-        </dl>
+    <dl className="staff-facts">
+      {Object.entries(values).map(([outcome, value]) => (
+        <Fragment key={outcome}>
+          <dt>{label}</dt>
+          <dd>
+            {Object.keys(values).length === 1 ? null : `${outcome}: `}
+            {number.format(value)}
+          </dd>
+        </Fragment>
       ))}
-    </section>
+      {comment === undefined ? null : (
+        <>
+          <dt>{words.comment}</dt>
+          <dd className="staff-written">{comment}</dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+/**
+ * The marks that `taken` was given: the two to decide between, in the order
+ * given, or the marker's own that a rescoring let go.
+ */
+function EarlierMarks({ taken }: { readonly taken: TakenResponse }): ReactNode {
+  const words = examinationsStrings.useStrings().marking;
+  const { marks, refused_mark: refused } = taken;
+  return (
+    <>
+      {marks === undefined ? null : (
+        <section className="staff-section">
+          <h2>{words.marks}</h2>
+          <p>{words.adjudicationPurpose}</p>
+          {marks.map((mark, index) => (
+            <MarkGiven
+              key={index}
+              label={words.markNumber(String(index + 1))}
+              mark={mark}
+            />
+          ))}
+        </section>
+      )}
+      {refused === undefined ? null : (
+        <section className="staff-section">
+          <h2>{words.refusedMark}</h2>
+          <p>{words.refusedMarkReason}</p>
+          <MarkGiven label={words.yourMark} mark={refused} />
+        </section>
+      )}
+    </>
   );
 }
 
@@ -148,19 +177,23 @@ export function TakenResponseScreen({
               />
             ) : null}
             <FileButton
-              label={words.saveFile(String(index + 1), file.mime)}
+              label={words.saveFile(
+                String(index + 1),
+                file.extension === undefined ? file.mime : `.${file.extension}`,
+              )}
               path={`/v1/responses/${taken.id}/files/${file.id}`}
-              // The marker is not given the name the candidate gave it, and
-              // the browser adds the extension of its media type.
-              name={`${taken.id}-${String(index + 1)}`}
+              // Without an extension, the browser adds that of the media type,
+              // if it knows one.
+              name={[
+                `${taken.id}-${String(index + 1)}`,
+                ...(file.extension === undefined ? [] : [file.extension]),
+              ].join(".")}
             />
           </Fragment>
         ))}
       </div>
       <div className="staff-rating">
-        {taken.marks === undefined ? null : (
-          <MarksToAdjudicate marks={taken.marks} />
-        )}
+        <EarlierMarks taken={taken} />
         <MarkForm
           taken={taken}
           onRecorded={(mark) => {

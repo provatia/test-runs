@@ -45,6 +45,7 @@ function CorrectedNote({
   const language = useLanguage();
   const list = new Intl.ListFormat(language);
   const { scoring, items = 0, differences, corrected_by: name } = content;
+  const { marks_out_of_range: marks = 0 } = content;
   const kind =
     scoring === undefined
       ? words.correctedQuestion
@@ -63,6 +64,7 @@ function CorrectedNote({
         ].join(" \u00b7 ")}
       </p>
       {items === 0 ? null : <p>{words.correctedWithIt(items)}</p>}
+      {marks === 0 ? null : <p>{words.marksOutOfRange(marks)}</p>}
       {differences.length === 0 ? null : (
         <p>
           {goesWithTest(content)

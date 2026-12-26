@@ -312,7 +312,15 @@ export function CohortScores({
   }
   const changes = changesWhole(me, value) && scopes.includes("content:read");
   return (
-    <Page title={title} parent={parent} lead={<p>{words.explanation}</p>}>
+    <Page
+      title={title}
+      parent={parent}
+      lead={
+        <p>
+          {words.explanation} {areaStrings.examinations.standardisedCompare}
+        </p>
+      }
+    >
       <RefusalNotice refusal={refusal} />
       {(value.cohort_scores ?? []).length === 0 ? null : (
         <LastComputation

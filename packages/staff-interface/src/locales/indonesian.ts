@@ -17,12 +17,6 @@ export const INDONESIAN: Strings = {
   saved: "Tersimpan.",
   undo: "Batalkan",
   whoChanged: "Siapa yang mengubah ini",
-  unscannedFiles:
-    "Berkas dari peserta tidak diperiksa dari virus. Perlindungan di komputer Anda yang harus melakukannya.",
-  refresh: "Muat ulang",
-  findPerson: "Cari nama atau nomor",
-  nobody: "Tidak ada orang di sini.",
-  nobodyFound: "Tidak ada yang bernama atau bernomor itu di sini.",
   restored: "Ini yang Anda kerjakan tadi dan belum disimpan.",
   startOver: "Buang dan mulai dari awal",
   areas: {
@@ -91,6 +85,11 @@ export const INDONESIAN: Strings = {
       hour: "Jam",
       minute: "Menit",
     },
+    /** What a date, and a time of the day, must be. */
+    rules: {
+      date: "Isi tanggal, bulan, dan tahun 4 angka yang memang ada.",
+      time: "Isi jam dari 0 sampai 23, dan menit dari 0 sampai 59.",
+    },
   },
   refused: "Ini ditolak.",
   tooManyRequests:
@@ -103,6 +102,8 @@ export const INDONESIAN: Strings = {
       "Hanya administrator yang boleh. Mungkin peran Anda berubah: muat ulang halaman ini.",
     admission_closed:
       "Waktunya sudah lewat, jadi tidak ada yang bisa mulai. Pilih waktu yang lebih akhir dulu.",
+    attempt_changed:
+      "Peserta ini mulai atau selesai mengerjakan sesudah halaman ini dibuka. Lihat keadaannya sekarang, lalu tekan lagi bila ia tetap dipindahkan.",
     attempt_not_suspended: "Mereka tidak sedang dijeda.",
     attempt_open: "Mereka sedang mengerjakan, atau pindah dari komputer lain.",
     attempt_started: "Sudah ada yang mulai, jadi ini tetap seperti semula.",
@@ -115,7 +116,9 @@ export const INDONESIAN: Strings = {
     cohort_scoring_in_progress:
       "Skor kohort sedang dihitung. Lihat lagi sebentar lagi.",
     content_in_use: "Ini sedang dipakai, jadi tidak dihapus.",
-    content_not_deliverable: "Tes ini tidak bisa ditampilkan kepada peserta:",
+    content_not_deliverable: "Tes ini tidak bisa ditampilkan kepada peserta.",
+    cross_origin_request:
+      "Ini bukan alamat instalasi ini. Buka alamat yang diberikan kepada Anda, lalu masuk di sana.",
     email_address_in_use: "Alamat email ini milik orang lain.",
     entry_exists: "Peserta ini sudah ada di ujian itu. Pilih ujian lain.",
     entry_moved: "Peserta ini sudah dipindahkan ke ujian lain.",
@@ -125,6 +128,9 @@ export const INDONESIAN: Strings = {
       "Ujian ini berubah pada saat yang sama. Lihat lagi, lalu ulangi.",
     examination_closed: "Ujian sudah ditutup, jadi ini tidak bisa dilakukan.",
     examination_not_closed: "Ujian masih dibuka. Tutup dulu.",
+    report_not_printable:
+      "Ada huruf di laporan ini yang tidak bisa dicetak. Tulis nama atau judulnya dengan huruf Latin, lalu laporan baru terbit.",
+    reports_off: "Ujian ini tidak menerbitkan laporan skor.",
     room_not_finished:
       "Masih ada peserta di ruang ini yang bisa mulai atau belum selesai. Berita acaranya ada setelah semuanya selesai.",
     examination_not_published:
@@ -140,7 +146,7 @@ export const INDONESIAN: Strings = {
     invalid_content: "Ini tidak diterima, dan tidak ada yang disimpan.",
     invalid_request: "Ada yang perlu diperbaiki.",
     item_pool_mismatch:
-      "Soal di mesin CAT berbeda dengan soal subbagiannya di tes ini:",
+      "Soal di mesin CAT berbeda dengan soal subbagiannya di tes ini.",
     kernel_unavailable:
       "Layanan yang menyimpan tes dan jawaban tidak menjawab. Coba lagi.",
     last_administrator:
@@ -188,10 +194,19 @@ export const INDONESIAN: Strings = {
       "Waktu mereka di bagian ini sudah habis, jadi tidak bisa ditambah.",
     too_many_entries:
       "Satu ujian menampung paling banyak 999.999 peserta. Buat ujian lain untuk sisanya.",
+    too_many_reports:
+      "Satu berkas memuat paling banyak 10.000 laporan skor. Jika ujiannya memakai ruang, unduh per ruang, satu demi satu.",
     too_many_rows:
       "Daftar ini lebih dari 10.000 baris. Bagi dulu, lalu masukkan tiap bagiannya.",
     unauthenticated: "Anda sudah keluar, jadi ini belum dilakukan. Ulangi.",
   },
+  fields: {
+    "/candidate_records/*":
+      "Salah satu peserta yang dipilih sudah dihapus. Muat ulang halaman ini, lalu pilih lagi.",
+    "/group": "Grup ini sudah dihapus. Pilih grup lain.",
+  },
+  technicalDetails:
+    "Jika rincian berbahasa Inggris ini kurang jelas, kirimkan kepada pengelola instalasi ini:",
   actors: {
     operator: "Operator",
     candidate: "Peserta",
@@ -215,49 +230,11 @@ export const INDONESIAN: Strings = {
       "Browser Anda tidak menyalinnya. Teksnya sudah terpilih: salin dari sini.",
     shownOnce: "Tidak ditampilkan lagi setelah Anda meninggalkan halaman ini.",
   },
-  account: {
-    title: "Akun Anda",
-    purpose: "Bahasa, kata sandi, dan tempat Anda masuk.",
-    signOut: "Keluar",
-    signOutTitle: "Keluar dan kehilangan yang belum disimpan?",
-    signOutConsequences:
-      "Ada isian di halaman lain yang belum disimpan. Isian itu masih ada bila Anda kembali ke sana sekarang.",
-    language: "Bahasa",
-    browserLanguage: "Bahasa browser Anda",
-    keys: "Tombol papan ketik mengerjakan tugas tombol di layar",
-    keysDescription:
-      "Misalnya angka yang memberi nilai. Matikan bila Anda berbicara kepada komputer, atau sering menekan tombol tanpa sengaja. Pilihan ini disimpan di browser ini.",
-    passwordHeading: "Ganti kata sandi",
-    currentPassword: "Kata sandi sekarang",
-    newPassword: "Kata sandi baru",
-    change: "Ganti kata sandi",
-    changed: "Kata sandi Anda sudah diganti. Semua browser lain sudah keluar.",
-    rules: {
-      "/current_password": "Isi kata sandi Anda sekarang.",
-      "/password": "Isi kata sandi dengan 15 sampai 128 karakter.",
-      "/code": "Isi 6 angka dari aplikasi autentikator Anda.",
-    },
-  },
   identity: {
     title: "Pastikan ini Anda",
     purpose:
       "Untuk melakukannya, isi kata sandi dan kode baru. Selama 10 menit berikutnya Anda tidak ditanya lagi.",
     confirm: "Pastikan",
-  },
-  ownSessions: {
-    heading: "Tempat Anda masuk",
-    purpose:
-      "Keluarkan yang tidak Anda kenal, atau yang tertinggal terbuka di tempat lain.",
-    browserOn: (browser, system) => `${browser} di ${system}`,
-    unknown: "Browser tidak dikenal",
-    current: "Yang ini",
-    times: (start, last) => `Masuk: ${start}. Terakhir dipakai: ${last}.`,
-    end: "Keluarkan",
-    endOf: (name) => `Keluarkan ${name}`,
-    endTitle: (name) => `Keluarkan ${name}?`,
-    endOthers: "Keluarkan semua yang lain",
-    endOthersTitle: "Keluarkan semua yang lain?",
-    ended: (count) => `Sudah keluar di ${shown(count)} browser lain.`,
   },
   roleNames: {
     administrator: "Administrator",
@@ -349,6 +326,8 @@ export const INDONESIAN: Strings = {
   },
   diagnostics: {
     heading: "Yang perlu diperbaiki di paketnya",
+    purpose:
+      "Perbaiki di tempat berkasnya dibuat, atau kirimkan daftar berbahasa Inggris ini kepada pembuatnya.",
     file: "Berkas",
     line: "Baris",
     column: "Kolom",

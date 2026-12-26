@@ -1,11 +1,12 @@
 /**
  * What candidates state of their own in one examination, such as additional
  * time, and the test of another does not take: told at the first press,
- * before they are moved or entered there.
+ * before they are moved or entered there, and again once they are moved.
  */
 import type {
   AddedEntries,
   ExaminationInFull,
+  LeftOut,
   Test,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
@@ -93,22 +94,15 @@ export function useLeftOut(
 }
 
 /**
- * What is left out of those who go, as `told`, each by the name that the test
- * of the examination `from`, which they leave, gives it.
+ * What the test of the examination `from` calls each value left out, by its
+ * place in an entry, one of `fields`.
  */
-export function LeftOutNotice({
-  told,
-  from,
-}: {
-  readonly told: Told;
-  readonly from: ExaminationInFull | undefined;
-}): ReactNode {
+function useNames(
+  from: ExaminationInFull | undefined,
+  fields: readonly string[],
+): (field: string) => string {
   const { leftOut: words, examinations } = examinationsStrings.useStrings();
-  const fields = [...told.leftOut].map(([field, count]) => {
-    const [, member, identifier = ""] = field.split("/");
-    return { field, member, identifier, count };
-  });
-  const isOfTime = fields.some(({ member }) => member === TIME);
+  const isOfTime = fields.some((field) => field.split("/")[1] === TIME);
   const test = useLoaded<Test>(
     from !== undefined && isOfTime
       ? offeredPath(from.test, from.test_version)
@@ -116,7 +110,8 @@ export function LeftOutNotice({
     { isAside: true },
   );
   const needs = from?.candidate_needs;
-  const named = ({ member, identifier }: (typeof fields)[number]) => {
+  return (field) => {
+    const [, member, identifier = ""] = field.split("/");
     const isIt = (one: { readonly identifier: string }) =>
       one.identifier === identifier;
     if (member === TIME) {
@@ -127,16 +122,66 @@ export function LeftOutNotice({
       ? examinations.chosenParts
       : calledOf(needs?.scores.find(isIt) ?? { identifier });
   };
+}
+
+/**
+ * What is left out of those who go, as `told`, each by the name that the test
+ * of the examination `from`, which they leave, gives it.
+ */
+export function LeftOutNotice({
+  told,
+  from,
+}: {
+  readonly told: Told;
+  readonly from: ExaminationInFull | undefined;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().leftOut;
+  const nameOfValue = useNames(from, [...told.leftOut.keys()]);
   return (
     <Notice tone="error">
       <div>
         <p>{words.title(told.title)}</p>
         <ul className="staff-list">
-          {fields.map((each) => (
-            <li key={each.field}>{words.of(named(each), each.count)}</li>
+          {[...told.leftOut].map(([field, count]) => (
+            <li key={field}>{words.of(nameOfValue(field), count)}</li>
           ))}
         </ul>
         <p>{words.goOn}</p>
+      </div>
+    </Notice>
+  );
+}
+
+/**
+ * What those moved from the examination `from` to the one titled `title` left
+ * behind, as the answers to their moves name it in `leftOut`. It counts
+ * nobody, since the answer to a move sent again names nothing.
+ */
+export function LeftBehindNotice({
+  leftOut,
+  title,
+  from,
+}: {
+  readonly leftOut: readonly LeftOut[];
+  readonly title: string;
+  readonly from: string;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().leftOut;
+  const fields = [...new Set(leftOut.map(({ field }) => field))];
+  const left = useLoaded<ExaminationInFull>(
+    fields.length === 0 ? undefined : `/v1/examinations/${from}`,
+    { isAside: true },
+  );
+  const nameOfValue = useNames(left.value, fields);
+  return fields.length === 0 ? null : (
+    <Notice>
+      <div>
+        <p>{words.title(title)}</p>
+        <ul className="staff-list">
+          {fields.map((field) => (
+            <li key={field}>{nameOfValue(field)}</li>
+          ))}
+        </ul>
       </div>
     </Notice>
   );

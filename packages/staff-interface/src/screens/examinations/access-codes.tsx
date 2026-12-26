@@ -11,7 +11,7 @@ import type {
   Me,
   ReplacedAccessCode,
 } from "@provatia/platform-client";
-import { type ReactNode, useCallback } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 
 import { useEvery, usePagedRows } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
@@ -41,7 +41,6 @@ import {
   holderOf,
   Slips,
   useCopyLink,
-  usePrinting,
   useSlipPhoto,
 } from "./slips.tsx";
 
@@ -131,7 +130,7 @@ function Codes({
       <RefusalNotice refusal={replacing.refusal} isOfRows />
       {codes.length < 10 && sought === "" ? null : (
         <SearchField
-          label={strings.findPerson}
+          label={words.findPerson}
           sought={sought}
           onSearch={onSearch}
         />
@@ -140,7 +139,7 @@ function Codes({
         label={words.accessCodes}
         pages={pages}
         rowKey={({ entry }) => entry}
-        emptyText={codes.length === 0 ? strings.nobody : strings.nobodyFound}
+        emptyText={codes.length === 0 ? words.nobody : words.nobodyFound}
       >
         {row}
       </Listing>
@@ -168,7 +167,7 @@ export function AccessCodeScreen({
   const disclosed = useEvery<DisclosedAccessCode>(`${path}/access-codes`);
   const room = useQuery().get("room");
   const photo = useSlipPhoto(examination.value, me);
-  const { isAwaitingPrint, print, onPhotosRead } = usePrinting();
+  const [isPrinting, setPrinting] = useState(false);
   const parent = {
     to: `/examinations/${id}`,
     title: examination.value?.title ?? strings.areas.examinations,
@@ -234,10 +233,7 @@ export function AccessCodeScreen({
         actions={
           <>
             <Button onPress={save}>{words.saveAccessCodes}</Button>
-            <Button
-              variant="primary"
-              onPress={() => print(photo.is === "printed" && codes.length > 0)}
-            >
+            <Button variant="primary" onPress={() => setPrinting(true)}>
               {words.print}
             </Button>
           </>
@@ -254,9 +250,9 @@ export function AccessCodeScreen({
         title={read.title}
         hoursIn={(held) => hoursOf(read, held)}
         photo={photo}
-        isAwaitingPrint={isAwaitingPrint}
         othersElsewhere={isBound ? words.otherRoomsPrinted : undefined}
-        onPhotosRead={onPhotosRead}
+        isPrinting={isPrinting}
+        setPrinting={setPrinting}
       />
     </>
   );

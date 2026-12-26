@@ -87,7 +87,7 @@ export const ENGLISH = {
     nameRemoved: "The name and address are removed.",
     assignmentsHeading: "Examinations and rooms",
     assignmentsPurpose:
-      "In an examination whose candidates have rooms, they see and act on only the candidates of what they are assigned to. An administrator is bound by none.",
+      "In an examination whose candidates have rooms, they see and act on only the candidates of what they are assigned to. Whoever creates an examination is assigned to all of it. An administrator is bound by none.",
     noAssignments: "They are assigned to none.",
     everyRoom: "every room",
     assignment: (title: string, room: string) => `${title}, ${room}`,
@@ -350,12 +350,12 @@ export const ENGLISH = {
       "Whether photos of candidates are held, for those who admit them to compare with who comes, and for how long.",
     notHeld: "Photos of candidates are not held.",
     held: (days: number) =>
-      `Each photo is held for ${counted(days, "day")} after its candidate's last examination closes.`,
+      `Each photo is held for ${counted(days, "day")} after its candidate's last examination closes, or after it was stored where that is later.`,
     whoSees:
       "A photo is shown to those who admit its candidate, from the day before each examination until it closes, and each time is recorded.",
     retention: "Days each photo is held",
     retentionDescription:
-      "From 1 to 1,095, counted from the close of the candidate's last examination.",
+      "From 1 to 1,095, counted from the close of the candidate's last examination, or from the day the photo was stored where that is later.",
     retentionRule: "Enter whole days, from 1 to 1,095.",
     turnOn: "Hold photos",
     turnOff: "Stop holding photos",

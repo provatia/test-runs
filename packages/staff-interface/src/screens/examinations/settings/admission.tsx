@@ -85,6 +85,7 @@ export function SafeExamBrowserField({
             label={words.saveConfiguration}
             path={`/v1/examinations/${saved.id}/safe-exam-browser-configuration`}
             name="examination.seb"
+            rules={{ configuration_not_served: words.configurationRule }}
           />
           {saved.showsQuitPassword ? <QuitPassword id={saved.id} /> : null}
         </>

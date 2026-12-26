@@ -568,7 +568,7 @@ export function changeOf(
   const held = membersOf(before);
   const given = membersOf(settings);
   const isOtherTime = settings.solutions !== before.solutions;
-  const { rank, ...changes } = mergePatch(held, {
+  const changes = mergePatch(held, {
     ...given,
     // Both go with what they belong to, and neither is removed by itself. The
     // time of the solutions is not stated by itself either: a publication
@@ -577,10 +577,5 @@ export function changeOf(
       (isOtherTime ? given.solutions_shown : undefined) ?? held.solutions_shown,
     browser_exam_keys: given.browser_exam_keys ?? held.browser_exam_keys,
   });
-  return {
-    ...changes,
-    ...roomsMoved(settings, examination),
-    // The API takes a rank whole.
-    ...(rank === undefined ? {} : { rank: given.rank ?? null }),
-  };
+  return { ...changes, ...roomsMoved(settings, examination) };
 }

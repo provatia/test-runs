@@ -4,8 +4,9 @@
  * seldom used, the erasure of their record with every result of theirs.
  */
 import type { CandidateRecord, Scope } from "@provatia/platform-client";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 
+import { useImageAddress } from "../../api/file.ts";
 import { useChanging, useLoaded } from "../../api/loading.ts";
 import { type Read, useOperation } from "../../api/operation.ts";
 import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
@@ -113,34 +114,6 @@ function DetailsSection({
 const PHOTO = "photo";
 
 /**
- * The address of `file` as a data URL, or none without one: the page's
- * content security policy shows images of its own origin and of data URLs
- * alone.
- */
-function useFileAddress(file: File | undefined): string | undefined {
-  const [address, setAddress] = useState<{
-    readonly file: File;
-    readonly url: string;
-  }>();
-  useEffect(() => {
-    if (file === undefined) {
-      return;
-    }
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      if (typeof reader.result === "string") {
-        setAddress({ file, url: reader.result });
-      }
-    });
-    reader.readAsDataURL(file);
-    return () => reader.abort();
-  }, [file]);
-  return address !== undefined && address.file === file
-    ? address.url
-    : undefined;
-}
-
-/**
  * Whether `record` holds a photo, and, for a staff member who may change
  * it, the photo chosen, shown before it is stored, and its removal
  * (`specs/platform/candidates` "Photo of a candidate record" and "Removing a
@@ -160,7 +133,7 @@ function PhotoSection({
   const say = useToast();
   const saving = useOperation();
   const [file, setFile] = useState<File>();
-  const preview = useFileAddress(file);
+  const preview = useImageAddress(file);
   const rules = { [PHOTO]: words.photoRule, "/file": words.photoRule };
 
   const store = async () => {

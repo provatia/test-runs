@@ -169,6 +169,8 @@ export const ENGLISH = {
     importing:
       "Importing. A large package takes some minutes: keep this page open.",
     importRules: { "/file": "Choose the package to import." },
+    unreadPackage:
+      "This is no QTI 3 package that can be read, or it is too large. Choose the ZIP file as the program that made it saved it.",
     imported: (count: number) => `${shown(count)} imported.`,
     storedHeading: "What was in it",
     toCheck: (count: number) => `${shown(count)} to check`,
@@ -227,6 +229,8 @@ export const ENGLISH = {
       "qti-ordering": "The order of a section's questions",
       "qti-selection": "The choice of a section's questions",
     },
+    extensionAt: (extension: string, place: string, title?: string) =>
+      `${extension} ${place}${title === undefined ? "" : ` in “${title}”`}`,
     outcomes: "Scores",
     outcome: "Score",
     minimum: "Lowest",
@@ -298,6 +302,15 @@ export const ENGLISH = {
         "A question of this set does not say how many points it gives at most, or the set is not here any more, or the test has it already. Remove it, take another version, or choose Points in the settings of the test.",
     },
   },
+  answers: {
+    mustGive: (least: number, most: number) =>
+      least > 0
+        ? `each option must give points of its own here, from ${shown(least)} to ${shown(most)}`
+        : least < 0
+          ? `a right answer must give ${counted(most, "point")} here, and a wrong one take ${shown(-least)} away`
+          : "a wrong answer must give nothing here, and take nothing away",
+    areUnknown: "it is not known what a wrong answer gives",
+  },
   exchange: {
     offer: "Exchange questions",
     refusals: {
@@ -316,7 +329,7 @@ export const ENGLISH = {
     laterVersion: (later: number, held: number) =>
       `Version ${String(later)} in place of version ${String(held)}`,
     notCompared:
-      "The question before does not say how many points it gives, so they were not compared.",
+      "One of the two questions does not say all of how it scores, so they were not compared. Check that they score alike.",
     putBack: "Put back",
     putBackTitle: (title: string) => `Put back ${title}`,
     isPutBack: (title: string) => `${title} is back in its place.`,
@@ -331,6 +344,8 @@ export const ENGLISH = {
     mustGive: (points: number) => `must give ${counted(points, "point")} here`,
     otherPoints: (title: string, points: number | undefined, before: number) =>
       `${title} ${points === undefined ? "does not say how many points it gives" : `gives ${counted(points, "point")}`}, and the question it replaces gives ${counted(before, "point")}. They must be the same.`,
+    scoresOtherwise: (title: string, must: string) =>
+      `${title} scores another way than the question it replaces: ${must}.`,
     takesPlace: (title: string, before: string) =>
       `${title} takes the place of ${before}.`,
     count: (count: number) =>
@@ -528,8 +543,6 @@ export const ENGLISH = {
     submitRevision: (version: number) => `Save version ${String(version)}`,
     sending: "Saving.",
     saved: "The test is saved.",
-    savedAfter: (version: number) =>
-      `Yours is version ${String(version)}: another was saved while you worked. Both are kept.`,
     rules: {
       settings: {
         "/title": "Enter a title of 1 to 200 characters.",
@@ -538,7 +551,7 @@ export const ENGLISH = {
         "/least_time_seconds":
           "Enter minutes, as 10, or minutes and seconds, as 0:25, no more than the time limit, or leave it empty.",
         "/instructions":
-          "Use words, lists, tables, and formulas alone, or shorten the instructions.",
+          "Use words, lists, tables, and complete formulas alone, or shorten the instructions.",
         "/pass_score":
           "Enter the points as a number with at most 2 decimals, and no more than the test has, or leave it empty.",
         "/score_scale":
@@ -559,7 +572,7 @@ export const ENGLISH = {
       sectionPassScore:
         "Enter the points as a number with at most 2 decimals, and no more than the section has, or leave it empty.",
       instructions:
-        "Use words, lists, tables, and formulas alone, or shorten the instructions.",
+        "Use words, lists, tables, and complete formulas alone, or shorten the instructions.",
       items: "Add one question at least.",
       select:
         "Enter a whole number from 1 to the number of questions in the section, or leave it empty.",
