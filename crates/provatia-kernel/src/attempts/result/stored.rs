@@ -11,15 +11,14 @@ use serde_json::Value;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::super::recorded;
-use super::super::rescoring::LeftOut;
-use super::super::session::AttemptSession;
 use super::{
     AttemptResult, ItemProcessing, ItemResult, OutcomeScore, ResultStatus, RevisionChange,
     RevisionReason,
 };
-
 use crate::api::problem::ApiError;
+use crate::attempts::recorded;
+use crate::attempts::reevaluation::LeftOut;
+use crate::attempts::session::AttemptSession;
 use crate::deliveries::ItemVersion;
 use crate::id::{AttemptId, DeliveryId, ItemId, ResultId};
 
@@ -271,9 +270,9 @@ impl From<StoredChange> for RevisionChange {
 #[derive(Serialize, Deserialize)]
 pub(in crate::attempts) struct StoredScore {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) key: Option<String>,
-    pub(super) outcome: Identifier,
-    pub(super) value: Value,
+    pub(in crate::attempts) key: Option<String>,
+    pub(in crate::attempts) outcome: Identifier,
+    pub(in crate::attempts) value: Value,
 }
 
 impl From<StoredScore> for OutcomeScore {
@@ -343,7 +342,7 @@ impl From<StoredItem> for ItemResult {
 
 /// A result as stored, with one of its revisions.
 #[derive(sqlx::FromRow)]
-pub(super) struct ResultRow {
+pub(in crate::attempts) struct ResultRow {
     #[sqlx(try_from = "Uuid")]
     id: ResultId,
     #[sqlx(try_from = "Uuid")]
@@ -366,7 +365,7 @@ pub(super) struct ResultRow {
 impl ResultRow {
     /// The result the row holds, whose content must be in the form this
     /// build reads.
-    pub(super) fn result(self) -> Result<AttemptResult, ApiError> {
+    pub(in crate::attempts) fn result(self) -> Result<AttemptResult, ApiError> {
         let content = self.content.0;
         if content.version != FORM_VERSION {
             return Err(ApiError::unusable_stored(
@@ -411,9 +410,9 @@ impl ResultRow {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::rescoring::LeftOutReason;
-    use super::super::Change;
     use super::*;
+    use crate::attempts::reevaluation::LeftOutReason;
+    use crate::attempts::result::RevisedBy;
 
     use serde_json::json;
 
@@ -498,7 +497,7 @@ mod tests {
 
     #[test]
     fn corrected_scores_are_stored_with_their_scorer_and_each_with_its_outcome() {
-        let change = Change::ExternalScore {
+        let change = RevisedBy::ExternalScore {
             scorer: "rater-12".to_owned(),
             explanation: Some("Typed wrong".to_owned()),
             scores: vec![
@@ -532,7 +531,7 @@ mod tests {
 
     #[test]
     fn a_rescoring_is_stored_with_the_versions_it_applied() {
-        let change = Change::Rescoring {
+        let change = RevisedBy::Rescoring {
             items: vec![(ItemId::from(Uuid::from_u128(1)), 2)],
             test_version: Some(3),
         };
