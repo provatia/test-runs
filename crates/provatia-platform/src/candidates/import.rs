@@ -149,7 +149,9 @@ pub(crate) struct ImportQuery {
     #[param(value_type = Option<bool>, nullable = false)]
     preview: Option<String>,
     /// With `true`, a candidate record whose row gives another name takes it.
-    /// With `false`, or when omitted, such a row is refused.
+    /// With `false`, or when omitted, such a row is refused, since its
+    /// reference may be somebody else's, as where each year's candidates are
+    /// numbered from 001.
     #[param(value_type = Option<bool>, nullable = false)]
     replace_names: Option<String>,
 }
@@ -191,7 +193,7 @@ pub(crate) struct ImportedCandidateRecords {
                    row's name. A row that is invalid leaves every record as it was. A repeat of the request finds \
                    each record as its row gives it, and changes nothing.",
     params(ImportQuery),
-    request_body(content = String, content_type = "text/csv", description = "Comma-separated values in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
+    request_body(content = String, content_type = "text/csv", description = "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
     responses(
         (status = 200, description = "What the import did with the rows, or would do", body = ImportedCandidateRecords),
         (status = 403, description = RECORD_NOT_ASSIGNED),

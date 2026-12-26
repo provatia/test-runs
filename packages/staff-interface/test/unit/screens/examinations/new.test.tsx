@@ -3,7 +3,7 @@ import "@provatia/tokens/tokens.css";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import type { DeviceCheck, Test } from "@provatia/platform-client";
+import type { DeviceCheck } from "@provatia/platform-client";
 
 import "../../../../src/components/components.css";
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -15,47 +15,32 @@ import {
   answerRequests,
   buttonOf,
   drawn,
+  enlargeText,
   heldAnswer,
   press,
   settle,
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { DRAFT, titledTest } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
-
-/** The test `id` titled `title`, which the device check `fitting` fits. */
-function titled(
-  id: string,
-  title: string,
-  fitting: DeviceCheck = "none",
-): Test {
-  return {
-    id,
-    title,
-    version: 1,
-    parts: [],
-    outcomes: [],
-    timed_units: [],
-    candidate_needs: { parts: [], scores: [] },
-    device_check: fitting,
-    shows_solutions: false,
-  };
-}
 
 /** The blank `number` of the sentence in `host`, counted from 0. */
 function blankOf(host: HTMLElement, number: number): HTMLElement {
   return host.querySelectorAll<HTMLElement>(".provatia-blank")[number] ?? host;
 }
 
-/** platform/staff-interface/examinations#Examination of this morning */
-test("the creation says until when candidates can start, and that nobody could once that has passed", async () => {
+/**
+ * The creation of an examination at 14:05 on 11 January 2027, a Monday, which
+ * proposes the next day at 08:00 for 3 hours; the clock stands still.
+ */
+function atFivePastTwo() {
   vi.useFakeTimers({ toFake: ["Date"] });
   onTestFinished(() => {
     vi.useRealTimers();
   });
-  vi.setSystemTime(new Date(2027, 0, 11, 14));
+  vi.setSystemTime(new Date(2027, 0, 11, 14, 5));
   answerRequests(() => ({ data: [] }));
   const { host } = showScreen(
     <NewExamination
@@ -63,22 +48,74 @@ test("the creation says until when candidates can start, and that nobody could o
       scopes={["examinations:write"]}
     />,
   );
-  const chooseDay = async (daysAhead: number) => {
-    press(blankOf(host, 2));
+  /** Opens the choice of the day or of the time, and gives what it offers. */
+  const open = async (blank: 2 | 3): Promise<readonly HTMLElement[]> => {
+    press(blankOf(host, blank));
     await drawn();
-    const days = host.querySelectorAll<HTMLElement>(
-      ":popover-open .staff-options button",
-    );
-    press(days[daysAhead] ?? host);
+    return [
+      ...host.querySelectorAll<HTMLElement>(
+        ":popover-open .staff-options button",
+      ),
+    ];
+  };
+  const choose = async (blank: 2 | 3, name: string) => {
+    const offered = await open(blank);
+    press(offered.find(({ textContent }) => textContent === name) ?? host);
     await drawn();
   };
+  return { host, open, choose, time: () => blankOf(host, 3).textContent };
+}
 
-  await chooseDay(0);
+/** platform/staff-interface/examinations#Examination at once */
+test("an examination of today opens at once where its hour has passed, and is offered now and the hours to come", async () => {
+  const { host, open, choose, time } = atFivePastTwo();
+  await choose(2, "Today");
+  expect(time()).toBe("14:05");
+  expect(host.textContent).toContain(WORDS.consequence("17:05"));
+
+  const offered = await open(3);
+  expect(offered.map(({ textContent }) => textContent)).toEqual([
+    WORDS.now,
+    "15:00",
+    "16:00",
+  ]);
+  press(offered[1] ?? host);
+  await choose(2, "Tomorrow");
+  await choose(2, "Today");
+  expect(time()).toBe("15:00");
+  vi.setSystemTime(new Date(2027, 0, 11, 14, 9));
+  await choose(3, WORDS.now);
+  expect(time()).toBe("14:09");
+});
+
+/** platform/staff-interface/examinations#Examination of this morning */
+test("the creation says until when candidates can start, and that nobody could once that has passed", async () => {
+  const { host, open, choose } = atFivePastTwo();
+  const enter = async (blank: 2 | 3, ...parts: readonly string[]) => {
+    await open(blank);
+    const fields = host.querySelectorAll(":popover-open fieldset input");
+    for (const [index, part] of parts.entries()) {
+      await userEvent.fill(fields[index] ?? host, part);
+    }
+    await userEvent.keyboard("{Enter}");
+    await drawn();
+  };
+  await choose(2, "Today");
+  await enter(3, "8", "0");
   expect(host.textContent).toContain(WORDS.hoursPassed);
   expect(host.textContent).not.toContain("can start until");
-  await chooseDay(1);
+  await choose(2, "Tomorrow");
   expect(host.textContent).toContain(WORDS.consequence("tomorrow, 11:00"));
   expect(host.textContent).not.toContain(WORDS.hoursPassed);
+  await enter(2, "10", "1", "2027");
+  expect(host.textContent).toContain(WORDS.hoursPassed);
+});
+
+test("every usual hour is seen as the choice of the time opens", async () => {
+  const { host, open } = atFivePastTwo();
+  expect(await open(3)).toHaveLength(9);
+  const hours = host.querySelector(":popover-open .staff-options") ?? host;
+  expect(hours.scrollHeight).toBe(hours.clientHeight);
 });
 
 test("the week offered for an examination has each day once, though a clock is set back in it", async () => {
@@ -125,7 +162,7 @@ test("a press meant for a test found before chooses none of those that have just
   answerRequests((path) =>
     path.startsWith("/v1/tests?")
       ? found.answer
-      : { data: path === "/v1/tests" ? [titled("tst_tka", "TKA")] : [] },
+      : { data: path === "/v1/tests" ? [titledTest("tst_tka", "TKA")] : [] },
   );
   const { host } = showScreen(
     <NewExamination
@@ -139,7 +176,7 @@ test("a press meant for a test found before chooses none of those that have just
   await userEvent.fill(host.querySelector("[type=search]") ?? host, "TKA");
   await expect.poll(() => option.closest("ul")?.ariaBusy).toBe("true");
   await found.give({
-    data: [titled("tst_sd", "TKA SD/MI"), titled("tst_tka", "TKA")],
+    data: [titledTest("tst_sd", "TKA SD/MI"), titledTest("tst_tka", "TKA")],
   });
   await expect.poll(() => option.textContent).toBe("TKA SD/MI");
 
@@ -154,7 +191,7 @@ test("a press meant for a test found before chooses none of those that have just
 /** platform/staff-interface/results#Test that does not allow its solutions */
 test("the creation says that the test chosen shows no solutions, once candidates are to see them", async () => {
   answerRequests((path) => ({
-    data: path.startsWith("/v1/tests") ? [titled("tst_tka", "TKA")] : [],
+    data: path.startsWith("/v1/tests") ? [titledTest("tst_tka", "TKA")] : [],
   }));
   const { host } = showScreen(
     <NewExamination
@@ -186,7 +223,7 @@ test("an examination created for the absent of another leads back to them", asyn
       return created;
     }
     return path.startsWith("/v1/tests/")
-      ? titled(DRAFT.test, "Mars")
+      ? titledTest(DRAFT.test, "Mars")
       : path === `/v1/examinations/${DRAFT.id}`
         ? closed
         : { data: [] };
@@ -244,7 +281,7 @@ async function forGroups(
     return path === "/v1/me"
       ? CREATOR
       : path.startsWith("/v1/tests/")
-        ? titled(DRAFT.test, title)
+        ? titledTest(DRAFT.test, title)
         : {
             data: path.startsWith("/v1/groups")
               ? groups.map((name) => ({ id: name, name }))
@@ -451,31 +488,35 @@ test("the choice of whom, opened for the first time, gives the focus to the firs
 });
 
 /** platform/staff-interface/accessibility#Tests beyond the foot of a list */
-test("a list of more tests than it shows ends in the middle of one", async () => {
-  answerRequests((path) => ({
-    data: path.startsWith("/v1/tests")
-      ? Array.from({ length: 10 }, (_, index) =>
-          titled(`tst_${String(index)}`, "Mars"),
-        )
-      : [],
-  }));
-  const { host } = showScreen(
-    <NewExamination
-      onMeChanged={() => undefined}
-      scopes={["examinations:write", "content:read"]}
-    />,
-  );
-  press(await shownButton(host, WORDS.whichTest));
-  await expect
-    .poll(() => host.querySelectorAll(".staff-options li").length)
-    .toBe(10);
-  const list = host.querySelector(".staff-options") ?? host;
-  const { bottom } = list.getBoundingClientRect();
-  const last = [...list.children]
-    .map((row) => row.getBoundingClientRect())
-    .find((row) => row.top < bottom && row.bottom >= bottom);
-  expect(((last?.top ?? 0) + (last?.bottom ?? 0)) / 2).toBeCloseTo(bottom, 0);
-});
+test.each(["100%", "200%"])(
+  "a list of more tests than it shows ends in the middle of one, with text at %s",
+  async (size) => {
+    enlargeText(size);
+    answerRequests((path) => ({
+      data: path.startsWith("/v1/tests")
+        ? Array.from({ length: 10 }, (_, index) =>
+            titledTest(`tst_${String(index)}`, "Mars"),
+          )
+        : [],
+    }));
+    const { host } = showScreen(
+      <NewExamination
+        onMeChanged={() => undefined}
+        scopes={["examinations:write", "content:read"]}
+      />,
+    );
+    press(await shownButton(host, WORDS.whichTest));
+    await expect
+      .poll(() => host.querySelectorAll(".staff-options li").length)
+      .toBe(10);
+    const list = host.querySelector(".staff-options") ?? host;
+    const { bottom } = list.getBoundingClientRect();
+    const last = [...list.children]
+      .map((row) => row.getBoundingClientRect())
+      .find((row) => row.top < bottom && row.bottom >= bottom);
+    expect(((last?.top ?? 0) + (last?.bottom ?? 0)) / 2).toBeCloseTo(bottom, 0);
+  },
+);
 
 /** platform/staff-interface/examinations#Second of three groups not entered */
 test("a group that is not entered is named, and the others are entered", async () => {
@@ -523,10 +564,12 @@ async function checkAfter(
   query = "",
 ): Promise<unknown> {
   const tests = [
-    titled("tst_heard", "Heard", "sound"),
-    titled("tst_heard_too", "Heard too", "sound"),
-    titled("tst_spoken", "Spoken", "sound_and_microphone"),
-    titled("tst_read", "Read"),
+    titledTest("tst_heard", "Heard", { device_check: "sound" }),
+    titledTest("tst_heard_too", "Heard too", { device_check: "sound" }),
+    titledTest("tst_spoken", "Spoken", {
+      device_check: "sound_and_microphone",
+    }),
+    titledTest("tst_read", "Read"),
   ];
   const sent: { readonly device_check?: unknown }[] = [];
   answerRequests((path, body) => {

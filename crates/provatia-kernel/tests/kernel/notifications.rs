@@ -20,6 +20,11 @@ fn listens(statement: &LoggedStatement) -> bool {
     statement.message.starts_with("statement: LISTEN ")
 }
 
+/// Whether `statement` looks up the API credential of a request.
+fn reads_credential(statement: &LoggedStatement) -> bool {
+    statement.message.contains("FROM api_credentials")
+}
+
 /// The version of the attempt `status` states.
 fn version(status: &serde_json::Value) -> i64 {
     status["version"].as_i64().expect("the state has a version")
@@ -116,11 +121,12 @@ async fn an_instance_serves_no_request_before_it_listens_for_notifications() {
     let refused = api.send(api.get("/v1/content", &forged)).await;
     assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
     let statements = log
-        .statements_once(main, |statements| {
-            statements.iter().any(|statement| !listens(statement))
-        })
+        .statements_once(main, |statements| statements.iter().any(reads_credential))
         .await;
-    let first = statements.first().expect("a statement is logged");
+    let first = statements
+        .iter()
+        .find(|statement| listens(statement) || reads_credential(statement))
+        .expect("the request's statement");
     assert!(
         listens(first),
         "the instance listened before its first request: {}",

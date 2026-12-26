@@ -5,21 +5,17 @@ The assessment platform's HTTP API, for clients: the staff interface, the candid
 | Page | Covers |
 |---|---|
 | [Conventions](conventions.md) | Paths, staff sessions and the other secrets, the requests of another origin, roles and scopes, identifiers, representation, idempotency, errors, and the OpenAPI description |
-| [Staff](staff.md) | The sign-in link: setting a password and enrolling in two-step verification; signing in and out; one's own staff member, locale, password, and staff sessions; confirming who one is; the staff members an administrator creates, lists, changes, resets, deactivates, and activates, and whose name an administrator removes once they left |
 | [Item bank](item-bank.md) | Importing content packages, listing content, reading a content version and its description, assembling a test and revising it, exchanging the questions of another, listing tests for an examination, the test templates and the tests made from them, previewing content, exporting it, and deleting it |
 | [Audit trail](audit.md) | Reading the audit trail, limited to an actor, an action, a resource, and a range of time |
 | [Events](events.md) | Reading the event log, in the order its events were recorded, after a position |
-| [Candidates](candidates.md) | Creating, changing, reading, listing, importing, and erasing candidate records, their groups, and their photos, which an administrator turns on |
 | [Examinations](examinations.md) | Creating, reading, and listing examinations, entering candidates, publishing, disclosing and replacing access codes, changing, closing, and deleting, at a request or by a retention |
-| [Admission](admission.md) | Entering with an access code, the entry token, waiting for admission, admitting entries, the candidate's start of the attempt, and the candidate session token of an admitted entry |
 | [Invigilation](invigilation.md) | Observing the attempts of an examination, suspending, resuming, and terminating them, granting them time, recording and listing incidents, and the record of an entry |
 | [Marking](marking.md) | The examinations to mark and their progress, taking, reading, and returning a response, recording a mark, adjudicating two marks, reading the marks of a response, and correcting a score |
-| [Platform credentials](platform-credentials.md) | Issuing, listing, retrieving, and revoking the credentials a client of the organisation sends to the staff endpoints, and acting with one |
 | [Results](results.md) | The results of an examination, of a candidate record, and of an attempt, their export, rescoring an examination, the release, the score board, score reports and their keys, and what a candidate reads and reviews |
 | [Selling a tryout](selling.md) | Entering each buyer from a shop's own system, handing them their link, and taking a sale back |
 | [Taking data out](data-export.md) | Everything held of one candidate, or of a whole organisation before it is removed, and how many responses each marker marked |
 
-The OpenAPI description, [`openapi.json`](openapi.json), lists every endpoint, parameter, and response.
+The reference is the OpenAPI description, [`openapi.json`](openapi.json): what each operation takes, answers, and refuses, and what each value means. Swagger UI shows it at `http://127.0.0.1:8000` while `docker run --rm --publish 127.0.0.1:8000:8080 --env SWAGGER_JSON=/api/openapi.json --volume "$PWD/docs/platform-api:/api:ro" swaggerapi/swagger-ui` runs at the root of the repository.
 
 ## An examination from import to result
 
@@ -242,7 +238,7 @@ api "$PROVATIA_PLATFORM_URL/v1/entry/results" --header "Authorization: Bearer $e
 
 ### Other examinations
 
-The other pages hold examinations of their own with two helpers, which make the requests above. `held` creates the examination titled by its first argument, open from now for two hours, whose candidates read their score, with 1 marker or the [marking settings](marking.md#the-marking-settings) of the variable `marking`, admitted by an invigilator or as the variable `admitted_by` says, enters the candidate records that follow, publishes it, and prints its identifier:
+The other pages hold examinations of their own with three helpers, which make the requests above. `held` creates the examination titled by its first argument, open from now for two hours, whose candidates read their score, with 1 marker or the [marking settings](marking.md#the-marking-settings) of the variable `marking`, admitted by an invigilator or as the variable `admitted_by` says, enters the candidate records that follow, publishes it, and prints its identifier:
 
 ```sh
 held() {
@@ -258,6 +254,17 @@ held() {
   staff "$PROVATIA_PLATFORM_URL/v1/examinations/$created/entries" --json "{\"candidate_records\": $records}" >/dev/null
   staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$created/publication" >/dev/null
   echo "$created"
+}
+```
+
+`enter` enters the examination of its first argument with the access code of the candidate whose reference its second is, and prints the entry token:
+
+```sh
+enter() {
+  local code
+  code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$1/access-codes" \
+    | jq --raw-output --arg reference "$2" '.data[] | select(.reference == $reference) | .access_code')
+  api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$code\"}" | jq --raw-output '.entry_token'
 }
 ```
 

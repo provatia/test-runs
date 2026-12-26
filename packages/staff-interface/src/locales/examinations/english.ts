@@ -342,7 +342,6 @@ export const ENGLISH = {
       "Candidates read it beside their rank, with the words that the cut applies the rule and is no decision of the programme's owner.",
     cutEligible: "Only results for which this score is true",
     anyResult: "Any result",
-    passed: "Passed",
     candidatesRead: "Once released, candidates see",
     reads: {
       nothing: "nothing",
@@ -912,6 +911,12 @@ export const ENGLISH = {
       releaseRule:
         "The start code can be released from 30 minutes before the opening until the examination closes, once it is published.",
       changesAt: (time: string) => `Announce it. It changes at ${time}.`,
+      /** How many it keeps from starting: what is highlighted, and the rest. */
+      awaitedBy: (count: number): readonly [string, string] =>
+        count === 1
+          ? ["1 person", "waits for the start code"]
+          : [`${shown(count)} people`, "wait for the start code"],
+      notReleased: "The coordinator has not released the start code",
     },
     /** How many need the invigilator: what is highlighted, and the rest. */
     needYou: (count: number): readonly [string, string] =>
@@ -920,6 +925,16 @@ export const ENGLISH = {
         : [`${shown(count)} people`, "need you"],
     lookAtEach: "Look at each of these",
     waitingToStart: "Waiting to start",
+    /** Those whose code is accepted now, and who have not entered it. */
+    stillToCome: (count: number) =>
+      count === 1
+        ? "1 person is not here yet"
+        : `${shown(count)} people are not here yet`,
+    /** Those admitted, who have not pressed Start. */
+    notStarted: (count: number) =>
+      count === 1
+        ? "1 person has not started yet"
+        : `${shown(count)} people have not started yet`,
     allIsWell: "All is well",
     nobodyYours: "No candidate here is yours",
     askForRoom:
