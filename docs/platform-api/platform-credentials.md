@@ -22,6 +22,8 @@ jq '.platform_credential | {name, scopes, expires_at}' <<<"$issued"
 }
 ```
 
+These four scopes are all that an adapter of the [1EdTech Proctoring Services Specification 1.0](https://www.imsglobal.org/spec/proctoring/v1p0) needs: it admits an entry, suspends, resumes, and terminates its attempt, grants it time, and records what the service flags as an incident.
+
 An expiry that is not to come is refused with 422 and `invalid_request`, naming `/expires_at`:
 
 ```sh

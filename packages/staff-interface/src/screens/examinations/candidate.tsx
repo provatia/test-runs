@@ -136,7 +136,7 @@ function CandidateForm({
   const { written, ruleOf } = useScores();
   const list = new Intl.ListFormat(useLanguage());
   const isOpen =
-    examination.state !== "closed" && scopes.includes("examinations:write");
+    examination.state !== "closed" && scopes.includes("entries:write");
   const isUnstarted = isOpen && entry.attempt_count === 0;
   const givesScores =
     needs.scores.length > 0 && scopes.includes("results:write");
@@ -489,7 +489,7 @@ export function CandidateOfExamination({
     );
     navigate(`${list}/${again}`);
   };
-  const isOpen = state !== "closed" && scopes.includes("examinations:write");
+  const isOpen = state !== "closed" && scopes.includes("entries:write");
   const isOut = removed !== undefined || entry.state === "withdrawn";
   const mayLeave =
     state === "draft" ||

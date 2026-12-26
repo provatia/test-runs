@@ -771,13 +771,13 @@ async fn the_moves_give_the_label_of_the_choice_chosen_as_the_item_shows_it() {
     let saved = attempt.save("I1", "save-1", 0, "C3").await.json();
     assert_eq!(saved["chosen_labels"], json!(["B"]));
     let second = attempt.move_from("I1", "next").await.json();
-    assert_eq!(
-        (
-            &second["moves"]["answered"],
-            &second["moves"]["chosen_labels"]
-        ),
-        (&json!(["I1"]), &json!({ "I1": ["B"] }))
-    );
+    // A view reads the session of the item it shows, and of no other.
+    for view in [second, attempt.view().await] {
+        assert_eq!(
+            (&view["moves"]["answered"], &view["moves"]["chosen_labels"]),
+            (&json!(["I1"]), &json!({ "I1": ["B"] }))
+        );
+    }
 }
 
 /// kernel/candidate-session#Two choices

@@ -122,7 +122,7 @@ What the tests of the gallery hold every story to:
 
 | Test | A story |
 |---|---|
-| `visual.spec.ts` | Looks as its screenshot in `test/gallery/screenshots/`, in each variant, or in the light one alone where it shows a layout. `scripts/test-gallery.sh packages/player-components --update-snapshots` takes them again |
+| `visual.spec.ts` | Looks as its screenshot in `test/gallery/screenshots/`, in the light variant, and in the others too where more than the colours of the light one changes. `scripts/test-gallery.sh packages/player-components --update-snapshots` takes them again |
 | `accessibility.spec.ts` | Fails no axe-core rule of WCAG 2.2 level AA, in each variant. A result axe-core leaves open fails too, unless `test/wcag.ts` says why the criterion holds |
 | `rebranding.spec.ts` | Takes every colour and font from the semantic tokens |
 | `screen.spec.ts` | Fits 320 CSS pixels, also with its text at 200 %, with nothing cut short or over something else, and with targets of 44 by 44 |

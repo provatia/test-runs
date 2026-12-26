@@ -7,7 +7,6 @@ import {
   type ReactNode,
   type RefObject,
   type SetStateAction,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -139,7 +138,7 @@ export function useRefusalFocus<Element extends HTMLElement>(
   refusal: object | undefined,
 ): RefObject<Element | null> {
   const fields = useRef<Element>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (refusal !== undefined) {
       const refused = fields.current?.querySelector<HTMLElement>(REFUSED);
       if (refused == null) {

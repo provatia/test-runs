@@ -47,6 +47,7 @@ const NOTHING: TakenList = {
   entered: 0,
   registered: 0,
   unchanged: 0,
+  withdrawn: 0,
   released: 0,
   changes: [],
 };
@@ -104,7 +105,7 @@ const NEEDS: ExaminationInFull["candidate_needs"] = {
 const ADMINISTRATOR: Me = {
   ...COORDINATOR,
   roles: ["administrator"],
-  scopes: ["examinations:write", "candidates:write", "results:write"],
+  scopes: ["entries:write", "candidates:write", "results:write"],
 };
 
 /**
@@ -372,7 +373,7 @@ test("a list says which rooms it brings to an examination that has others, and i
 test("a list that names no room enters each in that of the invigilator, and leaves whoever is entered where they are", async () => {
   const { host, sent } = showCandidates(
     [entryOf("P001", "Ani", { room: "Lab 2" })],
-    () => ({ ...NOTHING, entered: 1, unchanged: 1 }),
+    () => ({ ...NOTHING, entered: 1, unchanged: 1, withdrawn: 1 }),
     [{ name: "Lab 2", entries: 1 }],
     NEEDS,
     INVIGILATOR_OF_LAB_2,
@@ -390,6 +391,7 @@ test("a list that names no room enters each in that of the invigilator, and leav
   await expect
     .poll(() => host.textContent)
     .toContain(WORDS.list.usualRoom("Lab 2"));
+  expect(host.textContent).toContain(WORDS.list.stayWithdrawn(1));
 });
 
 /** platform/staff-interface/examinations#List longer than one request takes */

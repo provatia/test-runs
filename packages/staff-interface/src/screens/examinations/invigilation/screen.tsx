@@ -375,7 +375,7 @@ function Room({
                 />
               </>
             )}
-            {scopes.includes("examinations:write") ? (
+            {scopes.includes("entries:write") ? (
               <ActionLink
                 to={`/examinations/${id}/invigilation/move${
                   room === ""

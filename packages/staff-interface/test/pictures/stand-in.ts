@@ -89,6 +89,7 @@ export const ADMINISTRATOR: Me = {
     "candidates:write",
     "examinations:read",
     "examinations:write",
+    "entries:write",
     "admission:write",
     "invigilation:read",
     "invigilation:write",
@@ -112,6 +113,7 @@ export const INVIGILATOR: Me = {
     "candidates:write",
     "examinations:read",
     "examinations:write",
+    "entries:write",
     "admission:write",
     "invigilation:read",
     "invigilation:write",
@@ -803,6 +805,7 @@ export function addedAnew(held: Entry | undefined, index: number): object {
     room: null,
     entry_number: index + 1,
     access_code: `Q3WD8HPA6NC${String(index)}`,
+    entry_url: `https://platform.example/candidate/#Q3WD8HPA6NC${String(index)}`,
     has_photo: false,
   };
 }

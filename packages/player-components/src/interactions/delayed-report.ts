@@ -4,11 +4,19 @@ import { ResponseDelayedEvent } from "../events.js";
 
 /**
  * How long the candidate's input pauses before it is reported, which also ends
- * a run of typing that Undo takes back at once.
+ * a run of typing that Undo takes back at once. Each report is a save: an
+ * essay typed at 4 characters a second makes one in 5 seconds, where a report
+ * of each key would make 20. Chosen, not measured. The pause is made here,
+ * since the attempt controller writes each response it is given to the device
+ * whole.
  */
 export const PAUSE_MILLISECONDS = 1000;
 
-/** The longest an input waits for its report while more input follows it. */
+/**
+ * The longest an input waits for its report while more input follows it: the
+ * most a candidate types again after a fault of the device. Chosen, not
+ * measured.
+ */
 const MAX_DELAY_MILLISECONDS = 5000;
 
 /** A component that reports a response after the input that changes it. */
