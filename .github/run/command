@@ -1,0 +1,1 @@
+cargo clippy -p provatia-kernel --all-targets --message-format short -- -D warnings; cargo run --quiet -p provatia-kernel -- openapi > /tmp/openapi.json && echo OPENAPI-BEGINS && git diff --no-index --unified=2 docs/kernel-api/openapi.json /tmp/openapi.json; echo OPENAPI-ENDS; cargo test -p provatia-kernel --test kernel -- outages 2>&1 | tail -220
