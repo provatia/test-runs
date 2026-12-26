@@ -205,13 +205,12 @@ async fn a_rescoring_counts_its_attempts_before_it_locks_its_delivery() {
     assert!(
         place("SELECT count(*) FROM attempts")
             < place(
-                "rescoring_job FROM deliveries WHERE delivery_id = $1 AND removal IS NULL FOR UPDATE"
+                "rescoring_job FROM deliveries WHERE delivery_id = $1 AND removal_job IS NULL FOR UPDATE"
             ),
         "{statements:?}"
     );
 }
 
-/// The rows of `table` that `transaction` has read.
 async fn rows_read(transaction: &mut Transaction<'_, Postgres>, table: &str) -> i64 {
     sqlx::query_scalar(
         "SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables WHERE relname = $1",

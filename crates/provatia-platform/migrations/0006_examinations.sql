@@ -269,10 +269,11 @@ GRANT SELECT, INSERT, DELETE,
     ON entries TO provatia_platform_organization;
 
 -- An assignment of a staff member to an examination, or to one room of it,
--- which an administrator gives: in an examination one of whose entries has
--- a room, an invigilator or a coordinator who is not an administrator acts
--- on and reads the entries their assignments cover alone. An empty room
--- stands for the whole examination.
+-- which an administrator gives, or the creation of the examination: in an
+-- examination one of whose entries has a room, an invigilator or a
+-- coordinator who is not an administrator acts on and reads the entries
+-- their assignments cover alone. An empty room stands for the whole
+-- examination.
 CREATE TABLE staff_assignments (
     organization_id uuid NOT NULL,
     staff_member_id uuid NOT NULL,
@@ -367,27 +368,9 @@ CREATE POLICY access_code_lookup ON entries FOR SELECT TO provatia_platform_dire
 GRANT SELECT (organization_id, entry_id, access_code_digest) ON entries
     TO provatia_platform_directory;
 
--- The count of the entries waiting over every organisation, read in one
--- statement whatever the number of organisations and of entries that wait no
--- longer. Its function runs as the role provatia_platform_metrics, which a
--- policy lets read the entries, and returns a number alone, with no row of an
--- organisation. The examinations of an organisation with an entry waiting
--- are listed a page at a time through the same index.
-
+-- The examinations of an organisation with an entry waiting are listed a page
+-- at a time through this index.
 CREATE INDEX entries_waiting ON entries (organization_id, examination_id) WHERE state = 'waiting';
-
-CREATE POLICY metrics ON entries FOR SELECT TO provatia_platform_metrics USING (true);
-GRANT SELECT (state) ON entries TO provatia_platform_metrics;
-
-CREATE FUNCTION provatia_platform_entries_waiting() RETURNS bigint
-    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
-    AS $$ SELECT count(*) FROM public.entries WHERE state = 'waiting' $$;
-
-GRANT CREATE ON SCHEMA public TO provatia_platform_metrics;
-ALTER FUNCTION provatia_platform_entries_waiting() OWNER TO provatia_platform_metrics;
-REVOKE CREATE ON SCHEMA public FROM provatia_platform_metrics;
-REVOKE ALL ON FUNCTION provatia_platform_entries_waiting() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION provatia_platform_entries_waiting() TO provatia_platform_directory;
 
 -- The move of an entry to another examination, with its reason, as a
 -- candidate taken ill is moved to a make-up examination: the entry withdrawn,
@@ -573,14 +556,16 @@ GRANT SELECT, INSERT, DELETE, UPDATE (due_at, counted_to, counted, least_right) 
 
 -- The event that an access code made an entry wait, that it was admitted, or
 -- that it was refused, kept with the entry, whose record lists it after the
--- event log has let it go.
+-- event log has let it go. The time is that of the insertion, as of a
+-- withdrawal and a move: by the time its transaction began, a request that
+-- waited for another would stand before it in the record.
 CREATE TABLE admission_records (
     organization_id uuid        NOT NULL,
     entry_id        uuid        NOT NULL,
     sequence        bigint      GENERATED ALWAYS AS IDENTITY,
     type            text        NOT NULL CHECK (type IN (
                                     'entry.waiting', 'entry.admitted', 'entry.refused')),
-    occurred_at     timestamptz NOT NULL DEFAULT now(),
+    occurred_at     timestamptz NOT NULL DEFAULT clock_timestamp(),
     actor           text        NOT NULL,
     actor_id        uuid,
     attempt_id      text,

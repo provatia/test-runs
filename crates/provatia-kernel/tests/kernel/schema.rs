@@ -1,13 +1,13 @@
 //! The schema of the kernel's databases: which schema versions a kernel
-//! serves, and the check that a migration leaves the previous release
-//! working.
+//! serves, what every table of a tenant's data and every foreign key has, and
+//! the check that a migration leaves the previous release working.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
 use provatia_kernel::configuration::{DATABASE_URL, DATABASE_URL_PREFIX, DatabaseName};
-use provatia_service_testing::{TestDatabase, output};
+use provatia_service_testing::{TestDatabase, foreign_keys_without_an_index, output};
 use sqlx::PgPool;
 
 use crate::support::migrations::{
@@ -183,6 +183,59 @@ async fn a_later_schema_declared_compatible_is_served() {
 
     let mut kernel_process = installation.spawn(&[]).await;
     kernel_process.stop().await;
+}
+
+/// A table added without its policy would show every tenant's rows to each,
+/// whatever the endpoints check. A policy that calls the function outside a
+/// subquery lets the planner look the tenant up in the statistics, which
+/// know nothing of one that is new. The tenant directory names each tenant,
+/// as the record of those deleted does, and holds none of its data, and the
+/// role of a tenant's transactions may read neither.
+#[tokio::test]
+async fn every_table_of_a_tenants_data_compares_its_rows_tenant_with_a_subquery() {
+    let installation = Installation::new().await;
+
+    let open: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT tables.relname::text,
+                has_any_column_privilege('provatia_tenant', tables.oid, 'SELECT')
+         FROM pg_class AS tables
+         JOIN pg_attribute AS columns
+              ON columns.attrelid = tables.oid AND columns.attname = 'tenant_id'
+         WHERE tables.relkind = 'r'
+           AND tables.relnamespace = 'public'::regnamespace
+           AND NOT (tables.relrowsecurity AND tables.relforcerowsecurity
+                    AND EXISTS (SELECT FROM pg_policies
+                                WHERE schemaname = 'public' AND tablename = tables.relname
+                                  AND policyname = 'tenant_isolation'
+                                  AND qual = with_check
+                                  AND qual = '(tenant_id = ( SELECT provatia_current_tenant() AS provatia_current_tenant))'))
+         ORDER BY tables.relname",
+    )
+    .fetch_all(&installation.pool(&DatabaseName::main()))
+    .await
+    .expect("the tables that name a tenant");
+
+    assert_eq!(
+        open,
+        [
+            ("deleted_tenants".to_owned(), false),
+            ("tenant_directory".to_owned(), false)
+        ]
+    );
+}
+
+/// A row is deleted with what refers to it, or refused while something does,
+/// so its deletion looks for that. An API credential is deleted with its
+/// tenant alone, once the tenant's events are, which are those of 90 days: an
+/// index for them would cost every event a page.
+#[tokio::test]
+async fn every_foreign_key_to_rows_the_kernel_deletes_has_an_index() {
+    let installation = Installation::new().await;
+    let pool = installation.pool(&DatabaseName::main());
+    assert_eq!(
+        foreign_keys_without_an_index(&pool).await,
+        ["events (tenant_id, credential_id) -> api_credentials"]
+    );
 }
 
 /// A migration that declares an earlier schema version compatible only
