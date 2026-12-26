@@ -7,11 +7,11 @@
 //! collection").
 //!
 //! Every write takes a key of its own, and a request names what it wrote
-//! within `NAMING_DEADLINE` of starting to write it or names nothing, so
-//! an object that no row names and that was last written more than
-//! [`COLLECTION_AGE`] ago will never be named: removing it races with no
-//! request. A request that stores bytes an asset already holds names that
-//! asset's object, which is never removed while the asset's row names it.
+//! before its `Naming` ends or names nothing, so an object that no row names
+//! and that was last written more than [`COLLECTION_AGE`] ago will never be
+//! named: removing it races with no request. A request that stores bytes an
+//! asset already holds names that asset's object, which is never removed
+//! while the asset's row names it.
 
 use std::collections::{BTreeSet, HashSet};
 use std::pin::pin;
@@ -31,19 +31,18 @@ use crate::content::roots;
 use crate::database::{Database, tenant_transaction};
 use crate::id::TenantId;
 use crate::leases::{self, LeasedWork};
-use crate::storage::{NAMING_DEADLINE, Storage, Written, WrittenKind};
+use crate::storage::{Storage, Written, WrittenKind};
 use crate::tenancy::{Directory, TenantLookupError, tenants};
 use crate::tenant_deletion;
 
-/// The margin beyond [`NAMING_DEADLINE`] before an object no row names is
-/// removed: time for a commit sent before the deadline to end, which the
-/// statement timeout bounds at 30 s, and for a difference between the
-/// kernel's clock and the object store's. Chosen, not measured.
-const COLLECTION_MARGIN: Duration = Duration::from_mins(30);
-
-/// How long after its last write an object that no row names is removed:
-/// `NAMING_DEADLINE` and `COLLECTION_MARGIN`, 45 minutes.
-pub const COLLECTION_AGE: Duration = NAMING_DEADLINE.saturating_add(COLLECTION_MARGIN);
+/// How long after its last write an object that no row names is removed: 1
+/// hour. The longest a request has to name an object is 32 minutes, for a
+/// candidate's file, which S3 dates by the beginning of its upload (Amazon S3
+/// User Guide, "Working with object metadata", `Last-Modified`). The rest is
+/// time for a commit sent before then to end, which the statement timeout
+/// bounds at 30 s, and for a difference between the kernel's clock and the
+/// object store's. Chosen, not measured.
+pub const COLLECTION_AGE: Duration = Duration::from_hours(1);
 
 /// How long after a root and the last asset in it were created the root is
 /// deleted while it holds no content: a client may upload files to a root

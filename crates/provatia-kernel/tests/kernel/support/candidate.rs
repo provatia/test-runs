@@ -5,7 +5,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use provatia_service_testing::pass_time;
-use reqwest::{Method, RequestBuilder, StatusCode, Url};
+use reqwest::{Body, Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -380,7 +380,7 @@ impl<S: Clone + Deref<Target: Starter>> CandidateAttempt<S> {
         item: &str,
         (save, revision): (&str, i64),
         (name, media_type): (&str, &str),
-        file: Vec<u8>,
+        file: impl Into<Body>,
     ) -> Checked {
         let request = self
             .upload_request(item, (save, revision), name)
@@ -657,11 +657,18 @@ impl<S: Clone + Deref<Target: Starter>> CandidateAttempt<S> {
 pub(crate) struct OpenUpload(TcpStream);
 
 impl OpenUpload {
+    /// Sends `bytes`, a further part of the file or, without any, its end, in a
+    /// packet of its own.
+    pub(crate) async fn send(&mut self, bytes: &[u8]) {
+        self.0.set_nodelay(true).expect("the option is set");
+        self.0.write_all(&chunk(bytes)).await.expect("it is sent");
+    }
+
     /// Sends `rest`, the rest of the file, and returns the answer as it is
     /// received.
     pub(crate) async fn finish(mut self, rest: &[u8]) -> String {
-        let rest = [chunk(rest), chunk(b"")].concat();
-        self.0.write_all(&rest).await.expect("the rest is sent");
+        self.send(rest).await;
+        self.send(b"").await;
         let mut answer = String::new();
         self.0
             .read_to_string(&mut answer)

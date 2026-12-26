@@ -381,7 +381,7 @@ fn grants_breaks(document: &str) -> bool {
     request_body(content = Option<StartWithCode>, content_type = "application/json"),
     responses(
         (status = 200, description = "The kernel, the attempt, and a candidate session token", body = AttemptAccess),
-        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`"),
+        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`; or the test has no part for the entry, whose candidate has chosen none or whose chosen parts have closed, which leaves it admitted as well until staff give it one: `nothing_presented`"),
         (status = 422, description = "The body is invalid: `invalid_request`; or the start code is neither the current one nor the one before: `start_code_wrong`"),
         KernelProblems,
     ),
@@ -640,6 +640,15 @@ fn start_refused(entry: EntryId, error: &KernelRequestError) -> ApiError {
                 ),
             )
             .with_errors(kernel::invalid_fields(problem).into_iter().map(Into::into))
+        }
+        KernelRequestError::Problem(problem) if problem.code == ProblemCode::NothingPresented => {
+            ApiError::new(
+                Code::NothingPresented,
+                format!(
+                    "the test has no part for the entry {entry}, whose candidate has chosen none, \
+                     or whose chosen parts have closed"
+                ),
+            )
         }
         _ => kernel::refusal(error),
     }

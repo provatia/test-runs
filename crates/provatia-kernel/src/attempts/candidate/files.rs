@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Json;
 use axum::body::Body;
@@ -11,7 +12,7 @@ use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, header};
 use axum::response::Response;
-use provatia_api::parameter;
+use provatia_api::{held_length, parameter};
 use provatia_qti::{File, Identifier, MimeType, Single, VariableValue};
 use provatia_qti_runtime::{HeldKeys, ItemKey};
 use provatia_service::log;
@@ -27,17 +28,31 @@ use crate::attempts::files::{self, NewFile};
 use crate::attempts::rejections::{Input, input_rejected, suspended};
 use crate::attempts::session::{AttemptSession, begin_reading};
 use crate::attempts::trail::TrailKind;
-use crate::content::assets::{self, declared_media_type};
+use crate::content::assets::{self, UploadRoom, declared_media_type};
 use crate::content::cache::ContentCache;
 use crate::database::{Opening, tenant_transaction};
 use crate::id::{AttemptId, FileId, TenantId};
-use crate::storage::{Naming, Storage};
+use crate::storage::{Naming, Storage, UPLOAD_PART_BYTES};
 use crate::timestamps::timestamp;
 
 /// The largest candidate file, in bytes: 20 MB, which the 750 kbit/s upload
 /// of `specs/player/performance` "Reference device" sends in 3.6 minutes
 /// (`specs/kernel/candidate-session` "Candidate files").
 pub(crate) const MAX_FILE_BYTES: usize = 20_000_000;
+
+/// The longest a candidate file may take to arrive, its storing included: 27
+/// minutes, in which [`MAX_FILE_BYTES`] arrive at 100 kbit/s, and so 10 s
+/// before the player gives such a file up (`specs/player/attempt-controller`
+/// "Slow network").
+const MAX_FILE_READ_TIME: Duration = Duration::from_mins(27);
+
+/// How long a candidate file waits for room among those that arrive: 25 s,
+/// within the 30 s that the player waits beyond the time a file takes at 100
+/// kbit/s (`specs/player/attempt-controller` "Slow network"), and the 60 s
+/// after which nginx gives up a service that reads nothing of a body
+/// (`proxy_send_timeout`). One refused is sent again from its start, which a
+/// slow line has no time for.
+const MAX_FILE_WAIT: Duration = Duration::from_secs(25);
 
 /// What an upload records besides its bytes, as query parameters.
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -124,7 +139,7 @@ struct Upload {
         (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 20 MB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "The body is longer than 20 MB: `body_too_large`; or has not arrived within 27 minutes: `body_too_slow`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "A query parameter is invalid, or the interaction bound to the response does not accept the file's media type: `invalid_request`, `invalid_response`", body = Problem, content_type = "application/problem+json"),
         CandidateSessionTokenProblems,
@@ -134,7 +149,7 @@ struct Upload {
 pub(crate) async fn upload(
     candidate: Candidate,
     State(cache): State<Arc<ContentCache>>,
-    State(storage): State<Storage>,
+    (State(storage), State(room)): (State<Storage>, State<UploadRoom>),
     path: Result<Path<ItemPath>, PathRejection>,
     query: Result<Query<UploadQuery>, QueryRejection>,
     headers: HeaderMap,
@@ -144,7 +159,7 @@ pub(crate) async fn upload(
     let upload = query?.0.validate()?;
     receive(
         &candidate,
-        (&cache, &storage),
+        (&cache, &storage, &room),
         target,
         upload,
         &headers,
@@ -221,12 +236,12 @@ fn kept<T>(errors: &mut Vec<Invalid>, checked: Result<T, Invalid>) -> Option<T> 
 /// item of the key `item` of the attempt `id`, checked in the transaction
 /// `opening` begins, which is rolled back: the attempt, the item, its
 /// revision, and the media type are checked before a byte of the body is
-/// read, and the file is written under the attempt as it arrives, then
-/// recorded as the response, as a save is; a file the save does not
-/// record is removed.
+/// read, and the file is written under the attempt as it arrives, once there
+/// is room for it, then recorded as the response, as a save is; a file the
+/// save does not record is removed.
 async fn receive(
     candidate: &Candidate,
-    (cache, storage): (&Arc<ContentCache>, &Storage),
+    (cache, storage, UploadRoom(room)): (&Arc<ContentCache>, &Storage, &UploadRoom),
     (opening, id, item): (Opening<'_>, AttemptId, ItemKey),
     upload: Upload,
     headers: &HeaderMap,
@@ -263,10 +278,15 @@ async fn receive(
         let (acknowledgment, _) = record(candidate, cache, target, item, change, respond).await?;
         return Ok(acknowledgment);
     }
+    let arriving = room
+        .room_within(MAX_FILE_WAIT, held_length(body, UPLOAD_PART_BYTES))
+        .await?;
     mark_uploaded(candidate, id).await?;
-    let naming = Naming::begin();
+    let naming = Naming::begin(MAX_FILE_READ_TIME);
     let written = storage.begin_file(candidate.tenant, id, file).await?;
-    let size = assets::write(written, body, MAX_FILE_BYTES, |_| {}).await?;
+    let bounds = (MAX_FILE_BYTES, MAX_FILE_READ_TIME);
+    let size = assets::write(written, body, bounds, |_| {}).await?;
+    drop(arriving);
     change.file = Some(NewFile {
         id: file,
         media_type: &media_type,
@@ -395,5 +415,67 @@ async fn discard(storage: &Storage, tenant: TenantId, attempt: AttemptId, file: 
             "a refused upload's file was not removed",
             [("error", json!(log::chain(&error)))],
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::convert::Infallible;
+
+    use axum::body::{Bytes, to_bytes};
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+    use futures_util::stream;
+    use serde_json::Value;
+    use tokio::time::{Instant, sleep};
+
+    use super::*;
+
+    /// What is written of a file of [`MAX_FILE_BYTES`] that arrives at
+    /// `kbit_per_s`, and how long that takes.
+    async fn written_at(kbit_per_s: u64) -> (Result<i64, ApiError>, Duration) {
+        const CHUNK: &[u8] = &[0; 50_000];
+        let took = Duration::from_millis(400_000 / kbit_per_s);
+        let mut body = Body::from_stream(stream::unfold(0, move |arrived| async move {
+            if arrived == MAX_FILE_BYTES {
+                return None;
+            }
+            sleep(took).await;
+            let chunk = Ok::<_, Infallible>(Bytes::from_static(CHUNK));
+            Some((chunk, arrived + CHUNK.len()))
+        }));
+        let upload = Storage::in_memory()
+            .begin_file(
+                TenantId::generate(),
+                AttemptId::generate(),
+                FileId::generate(),
+            )
+            .await
+            .expect("an upload");
+        let began = Instant::now();
+        let bounds = (MAX_FILE_BYTES, MAX_FILE_READ_TIME);
+        let written = assets::write(upload, &mut body, bounds, |_| {}).await;
+        (written, began.elapsed())
+    }
+
+    /// kernel/candidate-session#File over a slow line
+    #[tokio::test(start_paused = true)]
+    async fn a_file_that_arrives_at_100_kbit_s_is_written_whole() {
+        let (written, took) = written_at(100).await;
+        assert_eq!(took, Duration::from_secs(1_600), "{written:?}");
+        assert_eq!(written.expect("the file"), 20_000_000);
+    }
+
+    /// kernel/candidate-session#File over a line too slow for it
+    #[tokio::test(start_paused = true)]
+    async fn a_file_too_long_for_its_line_is_refused_after_27_minutes() {
+        let (written, took) = written_at(80).await;
+        assert_eq!(took, Duration::from_mins(27));
+        let refused = written.expect_err("a refusal").into_response();
+        assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let problem = to_bytes(refused.into_body(), 1_000).await;
+        let problem: Value =
+            serde_json::from_slice(&problem.expect("a problem")).expect("the problem is JSON");
+        assert_eq!(problem["code"], "body_too_slow");
     }
 }

@@ -457,6 +457,8 @@ export const ENGLISH = {
     eachChooses: "Each candidate chooses the parts they take.",
     without: (count: number, label: string) =>
       `${shown(count)} ${count === 1 ? "has" : "have"} no ${label} yet.`,
+    withoutPart: (count: number) =>
+      `${shown(count)} ${count === 1 ? "has" : "have"} chosen no part yet, and this test has no other.`,
     showThemOnly: "Show only them",
     showEveryone: "Show everyone",
     taking: (entries: number, parts: number) =>

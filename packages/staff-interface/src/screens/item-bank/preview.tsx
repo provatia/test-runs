@@ -2,12 +2,14 @@
  * The preview of a version of an item or of a test, or of a question that is
  * not saved, in the player, as a candidate would take it: a preview attempt
  * starts as the screen opens, and ends as it is left or as another starts in
- * its place. A preview the kernel refuses for what it was not given, such as
- * the credentials of a CAT engine, asks for it.
+ * its place. Of the parts that candidates choose among it presents each, until
+ * the author chooses. A preview the kernel refuses for what it was not given,
+ * such as the credentials of a CAT engine, asks for it.
  */
 import type {
   ContentDescription,
   PreviewAccess,
+  Test,
 } from "@provatia/platform-client";
 import {
   AttemptCompletedEvent,
@@ -54,6 +56,7 @@ import {
 } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { useQuery } from "../../navigation/routing.tsx";
+import { offeredPath } from "../examinations/offered.ts";
 import {
   changeKey,
   type Draft,
@@ -69,6 +72,26 @@ interface PreviewOptions {
 
 /** A preview given nothing but its content. */
 const NO_OPTIONS: PreviewOptions = { context: NO_CONTEXT, engines: [] };
+
+/** Every part that candidates choose among in `test`, as if chosen. */
+function everyPartOf({ candidate_needs: { parts } }: Test): PreviewOptions {
+  const variables = new Set(parts.map(({ variable }) => variable));
+  return {
+    ...NO_OPTIONS,
+    context: {
+      ...NO_CONTEXT,
+      variables: [...variables].map((name) => ({
+        key: name,
+        name,
+        baseType: "identifiers",
+        value: parts
+          .filter(({ variable }) => variable === name)
+          .map(({ identifier }) => identifier)
+          .join(" "),
+      })),
+    },
+  };
+}
 
 /** Ends the preview `id`. */
 function end(id: string): void {
@@ -152,18 +175,21 @@ type Previewed =
   | { readonly test: string; readonly test_version: number }
   | { readonly question: object };
 
-/** The preview of `content`, which starts as it is shown. */
+/** The preview of `content`, which starts with `begunWith` as it is shown. */
 export function Preview({
   content,
+  begunWith = NO_OPTIONS,
   declaresContext = false,
 }: {
   readonly content: Previewed;
+  readonly begunWith?: PreviewOptions | undefined;
   readonly declaresContext?: boolean;
 }): ReactNode {
   const strings = useStrings();
   const { itemBank: words } = itemBankStrings.useStrings();
   const starting = useOperation();
-  const [options, setOptions] = useState(NO_OPTIONS);
+  const [begun] = useState(begunWith);
+  const [options, setOptions] = useState(begun);
   const [stage, setStage] = useState<Stage>("starting");
   const [access, setAccess] = useState<PreviewAccess>();
   const isOpen = useRef(false);
@@ -190,7 +216,7 @@ export function Preview({
     if (started?.ok !== true) {
       // Another refusal is mended by none of the options, which stay in sight
       // of whoever entered any.
-      const isOfOptions = lacksEngines(started) || given !== NO_OPTIONS;
+      const isOfOptions = lacksEngines(started) || given !== begun;
       setStage(isOfOptions ? "options" : "refused");
       return isOfOptions;
     }
@@ -214,7 +240,7 @@ export function Preview({
   useEffect(() => {
     isOpen.current = true;
     // The operation shows a refusal, and never rejects.
-    void open.current(NO_OPTIONS);
+    void open.current(begun);
     return () => {
       isOpen.current = false;
     };
@@ -290,7 +316,7 @@ export function Preview({
             >
               {words.previewAgain}
             </Button>
-            {declaresContext || options !== NO_OPTIONS ? (
+            {declaresContext || options !== begun ? (
               <Button
                 onPress={() => {
                   if (!starting.isPending) {
@@ -326,13 +352,17 @@ export function PreviewScreen({
   const description = useLoaded<ContentDescription>(
     `/v1/content/${id}/versions/${String(version)}/description`,
   );
+  const isTest = id.startsWith("tst_");
+  const outline = useLoaded<Test>(
+    isTest ? offeredPath(id, version) : undefined,
+  );
   const title = description.value?.title;
-  if (title === undefined) {
+  if (title === undefined || (isTest && outline.value === undefined)) {
     return (
       <UnreadPage
         title={words.preview}
         parent={{ to: "/item-bank", title: strings.areas.itemBank }}
-        refusal={description.refusal}
+        refusal={description.refusal ?? outline.refusal}
       />
     );
   }
@@ -344,10 +374,9 @@ export function PreviewScreen({
     >
       <Preview
         content={
-          id.startsWith("tst_")
-            ? { test: id, test_version: version }
-            : { item: id, version }
+          isTest ? { test: id, test_version: version } : { item: id, version }
         }
+        begunWith={outline.value && everyPartOf(outline.value)}
         declaresContext={description.value?.declares_context ?? false}
       />
     </Page>

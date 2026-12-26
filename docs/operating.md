@@ -304,7 +304,7 @@ No command undoes a migration, so [back up](#backup) before `migrate`. When an u
 
 ### An installation by Compose
 
-An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 2,022 MiB of a second kernel meanwhile. The metric `provatia.attempts.in_progress` says how many candidates of every customer sit an examination now, so that you can choose a quiet hour:
+An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 2,278 MiB of a second kernel meanwhile. The metric `provatia.attempts.in_progress` says how many candidates of every customer sit an examination now, so that you can choose a quiet hour:
 
 ```sh
 installation/installation.sh upgrade

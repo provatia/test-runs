@@ -438,6 +438,8 @@ export const INDONESIAN: typeof ENGLISH = {
       `Tulis ${isWhole ? "" : "paling banyak 2 desimal, dan "}seribu sebagai 1000`,
     eachChooses: "Tiap peserta memilih bagian yang diikutinya.",
     without: (count, label) => `${shown(count)} belum punya ${label}.`,
+    withoutPart: (count) =>
+      `${shown(count)} belum memilih bagian, padahal tes ini tidak punya bagian lain.`,
     showThemOnly: "Tampilkan mereka saja",
     showEveryone: "Tampilkan semua",
     taking: (entries, parts) =>

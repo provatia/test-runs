@@ -23,8 +23,16 @@ pub enum RequestError {
     /// `malformed_request`.
     #[error("the body cannot be read")]
     Unreadable(#[source] axum::Error),
-    /// The body did not arrive within the time given: `malformed_request`.
-    #[error("the body was not received within {} s", .0.as_secs())]
+    /// Nothing of the body arrived for the time given: `request_timeout`.
+    #[error("nothing of the body arrived for {} s; the request may be sent again", .0.as_secs())]
+    Silent(Duration),
+    /// A JSON body or a QTI document did not arrive within the time given:
+    /// `request_timeout`.
+    #[error("the body was not received within {} s; the request may be sent again", .0.as_secs())]
+    Late(Duration),
+    /// A package or a file did not arrive within the time given:
+    /// `body_too_slow`.
+    #[error("the body was not received within {} s: it is too long for this connection", .0.as_secs())]
     Slow(Duration),
     /// The body is not JSON: `malformed_request`.
     #[error("the body is not JSON")]
@@ -93,13 +101,14 @@ impl RequestError {
         Some(match self {
             Self::Malformed(_)
             | Self::Unreadable(_)
-            | Self::Slow(_)
             | Self::NotJson(_)
             | Self::TooDeep
             | Self::TooManyValues => RequestCode::MalformedRequest,
             Self::NotFound(_) => RequestCode::NotFound,
             Self::MethodNotAllowed { .. } => RequestCode::MethodNotAllowed,
+            Self::Silent(_) | Self::Late(_) => RequestCode::RequestTimeout,
             Self::TooLarge => RequestCode::BodyTooLarge,
+            Self::Slow(_) => RequestCode::BodyTooSlow,
             Self::UnsupportedMediaType { .. } => RequestCode::UnsupportedMediaType,
             Self::PreconditionRequired => RequestCode::PreconditionRequired,
             Self::PreconditionFailed => RequestCode::PreconditionFailed,
@@ -120,10 +129,14 @@ pub enum RequestCode {
     NotFound,
     /// `method_not_allowed`, answered with 405.
     MethodNotAllowed,
+    /// `request_timeout`, answered with 408.
+    RequestTimeout,
     /// `precondition_failed`, answered with 412.
     PreconditionFailed,
     /// `body_too_large`, answered with 413.
     BodyTooLarge,
+    /// `body_too_slow`, answered with 413.
+    BodyTooSlow,
     /// `unsupported_media_type`, answered with 415.
     UnsupportedMediaType,
     /// `invalid_request`, answered with 422.

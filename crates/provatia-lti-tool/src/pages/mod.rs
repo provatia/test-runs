@@ -204,6 +204,7 @@ impl<'a> Pages<'a> {
         let (status, reason) = match error.problem().map(|problem| &problem.code) {
             Some(ProblemCode::NotFound) => (StatusCode::NOT_FOUND, absent),
             Some(ProblemCode::DeliveryClosed) => (StatusCode::CONFLICT, Text::AssessmentClosed),
+            Some(ProblemCode::NothingPresented) => (StatusCode::CONFLICT, Text::NothingPresented),
             Some(ProblemCode::TenantSuspended | ProblemCode::Unauthenticated) => {
                 (StatusCode::BAD_GATEWAY, Text::NoLongerAllowed)
             }

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use axum::body::{Body, Bytes, HttpBody};
 use axum::http::{HeaderMap, header};
+use tokio::time::timeout;
 
 use crate::error::RequestError;
 
@@ -26,12 +27,10 @@ pub const MAX_PACKAGE_BYTES: usize = 128 * 1024 * 1024;
 /// ([`ObjectPatch`](crate::ObjectPatch)).
 pub const MERGE_PATCH: &str = "application/merge-patch+json";
 
-/// The longest the body of an upload or a package may take to arrive, its
-/// storing included: 10 minutes, in which a candidate file of 20 MB arrives
-/// in 3.6 minutes at the 750 kbit/s of the reference device of
-/// `specs/player/performance`, and a package of 128 MiB at 1.8 Mbit/s.
-/// Chosen, not measured; a slow client holds no more than this of an
-/// instance's time and memory.
+/// The longest a package, or another body as long, may take to arrive, its
+/// storing included: 10 minutes, in which one of 128 MiB arrives at
+/// 1.8 Mbit/s. Chosen, not measured; a slow client holds no more than this of
+/// an instance's time and memory.
 pub const MAX_BODY_READ_TIME: Duration = Duration::from_mins(10);
 
 /// The longest a JSON body or a QTI document may take to arrive: 1 minute, in
@@ -39,7 +38,14 @@ pub const MAX_BODY_READ_TIME: Duration = Duration::from_mins(10);
 /// of the reference device of `specs/player/performance`. Chosen, not
 /// measured; a client sending slowly holds no more than this of an instance's
 /// time.
-pub const MAX_DOCUMENT_READ_TIME: Duration = Duration::from_mins(1);
+const MAX_DOCUMENT_READ_TIME: Duration = Duration::from_mins(1);
+
+/// The longest nothing of a body may arrive: 1 minute, nginx's default for
+/// the same (nginx documentation, "`ngx_http_core_module`",
+/// `client_body_timeout`). TCP sends what was lost again after waits that
+/// double (RFC 6298, section 5), so a connection that was away for half a
+/// minute is heard again within it.
+const MAX_SILENCE: Duration = Duration::from_mins(1);
 
 /// Refuses a body that is not declared as `media_type`, saying `expected`.
 ///
@@ -68,10 +74,15 @@ pub fn require_media_type(
 ///
 /// # Errors
 ///
-/// Refuses a body that cannot be read as [`RequestError::Unreadable`].
+/// Refuses a body that cannot be read as [`RequestError::Unreadable`], and
+/// one of which nothing arrives for `MAX_SILENCE`, 1 minute, as
+/// [`RequestError::Silent`].
 pub async fn next_chunk(body: &mut Body) -> Option<Result<Bytes, RequestError>> {
     loop {
-        let frame = std::future::poll_fn(|context| Pin::new(&mut *body).poll_frame(context)).await;
+        let frame = std::future::poll_fn(|context| Pin::new(&mut *body).poll_frame(context));
+        let Ok(frame) = timeout(MAX_SILENCE, frame).await else {
+            return Some(Err(RequestError::Silent(MAX_SILENCE)));
+        };
         match frame? {
             Ok(frame) => {
                 // A trailer frame carries no data.
@@ -84,8 +95,8 @@ pub async fn next_chunk(body: &mut Body) -> Option<Result<Bytes, RequestError>> 
     }
 }
 
-/// The result of `reading`, which reads a body, or the refusal of a body not
-/// received within `deadline`, which drops it.
+/// The result of `reading`, which reads a package or a file, or the refusal of
+/// one not received within `deadline`, which drops it.
 ///
 /// # Errors
 ///
@@ -95,28 +106,43 @@ pub async fn received<T, E: From<RequestError>>(
     deadline: Duration,
     reading: impl Future<Output = Result<T, E>>,
 ) -> Result<T, E> {
-    tokio::time::timeout(deadline, reading)
+    timeout(deadline, reading)
         .await
         .unwrap_or_else(|_| Err(RequestError::Slow(deadline).into()))
 }
 
-/// The whole of `body`, a JSON body or a QTI document, as [`read_limited`]
-/// reads it: at most `MAX_DOCUMENT_BYTES`, 2 MiB, received within
-/// `MAX_DOCUMENT_READ_TIME`, 1 minute.
+/// The whole of `body`, a JSON body or a QTI document, as [`read_short`]
+/// reads it: at most `MAX_DOCUMENT_BYTES`, 2 MiB.
 ///
 /// # Errors
 ///
-/// Refuses what [`read_limited`] refuses.
+/// Refuses what [`read_short`] refuses.
 pub async fn read_document(body: Body) -> Result<Bytes, RequestError> {
-    read_limited(body, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_READ_TIME).await
+    read_short(body, MAX_DOCUMENT_BYTES).await
 }
 
-/// The whole of `body`, of at most `max_bytes`, received within `deadline`.
+/// The whole of `body`, of at most `max_bytes`, as a JSON body is, received
+/// within `MAX_DOCUMENT_READ_TIME`, 1 minute.
 ///
 /// # Errors
 ///
-/// Refuses a body longer than `max_bytes` as [`RequestError::TooLarge`],
-/// and one that cannot be read or arrives too slowly.
+/// Refuses a body longer than `max_bytes` as [`RequestError::TooLarge`], one
+/// not received in time as [`RequestError::Late`], and one that cannot be
+/// read.
+pub async fn read_short(mut body: Body, max_bytes: usize) -> Result<Bytes, RequestError> {
+    timeout(MAX_DOCUMENT_READ_TIME, collect(&mut body, max_bytes))
+        .await
+        .unwrap_or(Err(RequestError::Late(MAX_DOCUMENT_READ_TIME)))
+}
+
+/// The whole of `body`, a package or a file of at most `max_bytes`, received
+/// within `deadline`.
+///
+/// # Errors
+///
+/// Refuses a body longer than `max_bytes` as [`RequestError::TooLarge`], one
+/// not received in time as [`RequestError::Slow`], and one that cannot be
+/// read.
 pub async fn read_limited(
     mut body: Body,
     max_bytes: usize,
@@ -187,9 +213,10 @@ mod tests {
 
     use axum::http::HeaderValue;
     use futures_util::{StreamExt as _, stream};
-    use tokio::time::Instant;
+    use tokio::time::{Instant, sleep};
 
     use super::*;
+    use crate::error::RequestCode;
 
     #[test]
     fn a_media_type_is_compared_whatever_its_case_and_parameters() {
@@ -217,7 +244,7 @@ mod tests {
             (Body::from("five!"), false),
             (in_chunks(b"five!"), false),
         ] {
-            let read = read_limited(body, 4, MAX_DOCUMENT_READ_TIME).await;
+            let read = read_short(body, 4).await;
             assert_eq!(read.is_ok(), is_read, "{read:?}");
         }
     }
@@ -239,21 +266,35 @@ mod tests {
         Body::from_stream(half.chain(stream::pending()))
     }
 
-    /// services/api-conventions#Body that stops arriving
-    #[tokio::test(start_paused = true)]
-    async fn a_document_that_stops_arriving_is_refused_after_a_minute() {
-        let began = Instant::now();
-        let refused = read_document(stopped()).await.expect_err("a refusal");
-        assert_eq!(began.elapsed(), Duration::from_secs(60));
-        assert_eq!(refused.to_string(), "the body was not received within 60 s");
+    /// A body of which a byte arrives every 50 s, without an end.
+    fn dripping() -> Body {
+        let byte = async |()| {
+            sleep(Duration::from_secs(50)).await;
+            Some((Ok::<_, Infallible>(Bytes::from_static(b"a")), ()))
+        };
+        Body::from_stream(stream::unfold((), byte))
     }
 
-    /// services/api-conventions#Package that stops arriving
-    #[tokio::test(start_paused = true)]
-    async fn a_package_that_stops_arriving_is_refused_after_ten_minutes() {
+    /// The code `reading` is refused with, and after how many seconds.
+    async fn refused(
+        reading: impl Future<Output = Result<Bytes, RequestError>>,
+    ) -> (Option<RequestCode>, u64) {
         let began = Instant::now();
-        let read = read_limited(stopped(), MAX_PACKAGE_BYTES, MAX_BODY_READ_TIME).await;
-        assert!(matches!(read, Err(RequestError::Slow(_))), "{read:?}");
-        assert_eq!(began.elapsed(), Duration::from_secs(600));
+        let refused = reading.await.expect_err("a refusal");
+        (refused.code(), began.elapsed().as_secs())
+    }
+
+    /// services/api-conventions#Body that stops arriving
+    /// services/api-conventions#Package that stops arriving
+    /// services/api-conventions#Package over a slow line
+    #[tokio::test(start_paused = true)]
+    async fn a_body_that_stops_is_asked_for_again_and_one_too_long_for_its_line_is_not() {
+        let package = |body| read_limited(body, MAX_PACKAGE_BYTES, MAX_BODY_READ_TIME);
+        let again = Some(RequestCode::RequestTimeout);
+        assert_eq!(refused(read_document(stopped())).await, (again, 60));
+        assert_eq!(refused(read_document(dripping())).await, (again, 60));
+        assert_eq!(refused(package(stopped())).await, (again, 60));
+        let too_slow = Some(RequestCode::BodyTooSlow);
+        assert_eq!(refused(package(dripping())).await, (too_slow, 600));
     }
 }

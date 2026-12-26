@@ -19,7 +19,7 @@ use axum::Json;
 use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use futures_util::stream::{self, StreamExt};
+use futures_util::stream::{self, StreamExt, TryStreamExt};
 use provatia_api::{
     MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, held_length, read_limited, require_media_type,
 };
@@ -41,7 +41,7 @@ use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentKind, RootId, TenantId};
-use crate::storage::{AssetObject, MAX_UPLOAD_BYTES, Naming, Storage, UPLOAD_PART_BYTES};
+use crate::storage::{AssetObject, Naming, Storage, UPLOAD_PART_BYTES};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 use crate::turns::Turns;
@@ -65,12 +65,9 @@ impl Default for PackageTurns {
 }
 
 /// The assets an import stores in the object store at once, and an export
-/// reads from it.
+/// reads from it. Of each, an import holds at most a part and three chunks,
+/// one being written, one that waits, and one being expanded: 64 MiB in all.
 pub(super) const ASSETS_AT_ONCE: usize = 8;
-
-/// The bytes of the assets that an import holds while it stores them: 64 MiB,
-/// those of several small assets, or the parts of 3 large ones being sent.
-const MAX_STORING_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The bytes of the manifests that an export reads at once: 8 MiB, those of
 /// many imports, or one that is longer.
@@ -114,7 +111,7 @@ pub(crate) struct Import {
     request_body(content = Vec<u8>, content_type = "application/zip", description = "A QTI 3.0 content package"),
     responses(
         (status = 201, description = "What the import created, or what the first request with the idempotency key created", body = Import),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The package or the idempotency key is invalid: `invalid_content`, `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
@@ -179,7 +176,7 @@ async fn store(
         .await?;
     let held = assets::load_objects_by_digest(&mut transaction, &digests).await?;
     transaction.commit().await?;
-    let naming = Naming::begin();
+    let naming = Naming::begin(MAX_BODY_READ_TIME);
     let mut written = Vec::new();
     if earlier.is_none() {
         let held: BTreeSet<&[u8]> = held.iter().map(|object| object.digest.as_slice()).collect();
@@ -198,30 +195,21 @@ async fn store(
 }
 
 /// Stores the bytes of each of `assets` in `storage` as an object of its
-/// own, [`ASSETS_AT_ONCE`] at once and holding at most [`MAX_STORING_BYTES`]
-/// of them, and returns the objects.
+/// own, [`ASSETS_AT_ONCE`] at once, and returns the objects.
 async fn store_assets(
     storage: &Storage,
     tenant: TenantId,
     assets: &[&PackagedAsset],
 ) -> Result<Vec<AssetObject>, ApiError> {
-    let mut objects = Vec::with_capacity(assets.len());
-    // Beside the parts of an upload, a chunk waits and another is expanded.
-    let largest = u64::try_from(MAX_UPLOAD_BYTES + 2 * CHUNK_BYTES).unwrap_or(u64::MAX);
-    let held = |asset: &&PackagedAsset| asset.file.size().min(largest);
-    for batch in batches(assets, MAX_STORING_BYTES, held) {
-        let files: Vec<(AssetObject, PackagedFile)> = batch
-            .iter()
-            .map(|asset| (AssetObject::new(asset.digest.clone()), asset.file.clone()))
-            .collect();
-        let mut writes = stream::iter(files)
-            .map(|(object, file)| store_asset(storage, tenant, object, file))
-            .buffer_unordered(ASSETS_AT_ONCE);
-        while let Some(object) = writes.next().await {
-            objects.push(object?);
-        }
-    }
-    Ok(objects)
+    let files: Vec<(AssetObject, PackagedFile)> = assets
+        .iter()
+        .map(|asset| (AssetObject::new(asset.digest.clone()), asset.file.clone()))
+        .collect();
+    stream::iter(files)
+        .map(|(object, file)| store_asset(storage, tenant, object, file))
+        .buffer_unordered(ASSETS_AT_ONCE)
+        .try_collect()
+        .await
 }
 
 /// Stores the bytes of `file`, expanded off the asynchronous runtime's
@@ -256,7 +244,8 @@ async fn store_asset(
     let mut body = received_body(receiver);
     let (written, expanded) = tokio::join!(
         async {
-            let written = assets::write(upload, &mut body, MAX_ASSET_BYTES, |_| ()).await;
+            let bounds = (MAX_ASSET_BYTES, MAX_BODY_READ_TIME);
+            let written = assets::write(upload, &mut body, bounds, |_| ()).await;
             // The expansion ends once nothing receives it.
             drop(body);
             written

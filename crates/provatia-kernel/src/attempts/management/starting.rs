@@ -13,7 +13,7 @@ use provatia_qti::binding::from_json;
 use provatia_qti::pnp::AdditionalTime;
 use provatia_qti::{ContextDeclaration, Identifier, VariableValue};
 use provatia_qti_runtime::{
-    Context, PartWindow, TestContent, TestInputError, TestSession, TestSetup,
+    Context, PartWindow, TestContent, TestInputError, TestSession, TestSetup, TestState,
 };
 use provatia_service::log;
 use serde::Serialize;
@@ -145,7 +145,7 @@ pub(crate) struct StartedAttempt {
         (status = 200, description = "The candidate's open attempt, or the attempt the first request with the idempotency key started, with a new candidate session token", body = StartedAttempt),
         (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The delivery is closed and the candidate has no open attempt in it: `delivery_closed`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The candidate has no open attempt in the delivery, and the delivery is closed: `delivery_closed`; or the attempt would present no item: `nothing_presented`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The body or the idempotency key is invalid, a context value is not one of a variable the test declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
@@ -360,6 +360,11 @@ async fn insert(
         (granted.additional_time, schedules::windows(schedule)),
         now,
     )?;
+    // Nothing would ever end an attempt that has ended as it begins, and it
+    // would count for a candidate who may yet be given a part.
+    if session.state() == TestState::Closed {
+        return Err(nothing_presented(delivery).into());
+    }
     let planned = planned_items(&session, &content, pinned)?;
     let deadline = session.next_expiry(&content).and_then(moment);
     let position = session.position(&content).and_then(|position| {
@@ -445,6 +450,18 @@ fn closed_before_start(
         .filter(|scheduled| scheduled.closes_at <= now)
         .map(|scheduled| NamedTestPart::of(content, &scheduled.test_part))
         .collect())
+}
+
+/// The refusal of a start of an attempt of `delivery` whose test would end as
+/// it begins.
+fn nothing_presented(delivery: DeliveryId) -> ApiError {
+    ApiError::new(
+        Code::NothingPresented,
+        format!(
+            "an attempt of the delivery {delivery} with these context values would present no \
+             item: the pre-conditions of the test pass over every test part that has not closed"
+        ),
+    )
 }
 
 /// The items of the new `session` of `content`, in the order presented,

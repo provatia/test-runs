@@ -85,12 +85,12 @@ A request that fails after it wrote an object leaves one that no row names, and 
 ```mermaid
 flowchart LR
   lease["Take the lease object_store_collection, 24 hours after the last collection ended"] --> roots["Delete each tenant's roots that hold no content and were added to more than 30 days ago"]
-  roots --> list["List its objects last written more than 45 minutes ago"]
+  roots --> list["List its objects last written more than an hour ago"]
   list --> check["Look for the row that names each, 1,000 at a time"]
   check --> remove["Remove those that none names, and every upload left"]
 ```
 
-No object still needed is removed, since a request commits the row that names an object within 15 minutes of starting to write it, or is refused with `temporarily_unavailable`. A tenant whose objects cannot be collected is logged as `the objects of a tenant were not collected`, and the next collection tries again.
+No object still needed is removed, since a request commits the row that names an object within 15 minutes of starting to write it, or 32 for a candidate file, or is refused with `temporarily_unavailable`. A tenant whose objects cannot be collected is logged as `the objects of a tenant were not collected`, and the next collection tries again.
 
 ## Capacity
 
@@ -120,17 +120,18 @@ The memory of an instance adds up from its bounds:
 | Its [caches](#caches) | 148 MiB |
 | The tests and stimuli it reads for attempts, each until it is built | 128 MiB |
 | Candidates who wait for a change | 66 kB each while they arrive at once, and 55 kB while they wait, 16 KiB of it the HTTP library's two buffers: 630 MiB for 10,000 |
-| **An instance of an examination** | **970 MiB** |
+| The files that candidates hand in, and assets sent alone, as they [arrive](#limits) | 256 MiB |
+| **An instance of an examination** | **1,226 MiB** |
 | Packages it receives, imports, and exports | 256 MiB |
 | The documents of the one package it works on | With that package, 256 MiB |
 | The assets of that package, sent to the object store as they are expanded | 64 MiB |
 | QTI documents sent alone, and those it describes | 272 MiB: 16 for those sent that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
 | The files of the [adaptive sections](#limits) it creates on their CAT engines, and the requests that send them | 150 MiB, measured with 48 MiB of files |
-| **An instance that also takes content and creates deliveries** | **1,968 MiB** |
+| **An instance that also takes content and creates deliveries** | **2,224 MiB** |
 
-Give the kernel's container 2,022 MiB, as `installation/compose.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 970 MiB, and those of its candidates' files.
+Give the kernel's container 2,278 MiB, as `installation/compose.yaml` does. An instance that only delivers needs the 1,226 MiB.
 
-Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 2,022 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 34 at once.
+Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 2,278 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 42 at once.
 
 Reading a stored test takes at most what is [counted](#the-memory-of-a-packages-documents) for its documents: 16 MiB for 100 items of 6 kB of prose, of which it took 6, and 125 MiB for one near the most that a test [may take](#limits), of which it took 101. Those asked for at the same moment share the 128 MiB above, and one that finds no room [waits](#limits): candidates who start several tests near that limit at once are let in one test after the other, and keep no connection from anybody else meanwhile. Describing a test holds one of its items at a time.
 
@@ -154,7 +155,7 @@ No request of a candidate reads more as its delivery, its tenant, or the install
 
 | Request | Rows of the database | Memory and CPU |
 |---|---|---|
-| Save, play, upload | Those of the item | The item, or the upload's parts in flight |
+| Save, play, upload | Those of the item | The item, or 5 MiB of the upload |
 | Retrieve, move, submit | Those of the items left and reached, and the key of each item from an index; `n` in a test that reads its outcomes before it ends, such as one with a pre-condition | The same |
 | Start, complete, review | `n` | `n` |
 | Scores of a result | `n`, and the revisions the result has; written are the items scored, and a revision with what the scores changed | The content of the test, and the result, which is the answer |
@@ -338,12 +339,14 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Time | At most | Then |
 |---|---|---|
 | Waiting for a connection, or for a lock | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 1`; the request can be repeated |
-| Waiting for room for a package or a document, or for its turn, and for room for a test or a stimulus to be read | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 10` |
+| Waiting for room for a package, a document, or an asset, or for its turn, and for room for a test or a stimulus to be read | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 10` |
+| Waiting for room for a candidate file | 25 seconds, within the 30 that the player waits beyond the time of its file | The same |
 | A statement | 30 seconds | The same |
 | A request, or work in the background, that holds a connection and hears nothing, the database server gone without closing it | 50 seconds, more than a lock and a statement may take | The request is answered `temporarily_unavailable`; the work fails, and is tried again |
 | Receiving a request's head, the wait of an idle connection included | 30 seconds | The connection is closed; a proxy in front keeps its idle connections for less |
-| Receiving a JSON body or a QTI document | 1 minute | `malformed_request` |
-| Receiving a package or a file | 10 minutes | `malformed_request` |
+| Receiving nothing of a body, and receiving a JSON body or a QTI document | 1 minute | `request_timeout`; the request can be repeated |
+| Receiving a package or an asset | 10 minutes | `body_too_slow` |
+| Receiving a candidate file | 27 minutes, in which 20 MB arrive at 100 kbit/s | `body_too_slow` |
 | Sending an export | 10 minutes | The connection is closed before the length the response states |
 | A request to the object store | 10 seconds until a read, a removal, or the beginning of an upload is answered; 2 minutes to store an asset or 5 MiB of one, to copy one, or to read one whole; 10 minutes for 5 MiB of a candidate's file, and for an asset that a browser receives | `temporarily_unavailable`, with `Retry-After: 1`, and the cause in the log |
 | A call to a CAT engine or its token endpoint | 10 seconds to look its host up, 10 seconds to connect, 30 seconds for the answer | [CAT engines](#cat-engines) |
@@ -362,6 +365,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | What the tests of one request lead to | 100,000 items, section documents, and stimuli, each counted for every reference and path that leads to it |
 | An item, with its stimuli at each reference to them | 8 MiB of text, all of which a candidate who opens it is sent |
 | A candidate file | 20 MB |
+| Candidate files and assets that an instance receives at once | 256 MiB, of each at most 5, however slowly it is sent: 51 whose length is more or unknown, or more that are shorter. A further one waits. Slow senders take none of it behind a proxy that [takes a body whole](installing.md#in-front-of-the-services) before it passes it on |
 | The responses of an attempt together, in JSON | 4 MiB, each value of a list counted as 150 bytes more; what ending it takes is under [Capacity](#capacity) |
 | A page of results | 8 MiB, or one result of more |
 | An asset | 100 MB |
