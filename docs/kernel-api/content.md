@@ -113,7 +113,7 @@ A refusal names what is at fault:
 | A test that is invalid with the documents it refers to | `invalid_content` ([Tests](#tests)) |
 | A test whose adaptive section names a file that is no asset of its root, or is larger than 16 MiB | `invalid_content` ([Tests](#tests)) |
 
-A delivery would not run the last four, so that creating one refuses only what [Creating a delivery](deliveries.md#creating-a-delivery) lists.
+A delivery would not run the last four, so that creating one refuses only what `POST /v1/deliveries` lists for `content_not_deliverable`.
 
 ## Versions
 
@@ -277,7 +277,7 @@ api "$PROVATIA_URL/v1/content/$practice_id/references" --header "Authorization: 
 { "data": [ { "id": "tst_01m92q2x7gf6pvd3m1c0rhz8sa", "kind": "test", "qti_identifier": "practice-planets", "title": "Planets, practice", "version": 1, "referenced_versions": [ 2 ] } ] }
 ```
 
-`GET /v1/content/{item}/deliveries`, with `deliveries:read`, lists the deliveries whose test version pins a version of an item, the latest first, each with the `versions` of the item that score its attempts: the one its last [rescoring](deliveries.md#rescoring-a-delivery) with the item put in place, or else those the test version pins, and whether the item is [`annulled`](deliveries.md#annulling-an-item) there.
+`GET /v1/content/{item}/deliveries`, with `deliveries:read`, lists the deliveries whose test version pins a version of an item, the latest first, each with the `versions` of the item that score its attempts: the one its last rescoring with the item put in place, or else those the test version pins, and whether the item is `annulled` there.
 
 ### Items and sections of other roots
 
@@ -364,7 +364,7 @@ A set of item versions is exported as `{ "items": [ { "item": "itm_01m92q1x32e5a
 
 | In the package | Where, and how |
 |---|---|
-| A document | At its path, once, byte for byte as stored, but for a reference to what the test's root has in several directories, which names the first |
+| A document | At its path, once, byte for byte as stored, but for a reference to what the test's root has in several directories, which names the shortest, and the first of those as short |
 | The parts and assets of its root | At their paths |
 | An [item or a section of another root](#items-and-sections-of-other-roots), with the files of that root | Under the directory the test's root has it in, with what the section refers to; its modules and resolution files also at their paths in that root, since a module location starts at the top of a package |
 | The declaration of a file of an imported root | As the imported package declared it, with its type, metadata, dependencies, and variants; a version of a document stored later has a declaration of its own |
@@ -426,7 +426,7 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 
 ## Deletion
 
-`DELETE /v1/content/<id>` deletes a content object and every version of it, permanently, and answers `204 No Content`. Content that a delivery or a test version references, or to which the latest version of other content refers, as an item does to the stimulus it presents, is refused with `content_in_use`, whose `referenced_by` lists up to 100 deliveries, 100 test versions, and 100 other contents, each with the number of its latest version, `detail` counting the rest. A [deleted delivery](deliveries.md#deleting-a-delivery) references the content until `delivery.removed` is recorded. It is not listed: when only such deliveries are left, `referenced_by` is empty and `detail` says that their removal is in progress:
+`DELETE /v1/content/<id>` deletes a content object and every version of it, permanently, and answers `204 No Content`. Content that a delivery or a test version references, or to which the latest version of other content refers, as an item does to the stimulus it presents, is refused with `content_in_use`, whose `referenced_by` lists up to 100 deliveries, 100 test versions, and 100 other contents, each with the number of its latest version, `detail` counting the rest. A deleted delivery references the content until `delivery.removed` is recorded. It is not listed: when only such deliveries are left, `referenced_by` is empty and `detail` says that their removal is in progress:
 
 ```json
 { "type": "about:blank", "title": "Conflict", "status": 409, "code": "content_in_use", "detail": "the item itm_01m92px12tetsrnqd61a3davm3 is referenced by the deliveries, test versions, and content referenced_by lists, so it stays", "referenced_by": { "deliveries": ["dlv_01m92q79rwft48nwwxbdjt2j29"], "test_versions": [ { "test": "tst_01m92px12yf8qvgv88322cfnjs", "version": 1 } ], "content": [] } }

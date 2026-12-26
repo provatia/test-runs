@@ -101,7 +101,7 @@ api "$PROVATIA_URL/v1/attempts/$accommodated_attempt/item" --header "Authorizati
 
 ## Returning the PNP document
 
-An [attempt](attempts.md#observing-attempts), wherever it is returned but in a list of attempts, and its [result](results.md#the-result-of-an-attempt) carry `pnp_document`, the document as the client sent it, supports the kernel does not act on included, such as a physical environment the candidate needs; it is absent for an attempt without one. [Erasing the candidate](attempts.md#erasing-a-candidate) erases it with the attempt.
+An attempt, wherever it is returned but in a list of attempts, and its result carry `pnp_document`, the document as the client sent it, supports the kernel does not act on included, such as a physical environment the candidate needs; it is absent for an attempt without one. Erasing the candidate, with `POST /v1/erasures`, erases it with the attempt.
 
 ```sh
 api --request POST "$PROVATIA_URL/v1/attempts/$accommodated_attempt/termination" \

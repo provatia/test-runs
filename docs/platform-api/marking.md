@@ -1,6 +1,6 @@
 # Marking
 
-How a marker, a staff member or a platform credential with `marks:write`, finds what there is to mark, takes a response, and records a mark, which `specs/platform/marking` requires. An item whose outcomes await a score in the kernel's result becomes a response to mark once the platform learns that the attempt completed ([Admission](admission.md#completion)); its identifier, `rsp_…`, names nothing of the candidate, the entry, the attempt, or the result.
+How a marker, a staff member or a platform credential with `marks:write`, finds what there is to mark, takes a response, and records a mark, which `specs/platform/marking` requires. An item whose outcomes await a score in the kernel's result becomes a response to mark once the platform [learns](../platform.md#following-the-kernel) that the attempt is completed; its identifier, `rsp_…`, names nothing of the candidate, the entry, the attempt, or the result.
 
 ```mermaid
 stateDiagram-v2
@@ -19,7 +19,14 @@ stateDiagram-v2
   first --> settling: a rescoring allows again what was refused
 ```
 
-Ani Wulandari's essay in the examination of [Admission](admission.md), completed there, awaits a mark.
+The examination of this page admits automatically. Ani Wulandari has taken it, with an essay that awaits a mark, and Budi Santoso's attempt is in progress:
+
+```sh
+sitting=$(admitted_by=automatic held "Mars, second sitting" "$record" "$budi")
+sit "$(enter "$sitting" 2027-0041)"
+entry_token=$(enter "$sitting" 2027-0042)
+api --request POST "$PROVATIA_PLATFORM_URL/v1/entry/attempts" --header "Authorization: Bearer $entry_token" >/dev/null
+```
 
 ## The marking settings
 
@@ -78,7 +85,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/marking-progress" | jq '.
 
 ## Taking a response
 
-`POST /v1/examinations/{examination}/items/{item_key}/next-response`, with `marks:write`, takes the next response of an item, chosen at random among those that await a mark, are reserved to no one or were taken more than 30 minutes before, and that the marker has not marked, one that the marker has returned only when there is no other, and reserves it to the marker for 30 minutes. A response reserved to the marker already is given again first, so that a marker whose take failed after the reservation receives it, and is reserved for 30 minutes more once the earlier 30 are over; two markers taking at once receive two responses. The answer, with 201, holds the title of the examination, the `number` and the `title` of the item, the kernel's base URL, against which the item's asset URLs resolve, the item as the kernel's `scorer` view gives it, with its scoring rubric ([Results](../kernel-api/results.md)), the stimuli it presents, the candidate's responses, [who reads the comment](#who-reads-a-comment) of its mark, and each outcome to mark with its type and its [range](#recording-a-mark); where the marker's own mark of the response [counts no more](#reading-the-marks-of-a-response), `refused_mark` holds its `values` and its `comment`, and not which score was refused, since that may be another marker's:
+`POST /v1/examinations/{examination}/items/{item_key}/next-response`, with `marks:write`, takes the next response of an item, chosen at random among those that await a mark, are reserved to no one or were taken more than 30 minutes before, and that the marker has not marked, one that the marker has returned only when there is no other, and reserves it to the marker for 30 minutes. A response reserved to the marker already is given again first, so that a marker whose take failed after the reservation receives it, and is reserved for 30 minutes more once the earlier 30 are over; two markers taking at once receive two responses. The answer, with 201, holds the title of the examination, the `number` and the `title` of the item, the kernel's base URL, against which the item's asset URLs resolve, the item as the kernel's `scorer` view gives it, with its scoring rubric, the stimuli it presents, the candidate's responses, [who reads the comment](#who-reads-a-comment) of its mark, and each outcome to mark with its type and its [range](#recording-a-mark); where the marker's own mark of the response [counts no more](#reading-the-marks-of-a-response), `refused_mark` holds its `values` and its `comment`, and not which score was refused, since that may be another marker's:
 
 ```sh
 taken=$(staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/items/ESSAY/next-response")
@@ -152,12 +159,11 @@ refused 409 no_response_to_mark "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting
 
 Where two marks of a response give no score, a third marker decides. `POST /v1/examinations/{examination}/items/{item_key}/next-adjudication`, with `marks:write`, takes the next response of an item that awaits adjudication, as [taking a response](#taking-a-response) does one to mark, among those the marker gave neither mark of. It holds both marks besides, `marks`, each with its values and comment and without its marker, and the mark the marker then records settles the response with its own values.
 
-In an examination with 2 markers and a tolerance of 1, three clients with a [platform credential](platform-credentials.md) each, which a marker is as well as a staff member, mark Budi Santoso's essay. The first two give 2 and 5:
+In an examination with 2 markers and a tolerance of 1, three clients with a [platform credential](conventions.md#secrets) each, which a marker is as well as a staff member, mark Budi Santoso's essay. The first two give 2 and 5:
 
 ```sh
 double=$(marking='{"markers": 2, "tolerance": 1, "resolution": "higher"}' held "Mars, two markers" "$budi")
-code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$double/access-codes" | jq --raw-output '.data[0].access_code')
-entry_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$code\"}" | jq --raw-output '.entry_token')
+entry_token=$(enter "$double" 2027-0042)
 entry=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$double/entries" | jq --raw-output '.data[0].id')
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$double/entries/$entry/admission" >/dev/null
 sit "$entry_token"
@@ -263,7 +269,7 @@ refused 412 precondition_failed "$PROVATIA_PLATFORM_URL/v1/responses/$double_mar
 
 ## Marking by a program
 
-A program of the organisation marks as a person does, with a [platform credential](platform-credentials.md) of the scope `marks:write` and no other, whether an item declares its outcomes `external-scored` as `human` or as `externalMachine`. Provatia holds no such program and sends it nothing: the program asks. What it is sent then leaves the installation, and the organisation answers for it ([Data protection](../data-protection.md#a-marking-program)).
+A program of the organisation marks as a person does, with a [platform credential](conventions.md#secrets) of the scope `marks:write` and no other, whether an item declares its outcomes `external-scored` as `human` or as `externalMachine`. Provatia holds no such program and sends it nothing: the program asks. What it is sent then leaves the installation, and the organisation answers for it ([Data protection](../data-protection.md#a-marking-program)).
 
 ```mermaid
 sequenceDiagram
@@ -293,8 +299,7 @@ spoken_package=/tmp/provatia-simulations/pte-academic/package
 spoken_test=$(staff "$PROVATIA_PLATFORM_URL/v1/packages" --header "Content-Type: application/zip" \
   --data-binary @/tmp/provatia-spoken.zip | jq --raw-output '.content[] | select(.kind == "test") | .id')
 spoken=$(test=$spoken_test test_version=1 admitted_by=automatic held "Spoken English" "$budi")
-code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$spoken/access-codes" | jq --raw-output '.data[0].access_code')
-entry_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$code\"}" | jq --raw-output '.entry_token')
+entry_token=$(enter "$spoken" 2027-0042)
 access=$(api --request POST "$PROVATIA_PLATFORM_URL/v1/entry/attempts" --header "Authorization: Bearer $entry_token")
 attempt=$(jq --raw-output '(.kernel_url | rtrimstr("/")) + "/v1/attempts/" + .attempt' <<<"$access")
 candidate() {
