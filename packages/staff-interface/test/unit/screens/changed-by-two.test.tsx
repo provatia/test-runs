@@ -30,6 +30,18 @@ import {
   showScreen,
 } from "../../support.tsx";
 
+/** `held` once the merge patch `patch` is made to it (RFC 7396, section 2). */
+function merged(held: unknown, patch: unknown): unknown {
+  if (typeof patch !== "object" || patch === null || Array.isArray(patch)) {
+    return patch;
+  }
+  const object = { ...(held as Record<string, unknown> | undefined) };
+  for (const [name, value] of Object.entries(patch)) {
+    object[name] = value === null ? undefined : merged(object[name], value);
+  }
+  return object;
+}
+
 /**
  * A platform that holds `resource` at `path`, and refuses a change sent on
  * what it no longer holds. `change` changes it as somebody else does.
@@ -37,7 +49,7 @@ import {
 function platformOf<Resource extends object>(path: string, resource: Resource) {
   const kept = { resource, changes: 0, sent: [] as unknown[] };
   const change = (changed: object) => {
-    kept.resource = { ...kept.resource, ...changed };
+    kept.resource = merged(kept.resource, changed) as Resource;
     kept.changes += 1;
   };
   answerRequests((asked, body, headers) => {
@@ -199,6 +211,7 @@ test("the time a colleague gave a candidate meanwhile stays when another need is
   press(buttonOf(host, NEEDS.save));
 
   await expect.poll(() => kept.sent.length).toBe(1);
-  expect(kept.sent[0]).toMatchObject({ access_needs: { more_time: half } });
-  expect(JSON.stringify(kept.sent[0])).toContain("high-contrast");
+  expect(kept.sent[0]).toEqual({
+    access_needs: { active: [{ support: "high-contrast" }] },
+  });
 });

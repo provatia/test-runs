@@ -151,7 +151,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
           : ["5 menit", "10 menit"];
       await expectSaid(words.gaveEveryone(five, 2));
 
-      await hands.type(strings.findPerson, first?.reference ?? "");
+      await hands.type(strings.examinations.findPerson, first?.reference ?? "");
       await expect(everyone).toHaveCount(1);
       // Those served have left the list that needs the invigilator.
       await expect(page.locator(".staff-needs")).toHaveCount(0);
@@ -220,7 +220,10 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await expect(everyone).toHaveCount(1);
       await press(words.filters.completed(1));
       // The list is as it was left, with the one who was sought.
-      await hands.type(strings.findPerson, absent?.reference ?? "");
+      await hands.type(
+        strings.examinations.findPerson,
+        absent?.reference ?? "",
+      );
       await expect(rowOf(absent)).toContainText(words.standings.absent);
       await check();
     });

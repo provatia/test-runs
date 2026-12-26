@@ -47,13 +47,18 @@ const THREE_MOONS = { MOONS: { base: { identifier: "ChoiceC" } } } as const;
 async function closedExamination(
   mark: string,
   publicUrl: string,
-  { isAwaiting }: { readonly isAwaiting: boolean },
+  {
+    isAwaiting,
+    issuesReports = false,
+  }: { readonly isAwaiting: boolean; readonly issuesReports?: boolean },
 ): Promise<{
   readonly id: string;
   readonly title: string;
   readonly candidates: readonly CandidateRecord[];
 }> {
-  const { id, title, candidates, codes } = await publishedExamination(mark, 3);
+  const { id, title, candidates, codes } = await publishedExamination(mark, 3, {
+    score_reports: issuesReports,
+  });
   const [first, second, third] = codes;
   await sitExamination(publicUrl, id, first, { ...THREE_MOONS, ...ESSAY });
   await markEssay(id);
@@ -67,6 +72,24 @@ async function closedExamination(
   await untilCompleted(id, isAwaiting ? 3 : 2);
   await asStaff("POST", `/v1/examinations/${id}/close`);
   return { id, title, candidates };
+}
+
+/**
+ * Waits until the examination `id` has issued `count` score reports, each of
+ * which follows its release within a minute.
+ */
+async function untilReported(id: string, count: number): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const { data } = await asStaff<{
+          readonly data: readonly { readonly reports: readonly unknown[] }[];
+        }>("GET", `/v1/examinations/${id}/results`);
+        return data.flatMap(({ reports }) => reports).length;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(count);
 }
 
 for (const { browserLocale, strings } of LANGUAGES) {
@@ -99,10 +122,10 @@ for (const { browserLocale, strings } of LANGUAGES) {
       baseURL,
     }) => {
       const words = strings.results;
-      const { title, candidates } = await closedExamination(
+      const { id, title, candidates } = await closedExamination(
         await importMarkedPackage(),
         baseURL ?? "",
-        { isAwaiting: true },
+        { isAwaiting: true, issuesReports: true },
       );
       const [first, second, third] = candidates;
       const hands = handsOn(page, strings, shown);
@@ -165,7 +188,14 @@ for (const { browserLocale, strings } of LANGUAGES) {
       expect((await archived).suggestedFilename()).toBe(
         `${words.exportFile}.zip`,
       );
+      const printed = page.waitForEvent("download");
+      await press(strings.more);
+      await press(words.downloadReports);
+      expect((await printed).suggestedFilename()).toBe(
+        `${words.reportsFile}.pdf`,
+      );
 
+      await untilReported(id, 2);
       await follow(first?.name ?? "");
       await expect(heading).toHaveText(first?.name ?? "");
       // Who gave the mark, and who released the result, each with the time.
@@ -191,17 +221,24 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(
         essay.getByRole("group", { name: "Why is Mars red?" }),
       ).toHaveText(ESSAY.ESSAY.base.string);
-      await expect(page.getByText(strings.unscannedFiles)).toHaveCount(0);
+      await expect(
+        page.getByText(strings.examinations.unscannedFiles),
+      ).toHaveCount(0);
       // The item's key stands with what traces the score, which is closed.
       await expect(essay.getByText(words.key, { exact: true })).toBeHidden();
       await check();
+      const report = page.waitForEvent("download");
+      await press(words.downloadReport);
+      expect((await report).suggestedFilename()).toMatch(/^[0-9A-Z]{16}\.pdf$/);
 
       // A file the candidate uploaded is saved under the name they gave it.
       await follow(title);
       await follow(third?.name ?? "");
       await hands.open(strings.marking.question(4));
       await expect(
-        page.getByText(strings.unscannedFiles).filter({ visible: true }),
+        page
+          .getByText(strings.examinations.unscannedFiles)
+          .filter({ visible: true }),
       ).toHaveCount(1);
       const uploaded = page.waitForEvent("download");
       await press(words.saveFile("orbits.png"));

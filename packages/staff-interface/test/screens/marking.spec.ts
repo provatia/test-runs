@@ -162,9 +162,11 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(page.getByText(/^Upload a drawing/)).toBeVisible();
       await check();
       const drawing = shownResponse(page);
-      await expect(page.getByText(strings.unscannedFiles)).toBeVisible();
+      await expect(
+        page.getByText(strings.examinations.unscannedFiles),
+      ).toBeVisible();
       const downloaded = page.waitForEvent("download");
-      await press(words.saveFile("1", "image/png"));
+      await press(words.saveFile("1", ".png"));
       expect((await downloaded).suggestedFilename()).toBe(`${drawing}-1.png`);
       await press(words.record);
       await expect(error).toHaveText([words.typedValueRule]);
@@ -388,9 +390,7 @@ test("no marking screen names a candidate, their entry, their attempt, or a file
   await expect(page.getByText(/^Upload a drawing/)).toBeVisible();
   await check(words.question(NUMBERS.DRAWING));
   const downloaded = page.waitForEvent("download");
-  await page
-    .getByRole("button", { name: words.saveFile("1", "image/png") })
-    .click();
+  await page.getByRole("button", { name: words.saveFile("1", ".png") }).click();
   expect(named).not.toContain((await downloaded).suggestedFilename());
   await page.getByRole("textbox", { name: words.anotherMark }).fill("3.5");
   await page.getByRole("button", { name: words.recordMark("3.5") }).click();

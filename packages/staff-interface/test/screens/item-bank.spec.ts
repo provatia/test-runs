@@ -233,6 +233,7 @@ test("each diagnostic of a refused package is listed with its file, line, and co
   await expect(page.getByRole("alert")).toHaveText(
     ENGLISH.problems.invalid_content,
   );
+  await expect(page.getByText(ENGLISH.diagnostics.purpose)).toBeVisible();
   const listed = page
     .getByRole("table", { name: ENGLISH.diagnostics.heading })
     .getByRole("row");

@@ -3,7 +3,13 @@ import { expect, onTestFinished, test, vi } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { StartCodePanel } from "../../../../../src/screens/examinations/invigilation/start-code.tsx";
-import { drawn, showScreen } from "../../../../support.tsx";
+import {
+  drawn,
+  press,
+  refused,
+  shownButton,
+  showScreen,
+} from "../../../../support.tsx";
 
 const WORDS = EXAMINATIONS.invigilation.startCode;
 
@@ -50,9 +56,29 @@ test.for([
       await vi.advanceTimersByTimeAsync(1000);
       await drawn();
     }
-    expect(host.querySelector(".staff-start-code")?.textContent).toBe("BBBBBB");
+    await expect
+      .poll(() => host.querySelector(".staff-start-code")?.textContent)
+      .toBe("BBBBBB");
   },
 );
+
+test("a start code released too early says from when it can be", async () => {
+  vi.spyOn(window, "fetch").mockImplementation((_, init) =>
+    Promise.resolve(
+      refused(
+        409,
+        init?.method === "POST"
+          ? "start_code_closed"
+          : "start_code_not_released",
+      ),
+    ),
+  );
+  const { host } = showScreen(<StartCodePanel id="exm_1" mayRelease />);
+  press(await shownButton(host, WORDS.release));
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(WORDS.releaseRule);
+});
 
 test("the release of the start code is offered once the API says that nobody has released it", async () => {
   let answer: (response: Response) => void = () => undefined;

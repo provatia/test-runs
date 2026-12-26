@@ -132,6 +132,18 @@ test("what a colleague has just rescored with is said to be used, and leaves the
   expect(host.textContent).not.toContain("/version");
 });
 
+/** platform/rescoring#Maximum mistyped */
+test("a version that does not allow marks given says how many answers have one", async () => {
+  const { notes } = await shown([
+    { ...TEST, items: 1, marks_out_of_range: 2 },
+    { ...QUESTION, marks_out_of_range: 0 },
+  ]);
+  expect(notes.map((said) => said.slice(1))).toEqual([
+    [WORDS.correctedWithIt(1), WORDS.marksOutOfRange(2)],
+    [],
+  ]);
+});
+
 /** platform/staff-interface/results#Test with another time limit */
 test("a version that changed more than the scoring says what else, and has no button", async () => {
   const { notes, buttons } = await shown([

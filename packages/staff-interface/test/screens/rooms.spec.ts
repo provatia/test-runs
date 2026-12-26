@@ -401,7 +401,7 @@ test("an invigilator assigned to a room prints the slips of its candidates, and 
 });
 
 /** platform/staff-interface/examinations#Photos that come slowly */
-test("a print waits as long as photos come, and prints the slip of one that does not without it", async ({
+test("a print waits as long as photos come, and says how many slips lack one before it prints them without it", async ({
   page,
   baseURL,
 }) => {
@@ -438,8 +438,38 @@ test("a print waits as long as photos come, and prints the slip of one that does
       .toBe(count);
   }
   const printed = page.locator("body[data-printed]");
-  await expect(printed).toHaveCount(0);
+  const asking = page.getByRole("alertdialog");
+  await expect(asking).toHaveCount(0);
   await page.clock.runFor(10_000);
+  await expect(asking).toContainText(WORDS.slipsWithoutPhoto(1));
+  await expect(printed).toHaveCount(0);
+
+  await asking.getByRole("button", { name: WORDS.printAnyway }).press("Enter");
   await expect(printed).toBeAttached();
+  await expect(asking).toHaveCount(0);
   await expect(photos).toHaveCount(2);
+});
+
+/** platform/staff-interface/examinations#QR code that does not load */
+test("slips whose QR code did not load for want of a connection are printed with it once it is loaded again", async ({
+  page,
+}) => {
+  const { id } = await examinationOf(3);
+  const drawing = "**/assets/qr-code-*.js";
+  await page.route(drawing, (route) => route.abort());
+  await page.addInitScript(() => {
+    window.print = () => {
+      document.body.dataset["printed"] = "";
+    };
+  });
+  await printSlips(page, id);
+  const asking = page.getByRole("alertdialog");
+  await expect(asking).toContainText(WORDS.slipsWithoutQrCode(3));
+  const printed = page.locator("body[data-printed]");
+  await expect(printed).toHaveCount(0);
+
+  await page.unroute(drawing);
+  await asking.getByRole("button", { name: ENGLISH.retry }).press("Enter");
+  await expect(printed).toBeAttached();
+  await expect(page.locator(".staff-slips img")).toHaveCount(3);
 });

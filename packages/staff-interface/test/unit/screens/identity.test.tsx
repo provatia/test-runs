@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { ENGLISH as ACCOUNT } from "../../../src/locales/account/english.ts";
 import { onSessionEnded, request } from "../../../src/api/api.ts";
 import { type Operation, useOperation } from "../../../src/api/operation.ts";
 import { RefusalNotice } from "../../../src/api/refusal.tsx";
@@ -221,7 +222,7 @@ test("one's own staff sessions name their browsers, and all but the one in use a
     }
     return { data: held };
   });
-  const words = ENGLISH.ownSessions;
+  const words = ACCOUNT.ownSessions;
   const { host } = showScreen(
     <Toasts>
       <OwnSessions />

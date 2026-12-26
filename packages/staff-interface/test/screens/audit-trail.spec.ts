@@ -1,7 +1,11 @@
 import { expect } from "@playwright/test";
 import { ESSAY } from "@provatia/platform-testing/candidates";
 import { reach } from "@provatia/platform-testing/screen-check";
-import { clockTime } from "@provatia/platform-testing/staff-screens";
+import {
+  type ClockTime,
+  clockTime,
+  fillTime,
+} from "@provatia/platform-testing/staff-screens";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
 import { ENGLISH } from "../../src/locales/english.ts";
@@ -91,18 +95,22 @@ test("the trail of an actor is limited to some days, kept when the page is read 
     .filter({ hasText: name });
   await expect(row).toBeVisible();
 
-  const { year, month, day } = clockTime(new Date(), TIME_ZONE);
-  const written = (date: Date) => date.toISOString().slice(0, 10);
-  const today = new Date(Date.UTC(year, month - 1, day));
-  const yesterday = new Date(today.getTime() - 86_400_000);
-  // What is chosen limits the list at once.
-  await page.getByLabel(words.until).fill(written(yesterday));
+  const dayOf = (instant: number) => {
+    const { day, month, year } = clockTime(new Date(instant), TIME_ZONE);
+    return { day, month, year };
+  };
+  const today = dayOf(Date.now());
+  const limitTo = async (label: string, day: Partial<ClockTime>) => {
+    await fillTime(page, label, day);
+    await page.keyboard.press("Enter");
+  };
+  await limitTo(words.until, dayOf(Date.now() - 86_400_000));
   await expect(page.getByText(words.none)).toBeVisible();
   await page.reload();
   await expect(page.getByText(words.none)).toBeVisible();
-  await page.getByLabel(words.until).fill(written(today));
+  await limitTo(words.until, today);
   await expect(row).toBeVisible();
-  await page.getByLabel(words.from).fill(written(today));
+  await limitTo(words.from, today);
   await expect(row).toBeVisible();
 });
 

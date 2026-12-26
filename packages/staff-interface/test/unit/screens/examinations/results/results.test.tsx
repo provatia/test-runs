@@ -2,12 +2,17 @@ import "../../../../../src/screens/examinations/examinations.css";
 
 import type { ResultsOfEntry, Scope } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
+import { page } from "vitest/browser";
 
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
+import { INDONESIAN as EXAMINATIONS_IN_INDONESIAN } from "../../../../../src/locales/examinations/indonesian.ts";
+import { INDONESIAN } from "../../../../../src/locales/indonesian.ts";
+import { LocaleContext } from "../../../../../src/locales/localization.tsx";
 import { AttemptResult } from "../../../../../src/screens/examinations/results/attempt-result.tsx";
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
+import { localTimeZone } from "../../../../../src/time/time-zone.ts";
 import {
   answerRequests,
   buttonOf,
@@ -458,14 +463,7 @@ test("a score a rescoring left is counted, found, and explained with its questio
                   item: "itm_2",
                   not_rescored: { version: 2, reason: "shown_otherwise" },
                 },
-                {
-                  ...question,
-                  key: "I3",
-                  number: 3,
-                  item: "itm_3",
-                  not_rescored: { version: 2, reason: "score_out_of_range" },
-                },
-                { ...question, key: "I4", number: 4, item: "itm_4" },
+                { ...question, key: "I3", number: 3, item: "itm_3" },
               ],
             }
           : CLOSED,
@@ -484,20 +482,16 @@ test("a score a rescoring left is counted, found, and explained with its questio
   buttonOf(host, WORDS.showEveryResult).click();
   await expect.poll(rows).toEqual([true, false]);
 
-  const reasons = [
-    "tried_more_than_once",
-    "shown_otherwise",
-    "score_out_of_range",
-  ] as const;
+  const reasons = ["tried_more_than_once", "shown_otherwise"] as const;
   const questionsFor = async (scopes: readonly Scope[]) => {
     const { host: result } = showScreen(
       <AttemptResult examination="exm_1" id="att_1" scopes={scopes} />,
     );
     const rows = () => [...result.querySelectorAll("details.staff-setting")];
-    await expect.poll(rows).toHaveLength(4);
+    await expect.poll(rows).toHaveLength(3);
     expect(
       rows().map((row) => row.textContent.includes(WORDS.isNotRescored)),
-    ).toEqual([true, true, true, false]);
+    ).toEqual([true, true, false]);
     for (const row of rows()) {
       row.querySelector("summary")?.click();
     }
@@ -518,7 +512,7 @@ test("a score a rescoring left is counted, found, and explained with its questio
     const { trace } = WORDS;
     await expect
       .poll(() => rows().filter((row) => row.textContent.includes(trace)))
-      .toHaveLength(4);
+      .toHaveLength(3);
     return said();
   };
   const scored = { why: [], remedy: [], question: undefined };
@@ -533,17 +527,11 @@ test("a score a rescoring left is counted, found, and explained with its questio
       remedy: ["shown_otherwise"],
       question: "/item-bank/itm_2",
     },
-    {
-      why: ["score_out_of_range"],
-      remedy: ["score_out_of_range"],
-      question: "/item-bank/itm_3",
-    },
     scored,
   ]);
   expect(await questionsFor(["results:read"])).toEqual([
     { why: ["tried_more_than_once"], remedy: [], question: undefined },
     { why: ["shown_otherwise"], remedy: [], question: undefined },
-    { why: ["score_out_of_range"], remedy: [], question: undefined },
     scored,
   ]);
 });
@@ -726,19 +714,43 @@ test("an annulled question has all of its points in a result, and is neither rig
 });
 
 /** platform/staff-interface/results#Report that a candidate holds */
-test("a result leads to the score report its candidate holds, and to none where they hold none", async () => {
-  const reportOf = (host: HTMLElement) =>
-    [...host.querySelectorAll("a")]
-      .find(({ textContent }) => textContent === WORDS.scoreReport)
-      ?.getAttribute("href");
-  const reported = resultShown({ report_number: "7K3M9QX2T4HW8RNC" }, [
-    "results:read",
-  ]);
-  await expect.poll(() => reportOf(reported)).toBe("/reports/7K3M9QX2T4HW8RNC");
+test("a result saves the score report its candidate holds, printed as the page is, and none where they hold none", async () => {
+  const label = "Unduh laporan skor";
+  const saved: string[] = [];
+  const followed = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+  onTestFinished(() => followed.mockRestore());
+  const asked: unknown[] = [];
+  answerRequests((path, body) => {
+    if (path !== "/v1/reports/7K3M9QX2T4HW8RNC/document") {
+      return path.startsWith("/v1/attempts/")
+        ? {
+            ...CORRECTED.attempts[0],
+            ...RESULT,
+            report_number: "7K3M9QX2T4HW8RNC",
+          }
+        : CLOSED;
+    }
+    asked.push(JSON.parse(body ?? ""));
+    return new Response("%PDF-");
+  });
+  const { host } = showScreen(
+    <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
+      <AttemptResult examination="exm_1" id="att_1" scopes={["results:read"]} />
+    </LocaleContext>,
+  );
+
+  (await shownButton(host, label)).click();
+
+  await expect.poll(() => saved).toEqual(["7K3M9QX2T4HW8RNC.pdf"]);
+  expect(asked).toEqual([{ language: "id", time_zone: localTimeZone() }]);
 
   const without = resultShown({}, ["results:read"]);
   await expect.poll(() => without.textContent).toContain(CORRECTED.reference);
-  expect(reportOf(without)).toBeUndefined();
+  expect(without.textContent).not.toContain(WORDS.downloadReport);
 });
 
 /** platform/staff-interface/results#Candidate who asks what they scored */
@@ -1109,11 +1121,12 @@ test("the results say that the cohort scores are computed after a rescoring, and
   expect(said()).toBe(WORDS.computingCohortScores);
 
   computing = false;
-  await vi.advanceTimersByTimeAsync(2000);
-
-  await vi.waitFor(() => {
-    expect(said()).toBe("Last rescoring: 812 scores changed");
-  });
+  await expect
+    .poll(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      return said();
+    })
+    .toBe("Last rescoring: 812 scores changed");
 });
 
 /** platform/staff-interface/results#Results opened as the examination closes */
@@ -1152,11 +1165,12 @@ test("the results say that the answers are being counted, beside what the last r
   expect(counted()).toBe(1);
 
   counting = false;
-  await vi.advanceTimersByTimeAsync(2000);
-
-  await vi.waitFor(() => {
-    expect(host.textContent).toContain(WORDS.leastRight.share("5%"));
-  });
+  await expect
+    .poll(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      return host.textContent;
+    })
+    .toContain(WORDS.leastRight.share("5%"));
   expect(said()).toBe(changed);
   expect(counted()).toBe(2);
 });
@@ -1180,8 +1194,63 @@ test("the download says that standardised scores compare within one examination,
     return shown?.textContent;
   };
 
-  expect(await more("standardised")).toContain(WORDS.exportStandardised);
-  expect(await more("irt_2pl")).not.toContain(WORDS.exportStandardised);
+  const said = EXAMINATIONS.examinations.standardisedCompare;
+  expect(await more("standardised")).toContain(said);
+  expect(await more("irt_2pl")).not.toContain(said);
+});
+
+/** platform/staff-interface/results#Reports of one room */
+test("the score reports of the room chosen are saved as one file", async () => {
+  const words = EXAMINATIONS_IN_INDONESIAN.results;
+  const asked: unknown[] = [];
+  let examination: object = {
+    ...CLOSED,
+    score_reports: true,
+    rooms: [
+      { name: "Lab 1", entries: 20 },
+      { name: "Lab 2", entries: 20 },
+    ],
+  };
+  answerRequests((path, body) => {
+    if (path.endsWith("/results/reports")) {
+      asked.push(JSON.parse(body ?? ""));
+      return {};
+    }
+    return path.endsWith("/results")
+      ? { data: [CORRECTED] }
+      : path.endsWith("/release")
+        ? RELEASED
+        : examination;
+  });
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download);
+  });
+  const more = async () => {
+    const { host } = showScreen(
+      <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
+        <ExaminationResults id="exm_1" scopes={["results:read"]} />
+      </LocaleContext>,
+    );
+    (await shownButton(host, INDONESIAN.more)).click();
+    await expect.poll(() => host.textContent).toContain(words.export);
+    return host;
+  };
+
+  const host = await more();
+  await page.getByLabelText(words.reportsOf).selectOptions("Lab 2");
+  (await shownButton(host, words.downloadReports)).click();
+
+  await expect.poll(() => saved).toEqual(["laporan skor Lab 2.pdf"]);
+  expect(asked).toEqual([
+    { language: "id", time_zone: localTimeZone(), room: "Lab 2" },
+  ]);
+  expect(host.textContent).toContain(words.reportsPurpose);
+
+  examination = { ...CLOSED, score_reports: false };
+  expect((await more()).textContent).not.toContain(words.downloadReports);
 });
 
 /** platform/staff-interface/results#Download chosen */

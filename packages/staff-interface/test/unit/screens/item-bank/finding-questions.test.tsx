@@ -97,7 +97,7 @@ beforeAll(async () => {
 
 test("the item bank shows the kinds and the topic of each question, and narrows them by words, topic, and kind together", async () => {
   const requests = answerRequests(listed);
-  const { host } = showScreen(<ItemBank scopes={["content:read"]} />);
+  const { host } = showScreen(<ItemBank />);
   await expect
     .poll(() => rowsOf(host))
     .toEqual([
@@ -137,7 +137,7 @@ test("a topic is not offered while no question has one", async () => {
   answerRequests((path) =>
     path === "/v1/topics" ? { data: [] } : listed(path),
   );
-  const { host } = showScreen(<ItemBank scopes={["content:read"]} />);
+  const { host } = showScreen(<ItemBank />);
   await fieldOf(host, words.questionKind);
   expect(host.textContent).not.toContain(words.everyTopic);
 });
@@ -286,9 +286,7 @@ test("a search cleared after nothing was found stays where it was typed in, and 
   answerRequests((path) =>
     isHeld ? held.then(() => listed(path)) : listed(path),
   );
-  const { host } = showScreen(
-    <ItemBank scopes={["content:read", "content:write"]} />,
-  );
+  const { host } = showScreen(<ItemBank />);
   const field = await fieldOf(host, words.titleContains);
   await userEvent.fill(field, "Pluto");
   await expect
