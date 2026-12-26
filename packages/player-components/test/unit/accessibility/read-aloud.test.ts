@@ -458,6 +458,71 @@ test("read-aloud says a formula, a superscript, and a subscript in the words of 
   ]);
 });
 
+/** player/accessibility#Superscript in a language of its own read aloud */
+test.each([
+  [
+    '10<sup xml:lang="en">2</sup> m',
+    [
+      ["10", "id"],
+      ["to the power of 2", "en"],
+      ["m", "id"],
+    ],
+  ],
+  [
+    '10<sup><span xml:lang="en">2</span></sup> m',
+    [
+      ["10", "id"],
+      ["to the power of 2", "en"],
+      ["m", "id"],
+    ],
+  ],
+  [
+    'x<sub xml:lang="en">max</sub>',
+    [
+      ["x", "id"],
+      ["sub open bracket max close bracket", "en"],
+    ],
+  ],
+  [
+    '<span xml:lang="en">10</span><sup>2</sup>',
+    [
+      ["10", "en"],
+      ["pangkat 2", "id"],
+    ],
+  ],
+  ["Na<sup>+</sup>", [["Na +", "id"]]],
+  [
+    'x<sup>n <span xml:lang="en">max</span></sup>',
+    [
+      ["x pangkat n", "id"],
+      ["max", "en"],
+    ],
+  ],
+])(
+  "read-aloud says '%s' of an Indonesian text as a script, in the language of the script",
+  async (content, said) => {
+    const { spoken } = await readItem(
+      `<p xml:lang="id">${content}</p>`,
+      READS_ALOUD,
+    );
+    expect(spoken.map(({ text, language }) => [text, language])).toEqual(said);
+  },
+);
+
+/** player/accessibility#Letter of another alphabet read aloud */
+test("read-aloud says a letter of another alphabet of mathematics by its alphabet, in the language of the text", async () => {
+  const { spoken } = await readItem(
+    ["en", "id"]
+      .map((tag) => `<p xml:lang="${tag}">the speed 𝐯, of length v</p>`)
+      .join(""),
+    READS_ALOUD,
+  );
+  expect(spoken.map(({ text, language }) => [text, language])).toEqual([
+    ["the speed bold v, of length v", "en"],
+    ["the speed v tebal, of length v", "id"],
+  ]);
+});
+
 /** player/accessibility#Options that are powers read aloud */
 test("read-aloud says the options of an inline choice in words, though the list shows them in signs", async () => {
   const { spoken } = await readItem(
@@ -468,6 +533,40 @@ test("read-aloud says the options of an inline choice in words, though the list 
     "10 to the power of 2, 10 to the power of 4",
   ]);
 });
+
+/** player/accessibility#Options that differ by the alphabet of a letter read aloud */
+test("read-aloud tells the options of an inline choice apart by the alphabet of a letter, in the language of the text", async () => {
+  const letter = (attributes: string) =>
+    `<math xmlns="http://www.w3.org/1998/Math/MathML"><mi${attributes}>v</mi></math>`;
+  const { spoken } = await readItem(
+    ["en", "id"]
+      .map(
+        (tag) =>
+          `<p xml:lang="${tag}"><qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">${letter("")}</qti-inline-choice><qti-inline-choice identifier="B">${letter(' mathvariant="bold"')}</qti-inline-choice></qti-inline-choice-interaction></p>`,
+      )
+      .join(""),
+    READS_ALOUD,
+  );
+  expect(spoken.map(({ text }) => text)).toEqual(["v, bold v", "v, v tebal"]);
+});
+
+/** player/accessibility#Superscript of another alphabet read aloud */
+test.each([
+  "x<sup>𝐧</sup>",
+  'x<sup><math xmlns="http://www.w3.org/1998/Math/MathML"><mi mathvariant="bold">n</mi></math></sup>',
+  '<math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>x</mi><mi mathvariant="bold">n</mi></msup></math>',
+])(
+  "read-aloud says the script of '%s', one letter of another alphabet, without brackets",
+  async (content) => {
+    const { spoken } = await readItem(
+      `<p xml:lang="en">${content}</p>`,
+      READS_ALOUD,
+    );
+    expect(spoken.map(({ text }) => text)).toEqual([
+      "x to the power of bold n",
+    ]);
+  },
+);
 
 /** player/accessibility#Choices read aloud */
 test("read-aloud speaks each choice of an order, an associate, and a match interaction by itself", async () => {
@@ -492,6 +591,34 @@ test("read-aloud speaks each choice of an order, an associate, and a match inter
     expect(spoken.map(({ text }) => text)).toEqual(texts);
   }
 });
+
+/** player/accessibility#Table of statements read aloud */
+test.each([
+  ["", "qti-match-tabular"],
+  [" that the content hides", "qti-match-tabular qti-header-hidden"],
+])(
+  "read-aloud speaks the headings%s of a table of statements once, and then each statement",
+  async (_, classes) => {
+    const choices = (texts: Readonly<Record<string, string>>) =>
+      `<qti-simple-match-set>${Object.entries(texts)
+        .map(
+          ([identifier, text]) =>
+            `<qti-simple-associable-choice identifier="${identifier}" match-max="2">${text}</qti-simple-associable-choice>`,
+        )
+        .join("")}</qti-simple-match-set>`;
+    const { spoken } = await readItem(
+      `<qti-match-interaction class="${classes}" data-first-column-header="Claim" response-identifier="RESPONSE">${choices({ S1: "Mars has two moons", S2: "Mars has rings" })}${choices({ T: "True", F: "False" })}</qti-match-interaction>`,
+      READS_ALOUD,
+    );
+    expect(spoken.map(({ text }) => text)).toEqual([
+      "Claim",
+      "True",
+      "False",
+      "Mars has two moons",
+      "Mars has rings",
+    ]);
+  },
+);
 
 test("read-aloud speaks what an element holds that a stylesheet lays out as its children alone, and nothing that it or closed details hide", async () => {
   const spoken = recordSpeech();
