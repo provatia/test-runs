@@ -8,7 +8,7 @@ use axum::extract::{Path, State};
 use provatia_qti_runtime::ItemState;
 
 use super::authentication::Candidate;
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code};
 use crate::attempts::completion;
 use crate::attempts::rejections::{Input, input_rejected};
 use crate::attempts::session::{AttemptSession, Restore};
@@ -29,9 +29,8 @@ use crate::timestamps::timestamp;
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     responses(
         (status = 200, description = "The attempt, completed", body = AttemptStatus),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is suspended or completed, the minimum time of the test, its part, or, in a part navigated in linear mode, a section or the item has not passed, the delivery's end waits for every answer and a question is not answered or still to come, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `minimum_time_not_elapsed`, `items_unanswered`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`"),
+        (status = 409, description = "The attempt is suspended or completed, the minimum time of the test, its part, or, in a part navigated in linear mode, a section or the item has not passed, the delivery's end waits for every answer and a question is not answered or still to come, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `minimum_time_not_elapsed`, `items_unanswered`, `awaiting_stage`, `awaiting_opening`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

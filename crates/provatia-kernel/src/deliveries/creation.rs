@@ -19,7 +19,7 @@ use super::{
 };
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::cat_engines::sections::{CreatedSection, Creation, EngineCredentials};
 use crate::cat_engines::{self, CatEngines, CredentialKeys};
 use crate::content::cache::ContentCache;
@@ -63,7 +63,9 @@ struct CreateDelivery {
     #[schema(nullable = false)]
     review_policy: Option<ReviewPolicy>,
     /// When the kernel closes the delivery and completes every attempt of
-    /// it then open, an RFC 3339 time in the future; no end when omitted.
+    /// it then open, a suspended one included, with the responses recorded
+    /// before: an RFC 3339 time in the future, which no schedule of test
+    /// parts moves. No end when omitted.
     #[schema(nullable = false)]
     ends_at: Option<OffsetDateTime>,
     /// Whether a candidate's end of the test, or of a test part, waits until
@@ -85,12 +87,13 @@ struct CreateDelivery {
     #[schema(nullable = false, minimum = 0, maximum = 86_400)]
     break_seconds: Option<i32>,
     /// The keys of Safe Exam Browser that each candidate request of its
-    /// open attempts carries the hashes of; taken in any browser when
-    /// omitted.
+    /// open attempts carries the hashes of: one that does not is refused, and
+    /// suspends the attempt. Taken in any browser when omitted.
     #[schema(nullable = false)]
     safe_exam_browser: Option<SafeExamBrowser>,
-    /// When each test part of the test opens and closes, in the test's
-    /// order; no schedule when omitted.
+    /// When each test part of the test opens and closes: each once, in the
+    /// test's order, none opening before the one before it closes. No attempt
+    /// starts once the last has closed. No schedule when omitted.
     #[schema(nullable = false, max_items = 100)]
     part_schedule: Option<Vec<ScheduledPart>>,
     /// The credentials of each CAT engine the test's adaptive sections
@@ -142,22 +145,10 @@ impl CreateDelivery {
     operation_id = "create_delivery",
     tag = "deliveries",
     summary = "Create a delivery",
-    description = "Makes a test version available to candidates. The delivery is open, and takes the title of the \
-                   test version and the review policy `none` unless the request gives others. With \
-                   `end_waits_for_answers`, a candidate's end waits until every question is answered; with \
-                   `answers_final_when_chosen`, the first option chosen in a question of one choice is the \
-                   final answer; with `time_warning_minutes`, its candidates are warned that many minutes \
-                   before the end of a time limit, 5 unless it states another; and with `break_seconds`, the \
-                   breaks a candidate takes may take that long together. With `part_schedule`, no \
-                   attempt enters a test part before it opens, each part closes for an attempt at its time, later \
-                   by the attempt's additional time and the time it was suspended or granted in the part, and no \
-                   attempt starts once the last has closed. With `safe_exam_browser`, each candidate request of \
-                   its open attempts carries the hashes of its keys, and one that does not is refused and \
-                   suspends the attempt. With `ends_at`, the \
-                   kernel closes it at that time and completes every attempt of it then open. For a test with \
-                   adaptive sections, the request gives the credentials of each CAT engine they reference, and \
-                   each section is created on its engine, its item pool verified, before the delivery is. \
-                   A schedule that does not name each test part of the test once, in its order, is refused.",
+    description = "Makes a test version available to candidates, with the item versions it pins, whatever versions \
+                   are stored later. Each adaptive section of the test is created on its CAT engine, and the item \
+                   pool the engine reports for it compared with the items it references, before the delivery is \
+                   created. When one fails, no delivery is, and the kernel ends the sections created for it.",
     params(
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
     ),
@@ -169,11 +160,8 @@ impl CreateDelivery {
             body = Delivery,
             headers(("Location" = String, description = "The path of the delivery"))
         ),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "Members of the body or the idempotency key are invalid, `ends_at` is not in the future, the test version does not exist, it uses a feature the kernel does not deliver, a CAT engine or token endpoint is at an address the kernel does not call, or the item pool an engine reports differs from its section's: `invalid_request`, `idempotency_key_reused`, `content_not_deliverable`, `cat_engine_refused`, `item_pool_mismatch`", body = Problem, content_type = "application/problem+json"),
-        (status = 502, description = "A CAT engine or its token endpoint could not be reached, or did not create or report a section: `cat_engine_failed`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A member of the body is invalid, the test version does not exist, `ends_at` is not in the future, the schedule does not fit the test's parts, or the credentials are not those of the CAT engines its adaptive sections reference: `invalid_request`; the kernel does not deliver the test version, as `detail` says: it presents no item, or holds an element whose behaviour a vendor defines, each use in `errors`, a pattern beyond the bounds of the QTI runtime, or an adaptive section that the kernel cannot create, as when it holds no key to seal the credentials with: `content_not_deliverable`; a CAT engine or token endpoint is at an address the kernel does not call: `cat_engine_refused`; or the item pool an engine reports differs from its section's, each item in `errors`: `item_pool_mismatch`"),
+        (status = 502, description = "A CAT engine or its token endpoint could not be reached, or did not create or report a section: `cat_engine_failed`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),

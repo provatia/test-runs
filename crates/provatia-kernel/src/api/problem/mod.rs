@@ -367,7 +367,8 @@ impl From<QueryRejection> for ApiError {
 #[derive(Debug, Clone, Copy, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Code {
-    /// The path, query, or JSON body cannot be decoded.
+    /// The path or the query cannot be decoded, or the body cannot be received
+    /// whole or is not JSON within its bounds.
     MalformedRequest,
     /// No credential, or one that is unknown, revoked, or expired.
     Unauthenticated,
@@ -397,7 +398,8 @@ pub(crate) enum Code {
     /// object, which therefore stays.
     ContentInUse,
     /// The delivery is closed, so it starts no new attempt, and its end and
-    /// its keys of Safe Exam Browser do not change.
+    /// its keys of Safe Exam Browser do not change; or the last of its
+    /// scheduled test parts has closed, so it starts none either.
     DeliveryClosed,
     /// An attempt of the delivery is open, so the delivery stays.
     DeliveryInUse,
@@ -708,37 +710,41 @@ impl From<InvalidField> for Invalid {
     }
 }
 
-/// A constraint an interaction declares on its response, named for the QTI 3
-/// attribute that declares it. A later release may add values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum ResponseConstraint {
-    /// `min-choices`: the fewest choices or points selected, every choice
-    /// shown of an order or graphic order interaction that declares none,
-    /// and one choice of an inline choice interaction whose `required` is
-    /// true.
-    MinChoices,
-    /// `max-choices`: the most choices or points selected.
-    MaxChoices,
-    /// `min-associations`: the fewest pairs.
-    MinAssociations,
-    /// `max-associations`: the most pairs.
-    MaxAssociations,
-    /// `match-min` of a choice: the fewest pairs it is in.
-    MatchMin,
-    /// `match-max` of a choice: the most pairs it is in; a gap holds one
-    /// choice at most.
-    MatchMax,
-    /// `required` of a gap: the gap is filled.
-    RequiredGap,
-    /// `min-strings`: the fewest strings that are not empty.
-    MinStrings,
-    /// `max-strings`: the most strings.
-    MaxStrings,
-    /// `pattern-mask`: each string entered matches it.
-    PatternMask,
-    /// `min-plays`: the fewest plays of the media.
-    MinPlays,
+provatia_api::named_values! {
+    /// A constraint an interaction declares on its response, named for the QTI
+    /// 3 attribute that declares it. A later release may add values.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum ResponseConstraint(
+        "a constraint of a response",
+        "A constraint an interaction declares on its response, named for the QTI 3 attribute that declares it. A later release may add values."
+    ) {
+        /// `min-choices`: the fewest choices or points selected, every choice
+        /// shown of an order or graphic order interaction that declares none,
+        /// and one choice of an inline choice interaction whose `required` is
+        /// true.
+        MinChoices = "min_choices",
+        /// `max-choices`: the most choices or points selected.
+        MaxChoices = "max_choices",
+        /// `min-associations`: the fewest pairs.
+        MinAssociations = "min_associations",
+        /// `max-associations`: the most pairs.
+        MaxAssociations = "max_associations",
+        /// `match-min` of a choice: the fewest pairs it is in.
+        MatchMin = "match_min",
+        /// `match-max` of a choice: the most pairs it is in; a gap holds one
+        /// choice at most.
+        MatchMax = "match_max",
+        /// `required` of a gap: the gap is filled.
+        RequiredGap = "required_gap",
+        /// `min-strings`: the fewest strings that are not empty.
+        MinStrings = "min_strings",
+        /// `max-strings`: the most strings.
+        MaxStrings = "max_strings",
+        /// `pattern-mask`: each string entered matches it.
+        PatternMask = "pattern_mask",
+        /// `min-plays`: the fewest plays of the media.
+        MinPlays = "min_plays",
+    }
 }
 
 /// An RFC 9457 problem details document, as the API serves it with the

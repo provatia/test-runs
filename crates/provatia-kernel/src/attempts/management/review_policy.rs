@@ -9,7 +9,7 @@ use provatia_api::member;
 use utoipa::ToSchema;
 
 use crate::api::body::Members;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::attempts::session::begin_reading;
 use crate::attempts::{AttemptState, not_found};
 use crate::content::cache::ContentCache;
@@ -41,18 +41,13 @@ impl AttemptReviewPolicy {
     tag = "attempts",
     summary = "Give a completed attempt its own review policy",
     description = "Gives the completed attempt a review policy of its own, which holds for its review in the place of \
-                   its delivery's, whatever the delivery's becomes. The same request repeated \
-                   changes nothing more.",
+                   its delivery's, whatever the delivery's becomes, as for a candidate who is shown the solutions \
+                   while others still answer. The same request repeated changes nothing more.",
     params(("attempt" = AttemptId, Path, description = "The attempt, completed")),
     request_body(content = AttemptReviewPolicy, content_type = "application/json"),
     responses(
         (status = 204, description = "The attempt's review policy is the one given"),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is not completed: `attempt_not_completed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The attempt is not completed: `attempt_not_completed`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),

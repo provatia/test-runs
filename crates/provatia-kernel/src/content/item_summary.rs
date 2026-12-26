@@ -11,16 +11,16 @@ use super::interactions;
 /// The outcome variable that holds the score of an item.
 pub(crate) const SCORE: &str = "SCORE";
 
-/// What is wrong with the key of an item.
-#[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(super) enum KeyFault {
-    /// No response to the item scores.
-    ScoresNobody,
-    /// Its key holds a value that no candidate can give, and may still give
-    /// points for another.
-    UnmatchedKey,
+provatia_api::named_values! {
+    /// What is wrong with the key of an item.
+    #[derive(Debug, Clone, Copy)]
+    pub(super) enum KeyFault("a fault of a key", "What is wrong with the key of an item.") {
+        /// No response to the item scores.
+        ScoresNobody = "scores_nobody",
+        /// Its key holds a value that no candidate can give, and may still give
+        /// points for another.
+        UnmatchedKey = "unmatched_key",
+    }
 }
 
 impl KeyFault {

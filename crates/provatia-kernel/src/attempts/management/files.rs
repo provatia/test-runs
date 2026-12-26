@@ -4,7 +4,7 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::response::Response;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::files;
 use crate::database::tenant_transaction;
 use crate::id::FileId;
@@ -31,8 +31,6 @@ use crate::tenancy::scope::Scope;
                 ("Content-Security-Policy" = String, description = "`sandbox`"),
             ),
         ),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such file, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["results:read"])),

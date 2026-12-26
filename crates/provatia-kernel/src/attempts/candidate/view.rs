@@ -20,7 +20,7 @@ use utoipa::ToSchema;
 use super::authentication::Candidate;
 use super::portable::{self, PortableInteraction};
 use super::submission;
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems};
 use crate::asset_urls::AssetUrls;
 use crate::attempts::accommodations::{self, Supports};
 use crate::attempts::presentation::{
@@ -31,6 +31,7 @@ use crate::attempts::session::{AttemptSession, Following, Restore, begin_reading
 use crate::attempts::status::{AttemptStatus, load_status};
 use crate::attempts::trail::{Action, TrailKind};
 use crate::content::cache::ContentCache;
+use crate::content::description::SubmissionMode;
 use crate::database::Transaction;
 use crate::id::AttemptId;
 use crate::timestamps::timestamp;
@@ -195,33 +196,18 @@ pub(crate) struct ItemView {
     asset_urls_valid_seconds: u64,
 }
 
-/// When the responses of a test part's items are processed.
-#[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum SubmissionMode {
-    /// As each item is submitted.
-    Individual,
-    /// Together, when the test part ends.
-    Simultaneous,
-}
-
-impl From<provatia_qti::SubmissionMode> for SubmissionMode {
-    fn from(mode: provatia_qti::SubmissionMode) -> Self {
-        match mode {
-            provatia_qti::SubmissionMode::Individual => Self::Individual,
-            provatia_qti::SubmissionMode::Simultaneous => Self::Simultaneous,
-        }
+provatia_api::named_values! {
+    /// The state of an item session that has begun.
+    #[derive(Debug, Clone, Copy)]
+    pub(super) enum ItemSessionState(
+        "a state of an item session",
+        "The state of an item session that has begun."
+    ) {
+        /// The candidate may respond.
+        Interacting = "interacting",
+        /// Its responses are final.
+        Closed = "closed",
     }
-}
-
-/// The state of an item session that has begun.
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum ItemSessionState {
-    /// The candidate may respond.
-    Interacting,
-    /// Its responses are final.
-    Closed,
 }
 
 impl ItemSessionState {
@@ -343,9 +329,8 @@ struct AvailableMoves {
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     responses(
         (status = 200, description = "The current item", body = ItemView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`"),
+        (status = 409, description = "The attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),
@@ -464,7 +449,7 @@ pub(super) async fn current_view(
     let control = attempt.session.item_control(&attempt.record.content, &key);
     let validate_responses = control.is_some_and(|control| control.validate_responses);
     let comments_allowed = control.is_some_and(|control| control.allow_comment);
-    let submission_mode = submission_mode(attempt)?;
+    let submission_mode = SubmissionMode(submission_mode(attempt)?);
     // A closed item, such as one whose time is up, takes no response.
     let open = session.state() != RuntimeItemState::Closed;
     let needs_response = open
@@ -517,7 +502,7 @@ pub(super) async fn current_view(
 /// at.
 pub(super) fn submission_mode<P: Following>(
     attempt: &AttemptSession<P>,
-) -> Result<SubmissionMode, ApiError> {
+) -> Result<provatia_qti::SubmissionMode, ApiError> {
     attempt
         .session
         .position(&attempt.record.content)
@@ -530,7 +515,7 @@ pub(super) fn submission_mode<P: Following>(
                 .iter()
                 .find(|part| part.identifier == *position.test_part)
         })
-        .map(|part| SubmissionMode::from(part.submission_mode))
+        .map(|part| part.submission_mode)
         .ok_or_else(|| ApiError::internal("a presented item has no test part", []))
 }
 

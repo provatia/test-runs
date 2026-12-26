@@ -12,7 +12,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::not_found;
 use crate::attempts::plan::stored_key;
 use crate::attempts::session::begin_reading;
@@ -35,7 +35,8 @@ pub(crate) struct TrailEntry {
     /// the kernel, as when a time limit elapses.
     actor: EventActor,
     /// The key of the item the action concerns, as the item view gives it:
-    /// the item viewed, saved, or submitted, or the item moved to.
+    /// the item viewed, saved, or submitted, the item moved to, or the one
+    /// at which a break began.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     item: Option<String>,
@@ -58,7 +59,9 @@ pub(crate) struct TrailEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     reason: Option<SuspensionReason>,
-    /// The kernel's time when it occurred.
+    /// The kernel's time when it occurred. The end of a timed unit, of a break
+    /// at its limit, or of the delivery bears the moment it came, however late
+    /// the kernel applied it.
     #[serde(with = "time::serde::rfc3339")]
     occurred_at: OffsetDateTime,
 }
@@ -69,13 +72,11 @@ pub(crate) struct TrailEntry {
     operation_id = "get_attempt_trail",
     tag = "attempts",
     summary = "Retrieve an attempt's activity trail",
-    description = "Every action in the attempt, in the order it occurred, with the kernel's time, a page at a time.",
+    description = "Every action in the attempt, in the order it occurred, with the kernel's time, a page at a time. \
+                   The trail holds no response, and is kept as long as the attempt.",
     params(("attempt" = AttemptId, Path, description = "The attempt"), PageQuery),
     responses(
         (status = 200, description = "A page of the trail", body = Page<TrailEntry>),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit or cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:read"])),

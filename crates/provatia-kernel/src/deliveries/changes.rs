@@ -18,7 +18,7 @@ use super::{
     retrieve, schedules, select_deliveries,
 };
 use crate::api::body::MergePatch;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::cat_engines::sections::EngineCredentials;
 use crate::cat_engines::{self, CatEngines, CredentialKeys};
 use crate::content::cache::ContentCache;
@@ -168,21 +168,9 @@ struct UpdatedState<'a> {
         (status = 200, description = "The delivery, changed", body = Delivery, headers(
             ("ETag" = String, description = "The entity tag of what a change of the delivery changes"),
         )),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (
-            status = 415,
-            description = "The body is not `application/merge-patch+json`: `unsupported_media_type`",
-            body = Problem,
-            content_type = "application/problem+json",
-            headers(("Accept-Patch" = String, description = "`application/merge-patch+json`, the patch format the endpoint takes"))
-        ),
-        (status = 409, description = "The request changes the end or the keys of a closed delivery, or the schedule of one an attempt of which has started: `delivery_closed`, `attempt_started`", body = Problem, content_type = "application/problem+json"),
-        (status = 412, description = "The delivery was changed since it was read, as `If-Match` names it: `precondition_failed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A member of the body is invalid, `ends_at` is not in the future, the schedule does not fit the test's parts, the credentials are not those of the test's CAT engines, the body names what cannot change, the kernel holds no key to seal credentials with, or a CAT engine or token endpoint is at an address the kernel does not call: `invalid_request`, `content_not_deliverable`, `cat_engine_refused`", body = Problem, content_type = "application/problem+json"),
-        (status = 428, description = "The request has no `If-Match`: `precondition_required`", body = Problem, content_type = "application/problem+json"),
-        (status = 502, description = "The token endpoint of a CAT engine could not be reached, or granted no access token: `cat_engine_failed`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The request changes the end or the keys of a closed delivery, or the schedule of one an attempt of which has started: `delivery_closed`, `attempt_started`"),
+        (status = 422, description = "A member of the body is invalid, `ends_at` is not in the future, the schedule does not fit the test's parts, the credentials are not those of the test's CAT engines, the body names what cannot change, the kernel holds no key to seal credentials with, or a CAT engine or token endpoint is at an address the kernel does not call: `invalid_request`, `content_not_deliverable`, `cat_engine_refused`"),
+        (status = 502, description = "The token endpoint of a CAT engine could not be reached, or granted no access token: `cat_engine_failed`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),

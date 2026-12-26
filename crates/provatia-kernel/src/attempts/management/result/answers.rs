@@ -16,7 +16,7 @@ use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::presentation::last_number;
 use crate::attempts::recorded;
 use crate::attempts::result::not_found;
@@ -106,8 +106,7 @@ struct Answer {
     params(("attempt" = AttemptId, Path, description = "The attempt")),
     responses(
         (status = 200, description = "The answers", body = AttemptAnswers),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, an identifier of another type, or an attempt not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such attempt, an identifier of another type, or an attempt not completed: `not_found`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["results:read"])),

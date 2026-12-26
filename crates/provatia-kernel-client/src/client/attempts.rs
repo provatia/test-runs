@@ -301,8 +301,7 @@ impl Client {
         let request = self
             .post(&["deliveries", delivery.as_str(), "attempts"])
             .json(start);
-        // The candidate's open attempt is answered again
-        // (`docs/kernel-api/attempts.md`, "Starting an attempt").
+        // A start sent again is answered with the candidate's open attempt.
         self.send_repeatable(request).await
     }
 

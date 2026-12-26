@@ -729,7 +729,7 @@ impl<'d> Resolution<'d> {
 fn article(kind: ContentKind) -> String {
     match kind {
         ContentKind::Item => "an item".to_owned(),
-        kind => format!("a {}", kind.noun()),
+        kind => format!("a {}", kind.name()),
     }
 }
 

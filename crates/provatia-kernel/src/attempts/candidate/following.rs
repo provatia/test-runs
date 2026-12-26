@@ -13,7 +13,7 @@ use tokio::sync::SemaphorePermit;
 use tokio::time::Instant;
 
 use super::authentication::Candidate;
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Invalid, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Invalid};
 use crate::attempts::session::begin_reading;
 use crate::attempts::status::{self, AttemptStatus};
 use crate::content::cache::ContentCache;
@@ -77,9 +77,7 @@ impl FollowQuery {
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for"), FollowQuery),
     responses(
         (status = 200, description = "The attempt's state", body = AttemptStatus),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "`seen` or `wait` is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

@@ -8,14 +8,11 @@ use utoipa::ToSchema;
 provatia_api::named_values! {
     /// How a cohort score is computed.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Method(
-        "a method of a cohort score",
-        "How a cohort score is computed: standardised over the cohort from a test outcome, or \
-         the ability a two-parameter logistic model estimates from the items' parameters."
-    ) {
+    pub enum Method("a method of a cohort score", "How a cohort score is computed.") {
         /// The source outcome standardised over the cohort.
         Standardised = "standardised",
-        /// The ability a two-parameter logistic model estimates.
+        /// The ability a two-parameter logistic model estimates from the items'
+        /// parameters.
         Irt2pl = "irt_2pl",
     }
 }

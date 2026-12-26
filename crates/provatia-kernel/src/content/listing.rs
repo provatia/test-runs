@@ -17,7 +17,7 @@ use super::description::ExternalScored;
 use super::item_summary::AnswerScores;
 use super::{interactions, topics};
 use crate::api::pagination::{self, ListOrder};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::api::separated::separated;
 use crate::database::tenant_transaction;
 use crate::id::{ContentId, ContentKind};
@@ -94,7 +94,7 @@ pub(crate) struct ContentFilter {
     #[param(nullable = false)]
     qti_identifier: Option<String>,
     /// Only content objects whose latest version's title contains this
-    /// text, compared without regard to case.
+    /// text, compared without regard to case or to how an accent is encoded.
     #[param(nullable = false)]
     title: Option<String>,
     /// Only items whose latest version holds an interaction of at least one
@@ -233,8 +233,6 @@ macro_rules! select_page {
     params(PageQuery, ContentFilter),
     responses(
         (status = 200, description = "A page of the tenant's content objects", body = Page<ContentSummary>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit, cursor, identifiers, kind, QTI identifier, interactions, or order is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),

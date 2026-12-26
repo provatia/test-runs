@@ -10,14 +10,17 @@ use utoipa::openapi::{OpenApi, RefOr, Required};
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::query::TakenParameters;
+use crate::request_problems::describe_request_problems;
 use crate::responses::described;
 
 /// The router of `endpoints`, which tells
 /// [`refuse_invalid_query`](crate::refuse_invalid_query) the query parameters
 /// that each takes, and their description, corrected: a path that
 /// ends in Axum's catch-all `{*path}` is written `{path}`, as OpenAPI writes
-/// a parameter, whose own description says it may contain `/`; and a request
-/// body an operation may omit is described by its schema alone.
+/// a parameter, whose own description says it may contain `/`; a request
+/// body an operation may omit is described by its schema alone; and each
+/// operation lists the problems that follow from what it takes, so that its
+/// handler states the others alone.
 ///
 /// utoipa writes the body of an `Option` as its schema or `null`, while a
 /// body that is sent is never `null`: what an omitted body means is that
@@ -37,6 +40,7 @@ where
             describe_by_schema(body);
         }
     }
+    describe_request_problems(&mut description);
     (router, description)
 }
 
@@ -53,6 +57,10 @@ fn refuse_other_parameters(description: &mut OpenApi) -> TakenParameters {
             let operations = operations_at(item).map(|(method, operation)| {
                 let words = if operation.request_body.is_some() {
                     "The query or the body is invalid: `invalid_request`"
+                } else if parameters(operation)
+                    .any(|parameter| parameter.parameter_in == ParameterIn::Query)
+                {
+                    "The query is invalid: `invalid_request`"
                 } else {
                     "The query holds a parameter that the endpoint does not take: `invalid_request`"
                 };
