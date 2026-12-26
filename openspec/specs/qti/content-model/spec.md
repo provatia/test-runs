@@ -32,6 +32,37 @@ The library SHALL reject a document that violates a rule of this spec or the QTI
 - **WHEN** a document with 150 elements that each carry an unknown attribute is read
 - **THEN** the library rejects the document, reports the first 100 violations with their locations, and states that 50 more were found
 
+### Requirement: Violation reported alone
+The library SHALL report nothing that is wrong only because of another violation it reports. Of the elements in one parent it SHALL report as out of place the fewest without which the others stand in order, and SHALL NOT report as lacking what stands there out of order. It SHALL NOT judge what refers to an element that it could not read, to an identifier that two elements have, or to a variable by a type that its declaration does not tell.
+
+#### Scenario: Element too many
+- **WHEN** a `table` holds a second `caption` before its rows
+- **THEN** the library rejects the document and reports the second `caption` alone
+
+#### Scenario: Elements in another order
+- **WHEN** an item declares its outcome variable before the two response variables that its interactions are bound to
+- **THEN** the library rejects the item and reports the outcome declaration alone
+
+#### Scenario: Catalog where none may stand
+- **WHEN** the `qti-catalog-info` of an item stands in its item body, where a paragraph refers to one of its catalogs
+- **THEN** the library rejects the item and reports the `qti-catalog-info` alone
+
+#### Scenario: Misspelt base type
+- **WHEN** a response declaration with `base-type="identifer"`, to which a choice interaction is bound, holds a correct response
+- **THEN** the library rejects the item and reports the `base-type` alone
+
+#### Scenario: Rule that sets a score declared an integer
+- **WHEN** an item declares `SCORE` a single integer, and response processing sets it to a float
+- **THEN** the library rejects the item and reports the declaration alone
+
+#### Scenario: Interaction bound to the variable of another
+- **WHEN** a text entry interaction is bound to the response variable of base type identifier that a choice interaction before it is bound to
+- **THEN** the library rejects the item and reports that the variable is bound twice, and nothing of its base type
+
+#### Scenario: Identifier of two sections
+- **WHEN** a section of the second test part has the identifier of one in the first, and a branch rule that targets a later section of its own part
+- **THEN** the library rejects the test and reports the second section's identifier alone
+
 ### Requirement: Document of QTI 2
 The library SHALL refuse a document whose root element is in a namespace of QTI 2, such as `http://www.imsglobal.org/xsd/imsqti_v2p1`, by naming that version.
 

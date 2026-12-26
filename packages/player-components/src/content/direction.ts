@@ -19,8 +19,11 @@ const RIGHT_TO_LEFT = new Set([
  */
 export function directionOf(language: string): "ltr" | "rtl" {
   try {
-    const { script = "" } = new Intl.Locale(language).maximize();
-    return RIGHT_TO_LEFT.has(script) ? "rtl" : "ltr";
+    const { language: primary, script } = new Intl.Locale(language).maximize();
+    // WebKit on a Mac knows no script of Western Punjabi.
+    return RIGHT_TO_LEFT.has(script ?? (primary === "pnb" ? "Arab" : ""))
+      ? "rtl"
+      : "ltr";
   } catch {
     return "ltr";
   }

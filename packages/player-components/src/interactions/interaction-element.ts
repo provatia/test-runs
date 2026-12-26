@@ -44,10 +44,6 @@ export const INTERACTION_STYLES: CSSResultGroup = [
       font-weight: var(--provatia-semantic-font-weight-strong);
       line-height: var(--provatia-semantic-font-line-height-question);
     }
-    /* With room for its vowel marks. */
-    ::slotted([slot="prompt"]:lang(ar)) {
-      line-height: var(--provatia-semantic-font-line-height-arabic);
-    }
     .clear {
       margin-block-start: var(--provatia-semantic-space-gap-small);
     }

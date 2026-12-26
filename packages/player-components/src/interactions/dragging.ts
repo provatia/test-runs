@@ -65,7 +65,8 @@ class DragPreview {
     this.#object.append(copy);
     this.#layer.append(this.#object);
     (dragged.getRootNode() as ParentNode).append(this.#layer);
-    this.#scale = this.#object.getBoundingClientRect().width / box.width;
+    // Of the copy, since Firefox gives an object without a height no width.
+    this.#scale = copy.getBoundingClientRect().width / box.width;
     this.#object.setAttribute("width", String(box.width / this.#scale));
     this.#object.setAttribute("height", String(box.height / this.#scale));
     this.follow(at);

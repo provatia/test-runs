@@ -160,3 +160,24 @@ test("a language chosen while the page after the access code loads is that of th
 
   await expectPage(page, INDONESIAN.waiting.heading(WAITING.name));
 });
+
+/** platform/candidate-interface#Language named with enlarged text */
+test("the choice names the language whole 360 pixels wide with text at 200%", async ({
+  page,
+}) => {
+  await answerWith(page, {});
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto(PAGES);
+  const choice = page.getByRole("combobox");
+  await choice.selectOption("id");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const [shown, whole] = await choice.evaluate((list) => {
+    const { clientWidth } = list;
+    list.style.maxInlineSize = "none";
+    list.style.inlineSize = "max-content";
+    return [clientWidth, list.clientWidth];
+  });
+  expect(shown).toBe(whole);
+});

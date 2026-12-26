@@ -47,6 +47,13 @@ The `candidate` view SHALL omit correct responses, mappings, response processing
 - **WHEN** the `candidate` view is produced of an item whose catalog card holds inline feedback
 - **THEN** it holds the card without the feedback
 
+### Requirement: Titles the candidate view omits
+The `candidate` view SHALL give the item an empty title, since the XSD requires one, and its stimulus references none: authors give titles for themselves, and one may tell the answer.
+
+#### Scenario: Title that tells the answer
+- **WHEN** the `candidate` view is produced of an item titled "Answer: Phobos" that refers to a stimulus with the title "Text on Phobos"
+- **THEN** it holds neither title
+
 ### Requirement: Catalogs of omitted content
 A view SHALL hold, of an item's catalogs, wherever they stand, only those that content it holds, or a card of another catalog it holds, refers to: the cards of another would give content it omits in another form.
 

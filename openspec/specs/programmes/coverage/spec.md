@@ -153,7 +153,7 @@ A demand that Provatia meets only in part, by a decision of `design.md`, SHALL b
 - **THEN** the check fails, naming the demand
 
 ### Requirement: Demands left outside
-A demand that Provatia leaves out by a decision of `design.md`, whether a simulation or the delivery of a real examination makes it, SHALL be recorded in the list of demands as `outside`, with the reason. It SHALL need no run and no verdict, the matrix SHALL show it apart, and it SHALL not keep a testing programme from being named as one Provatia can simulate.
+A demand that Provatia leaves out by a decision of `design.md`, whether a simulation or the delivery of a real examination makes it, SHALL be recorded in the list of demands as `outside`, naming the decision that says why. It SHALL need no run and no verdict, the matrix SHALL show it apart, and it SHALL not keep a testing programme from being named as one Provatia can simulate.
 
 #### Scenario: Delivery without a server
 - **WHEN** the format sheet of TKA names `offline-delivery`, which the list of demands records as `outside` because time and scoring on a device without a server sit where the candidate can change them

@@ -113,7 +113,7 @@ pnpm --filter @provatia/player-components serve-gallery
 
 | Command | Runs |
 |---|---|
-| `pnpm --filter @provatia/player-components test` | Each component in Chromium; `test/formulas/`, how tall a root is drawn in Chromium, Firefox, and WebKit; `test/portable-custom/`, whose modules stand-ins of the kernel and of another origin serve; and `test/recording/`, with Chromium's fake microphone granted or refused, and on a page whose permissions policy allows it to no origin |
+| `pnpm --filter @provatia/player-components test` | Each component, and in `test/formulas/` how tall a root is drawn, in Chromium, Firefox, and WebKit; in Chromium alone, what asks for its protocol, as a touch and the accessibility tree do; `test/portable-custom/`, whose modules stand-ins of the kernel and of another origin serve; and `test/recording/`, with Chromium's fake microphone granted or refused, and on a page whose permissions policy allows it to no origin |
 | `pnpm --filter @provatia/player-components test-rendering` | The [rendering fixtures](../../conformance/README.md#rendering-fixtures) of the conformance suite, whose verdicts go into the player's report |
 | `pnpm --filter @provatia/player-components test-kernel` | Tests against a kernel ([Testing](../../docs/testing.md#suites-against-a-kernel)) |
 | `pnpm --filter @provatia/player-components build-gallery`, then `scripts/test-gallery.sh packages/player-components` | The tests of the gallery, in the container image that took the screenshots |

@@ -66,6 +66,14 @@ The board SHALL show the examination's title and, for each released entry that i
 - **WHEN** the entry numbered 77, released with `SCORE` 400 from its first attempt of an attempt limit of 2, completes a second with `SCORE` 450 whose candidate has not chosen
 - **THEN** the row of 77 shows 400 until the choice, then 450 if the second is kept, or 400 still if it is cancelled
 
+#### Scenario: Entry withdrawn after its release
+- **WHEN** a board shows the rows of 1, 2, and 3, and an invigilator withdraws the entry numbered 2
+- **THEN** the next reading of the board has the rows of 1 and 3 alone
+
+#### Scenario: Entry not released yet
+- **WHEN** the entry numbered 3, withdrawn before its result was released, is reinstated, and the board is read before the release that follows
+- **THEN** the board has no row of 3
+
 ### Requirement: Maximum of an outcome on the board
 A page of the board SHALL name the maximum of an outcome where every result it shows was scored under that maximum, and none where two versions of the test gave them two, as while a rescoring goes on (`specs/platform/rescoring` "Results while a rescoring goes on").
 

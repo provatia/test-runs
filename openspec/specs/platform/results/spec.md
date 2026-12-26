@@ -108,6 +108,10 @@ To a request with `results:read` that also has `content:read`, or `results:relea
 - **WHEN** an administrator reads the result of an attempt in which the candidate uploaded a file to one item and saved a comment on another
 - **THEN** the first item is returned with the file and the second with the comment
 
+#### Scenario: File of another attempt
+- **WHEN** an administrator asks for a file as one of an attempt, which another attempt holds
+- **THEN** the assessment platform refuses with 404, as for a file that does not exist
+
 #### Scenario: Question as it was asked
 - **WHEN** an administrator reads the essay item, the third of its test, of a completed attempt whose essay was marked 4 of 5
 - **THEN** the item is returned with the question, its rubric, the candidate's text, and `SCORE` with the value 4 and the maximum 5, and the result gives it the number 3
@@ -251,3 +255,7 @@ An instance SHALL answer at most 2 readings of one organisation's results at onc
 #### Scenario: A third organisation beside two busy ones
 - **WHEN** two organisations have each sent 100 readings of their results, and a third organisation sends one
 - **THEN** it waits behind no more than the two turns of each of them
+
+#### Scenario: Every turn of an instance taken
+- **WHEN** two lists of each of two organisations' results wait for the kernel, and a third organisation asks for a list of its own
+- **THEN** it is refused with 503, `temporarily_unavailable`, and `Retry-After: 10` after 10 seconds, and has asked the kernel nothing
