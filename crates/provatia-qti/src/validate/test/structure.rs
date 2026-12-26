@@ -31,12 +31,27 @@ pub(super) enum NodeKind {
     ItemRef,
 }
 
+impl NodeKind {
+    /// The element of a node of this kind.
+    const fn element(self) -> &'static str {
+        match self {
+            NodeKind::TestPart => "qti-test-part",
+            NodeKind::Section => "qti-assessment-section",
+            NodeKind::SectionRef => "qti-assessment-section-ref",
+            NodeKind::ItemRef => "qti-assessment-item-ref",
+        }
+    }
+}
+
 /// A node of a test's structure, by its place in a walk of the test in
 /// document order, the section documents it includes taking the places of
 /// their references.
-#[derive(Clone, Copy)]
 pub(super) struct Node {
     pub(super) kind: NodeKind,
+    location: Location,
+    /// The inclusion of the section document that it is written in, if it
+    /// is in one: of the section of a section document, the document's own.
+    written_in: Option<usize>,
     /// The index of its test part.
     pub(super) part: usize,
     /// The number of the node in the walk.
@@ -48,16 +63,26 @@ pub(super) struct Node {
     /// once, since its section, or one around that, selects with
     /// replacement.
     pub(super) repeated: bool,
-    /// The inclusion of the section document that holds it, if one does.
+    /// The inclusion of the section document that holds it, if one does: of
+    /// the section of a section document, that of its reference.
     pub(super) inclusion: Option<usize>,
 }
 
 impl Node {
-    /// A node of `kind` in test part `part`, numbered `start` in the walk,
-    /// with no node inside it, in the section document `inclusion`.
-    const fn new(kind: NodeKind, part: usize, start: usize, inclusion: Option<usize>) -> Self {
+    /// A node of `kind`, read from `location`, of the number `start` in the
+    /// walk, with no node inside it, in test part `part` and the section
+    /// document `inclusion`.
+    const fn new(
+        kind: NodeKind,
+        location: Location,
+        start: usize,
+        part: usize,
+        inclusion: Option<usize>,
+    ) -> Self {
         Self {
             kind,
+            location,
+            written_in: inclusion,
             part,
             start,
             end: start,
@@ -65,6 +90,15 @@ impl Node {
             inclusion,
         }
     }
+}
+
+/// What an identifier names in the structure of a test.
+pub(super) enum Named<'s> {
+    Nothing,
+    Node(&'s Node),
+    /// Several nodes, which is reported. Which of them is meant is not known,
+    /// so that nothing is said of what names them.
+    Several,
 }
 
 /// A section document the walk includes in the test.
@@ -79,15 +113,6 @@ pub(super) struct Inclusion<'m> {
     reference: &'m AssessmentSectionRef,
 }
 
-/// The node that first has an identifier: the element it is, and where it
-/// was read from.
-#[derive(Clone, Copy)]
-struct Identified {
-    kind: &'static str,
-    location: Location,
-    inclusion: Option<usize>,
-}
-
 /// What a walk of a test or a section document records: the identifiers of
 /// its structure, which must be unique in it with the section documents
 /// it includes; its nodes, and those of the section documents; its branch
@@ -95,8 +120,11 @@ struct Identified {
 /// a section document holds is recorded with the document's inclusion.
 pub(super) struct Structure<'m> {
     documents: SectionDocuments<'m>,
-    identifiers: HashMap<&'m str, Identified>,
-    pub(super) nodes: HashMap<&'m str, Node>,
+    /// The nodes, each at its number.
+    pub(super) nodes: Vec<Node>,
+    /// The number of the first node of each identifier, and whether another
+    /// has it too.
+    identifiers: HashMap<&'m str, (usize, bool)>,
     pub(super) rules: Vec<Rule<'m>>,
     /// The controls of the test's parts, sections, and item references.
     pub(super) controls: Vec<(Option<usize>, &'m Controls)>,
@@ -116,16 +144,14 @@ pub(super) struct Structure<'m> {
     /// walk could read, and no `xi:include` was met among the members of a
     /// section, so that every node of the test is known.
     pub(super) complete: bool,
-    /// The number of the next node of the walk.
-    next: usize,
 }
 
 impl<'m> Structure<'m> {
     pub(super) fn new(documents: SectionDocuments<'m>) -> Self {
         Self {
             documents,
+            nodes: Vec::new(),
             identifiers: HashMap::new(),
-            nodes: HashMap::new(),
             rules: Vec::new(),
             controls: Vec::new(),
             item_refs: Vec::new(),
@@ -136,7 +162,15 @@ impl<'m> Structure<'m> {
             open: 0,
             repeating: 0,
             complete: true,
-            next: 0,
+        }
+    }
+
+    /// What `identifier` names.
+    pub(super) fn named(&self, identifier: &str) -> Named<'_> {
+        match self.identifiers.get(identifier) {
+            None => Named::Nothing,
+            Some((_, true)) => Named::Several,
+            Some(&(node, false)) => Named::Node(&self.nodes[node]),
         }
     }
 
@@ -160,90 +194,70 @@ impl<'m> Structure<'m> {
         Some(self.inclusions.get(inclusion?)?.name)
     }
 
-    /// Records the node `identifier`, which the element `kind` at `location`
-    /// of the section document `inclusion`, or of the document checked for
-    /// `None`, has, and reports it when an earlier node has it.
-    fn identify(
-        &mut self,
-        report: &mut Report<'_>,
-        identifier: &'m Identifier,
-        kind: &'static str,
-        location: Location,
-        node: Node,
-        inclusion: Option<usize>,
-    ) {
-        self.next += 1;
-        let Some(earlier) = self.identifiers.get(identifier.as_str()).copied() else {
-            let first = Identified {
-                kind,
-                location,
-                inclusion,
-            };
-            self.identifiers.insert(identifier.as_str(), first);
-            self.nodes.insert(identifier.as_str(), node);
-            return;
-        };
+    /// Records `node`, which has `identifier`, and reports it when an
+    /// earlier node has the identifier too. Returns its number.
+    fn record(&mut self, report: &mut Report<'_>, identifier: &'m Identifier, node: Node) -> usize {
+        let number = node.start;
+        let (first, shared) = self
+            .identifiers
+            .entry(identifier.as_str())
+            .or_insert((number, false));
+        if *first == number {
+            self.nodes.push(node);
+            return number;
+        }
+        *shared = true;
+        let earlier = &self.nodes[*first];
         let at = report.position(&earlier.location);
-        let (of, scope) = match earlier
-            .inclusion
-            .and_then(|index| self.inclusions.get(index))
-        {
-            Some(earlier) => (
-                format!(" of the section document {}", earlier.name),
+        let (of, scope) = match self.name_of(earlier.written_in) {
+            Some(name) => (
+                format!(" of the section document {name}"),
                 "in the test and the section documents it includes",
             ),
-            None if inclusion.is_some() => (
+            None if node.written_in.is_some() => (
                 " of the test".to_owned(),
                 "in the test and the section documents it includes",
             ),
             None => (String::new(), "in the document"),
         };
-        self.report_in(report, inclusion).at(
-            &location,
+        self.report_in(report, node.written_in).at(
+            &node.location,
             format!(
-                "{kind} has the identifier {identifier}, which the {} at {at}{of} already has; \
+                "{} has the identifier {identifier}, which the {} at {at}{of} already has; \
                  it must be unique {scope}",
-                earlier.kind
+                node.kind.element(),
+                earlier.kind.element()
             ),
         );
+        self.nodes.push(node);
+        number
     }
 
-    /// Records the branch rules of the node `owner` of `kind`, written in
-    /// the section document `inclusion`, or in the document checked for
-    /// `None`.
-    fn rules(
-        &mut self,
-        kind: NodeKind,
-        owner: &'m Identifier,
-        controls: &'m Controls,
-        inclusion: Option<usize>,
-    ) {
+    /// Records the branch rules of the node `owner`, written in the section
+    /// document `inclusion`, or in the document checked for `None`.
+    fn rules(&mut self, owner: usize, controls: &'m Controls, inclusion: Option<usize>) {
         self.controls.push((inclusion, controls));
         self.rules
             .extend(controls.branch_rules.iter().map(|branch| Rule {
-                owner_kind: kind,
                 owner,
                 branch,
                 inclusion,
             }));
     }
 
-    /// Sets the end of the node `identifier` to the last node recorded.
-    fn close(&mut self, identifier: &Identifier) {
-        let end = self.next - 1;
-        if let Some(node) = self.nodes.get_mut(identifier.as_str()) {
-            node.end = end;
-        }
+    /// Sets the end of `node` to the last node recorded.
+    fn close(&mut self, node: usize) {
+        self.nodes[node].end = self.nodes.len() - 1;
     }
 
     /// Records `test_part` and what it contains, in document order.
     pub(super) fn test_part(&mut self, report: &mut Report<'_>, test_part: &'m TestPart) {
         let part = self.parts;
         self.parts += 1;
-        let (identifier, location) = (&test_part.identifier, test_part.location);
-        let node = Node::new(NodeKind::TestPart, part, self.next, None);
-        self.identify(report, identifier, "qti-test-part", location, node, None);
-        self.rules(NodeKind::TestPart, identifier, &test_part.controls, None);
+        let (location, number) = (test_part.location, self.nodes.len());
+        let node = Node::new(NodeKind::TestPart, location, number, part, None);
+        let node = self.record(report, &test_part.identifier, node);
+        self.rules(node, &test_part.controls, None);
         let rubric_blocks = test_part.rubric_blocks.iter();
         self.rubric_blocks
             .extend(rubric_blocks.map(|block| (None, block)));
@@ -257,12 +271,12 @@ impl<'m> Structure<'m> {
                 }
             }
         }
-        self.close(identifier);
+        self.close(node);
     }
 
     /// Records `section`, in test part `part`, and what it contains, in
     /// document order. `inclusion` is the section document that holds the
-    /// section element, or `None` for the document checked; `node` is that
+    /// section element, or `None` for the document checked; `around` is that
     /// of the node the section is, which differs from it for the section a
     /// document holds, which stands for the reference that includes it.
     /// `top` is set for a section its test part holds, or the section of a
@@ -272,19 +286,21 @@ impl<'m> Structure<'m> {
         report: &mut Report<'_>,
         section: &'m AssessmentSection,
         part: usize,
-        node: Option<usize>,
+        around: Option<usize>,
         inclusion: Option<usize>,
         top: bool,
     ) {
-        let (identifier, location) = (&section.identifier, section.location);
-        let section_node = Node::new(NodeKind::Section, part, self.next, node);
-        let kind = "qti-assessment-section";
-        self.identify(report, identifier, kind, location, section_node, inclusion);
-        self.contents(report, section, part, inclusion, top);
-        self.close(identifier);
+        let (location, number) = (section.location, self.nodes.len());
+        let node = Node {
+            inclusion: around,
+            ..Node::new(NodeKind::Section, location, number, part, inclusion)
+        };
+        let node = self.record(report, &section.identifier, node);
+        self.contents(report, section, node, inclusion, top);
+        self.close(node);
     }
 
-    /// Records what `section` holds, whose node is recorded. The sections of
+    /// Records what `section`, which is `node`, holds. The sections of
     /// one document nest no deeper than its elements, but those of section
     /// documents that include one another may: the walk recurses once for
     /// each, as what runs the test does, so it stops where they nest deeper
@@ -293,24 +309,24 @@ impl<'m> Structure<'m> {
         &mut self,
         report: &mut Report<'_>,
         section: &'m AssessmentSection,
-        part: usize,
+        node: usize,
         inclusion: Option<usize>,
         top: bool,
     ) {
-        let identifier = &section.identifier;
         if self.open == MAX_DEPTH {
             self.complete = false;
             self.report_in(report, inclusion).at(
                 &section.location,
                 format!(
-                    "qti-assessment-section {identifier} is nested deeper than {MAX_DEPTH} \
-                     sections, counted through the section documents the test includes"
+                    "qti-assessment-section {} is nested deeper than {MAX_DEPTH} \
+                     sections, counted through the section documents the test includes",
+                    section.identifier
                 ),
             );
             return;
         }
         self.open += 1;
-        self.rules(NodeKind::Section, identifier, &section.controls, inclusion);
+        self.rules(node, &section.controls, inclusion);
         let rubric_blocks = section.rubric_blocks.iter();
         self.rubric_blocks
             .extend(rubric_blocks.map(|block| (inclusion, block)));
@@ -322,6 +338,7 @@ impl<'m> Structure<'m> {
         adaptive(&mut own, section, top);
         let repeating = usize::from(selects_with_replacement(section));
         self.repeating += repeating;
+        let part = self.nodes[node].part;
         for member in &section.members {
             self.member(report, member, part, inclusion);
         }
@@ -340,14 +357,13 @@ impl<'m> Structure<'m> {
     ) {
         match member {
             SectionMember::ItemRef(item_ref) => {
+                let (location, number) = (item_ref.location, self.nodes.len());
                 let node = Node {
                     repeated: self.repeating > 0,
-                    ..Node::new(NodeKind::ItemRef, part, self.next, inclusion)
+                    ..Node::new(NodeKind::ItemRef, location, number, part, inclusion)
                 };
-                let (identifier, location) = (&item_ref.identifier, item_ref.location);
-                let kind = "qti-assessment-item-ref";
-                self.identify(report, identifier, kind, location, node, inclusion);
-                self.rules(NodeKind::ItemRef, identifier, &item_ref.controls, inclusion);
+                let node = self.record(report, &item_ref.identifier, node);
+                self.rules(node, &item_ref.controls, inclusion);
                 let mut own = self.report_in(report, inclusion);
                 let mut weights = Unique::new("among the weights of its item reference");
                 for Weight {
@@ -394,10 +410,10 @@ impl<'m> Structure<'m> {
         inclusion: Option<usize>,
         top: bool,
     ) {
-        let node = Node::new(NodeKind::SectionRef, part, self.next, inclusion);
         let (identifier, location) = (&section_ref.identifier, section_ref.location);
-        let kind = "qti-assessment-section-ref";
-        self.identify(report, identifier, kind, location, node, inclusion);
+        let number = self.nodes.len();
+        let node = Node::new(NodeKind::SectionRef, location, number, part, inclusion);
+        let node = self.record(report, identifier, node);
         let Some((name, document)) = (self.documents)(self.name_of(inclusion), &section_ref.href)
         else {
             self.complete = false;
@@ -436,11 +452,11 @@ impl<'m> Structure<'m> {
         self.included.insert(name, index);
         if document.identifier == section_ref.identifier {
             // The section the document holds is the node of the reference.
-            self.contents(report, document, part, Some(index), top);
+            self.contents(report, document, node, Some(index), top);
         } else {
             self.section(report, document, part, inclusion, Some(index), top);
         }
-        self.close(identifier);
+        self.close(node);
         let last = self.inclusions.len() - 1;
         if let Some(including) = self.inclusions.get_mut(index) {
             including.last = Some(last);

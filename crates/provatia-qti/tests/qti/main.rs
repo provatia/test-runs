@@ -15,6 +15,7 @@ mod include;
 mod interaction;
 mod item;
 mod modeled;
+mod out_of_place;
 mod pnp;
 mod results;
 mod stimulus;

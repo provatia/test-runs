@@ -261,6 +261,13 @@ impl<'r> Report<'r> {
         location.position().unwrap_or(self.root)
     }
 
+    /// Whether an attribute of the node read from `location` was reported in
+    /// place of being read.
+    fn is_partly_read(&self, location: &Location) -> bool {
+        let position = location.position();
+        position.is_some_and(|position| self.reporter.is_partly_read(position))
+    }
+
     /// Reports a violation by the node read from `location`. A node of
     /// an included document is reported at the reference of the document
     /// checked that leads to it, with its position in its own.
@@ -325,6 +332,11 @@ struct IncludedDocument<'m> {
     reference: &'m AssessmentSectionRef,
 }
 
+/// The variables that one document declares, by their identifiers, and the
+/// built-in ones: none for an identifier whose variable is not known, since
+/// it is declared twice, or its declaration was read in part.
+type Declared<'m> = HashMap<&'m str, Option<Variable>>;
+
 /// The rules of the variables one document declares: the built-in
 /// variables it must not declare, and the outcome variables whose type the
 /// QTI 3.0.1 information model fixes, each with its base type, of single
@@ -338,16 +350,17 @@ struct DeclarationRules {
 
 impl DeclarationRules {
     /// Adds `variable`, which `identifier` names, to `declared`, unless
-    /// it is built in or declared already, and reports a built-in variable
-    /// declared, an identifier declared twice, and an outcome variable
-    /// whose type differs from the one fixed for it.
+    /// it is built in, and reports a built-in variable declared, an
+    /// identifier declared twice, and an outcome variable whose type differs
+    /// from the one fixed for it, which it is added with: a rule that gives
+    /// it a value of that type is right.
     fn declare<'m>(
         &self,
         report: &mut Report<'_>,
         unique: &mut Unique<'m>,
-        declared: &mut HashMap<&'m str, Variable>,
+        declared: &mut Declared<'m>,
         identifier: &'m Identifier,
-        variable: Variable,
+        mut variable: Variable,
     ) {
         let element = variable.kind.element();
         if self.implicit.contains(&identifier.as_str()) {
@@ -361,7 +374,9 @@ impl DeclarationRules {
             );
             return;
         }
-        if variable.kind == VariableKind::Outcome
+        let known = !report.is_partly_read(&variable.location);
+        if known
+            && variable.kind == VariableKind::Outcome
             && let Some((_, base_type)) = self
                 .fixed
                 .iter()
@@ -377,10 +392,11 @@ impl DeclarationRules {
                     base_type.token()
                 ),
             );
+            variable.cardinality = Cardinality::Single;
+            variable.base_type = Some(*base_type);
         }
-        if unique.record(report, identifier, element, variable.location) {
-            declared.insert(identifier.as_str(), variable);
-        }
+        let known = unique.record(report, identifier, element, variable.location) && known;
+        declared.insert(identifier.as_str(), known.then_some(variable));
     }
 }
 
@@ -521,13 +537,10 @@ mod tests {
             "",
             "",
         );
-        // The XSD types a response declaration's identifier as an ID, which
-        // the second repeats too.
         assert_eq!(
             diagnostics(AssessmentItem::read, &text),
             [
-                "4:3: qti-response-declaration has the identifier RESPONSE, which the qti-response-declaration at 3:3 already has; it must be unique among the item's variables",
-                "4:29: attribute identifier of qti-response-declaration repeats the ID RESPONSE of the qti-response-declaration at 3:29; the IDs of a document differ",
+                "4:3: qti-response-declaration has the identifier RESPONSE, which the qti-response-declaration at 3:3 already has; it must be unique among the item's variables"
             ]
         );
     }

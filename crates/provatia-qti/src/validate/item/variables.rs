@@ -1,14 +1,14 @@
 //! The variables of an item: those it declares and the built-in ones, against
 //! which its expressions and those of a test that refers to it are checked.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use crate::content::BodyPart;
 use crate::diagnostics::Location;
 use crate::item::AssessmentItem;
 use crate::simple_types::Identifier;
 use crate::validate::expressions::{Resolution, Scope};
-use crate::validate::{DeclarationRules, Report, Unique, Variable, VariableKind};
+use crate::validate::{DeclarationRules, Declared, Report, Unique, Variable, VariableKind};
 use crate::variables::{BaseType, Cardinality};
 
 /// The built-in variables of an item: `QTI_CONTEXT` (QTI 3.0.1 information
@@ -61,7 +61,7 @@ const DECLARATION_RULES: DeclarationRules = DeclarationRules {
 
 /// The variables of an item: those it declares, and the built-in ones.
 pub(in crate::validate) struct ItemVariables<'m> {
-    declared: HashMap<&'m str, Variable>,
+    declared: Declared<'m>,
     /// Whether the item is time-dependent, and so may read `duration`.
     time_dependent: bool,
     /// The response variables bound to an interaction whose image anchors
@@ -77,7 +77,8 @@ impl<'m> ItemVariables<'m> {
     /// identifier), and a built-in session variable declared.
     pub(super) fn declared_by(report: &mut Report<'_>, item: &'m AssessmentItem) -> Self {
         let mut unique = Unique::new("among the item's variables");
-        let mut declared: HashMap<&'m str, Variable> = BUILT_IN.iter().copied().collect();
+        let built_in = BUILT_IN.map(|(name, variable)| (name, Some(variable)));
+        let mut declared = Declared::from(built_in);
         for (identifier, variable) in declarations(item) {
             DECLARATION_RULES.declare(report, &mut unique, &mut declared, identifier, variable);
         }
@@ -87,22 +88,18 @@ impl<'m> ItemVariables<'m> {
             anchored: anchored_responses(item),
         }
     }
-
-    /// The variable the item declares as `name`, or a built-in one.
-    pub(in crate::validate) fn get(&self, name: &str) -> Option<&Variable> {
-        self.declared.get(name)
-    }
 }
 
 impl Scope for ItemVariables<'_> {
     const DOCUMENT: &'static str = "item";
 
     fn resolve(&self, identifier: &Identifier) -> Resolution<'_> {
-        resolution(
-            identifier.as_str(),
-            self.get(identifier.as_str()),
-            self.time_dependent,
-        )
+        let name = identifier.as_str();
+        match self.declared.get(name) {
+            Some(None) => Resolution::Unseen,
+            Some(variable) => resolution(name, variable.as_ref(), self.time_dependent),
+            None => Resolution::Undeclared,
+        }
     }
 
     fn anchored(&self, identifier: &Identifier) -> bool {
@@ -260,6 +257,40 @@ mod tests {
                 "5:3: qti-outcome-declaration declares PASSED, which must be a single boolean (QTI 3.0.1 information model, section 2.2.2.3)",
             ]
         );
+    }
+
+    /// qti/content-model#Rule that sets a score declared an integer
+    #[test]
+    fn a_rule_that_gives_score_a_float_is_right_whatever_score_is_declared() {
+        let score = "  <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"integer\"/>";
+        let rules = "  <qti-response-processing><qti-set-outcome-value identifier=\"SCORE\"><qti-base-value base-type=\"float\">1</qti-base-value></qti-set-outcome-value></qti-response-processing>";
+        assert_eq!(
+            diagnostics(AssessmentItem::read, &item_document(score, "", rules)),
+            [
+                "3:3: qti-outcome-declaration declares SCORE, which must be a single float (QTI 3.0.1 information model, section 2.2.2.3)"
+            ]
+        );
+    }
+
+    /// Two variables of one identifier, of which a rule or a template means
+    /// the second.
+    #[test]
+    fn a_variable_declared_twice_makes_no_use_of_it_wrong() {
+        let declarations = "  <qti-response-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"identifier\"/>\n  <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\"/>";
+        let set = "<qti-set-outcome-value identifier=\"SCORE\"><qti-base-value base-type=\"float\">1</qti-base-value></qti-set-outcome-value>";
+        let correct = "<qti-response-declaration identifier=\"RESPONSE\" cardinality=\"single\" base-type=\"identifier\"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration>";
+        for processing in [
+            format!("  <qti-response-processing>{set}</qti-response-processing>"),
+            "  <qti-response-processing template=\"https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct\"/>".to_owned(),
+        ] {
+            let item = item_document(&format!("  {correct}\n{declarations}"), "", &processing);
+            assert_eq!(
+                diagnostics(AssessmentItem::read, &item),
+                [
+                    "5:3: qti-outcome-declaration has the identifier SCORE, which the qti-response-declaration at 4:3 already has; it must be unique among the item's variables"
+                ]
+            );
+        }
     }
 
     #[test]

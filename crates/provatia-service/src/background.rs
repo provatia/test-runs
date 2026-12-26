@@ -1,5 +1,12 @@
 use tokio::task::JoinHandle;
 
+/// The longest wait before queued work that keeps failing is tried again, in
+/// every service, so that one alarm serves them all (`docs/operating.md`,
+/// "What to watch"). Work goes on at most this long after the cause of its
+/// failures ends, while a row that always fails is processed 15 times an
+/// hour. Chosen, not measured.
+pub const LONGEST_RETRY_WAIT: time::Duration = time::Duration::minutes(4);
+
 /// A task that goes on beside the requests, until this is dropped.
 ///
 /// What a task does in the database is given to

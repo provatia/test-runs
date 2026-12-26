@@ -82,12 +82,12 @@ pub struct Value {
 }
 
 impl Value {
-    /// Reads a value whose base type is `declared` unless the value states
-    /// its own.
+    /// Reads a value whose base type is that `declared`, if one is, unless
+    /// the value states its own.
     pub(crate) fn read(
         reporter: &mut Reporter,
         element: &Element,
-        declared: Option<BaseType>,
+        declared: Read<Option<BaseType>>,
     ) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let field_identifier = attributes.optional(reporter, "field-identifier");
@@ -95,7 +95,7 @@ impl Value {
         attributes.finish(reporter);
         let text = read::text_content(reporter, element);
         let base_type = base_type?;
-        let Some(effective) = base_type.or(declared) else {
+        let Some(effective) = base_type.map_or(declared, |own| Ok(Some(own)))? else {
             return reporter.reject(
                 element.position,
                 "qti-value needs a base-type attribute, since its declaration has none",
