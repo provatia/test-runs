@@ -236,6 +236,13 @@ An instance SHALL await `SIGINT` and `SIGTERM` from its first step on, since the
 - **WHEN** a termination signal reaches an instance of any service that waits for its database as it starts
 - **THEN** it exits with status 0 within 5 seconds, before it would give the database up, and its log holds `stopped` and no `listening`
 
+### Requirement: Limit of open files
+An instance SHALL raise the soft limit of open files of its process to the hard limit as it starts, since each connection takes a file, each waiting candidate a connection, and Docker Engine 29 starts a container with a soft limit of 1,024 (its release notes).
+
+#### Scenario: More waiting clients than the soft limit
+- **WHEN** an instance is started with a soft limit of 128 open files and a higher hard limit, and 200 clients wait on it, each on a connection of its own
+- **THEN** it answers the request of another client
+
 ### Requirement: Slow request heads
 A service SHALL close a connection that has not sent the whole head of a request within 30 seconds of starting to read it, the wait of an idle connection for its next request included, so that clients sending their heads slowly hold no connections for long.
 
