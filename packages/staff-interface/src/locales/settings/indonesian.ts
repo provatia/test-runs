@@ -155,7 +155,9 @@ export const INDONESIAN: typeof ENGLISH = {
       "candidates:write": "Mendaftarkan dan mengubah peserta dan grup.",
       "examinations:read": "Membaca ujian dan pesertanya.",
       "examinations:write":
-        "Membuat, menerbitkan, dan menutup ujian, dan membaca kode aksesnya.",
+        "Membuat, mengubah, menerbitkan, dan menutup ujian.",
+      "entries:write":
+        "Menambah, memindahkan, dan mengeluarkan peserta sebuah ujian, dan membaca kode aksesnya.",
       "admission:write": "Menerima dan menolak yang menunggu.",
       "invigilation:read": "Mengikuti yang mengerjakan, dan membaca kejadian.",
       "invigilation:write":

@@ -144,7 +144,7 @@ function Entered({
   const { candidate_needs: needs } = examination;
   const { entries, refusal: unread, reload } = listed;
   const isOpen =
-    examination.state !== "closed" && scopes.includes("examinations:write");
+    examination.state !== "closed" && scopes.includes("entries:write");
   // What stands above the first candidate added stays, so that the next one
   // to add does not move from under the pointer.
   const [beganEmpty] = useState(examination.entries === 0);

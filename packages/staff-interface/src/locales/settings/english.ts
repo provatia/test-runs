@@ -159,8 +159,9 @@ export const ENGLISH = {
       "candidates:read": "Read candidates and groups.",
       "candidates:write": "Register and change candidates and groups.",
       "examinations:read": "Read examinations and who takes them.",
-      "examinations:write":
-        "Create, publish, and close examinations, and read their access codes.",
+      "examinations:write": "Create, change, publish, and close examinations.",
+      "entries:write":
+        "Add, move, and withdraw the candidates of an examination, and read their access codes.",
       "admission:write": "Admit and refuse those who wait.",
       "invigilation:read": "Follow who writes, and read incidents.",
       "invigilation:write":
