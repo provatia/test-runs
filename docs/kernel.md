@@ -117,20 +117,20 @@ The memory of an instance adds up from its bounds:
 | For | Memory |
 |---|---|
 | The process, serving the budgeted rates | 64 MiB |
-| Its [caches](#caches) | 148 MiB |
+| Its [caches](#caches) | 144 MiB |
 | The tests and stimuli it reads for attempts, each until it is built | 128 MiB |
 | Candidates who wait for a change | 66 kB each while they arrive at once, and 55 kB while they wait, 16 KiB of it the HTTP library's two buffers: 630 MiB for 10,000 |
-| **An instance of an examination** | **970 MiB** |
+| **An instance of an examination** | **966 MiB** |
 | Packages it receives, imports, and exports | 256 MiB |
 | The documents of the one package it works on | With that package, 256 MiB |
 | The assets of that package, sent to the object store as they are expanded | 64 MiB |
-| QTI documents sent alone, and those it describes | 272 MiB: 16 for those sent that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
+| QTI documents and stylesheets sent alone, and the documents it describes | 272 MiB: 16 for those sent that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
 | The files of the [adaptive sections](#limits) it creates on their CAT engines, and the requests that send them | 150 MiB, measured with 48 MiB of files |
-| **An instance that also takes content and creates deliveries** | **1,968 MiB** |
+| **An instance that also takes content and creates deliveries** | **1,964 MiB** |
 
-Give the kernel's container 2,022 MiB, as `installation/compose.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 970 MiB, and those of its candidates' files.
+Give the kernel's container 2,022 MiB, as `installation/compose.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 966 MiB, and those of its candidates' files.
 
-Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 2,022 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 34 at once.
+Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 58 MiB left of 2,022 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 34 at once.
 
 Reading a stored test takes at most what is [counted](#the-memory-of-a-packages-documents) for its documents: 16 MiB for 100 items of 6 kB of prose, of which it took 6, and 125 MiB for one near the most that a test [may take](#limits), of which it took 101. Those asked for at the same moment share the 128 MiB above, and one that finds no room [waits](#limits): candidates who start several tests near that limit at once are let in one test after the other, and keep no connection from anybody else meanwhile. Describing a test holds one of its items at a time.
 
@@ -327,7 +327,6 @@ Content never changes, so a cached version is never stale:
 |---|---|
 | Test versions, each with its items as candidates see them | 128 MiB, at the most that they take, 1,250 bytes for each element, 1,750 more for each WAI-ARIA attribute, and 3 for each byte of XML: about 40 tests of 100 items of 1.5 kB. A larger test is kept in the place of the others, and tests share the items they have in common |
 | Stimuli | 16 MiB, counted alike |
-| The roots of a test's items, for asset requests | 4 MiB |
 | Tenants' asset keys | 4,096 |
 | Tenants' databases | Every tenant looked up |
 
@@ -338,11 +337,11 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Time | At most | Then |
 |---|---|---|
 | Waiting for a connection, or for a lock | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 1`; the request can be repeated |
-| Waiting for room for a package or a document, or for its turn, and for room for a test or a stimulus to be read | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 10` |
+| Waiting for room for a package, a document, or a stylesheet, or for its turn, and for room for a test or a stimulus to be read | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 10` |
 | A statement | 30 seconds | The same |
 | A request, or work in the background, that holds a connection and hears nothing, the database server gone without closing it | 50 seconds, more than a lock and a statement may take | The request is answered `temporarily_unavailable`; the work fails, and is tried again |
 | Receiving a request's head, the wait of an idle connection included | 30 seconds | The connection is closed; a proxy in front keeps its idle connections for less |
-| Receiving a JSON body or a QTI document | 1 minute | `malformed_request` |
+| Receiving a JSON body, a QTI document, or a stylesheet | 1 minute | `malformed_request` |
 | Receiving a package or a file | 10 minutes | `malformed_request` |
 | Sending an export | 10 minutes | The connection is closed before the length the response states |
 | A request to the object store | 10 seconds until a read, a removal, or the beginning of an upload is answered; 2 minutes to store an asset or 5 MiB of one, to copy one, or to read one whole; 10 minutes for 5 MiB of a candidate's file, and for an asset that a browser receives | `temporarily_unavailable`, with `Retry-After: 1`, and the cause in the log |
@@ -355,7 +354,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Packages an instance works on at once | 1; a further request waits, and an instance holds at most 256 MiB of packages, those it receives and the exports it sends included. An import goes on when its client leaves, and a repeat with the same idempotency key is answered with what it stored |
 | The documents of a package, read | 256 MiB of memory less the length of the package, or of the files of an export ([below](#the-memory-of-a-packages-documents)) |
 | A QTI document, with what it includes | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB when it is sent alone |
-| QTI documents, sent alone or described, that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
+| QTI documents and stylesheets sent alone, and documents described, that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
 | The parts a document includes or names | 16 MiB, and as much for what the inclusions of one sent alone expand it by |
 | The documents a test sent alone refers to, read | 128 MiB of memory, counted as those of a package are |
 | Tests and stimuli of attempts that an instance reads at once | 128 MiB of memory, counted as the documents of a package are; one that takes more, as a test with its corrections may, is read alone |
@@ -364,7 +363,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | A candidate file | 20 MB |
 | The responses of an attempt together, in JSON | 4 MiB, each value of a list counted as 150 bytes more; what ending it takes is under [Capacity](#capacity) |
 | A page of results | 8 MiB, or one result of more |
-| An asset | 100 MB |
+| An asset | 100 MB; a stylesheet sent alone, 2 MiB, and 1,000 files that it names |
 | Items placed when a root is created, and sections | 1,000 of each |
 | Item versions of an export | 100 |
 | A file of an adaptive section | 16 MiB |

@@ -17,7 +17,7 @@ use serde_json::Value;
 use utoipa::ToSchema;
 
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
-use crate::asset_urls::{self, AssetUrls};
+use crate::asset_urls::AssetUrls;
 use crate::attempts::presentation::{self, AssetGrant, Catalogs, PresentedStimulus};
 use crate::attempts::recorded;
 use crate::attempts::result::not_found;
@@ -176,19 +176,17 @@ pub(crate) async fn get_item(
         &mut transaction,
         (&cache, credential.tenant),
         (&delivered_content, delivered),
-        grant.signed(),
+        &grant,
         // A role other than the candidate's is given no catalog card.
         &mut Catalogs::new(None),
     )
     .await?;
     transaction.commit().await?;
-    let location = &delivered.location;
     let mut shown = match view {
         RoleView::Candidate => session.presented(&delivered.content, Feedback::Withheld),
         role => session.presented_to(&delivered.content, role.view()),
     };
-    let assets = asset_urls::root_url(grant.signed(), location.root);
-    shown.rewrite_asset_references(presentation::asset_url(&assets, &location.path));
+    shown.rewrite_asset_references(grant.urls_in(&delivered.location));
     Ok(Json(ResultItemView {
         key: key.to_string(),
         view,

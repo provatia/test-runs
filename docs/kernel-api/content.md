@@ -30,10 +30,10 @@ api "$PROVATIA_URL/v1/assets?root=$root&path=images/practice.png" \
 ```
 
 ```json
-{ "id": "ast_01m92q2gjbe1hs7n0zcrf5wy3k", "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "images/practice.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:02:52.104377Z" }
+{ "id": "ast_64q9ckbfmnhp6a5nar3sj1zqq1", "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "images/practice.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:02:52.104377Z" }
 ```
 
-An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires. A body without a media type is refused with `unsupported_media_type`.
+An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires. A body without a media type is refused with `unsupported_media_type`. Of a stylesheet, sent as `text/css`, the kernel reads which files it names, since these [load where it is applied](assets.md#asset-urls): it is at most 2 MiB, and one that names more than 1,000 files is refused with `invalid_content` ("Uploaded stylesheets").
 
 ## Documents
 
@@ -320,7 +320,7 @@ The path of an item is a directory named for the root that stored the version, f
 A content package is imported whole: the kernel creates a root and places the package's tests, sections, items, stimuli, and assets in it at their paths in the package, so a reference such as `../images/mars.png` in `items/item-1.xml` resolves to `images/mars.png` of the same package. A document whose kind and QTI identifier the tenant holds becomes that object's next version, and any other a new object. Everything is stored in one transaction, or nothing is. The [start page](README.md#import-a-content-package) imports the planets package; the answer is `201 Created` with the root and what it holds, each list ordered by path:
 
 ```json
-{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [ { "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "created_at": "2026-12-05T09:00:00.481207Z", "kind": "test", "items": [ ... ], "sections": [], "stimuli": [] } ], "sections": [], "items": [ ... ], "stimuli": [], "assets": [ { "id": "ast_01m92px12rfymsb2z43pw7tw2n", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "images/mars.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:00:00.481207Z" }, ... ] }
+{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [ { "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "created_at": "2026-12-05T09:00:00.481207Z", "kind": "test", "items": [ ... ], "sections": [], "stimuli": [] } ], "sections": [], "items": [ ... ], "stimuli": [], "assets": [ { "id": "ast_1ay8gdyb1shndv9h5te424hwpd", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "images/mars.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:00:00.481207Z" }, ... ] }
 ```
 
 A test pins what [Tests](#tests) states. Each file the manifest declares is stored at its path in the root, as the package holds it:

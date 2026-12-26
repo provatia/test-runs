@@ -22,7 +22,7 @@ use crate::content::roots::PathHolder;
 use crate::content::versions::{self, NewObject, NewVersion, NumberedVersion};
 use crate::content::{Location, modules, parts, roots, section_files, test_content, topics};
 use crate::database::Transaction;
-use crate::id::{AssetId, ContentId, ItemId, RootId, TenantId, TestId};
+use crate::id::{ContentId, ItemId, RootId, TenantId, TestId};
 use crate::storage::AssetObject;
 
 /// The bytes of the rows that one statement of an import stores: 8 MiB, or
@@ -55,7 +55,11 @@ impl Storing {
         let manifest = stored_texts(&read.package, [MANIFEST]).await?.concat();
         insert_import(transaction, tenant, root, &manifest).await?;
         let assets = new_assets(read, objects)?;
-        for batch in statements(&assets, |asset| asset.path.len()) {
+        let text = |asset: &NewAsset<'_>| {
+            let loads = asset.loads.into_iter().flatten();
+            asset.path.len() + loads.map(|file| file.as_str().len() + 1).sum::<usize>()
+        };
+        for batch in statements(&assets, text) {
             assets::insert(transaction, tenant, root, batch).await?;
         }
         let versions = self.number_documents(transaction, &read.documents).await?;
@@ -63,9 +67,12 @@ impl Storing {
             .parts
             .iter()
             .map(|(path, _)| (path.as_str(), PathHolder::Part));
-        let assets = assets
-            .iter()
-            .map(|asset| (asset.path, PathHolder::Asset(asset.id)));
+        let assets = assets.iter().map(|asset| {
+            (
+                asset.path,
+                PathHolder::Asset(assets::id_at(root, asset.path)),
+            )
+        });
         let documents = read.documents.iter().zip(&versions);
         let documents =
             documents.map(|(document, (id, _))| (document.path.as_str(), PathHolder::Content(*id)));
@@ -260,7 +267,7 @@ impl Storing {
             pins::insert_documents(transaction, self.tenant, batch).await?;
         }
         pins::update_scorers(transaction, &tests, &items).await?;
-        section_files::refuse_unsendable_files(transaction, &adaptive).await
+        section_files::record(transaction, &adaptive).await
     }
 
     /// The location of `path` in the root.
@@ -272,8 +279,8 @@ impl Storing {
     }
 }
 
-/// The assets of the package `read` as rows, with new identifiers, their
-/// bytes held by `objects`, by digest.
+/// The assets of the package `read` as rows, their bytes held by `objects`, by
+/// digest.
 fn new_assets<'r>(
     read: &'r ReadPackage,
     objects: &'r BTreeMap<Vec<u8>, AssetObject>,
@@ -285,13 +292,14 @@ fn new_assets<'r>(
                 ApiError::internal("an asset of a package has no object of its bytes", [])
             })?;
             Ok(NewAsset {
-                id: AssetId::generate(),
                 path: &asset.path,
                 object,
                 media_type: assets::media_type(&asset.path),
                 // A file of a package is at most 100 MB.
                 size: i64::try_from(asset.file.size()).unwrap_or(i64::MAX),
                 image: asset.image.as_ref(),
+                loads: read.package.stylesheets().get(asset.path.as_str()),
+                named: asset.named,
             })
         })
         .collect()

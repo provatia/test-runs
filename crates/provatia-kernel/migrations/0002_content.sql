@@ -109,10 +109,10 @@ CREATE TABLE content_versions (
 -- A root's file at a path is looked up by root and path.
 CREATE INDEX content_versions_path ON content_versions (tenant_id, root_id, path);
 
--- An asset: a file that content refers to, at a path in a root. Its bytes
--- are in the object store at a key made of their SHA-256 digest and the
--- object of the write that stored them, which assets of a tenant with the
--- same bytes share.
+-- An asset: a file that content refers to, at a path in a root, of which its
+-- identifier is made. Its bytes are in the object store at a key made of their
+-- SHA-256 digest and the object of the write that stored them, which assets of
+-- a tenant with the same bytes share.
 CREATE TABLE assets (
     tenant_id    uuid        NOT NULL,
     asset_id     uuid        NOT NULL,
@@ -128,6 +128,13 @@ CREATE TABLE assets (
     image_type   text,
     image_width  bigint      CHECK (image_width BETWEEN 0 AND 4294967295),
     image_height bigint      CHECK (image_height BETWEEN 0 AND 4294967295),
+    -- The paths of the files that a stylesheet names, which it loads; null for
+    -- any other file.
+    loads        text[],
+    -- Whether a document of the root has named it, other than as a module of a
+    -- portable custom interaction or a module resolution file. A module then
+    -- loads it by no reference of its own, since another question may show it.
+    named        boolean     NOT NULL,
     created_at   timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, asset_id),
     FOREIGN KEY (tenant_id, root_id) REFERENCES content_roots (tenant_id, root_id),
@@ -355,16 +362,17 @@ CREATE POLICY tenant_isolation ON package_imports
 
 -- Content is never updated but for what an object takes from a new version,
 -- its title, its kinds of interaction, its maximum score, who scores it, and
--- its references, and for the topic of an item: a change is a new version, and
--- a part, an asset, or an import's manifest is replaced by none. A content
--- object is deleted, with its versions, their module locations, its
--- references, the paths that hold it, and what its test versions pin, once no
--- delivery or test version references it.
+-- its references, for the topic of an item, and for whether a document has
+-- named an asset: a change is a new version, and a part, an asset, or an
+-- import's manifest is replaced by none. A content object is deleted, with its
+-- versions, their module locations, its references, the paths that hold it, and
+-- what its test versions pin, once no delivery or test version references it.
 GRANT SELECT, INSERT ON content_roots, content_objects, content_versions, assets, root_paths, parts,
     item_modules, test_version_items, test_version_documents, content_references, topics, package_imports
     TO provatia_tenant;
 GRANT UPDATE (title, interactions, maximum_score, answer_scores, external_scored, topic_id)
     ON content_objects TO provatia_tenant;
+GRANT UPDATE (named) ON assets TO provatia_tenant;
 GRANT DELETE ON content_roots, content_objects, content_versions, assets, root_paths, parts,
     item_modules, test_version_items, test_version_documents, content_references, topics, package_imports
     TO provatia_tenant;

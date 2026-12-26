@@ -10,8 +10,8 @@ use crate::content::FEEDBACK;
 /// stimulus, companion materials, a vendor's element among them, a
 /// stylesheet, an audio with a source and a track, a picture, a media
 /// interaction's video, a graphic interaction's object, a portable custom
-/// interaction's modules, a catalog card's file, and an image of modal
-/// feedback.
+/// interaction's modules, a recording and a braille file of a catalog, and an
+/// image of modal feedback.
 const ASSETS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="assets" title="Mars" time-dependent="false">
   <qti-response-declaration identifier="BRIEFING" cardinality="single" base-type="integer"/>
@@ -49,6 +49,7 @@ const ASSETS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
   <qti-catalog-info>
     <qti-catalog id="mars">
       <qti-card support="spoken"><qti-file-href mime-type="audio/mpeg">audio/mars.mp3</qti-file-href></qti-card>
+      <qti-card support="braille"><qti-file-href mime-type="text/plain">braille/mars.brf</qti-file-href></qti-card>
     </qti-catalog>
   </qti-catalog-info>
   <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="A">
@@ -92,8 +93,8 @@ fn hrefs(item: &AssessmentItem) -> Vec<String> {
 #[test]
 fn every_field_that_loads_a_resource_is_an_asset_reference() {
     let mut item = AssessmentItem::read(ASSETS).expect("the item reads");
-    let file = |href: &str| (href.to_owned(), AssetKind::File);
-    let module = |href: &str| (href.to_owned(), AssetKind::Module);
+    let of = |kind| move |href: &str| (href.to_owned(), kind);
+    let (file, module) = (of(AssetKind::File), of(AssetKind::Module));
     let written = [
         file("passages/mars.xml"),
         file("tools/calculator.html"),
@@ -101,7 +102,7 @@ fn every_field_that_loads_a_resource_is_an_asset_reference() {
         file("maps/icon.svg"),
         file("maps/globe.png"),
         file("maps/globe.glb"),
-        file("styles/item.css"),
+        of(AssetKind::Stylesheet)("styles/item.css"),
         file("audio/intro.mp3"),
         file("audio/intro.ogg"),
         file("audio/intro.vtt"),
@@ -110,10 +111,11 @@ fn every_field_that_loads_a_resource_is_an_asset_reference() {
         file("images/briefing.png"),
         file("video/briefing.mp4"),
         file("images/moons.svg"),
-        module("modules/module_resolution.js"),
+        of(AssetKind::ModuleConfiguration)("modules/module_resolution.js"),
         module("modules/fuel-gauge.js"),
         module("https://example.org/fuel-gauge"),
         file("audio/mars.mp3"),
+        of(AssetKind::Download)("braille/mars.brf"),
         file("images/well-done.png"),
     ];
     assert_eq!(references(&item), written);

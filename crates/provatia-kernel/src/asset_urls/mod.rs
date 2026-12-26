@@ -1,13 +1,16 @@
 //! Asset URLs, and the route that serves them: a candidate's browser loads
-//! the assets of a delivery from `/v1/assets/<grant>/<root>/<path>`,
-//! without credentials and from a page on any origin.
+//! an asset of a delivery from `/v1/assets/<grant>/<asset>`, without
+//! credentials and from a page on any origin. A response may be cached until
+//! its [`grant`] expires.
 //!
-//! The path keeps an asset's place in its root, so a relative reference
-//! from one asset to another, such as a stylesheet's reference to an image,
-//! resolves to the other asset's URL. A response may be cached until its
-//! [`grant`] expires.
+//! The URL of an asset opens that asset alone. A stylesheet, a module, and a
+//! web page name other files by relative references, so the identifier is
+//! followed by the asset's path in its root, which its grant does not cover:
+//! such a reference resolves to a URL of the same grant with another path,
+//! which opens the file when [`assets::loaded_by`] finds that the asset may
+//! load it.
 
-pub mod grant;
+pub(crate) mod grant;
 mod range;
 
 use std::fmt::Write as _;
@@ -18,19 +21,19 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use provatia_qti::AssetKind;
+use provatia_qti_package::module_file;
 use provatia_service::telemetry::RequestContext;
 use quick_cache::sync::Cache;
 use serde::Deserialize;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use self::grant::Grant;
 use self::range::Requested;
 use crate::api::problem::{ApiError, Code, InternalErrorProblem, Problem};
-use crate::content::cache::ContentCache;
-use crate::content::{assets, nfc, test_content};
+use crate::content::{assets, nfc};
 use crate::database::{Database, Transaction, tenant_transaction};
-use crate::id::{DeliveryId, RootId, TenantId, TestId};
+use crate::id::{AssetId, DeliveryId, RootId, TenantId};
 use crate::storage::AssetObject;
 use crate::storage::Storage;
 use crate::tenancy;
@@ -76,26 +79,25 @@ impl Default for AssetUrls {
 #[derive(Debug, Deserialize)]
 pub(crate) struct AssetPath {
     grant: String,
-    root: String,
     path: String,
 }
 
 #[utoipa::path(
     get,
-    path = "/assets/{grant}/{root}/{*path}",
+    path = "/assets/{grant}/{*path}",
     operation_id = "get_asset",
     tag = "assets",
     summary = "Load an asset of a delivery",
     description = "Serves an asset of a delivery's content to a candidate's browser, without credentials. \
-                   The URL comes from the candidate view of an item; it is valid for the hour it was issued in \
-                   and the next, and the response may be cached until then. Every response permits any \
+                   The URL comes from the candidate view of an item, and opens the asset that the view names, and what \
+                   a stylesheet, a module, or a web page of the view loads by a relative reference; it is valid for the \
+                   hour it was issued in and the next, and the response may be cached until then. Every response permits any \
                    origin to read it. A `Range` of one byte range is served as RFC 9110 section 14 states, so that \
                    media can be seeked; a `Range` of several ranges, of another unit, or sent with `If-Range` is \
                    answered with the whole asset.",
     params(
-        ("grant" = String, Path, description = "The grant of access to the delivery's assets"),
-        ("root" = RootId, Path, description = "The root holding the asset"),
-        ("path" = String, Path, description = "The asset's path within the root, which may contain `/`"),
+        ("grant" = String, Path, description = "The grant of access to the asset"),
+        ("path" = String, Path, description = "The asset's identifier; of a stylesheet, a module, and a web page followed by `/` and a path within its root, and of a file to save by `/` and its name"),
     ),
     responses(
         (
@@ -132,7 +134,7 @@ pub(crate) struct AssetPath {
             content_type = "application/problem+json",
             headers(("Retry-After" = u64, description = "The seconds after which to repeat the request")),
         ),
-        (status = 404, description = "No such asset of the delivery, an identifier of another type, or a grant that is not valid: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such asset, an identifier of another type, or one that the grant does not open: `not_found`", body = Problem, content_type = "application/problem+json"),
         (
             status = 416,
             description = "The range asked for starts at or beyond the end of the asset; the body is empty",
@@ -147,20 +149,23 @@ pub(crate) struct AssetPath {
 pub(crate) async fn serve(
     State(directory): State<Arc<Directory>>,
     State(asset_urls): State<AssetUrls>,
-    State(cache): State<Arc<ContentCache>>,
     State(storage): State<Storage>,
     Extension(context): Extension<Arc<RequestContext>>,
     (method, headers): (Method, HeaderMap),
     path: Result<Path<AssetPath>, PathRejection>,
 ) -> Result<Response, ApiError> {
-    let Path(AssetPath { grant, root, path }) = path?;
-    let missing = || ApiError::not_found(format!("the delivery has no asset at {path} of {root}"));
+    let Path(AssetPath { grant, path: asset }) = path?;
+    let missing = || ApiError::not_found("the URL opens no asset");
     // No stored text holds U+0000, which PostgreSQL refuses.
-    if path.contains('\0') {
+    if asset.contains('\0') {
         return Err(missing());
     }
     let grant = Grant::parse(&grant).ok_or_else(missing)?;
-    let root: RootId = provatia_api::from_path(&root)?;
+    let (id, path) = match asset.split_once('/') {
+        Some((id, path)) => (id, Some(path)),
+        None => (asset.as_str(), None),
+    };
+    let id: AssetId = provatia_api::from_path(id)?;
     let tenant = grant.grant.tenant;
     let database = directory.database(tenant).await?.ok_or_else(missing)?;
     let key = match asset_key(&asset_urls, &database, tenant).await {
@@ -168,7 +173,12 @@ pub(crate) async fn serve(
         Err(sqlx::Error::RowNotFound) => return Err(missing()),
         key => key?,
     };
-    let grant = grant.verify(&key).ok_or_else(missing)?;
+    // A grant of the whole opens the asset alone, whatever follows its
+    // identifier.
+    let (grant, path) = match grant.verify(&key, &asset) {
+        Some(grant) => (grant, None),
+        None => (grant.verify(&key, &any_path(id)).ok_or_else(missing)?, path),
+    };
     #[expect(
         clippy::disallowed_methods,
         reason = "`docs/installing.md#clocks` says how far it may be off"
@@ -182,13 +192,13 @@ pub(crate) async fn serve(
     }
     context.set_tenant(tenant);
     let mut transaction = tenant_transaction(&database, tenant).await?;
-    let delivered = load_delivered(
-        &mut transaction,
-        &cache,
-        (tenant, grant.delivery),
-        (root, &nfc(&path)),
-    )
-    .await?;
+    let id = match path {
+        Some(path) => assets::loaded_by(&mut transaction, id, &nfc(path))
+            .await?
+            .ok_or_else(missing)?,
+        None => id,
+    };
+    let delivered = load_delivered(&mut transaction, grant.delivery, id).await?;
     transaction.commit().await?;
     let (object, media_type, size) = delivered.ok_or_else(missing)?;
     let cache_control = (
@@ -227,22 +237,40 @@ pub(crate) async fn serve(
     }
 }
 
-/// The URL, path-absolute and ending in `/`, under which `signed_grant`
-/// serves the assets of `root` at their paths.
+/// The URL, path-absolute, of the asset at `path` of `root`, which a document
+/// names as `kind`, with `grant` signed under `key`. Each octet but those of
+/// `/` and of the unreserved characters is percent-encoded (RFC 3986, section
+/// 2.3): a file's name may hold a `#`, a `?`, or a `%`, which a URL reads
+/// otherwise.
+///
+/// A name may tell an answer, so that a URL holds that of a file only where a
+/// browser saves the file under it, or resolves references against its path.
 #[must_use]
-pub(crate) fn root_url(signed_grant: &str, root: RootId) -> String {
-    format!("/v1/assets/{signed_grant}/{root}/")
-}
-
-/// The URL of the asset at `path` below `root_url`, the URL of its root. Each
-/// octet of the path but those of `/` and of the unreserved characters is
-/// percent-encoded (RFC 3986, section 2.3): a file's name may hold a `#`, a
-/// `?`, or a `%`, which a URL reads otherwise, and a space or a comma, which
-/// may end a URL in a `srcset`.
-#[must_use]
-pub(crate) fn url(root_url: &str, path: &str) -> String {
-    let mut url = root_url.to_owned();
-    for octet in path.bytes() {
+pub(crate) fn url(
+    (grant, key): (&Grant, &[u8]),
+    (root, path): (RootId, &str),
+    kind: AssetKind,
+) -> String {
+    let id = if kind == AssetKind::Module {
+        assets::id_at(root, &module_file(path))
+    } else {
+        assets::id_at(root, path)
+    };
+    let holds_references = match kind {
+        AssetKind::Stylesheet | AssetKind::Module => true,
+        AssetKind::File => assets::media_type(path) == "text/html",
+        AssetKind::ModuleConfiguration | AssetKind::Download => false,
+    };
+    let (opened, path) = if holds_references {
+        (any_path(id), path)
+    } else if kind == AssetKind::Download {
+        let name = path.rsplit('/').next().unwrap_or_default();
+        (format!("{id}/{name}"), "")
+    } else {
+        (id.to_string(), "")
+    };
+    let mut url = format!("/v1/assets/{}/", grant.sign(key, &opened));
+    for octet in opened.bytes().chain(path.bytes()) {
         if octet.is_ascii_alphanumeric() || b"/-._~".contains(&octet) {
             url.push(char::from(octet));
         } else {
@@ -251,6 +279,12 @@ pub(crate) fn url(root_url: &str, path: &str) -> String {
         }
     }
     url
+}
+
+/// What the grant of an asset that names others by relative references opens:
+/// the asset `id`, followed by any path.
+fn any_path(id: AssetId) -> String {
+    format!("{id}/")
 }
 
 /// The asset key of `tenant`, whose data `database` holds, as the
@@ -270,80 +304,38 @@ async fn asset_key(
         .await
 }
 
-/// The object of the asset at `path` of `root`, its media type, and its
-/// size in bytes, when `delivery` of `tenant` delivers content of the root:
-/// its test version, an item version that one pins, or an item version a
-/// rescoring of the delivery put in the place of one, so that a grant
-/// reaches only its delivery's assets.
+/// The object of `asset`, its media type, and its size in bytes, while the
+/// tenant keeps `delivery`, for which it was granted.
 async fn load_delivered(
     transaction: &mut Transaction,
-    cache: &ContentCache,
-    (tenant, delivery): (TenantId, DeliveryId),
-    (root, path): (RootId, &str),
+    delivery: DeliveryId,
+    asset: AssetId,
 ) -> Result<Option<(AssetObject, String, u64)>, ApiError> {
     let found: Option<DeliveredAsset> = sqlx::query_as(
         "SELECT (SELECT state FROM tenants) AS tenant_state,
-                a.digest, a.object_id, a.media_type, a.size, d.test_id, d.test_version
+                a.digest, a.object_id, a.media_type, a.size
          FROM assets a CROSS JOIN deliveries d
-         WHERE a.root_id = $2 AND a.path = $3 AND d.delivery_id = $1 AND d.removal_job IS NULL",
+         WHERE a.asset_id = $2 AND d.delivery_id = $1 AND d.removal_job IS NULL",
     )
     .bind(delivery.uuid())
-    .bind(root.uuid())
-    .bind(path)
+    .bind(asset.uuid())
     .fetch_optional(&mut **transaction)
     .await?;
     let Some(asset) = found else {
         return Ok(None);
     };
     asset.tenant_state.require_active(None)?;
-    let test = (asset.test_id, asset.test_version);
-    let delivered = test_content::roots(transaction, cache, tenant, test)
-        .await?
-        .contains(root)
-        || replaces_from(transaction, delivery, root).await?;
-    Ok(delivered.then(|| {
-        let object = AssetObject {
-            digest: asset.digest,
-            object: asset.object_id,
-        };
-        // The size of an asset is stored as at least 0.
-        let size = u64::try_from(asset.size).unwrap_or_default();
-        (object, asset.media_type, size)
-    }))
+    // The size of an asset is stored as at least 0.
+    let size = u64::try_from(asset.size).unwrap_or_default();
+    Ok(Some((asset.object, asset.media_type, size)))
 }
 
-/// Whether a rescoring of `delivery` recorded an item version that `root`
-/// holds. The root of a version of the test, which only scores, is not
-/// asked for, since no candidate is shown anything of it.
-async fn replaces_from(
-    transaction: &mut Transaction,
-    delivery: DeliveryId,
-    root: RootId,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT FROM delivery_replacements r
-             JOIN deliveries d USING (tenant_id, delivery_id)
-             JOIN content_versions v
-               ON v.tenant_id = r.tenant_id AND v.content_id = r.content_id AND v.version = r.version
-             WHERE r.delivery_id = $1 AND r.content_id <> d.test_id AND v.root_id = $2)",
-    )
-    .bind(delivery.uuid())
-    .bind(root.uuid())
-    .fetch_one(&mut **transaction)
-    .await
-}
-
-/// An asset, with the state of its tenant and the test version of the
-/// delivery it is asked of.
+/// An asset, with the state of its tenant.
 #[derive(sqlx::FromRow)]
 struct DeliveredAsset {
     tenant_state: TenantState,
-    digest: Vec<u8>,
-    object_id: Uuid,
+    #[sqlx(flatten)]
+    object: AssetObject,
     media_type: String,
     size: i64,
-    #[sqlx(try_from = "Uuid")]
-    test_id: TestId,
-    test_version: i32,
 }

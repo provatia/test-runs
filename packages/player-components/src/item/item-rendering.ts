@@ -154,8 +154,8 @@ export function modalFeedbackParts(
  * The rendering in `setting` of the item `markup` with its `stimuli` and
  * `rubricBlocks`. A part of `shared`, rendered in the same setting for an item
  * before, serves again where this one shows the same with the same cards, with
- * the grant of its markup for what it has still to load, so that its media goes
- * on; what of it did not load is asked for again. Each part that is new joins
+ * its new asset URLs for what it has still to load, so that its media goes on;
+ * what of it did not load is asked for again. Each part that is new joins
  * `shared`.
  * Throws an `InvalidItemMarkupError` for markup it cannot show.
  */
@@ -207,7 +207,7 @@ export function renderItem(
       shared.add(part);
     } else {
       part.document.index = index;
-      renewAssets(part.root, markup);
+      renewAssets(part.root, [markup, cards]);
       loadPartAgain(part);
     }
     taken.add(part);
