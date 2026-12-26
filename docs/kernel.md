@@ -94,20 +94,21 @@ The memory of an instance adds up from its bounds:
 |---|---|
 | The process, serving the budgeted rates | 64 MiB |
 | Its [caches](#caches) | 148 MiB |
+| The tests and stimuli it reads for attempts, each until it is built | 128 MiB |
 | Candidates who wait for a change | 66 kB each while they arrive at once, and 55 kB while they wait, 16 KiB of it the HTTP library's two buffers: 630 MiB for 10,000 |
-| **An instance of an examination** | **842 MiB** |
+| **An instance of an examination** | **970 MiB** |
 | Packages it receives, imports, and exports | 256 MiB |
 | The documents of the one package it works on | With that package, 256 MiB |
 | The assets of that package, sent to the object store as they are expanded | 64 MiB |
 | QTI documents sent alone, and those it describes | 272 MiB: 16 for those sent that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
 | The files of the [adaptive sections](#limits) it creates on their CAT engines, and the requests that send them | 150 MiB, measured with 48 MiB of files |
-| **An instance that also takes content and creates deliveries** | **1,840 MiB** |
+| **An instance that also takes content and creates deliveries** | **1,968 MiB** |
 
-Give the kernel's container 1,894 MiB, as `installation/compose.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 842 MiB, and those of its candidates' files.
+Give the kernel's container 2,022 MiB, as `installation/compose.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 970 MiB, and those of its candidates' files.
 
-Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 1,894 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 30 at once.
+Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 2,022 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 34 at once.
 
-Reading a stored test to deliver it takes about 10 bytes for each byte of its XML, 5 MB for 100 items of 5 kB, and at most the 128 MiB that a test [may take](#limits). It comes on top of what the caches keep, for each test that is read at the same moment. Describing a test holds one of its items at a time.
+Reading a stored test takes at most what is [counted](#the-memory-of-a-packages-documents) for its documents: 16 MiB for 100 items of 6 kB of prose, of which it took 6, and 125 MiB for one near the most that a test [may take](#limits), of which it took 101. Those asked for at the same moment share the 128 MiB above, and one that finds no room [waits](#limits): candidates who start several tests near that limit at once are let in one test after the other, and keep no connection from anybody else meanwhile. Describing a test holds one of its items at a time.
 
 These are bounds. The process of the release image took at most, in a container of 1,536 MiB, one step after the other:
 
@@ -125,18 +126,21 @@ The process gives most of what it freed back to Linux. While all were at work, a
 
 ## Growth
 
-No request of a candidate reads more as its delivery, its tenant, or the installation grows, and none sends more statements in a longer test. The tests of `growth.rs`, `content_growth.rs`, `tenant_growth.rs`, `tenant_usage.rs`, and `work_growth.rs` in `crates/provatia-kernel/tests/kernel/` count both. With `n` the items of the test:
+No request of a candidate reads more as its delivery, its tenant, or the installation grows, but for a row of each rescoring of the delivery that its attempt reflects, and none sends more statements in a longer test. The tests of `growth.rs`, `content_growth.rs`, `tenant_growth.rs`, `tenant_usage.rs`, and `work_growth.rs` in `crates/provatia-kernel/tests/kernel/` count both. With `n` the items of the test:
 
 | Request | Rows of the database | Memory and CPU |
 |---|---|---|
 | Save, play, upload | Those of the item | The item, or the upload's parts in flight |
 | Retrieve, move, submit | Those of the items left and reached, and the key of each item from an index; `n` in a test that reads its outcomes before it ends, such as one with a pre-condition | The same |
 | Start, complete, review | `n` | `n` |
+| Scores of a result | `n`, and the revisions the result has; written are the items scored, and a revision with what the scores changed | The content of the test, and the result, which is the answer |
+| A result, or a list of results with their items | Those of the page, and of each result every revision up to the one asked for, since each holds only what it changed: 40 essays marked one by one are stored once, and the marks once each | The page, up to 8 MiB |
 | Waiting request | None while it waits | Constant |
 | Content list, topics | The page, through an index of the order, the kind, the topic, and the identifiers named; with `title`, `interactions`, or `interactions_except`, those of the kind and the topic in order until the page is full, 1,900 pages for a title that only one of 100,000 holds | The page |
+| Delivery list | The page, through an index of the order, the state, or the test, and each rescoring of its deliveries; with `title`, those of the state or the test in order until the page is full, every open one for a title that none has, as when an instructor looks for one in the [picker](lti-tool.md#resource-links) of the LTI tool; with `state=closed`, while an end that has passed waits to be applied, the open ones that come first too, 3,001 rows for a page of one behind 3,000 of them | The page |
 | What refers to a content object | The test versions that pin it, those before the latest included, and the items and sections that refer to it | The page |
 | Deliveries of an item | The test versions that pin it, and the deliveries of each | The page |
-| Description of a test | `n`, their documents 256 KiB at a time | What is described of each item, its section documents, and one item |
+| Description of a test | `n`, their documents 8 MiB at a time, as they are once read | What is described of each item, its section documents, and those 8 MiB |
 | Deletion of content that is referenced, which is refused | Those of the deliveries and test versions that reference it, which `detail` counts | The same |
 | Import, export | The rows of the package's files; for an export, also the manifest of each import they came from, 8 MiB at a time | The archive, and the files read or stored at once; for an export, also one of those manifests |
 | What was corrected since a delivery | `n`, and the latest version of each item and of the test | The documents of the test, and of the items on the page |
@@ -144,6 +148,7 @@ No request of a candidate reads more as its delivery, its tenant, or the install
 | Rescoring, its request | The completed attempts of the delivery, counted in one index | The content of the test |
 | Rescoring, erasure, and deletion of a delivery, in the background | Those of the attempts, 10 at a time | Constant, or the content of the test |
 | The count of attempts in progress, every 5 seconds | Those not completed, through an index of them alone | Constant |
+| Events of some types | Those after the position until the page is full, at most 10,000: an index of the types would spare them, and each event recorded would pay for it | The page |
 | Event lag, every 5 seconds | The positions the credentials of each tenant read, and one event of each tenant: the one work of an idle installation that grows with its tenants, since the gauge says which of them is not read | The tenants whose log is read |
 | Use of a tenant, which its operator asks for | The starts of the month in an index of them alone, and the tenant's assets, documents, and candidate files, none of which the answer holds: a count kept at each start would have all who start at once wait for one row | Constant |
 | Deletion of expired records, every 30 minutes | Those that expired, and one event when none did | Constant |
@@ -216,13 +221,15 @@ Every instance runs each worker on each database, and the three kinds that run o
 
 A client that reads after a position whose next events are deleted is [told so](kernel-api/events.md#how-long-events-are-kept).
 
-Versions replaced by later ones stay, since each can be read, delivered, and exported. What a year of them takes, from the size of a row with its indexes:
+Versions replaced by later ones stay, since each can be read, delivered, and exported, and so does each revision of a result. What a year of them takes, from the size of a row with its indexes:
 
 | Each | Takes | At this rate | In a year |
 |---|---|---|---|
 | Version of a document | The document | 100 a day of 20 kB | 0.7 GB |
 | Asset imported again unchanged | 0.8 kB, since its bytes are stored once | 1,000 a day | 0.3 GB |
 | Asset imported changed | Its bytes | 20 MB of recordings a day | 7 GB |
+| Result of 50 questions, 10 of them essays of 2,000 characters | 13 kB, nearly all of it the essays | 100 a day | 0.5 GB |
+| Mark of one essay, in a request of its own | 0.6 kB, however many essays the test has | 1,000 a day | 0.2 GB |
 
 ### Queues
 
@@ -243,7 +250,7 @@ flowchart LR
 
 ### Deadlines
 
-A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes; until then, a list of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would take about 9 ms more for each, close to a second a page after an examination, while the worker completed 3,001 in 3.8 seconds ([baseline](../performance/baseline.md)). A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
+A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes; until then, a list of deliveries shows the delivery closed, one of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would take about 9 ms more for each, close to a second a page after an examination, while the worker completed 3,001 in 3.8 seconds ([baseline](../performance/baseline.md)). A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
 
 ### Bulk jobs
 
@@ -281,8 +288,8 @@ sequenceDiagram
 | A call fails, or answers what the section cannot take | Logs a `warning`, and sends it again after 1 second, then twice the last wait, up to 30 seconds; the attempt waits, and its time stands still but for that of a scheduled test part |
 | It still fails 10 minutes after the first failure | Ends the section with the items presented, reports it in the result, and goes on with the test |
 | An engine does not answer | Holds at most 8 calls to it, so that no call to another engine waits |
-| An ending call fails for 10 minutes | Logs an `error` naming the engine and the call; nothing else changes |
-| The credentials do not open, since the key is missing or another | Logs the queue's failure, and tries until the key is back |
+| An ending call fails for 10 minutes | Sends it no more, and logs an `error` naming [what the engine still holds](operating.md#logs-and-telemetry); nothing else changes |
+| The credentials of a stage's call do not open, since their key [is lost](operating.md#losing-a-key) | Logs the queue's failure; the attempt waits until they are [given anew](kernel-api/deliveries.md#adaptive-sections). An ending call fails as one that the engine refuses |
 
 The outcome variables an engine returns join those of the test and of the items its section has presented, and the attempt's result holds them, declared or not. The test and an item declare one they read `externalMachine`, by the identifier the engine gives it: `variable-identifier-ref` maps no name. What the kernel reports to an engine is the results of the items the section has presented, the minimum of the CAT 1.0 implementation guide, section 4.3.1, and not the results of the whole test that the guide recommends beside it.
 
@@ -294,7 +301,7 @@ Content never changes, so a cached version is never stale:
 
 | Cache | Holds at most |
 |---|---|
-| Test versions, each with its items as candidates see them | 128 MiB, at 10 bytes for each byte of XML: about 130 tests of 100 items of 1 kB. A larger test is kept in the place of the others, and tests share the items they have in common |
+| Test versions, each with its items as candidates see them | 128 MiB, at the most that they take, 1,250 bytes for each element, 1,750 more for each WAI-ARIA attribute, and 3 for each byte of XML: about 40 tests of 100 items of 1.5 kB. A larger test is kept in the place of the others, and tests share the items they have in common |
 | Stimuli | 16 MiB, counted alike |
 | The roots of a test's items, for asset requests | 4 MiB |
 | Tenants' asset keys | 4,096 |
@@ -307,7 +314,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Time | At most | Then |
 |---|---|---|
 | Waiting for a connection, or for a lock | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 1`; the request can be repeated |
-| Waiting for room for a package or a document, or for its turn | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 10` |
+| Waiting for room for a package or a document, or for its turn, and for room for a test or a stimulus to be read | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 10` |
 | A statement | 30 seconds | The same |
 | A request, or work in the background, that holds a connection and hears nothing, the database server gone without closing it | 50 seconds, more than a lock and a statement may take | The request is answered `temporarily_unavailable`; the work fails, and is tried again |
 | Receiving a request's head, the wait of an idle connection included | 30 seconds | The connection is closed; a proxy in front keeps its idle connections for less |
@@ -327,6 +334,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | QTI documents, sent alone or described, that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
 | The parts a document includes or names | 16 MiB, and as much for what the inclusions of one sent alone expand it by |
 | The documents a test sent alone refers to, read | 128 MiB of memory, counted as those of a package are |
+| Tests and stimuli of attempts that an instance reads at once | 128 MiB of memory, counted as the documents of a package are; one that takes more, as a test with its corrections may, is read alone |
 | What the tests of one request lead to | 100,000 items, section documents, and stimuli, each counted for every reference and path that leads to it |
 | An item, with its stimuli at each reference to them | 8 MiB of text, all of which a candidate who opens it is sent |
 | A candidate file | 20 MB |
@@ -355,7 +363,7 @@ Reading a document takes up to 150 times the memory of its text, and a ZIP archi
 | An item or a stimulus, of which the kernel holds its references and variables | 2,000 bytes, and 300 for each variable, with its name |
 | A reference to a file or to another document | 600 bytes, with the reference and the path it names |
 
-Of 42,000 documents measured in a release build, each repeating one construct, none took more than 92 % of what is counted for it.
+Of 47,000 documents and manifests measured in a release build, each repeating one construct, none took more than 93 % of what is counted for it.
 
 A package of a test and 5,000 items of the `qti-examples` corpus, 109 elements and attributes each in the mean, takes:
 

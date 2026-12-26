@@ -165,7 +165,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/examinations" | jq '.data[0] | {
 staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/versions/1" | cmp - content/examination/items/essay.xml
 ```
 
-`GET /v1/content/{content}/versions/{version}/description` describes the version without executing it: its `title`; its `outcomes`, in the order declared, each with its `minimum` and `maximum` when declared and, when it is scored externally, who scores it as `external_scored`, `human` or `external_machine`; its `question_kinds`, those of a test being the [kinds](#kinds-of-question) of its questions; whether it, or a question of a test, `declares_context`, a variable whose value a preview or an examination gives; its `vendor_extensions`, each element of its document whose behaviour a vendor defines, by its name as `kind` with its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace; its `key_fault`, its `unmatched_keys`, and its `companion_materials`, as the [kernel's](../kernel-api/content.md#descriptions) gives them; and, for a test, its `structure`, as the [kernel's](../kernel-api/content.md) gives it: its test parts and their sections, with their time limits in seconds and the items each holds, so that a test is compared with the format of a testing programme before an examination offers it:
+`GET /v1/content/{content}/versions/{version}/description` describes the version without executing it: its `title`; its `outcomes`, in the order declared, each with its `minimum` and `maximum` when declared and, when it is scored externally, who scores it as `external_scored`, `human` or `external_machine`; its `question_kinds`, those of a test being the [kinds](#kinds-of-question) of its questions; whether it, or a question of a test, `declares_context`, a variable whose value a preview or an examination gives; its `vendor_extensions`, each element of its document whose behaviour a vendor defines, by its name as `kind` with its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace, and then the first of each question and section document of a test, or of a section document, with the `title` of that document; its `key_fault`, its `unmatched_keys`, and its `companion_materials`, as the [kernel's](../kernel-api/content.md#descriptions) gives them; and, for a test, its `structure`, as the [kernel's](../kernel-api/content.md) gives it: its test parts and their sections, with their time limits in seconds and the items each holds, so that a test is compared with the format of a testing programme before an examination offers it:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/versions/1/description" | jq '{title, outcomes, question_kinds}'
@@ -212,7 +212,7 @@ Two options, statements, columns, choices of a gap, or words of a bank that read
 | `one_answer` | 2 to 20 `options`, each with an `id` that names it in a response and a `text` of one line; `right`, the `id` of the right one; and either `wrong_costs`, what a wrong answer takes away, or `points` in every option, in the place of the question's own |
 | `several_answers` | `options` as before; `right`, a list of 1 or more; `points_for`, `all` for the points where every choice is right, the default, `each` for the points of each right choice, of which a wrong one takes one away, or `each_right` for the points of each right choice alone; and `choose` |
 | `statements` | 1 to 20 `statements` and 2 to 5 `columns`, all with an `id` of their own and a `text`; `right`, a list of the one right column of each statement; `points_for`; and `choose`. With `as_pairs` as `true` they are shown as pairs to match in the place of a table: then there are up to 20 columns, and a statement may have several right ones. A column states as `takes` how many statements it takes, all of them when omitted |
-| `typed` | `answer`, `number` or `text`; 1 to 20 `accepted`, each a string: a number such as `"1384.5"`, which is typed with a point or a comma before its decimals, may be with its thousands parted, as `1.384,5`, and has at most 15 digits where it is whole, or a text of at most 200 characters, in any case, with one plain space between its words and none around them, to which the other form of its apostrophes, straight or curly, is added while there are fewer than 20; and `wrong_costs` |
+| `typed` | `answer`, `number` or `text`; 1 to 20 `accepted`, each a string: a number such as `"1384.5"`, which is typed with a point or a comma before its decimals, may be with its thousands parted, as `1.384,5`, and has at most 15 digits where it is whole, or a text of at most 200 characters, in any case, with one plain space between its words and none around them, to which it is added with the other form of its apostrophes, straight or curly, and with a hyphen for its dashes, while there are fewer than 20; and `wrong_costs` |
 | `essay` | `least_words` and `greatest_words`, each optional; and `guide`, a text that markers read beside each response and candidates never do |
 | `spoken` | `prepare_seconds`, 0 to 600, and `speak_seconds`, 1 to 600; and `guide` |
 | `gaps` | [Gaps](#places-in-a-text) of its text, and what fills them |
@@ -479,7 +479,7 @@ A section that was imported is no question set, and refused with 409 and `not_a_
 | `navigation_mode` | How a candidate moves through the items of each test part: `linear` or `nonlinear`. From one test part to the next they go forward alone |
 | `explanations_shown` | When a candidate reads the [explanation](#explanations-and-solutions) of each item: `after_test`, also when omitted, or `after_each_item` |
 | `time_limit_seconds`, `least_time_seconds` | 1 to 86,400; no limit of its own when omitted. No candidate ends the test before the least time, which is at most its limit |
-| `instructions` | A [text](#texts) without files that candidates read with each item, in the direction of its first letter |
+| `instructions` | As those of a [question set](#question-sets) |
 | `parts` | Its test parts, 1 or more in order, with at most 100 sections and 1,000 items in all |
 | A test part's `title`, `sections` | Its sections, 1 or more in order |
 | A test part's or a section's `rules` | What a candidate [may do](#rules-for-answering) at its items |
@@ -604,7 +604,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id/versions" --json "$revision
 
 ### Exchanging questions
 
-A test that was imported or made from a [template](#test-templates) has no assembly, and gains another question by an exchange, which leaves its parts, times, and scoring as they are. `GET /v1/tests/{test}/questions`, with `content:read`, says what stands where in its latest version: its test parts, their sections, and for each question the `place`, the identifier of its item reference, the `item` and `version` it holds, its `title`, its `question_kinds`, and the `points` it gives, where its `SCORE` declares a maximum. A page of instructions is no question, and is left out. A question that is not `exchangeable` belongs to a [question set](#question-sets), which stands whole in its version:
+A test that was imported or made from a [template](#test-templates) has no assembly, and gains another question by an exchange, which leaves its parts, times, and scoring as they are. `GET /v1/tests/{test}/questions`, with `content:read`, says what stands where in its latest version: its test parts, their sections, and for each question the `place`, the identifier of its item reference, the `item` and `version` it holds, its `title`, its `question_kinds`, the `points` it gives, where its `SCORE` declares a maximum, and the [`answer_points`](#what-an-answer-gives) of its answers. A page of instructions is no question, and is left out. A question that is not `exchangeable` belongs to a [question set](#question-sets), which stands whole in its version:
 
 ```sh
 mars=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=test&title=mars" | jq --raw-output '.data[0].id')
@@ -623,6 +623,7 @@ jq '.parts[0].sections[0]' <<<"$placed"
       "version": 2,
       "title": "Moons of Mars",
       "question_kinds": ["choice"],
+      "answer_points": [{ "least": 0.0, "most": 1.0 }],
       "exchangeable": true
     },
     {
@@ -631,6 +632,7 @@ jq '.parts[0].sections[0]' <<<"$placed"
       "version": 2,
       "title": "Larger moon",
       "question_kinds": ["choice"],
+      "answer_points": [{ "least": 0.0, "most": 1.0 }],
       "exchangeable": true
     }
   ]
@@ -649,14 +651,14 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests/$mars/question-exchanges" --json "$exchan
 { "version": 3, "unchecked_places": ["MOONS"] }
 ```
 
-- A question gives the points of the one before it: another is refused with 422, and `errors` names its `item`. A place whose question before declares no maximum is exchanged unchecked, and `unchecked_places` names it.
+- A question gives the points of the one before it, for the whole and for [one answer](#what-an-answer-gives): another is refused with 422, and `errors` names its `item`. Where the question before declares no maximum, or one of the two has no `answer_points`, the place is exchanged without that comparison, and `unchecked_places` names it.
 - When the test has a later version than the one named, as when a colleague exchanged a question meanwhile, the request is refused with 409 and `test_changed`: read the questions again.
 - A test that uses a file of its package, such as a picture in its instructions, the settings of a CAT engine, or a section document, is refused with 409 and `questions_not_exchangeable`, since its next version would lack the file. So is one that names more than 1,000 questions itself, or whose document is longer than 2 MiB.
 - An assembled test is [revised](#revising-an-assembled-test) instead: both requests are refused with 409 and `test_assembled`.
 
 ### The tests
 
-`GET /v1/tests`, with `examinations:write` or `content:read`, lists the tests by identifier, and the title and the number of their latest version, the one created last first, a page at a time and limited to a `title` as `GET /v1/content` is, so that who creates an examination chooses a test without reading content, as "Tests named without their content" in `specs/platform/access` requires, and `GET /v1/tests/{test}` reads one of them alike. A test is a content object too, which `GET /v1/content/{content}` reads as it reads an item. Each holds too the outline of that version, from which its outcomes are chosen: as `outcomes`, the outcome variables it declares at test level, each with its `identifier`, its `label`, the `interpretation` the test gives it, `cardinality`, `base_type`, and declared `maximum`; as `parts`, its test parts in order, each with its `identifier`, `title`, and `sections`, those held by another included, each with its `identifier` and `title`; as `timed_units`, the test, its parts, and its sections that have a time limit, each with its `identifier`, `title`, and `maximum_seconds`, to which an [entry](examinations.md#context-of-the-attempts) can add time; as `device_check`, the [device check](examinations.md#creating-an-examination) that fits it, `sound_and_microphone` where a question of it records a spoken answer, `sound` where it plays a sound and records none, and `none` otherwise; and as `candidate_needs`, what it needs of each candidate beside their answers, as an [examination](examinations.md#context-of-the-attempts) says it. The [context variables](examinations.md#context-of-the-attempts) that it or an item of it declares are read in the version's [description](#reading-a-content-version). A test made from a [template](#test-templates) names it in `template`. No item and no document is given. The platform takes a version's outline from the kernel the first time a list shows it, and keeps it, since a version never changes, so that a list asks the kernel for its page of tests alone:
+`GET /v1/tests`, with `examinations:write` or `content:read`, lists the tests by identifier, and the title and the number of their latest version, the one created last first, a page at a time and limited to a `title` as `GET /v1/content` is, so that who creates an examination chooses a test without reading content, as "Tests named without their content" in `specs/platform/access` requires, and `GET /v1/tests/{test}` reads one of them alike. A test is a content object too, which `GET /v1/content/{content}` reads as it reads an item. Each holds too the outline of that version, from which its outcomes are chosen: as `outcomes`, the outcome variables it declares at test level, each with its `identifier`, its `label`, the `interpretation` the test gives it, `cardinality`, `base_type`, and declared `maximum`; as `parts`, its test parts in order, each with its `identifier`, `title`, and `sections`, those held by another included, each with its `identifier` and `title`; as `timed_units`, the test, its parts, and its sections that have a time limit, each with its `identifier`, `title`, and `maximum_seconds`, to which an [entry](examinations.md#context-of-the-attempts) can add time; as `device_check`, the [device check](examinations.md#creating-an-examination) that fits it, `sound_and_microphone` where a question of it records a spoken answer, `sound` where it plays a sound and records none, and `none` otherwise; as `shows_solutions`, whether it lets a review show the solution of any of its questions, without which [candidates read none](results.md#reviewing-an-attempt); and as `candidate_needs`, what it needs of each candidate beside their answers, as an [examination](examinations.md#context-of-the-attempts) says it. The [context variables](examinations.md#context-of-the-attempts) that it or an item of it declares are read in the version's [description](#reading-a-content-version). A test made from a [template](#test-templates) names it in `template`. No item and no document is given. The platform takes a version's outline from the kernel the first time a list shows it, and keeps it, since a version never changes, so that a list asks the kernel for its page of tests alone:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/tests?title=assembled" | jq '.data | map({id, title, version})'
@@ -697,7 +699,8 @@ staff "$PROVATIA_PLATFORM_URL/v1/test-templates" | jq '.templates[0] | {id, grou
 | `time_limit_seconds` | The time of the whole test, where its test parts share one |
 | `parts` | Its test parts in order, each with its `title`, its `time_limit_seconds`, where it has one, and its `sections` |
 | A section's `qti_identifier`, `title`, `time_limit_seconds` | The identifier by which the section is named, unique within the test; its title; and its time, where it has its own |
-| A section's `question_count`, `question_kinds`, `wrong_costs` | How many questions the testing programme has in it, of which [kinds](#kinds-of-question), and the points a wrong answer takes away |
+| A section's `question_count`, `question_kinds` | How many questions the testing programme has in it, and of which [kinds](#kinds-of-question) |
+| A section's `answer_points` | What [one answer](#what-an-answer-gives) to its questions gives: the `least`, less than 0 where a wrong answer takes points away and more than 0 where every option gives some, and the `most` |
 | A section of 0 questions | A page of instructions, which candidates read before the test part that follows. It comes with the template, and nobody fills it |
 | A section's `points` | The points that its questions must give together, in whatever number |
 | A section's `places` | Only where each question has a weight or a time of its own: its places in order, each filled by one question, with the `points` that the question must give, the `weight` they are multiplied by, and its `time_limit_seconds` |
@@ -706,16 +709,16 @@ staff "$PROVATIA_PLATFORM_URL/v1/test-templates" | jq '.templates[0] | {id, grou
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/test-templates/civil-service-basic-competence" \
-  | jq '.parts[0] | {time_limit_seconds, sections: [.sections[] | {qti_identifier, question_count, points}]}'
+  | jq '.parts[0] | {time_limit_seconds, sections: [.sections[] | {qti_identifier, question_count, points, answer_points}]}'
 ```
 
 ```json
 {
   "time_limit_seconds": 6000,
   "sections": [
-    { "qti_identifier": "TWK", "question_count": 30, "points": 150 },
-    { "qti_identifier": "TIU", "question_count": 35, "points": 175 },
-    { "qti_identifier": "TKP", "question_count": 45, "points": 225 }
+    { "qti_identifier": "TWK", "question_count": 30, "points": 150, "answer_points": { "least": 0, "most": 5 } },
+    { "qti_identifier": "TIU", "question_count": 35, "points": 175, "answer_points": { "least": 0, "most": 5 } },
+    { "qti_identifier": "TKP", "question_count": 45, "points": 225, "answer_points": { "least": 1, "most": 5 } }
   ]
 }
 ```
@@ -742,9 +745,15 @@ staff "$PROVATIA_PLATFORM_URL/v1/test-templates/upper-secondary-anthropology/tes
 | Without `places` | Questions in any number that give its `points` together, by the maximum each declares for its `SCORE`; a question set stands in it whole, with its order and its instructions |
 | With `places` | One question for each place, which gives the points of that place; the items of a question set take the places one by one, without its instructions |
 
-What does not fill a template so is refused with 422 and `invalid_request`, which names the section and both numbers, as the 150 points that TWK asks for and the 145 it is given, and no test is created. So are a section left empty, a question that declares no maximum, and a question set that presents only some of its items, whose points differ from one candidate to another. A test holds a question set once, and at most 1,000 items.
+What does not fill a template so is refused with 422 and `invalid_request`, which names the section and both numbers, as the 150 points that TWK asks for and the 145 it is given, and no test is created. So are a question whose [answers](#what-an-answer-gives) give other than its section asks for, such as one of a single right option in TKP, a section left empty, a question that declares no maximum, and a question set that presents only some of its items, whose points differ from one candidate to another. A test holds a question set once, and at most 1,000 items.
 
 The first test that has a page of instructions stores it in the item bank as an item, "Petunjuk", which every later one presents too.
+
+### What an answer gives
+
+One answer is an option chosen or a gap filled, or a whole response where nothing less gives anything. `answer_points` says what it gives, the `least` for the worst one and the `most` for the best: `{ "least": 0, "most": 5 }` for one right option of 5 points, `{ "least": -1, "most": 4 }` where a wrong one takes a point away, and `{ "least": 1, "most": 5 }` where five options give 1 to 5. A listed question or question set, and a question in its place in a test, have a list of them, each once where parts or items score otherwise. A question whose rules score in a way that its document does not show so has none.
+
+A question scores as a section of a template, or as the question whose place it takes, when both have the same `least` and, unless that is 0, the same `most`. One without `answer_points` is taken: try it in a [preview](#previewing-content) first.
 
 ## Previewing content
 
