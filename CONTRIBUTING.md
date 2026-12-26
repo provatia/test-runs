@@ -32,9 +32,9 @@ It follows the standards of its area:
 
 | Area | Standards |
 |---|---|
-| Content and integration | QTI 3.0.1, AccessForAll PNP 3.0, LTI 1.3, CAT 1.0, as [Conformance](conformance/README.md) reads them |
+| Content and integration | QTI 3.0.1, AccessForAll PNP 3.0, and CAT 1.0, as [Conformance](conformance/README.md) reads them, and LTI 1.3, as the [LTI tool](docs/lti-tool.md#standards) takes it |
 | HTTP APIs | RFC 9110, problem details of RFC 9457, and the [conventions](docs/platform-api/conventions.md) that `pnpm check-api-conventions` holds |
-| Rust and TypeScript | The Rust API Guidelines, and the lints and the strict compiler settings of the repository. The crates serve this repository alone, so C-DEREF, C-EXAMPLE, C-METADATA, C-NO-OUT, C-QUESTION-MARK, and C-STRUCT-PRIVATE are not asked of them |
+| Rust and TypeScript | The Rust API Guidelines, and the lints and the strict compiler settings of the repository. No crate is published, so C-DEREF, C-EXAMPLE, C-METADATA, C-NO-OUT, C-QUESTION-MARK, and C-STRUCT-PRIVATE are not asked of them |
 | Security | The [threat model](docs/threat-model.md), and OWASP ASVS 5.0.0 level 2 but for its [departures](docs/threat-model.md#departures-from-asvs) |
 | Interfaces | WCAG 2.2 level AA, Nielsen's ten usability heuristics, plain language as ISO 24495-1 describes it in each locale, and the [design](docs/interface-design.md) of the interfaces |
 | Operation | The Twelve-Factor App: configuration in the environment, logs as event streams, stateless processes |
@@ -65,7 +65,7 @@ flowchart LR
 - **Check.** `pnpm check`, and the tests of what changed ([Testing](docs/testing.md)). CI runs what the change can alter.
 - **Commit.** One piece of work, with its tests and documents. The subject is imperative and at most 72 characters; the body says why, and what the check showed.
 - **Propose.** A pull request holds one change and passes CI. The review asks what breaks this document, and a finding names the rule.
-- **Agree.** A contribution from outside the team is merged once its author has signed the agreement that [Licences](docs/releasing.md#licences) names.
+- **Agree.** The author of a contribution from outside the team signs an agreement before it is merged. Its text is [still to be written](docs/releasing.md#licences), and until it stands, none is merged.
 - **Report a vulnerability** as [SECURITY.md](SECURITY.md) describes, never in an issue.
 
 ## Less code
@@ -73,7 +73,7 @@ flowchart LR
 Code is a cost: each line is read, tested, and kept. Before writing some, take the first of these that serves:
 
 1. Leave it out. No requirement needs it.
-2. Let the content say it. What QTI or the PNP can state is stated in the package, not in a setting.
+2. Let the content say it. What QTI can state is stated in the package, and what a PNP document can state in the candidate's, not in a setting.
 3. Use what the repository has, and extend it when the need is the same.
 4. Use the language, the database, or the browser.
 5. Use a dependency, when it meets the [criteria](docs/dependencies.md#taking-one).
@@ -154,7 +154,7 @@ Tests count statements, requests, and bytes, so they run on any machine. Time is
 - A name says what the thing is or does, in those words: never the step of a plan that made it, a word that fits anything, such as `core`, `common`, or `utils`, nor an abbreviation the glossary lacks and no standard defines.
 - The directory of a crate or an npm package has its name, without the scope `@provatia/`.
 - A directory holds one kind of thing, and a file one responsibility. Files that change together sit together.
-- Dependencies point one way: a crate or package never needs one that needs it, what several subjects share imports none of them, and the QTI libraries know neither HTTP, SQL, nor a screen.
+- Dependencies point one way: but for the tests of a crate, no crate or package needs one that needs it. What several subjects share imports none of them, and the QTI libraries know neither HTTP, SQL, nor a screen.
 - A file opens with what it is for, unless its name and the comment of its first item say so. It goes from its public items to the private ones that serve them; in TypeScript a definition comes before its use.
 - An item is no more visible than its users need.
 
@@ -167,10 +167,10 @@ Tests count statements, requests, and bytes, so they run on any machine. Time is
 | Event type, scope | `<resource>.<participle>`, `<resource>:<action>` |
 | Error code of an API | `snake_case` |
 | Custom element, token | `provatia-*`, `--provatia-<tier>-<name>` |
-| Error | `<Subject>Error`, an enum of its causes by `thiserror`; where each cause has a value beside it, such as a database's name, a struct of the value and the causes, `<Subject>Failure` |
+| Error | `<Subject>Error`, an enum of its causes by `thiserror`. Where a value stands beside every cause, such as a database's name, a struct of the value and the cause, whose enum is `<Subject>Failure` |
 | Quantity | Its unit in the name: `timeout_milliseconds` |
 | Bound | `MAX_` or `MIN_` |
-| Storage function | `insert`, `load`, `load_by_<key>`, `list`, `update`, `delete`, on the tables its module owns |
+| Storage function | `insert`, `load`, `load_by_<key>`, `lock`, `list`, `update`, `delete`, on the tables its module owns |
 | DOM event | A past participle for what happened, `provatia-position-changed`; an imperative for a request, `provatia-navigate` |
 | npm script | A verb, or a verb and its object: `check-types` |
 
@@ -186,5 +186,5 @@ This holds for documents, comments, commit messages, and specs.
 - A design decision is cited by its title, in quotation marks, which CI looks up.
 - State what is true now. History belongs to version control, and plans to `openspec/`.
 - A number has its unit and its source. A cause has the measurement that showed it.
-- A command or an example runs as written, and CI runs it.
+- A command or an example runs as written, and CI runs it where a machine of CI can. What none can is [checked by hand](docs/testing.md#checks-by-hand).
 - Delete a sentence that a reader would not miss.

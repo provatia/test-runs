@@ -25,7 +25,6 @@ futures-util = { version = "0.3.34", default-features = false }
 getrandom = "0.4.3"
 harfrust = "0.8.4"
 hayro-syntax = { version = "0.10.0", default-features = false, features = ["std"] }
-hmac = "0.13.0"
 hyper = { version = "1.13.0", default-features = false }
 hyper-util = { version = "0.1.21", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
@@ -127,6 +126,7 @@ unused_qualifications = "warn"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+allow_attributes_without_reason = "warn"
 dbg_macro = "warn"
 # Asked of the sources of the three services alone, at the top of each.
 disallowed_methods = "allow"

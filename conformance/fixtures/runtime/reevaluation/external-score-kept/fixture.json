@@ -1,5 +1,5 @@
 {
-  "title": "A closed session takes the value it awaits for an externally scored outcome, and re-evaluating it keeps that value and yields the other outcomes of the new version",
+  "title": "A closed session takes the value it awaits for an externally scored outcome, and re-evaluating it yields the other outcomes of the new version and keeps that value where its range holds it",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -10,12 +10,18 @@
       "document": "QTI 3.0.1 information model",
       "section": "4.5.10 \"external-scored\" Characteristic Description",
       "quote": "This identifies whether or not the value for this outcome is produced by human or by machine scoring."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.5.8 \"normal-minimum\" Characteristic Description",
+      "quote": "It is set to 0 by default."
     }
   ],
   "interpretations": ["INT-044"],
   "scenarios": [
     "qti/item-processing#External score supplied",
-    "qti/item-processing#Externally scored outcome"
+    "qti/item-processing#Externally scored outcome",
+    "qti/item-processing#External score outside the range of the version"
   ],
   "subject": { "item": "item.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
@@ -70,6 +76,32 @@
             "SCORE": { "base": { "float": 4 } },
             "MENTIONS": { "base": { "boolean": false } }
           }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T10:30:00Z",
+      "input": { "type": "reevaluate", "document": "item-out-of-4.xml" },
+      "expect": {
+        "item": {
+          "variables": {
+            "SCORE": { "base": { "float": 4 } },
+            "MENTIONS": { "base": { "boolean": true } }
+          },
+          "awaitingExternalScore": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T11:00:00Z",
+      "input": { "type": "reevaluate", "document": "item-out-of-3.xml" },
+      "expect": {
+        "item": {
+          "variables": {
+            "SCORE": { "base": { "float": 0 } },
+            "MENTIONS": { "base": { "boolean": true } }
+          },
+          "awaitingExternalScore": [{ "outcome": "SCORE", "kind": "human" }]
         }
       }
     }

@@ -8,8 +8,9 @@ What an AI agent needs in this repository beyond [CONTRIBUTING.md](CONTRIBUTING.
 |---|---|---|---|
 | QTI reading, scoring, or packages | `crates/provatia-qti*` | `specs/qti/` | The README of the crate, `conformance/README.md` |
 | What every service does as a process, and what both APIs promise | `crates/provatia-service`, `crates/provatia-api` | `specs/services/` | The README of the crate |
-| The kernel | `crates/provatia-kernel` | `specs/kernel/` | `docs/kernel.md`, `docs/kernel-api/` |
+| The kernel, and its clients in Rust and in TypeScript | `crates/provatia-kernel`, `crates/provatia-kernel-client`, `packages/kernel-client` | `specs/kernel/` | `docs/kernel.md`, `docs/kernel-api/` |
 | What a candidate sees and answers | `packages/player-components`, `packages/attempt-controller`, `packages/player` | `specs/player/` | `docs/player.md` |
+| How every interface looks | `packages/tokens` | `specs/player/design-system` | `docs/interface-design.md` |
 | The LTI tool | `crates/provatia-lti*` | `specs/lti/` | `docs/lti-tool.md` |
 | The assessment platform and its interfaces | `crates/provatia-platform`, `crates/provatia-authoring`, `packages/platform-client`, `packages/staff-interface`, `packages/candidate-interface` | The specs of `platform/` | `docs/platform.md`, `docs/platform-api/` |
 | What an operator installs, configures, and does | `crates/provatia-service`, `installation/`, `Dockerfile` | `specs/services/` | `docs/installing.md`, `docs/operating.md` |
@@ -75,34 +76,34 @@ Generated text has habits that a reader notices. Remove them:
 
 ## Auditing
 
-An audit compares every tracked file with `CONTRIBUTING.md` and the specs, and leaves the repository better and smaller. It goes in four waves, each on the joined state of the one before:
+An audit holds every tracked file against `CONTRIBUTING.md` and the specs, and leaves the repository better and smaller. Finding, mending, and refuting are the work of different readers, since whoever made a thing sees few of its holes:
 
-| Wave | Reader | Reads |
+| Step | Who | Does |
 |---|---|---|
-| 1 | Product, and architecture | Passes 0 and 5 over every package and directory, since they move what the others read |
-| 2 | One for each row of [Finding your way](#finding-your-way), and one for what no row holds, such as the documents of the root, `scripts`, and `.github` | Every file of the row, whole, in every pass. The scoring of QTI, attempts, and access each have two, who do not know of one another |
-| 3 | One for each craft: the OpenSpec documents as one change, assessment and the testing programmes, Rust, TypeScript with React and Lit, CSS and HTML, SQL, interfaces, security and privacy, performance, tests, operation and CI, writing | The whole repository by that craft, with its official guide open |
-| 4 | Some who have mended nothing | What the others call clean, to refute it |
+| 1. Machines | The lead | Runs every check and suite, and tools beyond them for dead code, doubles, and breaks that no test notices. What a machine finds is no reader's work |
+| 2. Reading | One for each row of [Finding your way](#finding-your-way), one for what no row holds, and one for each craft, with its official guide open: assessment, Rust, TypeScript, CSS and HTML, SQL, interfaces, security and privacy, performance, tests, operation, writing | Reads whole files and uses the product, changes nothing, and writes down each finding |
+| 3. Mending | One owner for each file | Groups the findings by cause and mends each where it is born, harms first |
+| 4. Reading again | Somebody who built nothing of the branch | Reads it whole before it joins, and mends what is wrong in it |
+| 5. Refuting | Somebody who did none of it | Takes statements called true and changed lines by chance, and tries to break each |
 
-| Pass | Ask | Proof of a finding |
-|---|---|---|
-| 0. Product | What does a role still lack to finish its work, from the first day of an organisation to its last? Does each feature, concept, setting, and option trace to a demand of a testing programme, a standard of CONTRIBUTING, or a decision of a design? Could the content, a default, or an existing feature serve it instead? | The step at which the work stops, the trace that is missing, or the removal with every demand still met |
-| 1. Truth | Does each statement of a spec, a guide, and a comment hold in the code, and each value of a testing programme in its owner's document as it stands today? Does each requirement have a test that would fail without it, and each behaviour a requirement? | The statement beside the code or the source, or the test that passes with the code broken |
-| 2. Behaviour | What happens twice, at once, in the wrong order, half-way, at the limit, and when a service is gone? Is a released score computed again, from what is stored, to the same number? | A failing test |
-| 3. Safety | Who can reach this, as what, and what could they read or change? | A request that shows it |
-| 4. Size | What can be deleted, merged, or replaced by the language, the database, or a dependency? Does each check, option, and abstraction pay for itself? What must a person remember that a type, a check, or a generator could hold? | The removal, with every check passing |
-| 5. Place and names | Is this where a reader would look for it first, and does its name say what it is or does? Does each package, directory, file, section, and function hold one thing, and does what changes together sit together? Is what recurs done in one way? | Where you looked, or what you took the name for, before you opened it |
-| 6. Efficiency | What grows, and with what? What does each action, and an idle hour, cost that it need not? | A count at two sizes, or of what one action sends, reads, and writes |
-| 7. Use | Can a person finish the task with a keyboard, a screen reader, and a small screen, in either language, and do they learn what went wrong? | The steps that show it |
-| 8. Reading | Does a newcomer understand this in one reading, and would an expert of the language have written it so? | The sentence, and a shorter one; or the passage of the language's guide |
-| 9. Development | How long does the smallest change take, from a clean clone to seeing it work, and to a green CI? Does CI fail for each thing that a change can break, and what does it run for nothing? | The steps with their times; a break that CI let pass |
-| 10. Operation | When a part fails, do the health, the log, the metrics, and the guide say what is wrong and what to do? Does a backup bring everything back, and can a customer take out what is theirs? | The fault, brought about, with what each of them said |
+Every part is asked:
 
-- Keep a ledger outside the repository, and give its path to each agent: every tracked file with the passes that have read it, what was tried, and each finding with its commit, or with the reason why it does not hold. Whoever comes next goes on from it, and asks nobody.
-- A finding names the file and line, the rule it breaks, of CONTRIBUTING or a standard it names, what it costs a user or a reader, and the fix. Without a rule or a cost it is a preference, and is left out. Confirm it before fixing it.
+| Ask | Proof of a finding |
+|---|---|
+| What does a role still lack to finish its work, from the first day of an organisation to its last? | The step at which the work stops |
+| Does each statement of a spec, a guide, and a comment hold, and each value of a testing programme in its owner's document as it stands today? | The statement beside the code or the source |
+| What happens at the smallest, the largest, and the oddest value; twice, at once, taken back, half-way, and in each state of what it acts on? What is accepted, and cannot be finished later? | A failing test |
+| Who else holds the fact that changed, and who can reach, read, or change it? | The place that keeps the old fact, or a request that shows it |
+| What does a person read when it loads late, fails, or a service is gone, with a keyboard, a screen reader, and a small screen, in either language? | The steps that show it |
+| What grows, and with what? What does each action cost that it need not? | A count at two sizes |
+| What can be deleted, merged, or left to the language, the database, or a dependency? Would you build it so today? | The removal, with every check passing |
+| Is it where a reader would look first, does its name say what it is, and is what recurs done in one way? | Where you looked before you opened it |
+| Which break does no test notice, and what does CI run for nothing? | The break that passed |
+
+- A finding names the file and line, the rule it breaks or what it costs a user or a reader, and the mend. Without either it is a preference, and is left out.
+- A finding is harmful when it gives a wrong result, leaks, loses work, keeps a person from finishing, or states what a reader would act on and is false.
 - A part is clean when its reader names what they tried against it. That they saw nothing is no answer.
-- Before opening a module, write down from its spec how you would build it today. Rewrite it when that leaves less to read than mending it. The specs and their tests say what it must still do: they pass before the rewrite, and after it unchanged. A test that knows how the old code worked is rewritten first, to ask only what it does. What scores, times, or admits is compared with the old code over random input before that goes.
-- Delete before improving. What stays is worth the work, and what goes needs none.
-- Fix the cause everywhere it occurs, in one commit for each cause, and add the check that would have caught it when one is cheap.
-- A finding is harmful when it gives a wrong result, leaks, loses work, keeps a person from finishing, or states what a reader would act on and is false. Harmful ones are fixed first, then waste, then style.
-- An audit that mended a harmful finding is followed by another, of what it changed and what depends on that. The last is the one that finds none, with every file read in some pass and every check passing. State what was not covered.
+- Fix a cause everywhere it occurs, in one commit, with the check that would have caught it when one is cheap. Then list every place that states or reads what the mend changed: mends make new harms.
+- Rewrite a module when that leaves less to read than mending it. Its specs and their tests pass before and after, unchanged. What scores, times, or admits is compared with the old code over random input before that goes.
+- Keep a ledger outside the repository: the files read and by whom, what was tried, and each finding with its commit or the reason why it does not hold.
+- An audit that mended a harmful finding is followed by another, of what it changed and what depends on that. The last is the one that finds none, with every file read and every check passing. State what was not covered.
