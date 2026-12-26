@@ -1,0 +1,177 @@
+{
+  "title": "TPA and TBI close at their time and go on to a break, which lasts as long as the candidate takes; the time of the psychological test runs only from its end, and from neither does a question of the first sitting open again",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "TPA_TBI",
+            "item": "VERBAL-01"
+          },
+          "remaining": {
+            "TPA_TBI": 2250
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:10+07:00",
+      "answers": {
+        "VERBAL": "A...."
+      }
+    },
+    {
+      "at": "2027-01-11T08:37:34+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "TPA_TBI": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:37:36+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "ISTIRAHAT",
+            "item": "JEDA-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T10:20:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-02"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "ISTIRAHAT",
+            "item": "JEDA-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T10:20:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "TES_PSIKOLOGI",
+            "item": "PSIKOLOGI-01"
+          },
+          "remaining": {
+            "TES_PSIKOLOGI": 450
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T10:20:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-02"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "TES_PSIKOLOGI",
+            "item": "PSIKOLOGI-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T10:20:15+07:00",
+      "answers": {
+        "PSIKOLOGI": "C...."
+      }
+    },
+    {
+      "at": "2027-01-11T10:27:34+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PSIKOLOGI-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "TES_PSIKOLOGI": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T10:27:36+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "variables": {
+            "VERBAL": {
+              "base": {
+                "float": 1
+              }
+            },
+            "PSIKOLOGI": {
+              "base": {
+                "float": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

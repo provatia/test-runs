@@ -1,50 +1,116 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Nobody who arrives late takes the test.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 10",
+          "quote": "If you arrive late you will not be allowed to take the test and you will lose your test fee."
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "The Test Administrator checks who the candidate is, photographs them, and scans their palm before they sit down.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 10",
+          "quote": "The Test Administrator will check your identification and take your palm vein scan and signature."
+        },
+        {
+          "document": "TD",
+          "at": "When you arrive",
+          "quote": "take a digital photograph, signature and palm scan"
+        }
+      ],
+      "demands": [
+        "identity-check-before-start",
+        "candidate-photo-at-check-in",
+        "biometric-identity"
+      ]
+    },
+    "calculator": {
+      "statement": "No electronic device is allowed in the test room, so no calculator either.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 11",
+          "quote": "Electronic devices"
+        }
+      ]
+    },
+    "paper": {
+      "statement": "The test center lends the candidate a whiteboard, and no book and no notes come into the test room.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 11",
+          "quote": "You will be given an erasable whiteboard and two pens."
+        },
+        {
+          "document": "HB",
+          "at": "p. 11",
+          "quote": "Books / Notes"
+        }
+      ],
+      "note": "TD speaks of a \"notepad and pencil\" in its place."
+    },
+    "notes": {
+      "statement": "The candidate takes notes on the whiteboard once the test has started, and leaves it in the room.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 12",
+          "quote": "You must not take any notes until your test has started."
+        },
+        {
+          "document": "HB",
+          "at": "p. 12",
+          "quote": "you may not remove the erasable whiteboard or pens from the testing room at any time during the test"
+        }
+      ]
+    },
+    "marks": {
+      "unsaid": ["HB", "TD", "RT", "LT"]
+    },
+    "devices": {
+      "statement": "The candidate checks that their headphones and their microphone work, and the test begins after that.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 12",
+          "quote": "The test will guide you through an equipment check to make sure your headphones and microphone are working correctly. Your test will then begin."
+        }
+      ],
+      "demands": ["device-check-before-start"]
+    },
+    "breaks": {
+      "statement": "There is no break; the clock of the test runs on for whoever asks for one.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 13",
+          "quote": "There are no scheduled breaks available. You can request an unscheduled break from the Test Administrator but we strongly advise against this as the test clock will not stop during your break."
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "Whoever leaves the test before its end loses the fee, and has no scores.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 12",
+          "quote": "You are not allowed to leave the test before it finishes. Doing so will mean you lose your test fee and your scores will not be provided."
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "Before the test",
       "statements": [
-        {
-          "statement": "Nobody who arrives late takes the test.",
-          "cites": [
-            {
-              "document": "HB",
-              "at": "p. 10",
-              "quote": "If you arrive late you will not be allowed to take the test and you will lose your test fee."
-            }
-          ],
-          "demands": ["admission-closes"]
-        },
-        {
-          "statement": "The Test Administrator checks who the candidate is, photographs them, and scans their palm before they sit down.",
-          "cites": [
-            {
-              "document": "HB",
-              "at": "p. 10",
-              "quote": "The Test Administrator will check your identification and take your palm vein scan and signature."
-            },
-            {
-              "document": "TD",
-              "at": "When you arrive",
-              "quote": "take a digital photograph, signature and palm scan"
-            }
-          ],
-          "demands": [
-            "identity-check-before-start",
-            "candidate-photo-at-check-in",
-            "biometric-identity"
-          ]
-        },
-        {
-          "statement": "The candidate checks that their headphones and their microphone work, and the test begins after that.",
-          "cites": [
-            {
-              "document": "HB",
-              "at": "p. 12",
-              "quote": "The test will guide you through an equipment check to make sure your headphones and microphone are working correctly. Your test will then begin."
-            }
-          ],
-          "demands": ["device-check-before-start"]
-        },
         {
           "statement": "The candidate books and pays for the test beforehand, in an account of their own.",
           "cites": [
@@ -102,17 +168,6 @@
           ],
           "demands": ["time-limit-per-question"],
           "note": "HB says it of the written answers; a part's own end closes the questions left in it."
-        },
-        {
-          "statement": "The candidate takes notes on a whiteboard that the test center lends them.",
-          "cites": [
-            {
-              "document": "HB",
-              "at": "p. 11",
-              "quote": "You will be given an erasable whiteboard and two pens."
-            }
-          ],
-          "note": "TD speaks of a \"notepad and pencil\" in its place."
         }
       ]
     },
@@ -140,12 +195,15 @@
           "note": "FS says of Answer Short Question alone that \"there is no short tone\"."
         },
         {
-          "statement": "In Answer Short Question the recording ends once the candidate has said nothing for three seconds.",
+          "statement": "In Read Aloud, Repeat Sentence, Describe Image, Retell Lecture, and Answer Short Question the recording ends once the candidate has said nothing for three seconds.",
           "cites": [
             {
               "document": "FS",
               "at": "Answer Short Question",
               "quote": "If you wait for more than three seconds, the recording will stop"
+            },
+            {
+              "$ref": "../pte-academic/format.json#/parts/1/sections/0/told/1/cites/1"
             }
           ],
           "demands": ["microphone-tone-and-silence"]

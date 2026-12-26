@@ -11,12 +11,19 @@
       <qti-interpolation-table-entry source-value="200" target-value="Kurang"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="30"/>
-  <qti-outcome-declaration identifier="KIM" cardinality="single" base-type="float" normal-maximum="30"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="25"/>
+  <qti-outcome-declaration identifier="KIM" cardinality="single" base-type="float" normal-maximum="25"/>
   <qti-test-part identifier="kimia" title="Kimia" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3600"/>
-    <qti-assessment-section identifier="KIM" title="Kimia" visible="true"/>
+    <qti-assessment-section identifier="KIM" title="Kimia" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, bentuk soal, nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the form of the questions, the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="KIM">

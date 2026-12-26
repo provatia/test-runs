@@ -49,9 +49,9 @@ interface Entry {
 /**
  * Each reference simulation, by its directory and its test, with the
  * settings of its examination and the entries whose attempts by one hand
- * between them present every kind of interaction of its package. The one
- * whose questions hold a candidate the longest comes first, so that the
- * run does not end on it alone.
+ * between them present every kind of interaction of its package. The two
+ * that take the longest come first, so that the run does not end on one of
+ * them alone.
  */
 const PROGRAMMES: readonly {
   readonly programme: string;
@@ -60,9 +60,9 @@ const PROGRAMMES: readonly {
   readonly entries?: readonly Entry[];
 }[] = [
   {
-    programme: "eps-topik",
-    test: "EPS-TOPIK",
-    settings: { finalWhenChosen: true },
+    programme: "ukbi-adaptif",
+    test: "UKBI Adaptif",
+    entries: [{}, { needed: { parts: ["Menulis", "Berbicara"] } }],
   },
   { programme: "tbs-lpdp", test: "TBS LPDP" },
   { programme: "skd-cpns", test: "SKD CPNS" },
@@ -97,16 +97,12 @@ const PROGRAMMES: readonly {
     entries: [{ pnp: KEYWORDS_IN_INDONESIAN }],
   },
   { programme: "jlpt", test: "JLPT" },
+  { programme: "eps-topik", test: "EPS-TOPIK" },
   { programme: "pppk", test: "PPPK" },
   { programme: "tka", test: "TKA" },
   { programme: "utbk-snbt", test: "UTBK SNBT" },
   { programme: "tka-sd-smp", test: "TKA SD/MI and SMP/MTs" },
   { programme: "toefl-itp", test: "TOEFL ITP" },
-  {
-    programme: "ukbi-adaptif",
-    test: "UKBI Adaptif",
-    entries: [{}, { needed: { parts: ["Menulis", "Berbicara"] } }],
-  },
   {
     programme: "toeic",
     test: "TOEIC",
@@ -127,7 +123,7 @@ const PROGRAMMES: readonly {
   {
     programme: "pte-academic",
     test: "PTE Academic",
-    settings: { checksMicrophone: true },
+    settings: { deviceCheck: "sound_and_microphone" },
   },
 ];
 

@@ -1,0 +1,236 @@
+{
+  "title": "Every answer right gives each section and the test 800, and the predikat I Istimewa",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "answers": {
+        "DENGAR_SINTAS": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:05+07:00",
+      "answers": {
+        "DENGAR_SOSIAL": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:12:45+07:00",
+      "answers": {
+        "DENGAR_VOKASIONAL": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:21:25+07:00",
+      "answers": {
+        "DENGAR_AKADEMIK": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:05+07:00",
+      "answers": {
+        "KAIDAH_SINTAS": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:15+07:00",
+      "answers": {
+        "KAIDAH_SOSIAL": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:25+07:00",
+      "answers": {
+        "KAIDAH_VOKASIONAL": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:35+07:00",
+      "answers": {
+        "KAIDAH_AKADEMIK": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:45+07:00",
+      "answers": {
+        "MEMBACA_SINTAS": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:55+07:00",
+      "answers": {
+        "MEMBACA_SOSIAL": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:05+07:00",
+      "answers": {
+        "MEMBACA_VOKASIONAL": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:15+07:00",
+      "answers": {
+        "MEMBACA_AKADEMIK": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "DENGAR_SINTAS": {
+              "base": {
+                "float": 10
+              }
+            },
+            "DENGAR_SOSIAL": {
+              "base": {
+                "float": 10
+              }
+            },
+            "DENGAR_VOKASIONAL": {
+              "base": {
+                "float": 10
+              }
+            },
+            "DENGAR_AKADEMIK": {
+              "base": {
+                "float": 10
+              }
+            },
+            "KAIDAH_SINTAS": {
+              "base": {
+                "float": 10
+              }
+            },
+            "KAIDAH_SOSIAL": {
+              "base": {
+                "float": 5
+              }
+            },
+            "KAIDAH_VOKASIONAL": {
+              "base": {
+                "float": 5
+              }
+            },
+            "KAIDAH_AKADEMIK": {
+              "base": {
+                "float": 5
+              }
+            },
+            "MEMBACA_SINTAS": {
+              "base": {
+                "float": 10
+              }
+            },
+            "MEMBACA_SOSIAL": {
+              "base": {
+                "float": 10
+              }
+            },
+            "MEMBACA_VOKASIONAL": {
+              "base": {
+                "float": 10
+              }
+            },
+            "MEMBACA_AKADEMIK": {
+              "base": {
+                "float": 10
+              }
+            },
+            "MENDENGARKAN": {
+              "base": {
+                "float": 40
+              }
+            },
+            "MERESPONS_KAIDAH": {
+              "base": {
+                "float": 25
+              }
+            },
+            "MEMBACA": {
+              "base": {
+                "float": 40
+              }
+            },
+            "MENDENGARKAN_SCALED": {
+              "base": {
+                "float": 800
+              }
+            },
+            "MERESPONS_KAIDAH_SCALED": {
+              "base": {
+                "float": 800
+              }
+            },
+            "MEMBACA_SCALED": {
+              "base": {
+                "float": 800
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 800
+              }
+            },
+            "SCORE_LEVEL": {
+              "base": {
+                "string": "I Istimewa"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

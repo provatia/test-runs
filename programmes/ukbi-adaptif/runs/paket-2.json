@@ -1,0 +1,261 @@
+{
+  "title": "6, 9, and 12 points so far, the least for each, open the next testlet of Merespons Kaidah; a candidate of Paket 2 ends with Menulis, has no score of Berbicara, and as their score the mean of four sections, 384.5 rounded to 385",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["menulis"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:06:05+07:00",
+      "answers": {
+        "KAIDAH_SINTAS": "ABCDABD..."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kaidah-sosial"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:15+07:00",
+      "answers": {
+        "KAIDAH_SOSIAL": "ABCA."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kaidah-vokasional"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:25+07:00",
+      "answers": {
+        "KAIDAH_VOKASIONAL": "ABCA."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kaidah-akademik"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:35+07:00",
+      "answers": {
+        "KAIDAH_AKADEMIK": "B...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "membaca-sintas"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:45+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "menulis",
+            "item": "MENULIS_1-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:55+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "MENULIS_1-01",
+        "outcome": "ISI",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:05+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "MENULIS_1-01",
+        "outcome": "ALUR",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:10+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "MENULIS_1-01",
+        "outcome": "KOSAKATA",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:15+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "MENULIS_1-01",
+        "outcome": "KAIDAH",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:20+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "MENULIS_2-01",
+        "outcome": "ISI",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:25+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "MENULIS_2-01",
+        "outcome": "ALUR",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:30+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "MENULIS_2-01",
+        "outcome": "KOSAKATA",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:35+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "MENULIS_2-01",
+        "outcome": "KAIDAH",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "MERESPONS_KAIDAH_SCALED": {
+              "base": {
+                "float": 488
+              }
+            },
+            "MENULIS_SCALED": {
+              "base": {
+                "float": 650
+              }
+            },
+            "BERBICARA": {
+              "base": null
+            },
+            "BERBICARA_SCALED": {
+              "base": null
+            },
+            "SCORE": {
+              "base": {
+                "float": 385
+              }
+            },
+            "SCORE_LEVEL": {
+              "base": {
+                "string": "VI Marginal"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

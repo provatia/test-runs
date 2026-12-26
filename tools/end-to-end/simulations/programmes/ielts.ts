@@ -1,10 +1,10 @@
 /**
  * The journey of a candidate of IELTS on computer, which IELTS Academic,
- * IELTS General Training, and IELTS for UKVI share: Listening, Reading,
- * and Writing in one attempt, marked by two markers, and the result once
- * released.
+ * IELTS General Training, and IELTS for UKVI share: the check of the sound,
+ * Listening, Reading, and Writing in one attempt, marked by two markers, and
+ * the result once released.
  */
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, expect } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
@@ -28,8 +28,16 @@ import {
   place,
   publishExamination,
 } from "../../steps/simulation.ts";
-import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
 import {
+  reportRuns,
+  resultLaterRun,
+  scoresReadRun,
+  type ShownScore,
+} from "../steps/results.ts";
+import {
+  deviceCheckRun,
+  playsOnRun,
+  sharedPlaysOnceRun,
   timeLeftRun,
   volumeRun,
   wordCountRun,
@@ -57,17 +65,8 @@ export interface IeltsTest {
   readonly lastTask: number;
   /** The parts the candidate chooses, where the test offers two forms. */
   readonly chosen?: readonly string[];
-}
-
-/** The recording shared by the question shown, and whether it plays. */
-async function playing(page: Page): Promise<{ at: number; paused: boolean }> {
-  return page
-    .locator("audio")
-    .first()
-    .evaluate((audio: HTMLAudioElement) => ({
-      at: audio.currentTime,
-      paused: audio.paused,
-    }));
+  /** What is read after the overall band. */
+  readonly scores: readonly ShownScore[];
 }
 
 /**
@@ -77,7 +76,7 @@ async function playing(page: Page): Promise<{ at: number; paused: boolean }> {
 export async function takeIelts(
   runs: Runs,
   browser: Browser,
-  { programme, test, lastTask, chosen }: IeltsTest,
+  { programme, test, lastTask, chosen, scores }: IeltsTest,
 ): Promise<void> {
   const mark = crypto.randomUUID().slice(0, 8);
   const ani = { name: "Ani Wulandari", reference: `${mark}-1` };
@@ -86,6 +85,7 @@ export async function takeIelts(
     test,
     candidates: [ani],
     mark,
+    deviceCheck: "sound",
     warningMinutes: 1,
     offersSupports: true,
     scoreReports: true,
@@ -108,32 +108,21 @@ export async function takeIelts(
 
   const candidate = await newPage(browser);
   await enterCode(candidate, codeOf(ani));
+  await deviceCheckRun(runs, candidate, false);
   await candidate.getByRole("button", { name: "Start" }).click();
 
-  // Listening. The recording of 10 seconds starts by itself, plays on at
-  // the next question, whose question takes the focus, and, once ended,
-  // offers nothing that plays it again.
-  // player/rendering#Recording that plays on
-  await expectPlace(candidate, [1, 10], LISTENING);
-  await runs.run("recording plays on", async () => {
-    await expect
-      .poll(async () => (await playing(candidate)).at)
-      .toBeGreaterThan(1);
-    const before = await playing(candidate);
-    await open(candidate, 11, LISTENING);
-    const after = await playing(candidate);
-    expect(after.paused, "the recording paused").toBe(false);
-    expect(after.at, "the recording's time").toBeGreaterThanOrEqual(before.at);
-    await expect(
-      candidate.locator('provatia-player [part="item"]'),
-    ).toBeFocused();
-  });
+  // Listening, with one recording of 30 minutes.
+  await expectPlace(candidate, [1, 7], LISTENING);
+  await playsOnRun(runs, candidate, 11, LISTENING);
   await timeLeftRun(runs, candidate);
   await runs.run("kinds of question", async () => {
-    // Notes with ten gaps, an option of three, two statements of five, and
-    // a plan whose places are matched with a list.
-    await open(candidate, [1, 10], LISTENING);
-    await expect(candidate.getByRole("textbox")).toHaveCount(10);
+    // Notes with seven gaps, three questions with one each, an option of
+    // three, two statements of five, and a map to whose places the entries
+    // of a list are moved. One answer of each right, but for the questions.
+    await open(candidate, [8, 10], LISTENING);
+    await expect(candidate.getByRole("textbox")).toHaveCount(3);
+    await open(candidate, [1, 7], LISTENING);
+    await expect(candidate.getByRole("textbox")).toHaveCount(7);
     await candidate
       .getByRole("textbox", { name: "Rumpang 1", exact: true })
       .fill("8");
@@ -141,8 +130,8 @@ export async function takeIelts(
     await open(candidate, 11, LISTENING);
     await expect(candidate.getByRole("radio")).toHaveCount(3);
     await answer(candidate, "A");
-    await open(candidate, [15, 16], LISTENING);
-    for (const label of "AC") {
+    await open(candidate, [14, 15], LISTENING);
+    for (const label of "BC") {
       await candidate
         .getByRole("checkbox", { name: `Pernyataan ${label}` })
         .click();
@@ -151,23 +140,19 @@ export async function takeIelts(
       candidate.getByRole("checkbox", { checked: true }),
     ).toHaveCount(2);
     await expectSaved(candidate);
-    await open(candidate, [17, 20], LISTENING);
-    await expect(
-      candidate.getByRole("radiogroup", { name: /^Butir/ }),
-    ).toHaveCount(4);
+    await open(candidate, [16, 20], LISTENING);
+    const map = candidate.locator("provatia-gap-match-interaction");
+    const list = map.getByRole("group", { name: "Choices" });
+    await expect(list.getByRole("button")).toHaveCount(6);
+    // A gap is a control in the text, not a button element as the entries are.
+    const places = map.locator('[role="button"]');
+    await expect(places).toHaveCount(5);
+    await list.getByRole("button", { name: "Jawaban F" }).click();
+    await places.first().click();
+    await expect(places.first()).toHaveText("Jawaban F");
+    await expectSaved(candidate);
   });
-  await runs.run("recording plays once", async () => {
-    const recording = candidate.locator("audio").first();
-    await expect
-      .poll(() => recording.evaluate((audio: HTMLAudioElement) => audio.ended))
-      .toBe(true);
-    await expect(recording).not.toHaveAttribute("controls");
-    await candidate.keyboard.press("Space");
-    expect(
-      await playing(candidate),
-      "the recording after its end",
-    ).toMatchObject({ paused: true });
-  });
+  await sharedPlaysOnceRun(runs, candidate);
   await open(candidate, 13, LISTENING);
   await volumeRun(runs, candidate);
   await runs.run("flag a question", async () => {
@@ -188,7 +173,7 @@ export async function takeIelts(
     await place(candidate).click();
     await expect(
       candidate.getByRole("button", {
-        name: "Questions 1 to 10, 1 of 10 answered",
+        name: "Questions 1 to 7, 1 of 7 answered",
       }),
     ).toBeVisible();
     await expect(
@@ -210,7 +195,7 @@ export async function takeIelts(
       .getByRole("textbox", { name: "Note" })
       .fill("Dengar tahunnya");
     await candidate.keyboard.press("Escape");
-    await open(candidate, 14, LISTENING);
+    await open(candidate, 12, LISTENING);
     await open(candidate, 13, LISTENING);
     await candidate
       .getByRole("button", {
@@ -256,35 +241,30 @@ export async function takeIelts(
   }
   await expectPage(candidate, "Done. All your answers are saved.");
 
-  // Two markers give each task band 6: Writing (6 + 2 × 6) / 3 is 6, and
-  // with Listening's 3 points, band 1, and Reading's 1, band 0.5, the
-  // mean is (1 + 0.5 + 6) / 3, 2.5. The marking screen names the
-  // questions of a test that draws them, or has chosen parts, by title.
+  // Two markers give each task band 9 for each of the four criteria. With
+  // Listening's four right answers, band 2, and Reading's one, the mean is 4.
+  // The marking screen names the questions of a test that draws them, or has
+  // chosen parts, by title.
   const tasks = [lastTask - 1, lastTask].map(
     (number) => `Soal nomor ${String(number)}`,
   );
   const title = `${test}, ${mark}`;
-  await markEachQuestion(firstMarker, title, tasks, 6);
-  await markEachQuestion(secondMarker, title, tasks, 6);
+  await markEachQuestion(firstMarker, title, tasks, 9, 9, 9, 9);
+  await markEachQuestion(secondMarker, title, tasks, 9, 9, 9, 9);
   await closeExamination(administrator, id);
   await resultLaterRun(runs, candidate, codeOf(ani));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    await expectResult(candidate, codeOf(ani), "2.5 of 9");
+    await expectResult(candidate, codeOf(ani), "4 of 9");
   });
   await scoresReadRun(
     runs,
     "all scores read",
     { page: candidate, code: codeOf(ani) },
     [
-      [
-        estimate("Rata-rata tanpa Speaking (mean without Speaking)"),
-        "2.5 of 9",
-      ],
-      [estimate("Listening"), "1 of 9"],
-      [estimate("Reading"), "0.5 of 9"],
-      [estimate("Writing"), "6 of 9"],
-    ],
+      ["Rata-rata tanpa Speaking (mean without Speaking)", "4 of 9"] as const,
+      ...scores,
+    ].map(([label, value]) => [estimate(label), value]),
   );
   await reportRuns(
     runs,

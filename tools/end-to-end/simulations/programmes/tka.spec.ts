@@ -37,7 +37,7 @@ const CITRA = { name: "Citra Lestari", reference: `${MARK}-3` };
 const COMPULSORY = [3, 30, 5, 30, 5, 25] as const;
 
 /** The questions of each part of a subject a candidate chooses. */
-const CHOSEN = 30;
+const CHOSEN = 25;
 
 /** The section of each subject that a candidate of the run chooses. */
 const SECTIONS = {
@@ -70,7 +70,7 @@ async function takeChosen(
     await endPartOrTest(page);
   }
   // The subjects not chosen are not counted: the first chosen goes on from
-  // the 98 questions before it, and the second from the first's 30.
+  // the 98 questions before it, and the second from the first's 25.
   for (const subject of subjects) {
     await expectPlace(page, before + 1, before + CHOSEN);
     await expect
@@ -138,9 +138,10 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
   // An ability counts every question the attempt was given: Ani opened the
   // first of each subject alone, and answered that of Bahasa Indonesia, whose
   // others count as not correct. Of discrimination 1 and difficulties from -2
-  // to 2, one right of 30 is -2.6445, none of 30 is -2.9272, and none of
-  // Matematika's 25 is -2.7667, placed at a mean of 500 and a deviation of
-  // 100. All are Kurang, in Indonesian as in English.
+  // to 2, one right of 30 is -2.6445, none of 30 is -2.9272, and none of 25,
+  // as Matematika and each subject chosen have, is -2.7667, placed at a mean
+  // of 500 and a deviation of 100. All are Kurang, in Indonesian as in
+  // English.
   await runs.run("score on the scale", async () => {
     const indonesian = await newPage(browser, { locale: "id-ID" });
     await indonesian.goto("/candidate/");
@@ -170,8 +171,8 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
         ["Bahasa Indonesia Wajib dan Literasi Membaca", "207.28 of 800"],
         ["Bahasa Inggris Wajib", "207.28 of 800"],
         ["Matematika Wajib dan Numerasi Dasar", "223.33 of 800"],
-        ["Fisika", "207.28 of 800"],
-        ["Kimia", "207.28 of 800"],
+        ["Fisika", "223.33 of 800"],
+        ["Kimia", "223.33 of 800"],
       ] as const
     ).flatMap(([subject, score]) => [
       [estimate(subject), score] as const,

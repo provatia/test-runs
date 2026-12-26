@@ -1,5 +1,6 @@
 {
-  "title": "A right answer scores 1 and a wrong one 0; the 20 points of Paket 1 give 356 on the scale and the predikat VI Marginal, and Menulis and Berbicara meet nobody who did not choose them",
+  "title": "A right answer scores 1 and a wrong one 0; 12, 0, and 1 of them give the sections 380, 200, and 215 and the test their mean, 265 with the predikat VII Terbatas, as on the certificate in PU23, and whoever chose no part has the score of Paket 1",
+  "scenarios": ["programmes/coverage#Form without a chosen part"],
   "session": {
     "at": "2026-12-14T08:00:00+07:00",
     "seed": 1
@@ -8,85 +9,71 @@
     {
       "at": "2026-12-14T08:00:05+07:00",
       "answers": {
-        "DENGAR_SINTAS": "ABCDABD..."
+        "DENGAR_SINTAS": "ABCDABCDAB"
       }
     },
     {
-      "at": "2026-12-14T08:01:45+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
-      "expect": {
-        "test": {
-          "position": {
-            "testPart": "dengar-sosial",
-            "item": "DENGAR_SOSIAL-01"
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-14T08:01:50+07:00",
+      "at": "2026-12-14T08:04:05+07:00",
       "answers": {
-        "DENGAR_SOSIAL": "ABCDB....."
+        "DENGAR_SOSIAL": "ABD......."
       }
     },
     {
-      "at": "2026-12-14T08:03:00+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
-      "expect": {
-        "test": {
-          "position": {
-            "testPart": "kaidah-sintas",
-            "item": "KAIDAH_SINTAS-01"
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-14T08:03:05+07:00",
+      "at": "2026-12-14T08:12:45+07:00",
       "answers": {
-        "KAIDAH_SINTAS": "ADD...."
+        "DENGAR_VOKASIONAL": "B........."
       }
     },
     {
-      "at": "2026-12-14T08:03:45+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
-      "expect": {
-        "test": {
-          "position": {
-            "testPart": "membaca-sintas",
-            "item": "MEMBACA_SINTAS-01"
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-14T08:03:50+07:00",
+      "at": "2026-12-14T08:21:25+07:00",
       "answers": {
-        "MEMBACA_SINTAS": "ABCDABCDAC"
+        "DENGAR_TAMBAHAN": "B...."
       }
     },
     {
-      "at": "2026-12-14T08:06:15+07:00",
+      "at": "2026-12-14T08:23:25+07:00",
+      "answers": {
+        "KAIDAH_SINTAS": "B........."
+      }
+    },
+    {
+      "at": "2026-12-14T08:23:30+07:00",
       "input": {
         "type": "endTestPart"
-      },
-      "expect": {
-        "test": {
-          "position": {
-            "testPart": "membaca-sosial",
-            "item": "MEMBACA_SOSIAL-01"
-          }
-        }
       }
     },
     {
-      "at": "2026-12-14T08:06:20+07:00",
+      "at": "2026-12-14T08:23:35+07:00",
+      "answers": {
+        "KAIDAH_TAMBAHAN": "B...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:23:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:23:45+07:00",
+      "answers": {
+        "MEMBACA_SINTAS": "AC........"
+      }
+    },
+    {
+      "at": "2026-12-14T08:23:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:23:55+07:00",
+      "answers": {
+        "MEMBACA_TAMBAHAN": "B...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:24:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -94,49 +81,49 @@
         "test": {
           "state": "closed",
           "variables": {
-            "DENGAR_SINTAS": {
+            "MENDENGARKAN": {
               "base": {
-                "float": 6
+                "float": 12
               }
             },
-            "DENGAR_SOSIAL": {
+            "MERESPONS_KAIDAH": {
               "base": {
-                "float": 4
+                "float": 0
               }
             },
-            "KAIDAH_SINTAS": {
+            "MEMBACA": {
               "base": {
                 "float": 1
               }
             },
-            "MEMBACA_SINTAS": {
+            "MENDENGARKAN_SCALED": {
               "base": {
-                "float": 9
+                "float": 380
               }
             },
-            "UKBI": {
+            "MERESPONS_KAIDAH_SCALED": {
               "base": {
-                "float": 20
+                "float": 200
               }
             },
-            "UKBI_SCALED": {
+            "MEMBACA_SCALED": {
               "base": {
-                "float": 356
+                "float": 215
               }
             },
             "SCORE": {
               "base": {
-                "float": 356
+                "float": 265
               }
             },
-            "UKBI_SCALED_LEVEL": {
+            "SCORE_LEVEL": {
               "base": {
-                "string": "VI Marginal"
+                "string": "VII Terbatas"
               }
             }
           },
           "items": {
-            "KAIDAH_SINTAS-01": {
+            "DENGAR_SOSIAL-01": {
               "variables": {
                 "SCORE": {
                   "base": {
@@ -145,16 +132,16 @@
                 }
               }
             },
-            "KAIDAH_SINTAS-02": {
+            "DENGAR_SOSIAL-02": {
               "variables": {
                 "SCORE": {
                   "base": {
-                    "float": 0
+                    "float": 1
                   }
                 }
               }
             },
-            "KAIDAH_SINTAS-03": {
+            "DENGAR_SOSIAL-03": {
               "variables": {
                 "SCORE": {
                   "base": {

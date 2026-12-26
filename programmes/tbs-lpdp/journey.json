@@ -1,15 +1,124 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Participants join the video call at least 15 minutes before the verification, which opens half an hour before the test, and the application closes by itself three hours after the test began.",
+      "cites": [
+        {
+          "document": "G26",
+          "at": "p. 8, item 6",
+          "quote": "paling lambat 15 menit sebelum proses verifikasi dilaksanakan"
+        },
+        {
+          "document": "G26",
+          "at": "p. 5",
+          "quote": "08.30 - 10.30 WIB : Peserta mengerjakan tes sesuai durasi per Subtes"
+        },
+        {
+          "document": "G26",
+          "at": "p. 5",
+          "quote": "11.30 WIB : Akses aplikasi tes ditutup secara otomatis"
+        }
+      ]
+    },
+    "identity": {
+      "statement": "They show the invigilator an identity card, a driving licence, or another identity document in the video call, and look as they do in the photo of their application.",
+      "cites": [
+        {
+          "document": "G26",
+          "at": "p. 8, item 4",
+          "quote": "KTP/SIM atau kartu identitas lain untuk ditunjukkan saat proses verifikasi"
+        },
+        {
+          "document": "G26",
+          "at": "p. 8, item 2",
+          "quote": "berpenampilan menyesuaikan dengan foto pendaftaran"
+        }
+      ]
+    },
+    "calculator": {
+      "statement": "No calculator is used, nor a telephone, an artificial intelligence, or another aid.",
+      "cites": [
+        {
+          "document": "G26",
+          "at": "p. 9, item 2",
+          "quote": "Peserta dilarang menggunakan alat komunikasi, kalkulator, ChatGPT dan AI lainnya"
+        }
+      ]
+    },
+    "paper": {
+      "statement": "Blank paper and one writing tool lie ready on the table for working out.",
+      "cites": [
+        {
+          "document": "G26",
+          "at": "p. 6, item 6",
+          "quote": "kertas kosong, dan satu buah alat tulis"
+        },
+        {
+          "document": "G26",
+          "at": "p. 9, item 3",
+          "quote": "sebagai kertas corat coret"
+        }
+      ]
+    },
+    "notes": { "unsaid": ["G26"] },
+    "marks": { "unsaid": ["G26"] },
+    "devices": {
+      "statement": "The candidate has a laptop with a camera, on which Exambrowser was installed before the try-out, a telephone or a tablet for the video call, and a connection of 10 Mbps, and is alone in the room.",
+      "cites": [
+        {
+          "document": "G26",
+          "at": "p. 5, items 1 and 2",
+          "quote": "Peserta menyiapkan 1 unit laptop ujian dengan spesifikasi sesuai ketentuan"
+        },
+        {
+          "document": "G26",
+          "at": "p. 6, items 3 to 5",
+          "quote": "Instalasi aplikasi Exambrowser harus sudah selesai dilakukan sebelum hadir Try Out dan SBS."
+        }
+      ]
+    },
+    "breaks": {
+      "statement": "There is none but the minute in which the instructions of the next subtest are read.",
+      "cites": [
+        {
+          "document": "G26",
+          "at": "p. 20, item 5",
+          "quote": "waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut"
+        },
+        {
+          "document": "G26",
+          "at": "p. 16, picture",
+          "quote": "durasi waktu jeda antar tes selama 1 menit"
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "Nobody leaves the room without the invigilator's permission, or the view of the camera.",
+      "cites": [
+        {
+          "document": "G26",
+          "at": "p. 9, item 10",
+          "quote": "Peserta dilarang meninggalkan ruangan selama ujian berlangsung tanpa izin Pengawas Ujian"
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "Before the test",
       "statements": [
         {
-          "statement": "The candidate takes a try-out of the test application on an earlier day, whose result counts for nothing.",
+          "statement": "The candidate takes a try-out of the test application on an earlier day, whose result counts for nothing. Whoever stayed away from it is given no dispensation when a technical fault keeps them from the test.",
           "cites": [
             {
               "document": "G26",
               "at": "p. 3",
               "quote": "peserta dihimbau untuk mengikuti Try Out (simulasi) ujian"
+            },
+            {
+              "document": "G26",
+              "at": "p. 4, item 3",
+              "quote": "Dalam hal peserta tidak hadir dalam Try Out dan mengalami kendala teknis pada saat pelaksanaan ujian, maka Panitia tidak memberikan dispensasi khusus"
             },
             {
               "document": "KU",
@@ -279,7 +388,7 @@
       "screen": "Pindah subtes",
       "statements": [
         {
-          "statement": "Selesai, on the last question, asks for confirmation while time is left, and no question of the subtest opens again after it.",
+          "statement": "Selesai, on the last question, asks for confirmation while time is left, by a tick and SELESAI, and no question of the subtest opens again after it.",
           "cites": [
             {
               "document": "G26",
@@ -288,12 +397,17 @@
             },
             {
               "document": "G26",
+              "at": "p. 18, item 1",
+              "quote": "Klik checkbox lalu klik tombol SELESAI untuk melanjutkan ke subtes berikutnya."
+            },
+            {
+              "document": "G26",
               "at": "p. 18, picture below item 1",
               "quote": "Anda tidak akan bisa kembali ke soal jika sudah menekan tombol selesai."
             }
           ],
           "demands": ["confirm-before-end", "no-return-to-ended-part"],
-          "note": "The confirmation of LPDP states the time left, and that of a simulation the questions not answered."
+          "note": "The confirmation of LPDP states the time left and asks for a tick; that of a simulation states the questions not answered, and asks for none."
         },
         {
           "statement": "The candidate cannot end a subtest before its least time, even with every question answered, and is told how long they must wait.",

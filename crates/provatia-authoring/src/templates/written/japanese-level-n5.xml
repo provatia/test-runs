@@ -102,6 +102,31 @@
       <qti-interpolation-table-entry source-value="0" target-value="C"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SCORE_RANK" view="candidate" interpretation="Percentile rank, for who passes, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="100">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="180" target-value="99.7"/>
+      <qti-interpolation-table-entry source-value="175" target-value="99.6"/>
+      <qti-interpolation-table-entry source-value="170" target-value="99.3"/>
+      <qti-interpolation-table-entry source-value="165" target-value="99"/>
+      <qti-interpolation-table-entry source-value="160" target-value="98.4"/>
+      <qti-interpolation-table-entry source-value="155" target-value="97.8"/>
+      <qti-interpolation-table-entry source-value="150" target-value="97.2"/>
+      <qti-interpolation-table-entry source-value="145" target-value="96.5"/>
+      <qti-interpolation-table-entry source-value="140" target-value="95.6"/>
+      <qti-interpolation-table-entry source-value="135" target-value="94.5"/>
+      <qti-interpolation-table-entry source-value="130" target-value="93.1"/>
+      <qti-interpolation-table-entry source-value="125" target-value="91.4"/>
+      <qti-interpolation-table-entry source-value="120" target-value="89.3"/>
+      <qti-interpolation-table-entry source-value="115" target-value="86.8"/>
+      <qti-interpolation-table-entry source-value="110" target-value="83.7"/>
+      <qti-interpolation-table-entry source-value="105" target-value="79.9"/>
+      <qti-interpolation-table-entry source-value="100" target-value="75.5"/>
+      <qti-interpolation-table-entry source-value="95" target-value="70.3"/>
+      <qti-interpolation-table-entry source-value="90" target-value="64.3"/>
+      <qti-interpolation-table-entry source-value="85" target-value="57.5"/>
+      <qti-interpolation-table-entry source-value="80" target-value="50.2"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
   <qti-outcome-declaration identifier="VOCABULARY" cardinality="single" base-type="float" normal-maximum="21"/>
   <qti-outcome-declaration identifier="GRAMMAR" cardinality="single" base-type="float" normal-maximum="17"/>
   <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="5"/>
@@ -110,18 +135,46 @@
   <qti-test-part identifier="vocabulary" title="Language Knowledge (Vocabulary)" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1200"/>
-    <qti-assessment-section identifier="VOCABULARY" title="Language Knowledge (Vocabulary)" visible="true"/>
+    <qti-assessment-section identifier="VOCABULARY" title="Language Knowledge (Vocabulary)" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="grammar-reading" title="Language Knowledge (Grammar)・Reading" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2400"/>
-    <qti-assessment-section identifier="GRAMMAR" title="Language Knowledge (Grammar)" visible="true"/>
-    <qti-assessment-section identifier="READING" title="Reading" visible="true"/>
+    <qti-assessment-section identifier="GRAMMAR" title="Language Knowledge (Grammar)" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="READING" title="Reading" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="listening" title="Listening" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1800"/>
-    <qti-assessment-section identifier="LISTENING" title="Listening" visible="true"/>
+    <qti-assessment-section identifier="LISTENING" title="Listening" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="VOCABULARY">
@@ -187,6 +240,9 @@
     </qti-lookup-outcome-value>
     <qti-lookup-outcome-value identifier="READING_LEVEL">
       <qti-variable identifier="READING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="SCORE_RANK">
+      <qti-variable identifier="SCORE"/>
     </qti-lookup-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>

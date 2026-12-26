@@ -51,6 +51,10 @@
     "verdict": "met",
     "runs": ["order-seed-1.json", "order-seed-2.json"]
   },
+  "no-return-to-ended-part": {
+    "verdict": "met",
+    "runs": ["two-sittings.json"]
+  },
   "overall-from-part-scores": {
     "verdict": "met",
     "runs": ["scores.json"]
@@ -121,6 +125,6 @@
   },
   "time-limit-of-a-part": {
     "verdict": "met",
-    "runs": ["time-limit.json"]
+    "runs": ["time-limit.json", "two-sittings.json"]
   }
 }

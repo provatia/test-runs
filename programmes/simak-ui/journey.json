@@ -1,4 +1,71 @@
 {
+  "day": {
+    "lateness": { "$ref": "#/screens/2/statements/1" },
+    "identity": { "$ref": "#/screens/0/statements/2" },
+    "calculator": { "unsaid": ["S3", "GUIDE", "RUN"] },
+    "paper": {
+      "statement": "Two blank sheets of paper may lie ready for working out.",
+      "cites": [
+        {
+          "document": "S3",
+          "at": "4. Ujian, Tata Tertib",
+          "quote": "Peserta Ujian dapat menyiapkan dua (2) lembar kertas HVS kosong untuk coret-coretan."
+        }
+      ]
+    },
+    "notes": { "unsaid": ["S3", "GUIDE", "RUN"] },
+    "marks": { "unsaid": ["S3", "GUIDE", "RUN"] },
+    "devices": {
+      "statement": "The candidate has a laptop or a computer with a camera, a microphone, and a speaker, neither a Mac nor a tablet or a telephone, and a telephone that reads a QR code, which is paired with it.",
+      "cites": [
+        {
+          "document": "S3",
+          "at": "1. Perangkat Peserta Ujian",
+          "quote": "menyiapkan Laptop/PC (bukan tablet/ponsel)"
+        },
+        {
+          "document": "S3",
+          "at": "1. Perangkat Peserta Ujian",
+          "quote": "Tidak diperkenankan menggunakan MacBook/macOS sebagai perangkat ujian."
+        },
+        {
+          "document": "S3",
+          "at": "1. Perangkat Peserta Ujian",
+          "quote": "Ponsel yang dapat membaca QR Code untuk proses mobile pairing."
+        }
+      ]
+    },
+    "breaks": {
+      "statement": "There is none: PEKA takes from 08.30 to 10.30, and English begins at once.",
+      "cites": [
+        {
+          "document": "S3",
+          "at": "Jadwal Ujian SIMAK UI Pascasarjana Gelombang 3",
+          "quote": "08:30 – 10:30 WIB PEKA"
+        },
+        {
+          "document": "S3",
+          "at": "Jadwal Ujian SIMAK UI Pascasarjana Gelombang 3",
+          "quote": "10:30 – 12:00 WIB Bahasa Inggris"
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "The candidate stays at the device, in a room that nobody else enters, and neither eats nor drinks.",
+      "cites": [
+        {
+          "document": "S3",
+          "at": "4. Ujian, Tata Tertib",
+          "quote": "Peserta diwajibkan melakukan pekerjaan secara mandiri di ruang khusus dan tidak terakses oleh orang lain"
+        },
+        {
+          "document": "RUN",
+          "at": "fifth paragraph",
+          "quote": "dilarang keras meninggalkan perangkat"
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "Before the test",
@@ -53,7 +120,7 @@
           "note": "An access code stands for the number and the password."
         },
         {
-          "statement": "The candidate sits the test at home, in Safe Exam Browser joined to a proctoring service, which watches the screen and the candidate by camera and stores the video.",
+          "statement": "The candidate sits the test at home, in Safe Exam Browser joined to a proctoring service, which watches the screen and the candidate by camera.",
           "cites": [
             {
               "document": "RUN",
@@ -62,7 +129,7 @@
             },
             {
               "document": "KAK",
-              "at": "p. 2, Bab 2 angka 6",
+              "at": "p. 2, Bab 2 angka 6, on the undergraduate test of 2025",
               "quote": "Penyimpanan data video dalam hal keperluan validasi hasil ujian"
             }
           ],
@@ -70,7 +137,7 @@
             "proctoring-service-linked",
             "video-proctoring-in-provatia"
           ],
-          "note": "Universitas Indonesia buys the proctoring from a service by tender; Provatia links such a service, and records no camera itself."
+          "note": "For the undergraduate test of 2025 Universitas Indonesia bought the proctoring from a service, which stores the video (KAK). Provatia links such a service, and records no camera itself."
         }
       ]
     },

@@ -9,6 +9,7 @@
 //! writer refuses, and what a candidate sees of an item.
 
 mod cohort_scores;
+mod directions;
 mod element;
 mod item;
 mod manifest;
@@ -33,13 +34,13 @@ use self::item::item;
 use self::manifest::manifest;
 use self::media::{Media, shared_recording, stimulus};
 pub(crate) use self::question::chosen;
-pub(crate) use self::scores::{LEVEL, SCALED};
+pub(crate) use self::scores::SCALED;
 #[cfg(test)]
 pub(crate) use self::test_document::CHOSEN;
 pub(crate) use self::test_document::test;
 use self::texts::{passage, schedule};
 use crate::Result;
-use crate::format_sheet::{FormatSheet, Part, QuestionKind, Section, Shared};
+use crate::format_sheet::{FormatSheet, Part, QuestionKind, Recording, Section, Shared};
 use crate::layout::{Group, Item};
 use crate::sheets::Programme;
 
@@ -78,20 +79,20 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
     let mut items = Vec::new();
     let mut stimuli = Vec::new();
     let mut number = 0;
-    let estimated: Vec<&str> = cohort_units(sheet)?
+    let estimated: Vec<&str> = cohort_units(sheet)
         .into_iter()
         .flat_map(|unit| unit.estimated)
         .collect();
     for part in &sheet.parts {
-        if part.recording.is_some() {
+        if let Some(recording) = part.recording() {
             let identifier = part_recording(part);
             files.insert(
                 stimulus_path(&identifier),
-                stimulus(&identifier, &part.title, shared_recording()).into_bytes(),
+                stimulus(&identifier, &part.title, shared_recording(recording)).into_bytes(),
             );
             stimuli.push(Stimulus {
                 identifier,
-                recording: true,
+                recording: Some(recording),
             });
         }
         for section in &part.sections {
@@ -99,11 +100,13 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
             let start = number + 1;
             for group in section.groups() {
                 let identifier = shared_identifier(section, &group);
-                let body = match group.shares {
-                    Shared::Passage => passage(&identifier, &group, false)?,
-                    Shared::GappedPassage => passage(&identifier, &group, true)?,
-                    Shared::Recording => shared_recording(),
-                    Shared::Schedule => schedule(),
+                let recording = group.sharing.recording();
+                let body = match (group.shares, recording) {
+                    (_, Some(recording)) => shared_recording(recording),
+                    (Shared::Schedule, None) => schedule(),
+                    (shares, None) => {
+                        passage(&identifier, &group, shares == Shared::GappedPassage)?
+                    }
                 };
                 files.insert(
                     stimulus_path(&identifier),
@@ -111,12 +114,12 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
                 );
                 stimuli.push(Stimulus {
                     identifier,
-                    recording: group.shares == Shared::Recording,
+                    recording,
                 });
             }
             for placed in section.items()? {
                 let refers_to: Vec<_> = part
-                    .recording
+                    .recording()
                     .iter()
                     .map(|_| part_recording(part))
                     .chain(placed.group.map(|group| shared_identifier(section, &group)))
@@ -147,9 +150,8 @@ pub(crate) fn files(name: &str, sheet: &FormatSheet) -> Result<BTreeMap<String, 
         }
     }
     let mut media: BTreeSet<Media> = items.iter().flat_map(|item| Media::of(item.kind)).collect();
-    if stimuli.iter().any(|stimulus| stimulus.recording) {
-        media.insert(Media::Recording(0));
-    }
+    let shared = stimuli.iter().filter_map(|stimulus| stimulus.recording);
+    media.extend(shared.map(Media::Recording));
     files.extend(media.iter().map(|media| (media.path(), media.content())));
     files.insert(TEST.to_owned(), test(name, sheet)?.into_bytes());
     files.insert(
@@ -168,10 +170,10 @@ struct PackageItem<'a> {
     stimuli: Vec<String>,
 }
 
-/// A stimulus of the package, and whether it plays the recording.
+/// A stimulus of the package, and the recording it plays.
 struct Stimulus {
     identifier: String,
-    recording: bool,
+    recording: Option<Recording>,
 }
 
 /// The path of the stimulus `identifier`.
@@ -247,7 +249,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_material::{cited, programme, sheet};
+    use crate::test_material::{cited, estimated, programme, sheet};
 
     /// programmes/coverage#Written over an earlier one
     #[test]
@@ -287,7 +289,7 @@ mod tests {
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
   <qti-item-body>
     <qti-media-interaction response-identifier="PLAYS" autostart="true" max-plays="1">
-      <audio src="../media/recording.wav" controls="controls"/>
+      <audio src="../media/recording-10.wav" controls="controls"/>
     </qti-media-interaction>
     <qti-choice-interaction"#
             ),
@@ -295,48 +297,51 @@ mod tests {
         );
         let reading = String::from_utf8(files["items/reading1-01.xml"].clone()).expect("text");
         assert!(!reading.contains("PLAYS"), "{reading}");
-        let wave = &files["media/recording.wav"];
+        let wave = &files["media/recording-10.wav"];
         assert_eq!(wave.len(), 44 + 80_000, "a header and 10 seconds");
         assert_eq!(&wave[..4], b"RIFF");
         let manifest = String::from_utf8(files["imsmanifest.xml"].clone()).expect("text");
         assert!(
             manifest.contains(
                 r#"      <file href="items/listening1-01.xml"/>
-      <dependency identifierref="recording"/>"#
+      <dependency identifierref="recording-10"/>"#
             ) && manifest.contains(
-                r#"    <resource identifier="recording" type="webcontent" href="media/recording.wav">"#
+                r#"    <resource identifier="recording-10" type="webcontent" href="media/recording-10.wav">"#
             ),
             "{manifest}"
         );
     }
 
     #[test]
-    fn a_question_read_before_its_recording_plays_one_that_begins_with_that_silence() {
+    fn a_recording_lasts_as_the_sheet_says_after_the_silence_in_which_its_question_is_read() {
+        // programmes/coverage#Recording as long as the owner's samples
         let mut format = programme().format;
-        for (part, seconds) in [(0, 7), (1, 3)] {
+        for (part, silent, sounding) in [(0, 7, 25), (1, 3, 4)] {
             let kind = &mut format["parts"][part]["sections"][0]["questionKinds"][0];
             kind["recording"] = json!(true);
-            kind["silentSeconds"] = json!(seconds);
+            kind["silentSeconds"] = json!(silent);
+            kind["recordingSeconds"] = json!(sounding);
         }
         let files = files("toefl-itp", &sheet(&format)).expect("the package is written");
         let item = String::from_utf8(files["items/listening1-01.xml"].clone()).expect("text");
         assert!(
-            item.contains(r#"<audio src="../media/recording-after-7.wav" controls="controls"/>"#),
+            item.contains(
+                r#"<audio src="../media/recording-25-after-7.wav" controls="controls"/>"#
+            ),
             "{item}"
         );
-        assert!(!files.contains_key("media/recording.wav"));
-        let wave = &files["media/recording-after-7.wav"];
+        let wave = &files["media/recording-25-after-7.wav"];
         let (silence, sound) = wave[44..].split_at(56_000);
         assert!(silence.iter().all(|sample| *sample == 128));
-        assert_eq!(sound.len(), 80_000, "10 seconds");
+        assert_eq!(sound.len(), 200_000, "25 seconds");
         assert_ne!(sound[..4_000], silence[..4_000], "the tone begins");
         let manifest = String::from_utf8(files["imsmanifest.xml"].clone()).expect("text");
         assert!(
             manifest.contains(
                 r#"      <file href="items/reading1-01.xml"/>
-      <dependency identifierref="recording-after-3"/>"#
+      <dependency identifierref="recording-4-after-3"/>"#
             ) && manifest.contains(
-                r#"    <resource identifier="recording-after-3" type="webcontent" href="media/recording-after-3.wav">"#
+                r#"    <resource identifier="recording-4-after-3" type="webcontent" href="media/recording-4-after-3.wav">"#
             ),
             "{manifest}"
         );
@@ -346,7 +351,7 @@ mod tests {
     fn the_questions_of_a_part_with_one_recording_refer_to_the_stimulus_that_plays_it_once_by_itself()
      {
         let mut format = programme().format;
-        format["parts"][0]["recording"] = cited(json!({}));
+        format["parts"][0]["recording"] = estimated(json!({ "seconds": 1920 }));
         let files = files("toefl-itp", &sheet(&format)).expect("the package is written");
         let stimulus =
             String::from_utf8(files["stimuli/listening-recording.xml"].clone()).expect("text");
@@ -354,7 +359,7 @@ mod tests {
             stimulus.contains(
                 r#"    identifier="listening-recording" title="listening" xml:lang="id">
   <qti-stimulus-body>
-    <audio src="../media/recording.wav" autoplay="autoplay"/>
+    <audio src="../media/recording-1920.wav" autoplay="autoplay"/>
   </qti-stimulus-body>"#
             ),
             "{stimulus}"
@@ -374,11 +379,11 @@ mod tests {
             manifest.contains(
                 r#"    <resource identifier="listening-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/listening-recording.xml">
       <file href="stimuli/listening-recording.xml"/>
-      <dependency identifierref="recording"/>"#
+      <dependency identifierref="recording-1920"/>"#
             ) && manifest.contains(
                 r#"      <file href="items/listening1-01.xml"/>
       <dependency identifierref="listening-recording"/>"#
-            ) && files.contains_key("media/recording.wav"),
+            ) && files.contains_key("media/recording-1920.wav"),
             "{manifest}"
         );
     }
@@ -389,7 +394,7 @@ mod tests {
         let mut format = programme().format;
         format["parts"][0]["sections"][0]["sharing"] = cited(json!([
             { "questions": [40] },
-            { "questions": [4], "shares": "recording" },
+            { "questions": [4], "shares": "recording", "recordingSeconds": 40 },
             { "questions": [6], "shares": "gappedPassage", "length": 100, "text": "en" },
         ]));
         format["parts"][1]["sections"][0]["sharing"] = cited(json!([
@@ -429,7 +434,7 @@ mod tests {
         let manifest = text("imsmanifest.xml");
         assert_eq!(
             manifest
-                .matches(r#"<dependency identifierref="recording"/>"#)
+                .matches(r#"<dependency identifierref="recording-40"/>"#)
                 .count(),
             1,
             "the shared recording alone: {manifest}"

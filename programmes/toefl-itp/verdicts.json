@@ -15,6 +15,10 @@
     "verdict": "met",
     "runs": ["scores.json", "browser: four options"]
   },
+  "minimum-time-of-a-part": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
   "no-report-when-terminated": {
     "verdict": "met",
     "runs": ["browser: no report when terminated"]

@@ -2,8 +2,12 @@
   "programme": "TOEIC",
   "owners": [
     {
-      "name": "ETS",
-      "hosts": ["ets.org"]
+      "name": "ETS, whose branch ETS Global keeps its handbook on a host of its own",
+      "hosts": ["ets.org", "etsglobal.wiki"]
+    },
+    {
+      "name": "IIBC, which gives the test in Japan",
+      "hosts": ["iibc-global.org"]
     }
   ],
   "documents": {
@@ -32,14 +36,49 @@
       "address": "https://www.ets.org/pdfs/toeic/toeic-speaking-writing-score-user-guide.pdf",
       "read": "2026-12-25"
     },
-    "EG4": {
-      "title": "Examinee Handbook, TOEIC 4-Skills tests, computer- and paper-delivered, ETS Global, latest update 20 August 2025",
-      "address": "https://www.eu.ets.org/content/dam/ets-org/eu/pdfs/toeic/toeic-4-skills-tests-examinee-handbook.pdf",
-      "read": "2026-12-25"
+    "HB26": {
+      "title": "Examinee Handbook, TOEIC Tests, computer- and paper-delivered, ETS Global, latest update 2 December 2026, which https://www.eu.ets.org/toeic/about/toeic-4-skills-test.html links",
+      "address": "https://etsglobal.wiki/examinee-handbook-toeic-tests",
+      "read": "2026-12-26"
+    },
+    "SS": {
+      "title": "Sample Tests, TOEIC Speaking & Writing Tests, computer-delivered",
+      "address": "https://www.ets.org/pdfs/toeic/toeic-speaking-writing-sample-tests.pdf",
+      "read": "2026-12-26"
+    },
+    "GS": {
+      "title": "Getting Your TOEIC Scores",
+      "address": "https://www.eu.ets.org/toeic/test-takers/getting-your-toeic-scores.html",
+      "read": "2026-12-26"
+    },
+    "DF": {
+      "title": "Constructed-Response (CR) Differential Item Functioning (DIF) Evaluations for the TOEIC Speaking and Writing Tests, TOEIC Compendium 2, study 10",
+      "address": "https://www.ets.org/Media/Research/pdf/TC2-10.pdf",
+      "read": "2026-12-26"
+    },
+    "RR": {
+      "title": "Linking English-Language Test Scores Onto the Common European Framework of Reference: An Application of Standard-Setting Methodology, ETS RR-08-34",
+      "address": "https://www.ets.org/Media/Research/pdf/RR-08-34.pdf",
+      "read": "2026-12-26"
+    },
+    "ST": {
+      "title": "Mapping TOEIC Test Scores to the STANAG 6001 Language Proficiency Levels, TOEIC Compendium 2, study 7",
+      "address": "https://www.ets.org/Media/Research/pdf/TC2-07.pdf",
+      "read": "2026-12-26"
+    },
+    "IS": {
+      "title": "TOEIC Listening & Reading Test, テストの形式と構成 (form and structure), with its recorded samples",
+      "address": "https://www.iibc-global.org/toeic/test/lr/about/format.html",
+      "read": "2026-12-26"
+    },
+    "IG": {
+      "title": "TOEIC Speaking & Writing, 受験のしおり (guide for the examinee)",
+      "address": "https://www.iibc-global.org/hubfs/library/default/toeic/test/speaking/guide02/pdf/examineeguide.pdf",
+      "read": "2026-12-26"
     }
   },
   "edition": {
-    "edition": "The TOEIC Listening and Reading test of 200 questions, and the computer-delivered TOEIC Speaking and Writing tests, as ETS's handbooks of 2025 state them",
+    "edition": "The TOEIC Listening and Reading test of 200 questions, and the computer-delivered TOEIC Speaking and Writing tests, as ETS's handbooks of 2025 and of December 2026 state them",
     "cites": [
       {
         "document": "HLR",
@@ -56,8 +95,14 @@
         "quote": "The computer-delivered version of the test is identical to the paper-and-pencil version in terms of scoring, timing, content, and test format."
       }
     ],
-    "note": "Listening and Reading is one test, and Speaking and Writing another, each taken alone; the reference simulation holds the four parts, each taken by a candidate who chose it. ETS describes the computer screens of Listening and Reading only through ETS Global's handbook. ETS Global also offers a multistage adaptive version of Listening and Reading, of 45 questions in 25 minutes and 45 in 37, whose first unit determines the questions of the second (EG4, p. 15); it has no sheet of its own."
+    "note": "Listening and Reading is one test, and Speaking and Writing another, each taken alone; the reference simulation holds the four parts, each taken by a candidate who chose it. The adaptive version of Listening and Reading has no sheet: the answers to its first unit choose the questions of the second, and ETS does not say how (HB26, p. 16). Its Listening has 3, 4, 9, and 9 questions, and then 5, 9, and 6, in 25 minutes (p. 17), and its Reading 5, 4, and 16 in about 23 minutes, and then 7, 4, and 9 in about 14 (p. 31)."
   },
+  "differs": [
+    "the scores follow those that ETS's studies give, while each real form has a table of its own",
+    "the time of each question of Listening is that of recorded samples, since ETS does not publish it",
+    "after a spoken answer a candidate goes on themselves, while the real test goes on by itself",
+    "the adaptive form of Listening and Reading is left out"
+  ],
   "total": {
     "rule": "sum",
     "of": ["LISTENING", "READING"],
@@ -78,19 +123,31 @@
   },
   "reported": [
     {
-      "score": "The scores of Listening and of Reading, and their total",
+      "score": "The scores of Listening and of Reading, their total, and the CEFR level of each",
       "read": [
         {
           "outcome": "SCORE",
           "label": "Total, perkiraan simulasi (simulation estimate)"
         },
         {
+          "outcome": "SCORE_LEVEL",
+          "label": "Total, CEFR, perkiraan simulasi (simulation estimate)"
+        },
+        {
           "outcome": "LISTENING_SCALED",
           "label": "Listening, perkiraan simulasi (simulation estimate)"
         },
         {
+          "outcome": "LISTENING_SCALED_LEVEL",
+          "label": "Listening, CEFR, perkiraan simulasi (simulation estimate)"
+        },
+        {
           "outcome": "READING_SCALED",
           "label": "Reading, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_SCALED_LEVEL",
+          "label": "Reading, CEFR, perkiraan simulasi (simulation estimate)"
         }
       ],
       "cites": [
@@ -103,19 +160,32 @@
           "document": "HLR",
           "at": "p. 26",
           "quote": "Your Listening score, Reading score, and Total test score (10–990)"
+        },
+        {
+          "document": "HB26",
+          "at": "p. 48",
+          "quote": "CEFR Level: C1"
         }
       ]
     },
     {
-      "score": "The scores of Speaking and of Writing",
+      "score": "The scores of Speaking and of Writing, and the CEFR level of each",
       "read": [
         {
           "outcome": "SPEAKING_SCALED",
           "label": "Speaking, perkiraan simulasi (simulation estimate)"
         },
         {
+          "outcome": "SPEAKING_SCALED_LEVEL",
+          "label": "Speaking, CEFR, perkiraan simulasi (simulation estimate)"
+        },
+        {
           "outcome": "WRITING_SCALED",
           "label": "Writing, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "WRITING_SCALED_LEVEL",
+          "label": "Writing, CEFR, perkiraan simulasi (simulation estimate)"
         }
       ],
       "cites": [
@@ -123,7 +193,8 @@
           "document": "HSW",
           "at": "p. 34",
           "quote": "A Speaking test score and a Writing test score will be reported separately and should not be compared to each other. There is no combined score."
-        }
+        },
+        { "$ref": "#/reported/0/cites/2" }
       ]
     },
     {
@@ -164,6 +235,100 @@
       ]
     }
   ],
+  "levels": [
+    {
+      "of": ["LISTENING_SCALED"],
+      "table": [
+        [490, "C1"],
+        [400, "B2"],
+        [275, "B1"],
+        [110, "A2"],
+        [60, "A1"]
+      ],
+      "cites": [
+        {
+          "document": "GLR",
+          "at": "p. 18",
+          "quote": "TOEIC Listening 60 110 275 400 490"
+        }
+      ],
+      "demands": ["level-from-score"],
+      "note": "A score below the least of A1 has no level."
+    },
+    {
+      "of": ["READING_SCALED"],
+      "table": [
+        [455, "C1"],
+        [385, "B2"],
+        [275, "B1"],
+        [115, "A2"],
+        [60, "A1"]
+      ],
+      "cites": [
+        {
+          "document": "GLR",
+          "at": "p. 18",
+          "quote": "TOEIC Reading 60 115 275 385 455"
+        }
+      ],
+      "demands": ["level-from-score"]
+    },
+    {
+      "of": ["SCORE"],
+      "table": [
+        [945, "C1"],
+        [785, "B2"],
+        [550, "B1"],
+        [225, "A2"],
+        [120, "A1"]
+      ],
+      "cites": [
+        {
+          "document": "HB26",
+          "at": "p. 48",
+          "quote": "The range of total scores associated with each CEFR level is estimated by adding the relevant cut scores from the Listening and Reading test section CEFR mappings."
+        }
+      ],
+      "demands": ["level-from-score"],
+      "note": "The sums of the least scores of Listening and of Reading: 120, 225, 550, 785, and 945."
+    },
+    {
+      "of": ["SPEAKING_SCALED"],
+      "table": [
+        [180, "C1"],
+        [160, "B2"],
+        [120, "B1"],
+        [90, "A2"],
+        [50, "A1"]
+      ],
+      "cites": [
+        {
+          "document": "GSW",
+          "at": "p. 22",
+          "quote": "Speaking 0 – 200 50 90 120 160 180"
+        }
+      ],
+      "demands": ["level-from-score"]
+    },
+    {
+      "of": ["WRITING_SCALED"],
+      "table": [
+        [180, "C1"],
+        [150, "B2"],
+        [120, "B1"],
+        [70, "A2"],
+        [30, "A1"]
+      ],
+      "cites": [
+        {
+          "document": "GSW",
+          "at": "p. 22",
+          "quote": "Writing 0 – 200 30 70 120 150 180"
+        }
+      ],
+      "demands": ["level-from-score"]
+    }
+  ],
   "scores": [
     {
       "identifier": "LISTENING",
@@ -195,7 +360,18 @@
       },
       "conversion": {
         "roundTo": 5,
-        "placeholder": "ETS converts the number of right answers to its scale by a table of each form, which it does not release; the reference simulation draws a straight line, from 5 for none to 495 for all, each rounded to the nearest 5, the half up.",
+        "through": [
+          [17, 60],
+          [28, 95],
+          [31, 110],
+          [58, 275],
+          [79, 400],
+          [94, 490]
+        ],
+        "placeholder": {
+          "reason": "ETS converts the number of right answers by a table of each form, and publishes none (HLR, p. 5); the reference simulation goes straight from one to the next of the numbers of right answers whose scores ETS's studies give (RR, p. 23, and ST, p. 7.13).",
+          "sought": ["HLR", "GLR", "RR", "ST"]
+        },
         "demands": ["scaled-score-from-a-table"]
       }
     },
@@ -216,7 +392,19 @@
       ],
       "demands": ["part-score"],
       "scale": { "$ref": "#/scores/0/scale" },
-      "conversion": { "$ref": "#/scores/0/conversion" }
+      "conversion": {
+        "roundTo": 5,
+        "through": [
+          [18, 60],
+          [33, 115],
+          [62, 275],
+          [75, 350],
+          [81, 385],
+          [96, 475]
+        ],
+        "placeholder": { "$ref": "#/scores/0/conversion/placeholder" },
+        "demands": ["scaled-score-from-a-table"]
+      }
     },
     {
       "identifier": "SPEAKING",
@@ -227,15 +415,16 @@
         "INFORMATION",
         "OPINION"
       ],
-      "maximum": 41,
+      "maximum": 24,
       "cites": [
         {
-          "document": "GSW",
-          "at": "p. 8"
+          "document": "RR",
+          "at": "p. 21",
+          "quote": "Raw scores on the Speaking section range from 0 to 24"
         }
       ],
       "demands": ["part-score", "marker-scored-response"],
-      "note": "Two texts of 3 and 3, eight answers of 3, and one of 5.",
+      "note": "3 marks for Questions 1 to 4, 6 for 5 to 10, and 15 for 11.",
       "scale": {
         "minimum": 0,
         "maximum": 200,
@@ -250,23 +439,42 @@
       },
       "conversion": {
         "roundTo": 10,
-        "placeholder": "ETS converts the ratings to its scale by a table it does not publish, and says only that \"Performance on the higher-level tasks contributes more to the overall score\" (GSW p. 9); the reference simulation counts each point of a rating alike and draws a straight line, from 0 for none to 200 for all, each rounded to the nearest 10, the half up.",
+        "wholePoints": true,
+        "through": [
+          [2, 0],
+          [23, 200]
+        ],
+        "placeholder": {
+          "reason": "ETS rounds the marks to a whole number (DF, p. 10.4) and converts them by a table of each form, and publishes none; the reference simulation goes straight from 0 for 2 marks to 200 for 23 of Speaking and for 24 of Writing, which gives every pair of marks and score that ETS's studies give (RR, pp. 21 and 22, and ST, p. 7.13).",
+          "sought": ["HSW", "GSW", "DF", "RR", "ST"]
+        },
         "demands": ["scaled-score-from-a-table"]
       }
     },
     {
       "identifier": "WRITING",
       "sections": ["SENTENCES", "EMAIL", "ESSAY"],
-      "maximum": 28,
+      "maximum": 26,
       "cites": [
         {
-          "document": "GSW",
-          "at": "p. 8"
+          "document": "RR",
+          "at": "p. 21",
+          "quote": "Raw scores on the Writing section range from 0 to 26"
         }
       ],
       "demands": ["part-score", "marker-scored-response"],
       "scale": { "$ref": "#/scores/2/scale" },
-      "conversion": { "$ref": "#/scores/2/conversion" }
+      "conversion": {
+        "roundTo": 10,
+        "wholePoints": true,
+        "through": [
+          [2, 0],
+          [24, 200]
+        ],
+        "placeholder": { "$ref": "#/scores/2/conversion/placeholder" },
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "note": "3 marks for Questions 1 to 5, 8 for 6 and 7, and 15 for 8."
     }
   ],
   "parts": [
@@ -299,8 +507,8 @@
         "mode": "linear",
         "cites": [
           {
-            "document": "EG4",
-            "at": "pp. 16 and 17",
+            "document": "HB26",
+            "at": "p. 18",
             "quote": "The system requires you to answer the questions in the correct order and by the deadline"
           }
         ],
@@ -334,13 +542,28 @@
                   "document": "HLR",
                   "at": "p. 12",
                   "quote": "you will hear four statements about a picture in your test book"
+                },
+                {
+                  "document": "IS",
+                  "at": "サンプル問題, Part 1"
                 }
               ],
               "demands": ["kinds-of-question"],
               "recording": true,
-              "figure": true
+              "figure": true,
+              "recordingSeconds": 21,
+              "note": "The two samples of IIBC last 21 seconds on average, to the end of the last statement."
             }
           ],
+          "questionTimeLimit": {
+            "seconds": 5,
+            "afterRecording": true,
+            "placeholder": {
+              "reason": "ETS says that each question of Listening has a deadline, and not when it falls (HB26, p. 18); the reference simulation gives the pauses of IIBC's recorded samples: 5 seconds after a question of Photographs or of Question-Response, and 8 after each question on a conversation or a talk, which a voice reads in 5.",
+              "sought": ["HLR", "HB26", "IS"]
+            },
+            "demands": ["time-limit-per-question"]
+          },
           "scoring": {
             "correct": 1,
             "incorrect": 0,
@@ -382,12 +605,21 @@
                   "document": "HLR",
                   "at": "p. 14",
                   "quote": "You will hear a question or statement and three responses spoken in English."
+                },
+                {
+                  "document": "IS",
+                  "at": "サンプル問題, Part 2"
                 }
               ],
               "demands": ["kinds-of-question"],
-              "recording": true
+              "recording": true,
+              "recordingSeconds": 16,
+              "note": "The four samples of IIBC last 16 seconds on average, to the end of the last response."
             }
           ],
+          "questionTimeLimit": {
+            "$ref": "#/parts/0/sections/0/questionTimeLimit"
+          },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
         },
         {
@@ -421,17 +653,31 @@
               "demands": ["kinds-of-question"]
             }
           ],
+          "questionTimeLimit": {
+            "seconds": 13,
+            "afterRecording": true,
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/questionTimeLimit/placeholder"
+            },
+            "demands": ["time-limit-per-question"]
+          },
           "sharing": [
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
               "shares": "recording",
+              "recordingSeconds": 43,
               "cites": [
                 {
                   "document": "HLR",
                   "at": "p. 1",
                   "quote": "13 conversations with 3 questions each"
+                },
+                {
+                  "document": "IS",
+                  "at": "サンプル問題, Part 3"
                 }
-              ]
+              ],
+              "note": "The four samples of IIBC last 43 seconds on average, to their first question."
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
@@ -467,17 +713,26 @@
               "demands": ["kinds-of-question"]
             }
           ],
+          "questionTimeLimit": {
+            "$ref": "#/parts/0/sections/2/questionTimeLimit"
+          },
           "sharing": [
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
               "shares": "recording",
+              "recordingSeconds": 40,
               "cites": [
                 {
                   "document": "HLR",
                   "at": "p. 1",
                   "quote": "10 talks with 3 questions each"
+                },
+                {
+                  "document": "IS",
+                  "at": "サンプル問題, Part 4"
                 }
-              ]
+              ],
+              "note": "The four samples of IIBC last 40 seconds on average, to their first question."
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
@@ -709,9 +964,13 @@
         "mode": "linear",
         "cites": [
           {
-            "document": "EG4",
-            "at": "p. 22",
+            "document": "HB26",
+            "at": "p. 23",
             "quote": "The system requires you to answer the questions in the right order and within the time limit."
+          },
+          {
+            "document": "GSW",
+            "at": "p. 4"
           }
         ],
         "demands": ["no-return-to-previous-question"]
@@ -720,6 +979,19 @@
         {
           "identifier": "READ_ALOUD",
           "title": "Read a text aloud",
+          "told": [
+            {
+              "id": "Pada tes yang sebenarnya, soal berikutnya muncul dengan sendirinya setelah waktu menjawab habis. Di sini, Anda sendiri yang melanjutkan.",
+              "en": "In the real test the next question comes by itself once the time of your answer is over. Here, you go on yourself.",
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 20",
+                  "quote": "Then question 6 will appear on your screen and be read by the narrator."
+                }
+              ]
+            }
+          ],
           "questions": {
             "count": 2,
             "cites": [
@@ -749,6 +1021,16 @@
               ]
             }
           ],
+          "questionMinimumTime": {
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 4",
+                "quote": "Test takers cannot move to the next test question if they finish a question early"
+              }
+            ],
+            "demands": ["question-held-to-its-end"]
+          },
           "scoring": {
             "traits": [
               {
@@ -772,11 +1054,29 @@
               }
             ],
             "demands": ["marker-scored-response", "traits-of-one-response"]
+          },
+          "questionMarks": {
+            "marks": [1],
+            "cites": [
+              {
+                "document": "DF",
+                "at": "p. 10.4",
+                "quote": "the jth claim’s number, Claim j, is also the weight given to that claim’s average scores"
+              },
+              {
+                "document": "GSW",
+                "at": "p. 10",
+                "quote": "Questions 1 – 4, Claim 1"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "Claim 1 has the mean of the six ratings of Questions 1 to 4, 3 at most, once: 1 mark for the two ratings of each text. DF is of 2013, when each claim had other questions; GSW names those of today."
           }
         },
         {
           "identifier": "PICTURE",
           "title": "Describe a picture",
+          "told": [{ "$ref": "#/parts/2/sections/0/told/0" }],
           "questions": {
             "count": 2,
             "cites": [
@@ -806,6 +1106,9 @@
               ]
             }
           ],
+          "questionMinimumTime": {
+            "$ref": "#/parts/2/sections/0/questionMinimumTime"
+          },
           "scoring": {
             "markedOutOf": 3,
             "cites": [
@@ -815,11 +1118,18 @@
               }
             ],
             "demands": ["marker-scored-response"]
+          },
+          "questionMarks": {
+            "marks": [0.5],
+            "cites": { "$ref": "#/parts/2/sections/0/questionMarks/cites" },
+            "demands": ["part-score"],
+            "note": "Claim 1 has the mean of the six ratings of Questions 1 to 4, 3 at most, once: 0.5 marks for the rating of each picture."
           }
         },
         {
           "identifier": "RESPOND",
           "title": "Respond to questions",
+          "told": [{ "$ref": "#/parts/2/sections/0/told/0" }],
           "questions": {
             "count": 3,
             "cites": [
@@ -833,7 +1143,7 @@
           "questionKinds": [
             {
               "interaction": "spokenAnswer",
-              "count": 2,
+              "count": 1,
               "material": "question",
               "recording": true,
               "preparationSeconds": 3,
@@ -842,19 +1152,46 @@
                 {
                   "document": "HSW",
                   "at": "p. 20",
-                  "quote": "three short questions about a single topic"
+                  "quote": "You will have 3 seconds to prepare after you hear each question. You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
                 },
                 {
-                  "document": "HSW",
-                  "at": "p. 20",
-                  "quote": "You will have 3 seconds to prepare after you hear each question. You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
+                  "document": "SS",
+                  "at": "p. 3"
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "preparation-then-response",
                 "spoken-response-recorded"
-              ]
+              ],
+              "recordingSeconds": 13,
+              "note": "The introduction and the first question of the two samples of SS, p. 3, have 32 words on average, 13 seconds at 150 words a minute."
+            },
+            {
+              "interaction": "spokenAnswer",
+              "count": 1,
+              "material": "question",
+              "recording": true,
+              "preparationSeconds": 3,
+              "responseSeconds": 15,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 20",
+                  "quote": "You will have 3 seconds to prepare after you hear each question. You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
+                },
+                {
+                  "document": "SS",
+                  "at": "p. 3"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ],
+              "recordingSeconds": 4,
+              "note": "The two samples of SS, p. 3, have 11 words on average, 4 seconds at 150 words a minute."
             },
             {
               "interaction": "spokenAnswer",
@@ -867,26 +1204,44 @@
                 {
                   "document": "HSW",
                   "at": "p. 20",
-                  "quote": "three short questions about a single topic"
+                  "quote": "You will have 3 seconds to prepare after you hear each question. You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
                 },
                 {
-                  "document": "HSW",
-                  "at": "p. 20",
-                  "quote": "You will have 3 seconds to prepare after you hear each question. You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
+                  "document": "SS",
+                  "at": "p. 3"
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "preparation-then-response",
                 "spoken-response-recorded"
-              ]
+              ],
+              "recordingSeconds": 4,
+              "note": "The two samples of SS, p. 3, have 10 words on average, 4 seconds at 150 words a minute."
             }
           ],
-          "scoring": { "$ref": "#/parts/2/sections/1/scoring" }
+          "questionMinimumTime": {
+            "$ref": "#/parts/2/sections/0/questionMinimumTime"
+          },
+          "scoring": { "$ref": "#/parts/2/sections/1/scoring" },
+          "questionMarks": {
+            "marks": [1],
+            "cites": [
+              { "$ref": "#/parts/2/sections/0/questionMarks/cites/0" },
+              {
+                "document": "GSW",
+                "at": "p. 10",
+                "quote": "Questions 5 – 10, Claim 2"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "Claim 2 has the mean of the six ratings of Questions 5 to 10, 3 at most, twice: 1 mark for each."
+          }
         },
         {
           "identifier": "INFORMATION",
           "title": "Respond to questions using information provided",
+          "told": [{ "$ref": "#/parts/2/sections/0/told/0" }],
           "questions": {
             "count": 3,
             "cites": [
@@ -902,21 +1257,33 @@
               "interaction": "spokenAnswer",
               "count": 1,
               "recording": true,
-              "preparationSeconds": 48,
+              "preparationSeconds": 3,
               "responseSeconds": 15,
               "cites": [
                 {
                   "document": "HSW",
                   "at": "p. 21",
+                  "quote": "You will have 45 seconds to study the schedule. Then you will hear the beginning of a telephone call."
+                },
+                {
+                  "document": "HSW",
+                  "at": "p. 21",
                   "quote": "a 3 second pause and then you will hear a beep. You will have 15 seconds to answer the question"
+                },
+                {
+                  "document": "SS",
+                  "at": "p. 4"
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "preparation-then-response",
-                "spoken-response-recorded"
+                "spoken-response-recorded",
+                "reading-time-before-recording"
               ],
-              "note": "The 45 seconds to read the schedule before the first question is heard count towards the preparation of that question, which is heard at their start: 48 with its own 3."
+              "note": "The beginning of the call and the first question have 46 words in SS, p. 4, 18 seconds at 150 words a minute.",
+              "recordingSeconds": 18,
+              "silentSeconds": 45
             },
             {
               "interaction": "spokenAnswer",
@@ -929,13 +1296,19 @@
                   "document": "HSW",
                   "at": "p. 21",
                   "quote": "a 3 second pause and a beep, and you will have 15 seconds to answer the question"
+                },
+                {
+                  "document": "SS",
+                  "at": "p. 4"
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "preparation-then-response",
                 "spoken-response-recorded"
-              ]
+              ],
+              "recordingSeconds": 3,
+              "note": "The question has 7 words in SS, p. 4, 3 seconds at 150 words a minute."
             },
             {
               "interaction": "spokenAnswer",
@@ -954,15 +1327,24 @@
                   "document": "HSW",
                   "at": "p. 21",
                   "quote": "This third question will be played twice."
+                },
+                {
+                  "document": "SS",
+                  "at": "p. 4"
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "preparation-then-response",
                 "spoken-response-recorded"
-              ]
+              ],
+              "recordingSeconds": 9,
+              "note": "The question has 22 words in SS, p. 4, 9 seconds at 150 words a minute."
             }
           ],
+          "questionMinimumTime": {
+            "$ref": "#/parts/2/sections/0/questionMinimumTime"
+          },
           "sharing": [
             {
               "questions": [3],
@@ -976,11 +1358,13 @@
               ]
             }
           ],
-          "scoring": { "$ref": "#/parts/2/sections/1/scoring" }
+          "scoring": { "$ref": "#/parts/2/sections/1/scoring" },
+          "questionMarks": { "$ref": "#/parts/2/sections/2/questionMarks" }
         },
         {
           "identifier": "OPINION",
           "title": "Express an opinion",
+          "told": [{ "$ref": "#/parts/2/sections/0/told/0" }],
           "questions": {
             "count": 1,
             "cites": [
@@ -1002,15 +1386,25 @@
                   "document": "HSW",
                   "at": "p. 23",
                   "quote": "You will have 45 seconds to prepare. Then you will have 60 seconds to speak."
+                },
+                {
+                  "document": "SS",
+                  "at": "p. 5",
+                  "quote": "You will have 45 seconds to prepare."
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "preparation-then-response",
                 "spoken-response-recorded"
-              ]
+              ],
+              "recordingSeconds": 18,
+              "note": "The question has 46 words in SS, p. 5, 18 seconds at 150 words a minute. HB26, p. 29, has 15 seconds to prepare; both documents of ETS have 45."
             }
           ],
+          "questionMinimumTime": {
+            "$ref": "#/parts/2/sections/0/questionMinimumTime"
+          },
           "scoring": {
             "markedOutOf": 5,
             "cites": [
@@ -1020,6 +1414,19 @@
               }
             ],
             "demands": ["marker-scored-response"]
+          },
+          "questionMarks": {
+            "marks": [15],
+            "cites": [
+              { "$ref": "#/parts/2/sections/0/questionMarks/cites/0" },
+              {
+                "document": "GSW",
+                "at": "p. 10",
+                "quote": "Question 11, Claim 3"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "Claim 3 has the rating of Question 11, 5 at most, three times: 15 marks."
           }
         }
       ]
@@ -1031,8 +1438,9 @@
         "seconds": 480,
         "cites": [
           {
-            "document": "EG4",
-            "at": "pp. 38 and 39"
+            "document": "HB26",
+            "at": "p. 40",
+            "quote": "Test takers have 8 minutes to enter their responses for TOEIC Writing test questions 1 - 5."
           },
           {
             "document": "HSW",
@@ -1078,13 +1486,13 @@
                   "quote": "Below the picture are two words."
                 },
                 {
-                  "document": "EG4",
-                  "at": "pp. 38 and 39",
+                  "document": "HB26",
+                  "at": "p. 39",
                   "quote": "Each Writing item has a box where you will type your response. Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
                 },
                 {
-                  "document": "EG4",
-                  "at": "p. 38",
+                  "document": "HB26",
+                  "at": "p. 39",
                   "quote": "The word count is displayed in the upper right of the text box."
                 }
               ],
@@ -1095,7 +1503,24 @@
               ]
             }
           ],
-          "scoring": { "$ref": "#/parts/2/sections/1/scoring" }
+          "scoring": { "$ref": "#/parts/2/sections/1/scoring" },
+          "questionMarks": {
+            "marks": [0.6],
+            "cites": [
+              {
+                "document": "DF",
+                "at": "p. 10.5",
+                "quote": "the jth claim’s number, Claim j, is also the weight given to that claim’s average scores"
+              },
+              {
+                "document": "GSW",
+                "at": "p. 13",
+                "quote": "Questions 1 – 5, Claim 1"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "Claim 1 has the mean of the ratings of Questions 1 to 5, 3 at most, once: 0.6 marks for each."
+          }
         }
       ]
     },
@@ -1118,8 +1543,8 @@
         "mode": "linear",
         "cites": [
           {
-            "document": "EG4",
-            "at": "pp. 38 and 39",
+            "document": "HB26",
+            "at": "p. 40",
             "quote": "Once a test taker moves to question 6, they cannot return to their previous responses."
           }
         ],
@@ -1160,16 +1585,8 @@
                   "document": "HSW",
                   "at": "p. 28"
                 },
-                {
-                  "document": "EG4",
-                  "at": "pp. 38 and 39",
-                  "quote": "Each Writing item has a box where you will type your response. Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
-                },
-                {
-                  "document": "EG4",
-                  "at": "p. 38",
-                  "quote": "The word count is displayed in the upper right of the text box."
-                }
+                { "$ref": "#/parts/3/sections/0/questionKinds/0/cites/1" },
+                { "$ref": "#/parts/3/sections/0/questionKinds/0/cites/2" }
               ],
               "demands": [
                 "kinds-of-question",
@@ -1187,6 +1604,19 @@
               }
             ],
             "demands": ["marker-scored-response"]
+          },
+          "questionMarks": {
+            "marks": [4],
+            "cites": [
+              { "$ref": "#/parts/3/sections/0/questionMarks/cites/0" },
+              {
+                "document": "GSW",
+                "at": "p. 13",
+                "quote": "Questions 6 and 7, Claim 2"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "Claim 2 has the mean of the ratings of Questions 6 and 7, 4 at most, twice: 4 marks for each."
           }
         },
         {
@@ -1224,16 +1654,8 @@
                   "at": "p. 30",
                   "quote": "Typically, an effective essay will contain a minimum of 300 words."
                 },
-                {
-                  "document": "EG4",
-                  "at": "pp. 38 and 39",
-                  "quote": "Each Writing item has a box where you will type your response. Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
-                },
-                {
-                  "document": "EG4",
-                  "at": "p. 38",
-                  "quote": "The word count is displayed in the upper right of the text box."
-                }
+                { "$ref": "#/parts/3/sections/0/questionKinds/0/cites/1" },
+                { "$ref": "#/parts/3/sections/0/questionKinds/0/cites/2" }
               ],
               "demands": [
                 "kinds-of-question",
@@ -1242,7 +1664,20 @@
               ]
             }
           ],
-          "scoring": { "$ref": "#/parts/2/sections/4/scoring" }
+          "scoring": { "$ref": "#/parts/2/sections/4/scoring" },
+          "questionMarks": {
+            "marks": [15],
+            "cites": [
+              { "$ref": "#/parts/3/sections/0/questionMarks/cites/0" },
+              {
+                "document": "GSW",
+                "at": "p. 13",
+                "quote": "Question 8, Claim 3"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "Claim 3 has the rating of Question 8, 5 at most, three times: 15 marks."
+          }
         }
       ]
     }

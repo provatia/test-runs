@@ -1,33 +1,154 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Whoever is late may not be able to take the test.",
+      "cites": [
+        {
+          "document": "TDB",
+          "at": "Arrive on time at the test centre",
+          "quote": "If you are late, you may not be able to take the test."
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "The candidate brings the identification they registered with, which the staff check; the centre takes a photograph, which biometric technology checks, and scans a finger.",
+      "cites": [
+        {
+          "document": "SEC",
+          "at": "Identity verification and test-day security",
+          "quote": "On test day, they must bring the same ID to the test centre."
+        },
+        {
+          "document": "SEC",
+          "at": "Identity verification and test-day security",
+          "quote": "Trained staff and secure systems carefully check their ID to confirm each test taker’s identity matches their registration details."
+        },
+        {
+          "document": "SEC",
+          "at": "Identity verification and test-day security",
+          "quote": "Test takers are required to take a photo, which is checked using biometric technology to help detect impostors"
+        },
+        {
+          "document": "BR",
+          "at": "How are you going to verify my identity on the test day?",
+          "quote": "Part of the verification process is capturing your photo and your finger-scan."
+        }
+      ],
+      "demands": [
+        "identity-check-before-start",
+        "biometric-identity",
+        "candidate-photo-at-check-in"
+      ]
+    },
+    "calculator": {
+      "statement": "No electronic device is allowed in the test room, so no calculator either.",
+      "cites": [
+        {
+          "document": "BR",
+          "at": "What not to bring?",
+          "quote": "all electronic devices"
+        }
+      ]
+    },
+    "paper": {
+      "statement": "The centre provides paper and pencils, and what belongs to the candidate stays outside.",
+      "cites": [
+        {
+          "document": "BR",
+          "at": "What to bring to an IELTS test",
+          "quote": "For the IELTS on Computer test, paper and pencils will also be provided for your use."
+        },
+        {
+          "document": "BR",
+          "at": "What not to bring?",
+          "quote": "all other belongings"
+        }
+      ]
+    },
+    "notes": {
+      "statement": "The candidate writes notes on the sheet with their login details and in the test itself, which saves them.",
+      "cites": [
+        {
+          "document": "IDN",
+          "at": "Can I make notes during the IELTS on computer test?",
+          "quote": "You can also write notes on the login details sheet you receive at the beginning of the test."
+        },
+        {
+          "document": "BC",
+          "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+          "quote": "Your notes will be saved automatically."
+        }
+      ],
+      "demands": ["highlight-and-notes"]
+    },
+    "marks": {
+      "statement": "The candidate highlights text they select.",
+      "cites": [
+        {
+          "document": "BC",
+          "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+          "quote": "left click and drag the cursor over the section of text you want to highlight, then click 'Highlight'."
+        }
+      ],
+      "demands": ["highlight-and-notes"]
+    },
+    "devices": {
+      "statement": "The candidate checks the headphones before Listening.",
+      "cites": [
+        {
+          "document": "TDB",
+          "at": "What if I cannot hear the recording clearly?",
+          "quote": "When it’s time to take the Listening test, check that you can hear the recording clearly."
+        }
+      ],
+      "demands": ["device-check-before-start"]
+    },
+    "breaks": {
+      "statement": "There is no break.",
+      "cites": [
+        {
+          "document": "TD",
+          "at": "Follow the instructions",
+          "quote": "there are no breaks between each section of the test"
+        },
+        {
+          "document": "TDB",
+          "at": "Can you take a break during the IELTS test?",
+          "quote": "There are no breaks during the test."
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "Nobody leaves the room during Listening, between the sections, or in the last 10 minutes of each; whoever leaves at another time hides the screen and gets no time back.",
+      "cites": [
+        {
+          "document": "BR",
+          "at": "Can I leave the test room during the Listening, Reading or Writing sections of the test?",
+          "quote": "Test takers are not permitted to leave the test room"
+        },
+        {
+          "document": "BR",
+          "at": "Can I leave the test room during the Listening, Reading or Writing sections of the test?",
+          "quote": "in the last 10 minutes of each section"
+        },
+        {
+          "document": "BR",
+          "at": "Can I leave the test room during the Listening, Reading or Writing sections of the test?",
+          "quote": "Test takers who leave the test room for any reason will not be permitted extra time to complete the test."
+        },
+        {
+          "document": "IDN",
+          "at": "Understand the IELTS on Computer interface",
+          "quote": "Hide your screen if you need to leave the test room."
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "Test day",
       "statements": [
-        {
-          "statement": "Test takers bring the identification they registered with, which the staff check, and take a photo, which biometric technology checks.",
-          "cites": [
-            {
-              "document": "SEC",
-              "at": "Identity verification and test-day security",
-              "quote": "On test day, they must bring the same ID to the test centre."
-            },
-            {
-              "document": "SEC",
-              "at": "Identity verification and test-day security",
-              "quote": "Trained staff and secure systems carefully check their ID to confirm each test taker’s identity matches their registration details."
-            },
-            {
-              "document": "SEC",
-              "at": "Identity verification and test-day security",
-              "quote": "Test takers are required to take a photo, which is checked using biometric technology to help detect impostors"
-            }
-          ],
-          "demands": [
-            "identity-check-before-start",
-            "biometric-identity",
-            "candidate-photo-at-check-in"
-          ]
-        },
         {
           "statement": "Large item banks keep any two test takers from seeing the same questions.",
           "cites": [
@@ -62,9 +183,15 @@
               "document": "BC",
               "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
               "quote": "when you have one minute left, the top part of the screen changes colour. The tests will automatically stop when the time finishes."
+            },
+            {
+              "document": "IDN",
+              "at": "Understand the IELTS on Computer interface",
+              "quote": "It will flash as a warning when you have 10 or 5 minutes left, and stops automatically when time is up."
             }
           ],
-          "demands": ["time-warning-before-the-end", "time-limit-of-a-part"]
+          "demands": ["time-warning-before-the-end", "time-limit-of-a-part"],
+          "note": "IDN alone names 10 and 5 minutes. A delivery of Provatia warns once, when the minutes that its staff set are left."
         },
         {
           "statement": "The navigation bar marks each question answered; the candidate moves forward and back with the arrows, opens any question by its number, and changes an answer at any time before the end.",
@@ -111,22 +238,6 @@
             }
           ],
           "demands": ["contrast-and-text-size-for-every-candidate"]
-        },
-        {
-          "statement": "The candidate highlights text they select, and writes notes on it, which are saved and which the examiner does not see.",
-          "cites": [
-            {
-              "document": "BC",
-              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
-              "quote": "left click and drag the cursor over the section of text you want to highlight, then click 'Highlight'."
-            },
-            {
-              "document": "BC",
-              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
-              "quote": "Your notes will be saved automatically."
-            }
-          ],
-          "demands": ["highlight-and-notes"]
         }
       ]
     },
@@ -161,7 +272,7 @@
           "demands": ["volume-control"]
         },
         {
-          "statement": "The candidate clicks an option, or more than one where the question asks for them, matches each question with an entry of a list by clicking in a table, or types the words of the recording into a gap.",
+          "statement": "The candidate clicks an option, or more than one where the question asks for them, clicks in a table or moves an entry of a list into its gap, or types the words of the recording into a gap.",
           "cites": [
             {
               "document": "FL",
@@ -175,6 +286,11 @@
               "document": "ST",
               "at": "Listening sample tasks",
               "quote": "For each question, click on the correct space in the table."
+            },
+            {
+              "document": "ST",
+              "at": "IELTS practice experience, Listening, Parts 2 and 3, linked from the page",
+              "quote": "Choose the correct answer and move it into the gap."
             }
           ],
           "demands": ["kinds-of-question"]
@@ -185,7 +301,7 @@
       "screen": "Reading",
       "statements": [
         {
-          "statement": "The candidate chooses an option, True, False, or Not given among them, matches headings and features with the text, or types the words of the text into a gap.",
+          "statement": "The candidate chooses an option, True, False, or Not given among them, gives headings, endings of sentences, features, and paragraphs their places from a list, or types the words of the text into a gap.",
           "cites": [
             {
               "document": "FR",
@@ -291,6 +407,21 @@
             }
           ],
           "demands": ["result-lookup-by-number"]
+        },
+        {
+          "statement": "A candidate who is not happy with a result may ask for a marking anew, whose result comes up to 21 days later.",
+          "cites": [
+            {
+              "document": "CAN",
+              "at": "Requesting a re-mark",
+              "quote": "you can request a review of your score(s) through a service called an Enquiry on Results (EOR)"
+            },
+            {
+              "document": "CAN",
+              "at": "Requesting a re-mark",
+              "quote": "up to 21 days after your application"
+            }
+          ]
         }
       ]
     }

@@ -53,20 +53,28 @@
     }
   },
   "edition": {
-    "edition": "SIMAK Pascasarjana Gelombang 3 for 2026/2027, held on 1 November 2026",
+    "edition": "SIMAK Pascasarjana Gelombang 3 for 2026/2027",
     "cites": [
       {
         "document": "S3",
-        "at": "table Jadwal Ujian",
-        "quote": "1 November 2026"
+        "at": "title",
+        "quote": "Ujian SIMAK Pascasarjana Gelombang 3 TA. 2026/2027"
       }
     ],
     "note": "The sheet takes the graduate test, which sets subtests scored +4, −1, and 0 beside subtests scored +1, 0, and 0 in one sitting; the undergraduate test of the same year scores every subtest +4, −1, and 0."
   },
+  "differs": [
+    "the graduate test is the only one",
+    "the total adds the points of the subtests, since Universitas Indonesia does not publish how they make the result",
+    "how many options a question has, and how the 50 questions of Reading divide among texts, are estimates"
+  ],
   "total": {
     "rule": "sum",
     "maximum": 490,
-    "placeholder": "Universitas Indonesia gives the scoring of each subtest, and how they make the result only behind the account of each applicant at enrollment.ui.ac.id."
+    "placeholder": {
+      "reason": "Universitas Indonesia gives the scoring of each subtest, and how they make the result only behind the account of each applicant at enrollment.ui.ac.id.",
+      "sought": ["S3", "GUIDE", "RESULT", "RUN"]
+    }
   },
   "reported": [
     {
@@ -82,11 +90,6 @@
           "document": "RESULT",
           "at": "first paragraph",
           "quote": "telah diumumkan dan dapat dilihat melalui dashboard masing-masing pendaftar"
-        },
-        {
-          "document": "KAK",
-          "at": "p. 1, Bab 1",
-          "quote": "nilai diberikan secara individu kepada peserta"
         }
       ],
       "note": "Open: the scores stand behind the account of each applicant, so whether they are a total, the points of each subtest, or both is not known. The reference simulation gives the total."
@@ -131,7 +134,10 @@
             {
               "interaction": "choice",
               "choices": 5,
-              "placeholder": "Universitas Indonesia does not publish the number of options of a question.",
+              "placeholder": {
+                "reason": "Universitas Indonesia does not publish the number of options of a question.",
+                "sought": ["S3", "GUIDE", "RUN"]
+              },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -190,6 +196,19 @@
               }
             ]
           },
+          "told": [
+            {
+              "id": "Tes aslinya membolehkan dua lembar kertas kosong untuk coret-coretan.",
+              "en": "The real test allows two blank sheets of paper for working out.",
+              "cites": [
+                {
+                  "document": "S3",
+                  "at": "4. Ujian, Tata Tertib",
+                  "quote": "Peserta Ujian dapat menyiapkan dua (2) lembar kertas HVS kosong untuk coret-coretan."
+                }
+              ]
+            }
+          ],
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
@@ -338,14 +357,19 @@
           "sharing": [
             {
               "questions": [10],
-              "placeholder": "Universitas Indonesia names Vocabulary and Reading Comprehension and publishes no question of it; the reference simulation asks ten questions without a text."
+              "placeholder": {
+                "reason": "Universitas Indonesia names Vocabulary and Reading Comprehension, and publishes neither a question of it nor how many texts it has; the reference simulation asks ten questions without a text, then five on each of eight texts of 300 words.",
+                "sought": ["S3", "GUIDE", "RUN"]
+              }
             },
             {
               "questions": [5, 5, 5, 5, 5, 5, 5, 5],
               "shares": "passage",
               "length": 300,
               "text": "en",
-              "placeholder": "Universitas Indonesia publishes neither the number of texts nor the questions of each; the reference simulation gives each text five."
+              "placeholder": {
+                "$ref": "#/parts/4/sections/0/sharing/0/placeholder"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/3/sections/0/scoring" },

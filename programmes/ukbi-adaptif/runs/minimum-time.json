@@ -1,0 +1,98 @@
+{
+  "title": "Nobody leaves a testlet of Mendengarkan before its recordings have passed, even with every question answered, and it ends by itself then",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "answers": {
+        "DENGAR_SINTAS": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:59+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "dengar-sintas"
+          },
+          "remaining": {
+            "dengar-sintas": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SOSIAL-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "dengar-sosial",
+            "item": "DENGAR_SOSIAL-02"
+          },
+          "remaining": {
+            "dengar-sosial": 519
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:12:39+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "remaining": {
+            "dengar-sosial": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:12:41+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "dengar-tambahan",
+            "item": "DENGAR_TAMBAHAN-01"
+          },
+          "remaining": {
+            "dengar-tambahan": 119
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:14:41+07:00",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kaidah-sintas",
+            "item": "KAIDAH_SINTAS-01"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -24,7 +24,7 @@
     "KEPRI": { "$ref": "../tka/format.json#/documents/KEPRI" }
   },
   "edition": {
-    "edition": "TKA 2026 for SD/MI and SMP/MTs, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026; held in April 2026",
+    "edition": "TKA 2026 for SD/MI and SMP/MTs, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026",
     "cites": [
       {
         "document": "K56",
@@ -45,12 +45,20 @@
         "quote": "Setiap murid mengikuti tes selama dua hari, meliputi Matematika dan Numerasi serta Survei Karakter pada hari pertama, kemudian Bahasa Indonesia dan Literasi serta Survei Lingkungan Belajar pada hari kedua."
       }
     ],
-    "note": "SD/MI and SMP/MTs take the same subjects, times, kinds of question, and scale, each with questions of its own level; one sheet states both. SP1072 sets the next round for 29 March to 8 April 2027, with the same subjects and surveys on the same two days, and gives no times."
+    "note": "SD/MI and SMP/MTs take the same subjects, times, kinds of question, and scale, each with questions of its own level; one sheet states both. SP1072 gives the round of 2027 the same subjects and surveys on the same two days, and no times."
   },
+  "differs": [
+    "the two days are one test, with one practice at its start",
+    { "$ref": "../tka/format.json#/differs/2" },
+    "each question has two versions, while each district decides how many forms it has"
+  ],
   "total": {
     "rule": "sum",
     "maximum": 60,
-    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the two subjects into SCORE, which staff read."
+    "placeholder": {
+      "reason": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the two subjects into SCORE, which staff read.",
+      "sought": ["K56", "SP428"]
+    }
   },
   "reported": [
     {
@@ -136,7 +144,7 @@
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "SP256 gives each day's session a practice of 10 minutes; the reference simulation holds the two days in one test, with one practice at its start."
+        "note": "The reference simulation holds the two days in one test, with one practice at its start."
       },
       "sections": [
         {
@@ -144,8 +152,19 @@
           "title": "Latihan",
           "questions": {
             "count": 3,
-            "placeholder": "Neither K56 nor SP256 says what the ten minutes of practice hold; the reference simulation asks one question of each kind of SD/MI and SMP/MTs."
+            "placeholder": {
+              "reason": "Neither K56 nor SP256 says what the ten minutes of practice hold; the reference simulation asks one question of each kind of SD/MI and SMP/MTs.",
+              "sought": ["K56", "JT26", "SP256", "SIM"]
+            }
           },
+          "told": [
+            {
+              "id": "Tes aslinya berlangsung dua hari: Matematika, lalu Bahasa Indonesia. Setiap hari dimulai dengan latihan 10 menit.",
+              "en": "The real test takes two days: Matematika, then Bahasa Indonesia. Each day begins with 10 minutes of practice.",
+              "cites": [{ "$ref": "#/parts/0/timeLimit/cites/0" }]
+            },
+            { "$ref": "../tka/format.json#/parts/0/sections/0/told/1" }
+          ],
           "questionKinds": [
             {
               "interaction": "choice",
@@ -177,13 +196,10 @@
             {
               "interaction": "match",
               "choices": 2,
-              "cites": [
-                {
-                  "document": "KA47",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
+              "placeholder": {
+                "reason": "A question of this form has several statements, each answered with one of two words (KA47, p. 8). No document says how many questions of a subject have each of the three forms; the reference simulation asks them in turn.",
+                "sought": ["KA47", "K56", "JT26"]
+              },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -237,7 +253,10 @@
           },
           "parallelForms": {
             "count": 2,
-            "placeholder": "K56 leaves the number of parallel forms of a subject to each district, at least one; the reference simulation gives each candidate one of two versions of each question, of its kind and with its answer.",
+            "placeholder": {
+              "reason": "K56 leaves the number of parallel forms of a subject to each district, at least one; the reference simulation gives each candidate one of two versions of each question, of its kind and with its answer.",
+              "sought": ["K56", "JT26"]
+            },
             "demands": ["form-to-blueprint-recorded"]
           },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
@@ -245,13 +264,16 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "The ministry calls its scoring of 2026 classical and does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "placeholder": {
+              "reason": "The ministry calls its scoring of 2026 classical and does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0.",
+              "sought": ["SP428", "K56", "KA47", "JT26"]
+            },
             "demands": ["part-score"]
           },
           "maximum": {
             "points": 30,
             "placeholder": {
-              "$ref": "../tka/format.json#/parts/1/sections/0/maximum/placeholder"
+              "$ref": "#/parts/1/sections/0/scoring/placeholder"
             }
           },
           "scale": {
@@ -268,7 +290,10 @@
           },
           "conversion": {
             "roundTo": 0.01,
-            "placeholder": "SP428 names the scoring of SD/MI and SMP/MTs of 2026 classical, on a scale of 0 to 100, and gives no formula; the reference simulation reports the share of the 30 points earned, times 100, to two decimals.",
+            "placeholder": {
+              "reason": "SP428 names the scoring of SD/MI and SMP/MTs of 2026 classical, on a scale of 0 to 100, and gives no formula; the reference simulation reports the share of the 30 points earned, times 100, to two decimals.",
+              "sought": ["SP428", "K56", "KA47"]
+            },
             "demands": ["scaled-score-from-a-table"]
           }
         }
@@ -299,13 +324,18 @@
           "title": "Survei Karakter",
           "questions": {
             "count": 5,
-            "placeholder": "Neither K56 nor SP256 gives the number of questions of a survey; the reference simulation asks five."
+            "placeholder": {
+              "reason": "The surveys are not published, nor how many questions they have; the reference simulation asks five, each of four options.",
+              "sought": ["K56", "JT26", "SP256"]
+            }
           },
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "The surveys of SD/MI and SMP/MTs are not published; each question of the reference simulation's asks for one of four options."
+              "placeholder": {
+                "$ref": "#/parts/2/sections/0/questions/placeholder"
+              }
             }
           ],
           "scoring": {
@@ -353,15 +383,9 @@
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
               "shares": "passage",
               "length": 200,
-              "cites": [
-                {
-                  "document": "KA47",
-                  "at": "pp. 25 and 36",
-                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
-                }
-              ],
-              "note": {
-                "$ref": "../tka/format.json#/parts/1/sections/0/sharing/0/note"
+              "placeholder": {
+                "reason": "KA47 says how long a text is, 150 to 200 words in SD/MI (p. 9) and 200 to 250 in SMP/MTs (p. 16), and asks three questions on each text of its samples (pp. 25 and 36). It does not say how many texts a test has; the reference simulation asks three questions on each, of the 200 words that both levels know.",
+                "sought": ["KA47", "K56", "JT26"]
               }
             }
           ],

@@ -46,7 +46,7 @@ cargo run --package provatia-programmes -- write-simulations /tmp/simulations sk
 | One, as the suite `simulations` takes it | `pnpm test-with-kernel pnpm --filter @provatia/end-to-end exec playwright test --config simulations skd-cpns` |
 | All, and judge every verdict | The suite `simulations`, in [Commands](#commands) |
 
-Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is presented to an entry whose value names it ([Context of the attempts](../docs/platform-api/examinations.md#context-of-the-attempts)), and SKB CPNS adds the score of SKD, which staff give ([Scores from elsewhere](../docs/platform-api/results.md#scores-from-elsewhere)); both are given to each entry on its page of the examination. Where `cohort-scores.json` stands beside the package, the examination states them before it is published ([Cohort scores](../docs/platform-api/results.md#cohort-scores)).
+Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is presented to an entry whose value names it ([Context of the attempts](../docs/platform-api/examinations.md#context-of-the-attempts)), and SKB CPNS adds the scores of SKD and of an interview, which staff give ([Scores from elsewhere](../docs/platform-api/results.md#scores-from-elsewhere)); both are given to each entry on its page of the examination. Where `cohort-scores.json` stands beside the package, the examination states them before it is published ([Cohort scores](../docs/platform-api/results.md#cohort-scores)).
 
 ## Layout
 
@@ -62,30 +62,30 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 
 | Directory | Testing programme | Owners |
 |---|---|---|
-| `seleksi-kedinasan/` | Seleksi Kedinasan, the selection of the schools of ministries and agencies: its SKD on CAT BKN, and the Seleksi Lanjutan of PKN STAN | Kementerian PANRB, which sets the format, BKN, which runs SKD, and PKN STAN, which sets its further tests |
-| `simak-ui/` | SIMAK UI, the entrance test of Universitas Indonesia, in its graduate form: PEKA and English | Universitas Indonesia; the developers of Safe Exam Browser for the browser it requires |
-| `skb-cpns/` | SKB CPNS, the Seleksi Kompetensi Bidang of Calon Pegawai Negeri Sipil, on CAT BKN | Kementerian PANRB, which sets the format, and BKN, which runs the test |
-| `skd-cpns/` | SKD CPNS, the Seleksi Kompetensi Dasar of Calon Pegawai Negeri Sipil, on CAT BKN | Kementerian PANRB, which sets the format, and BKN, which runs the test |
-| `ielts-for-ukvi/` | IELTS for UKVI, in its Academic and General Training forms | The IELTS partners |
-| `ielts-general-training/` | IELTS General Training, on computer: Listening, Reading, and Writing | The IELTS partners |
-| `jft-basic/` | JFT-Basic, the Japan Foundation Test for Basic Japanese | The Japan Foundation; Prometric, which delivers it and publishes the messages of its screen |
-| `jlpt/` | JLPT, the Japanese-Language Proficiency Test, at level N5 | The Japan Foundation and Japan Educational Exchanges and Services |
-| `pppk/` | PPPK, the Seleksi Kompetensi of Pegawai Pemerintah dengan Perjanjian Kerja, on CAT BKN | Kementerian PANRB, which sets the format, and BKN, which runs the test |
 | `eps-topik/` | EPS-TOPIK, the Korean test of the Employment Permit System | HRD Korea, and KP2MI, which announces and hosts it in Indonesia |
 | `ielts-academic/` | IELTS Academic, on computer: Listening, Reading, and Writing | The IELTS partners: British Council, IDP IELTS, and Cambridge University Press & Assessment |
+| `ielts-for-ukvi/` | IELTS for UKVI, in its Academic and General Training forms | The IELTS partners |
+| `ielts-general-training/` | IELTS General Training, on computer: Listening, Reading, and Writing | The IELTS partners |
+| `jft-basic/` | JFT-Basic, the Japan Foundation Test for Basic Japanese | The Japan Foundation; Prometric, which delivers it and publishes its rules and the messages of its screen |
+| `jlpt/` | JLPT, the Japanese-Language Proficiency Test, at level N5 | The Japan Foundation and Japan Educational Exchanges and Services, and the test's hosts in Indonesia |
+| `pppk/` | PPPK, the Seleksi Kompetensi of Pegawai Pemerintah dengan Perjanjian Kerja, on CAT BKN | Kementerian PANRB, which sets the format, BKN, which runs the test, and Kementerian Sosial, which recruited teachers by it in 2026 |
 | `pte-academic/` | PTE Academic, as taken after 7 August 2025 | Pearson |
+| `seleksi-kedinasan/` | Seleksi Kedinasan, the selection of the schools of ministries and agencies: its SKD on CAT BKN, and the Seleksi Lanjutan of PKN STAN | Kementerian PANRB, which sets the format, BKN, which runs SKD, PKN STAN, which sets its further tests, and BPSDM Perhubungan, which selects for the schools of transport |
+| `simak-ui/` | SIMAK UI, the entrance test of Universitas Indonesia, in its graduate form: PEKA and English | Universitas Indonesia; the developers of Safe Exam Browser for the browser it requires |
+| `skb-cpns/` | SKB CPNS, the Seleksi Kompetensi Bidang of Calon Pegawai Negeri Sipil, on CAT BKN | Kementerian PANRB, which sets the format, BKN, which runs the test, and BPKP, whose psychological test stands for those that agencies add |
+| `skd-cpns/` | SKD CPNS, the Seleksi Kompetensi Dasar of Calon Pegawai Negeri Sipil, on CAT BKN | Kementerian PANRB, which sets the format, BKN, which runs the test, and Kementerian Kesehatan, which publishes the decree on doctors |
+| `tbs-lpdp/` | TBS LPDP, the Tes Bakat Skolastik of the scholarships of Lembaga Pengelola Dana Pendidikan | Lembaga Pengelola Dana Pendidikan |
 | `tka/` | TKA, the Tes Kemampuan Akademik, at the levels of SMA/MA and SMK/MAK | Kementerian Pendidikan Dasar dan Menengah, and its Pusat Asesmen Pendidikan |
 | `tka-sd-smp/` | TKA at the levels of SD/MI and SMP/MTs | The same |
-| `ukbi-adaptif/` | UKBI Adaptif, the Uji Kemahiran Berbahasa Indonesia, in its three packages | Badan Pengembangan dan Pembinaan Bahasa |
-| `tbs-lpdp/` | TBS LPDP, the Tes Bakat Skolastik of the scholarships of Lembaga Pengelola Dana Pendidikan | Lembaga Pengelola Dana Pendidikan |
-| `toeic/` | TOEIC Listening and Reading, and TOEIC Speaking and Writing | ETS |
 | `toefl-ibt/` | TOEFL iBT, as updated from 21 January 2026 | ETS |
 | `toefl-itp/` | TOEFL ITP Level 1 | ETS |
+| `toeic/` | TOEIC Listening and Reading, and TOEIC Speaking and Writing | ETS, and IIBC, which gives the test in Japan |
+| `ukbi-adaptif/` | UKBI Adaptif, the Uji Kemahiran Berbahasa Indonesia, in its three packages | Badan Pengembangan dan Pembinaan Bahasa |
 | `utbk-snbt/` | UTBK SNBT, the Ujian Tulis Berbasis Komputer of Seleksi Nasional Berdasarkan Tes | Panitia SNPMB |
 
 ## What the check checks
 
-What the [spec](../openspec/specs/programmes/coverage/spec.md) asks of these files; that each has the members that its [types](#format-sheet) know, and no blank text; and that nothing in them is unused or unknown: a document that no value cites, a demand that no sheet names, a script that no verdict names, a name for an outcome that the test does not declare.
+What the [spec](../openspec/specs/programmes/coverage/spec.md) asks of these files; that each has the members that its [types](#format-sheet) know, and no blank text; and that nothing in them is unused or unknown: a document that no value names, a demand that no sheet names, a script that no verdict names, a name for an outcome that the test does not declare.
 
 A problem is printed as the file, the [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) of the value in it, and what is wrong.
 
@@ -102,13 +102,14 @@ Each value of a format sheet, and each statement of a journey sheet, carries:
 | Member | Contents |
 |---|---|
 | `cites` | The documents it is drawn from, each by its key as `document`, the place in it as `at`, such as a page or an article, and a short `quote` where it helps, which holds the number of a time, of a scale, and of a pass mark |
-| `placeholder` | In place of `cites`, for a value that the owner keeps to itself and a reference simulation needs: the reason |
+| `placeholder` | In place of `cites`, for a value that the owner keeps to itself and a reference simulation needs: the `reason`, which begins with `Unconfirmed: ` and names the source where only others tell the value and the owner upholds nothing better; and, as `sought`, the owner's documents that were looked through for it. Owners publish in more places than their handbook: research, statistics, samples, practice books, and the pages of a region |
+| `unsaid` | In place of both, in the `day` of a journey sheet: the documents that were looked through and do not say it |
 | `demands` | The identifiers of the demands it makes, where it makes one |
 | `note` | What a reader needs beside the value, such as another document of the owner that disagrees with it |
 
 ## Journey sheet
 
-A statement says what the candidate can do or what happens on a screen: how an answer is given, where the candidate may move, what the time does, or which tools there are. It never says how a screen looks. It cites the documents of the format sheet beside it.
+Its `day` answers what a candidate asks of the day of the test, and its `screens` say what they can do and what happens on each: how an answer is given, where they may move, what the time does, or which tools there are. It never says how a screen looks. It cites the documents of the format sheet beside it.
 
 ## References
 
@@ -118,7 +119,7 @@ Where the owner says that two testing programmes share a value, or a sheet has o
 
 A run is a script or a run in a browser. A script is a runtime fixture of the [conformance suite](../conformance/README.md#runtime-fixtures) run on the test of the reference simulation, and so without a `subject`: its `title`, which says what it shows, its `session`, and its `steps`, each input at its time and with the state expected after it, so a part of 100 minutes ends in a run of milliseconds. Its `scenarios` name what of the specs it alone shows, and it cites nothing, since the format sheet does. `grep '"title"' programmes/*/runs/*.json` lists what every script shows. `run` passes each to the adapter as the conformance runner passes a fixture, and compares what the adapter reports in the same way.
 
-A step may answer whole sections in place of its `input`: its `answers` gives a section, by its identifier, the letter of the option chosen for each question in turn, or a dot for one left unanswered.
+A step may answer whole sections in place of its `input`: its `answers` gives a section, by its identifier, the letter of the option or of the underlined part chosen for each question in turn, or a dot for one left unanswered.
 
 ```json
 { "at": "2027-01-11T08:15:40+07:00", "answers": { "TWK": "ABCDE.........................", "TKP": "C............................................" } }
@@ -134,7 +135,7 @@ A verdict `met` holds when each of its runs passes, and `unmet` when one of them
 
 ## Coverage matrix
 
-`coverage-matrix.md` names each testing programme that Provatia simulates, every demand of it `met`, and lists for any other the demands not met; it states whether every practice demand is met. Its table of verdicts has a row for each demand and a column for each programme and one for practice demands: a cell holds the verdict, `no run` where no verdict judges a demand the programme makes, and nothing where the programme makes none. The demands outside a simulation, those met with an exception, what the [test templates](#test-templates) leave out, and the placeholders of each format sheet, those sharing a reason in one row, stand apart. It is the statement of what the simulations cover, kept current by the check; what the owners' material did not show is [below](#what-the-owners-material-did-not-show).
+`coverage-matrix.md` names each testing programme that Provatia simulates, every demand of it `met`, and lists for any other the demands not met; it says how each simulation still differs from the real test; it states whether every practice demand is met. Its table of verdicts has a row for each demand and a column for each programme and one for practice demands: a cell holds the verdict, `no run` where no verdict judges a demand the programme makes, and nothing where the programme makes none. The demands outside a simulation, those met with an exception, what the [test templates](#test-templates) leave out, and the placeholders of each format sheet, those sharing a reason in one row, stand apart. It is the statement of what the simulations cover, kept current by the check; what the owners' material did not show is [below](#what-the-owners-material-did-not-show).
 
 Its table "Written or imported" states which questions of each reference simulation staff write themselves in the editor, and which only its import brings, as the assessment platform says by reading a question and writing it again. The first item of each kind of a section speaks for the others. It is read without its weights of item response theory, which have a row of their own.
 
@@ -150,13 +151,15 @@ A question has the shape of the task it stands for: what is given, the interacti
 | `items/<section>-<n>.xml` | The item whose first question is the `n`-th of the section, or `items/<section>-<n>-<v>.xml` its `v`-th version in a section of `parallelForms`, each version the same |
 | `images/figure.svg` | The figure of the questions that show one |
 | `images/circle.svg`, `square.svg`, `triangle.svg`, `cross.svg` | The options of the questions whose options are figures |
-| `media/recording.wav`, `media/recording-after-<s>.wav` | The recording of the questions and the parts that play one: 10 seconds of a tone that sounds and rests by turns, after `s` seconds of silence where the sheet states `silentSeconds` |
+| `media/recording-<n>.wav`, `media/recording-<n>-after-<s>.wav` | A recording: `n` seconds of a tone that sounds and rests by turns, after `s` seconds of silence where the sheet states `silentSeconds` |
 | `stimuli/<section>-<n>-<what>.xml` | The stimulus of a group of questions whose first is the `n`-th of the section, to which each of them refers: their `passage`, `recording`, or `schedule`, in words written for this repository |
 | `stimuli/<part>-recording.xml` | The stimulus that holds the one recording of a part, to which each of its questions refers: it starts by itself and offers no control that would pause it or play it again |
 | `modules/recording.js` | The module of the recording interaction, for a player that does not run its own: it records once the candidate starts it, where that player gives it the microphone ([`recording.js`](../crates/provatia-authoring/src/questions/recording.js)) |
 | `imsmanifest.xml` | The manifest of them all |
 
-These are the simulation's `package/`. Beside it, `write-simulations` writes `cohort-scores.json` where the sheet states a `cohortScore`: the `cohort_scores` that an examination of the simulation states, as the [platform API](../docs/platform-api/results.md#cohort-scores) takes them, one for each outcome `_COHORT`. A `standardised` one standardises the section's or the score's points; an `irt_2pl` one estimates the ability from the items of its section alone, or, for a score of several sections, from those of the whole test, and none for a score that a marker gives. Each is placed on the sheet's mean and standard deviation. The browser runs give the file to the examination before its publication, on the screen of its cohort scores.
+These are the simulation's `package/`. Beside it, `write-simulations` writes `cohort-scores.json` where the sheet states a `cohortScore`: the `cohort_scores` that an examination of the simulation states, as the [platform API](../docs/platform-api/results.md#cohort-scores) takes them, one for each outcome `_COHORT`. A `standardised` one standardises the section's or the score's points; an `irt_2pl` one estimates the ability from the items of its section alone, or, where scores have several sections, one ability from those of the whole test, `SCORE_COHORT`; a score that a marker gives has none. Each is placed on the sheet's mean and standard deviation. The browser runs give the file to the examination before its publication, on the screen of its cohort scores.
+
+Above the questions of each section the test tells a candidate, in Indonesian and in English, which of the values they meet there are placeholders, and so estimates of the simulation, and what the sheet's `told` says of the real test. [`directions.rs`](../tools/provatia-programmes/src/package/directions.rs) has the words.
 
 What each kind of question looks like, and which of its answers are right, stands where the writer makes it, in [`question.rs`](../tools/provatia-programmes/src/package/question.rs) and [`right_parts.rs`](../tools/provatia-programmes/src/package/right_parts.rs).
 
@@ -166,16 +169,16 @@ A sheet names the outcomes of the test in its `reported`, `levels`, and `rank`, 
 
 | Outcome | Holds |
 |---|---|
-| `<section>`, `<score>` | The points of a section with a maximum, and of a score of several sections |
-| `<section>_SCALED`, `<score>_SCALED` | The same on its scale, where it has a conversion |
-| `<section>_COHORT`, `<score>_COHORT` | Where the sheet has a `cohortScore`, the score that the assessment platform computes, from the points of all candidates or from the answers of one |
-| `<outcome>_LEVEL` | The level that a score reaches, where the sheet has `levels` of it |
+| `<section>`, `<score>` | The points of a section with a maximum, and of a score of several sections, or, where the sheet states `questionMarks`, the marks that these count for |
+| `<section>_SCALED`, `<score>_SCALED` | The same on its scale, where it has a conversion; what the scale has as `unanswered`, for a candidate who answered none of its questions |
+| `<section>_COHORT`, `<score>_COHORT`, `SCORE_COHORT` | Where the sheet has a `cohortScore`, the score that the assessment platform computes, from the points of all candidates or from the answers of one |
+| `<outcome>_LEVEL`, or `<outcome>_<ending>` | What a score gives by the table of `levels` of it: its level, or, by one with an `ending` of its own, another score |
 | `SCORE` | The total |
-| `PASS` | Whether each score with a threshold reaches it |
+| `PASS` | Whether each score with a threshold reaches it; NULL where one is NULL and the others reach theirs |
 | The identifier of `stages` | The final score across the stages |
-| The identifier of an `earlier` stage | The score of that stage, which staff give each entry under its title |
+| The identifier of a score `given` to `stages` | The score of another stage, which staff give each entry under its title |
 
-A score, and its level, is NULL for a candidate who was given none of its parts.
+A score, and its level, is NULL for a candidate who was given none of its parts, and each score that a candidate reads for one who answered nothing in a group of parts that `needsAnswers` names.
 
 ## Test templates
 
@@ -205,66 +208,61 @@ A template departs from the test of the reference simulation in this:
 | A page of instructions | Kept in its place, with its least time, as a section of 0 questions; the page is the same in every template |
 | Another section that does not count, such as practice or a survey | Left out |
 | `parallelForms` | One version of each question |
-| `questionMinimumTime`, and the `questionTimeLimit` beside it | Left out, since both rest on the length of the simulation's recording; the time of the part stays |
-| The items of a section | None; where each question has a weight or a time of its own, a reference for each, whose `href` names no file |
-| A score, a level, or a label a candidate reads, of a section left out | Left out, and so is a total that combines nothing kept; a total of every section is of those kept |
-| A cohort score by `irt_2pl` | `standardised`, since an author's questions carry no parameters |
+| `told` | Left out, since it is a rule of the owner's test, and none of an author's |
+| `needsAnswers` | Left out, since it asks for the answers to each question, and an author has yet to write these |
+| `questionMinimumTime`, and a `questionTimeLimit` beside it or `afterRecording` | Left out, since they rest on the length of the simulation's recordings; the time of the part stays |
+| The items of a section | None; where each question has marks or a time of its own, a reference for each, whose `href` names no file |
+| A score, a level, or a label a candidate reads, of a section left out | Left out, and so is a total that combines nothing kept; a total of every section is of those kept, and a total or a final score with a form for each choice of parts is that of the parts kept |
+| A cohort score | Left out where no candidate reads it; one by `irt_2pl` is `standardised`, since an author's questions carry no parameters |
 
-`cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, without the times of a question that a template leaves out, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
+`cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, without the questions and the times that a template leaves out, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
 
 ## What the owners' material did not show
 
 | Testing programme | Not read | Why |
 |---|---|---|
-| SKD CPNS, SKB CPNS, Seleksi Kedinasan, and PPPK | The decrees and regulations of Kementerian PANRB on `data-jdih.menpan.go.id`, on 25 December 2026 | The ministry's name servers know no such host. The Internet Archive's copies of the decrees on CPNS and on Seleksi Kedinasan, of 16 December and 13 October 2026, hold each quote; of the others it has none |
-| SKD CPNS, SKB CPNS, Seleksi Kedinasan, and PPPK | The pages of `menpan.go.id`, again on 25 and 26 December 2026 | Read on 22 December; on these two days it answered no request. The Internet Archive's copies of the pages on CAT and on the thresholds of PPPK bear their quotes; of the announcements of the CPNS schedule of 2026 and of PPPK in Yogyakarta it has none |
-| SKD CPNS, SKB CPNS, and Seleksi Kedinasan | From how many questions those of a candidate are drawn | The ministry's page on CAT gives each candidate other questions than their neighbour, and no document read says how many there are; the simulation gives every candidate the same ones, each in an order of their own |
-| SKD CPNS | BKN's CAT simulation, `https://cat.bkn.go.id/simulasi` | It asks for an account and a captcha |
-| SKD CPNS | The FAQ of SSCASN, `https://sscasn.bkn.go.id/faq` | Its page is drawn by a script and served no text |
-| SKD CPNS | BKN's videos of the technical briefing and of the live score | Videos were not watched |
-| TKA | The question screens of Ayo Coba TKA | They open only after a login, which was not made |
-| TOEFL ITP | The Bring Your Own Proctor procedures for a test at home | The administering institution hands them out, and ETS publishes no copy |
-| TOEFL ITP | A tutorial or a description of the screens of the digital Level 1 and Level 2 | None was found on ETS's hosts |
-| TOEFL ITP | The interactive sample of the Speaking test | A web application that was not run; its transcript was read |
-| TOEFL ITP | A practice test of Level 2 | ETS sells it, and publishes no free copy |
+| EPS-TOPIK | Whether the tablets of Indonesia show the score at the end | The manual of the tablet's application shows an end with a score to view and one without, and no document read says where each is used; the journey sheet states both |
+| EPS-TOPIK | The attachments of KP2MI's announcements | By their names, lists of candidates and of those who passed, and a guide to printing the exam card; they were not opened |
 | IELTS Academic | The British Council's pages on highlighting and notes | They redirect to the page of IELTS on computer, and survive only as its videos |
-| IELTS Academic | The guides that the page for organisations links under `ielts.org/cdn/ielts-guides/` | They answer 404; copies under `ielts-downloadable-assets/` were read |
-| IELTS Academic and General Training | Academic's single-task samples, the practice test of Writing on Paper, the Speaking sample tasks, and IELTS Ready | Not opened, though only IELTS Ready is behind an account; on 25 December 2026 the practice experience of Listening, Reading, and Academic Writing was walked through part by part, and five single tasks of General Training were opened |
-| IELTS Academic, General Training, and for UKVI | `takeielts.britishcouncil.org`, on 21, 22, and 25 December 2026 | It answered no request; its copy of 12 December 2026 in the Internet Archive was read |
-| TOEFL iBT | The online practice tests | They open with an agreement not to disclose or otherwise use their questions, instructions, or other material, which recording their screens here would be; the agreement was not accepted, and the sheets rest on ETS's public documents |
-| TOEFL iBT | The interactive sample | A web application that was not run |
-| TOEFL iBT | The flyer for students, "Test at a Glance", and the lesson plan of Speaking | Their PDFs hold no text |
+| IELTS Academic, General Training, and for UKVI | The practice tests of IELTS Ready | They are behind an account |
+| IELTS Academic, General Training, and for UKVI | `takeielts.britishcouncil.org`, from 21 to 27 December 2026 | It answered no request; its copy of 12 December 2026 in the Internet Archive was read |
+| JFT-Basic | The "Operating Guide" video | Videos were not watched |
+| JFT-Basic | The real test screen | Only the images of the samples and the owner's slides were read |
+| JLPT | The pages and booklets of `jlpt.jp`, and the answers of the hosts in Indonesia on `jlptonline.or.id` | Neither opened on 27 December 2026; read in the Internet Archive's copies of April to November 2026 |
+| JLPT | The sample booklets of N4 to N1 | Not opened; furigana are stated of N5 alone |
+| PPPK | The decree of the selection of Sekolah Rakyat, Keputusan Menteri PANRB Nomor 215 Tahun 2026 | The announcement of Kementerian Sosial names it, and no public body was found to publish it; the sheet holds the national format of 2024 |
 | PTE Academic | The screens of the test | Pearson's guides of tips picture some; no tutorial of the test was found, and its practice tests are behind an account |
 | PTE Academic | Pearson's videos | Videos were not watched |
-| PTE Academic | The weight of a question, the table from points to 10 to 90, and the Skills Profile | Pearson says that its points and its scores differ, and publishes neither; the sheet holds placeholders, and leaves the profile out |
-| TKA | The booklet that invigilators read aloud | Not found online |
-| TBS LPDP | The points of an answer, the greatest score, and the least score that passes | No document of LPDP read gives them; the sheet holds placeholders |
-| TBS LPDP | The least time of each subtest | The guide says that each has one; its pictures give 5 minutes for the try-out and more than 18 for a test of 40 questions, and the sheet holds a placeholder |
-| TBS LPDP | The screens as they are today | The guide's pictures are of 2022, of 2024, and without a date, and some are of another test |
-| TBS LPDP | The guide of Tahap 2 of 2026 | It stands in the account of each applicant; the sheets rest on that of Tahap 1 |
-| TBS LPDP | The help site `bantuan.lpdp.kemenkeu.go.id` | Its certificate is of another host, so it was not opened |
-| UTBK SNBT | The question screen of the practice site of 2025 | The Internet Archive holds only its redirections, and the site no longer answers |
-| UTBK SNBT | The owner's videos of the conduct of UTBK | Videos were not watched |
-| UTBK SNBT | Whether Literasi Ilmu Pengetahuan of 2027 has one score or two | The certificate of 2026 gives Literasi dalam Bahasa Indonesia two, Saintek and Soshum, and no document of 2027 shows a certificate |
-| Seleksi Kedinasan | The number of questions, the time, and the scoring of TPA, TBI, and the psychological test of PKN STAN | No document of PKN STAN read gives them; the sheet holds placeholders |
+| PTE Academic | What the marks of some kinds of question are adjusted by, the line from marks to 10 to 90, and the Skills Profile | Pearson publishes the marks of each kind, and none of these; the sheet holds placeholders, and leaves the profile out |
+| Seleksi Kedinasan | The questions of TPA, TBI, and the psychological test of PKN STAN, their number, time, and scoring | No document of PKN STAN read gives them; the sheet holds placeholders |
 | Seleksi Kedinasan | The screens of the further tests of each school | No document of a school read shows them |
 | SIMAK UI | The question screen, the movement within a subtest, and the end | No page of Universitas Indonesia read shows them; its simulation is behind the applicant's account |
 | SIMAK UI | How the scores of the subtests make the result | Only behind the applicant's account at `enrollment.ui.ac.id`; the total is a placeholder |
-| UKBI Adaptif | The questions of the two public samples, `https://ukbi.kemendikdasmen.go.id/simulasi` | They open past a form that asks for a name, a profession, and an answer to a check against automated readers; the start page names three sections, of 20 questions in all and of 30 for a deaf candidate, and a summary of results at the end |
-| UKBI Adaptif | The answers that lead from a testlet to an easier, an equal, or a harder one, and the parameters of the items | Badan Bahasa's guide for candidates of 2023 draws the levels and the ways between them, and gives neither; the sheet holds placeholders |
-| JFT-Basic | The "Operating Guide" video | Videos were not watched |
-| JFT-Basic | The real test screen | Only the images of the samples and the owner's slides were read |
-| JLPT | The pages of `jlpt.jp` on results, points, and common questions | Closed for maintenance from 19 December 2026, and still on the 25th; read in the Internet Archive's copies of August to October 2026 |
-| JLPT | The sample booklets of N4 to N1 | Not opened; furigana are stated of N5 alone |
-| EPS-TOPIK | The Open Test files and the attachments of KP2MI's announcements | The links of the first run scripts; the second are the schedules of candidates and a guide to printing the card, by their names, and were not opened |
-| EPS-TOPIK | Whether the tablet shows a score at the end of the real test | HRD Korea's demonstration shows none; the manual of the tablet's application, under Unconfirmed, shows an end with a score to view and one without |
-| EPS-TOPIK | The screens of the tablet itself | HRD Korea shows the demonstration of the test on a computer alone, from which the sheet takes a final answer, a Listening that moves on by itself, and an end once every question is answered |
-| TOEIC | ETS's own screens of the computer form of Listening and Reading | Only ETS Global's handbook describes them |
-| TOEIC | A handbook of 2026 on a host of ETS | A Czech university keeps the handbook of ETS EMEA of 8 July 2026, which says the same of every screen the sheet cites; the sheet cites the one of 20 August 2025, which ETS hosts |
-| TOEIC | How the first unit of the adaptive version leads to the second, and a shorter TOEIC 4-Skills | The handbook gives no rule; the shorter test, announced for August 2026, is told of by test centres and news alone |
 | SKB CPNS | A screen of the score of SKB | No document of BKN read shows one apart from that of SKD |
-| SKB CPNS | The number of questions, the time, and the scoring of a psychological test an agency adds | Kementerian PANRB names the test and its weight alone; the sheet holds placeholders |
-| PPPK | The decree of the selection of Sekolah Rakyat of 2026 | Not found in the legal database of Kementerian PANRB, whose search is drawn by a script |
+| SKB CPNS | The number of questions, the time, and the scoring of the psychological test of BPKP | Its announcement gives the weight and the least score alone; the sheet holds placeholders |
+| SKD CPNS | BKN's CAT simulation, `https://cat.bkn.go.id/simulasi` | It asks for an account and a captcha |
+| SKD CPNS | The FAQ of SSCASN, `https://sscasn.bkn.go.id/faq` | Its page is drawn by a script and served no text |
+| SKD CPNS | BKN's videos of the technical briefing and of the live score | Videos were not watched |
+| SKD CPNS, SKB CPNS, and Seleksi Kedinasan | From how many questions those of a candidate are drawn | The ministry's page on CAT gives each candidate other questions than their neighbour, and no document read says how many there are; the simulation gives every candidate the same ones, each in an order of their own |
+| SKD CPNS, SKB CPNS, Seleksi Kedinasan, and PPPK | The decrees and regulations of Kementerian PANRB on `data-jdih.menpan.go.id`, from 25 to 27 December 2026 | The ministry's name servers know no such host. What the sheets cite stands in the copies of `casn.pertanian.go.id` (K674), `jdih.kemenkoinfra.go.id` (P18), `peraturan.bpk.go.id` (P13), and `kepegawaian.tanimbar.go.id` (K347 and K348), and in the Internet Archive's of 13 October 2026 (K406) |
+| TBS LPDP | The points of an answer, the greatest score, and the least score that passes | No document of LPDP read gives them, nor its help site, `bantuanlpdp.kemenkeu.go.id`; the sheet holds placeholders |
+| TBS LPDP | The least time of each subtest | The guide says that each has one; its pictures give 5 minutes for the try-out and more than 18 for a test of 40 questions, and the sheet holds a placeholder |
+| TBS LPDP | The screens as they are today | The guide's pictures are of 2022, of 2024, and without a date, and some are of another test |
+| TBS LPDP | The guide of Tahap 2 of 2026 | It stands in the account of each applicant; the sheets rest on that of Tahap 1 |
+| TKA | The question screens of Ayo Coba TKA | They open only after a login, which was not made |
+| TKA | The booklet that invigilators read aloud | Not found online |
+| TOEFL iBT | The online practice tests | They open with an agreement not to disclose or otherwise use their questions, instructions, or other material, which recording their screens here would be; the agreement was not accepted, and the sheets rest on ETS's public documents |
+| TOEFL iBT | The interactive sample | A web application that was not run |
+| TOEFL ITP | The Bring Your Own Proctor procedures for a test at home | The administering institution hands them out, and ETS publishes no copy |
+| TOEFL ITP | A tutorial or a description of the screens of the digital Level 1 and Level 2 | None was found on ETS's hosts |
+| TOEIC | ETS's own screens of the computer form of Listening and Reading | Only ETS Global's handbook describes them |
+| TOEIC | How the first unit of the adaptive version of Listening and Reading leads to the second | The handbook gives no rule |
+| UKBI Adaptif | The questions of the two public samples, `https://ukbi.kemendikdasmen.go.id/simulasi` | They open past a form that asks for a name, a profession, and an answer to a check against automated readers; the start page names three sections, of 20 questions in all and of 30 for a deaf candidate, and a summary of results at the end |
+| UKBI Adaptif | The answers that lead from a testlet to an easier, an equal, or a harder one, the parameters of the items, and how Menulis and Berbicara are rated | Badan Bahasa's guide for candidates of 2023 draws the levels and the ways between them, and its guidelines of 2020 bind the raters to keep their parameters secret; the sheet holds placeholders |
+| UKBI Adaptif | How many questions Membaca has | The page on the parts of the test says 40, which the sheet takes, and that of common questions 30 |
+| UTBK SNBT | The question screen of the practice site of 2025 | The Internet Archive holds only its redirections, and the site no longer answers |
+| UTBK SNBT | The owner's videos of the conduct of UTBK | Videos were not watched |
+| UTBK SNBT | Whether Literasi Ilmu Pengetahuan of 2027 has one score or two | The certificate of 2026 gives Literasi dalam Bahasa Indonesia two, Saintek and Soshum, and no document of 2027 shows a certificate |
 
 The only document of the owners that shows the screens of CAT BKN is BKN's guide for committees of 2018, of 100 questions in 90 minutes. The journey sheets of SKD CPNS, SKB CPNS, PPPK, and Seleksi Kedinasan take their screens from it, which BKN wrote for the CPNS selection, and their counts and times from the decrees.
 
@@ -281,15 +279,13 @@ These testing programmes have no sheets until their owners publish their format 
 
 ## Unconfirmed
 
-Facts found only outside the owners' documents. None is a value of a sheet or makes a demand.
+Facts found only outside the owners' documents, which are no value of a sheet and make no demand. One that a reference simulation takes all the same is a placeholder, and stands in the [coverage matrix](coverage-matrix.md).
 
 | Testing programme | Fact | Found in |
 |---|---|---|
 | SKD CPNS | A button "Ragu-ragu" that marks a question as doubtful | Tutoring and news sites |
 | SKD CPNS | BKN's simulation is the same as the test | News sites |
 | PPPK | At the time limit, the application closes by itself, beyond taking the answers as they stand | A news site, 2022 |
-| UTBK SNBT | Login by participant number and NISN, a tutorial, white and green boxes in the list of questions, a stop at the time limit, and no early end | A rules sheet of one Pusat UTBK, whose author is not named |
+| UTBK SNBT | Come 30 minutes before the start, after which nobody is let in; no calculator, paper, book, telephone, watch, or camera; login by participant number and NISN, a tutorial, white and green boxes in the list of questions, and a stop at the time limit; in the first and the last, nobody leaves the room before the end | The rules for 2026 of three centres: [ISI Yogyakarta](https://www.isi.ac.id/wp-content/uploads/2026/04/TATA-TERTIB-UTBK-2026-1.pdf), [Universitas Tadulako](https://untad.ac.id/wp-content/uploads/2026/04/TATIB-UTBK-SNBT-2026-.pdf), and [Universitas Diponegoro](https://utbk.undip.ac.id/tata-tertib-ujian/) |
 | UTBK SNBT | Scoring by item response theory, and no points taken for a wrong answer | News and tutoring sites |
-| TKA | 25 questions in each chosen subject of 2026, where the ministry's plan of February 2026 has 30 | A news site, 29 May 2026 |
 | TKA | A button "Ragu-ragu", a list of white and blue boxes, the time at the top, and "Selesai" on the last question | A news site's walk through the simulation of the Asesmen Nasional |
-| EPS-TOPIK | On the tablet: Reading and Listening in one list of 40 questions with Previous and Next, answered ones in blue; a recording that the candidate starts and hears twice in a row, with no other question open while it plays; an image enlarged with two fingers; the answers submitted from 30 minutes after the start, and by themselves at the end of the time | The manual of the examinee's application, © 2022 of its maker NSDevil, on the site of Sri Lanka's bureau of foreign employment, `slbfe.lk` |

@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
 use super::{questions, section_named};
-use crate::format_sheet::{FormatSheet, Trait};
+use crate::format_sheet::{FormatSheet, Section, Trait};
 use crate::sheets::Programme;
 use crate::templates::{self, Template, Templates};
 use crate::{package, scripts};
@@ -154,12 +154,14 @@ impl Attempt {
 }
 
 /// A filled template that a candidate takes beside its simulation, without
-/// the test parts it lacks.
+/// the test parts and the questions it lacks.
 struct Beside<'a> {
     filled: &'a Filled,
     /// The test parts it has that the candidate of the script did not
     /// choose, by its names.
     unchosen: Vec<String>,
+    /// Whether it has all the parts that this candidate takes, and no other.
+    is_whole: bool,
     /// The attempt, from the first test part on that it has.
     attempt: Option<Attempt>,
     /// The traits of each question that the simulation scores by them.
@@ -234,19 +236,25 @@ impl Beside<'_> {
         }
     }
 
-    /// Applies `input`, which the candidate gave in `part` of the simulation,
-    /// where it concerns a test part or an outcome of the template, and says
-    /// whether the runtime accepted it.
-    fn apply(&mut self, input: &Value, part: Option<&String>, at: &str) -> Option<bool> {
+    /// Applies `input`, which the candidate gave at the question `item` of
+    /// `part` of the simulation, where it concerns a test part, a question, or
+    /// an outcome of the template, and says whether the runtime accepted it.
+    fn apply(
+        &mut self,
+        input: &Value,
+        (part, item): (Option<&str>, Option<&str>),
+        at: &str,
+    ) -> Option<bool> {
         let now = self.time(at);
         let input = &self.marked(input);
         let attempt = self.attempt.as_mut()?;
-        let names = &self.filled.names;
+        let has = |name: &str| self.filled.names.contains_key(name);
         let concerns = match (input["type"].as_str()?, input["item"].as_str()) {
-            ("externalScore", Some(item)) => names.contains_key(item),
+            ("externalScore", Some(item)) => has(item),
             ("externalScore", None) => attempt.value(input["outcome"].as_str()?).is_some(),
             ("endTest", _) => true,
-            _ => part.is_some_and(|part| names.contains_key(part)),
+            ("endTestPart", _) => part.is_some_and(has),
+            _ => input["target"]["item"].as_str().or(item).is_some_and(has),
         };
         let accepted = concerns.then(|| attempt.apply(&self.filled.named(input), now));
         self.leave_unchosen(at);
@@ -280,13 +288,15 @@ fn same(value: &Value, other: &Value) -> bool {
 
 /// Takes the simulation in `package` as `script` says, with the templates
 /// `beside` it, and gives each input that one of these took otherwise, and
-/// each score the script states, `left_out` apart, that one gives otherwise
-/// or none gives.
+/// each score the script states that one gives otherwise or, unless it
+/// `is_left_out`, none gives. The scores `of_choice`, which rest on the parts
+/// that a candidate takes, are asked of a template that has these.
 fn differences(
     script: &Value,
     package: &Path,
     beside: &mut [Beside<'_>],
-    left_out: Option<&str>,
+    of_choice: &BTreeSet<String>,
+    is_left_out: impl Fn(&str) -> bool,
 ) -> Vec<String> {
     let session = &script["session"];
     let mut last = session["at"].as_str().expect("the time of its creation");
@@ -297,7 +307,7 @@ fn differences(
         let (part, item) = attempt.position().unzip();
         // What a script takes from an earlier report is where the candidate is.
         if input["target"]["item"].is_object() {
-            input["target"]["item"] = json!(item);
+            input["target"]["item"] = json!(&item);
         }
         for template in &mut *beside {
             template.pass(part.as_ref(), session, last, at);
@@ -306,7 +316,7 @@ fn differences(
         let accepted = attempt.apply(&input, time(at));
         for template in &mut *beside {
             let id = &template.filled.id;
-            let other = template.apply(&input, part.as_ref(), at);
+            let other = template.apply(&input, (part.as_deref(), item.as_deref()), at);
             if other.is_some_and(|other| other != accepted) {
                 let taken = if accepted { "accepted" } else { "rejected" };
                 differences.push(format!("{at}: {input}: {taken}, but not in {id}"));
@@ -314,13 +324,14 @@ fn differences(
         }
         let stated = step["expect"]["test"]["variables"].as_object();
         for (outcome, stated) in stated.into_iter().flatten() {
-            // A template offers no choice, which alone leaves a test without its
-            // total.
-            if left_out == Some(outcome) || (outcome == "SCORE" && stated["base"].is_null()) {
+            // Only a choice of parts, or answers that a test asks for, leave a
+            // score without its value, and a template has neither.
+            if stated["base"].is_null() {
                 continue;
             }
-            let mut given = stated["base"].is_null();
-            for template in &*beside {
+            let is_asked = |of: &&Beside<'_>| of.is_whole || !of_choice.contains(outcome);
+            let mut given = of_choice.contains(outcome) && !beside.iter().any(|of| of.is_whole);
+            for template in beside.iter().filter(is_asked) {
                 let Some(value) = template.value(outcome) else {
                     continue;
                 };
@@ -330,12 +341,28 @@ fn differences(
                     differences.push(format!("{at}: {outcome}: {stated}, in {id} {value}"));
                 }
             }
-            if !given {
+            if !given && !is_left_out(outcome) {
                 differences.push(format!("{at}: {outcome}: {stated}, in no template"));
             }
         }
     }
     differences
+}
+
+/// The scores of `sheet` that rest on which parts a candidate takes: the total
+/// of these, its levels, and the final score across stages.
+fn of_choice(sheet: &FormatSheet) -> BTreeSet<String> {
+    let mut scores = BTreeSet::new();
+    let forms = sheet.total.as_ref().and_then(|total| total.of.as_ref());
+    if templates::total_of_choices(sheet) || forms.is_some_and(|forms| forms.len() > 1) {
+        scores.insert("SCORE".to_owned());
+        let levels = sheet.levels.iter();
+        let levels = levels.filter(|levels| levels.of.iter().any(|of| of == "SCORE"));
+        scores.extend(levels.map(|levels| levels.outcome("SCORE")));
+    }
+    let stages = sheet.stages.iter().filter(|of| of.percents.len() > 1);
+    scores.extend(stages.map(|of| of.identifier.clone()));
+    scores
 }
 
 /// The traits of each question of `sheet` that is scored by them.
@@ -373,8 +400,12 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
     let questions = tempfile::tempdir().expect("a directory");
     let files = package::files(&programme.name, &one_score).expect("the questions");
     package::write(questions.path(), &files).expect("the questions are written");
-    let filled: Vec<Filled> = templates
-        .serving(&programme.name)
+    let serving = templates.serving(&programme.name);
+    // The template of another programme has the levels of that one, as the
+    // reason in `templates.json` says.
+    let is_lent = serving.iter().any(|(of, _)| of.programme != programme.name);
+    let is_left_out = |outcome: &str| is_lent && sheet.level(outcome).is_some();
+    let filled: Vec<Filled> = serving
         .into_iter()
         .zip(&filled)
         .map(|((template, parts), test)| {
@@ -382,7 +413,7 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
             Filled::new((template, test), &kept, (&simulation, questions.path()))
         })
         .collect();
-    let left_out = templates::total_of_choices(sheet).then_some("SCORE");
+    let of_choice = of_choice(sheet);
     let scripts = scripts::read(root, programme).expect("the scripts");
     let mut found = Vec::new();
     for (name, script) in scripts {
@@ -401,8 +432,17 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
             let (taken, unchosen): (Vec<&str>, Vec<&str>) =
                 of.partition(|part| chosen.contains(*part));
             let concerned = unchosen.is_empty() || !taken.is_empty();
+            let mut scored = sheet.parts.iter().filter(|part| {
+                let mut sections = part.sections.iter();
+                sections.any(Section::counted)
+            });
+            let is_whole = scored.all(|part| {
+                let is_taken = part.chosen.is_none() || chosen.contains(part.identifier.as_str());
+                is_taken == filled.names.contains_key(&part.identifier)
+            });
             concerned.then(|| Beside {
                 filled,
+                is_whole,
                 unchosen: unchosen
                     .iter()
                     .map(|part| filled.names[*part].clone())
@@ -414,7 +454,7 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
             })
         });
         let mut beside: Vec<Beside<'_>> = beside.collect();
-        let of = differences(&script, package, &mut beside, left_out);
+        let of = differences(&script, package, &mut beside, &of_choice, is_left_out);
         let named = |line| format!("{}/{name}: {line}", programme.name);
         found.extend(of.into_iter().map(named));
     }

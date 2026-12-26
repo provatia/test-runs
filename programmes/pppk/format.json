@@ -1,6 +1,13 @@
 {
   "programme": "PPPK",
-  "owners": { "$ref": "../skd-cpns/format.json#/owners" },
+  "owners": [
+    { "$ref": "../skd-cpns/format.json#/owners/0" },
+    { "$ref": "../skd-cpns/format.json#/owners/1" },
+    {
+      "name": "Kementerian Sosial, which recruited teachers by it in 2026",
+      "hosts": ["kemensos.go.id"]
+    }
+  ],
   "documents": {
     "K347": {
       "title": "Keputusan Menteri PANRB Nomor 347 Tahun 2024 tentang Mekanisme Seleksi Pegawai Pemerintah dengan Perjanjian Kerja Tahun Anggaran 2024",
@@ -12,16 +19,21 @@
       "address": "https://data-jdih.menpan.go.id/dokumen/2024kepmenpanrb348.pdf",
       "read": "2026-12-22"
     },
+    "SR26": {
+      "title": "Pengumuman 1995/1/KP.01.01/06/2026 tentang Seleksi Pengadaan Pegawai Pemerintah dengan Perjanjian Kerja (PPPK) Jabatan Fungsional Guru pada Sekolah Rakyat Tahun 2026",
+      "address": "https://s.kemensos.go.id/1dt6",
+      "read": "2026-12-26"
+    },
     "P18": { "$ref": "../skd-cpns/format.json#/documents/P18" },
     "M2021": {
       "title": "Inilah Nilai Ambang Batas bagi PPPK JF",
       "address": "https://menpan.go.id/site/berita-terkini/inilah-nilai-ambang-batas-bagi-pppk-jf",
       "read": "2026-12-22"
     },
-    "M2025": {
-      "title": "Motivasi Menteri PANRB untuk Peserta Seleksi PPPK di Yogyakarta",
-      "address": "https://www.menpan.go.id/api/posts/motivasi-menteri-panrb-untuk-peserta-seleksi-pppk-di-yogyakarta",
-      "read": "2026-12-22"
+    "R2026": {
+      "title": "Dengan CAT BKN,118 Ribu Calon Guru & Tenaga Kependidikan Sekolah Rakyat Berkompetisi secara Transparan",
+      "address": "https://www.bkn.go.id/dengan-cat-bkn118-ribu-calon-guru-tenaga-kependidikan-sekolah-rakyat-berkompetisi-secara-transparan/",
+      "read": "2026-12-26"
     },
     "PB5": { "$ref": "../skd-cpns/format.json#/documents/PB5" },
     "J05": {
@@ -40,7 +52,7 @@
     "FAQ10": { "$ref": "../skd-cpns/format.json#/documents/FAQ10" }
   },
   "edition": {
-    "edition": "Tahun Anggaran 2024, for general and technical jobs, from Keputusan Menteri PANRB Nomor 347 Tahun 2024; its Seleksi Kompetensi ran from December 2024 to May 2025",
+    "edition": "Tahun Anggaran 2024, for general and technical jobs, from Keputusan Menteri PANRB Nomor 347 Tahun 2024",
     "cites": [
       {
         "document": "K347",
@@ -52,11 +64,6 @@
         "quote": "Untuk komponen yang diujikan dalam seleksi kompetensi PPPK dilakukan sesuai dengan ketentuan yang berlaku, yakni Keputusan Menteri PANRB Nomor 347, 348 dan 349 Tahun 2024."
       },
       {
-        "document": "J05",
-        "at": "Lampiran, p. 7",
-        "quote": "Selasa, 3 Desember 2024"
-      },
-      {
         "document": "P18",
         "at": "Pasal 34 and 35, p. 17"
       },
@@ -64,10 +71,19 @@
         "document": "K348",
         "at": "Diktum KEDUA PULUH EMPAT, p. 7",
         "quote": "untuk materi soal seleksi kompetensi teknis, bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 5 (lima), serta tidak menjawab bernilai 0 (nol)"
+      },
+      {
+        "document": "SR26",
+        "at": "p. 6, angka 2 and 3",
+        "quote": "Seleksi Kompetensi Tambahan (SKT) berupa"
       }
     ],
-    "note": "No later decree sets a national PPPK selection; P18 of 2026 keeps its parts (Pasal 34 and 35). The decree for teachers, Nomor 348, scores Teknis by weights from 1 to 5 instead."
+    "note": "No later decree sets a national PPPK selection; P18 of 2026 keeps its parts (Pasal 34 and 35). The decree for teachers of regional agencies, Nomor 348, scores Teknis by weights from 1 to 5 instead. For Sekolah Rakyat Kementerian Sosial asked for the same four parts in 2026, and then, of at most twice as many as the places, for a psychological test, a test of English, and an interview, whose conduct SR26 leaves to a later announcement."
   },
+  "differs": [
+    "it stands for a job with 90 questions of Kompetensi Teknis, of which each has one right answer, while Pengelola Umum Operasional has 45, and teachers of regional agencies have answers worth 1 to 5",
+    "the points that a teacher's certificate gives are not added"
+  ],
   "total": {
     "rule": "sum",
     "maximum": 670,
@@ -92,10 +108,15 @@
         "document": "P18",
         "at": "Pasal 42 ayat (3), p. 21",
         "quote": "nilai Kompetensi Teknis yang tertinggi; b. jika nilai sebagaimana dimaksud dalam huruf a sama, penentuan kelulusan akhir didasarkan pada nilai kumulatif Kompetensi Manajerial dan Sosial Kultural yang tertinggi"
+      },
+      {
+        "document": "SR26",
+        "at": "p. 8, angka 3",
+        "quote": "berdasarkan nilai manajerial tertinggi"
       }
     ],
     "demands": ["rank-among-candidates"],
-    "note": "P18 breaks a tie of Wawancara by the older applicant, whose age an examination does not hold. K347 fills the places from one group of applicants after another, former THK-II first (Diktum KETIGA PULUH, p. 8), and the rank of an examination knows no groups."
+    "note": "P18 breaks a tie of Wawancara by the older applicant, whose age an examination does not hold. K347 fills the places from one group of applicants after another, former THK-II first (Diktum KETIGA PULUH, p. 8), and the rank of an examination knows no groups. The selection for Sekolah Rakyat breaks a tie by Manajerial alone, and then by Sosial Kultural."
   },
   "reported": [
     {
@@ -194,19 +215,34 @@
             ],
             "note": "An applicant for the job Pengelola Umum Operasional has 45, for 225 points at most and 445 in all (Diktum KEDUA PULUH ENAM to KEDUA PULUH DELAPAN, pp. 7 and 8)."
           },
+          "told": [
+            {
+              "id": "Bagi guru di instansi daerah, setiap jawaban Kompetensi Teknis bernilai 1 sampai 5. Pelamar jabatan Pengelola Umum Operasional mendapat 45 soal, bukan 90.",
+              "en": "For teachers of regional agencies every answer in Kompetensi Teknis is worth 1 to 5. Applicants for the job Pengelola Umum Operasional have 45 questions, not 90.",
+              "cites": [
+                {
+                  "document": "K348",
+                  "at": "Diktum KEDUA PULUH EMPAT, p. 7",
+                  "quote": "bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 5 (lima)"
+                },
+                {
+                  "document": "K347",
+                  "at": "Diktum KEDUA PULUH TUJUH, p. 7",
+                  "quote": "seleksi kompetensi teknis sejumlah 45 (empat puluh lima) butir soal"
+                }
+              ]
+            },
+            { "$ref": "../skd-cpns/format.json#/parts/0/sections/1/told/0" }
+          ],
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 5,
-              "cites": [
-                {
-                  "document": "G2018",
-                  "at": "p. 18, and Gambar 3",
-                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "Gambar 3 shows the options A to E of a question of SKD on the same CAT BKN; no document of the owners states the number of options of a PPPK question."
+              "placeholder": {
+                "reason": "BKN's guide shows a question of SKD on CAT BKN with the options A to E (G2018, p. 18, Gambar 3), and the decree gives an answer of the other parts 1 to 4 points; no document states how many options a question of PPPK has.",
+                "sought": ["K347", "K348", "G2018", "R019"]
+              },
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": {
@@ -252,20 +288,10 @@
             {
               "interaction": "choice",
               "choices": 4,
-              "cites": [
-                {
-                  "document": "G2018",
-                  "at": "p. 18",
-                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
-                },
-                {
-                  "document": "K347",
-                  "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
-                  "quote": "bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 4 (empat)"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "Four options carry the weights from 1 to 4; no document of the owners states the number of options of a PPPK question."
+              "placeholder": {
+                "$ref": "#/parts/0/sections/0/questionKinds/0/placeholder"
+              },
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": {
@@ -357,26 +383,7 @@
               }
             ]
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "cites": [
-                {
-                  "document": "P18",
-                  "at": "Pasal 35 ayat (3), p. 17",
-                  "quote": "Wawancara sebagaimana dimaksud pada ayat (2) dilaksanakan dengan metode CAT BKN."
-                },
-                {
-                  "document": "K347",
-                  "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
-                  "quote": "bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 4 (empat)"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The interview is a set of questions on the computer, and four options carry the weights from 1 to 4; no document of the owners states the number of options."
-            }
-          ],
+          "questionKinds": { "$ref": "#/parts/0/sections/1/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/1/scoring" },
           "maximum": {
             "points": 40,

@@ -27,7 +27,9 @@ pub(super) fn manifest(
         resource(&item.identifier, "imsqti_item_xmlv3p0", &item.path, needed)
     }));
     resources.extend(stimuli.iter().map(|stimulus| {
-        let recording = stimulus.recording.then(|| Media::Recording(0).identifier());
+        let recording = stimulus
+            .recording
+            .map(|of| Media::Recording(of).identifier());
         let path = stimulus_path(&stimulus.identifier);
         resource(
             &stimulus.identifier,

@@ -1,24 +1,18 @@
 {
-  "title": "Questions of Reading open in any order and an answer changes, Reading closes at 75 minutes after it starts, and the answer given before counts, while Reading without Listening gives no total",
+  "title": "Questions of Reading open in any order and an answer changes, Reading closes at 75 minutes after it starts, and the answer given before counts, whose 10 on the scale has no level, while Reading without Listening gives no total",
   "session": {
-    "at": "2026-12-12T09:00:00+07:00",
+    "at": "2027-04-10T09:00:00+07:00",
     "seed": 1,
     "context": {
       "variables": {
-        "CHOSEN_PARTS": {
-          "list": {
-            "identifier": ["reading"]
-          }
-        }
+        "CHOSEN_PARTS": { "list": { "identifier": ["reading"] } }
       }
     }
   },
   "steps": [
     {
-      "at": "2026-12-12T09:00:05+07:00",
-      "input": {
-        "type": "begin"
-      },
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": { "type": "begin" },
       "expect": {
         "test": {
           "position": {
@@ -29,104 +23,65 @@
       }
     },
     {
-      "at": "2026-12-12T09:00:10+07:00",
+      "at": "2027-04-10T09:00:10+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
       }
     },
     {
-      "at": "2026-12-12T09:10:00+07:00",
+      "at": "2027-04-10T09:10:00+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "INCOMPLETE_SENTENCES-10"
-        }
+        "target": { "item": "INCOMPLETE_SENTENCES-10" }
       }
     },
     {
-      "at": "2026-12-12T09:20:00+07:00",
+      "at": "2027-04-10T09:20:00+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "INCOMPLETE_SENTENCES-01"
-        }
+        "target": { "item": "INCOMPLETE_SENTENCES-01" }
       }
     },
     {
-      "at": "2026-12-12T09:20:05+07:00",
+      "at": "2027-04-10T09:20:05+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       }
     },
     {
-      "at": "2026-12-12T09:20:10+07:00",
+      "at": "2027-04-10T09:20:10+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
       }
     },
     {
-      "at": "2026-12-12T10:14:59+07:00",
+      "at": "2027-04-10T10:14:59+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "INCOMPLETE_SENTENCES-02"
-        }
+        "target": { "item": "INCOMPLETE_SENTENCES-02" }
       },
       "expect": {
-        "test": {
-          "state": "interacting",
-          "remaining": {
-            "reading": 1
-          }
-        }
+        "test": { "state": "interacting", "remaining": { "reading": 1 } }
       }
     },
     {
-      "at": "2026-12-12T10:15:01+07:00",
+      "at": "2027-04-10T10:15:01+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       },
       "expect": {
         "rejected": true,
         "test": {
           "state": "closed",
           "variables": {
-            "READING": {
-              "base": {
-                "float": 1
-              }
-            },
-            "SCORE": {
-              "base": null
-            }
+            "READING": { "base": { "float": 1 } },
+            "READING_SCALED": { "base": { "float": 10 } },
+            "READING_SCALED_LEVEL": { "base": null },
+            "SCORE": { "base": null }
           }
         }
       }

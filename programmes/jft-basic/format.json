@@ -14,22 +14,52 @@
     "JFA": {
       "title": "About the JFT-Basic",
       "address": "https://www.jpf.go.jp/jft-basic/e/about/index.html",
-      "read": "2026-12-24"
+      "read": "2026-12-27"
     },
     "JFQ": {
       "title": "JFT-Basic, FAQ",
       "address": "https://www.jpf.go.jp/jft-basic/e/faq/index.html",
-      "read": "2026-12-22"
+      "read": "2026-12-27"
     },
     "JFD": {
       "title": "About the JFT-Basic, slides, updated in June 2026",
       "address": "https://www.jpf.go.jp/jft-basic/e/about/pdf/describing_en_v03.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-27"
     },
     "PMO": {
       "title": "Supplementary information about test navigation, JFT-Basic",
       "address": "https://www.prometric-jp.com/en/ssw/test_sub/jft/operation/",
-      "read": "2026-12-22"
+      "read": "2026-12-27"
+    },
+    "JFP": {
+      "title": "国際交流基金日本語基礎テストに係る試験実施要領 (procedure of JFT-Basic), revised in July 2026",
+      "address": "https://www.jpf.go.jp/jft-basic/about/pdf/JFT-Basic_Procedure_JA202607.pdf",
+      "read": "2026-12-27"
+    },
+    "JFS": {
+      "title": "JFT-Basic, sample questions 7 to 9, Listening Comprehension",
+      "address": "https://www.jpf.go.jp/jft-basic/sample/q07.html",
+      "read": "2026-12-27"
+    },
+    "B17": {
+      "title": "国際交流基金日本語教育紀要 17, 2021, on the development of JFT-Basic",
+      "address": "https://www.jpf.go.jp/jft-basic/report/pdf/kiyou17_kumano.pdf",
+      "read": "2026-12-27"
+    },
+    "R22": {
+      "title": "国際交流基金日本語教育論集 22, 2026, on the candidates of JFT-Basic",
+      "address": "https://www.jpf.go.jp/jft-basic/report/pdf/ronshu22_kuroda.pdf",
+      "read": "2026-12-27"
+    },
+    "PMF": {
+      "title": "Taking the exam outside Japan, examination process",
+      "address": "https://www.prometric-jp.com/en/ssw/exam/flow/overseas/",
+      "read": "2026-12-27"
+    },
+    "PMR": {
+      "title": "受験規定 (rules of the examination outside Japan)",
+      "address": "https://www.prometric-jp.com/en/ssw/exam/flow/overseas/rules/",
+      "read": "2026-12-27"
     }
   },
   "edition": {
@@ -41,8 +71,13 @@
         "quote": "it has measured A1 and A2.1 as well since August 2026"
       }
     ],
-    "note": "Prometric issues the official results (JFA 6) and answers about bookings (JFQ 3) for the Japan Foundation; its page of the messages of the test screen is the only one that shows them."
+    "note": "Prometric issues the official results (JFA 6), answers about bookings (JFQ 3), and runs the test centres for the Japan Foundation."
   },
+  "differs": [
+    "the score rises evenly with the right answers, while the real one allows for how hard the questions were",
+    "the questions differ between candidates in Listening Comprehension alone, and in the real test in every section",
+    "the right answers of each section stand beside the score at once, while the real test sends their percentages within 5 business days"
+  ],
   "timeLimit": {
     "seconds": 3600,
     "cites": [
@@ -59,7 +94,10 @@
       "identifier": "JFT",
       "sections": ["SCRIPT", "CONVERSATION", "LISTENING", "READING"],
       "maximum": 48,
-      "placeholder": "The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale; the reference simulation gives each question a point, and places the points on a straight line over the scale.",
+      "placeholder": {
+        "reason": "The Japan Foundation scores by a Rasch model and equating, and publishes neither the points of a question nor a table from them to its scale; the reference simulation gives each question a point, and places the points on a straight line over the scale.",
+        "sought": ["JFA", "JFQ", "JFD", "JFP", "B17", "R22"]
+      },
       "scale": {
         "minimum": 10,
         "maximum": 250,
@@ -145,7 +183,7 @@
           "quote": "The percentage of correct answers for each section will also be included for the examinee’s reference."
         }
       ],
-      "note": "The Japan Foundation adds the percentage of correct answers of each section in its official notification, within 5 business days; the reference simulation gives them with the total, as the number of right answers of the section's questions."
+      "note": "The reference simulation gives the number of right answers of each section with the total."
     }
   ],
   "unreported": [
@@ -360,6 +398,14 @@
               }
             ]
           },
+          "parallelForms": {
+            "count": 2,
+            "placeholder": {
+              "reason": "The Japan Foundation says that candidates are given different questions, and not from how many; the reference simulation holds two versions of each question of Listening Comprehension, and gives each candidate one of them.",
+              "sought": ["B17", "JFA", "JFD", "JFP"]
+            },
+            "demands": ["form-to-blueprint-recorded"]
+          },
           "questionKinds": [
             {
               "task": "Conversation",
@@ -380,10 +426,16 @@
                   "document": "JFA",
                   "at": "3",
                   "quote": "For listening comprehension, press the play button to play the audio playback. You can listen to the audio up to two times."
+                },
+                {
+                  "document": "JFS",
+                  "at": "sample 7"
                 }
               ],
               "demands": ["kinds-of-question"],
-              "figure": true
+              "figure": true,
+              "recordingSeconds": 43,
+              "note": "The recording of sample 7 lasts 43 seconds."
             },
             {
               "task": "Communicating at shops and public places",
@@ -400,10 +452,16 @@
                   "document": "JFD",
                   "at": "p. 26, sample 3-2"
                 },
-                { "$ref": "#/parts/2/sections/0/questionKinds/0/cites/1" }
+                { "$ref": "#/parts/2/sections/0/questionKinds/0/cites/1" },
+                {
+                  "document": "JFS",
+                  "at": "sample 8"
+                }
               ],
               "demands": ["kinds-of-question"],
-              "figure": true
+              "figure": true,
+              "recordingSeconds": 56,
+              "note": "The recording of sample 8 lasts 56 seconds."
             },
             {
               "task": "Announcements and instructions",
@@ -421,9 +479,15 @@
                   "document": "JFD",
                   "at": "p. 27, sample 3-3"
                 },
-                { "$ref": "#/parts/2/sections/0/questionKinds/0/cites/1" }
+                { "$ref": "#/parts/2/sections/0/questionKinds/0/cites/1" },
+                {
+                  "document": "JFS",
+                  "at": "sample 9"
+                }
               ],
-              "demands": ["kinds-of-question"]
+              "demands": ["kinds-of-question"],
+              "recordingSeconds": 59,
+              "note": "The recording of sample 9 lasts 59 seconds."
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
@@ -480,20 +544,90 @@
           ],
           "sharing": [
             {
-              "questions": [2, 2, 2, 2, 2, 2],
+              "questions": [2, 2, 2],
               "shares": "passage",
-              "length": 150,
+              "length": 280,
               "text": "ja",
               "cites": [
                 {
                   "document": "JFD",
-                  "at": "pp. 28-29, samples 4-1 and 4-2"
+                  "at": "p. 28, sample 4-1"
                 }
               ]
+            },
+            {
+              "questions": [2, 2, 2],
+              "shares": "passage",
+              "length": 240,
+              "text": "ja",
+              "cites": [
+                {
+                  "document": "JFD",
+                  "at": "p. 29, sample 4-2"
+                }
+              ],
+              "note": "The sample is a table of about 240 characters."
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "survey",
+      "title": "Survey",
+      "sections": [
+        {
+          "identifier": "SURVEY",
+          "title": "Survey",
+          "told": [
+            {
+              "id": "Pada tes yang sebenarnya, persentase jawaban benar tiap bagian tidak muncul di layar, tetapi di pemberitahuan resmi, dalam 5 hari kerja.",
+              "en": "In the real test the percentage of right answers of each section is not shown on the screen; it comes with the official notification, within 5 business days.",
+              "cites": [
+                {
+                  "document": "JFA",
+                  "at": "6",
+                  "quote": "Within 5 business days after taking the test"
+                }
+              ]
+            }
+          ],
+          "questions": {
+            "count": 6,
+            "placeholder": {
+              "reason": "The Japan Foundation says that a survey asks about the time, the difficulty, the operation, Your Language, and how clear the questions, the pictures, and the sound are, and not in how many questions; the reference simulation asks six.",
+              "sought": ["R22", "PMF", "JFA", "JFQ", "B17"]
+            }
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "placeholder": {
+                "reason": "The Japan Foundation does not publish the questions of the survey; the reference simulation asks for one of four options.",
+                "sought": ["R22", "PMF", "JFA", "JFQ", "B17"]
+              }
+            }
+          ],
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "R22",
+                "at": "p. 136",
+                "quote": "受験終了時にはCBT 画面上でのアンケート"
+              },
+              {
+                "document": "PMF",
+                "at": "questionnaire",
+                "quote": "Some exams have a survey after the exam."
+              }
+            ],
+            "demands": ["unscored-items"],
+            "note": "No document says whether the survey runs on the test's clock; that of the reference simulation does."
+          }
         }
       ]
     }

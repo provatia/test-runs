@@ -14,14 +14,14 @@ import { type Browser, expect, type Page } from "@playwright/test";
 import { expectSpoken } from "@provatia/browser-testing/voice-over";
 import { ENGLISH, ENGLISH_LATER } from "@provatia/player-components/locales";
 
-import { checkAnswers } from "@provatia/player-testing/end-test";
-
 import { enterCode } from "../steps/candidate.ts";
 import { giveNeeded, type Needed } from "../steps/staff.ts";
 import {
   endPart,
+  open,
   publishExamination,
   question,
+  questionShown,
   through,
 } from "../steps/simulation.ts";
 
@@ -88,17 +88,6 @@ async function readTo(
   );
 }
 
-/** Goes from Reading of EPS-TOPIK to Listening. */
-async function toListening(page: Page): Promise<void> {
-  await checkAnswers(page);
-  await page
-    .locator("provatia-answer-check")
-    .locator('[part="end-test-part"], [part="end-test"]')
-    .first()
-    .click();
-  await expect(question(page, 21)).toBeVisible();
-}
-
 /** Presses `key` with VoiceOver running and expects it to say `text`. */
 async function pressAndHear(
   voiceOver: VoiceOverPlaywright,
@@ -133,7 +122,7 @@ test("VoiceOver reads a sentence of EPS-TOPIK in Korean", async ({
   voiceOver,
 }) => {
   await started(browser, page, "eps-topik", "EPS-TOPIK");
-  await toListening(page);
+  await open(page, 8, 40);
   await voiceOver.navigateToWebContent();
   await readTo(voiceOver, "이것은 제 책입니다");
 });
@@ -188,33 +177,36 @@ test("VoiceOver says of a question of EPS-TOPIK that the first answer confirmed 
   await expect(page.getByRole("radio", { name: "Jawaban D" })).toBeChecked();
 });
 
-test("VoiceOver says that the time of a question of EPS-TOPIK Listening is up as the next opens by itself", async ({
+test("VoiceOver says that the time of a question of TOEIC Listening is up as the next opens by itself", async ({
   browser,
   page,
   voiceOver,
 }) => {
-  await started(browser, page, "eps-topik", "EPS-TOPIK");
-  // VoiceOver is brought to the page before the 27 seconds of the first
-  // question of Listening start, which it took longer than on a loaded
-  // machine.
+  await started(
+    browser,
+    page,
+    "toeic",
+    "TOEIC",
+    {},
+    { parts: ["Listening", "Reading"] },
+  );
   await voiceOver.navigateToWebContent();
-  await toListening(page);
   await page.locator('[part="item"]').focus();
-  await expect(question(page, 22)).toBeVisible({ timeout: 40_000 });
-  await expectSpoken(WORDS.notices.ended("Soal nomor 21"));
+  // The 26 seconds of the first question may be over before VoiceOver has
+  // reached the page.
+  const number = Number((await questionShown(page))?.split("-")[1]);
+  await expect(question(page, number + 1)).toBeVisible({ timeout: 40_000 });
+  await expectSpoken(WORDS.notices.ended(`Soal nomor ${String(number)}`));
 });
 
-test("VoiceOver says that a question of EPS-TOPIK Listening left without an answer does not open again, and the control that goes on", async ({
+test("VoiceOver says that a question of JFT-Basic Listening left without an answer does not open again, and the control that goes on", async ({
   browser,
   page,
   voiceOver,
 }) => {
-  await started(browser, page, "eps-topik", "EPS-TOPIK");
-  await toListening(page);
-  // The question is held while its recording plays twice.
-  await expect(
-    page.locator("provatia-media-interaction button[data-play]"),
-  ).toHaveAttribute("aria-disabled", "true", { timeout: 40_000 });
+  await started(browser, page, "jft-basic", "JFT-Basic");
+  await endPart(page);
+  await endPart(page);
   await voiceOver.navigateToWebContent();
   const next = page.locator('provatia-navigation [part="next"]');
   await next.focus();

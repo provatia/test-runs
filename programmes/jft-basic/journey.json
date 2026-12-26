@@ -1,5 +1,118 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Whoever comes late takes no test.",
+      "cites": [
+        {
+          "document": "PMF",
+          "at": "1. Visit",
+          "quote": "If you are late, you will not be able to take the test."
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "The candidate shows the original of an identity document and the confirmation letter, and is photographed for the result; whoever cannot show one takes no test and has no refund.",
+      "cites": [
+        {
+          "document": "PMF",
+          "at": "2. Identity verification",
+          "quote": "If you cannot present a valid Identification Document, you will not be able to take the test, and in that case, you will not be able to get a refund of your test fee or change your test date."
+        },
+        {
+          "document": "PMF",
+          "at": "6. Check-in",
+          "quote": "Photos taken will be used in score reports."
+        }
+      ],
+      "demands": ["identity-check-before-start", "candidate-photo-at-check-in"]
+    },
+    "calculator": {
+      "statement": "None comes into the room, as nothing does but the identity document, the confirmation letter, the number card, and the key of the locker.",
+      "cites": [
+        {
+          "document": "PMF",
+          "at": "3. Baggage deposit",
+          "quote": "The items that can be brought into the exam room are limited to the following"
+        }
+      ]
+    },
+    "paper": {
+      "statement": "The candidate brings none, and gives back what the centre hands out, such as scratch paper or a board.",
+      "cites": [
+        { "$ref": "#/day/calculator/cites/0" },
+        {
+          "document": "PMR",
+          "at": "試験会場でのチェックイン手続きと休憩時間",
+          "quote": "TCAが配布したすべての資料は、試験終了時に返却してください。"
+        }
+      ]
+    },
+    "notes": {
+      "unsaid": ["JFA", "JFQ", "JFD", "PMO", "PMF", "PMR"]
+    },
+    "marks": {
+      "unsaid": ["JFA", "JFQ", "JFD", "PMO", "PMF", "PMR"]
+    },
+    "devices": {
+      "statement": "The candidate hears a sound at the beginning of the test, and sets its volume at the headset.",
+      "cites": [
+        {
+          "document": "PMF",
+          "at": "About the listening section",
+          "quote": "There is a section at the beginning of the exam to check the audio, so make sure you can hear the sound."
+        },
+        {
+          "document": "PMF",
+          "at": "About the listening section",
+          "quote": "Please adjust the volume control on the headset."
+        }
+      ],
+      "demands": ["device-check-before-start"]
+    },
+    "breaks": {
+      "statement": "The time runs on for whoever leaves the room.",
+      "cites": [
+        {
+          "document": "PMR",
+          "at": "試験会場でのチェックイン手続きと休憩時間",
+          "quote": "試験室を退室している間も、試験時間は止められませんのでご注意ください。"
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "The candidate tells the proctor, takes the identity document along, and shows it to come back.",
+      "cites": [
+        {
+          "document": "PMR",
+          "at": "試験会場でのチェックイン手続きと休憩時間",
+          "quote": "何らかの理由で試験室を出るときは、試験監督員(TCA)に連絡し、本人確認書類を携帯してください。"
+        }
+      ]
+    }
+  },
   "screens": [
+    {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "The screen shows the name of the candidate, the test, and the language, which they confirm; they agree to keep the test secret, and start it when they choose.",
+          "cites": [
+            {
+              "document": "PMF",
+              "at": "Confirmation of exam content",
+              "quote": "will be displayed on the screen"
+            },
+            {
+              "document": "B17",
+              "at": "p. 58",
+              "quote": "画面内でテストに関する守秘義務への同意を行った上で、任意のタイミングで受験を開始し"
+            }
+          ],
+          "demands": ["identity-confirmed-before-start"]
+        }
+      ]
+    },
     {
       "screen": "Every section",
       "statements": [
@@ -41,6 +154,17 @@
           ],
           "demands": ["directions-in-candidates-language"],
           "note": "The reference simulation translates the directions into Indonesian, one of the languages of Your Language 1."
+        },
+        {
+          "statement": "Candidates are given different questions.",
+          "cites": [
+            {
+              "document": "B17",
+              "at": "p. 58",
+              "quote": "出題される問題は、受験者によって出し分けられている。"
+            }
+          ],
+          "demands": ["form-to-blueprint-recorded"]
         },
         {
           "statement": "The questions are in Japanese, in hiragana, katakana, and kanji, with spaces between words; the candidate answers each by clicking an option.",
@@ -131,6 +255,18 @@
     {
       "screen": "Result",
       "statements": [
+        {
+          "statement": "A survey on the test comes first, and counts for nothing.",
+          "cites": [
+            {
+              "$ref": "../jft-basic/format.json#/parts/4/sections/0/scoring/cites/0"
+            },
+            {
+              "$ref": "../jft-basic/format.json#/parts/4/sections/0/scoring/cites/1"
+            }
+          ],
+          "demands": ["unscored-items"]
+        },
         {
           "statement": "The total score and the level are displayed on the screen at the end of the test, and the level appears as ＊ below 145.",
           "cites": [

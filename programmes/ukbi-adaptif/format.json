@@ -10,56 +10,76 @@
     "UM": {
       "title": "Materi Uji UKBI",
       "address": "https://ukbi.kemendikdasmen.go.id/halaman/materi-uji-ukbi",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
     },
     "UP": {
       "title": "Paket Uji UKBI",
       "address": "https://ukbi.kemendikdasmen.go.id/halaman/paket-uji-ukbi",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
     },
     "US": {
       "title": "Predikat UKBI",
       "address": "https://ukbi.kemendikdasmen.go.id/halaman/predikat",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
     },
     "UI": {
       "title": "Informasi UKBI",
       "address": "https://ukbi.kemendikdasmen.go.id/halaman/informasi",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
     },
     "UH": {
       "title": "UKBI Adaptif, the home page and its Alur Pelaksanaan",
       "address": "https://ukbi.kemendikdasmen.go.id/",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
+    },
+    "SSD": {
+      "title": "Soal Sering Ditanya",
+      "address": "https://ukbi.kemendikdasmen.go.id/ssd",
+      "read": "2026-12-26"
     },
     "USP": {
       "title": "Siaran Pers 012/sipres/A6/I/2021, Kemendikbud Luncurkan Uji Kemahiran Bahasa Indonesia Adaptif Merdeka",
       "address": "https://badanbahasa.kemendikdasmen.go.id/resource/doc/files/edit_Siaran_Pers_012_-_Kemendikbud_Luncurkan_Uji_Kemahiran_Bahasa_Indonesia_Adaptif_Merdeka_1.pdf",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
     },
     "MSAT": {
       "title": "UKBI MSAT: Tes Kemahiran Berbahasa Lintas Performa Penutur, by the coordinator of UKBI at Badan Bahasa, 23 January 2022",
       "address": "https://badanbahasa.kemendikdasmen.go.id/artikel-detail/872/ukbi-msat:-tes-kemahiran-berbahasa-lintas-performa-penutur",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
+    },
+    "PS22": {
+      "title": "Pemutakhiran Penskoran UKBI, by a member of UKBI at Badan Bahasa, 22 January 2022",
+      "address": "https://badanbahasa.kemendikdasmen.go.id/artikel-detail/818/pemutakhiran-penskoran-ukbi",
+      "read": "2026-12-26"
+    },
+    "PETA": {
+      "title": "Peta Kemahiran Berbahasa Indonesia Penutur Bahasa Indonesia, 2022",
+      "address": "https://repositori.kemendikdasmen.go.id/25161/1/Buku%20Peta%20Kemahiran%20Berbahasa%20Indonesia.pdf",
+      "read": "2026-12-26"
     },
     "PU23": {
       "title": "Panduan Uji Kemahiran Berbahasa Indonesia Adaptif (UKBI Adaptif) bagi Peserta, 2023",
       "address": "https://badanbahasa.kemendikdasmen.go.id/resource/doc/Panduan_UKBI_Adaptif_(Bagi_Peserta)_2023.pdf",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
     },
     "JS23": {
       "title": "Petunjuk Teknis Simulasi Uji Kemahiran Berbahasa Indonesia (UKBI) Adaptif bagi Lembaga dan Peserta, 2023",
       "address": "https://balaibahasasumsel.kemendikdasmen.go.id/wp-content/uploads/2023/10/3.-Juknis-Simulasi-UKBI.pdf",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
     },
     "JT23": {
       "title": "Petunjuk Teknis Uji Coba Soal Uji Kemahiran Berbahasa Indonesia (UKBI) 2023",
       "address": "https://balaibahasasumsel.kemendikdasmen.go.id/wp-content/uploads/2023/10/4.-Petunjuk-teknis-uji-coba-soal-UKBI-2023.pdf",
-      "read": "2026-12-25"
+      "read": "2026-12-26"
+    },
+    "PED": {
+      "title": "Pedoman Uji Kemahiran Berbahasa Indonesia, 2020, of the test before UKBI Adaptif",
+      "address": "https://rumahpusbin.kemendikdasmen.go.id/datapusbin/564_PEDOMAN_UKBI.pdf",
+      "read": "2026-12-26"
     }
   },
   "edition": {
-    "edition": "UKBI Adaptif as Badan Bahasa's pages state it on 25 December 2026",
+    "edition": "UKBI Adaptif as Badan Bahasa's pages state it on 26 December 2026",
     "cites": [
       {
         "document": "UM",
@@ -67,25 +87,60 @@
         "quote": "Kelima materi tersebut disajikan ke dalam lima seksi pengujian"
       }
     ],
-    "note": "The counts and times of Mendengarkan, Merespons Kaidah, and Membaca are optimal ones: a candidate meets as many of their questions as fit the ability the test estimates."
+    "note": "The counts and times of Mendengarkan, Merespons Kaidah, and Membaca are the most that a candidate meets. SSD has 30 questions of Membaca where UM has 40, and PU23, older than both, 32 of Merespons Kaidah in 25 minutes where UM has 25 in 20."
   },
+  "differs": [
+    "the questions follow a candidate's answers by a rule of the simulation, which never leads back to an easier level",
+    "each group of questions has a time of its own, while one time covers a section of the real test",
+    "the recordings start by themselves, while a candidate starts those of the real test",
+    "a spoken answer is recorded once the time to prepare is over, and cannot be heard again",
+    "the line from right answers to scores, and the points of what is written and spoken, are estimates"
+  ],
   "total": {
-    "rule": "sum",
-    "of": ["UKBI"],
+    "rule": "mean",
+    "of": [
+      ["MENDENGARKAN", "MERESPONS_KAIDAH", "MEMBACA"],
+      ["MENDENGARKAN", "MERESPONS_KAIDAH", "MEMBACA", "MENULIS"],
+      ["MENDENGARKAN", "MERESPONS_KAIDAH", "MEMBACA", "MENULIS", "BERBICARA"]
+    ],
+    "roundTo": 1,
     "maximum": 800,
-    "placeholder": "Badan Bahasa reports one score, whatever the package, and does not publish how Menulis and Berbicara enter that of Paket 2 and 3. The reference simulation gives each candidate the score of the sections of Paket 1."
+    "placeholder": {
+      "reason": "No document says how the scores of the sections become that of the test. It is their mean in a certificate (PU23 p. 37: 380, 200, and 215 give 265), in a result (JS23 p. 27: 545, 800, and 470 give 605), in the examples of PS22, and in a certificate of the test before, over five sections (PED p. 91), so the reference simulation gives the mean of the sections of the package.",
+      "sought": ["UP", "US", "PS22", "PETA", "PU23", "JS23", "PED"]
+    }
   },
   "reported": [
     {
-      "score": "The score and its predikat",
+      "score": "The score, its predikat, and the score of each section",
       "read": [
         {
           "outcome": "SCORE",
           "label": "Perkiraan skor simulasi (simulation estimate of the score)"
         },
         {
-          "outcome": "UKBI_SCALED_LEVEL",
+          "outcome": "SCORE_LEVEL",
           "label": "Perkiraan predikat simulasi (simulation estimate of the level)"
+        },
+        {
+          "outcome": "MENDENGARKAN_SCALED",
+          "label": "Seksi I Mendengarkan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MERESPONS_KAIDAH_SCALED",
+          "label": "Seksi II Merespons Kaidah, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MEMBACA_SCALED",
+          "label": "Seksi III Membaca, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MENULIS_SCALED",
+          "label": "Seksi IV Menulis, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "BERBICARA_SCALED",
+          "label": "Seksi V Berbicara, perkiraan simulasi (simulation estimate)"
         }
       ],
       "cites": [
@@ -103,9 +158,14 @@
           "document": "US",
           "at": "introduction",
           "quote": "tujuh peringkat (I-VII), dengan tujuh predikat dari yang tertinggi ke yang terendah"
+        },
+        {
+          "document": "PETA",
+          "at": "p. 7",
+          "quote": "Di dalam sertifikat juga tercantum capaian kemahiran dalam setiap seksi yang diujikan"
         }
       ],
-      "note": "Each label names the value as the simulation's estimate, in Indonesian and in English: the conversion is a placeholder, so neither value is one of Badan Bahasa's."
+      "note": "The scores follow from placeholders, so each label names an estimate."
     }
   ],
   "unreported": [
@@ -115,127 +175,206 @@
         "DENGAR_SOSIAL",
         "DENGAR_VOKASIONAL",
         "DENGAR_AKADEMIK",
+        "DENGAR_TAMBAHAN",
         "KAIDAH_SINTAS",
         "KAIDAH_SOSIAL",
         "KAIDAH_VOKASIONAL",
         "KAIDAH_AKADEMIK",
+        "KAIDAH_TAMBAHAN",
         "MEMBACA_SINTAS",
         "MEMBACA_SOSIAL",
         "MEMBACA_VOKASIONAL",
-        "MEMBACA_AKADEMIK"
+        "MEMBACA_AKADEMIK",
+        "MEMBACA_TAMBAHAN"
       ],
-      "reason": "Badan Bahasa reports one score, and none of a testlet."
+      "reason": "Badan Bahasa reports a score of each section, and none of a testlet."
     },
     {
-      "outcomes": ["MENULIS", "BERBICARA"],
-      "reason": "Badan Bahasa names no score of either; staff read the points the markers gave."
+      "outcomes": [
+        "MENDENGARKAN",
+        "MERESPONS_KAIDAH",
+        "MEMBACA",
+        "MENULIS",
+        "BERBICARA"
+      ],
+      "reason": "The points of a section, of which the candidate reads the score on the scale."
     },
     {
-      "outcomes": ["UKBI_SCALED"],
-      "reason": "SCORE gives the same score."
-    },
-    {
-      "outcomes": ["UKBI_COHORT"],
+      "outcomes": ["SCORE_COHORT"],
       "reason": "The ability of cohortScore is another number on the scale of the score, so staff alone read it."
     }
   ],
   "cohortScore": {
     "method": {
       "method": "irt_2pl",
-      "placeholder": "Badan Bahasa names item response theory (USP p. 2), and no model of it; the reference simulation takes the two-parameter one."
-    },
-    "placement": {
-      "mean": 525.5,
-      "standardDeviation": 68.62,
-      "placeholder": "Badan Bahasa publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability from -4 to 4 on 251 to 800: the mean 525.5 and the standard deviation 68.62."
-    },
-    "scale": {
-      "minimum": 251,
-      "maximum": 800,
       "cites": [
-        {
-          "document": "US",
-          "at": "1 and 7",
-          "quote": "Istimewa (Skor 725-800) … Terbatas (Skor 251-325)"
-        },
-        {
-          "document": "MSAT",
-          "at": "paragraph on the modules",
-          "quote": "jumlah soal yang sesuai dengan estimasi kemampuan yang dipotret oleh sistem MSAT"
-        },
         {
           "document": "USP",
           "at": "p. 2",
           "quote": "analisis butir berdasarkan IRT (item respons theory)"
+        },
+        {
+          "document": "JT23",
+          "at": "p. 12",
+          "quote": "setiap butir soal memiliki tingkat kesukaran dan daya beda"
+        }
+      ],
+      "note": "Difficulty and discrimination are the parameters of the two-parameter model."
+    },
+    "placement": {
+      "mean": 500,
+      "standardDeviation": 75,
+      "placeholder": {
+        "reason": "No document gives the parameters of an item, or says how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability from -4 to 4 on 200 to 800.",
+        "sought": ["MSAT", "USP", "JT23", "PS22"]
+      }
+    },
+    "scale": {
+      "minimum": 200,
+      "maximum": 800,
+      "cites": [
+        {
+          "document": "MSAT",
+          "at": "paragraph on the modules",
+          "quote": "jumlah soal yang sesuai dengan estimasi kemampuan yang dipotret oleh sistem MSAT"
         }
       ],
       "demands": ["scaled-ability-at-completion"],
-      "note": "The ability is estimated from the items of Paket 1 that the attempt was given, however many testlets they came from, and written to UKBI_COHORT when the attempt ends, for staff to read."
+      "note": "The scale of a section, 200 to 800. The ability is estimated from the items of Paket 1 that the attempt was given, however many testlets they came from, and written to SCORE_COHORT when the attempt ends, for staff to read."
     }
   },
   "scores": [
     {
-      "identifier": "UKBI",
+      "identifier": "MENDENGARKAN",
       "sections": [
         "DENGAR_SINTAS",
         "DENGAR_SOSIAL",
         "DENGAR_VOKASIONAL",
         "DENGAR_AKADEMIK",
+        "DENGAR_TAMBAHAN"
+      ],
+      "maximum": 40,
+      "scale": {
+        "minimum": 200,
+        "maximum": 800,
+        "cites": [
+          {
+            "document": "PU23",
+            "at": "p. 37, picture of a certificate",
+            "quote": "200"
+          },
+          {
+            "document": "JS23",
+            "at": "p. 27, picture of a result",
+            "quote": "800"
+          }
+        ],
+        "demands": ["scaled-score-from-a-table"],
+        "note": "The scores in the two pictures of a section without a right answer and of one without a wrong one, by the tables of PS22."
+      },
+      "conversion": {
+        "roundTo": 1,
+        "placeholder": {
+          "reason": "PS22 gives the scores of the test before UKBI Adaptif: the mean 500 and the deviation 100 for 20 right of 40, with a deviation of 6.67, in Mendengarkan and Membaca, and for 12.5 right of 25, with 4.17, in Merespons Kaidah. No document says that UKBI Adaptif keeps them, but each score of a section in the pictures of its guides is one of theirs (PU23 p. 37, JS23 p. 27). The reference simulation takes the line of these tables, from 200 with nothing right to 800 with everything right, and a question that a candidate was never given adds nothing.",
+          "sought": ["UM", "US", "PS22", "PETA", "PU23", "JS23"]
+        },
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "cites": [
+        {
+          "document": "PETA",
+          "at": "p. 7",
+          "quote": "Di dalam sertifikat juga tercantum capaian kemahiran dalam setiap seksi yang diujikan"
+        },
+        {
+          "document": "UM",
+          "at": "1",
+          "quote": "Jumlah soal optimal 40 butir"
+        }
+      ],
+      "demands": ["part-score"]
+    },
+    {
+      "identifier": "MERESPONS_KAIDAH",
+      "sections": [
         "KAIDAH_SINTAS",
         "KAIDAH_SOSIAL",
         "KAIDAH_VOKASIONAL",
         "KAIDAH_AKADEMIK",
+        "KAIDAH_TAMBAHAN"
+      ],
+      "maximum": 25,
+      "scale": { "$ref": "#/scores/0/scale" },
+      "conversion": { "$ref": "#/scores/0/conversion" },
+      "cites": [
+        {
+          "document": "PETA",
+          "at": "p. 7",
+          "quote": "Di dalam sertifikat juga tercantum capaian kemahiran dalam setiap seksi yang diujikan"
+        },
+        {
+          "document": "UM",
+          "at": "2",
+          "quote": "Jumlah soal optimal 25 butir"
+        }
+      ],
+      "demands": ["part-score"]
+    },
+    {
+      "identifier": "MEMBACA",
+      "sections": [
         "MEMBACA_SINTAS",
         "MEMBACA_SOSIAL",
         "MEMBACA_VOKASIONAL",
-        "MEMBACA_AKADEMIK"
+        "MEMBACA_AKADEMIK",
+        "MEMBACA_TAMBAHAN"
       ],
-      "maximum": 105,
-      "scale": {
-        "minimum": 251,
-        "maximum": 800,
-        "cites": [
-          {
-            "document": "US",
-            "at": "1 and 7",
-            "quote": "Istimewa (Skor 725-800) … Terbatas (Skor 251-325)"
-          },
-          {
-            "document": "USP",
-            "at": "p. 2",
-            "quote": "analisis butir berdasarkan IRT (item respons theory)"
-          }
-        ],
-        "demands": ["scaled-score-from-a-table"],
-        "note": "Badan Bahasa does not say how the answers become a score. The reference simulation converts the points of Paket 1 by a line, and estimates an ability beside them as its cohort score."
-      },
-      "conversion": {
-        "roundTo": 1,
-        "placeholder": "Badan Bahasa publishes the scale of 251 to 800 and the bounds of its seven predikat, and no table from points to it; the reference simulation places the points on a straight line.",
-        "demands": ["scaled-score-from-a-table"]
-      },
-      "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
-      "demands": ["part-score"],
-      "note": "The score of the sections of Paket 1, which a candidate reads at the end: of the 105 questions of a candidate who meets every testlet."
+      "maximum": 40,
+      "scale": { "$ref": "#/scores/0/scale" },
+      "conversion": { "$ref": "#/scores/0/conversion" },
+      "cites": [
+        {
+          "document": "PETA",
+          "at": "p. 7",
+          "quote": "Di dalam sertifikat juga tercantum capaian kemahiran dalam setiap seksi yang diujikan"
+        },
+        {
+          "document": "UM",
+          "at": "3",
+          "quote": "Jumlah soal optimal 40 butir"
+        }
+      ],
+      "demands": ["part-score"]
     },
     {
       "identifier": "MENULIS",
       "sections": ["MENULIS_1", "MENULIS_2"],
-      "maximum": 20,
-      "placeholder": "Badan Bahasa publishes no scale on which writing and speaking are rated.",
+      "maximum": 40,
+      "scale": { "$ref": "#/scores/0/scale" },
+      "conversion": {
+        "roundTo": 1,
+        "placeholder": {
+          "reason": "No document says how the ratings of a text or of an answer spoken become the score of its section, and the raters keep the parameters secret (PED p. 71). The reference simulation places their points on the line of the other sections.",
+          "sought": ["UM", "PS22", "PETA", "PU23", "PED"]
+        },
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "placeholder": { "$ref": "#/parts/15/sections/0/scoring/placeholder" },
       "demands": ["part-score", "marker-scored-response"]
     },
     {
       "identifier": "BERBICARA",
       "sections": ["BERBICARA_1", "BERBICARA_2"],
-      "maximum": 20,
-      "placeholder": { "$ref": "#/scores/1/placeholder" },
+      "maximum": 40,
+      "scale": { "$ref": "#/scores/0/scale" },
+      "conversion": { "$ref": "#/scores/3/conversion" },
+      "placeholder": { "$ref": "#/parts/15/sections/0/scoring/placeholder" },
       "demands": ["part-score", "marker-scored-response"]
     }
   ],
   "levels": [
     {
-      "of": ["UKBI_SCALED"],
+      "of": ["SCORE"],
       "table": [
         [725, "I Istimewa"],
         [641, "II Sangat Unggul"],
@@ -255,6 +394,11 @@
           "document": "US",
           "at": "introduction",
           "quote": "tujuh peringkat (I-VII), dengan tujuh predikat dari yang tertinggi ke yang terendah: Istimewa, Sangat Unggul, Unggul, Madya, Semenjana, Marginal, dan Terbatas"
+        },
+        {
+          "document": "PETA",
+          "at": "p. 12",
+          "quote": "Ada pula yang tidak mendapat predikat, yaitu peserta yang meraih skor kurang dari 251."
         }
       ],
       "demands": ["level-from-score"]
@@ -263,20 +407,49 @@
   "parts": [
     {
       "identifier": "dengar-sintas",
-      "title": "Mendengarkan, testlet sintas",
+      "title": "Mendengarkan, teslet sintas",
       "timeLimit": {
-        "seconds": 450,
-        "placeholder": "Badan Bahasa gives Mendengarkan 30 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
+        "seconds": 240,
+        "placeholder": {
+          "reason": "UM gives Mendengarkan 30 minutes. In a picture of JS23, p. 20, the clock of a testlet stands at 1:44 beside a recording of 1:29, and PU23, p. 23, pictures one of 1:45; no document gives the length of another. In the reference simulation the recordings of the first testlets, and of the one with which the section ends, last 105 seconds, and the later ones 245, each with 15 seconds after it, so that the whole way takes the 30 minutes.",
+          "sought": ["UM", "PU23", "JS23"]
+        },
         "demands": ["time-limit-of-a-part"]
+      },
+      "minimumTime": {
+        "seconds": 240,
+        "placeholder": { "$ref": "#/parts/0/timeLimit/placeholder" },
+        "demands": ["minimum-time-of-a-part"]
       },
       "sections": [
         {
           "identifier": "DENGAR_SINTAS",
-          "title": "Mendengarkan, testlet sintas",
+          "title": "Mendengarkan, teslet sintas",
           "questions": {
             "count": 10,
-            "placeholder": "PU23 gives Mendengarkan up to eight testlets, of five questions each; the reference simulation gives each of the four domains two of them."
+            "placeholder": {
+              "reason": "PU23 (p. 3) gives Mendengarkan and Membaca at most eight testlets of five questions, and decides after each. The reference simulation gives each of the four domains two of them at once, and one to the testlet with which a section ends.",
+              "sought": ["UM", "MSAT", "PU23", "JS23"]
+            }
           },
+          "told": [
+            {
+              "id": "Pada tes aslinya, Anda memulai setiap rekaman dengan tombol Mulai.",
+              "en": "In the real test you start each recording with the button Mulai.",
+              "cites": [
+                {
+                  "document": "PU23",
+                  "at": "p. 23, angka 5",
+                  "quote": "untuk memulai soal dengaran"
+                },
+                {
+                  "document": "JS23",
+                  "at": "p. 20",
+                  "quote": "Klik tombol Mulai, maka soal akan keluar dan dengaran akan diperdengarkan."
+                }
+              ]
+            }
+          ],
           "questionKinds": [
             {
               "interaction": "choice",
@@ -295,25 +468,28 @@
             {
               "questions": [5, 5],
               "shares": "recording",
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "1",
-                  "quote": "Setiap dialog dan monolog terdiri atas 5 butir soal."
-                }
-              ],
-              "note": "A dialogue and a monologue to a testlet."
+              "recordingSeconds": 105,
+              "placeholder": { "$ref": "#/parts/0/timeLimit/placeholder" }
             }
           ],
           "scoring": {
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": { "$ref": "#/scores/0/placeholder" }
+            "cites": [
+              {
+                "document": "PS22",
+                "at": "Penskoran Masa Perkembangan",
+                "quote": "Setiap soal yang dijawab benar oleh peserta diberi skor 1 dan setiap jawaban salah tidak diberi skor (skor = 0)"
+              }
+            ],
+            "note": "PS22 says so of the scoring of 2011; the tables of 2014 that it gives after it count right answers too."
           },
           "maximum": {
             "points": 10,
-            "placeholder": { "$ref": "#/scores/0/placeholder" },
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/questions/placeholder"
+            },
             "demands": ["part-score"]
           }
         }
@@ -321,21 +497,40 @@
       "routing": {
         "atLeast": 6,
         "upper": "dengar-sosial",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": {
+          "reason": "PU23 (p. 3) leads from a testlet to an easier, an equal, or a harder one, and ends the section at the second equal one in a row; no document says which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to the next domain, in the order in which MSAT names them, and any other to one more testlet, with which the section ends.",
+          "sought": ["MSAT", "USP", "PU23", "JS23"]
+        },
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "dengar-sosial",
-      "title": "Mendengarkan, testlet sosial",
-      "timeLimit": { "$ref": "#/parts/0/timeLimit" },
+      "title": "Mendengarkan, teslet sosial",
+      "timeLimit": {
+        "seconds": 520,
+        "placeholder": { "$ref": "#/parts/0/timeLimit/placeholder" },
+        "demands": ["time-limit-of-a-part"]
+      },
+      "minimumTime": {
+        "seconds": 520,
+        "placeholder": { "$ref": "#/parts/0/timeLimit/placeholder" },
+        "demands": ["minimum-time-of-a-part"]
+      },
       "sections": [
         {
           "identifier": "DENGAR_SOSIAL",
-          "title": "Mendengarkan, testlet sosial",
+          "title": "Mendengarkan, teslet sosial",
           "questions": { "$ref": "#/parts/0/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
-          "sharing": { "$ref": "#/parts/0/sections/0/sharing" },
+          "sharing": [
+            {
+              "questions": [5, 5],
+              "shares": "recording",
+              "recordingSeconds": 245,
+              "placeholder": { "$ref": "#/parts/0/timeLimit/placeholder" }
+            }
+          ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
@@ -349,15 +544,16 @@
     },
     {
       "identifier": "dengar-vokasional",
-      "title": "Mendengarkan, testlet vokasional",
-      "timeLimit": { "$ref": "#/parts/0/timeLimit" },
+      "title": "Mendengarkan, teslet vokasional",
+      "timeLimit": { "$ref": "#/parts/1/timeLimit" },
+      "minimumTime": { "$ref": "#/parts/1/minimumTime" },
       "sections": [
         {
           "identifier": "DENGAR_VOKASIONAL",
-          "title": "Mendengarkan, testlet vokasional",
+          "title": "Mendengarkan, teslet vokasional",
           "questions": { "$ref": "#/parts/0/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
-          "sharing": { "$ref": "#/parts/0/sections/0/sharing" },
+          "sharing": { "$ref": "#/parts/1/sections/0/sharing" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
@@ -365,42 +561,111 @@
       "routing": {
         "atLeast": 18,
         "upper": "dengar-akademik",
+        "lower": "dengar-tambahan",
         "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
-        "demands": ["multistage-adaptive"]
+        "demands": ["multistage-adaptive"],
+        "note": "A candidate whom this cut or one before it holds back goes on to the testlet of `lower`, and one who reaches it to that of `upper`."
       }
     },
     {
       "identifier": "dengar-akademik",
-      "title": "Mendengarkan, testlet akademik",
-      "timeLimit": { "$ref": "#/parts/0/timeLimit" },
+      "title": "Mendengarkan, teslet akademik",
+      "timeLimit": { "$ref": "#/parts/1/timeLimit" },
+      "minimumTime": { "$ref": "#/parts/1/minimumTime" },
       "sections": [
         {
           "identifier": "DENGAR_AKADEMIK",
-          "title": "Mendengarkan, testlet akademik",
+          "title": "Mendengarkan, teslet akademik",
           "questions": { "$ref": "#/parts/0/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
-          "sharing": { "$ref": "#/parts/0/sections/0/sharing" },
+          "sharing": { "$ref": "#/parts/1/sections/0/sharing" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ]
     },
     {
-      "identifier": "kaidah-sintas",
-      "title": "Merespons Kaidah, testlet sintas",
+      "identifier": "dengar-tambahan",
+      "title": "Mendengarkan, teslet tambahan",
       "timeLimit": {
-        "seconds": 300,
-        "placeholder": "UM gives Merespons Kaidah 20 minutes, where PU23 had 25, and neither gives a time to a testlet; the reference simulation gives each a quarter of the 20.",
+        "seconds": 120,
+        "placeholder": { "$ref": "#/parts/0/timeLimit/placeholder" },
+        "demands": ["time-limit-of-a-part"]
+      },
+      "minimumTime": {
+        "seconds": 120,
+        "placeholder": { "$ref": "#/parts/0/timeLimit/placeholder" },
+        "demands": ["minimum-time-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "DENGAR_TAMBAHAN",
+          "title": "Mendengarkan, teslet tambahan",
+          "questions": {
+            "count": 5,
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/questions/placeholder"
+            }
+          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": [
+            {
+              "questions": [5],
+              "shares": "recording",
+              "recordingSeconds": 105,
+              "placeholder": { "$ref": "#/parts/0/timeLimit/placeholder" }
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": {
+            "points": 5,
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/questions/placeholder"
+            },
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "kaidah-sintas",
+      "title": "Merespons Kaidah, teslet sintas",
+      "timeLimit": {
+        "seconds": 480,
+        "placeholder": {
+          "reason": "UM gives Merespons Kaidah 20 minutes for its 25 questions, as one time over the section (JS23 p. 21). The reference simulation limits each testlet to 48 seconds for each of its questions.",
+          "sought": ["UM", "PU23", "JS23"]
+        },
         "demands": ["time-limit-of-a-part"]
       },
       "sections": [
         {
           "identifier": "KAIDAH_SINTAS",
-          "title": "Merespons Kaidah, testlet sintas",
+          "title": "Merespons Kaidah, teslet sintas",
           "questions": {
-            "count": 7,
-            "placeholder": "UM gives Merespons Kaidah 25 questions, where PU23 had up to 32 in five testlets; the reference simulation divides the 25 among the four domains."
+            "count": 10,
+            "placeholder": {
+              "reason": "UM gives Merespons Kaidah 25 questions, in testlets of five (PU23 p. 3). The reference simulation gives the first domain two of them, and one to each other and to the testlet with which the section ends.",
+              "sought": ["UM", "SSD", "PU23", "JS23"]
+            }
           },
+          "told": [
+            {
+              "id": "Pada tes aslinya, satu batas waktu berlaku untuk seluruh seksi, sehingga sisa waktu teslet ini dapat dipakai untuk teslet berikutnya.",
+              "en": "In the real test one time limit covers the whole section, so you can use what is left of this testlet's time for the next.",
+              "cites": [
+                {
+                  "document": "JS23",
+                  "at": "pp. 21 and 23, pictures of the clock"
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 27, angka 4",
+                  "quote": "tanpa harus menunggu waktu Seksi III Membaca selesai"
+                }
+              ]
+            }
+          ],
           "questionKinds": [
             {
               "interaction": "choice",
@@ -427,14 +692,16 @@
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
-            "points": 7,
-            "placeholder": { "$ref": "#/scores/0/placeholder" },
+            "points": 10,
+            "placeholder": {
+              "$ref": "#/parts/5/sections/0/questions/placeholder"
+            },
             "demands": ["part-score"]
           }
         }
       ],
       "routing": {
-        "atLeast": 5,
+        "atLeast": 6,
         "upper": "kaidah-sosial",
         "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
@@ -442,29 +709,35 @@
     },
     {
       "identifier": "kaidah-sosial",
-      "title": "Merespons Kaidah, testlet sosial",
-      "timeLimit": { "$ref": "#/parts/4/timeLimit" },
+      "title": "Merespons Kaidah, teslet sosial",
+      "timeLimit": {
+        "seconds": 240,
+        "placeholder": { "$ref": "#/parts/5/timeLimit/placeholder" },
+        "demands": ["time-limit-of-a-part"]
+      },
       "sections": [
         {
           "identifier": "KAIDAH_SOSIAL",
-          "title": "Merespons Kaidah, testlet sosial",
+          "title": "Merespons Kaidah, teslet sosial",
           "questions": {
-            "count": 6,
+            "count": 5,
             "placeholder": {
-              "$ref": "#/parts/4/sections/0/questions/placeholder"
+              "$ref": "#/parts/5/sections/0/questions/placeholder"
             }
           },
-          "questionKinds": { "$ref": "#/parts/4/sections/0/questionKinds" },
+          "questionKinds": { "$ref": "#/parts/5/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
-            "points": 6,
-            "placeholder": { "$ref": "#/scores/0/placeholder" },
+            "points": 5,
+            "placeholder": {
+              "$ref": "#/parts/5/sections/0/questions/placeholder"
+            },
             "demands": ["part-score"]
           }
         }
       ],
       "routing": {
-        "atLeast": 8,
+        "atLeast": 9,
         "upper": "kaidah-vokasional",
         "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
@@ -472,70 +745,83 @@
     },
     {
       "identifier": "kaidah-vokasional",
-      "title": "Merespons Kaidah, testlet vokasional",
-      "timeLimit": { "$ref": "#/parts/4/timeLimit" },
+      "title": "Merespons Kaidah, teslet vokasional",
+      "timeLimit": { "$ref": "#/parts/6/timeLimit" },
       "sections": [
         {
           "identifier": "KAIDAH_VOKASIONAL",
-          "title": "Merespons Kaidah, testlet vokasional",
-          "questions": { "$ref": "#/parts/5/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/4/sections/0/questionKinds" },
+          "title": "Merespons Kaidah, teslet vokasional",
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/5/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/6/sections/0/maximum" }
         }
       ],
       "routing": {
         "atLeast": 12,
         "upper": "kaidah-akademik",
+        "lower": "kaidah-tambahan",
         "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "kaidah-akademik",
-      "title": "Merespons Kaidah, testlet akademik",
-      "timeLimit": { "$ref": "#/parts/4/timeLimit" },
+      "title": "Merespons Kaidah, teslet akademik",
+      "timeLimit": { "$ref": "#/parts/6/timeLimit" },
       "sections": [
         {
           "identifier": "KAIDAH_AKADEMIK",
-          "title": "Merespons Kaidah, testlet akademik",
-          "questions": { "$ref": "#/parts/5/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/4/sections/0/questionKinds" },
+          "title": "Merespons Kaidah, teslet akademik",
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/5/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/6/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "kaidah-tambahan",
+      "title": "Merespons Kaidah, teslet tambahan",
+      "timeLimit": { "$ref": "#/parts/6/timeLimit" },
+      "sections": [
+        {
+          "identifier": "KAIDAH_TAMBAHAN",
+          "title": "Merespons Kaidah, teslet tambahan",
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/5/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/6/sections/0/maximum" }
         }
       ]
     },
     {
       "identifier": "membaca-sintas",
-      "title": "Membaca, testlet sintas",
+      "title": "Membaca, teslet sintas",
       "timeLimit": {
         "seconds": 675,
-        "placeholder": "Badan Bahasa gives Membaca 45 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
+        "placeholder": {
+          "reason": "UM gives Membaca 45 minutes for its 40 questions, as one time over the section (JS23 p. 23). The reference simulation gives each testlet its share, in whole seconds.",
+          "sought": ["UM", "PU23", "JS23"]
+        },
         "demands": ["time-limit-of-a-part"]
       },
       "sections": [
         {
           "identifier": "MEMBACA_SINTAS",
-          "title": "Membaca, testlet sintas",
-          "questions": {
-            "count": 10,
-            "placeholder": "PU23 gives Membaca up to eight testlets, of five questions each; the reference simulation gives each of the four domains two of them."
-          },
+          "title": "Membaca, teslet sintas",
+          "questions": { "$ref": "#/parts/0/sections/0/questions" },
+          "told": [{ "$ref": "#/parts/5/sections/0/told/0" }],
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
               "questions": [5, 5],
               "shares": "passage",
-              "length": 250,
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "3",
-                  "quote": "Setiap wacana memiliki 5 butir soal."
-                }
-              ],
-              "note": "The length of a text is the reference simulation's own."
+              "length": 120,
+              "placeholder": {
+                "reason": "No document gives the length of a text. Those pictured in the guides, a letter (PU23 p. 27) and an advertisement with a letter (JS23 p. 23), have some 120 words; the reference simulation gives as many to those of the first testlet and of the one with which the section ends, and 250 to the others.",
+                "sought": ["UM", "MSAT", "PU23", "JS23"]
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
@@ -551,15 +837,24 @@
     },
     {
       "identifier": "membaca-sosial",
-      "title": "Membaca, testlet sosial",
-      "timeLimit": { "$ref": "#/parts/8/timeLimit" },
+      "title": "Membaca, teslet sosial",
+      "timeLimit": { "$ref": "#/parts/10/timeLimit" },
       "sections": [
         {
           "identifier": "MEMBACA_SOSIAL",
-          "title": "Membaca, testlet sosial",
-          "questions": { "$ref": "#/parts/8/sections/0/questions" },
+          "title": "Membaca, teslet sosial",
+          "questions": { "$ref": "#/parts/0/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
-          "sharing": { "$ref": "#/parts/8/sections/0/sharing" },
+          "sharing": [
+            {
+              "questions": [5, 5],
+              "shares": "passage",
+              "length": 250,
+              "placeholder": {
+                "$ref": "#/parts/10/sections/0/sharing/0/placeholder"
+              }
+            }
+          ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
@@ -573,15 +868,15 @@
     },
     {
       "identifier": "membaca-vokasional",
-      "title": "Membaca, testlet vokasional",
-      "timeLimit": { "$ref": "#/parts/8/timeLimit" },
+      "title": "Membaca, teslet vokasional",
+      "timeLimit": { "$ref": "#/parts/10/timeLimit" },
       "sections": [
         {
           "identifier": "MEMBACA_VOKASIONAL",
-          "title": "Membaca, testlet vokasional",
-          "questions": { "$ref": "#/parts/8/sections/0/questions" },
+          "title": "Membaca, teslet vokasional",
+          "questions": { "$ref": "#/parts/0/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
-          "sharing": { "$ref": "#/parts/8/sections/0/sharing" },
+          "sharing": { "$ref": "#/parts/11/sections/0/sharing" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
@@ -589,23 +884,53 @@
       "routing": {
         "atLeast": 18,
         "upper": "membaca-akademik",
+        "lower": "membaca-tambahan",
         "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "membaca-akademik",
-      "title": "Membaca, testlet akademik",
-      "timeLimit": { "$ref": "#/parts/8/timeLimit" },
+      "title": "Membaca, teslet akademik",
+      "timeLimit": { "$ref": "#/parts/10/timeLimit" },
       "sections": [
         {
           "identifier": "MEMBACA_AKADEMIK",
-          "title": "Membaca, testlet akademik",
-          "questions": { "$ref": "#/parts/8/sections/0/questions" },
+          "title": "Membaca, teslet akademik",
+          "questions": { "$ref": "#/parts/0/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
-          "sharing": { "$ref": "#/parts/8/sections/0/sharing" },
+          "sharing": { "$ref": "#/parts/11/sections/0/sharing" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "membaca-tambahan",
+      "title": "Membaca, teslet tambahan",
+      "timeLimit": {
+        "seconds": 338,
+        "placeholder": { "$ref": "#/parts/10/timeLimit/placeholder" },
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "MEMBACA_TAMBAHAN",
+          "title": "Membaca, teslet tambahan",
+          "questions": { "$ref": "#/parts/4/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": [
+            {
+              "questions": [5],
+              "shares": "passage",
+              "length": 120,
+              "placeholder": {
+                "$ref": "#/parts/10/sections/0/sharing/0/placeholder"
+              }
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/4/sections/0/maximum" }
         }
       ]
     },
@@ -669,22 +994,34 @@
                   "document": "UM",
                   "at": "4",
                   "quote": "Soal berupa tugas untuk membuat tulisan sesuai dengan yang diberikan pada kalimat pemantik yang disertai gambar/infografik."
+                },
+                {
+                  "document": "JS23",
+                  "at": "p. 24, picture of the box",
+                  "quote": "Jumlah Kata : 0"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "Badan Bahasa asks for at least 100 words, and does not say whether the screen counts them; the reference simulation does."
+              "demands": ["kinds-of-question", "word-count-shown"]
             }
           ],
           "scoring": {
-            "markedOutOf": 10,
-            "placeholder": { "$ref": "#/scores/1/placeholder" },
-            "demands": ["marker-scored-response"]
+            "traits": [
+              { "outcome": "ISI", "maximum": 5 },
+              { "outcome": "ALUR", "maximum": 5 },
+              { "outcome": "KOSAKATA", "maximum": 5 },
+              { "outcome": "KAIDAH", "maximum": 5 }
+            ],
+            "placeholder": {
+              "reason": "PU23 names what is rated of a text and of an answer spoken, its content, its flow, its vocabulary, and its grammar (pp. 29 and 33), and no document says on what scale: the raters keep it secret (PED p. 71). The reference simulation gives each 0 to 5 points.",
+              "sought": ["UM", "PU23", "JS23", "PETA", "PED"]
+            },
+            "demands": ["marker-scored-response", "traits-of-one-response"]
           }
         },
         {
           "identifier": "MENULIS_2",
           "title": "Menulis, soal kedua",
-          "questions": { "$ref": "#/parts/12/sections/0/questions" },
+          "questions": { "$ref": "#/parts/15/sections/0/questions" },
           "timeLimit": {
             "seconds": 1200,
             "cites": [
@@ -707,13 +1044,17 @@
                   "document": "UM",
                   "at": "4",
                   "quote": "Soal berupa tugas untuk membuat tulisan"
+                },
+                {
+                  "document": "JS23",
+                  "at": "p. 24, picture of the box",
+                  "quote": "Jumlah Kata : 0"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "Badan Bahasa asks for at least 150 words, and does not say whether the screen counts them; the reference simulation does."
+              "demands": ["kinds-of-question", "word-count-shown"]
             }
           ],
-          "scoring": { "$ref": "#/parts/12/sections/0/scoring" }
+          "scoring": { "$ref": "#/parts/15/sections/0/scoring" }
         }
       ]
     },
@@ -745,9 +1086,9 @@
         "mode": "linear",
         "cites": [
           {
-            "document": "UM",
-            "at": "5",
-            "quote": "Jumlah soal 2 butir"
+            "document": "PU23",
+            "at": "p. 33, angka 10",
+            "quote": "perekaman suara hanya dapat dilakukan satu kali, tanpa pengulangan"
           }
         ],
         "note": "Each task is prepared and recorded in turn."
@@ -766,6 +1107,24 @@
               }
             ]
           },
+          "told": [
+            {
+              "id": "Pada tes aslinya, Anda dapat mulai merekam sebelum waktu persiapan habis dengan tombol Mulai Sekarang, dan mendengarkan hasilnya sesudahnya.",
+              "en": "In the real test you can begin to record before the time to prepare is over, with the button Mulai Sekarang, and hear the recording afterwards.",
+              "cites": [
+                {
+                  "document": "PU23",
+                  "at": "p. 33, angka 9",
+                  "quote": "Anda dapat mengeklik tombol Mulai Sekarang"
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 35, angka 13",
+                  "quote": "Anda dapat mengecek hasil perekaman yang sudah dilakukan"
+                }
+              ]
+            }
+          ],
           "questionKinds": [
             {
               "interaction": "spokenAnswer",
@@ -783,12 +1142,12 @@
               "demands": ["kinds-of-question", "preparation-then-response"]
             }
           ],
-          "scoring": { "$ref": "#/parts/12/sections/0/scoring" }
+          "scoring": { "$ref": "#/parts/15/sections/0/scoring" }
         },
         {
           "identifier": "BERBICARA_2",
           "title": "Berbicara, soal kedua",
-          "questions": { "$ref": "#/parts/13/sections/0/questions" },
+          "questions": { "$ref": "#/parts/16/sections/0/questions" },
           "questionKinds": [
             {
               "interaction": "spokenAnswer",
@@ -806,7 +1165,7 @@
               "demands": ["kinds-of-question", "preparation-then-response"]
             }
           ],
-          "scoring": { "$ref": "#/parts/12/sections/0/scoring" }
+          "scoring": { "$ref": "#/parts/15/sections/0/scoring" }
         }
       ]
     }

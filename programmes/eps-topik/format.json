@@ -8,45 +8,108 @@
     {
       "name": "KP2MI, which announces and hosts EPS-TOPIK in Indonesia with HRD Korea",
       "hosts": ["kp2mi.go.id"]
+    },
+    {
+      "name": "The agencies of Sri Lanka and the Philippines, on whose sites HRD Korea's notices and its manual of the tablet stand",
+      "hosts": ["slbfe.lk", "dmw.gov.ph"]
     }
   ],
   "documents": {
     "HKW": {
       "title": "What is EPS-TOPIK?",
       "address": "https://epstopik.hrdkorea.or.kr/epstopik/abot/exam/selectTopikDesc.do?lang=en",
-      "read": "2026-12-22"
+      "read": "2026-12-27"
+    },
+    "HKK": {
+      "title": "한국어능력시험 소개 (What is EPS-TOPIK?, in Korean)",
+      "address": "https://epstopik.hrdkorea.or.kr/epstopik/abot/exam/selectTopikDesc.do?lang=ko",
+      "read": "2026-12-27"
     },
     "HKM": {
       "title": "EPS-TOPIK, Testing Module",
       "address": "https://epstopik.hrdkorea.or.kr/epstopik/abot/exam/selectStandardDesc.do?lang=en",
-      "read": "2026-12-22"
+      "read": "2026-12-27"
     },
-    "HKE": {
-      "title": "EPS-TOPIK, Experience, the public demonstration of the test, screens 1 to 6 in the order a candidate meets them",
-      "address": "https://epstopik.hrdkorea.or.kr/epstopik/home/experience/examinee_screen.do?lang=en",
-      "read": "2026-12-22"
-    },
-    "KP1": {
-      "title": "Pengumuman Pelaksanaan Ujian EPS TOPIK UBT Umum Sektor Perikanan dan Sektor Manufaktur Tahun 2026",
-      "address": "https://kp2mi.go.id/gtog-detail/korea/pengumuman-pelaksanaan-ujian-eps-topik-ubt-umum-sektor-perikanan-dan-sektor-manufaktur-tahun-2026",
-      "read": "2026-12-22"
+    "HKH": {
+      "title": "한국어능력시험 (EPS-TOPIK, on the site of HRD Korea)",
+      "address": "https://www.hrdkorea.or.kr/1/3/3/2",
+      "read": "2026-12-27"
     },
     "HKR": {
       "title": "EPS-TOPIK, See exam results",
       "address": "https://epstopik.hrdkorea.or.kr/epstopik/pass/candidate/sucessReportList.do?lang=en",
-      "read": "2026-12-24"
+      "read": "2026-12-27"
+    },
+    "PQ": {
+      "title": "EPS-TOPIK, Open Test, Instruction",
+      "address": "https://epstopik.hrdkorea.or.kr/epstopik/book/pub/publicbookDesc.do?lang=en",
+      "read": "2026-12-27"
+    },
+    "SQR": {
+      "title": "EPS-TOPIK Sample Questions, new revised edition, Reading",
+      "address": "https://www.hrdkorea.or.kr/download/epstopik/reading_q.hwp",
+      "read": "2026-12-27"
+    },
+    "SQL": {
+      "title": "EPS-TOPIK Sample Questions, new revised edition, Listening",
+      "address": "https://www.hrdkorea.or.kr/download/epstopik/listening_q20.hwp",
+      "read": "2026-12-27"
+    },
+    "SQA": {
+      "title": "EPS-TOPIK Sample Questions, new revised edition, the recordings of Listening",
+      "address": "https://www.hrdkorea.or.kr/download/epstopik/audio_q.zip",
+      "read": "2026-12-27"
+    },
+    "UM": {
+      "title": "EPS TOPIK UBT, Examinee APP., the manual of the tablet's application",
+      "address": "https://www.slbfe.lk/wp-content/uploads/2025/09/1-1_UBT_EPS-TOPIK_manual_english.pdf",
+      "read": "2026-12-27"
+    },
+    "NS": {
+      "title": "Notice on the Implementation of the Point-Based Selection System for Foreign Workers, August 2025, for Sri Lanka",
+      "address": "https://www.slbfe.lk/wp-content/uploads/2025/08/Notice-on-admission-issuing-English5.pdf",
+      "read": "2026-12-27"
+    },
+    "NP": {
+      "title": "Notice on the Implementation of the Point-Based Selection System for Foreign Workers, September 2026, for the Philippines",
+      "address": "https://wcms.dmw.gov.ph/uploads/EPS_TOPIK_Advisory_No_4_s_2026_edited_66179728e3.pdf",
+      "read": "2026-12-27"
+    },
+    "KP1": {
+      "title": "Pengumuman Pelaksanaan Ujian EPS TOPIK UBT Umum Sektor Perikanan dan Sektor Manufaktur Tahun 2026",
+      "address": "https://kp2mi.go.id/gtog-detail/korea/pengumuman-pelaksanaan-ujian-eps-topik-ubt-umum-sektor-perikanan-dan-sektor-manufaktur-tahun-2026",
+      "read": "2026-12-27"
+    },
+    "KP2": {
+      "title": "Pengumuman Hasil Ujian Kemampuan Bahasa Korea EPS-TOPIK UBT Umum Sektor Manufaktur Tahun 2026",
+      "address": "https://kp2mi.go.id/gtog-detail/korea/pengumuman-hasil-ujian-kemampuan-bahasa-korea-eps-topik-ubt-umum-sektor-manufaktur-tahun-2026",
+      "read": "2026-12-27"
     }
   },
   "edition": {
-    "edition": "EPS-TOPIK as HRD Korea and KP2MI describe it for the rounds of 2026 in Indonesia",
+    "edition": "EPS-TOPIK on a tablet, as HRD Korea and KP2MI describe it for the rounds of 2026",
     "cites": [
       {
         "document": "KP1",
         "at": "title"
+      },
+      {
+        "document": "NP",
+        "at": "PDF p. 9",
+        "quote": "Method: UBT (Ubiquitous Based Test) * Tablet Based Test"
+      },
+      {
+        "document": "NS",
+        "at": "p. 10",
+        "quote": "Method: UBT(refer to manual) The UBT manual will be published on 04th September 2025 at www.slbfe.lk"
       }
     ],
-    "note": "The demonstration still says 50 questions in 70 minutes; HRD Korea's pages give 40 in 50, and KP2MI's sessions 50 minutes of test (KP1, item 5), which the sheet follows."
+    "note": "The demonstration that HRD Korea's site offers is of an older test on a computer, of 50 questions in 70 minutes, and the sheet takes nothing from it."
   },
+  "differs": [
+    "the test of colour vision that follows the real one is left out",
+    "staff choose whether the score is shown at the end, since no document says whether the tablets of Indonesia show it"
+  ],
   "total": {
     "rule": "sum",
     "maximum": 100,
@@ -65,10 +128,15 @@
           "document": "KP1",
           "at": "item 12",
           "quote": "Sektor manufaktur: semula 55 poin menjadi 60 poin"
+        },
+        {
+          "document": "HKK",
+          "at": "평가방법 및 합격자 결정 기준",
+          "quote": "제조업 100점 만점에 60점"
         }
       ],
       "demands": ["threshold-per-part"],
-      "note": "The pass mark of manufacturing; that of the other sectors is 45 (KP1, item 12)."
+      "note": "The pass mark of manufacturing. It is 45 in the other sectors, and 30 in the special case of fishery (HKK)."
     }
   },
   "rank": {
@@ -78,6 +146,11 @@
         "document": "HKW",
         "at": "Evaluation method and criteria to determine a successful candidate",
         "quote": "Successful candidate determined in the order of merit within selecting (anticipating) number of people."
+      },
+      {
+        "document": "NP",
+        "at": "PDF p. 6",
+        "quote": "1.1 times the number of the recruitment quota (including ties)"
       }
     ],
     "demands": ["rank-among-candidates", "quota-cut-by-rank"]
@@ -93,12 +166,11 @@
       ],
       "cites": [
         {
-          "document": "HKW",
-          "at": "Evaluation method and criteria to determine a successful candidate",
-          "quote": "Scores above the lowest score per industry, Successful candidate determined in the order of merit within selecting (anticipating) number of people."
+          "document": "NP",
+          "at": "PDF p. 10",
+          "quote": "Perfect score of 100"
         }
-      ],
-      "note": "HKE ends on \"All test is done.\", without a score, so staff release the total."
+      ]
     },
     {
       "score": "Whether the candidate passed",
@@ -131,18 +203,35 @@
   ],
   "parts": [
     {
-      "identifier": "reading",
-      "title": "Reading",
+      "identifier": "eps-topik",
+      "title": "Reading and Listening",
       "timeLimit": {
-        "seconds": 1500,
+        "seconds": 3000,
         "cites": [
           {
             "document": "HKW",
             "at": "Test hour",
             "quote": "50 minutes (listening : 25 minutes, reading : 25 minutes)"
+          },
+          {
+            "document": "UM",
+            "at": "p. 15",
+            "quote": "You can submit answer 30 minutes after the test starts. (20 minutes remaining)"
           }
         ],
-        "demands": ["time-limit-of-a-part"]
+        "demands": ["time-limit-of-a-part"],
+        "note": "The timetables of NP (PDF p. 9) and NS (p. 10) give Reading 25 minutes and Listening the next 25; the tablet has one clock for both lists (UM, pp. 9 and 12)."
+      },
+      "minimumTime": {
+        "seconds": 1800,
+        "cites": [
+          {
+            "document": "UM",
+            "at": "p. 15",
+            "quote": "You can submit answer 30 minutes after the test starts. (20 minutes remaining)"
+          }
+        ],
+        "demands": ["minimum-time-of-a-part"]
       },
       "sections": [
         {
@@ -172,20 +261,23 @@
                   "quote": "Selecting correct sentence with seeing painting and picture"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 6, question 1"
+                  "document": "SQR",
+                  "at": "questions 1 to 4"
+                },
+                {
+                  "document": "PQ",
+                  "at": "Instruction",
+                  "quote": "follow the same format as the actual test"
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+              "note": "The questions of each area have the numbers, the forms, and the order of the sample questions."
             },
             {
-              "task": "Vocabulary and grammar",
+              "task": "Vocabulary and grammar, the right sentence",
               "interaction": "choice",
-              "count": 8,
+              "count": 2,
               "choices": 4,
-              "sentence": "dialogue",
-              "text": "ko",
               "cites": [
                 {
                   "document": "HKM",
@@ -193,17 +285,16 @@
                   "quote": "4 Multiple choice"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 6, question 2"
+                  "document": "SQR",
+                  "at": "questions 5 and 6"
                 }
               ],
-              "demands": ["kinds-of-question", "non-latin-scripts-shown"],
-              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Practical data information",
               "interaction": "choice",
-              "count": 4,
+              "count": 1,
               "choices": 4,
               "figure": true,
               "cites": [
@@ -213,55 +304,177 @@
                   "quote": "Understanding of information on various signs"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 6, question 3"
+                  "document": "SQR",
+                  "at": "question 7"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Vocabulary, what goes with a word",
+              "interaction": "choice",
+              "count": 2,
+              "choices": 4,
+              "text": "ko",
+              "cites": [
+                {
+                  "document": "SQR",
+                  "at": "questions 8 and 9"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+            },
+            {
+              "task": "Practical data information",
+              "interaction": "choice",
+              "count": 1,
+              "choices": 4,
+              "figure": true,
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Reading section",
+                  "quote": "Understanding of information on various signs"
+                },
+                {
+                  "document": "SQR",
+                  "at": "question 10"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Vocabulary and grammar, a blank",
+              "interaction": "choice",
+              "count": 6,
+              "choices": 4,
+              "sentence": "blank",
+              "text": "ko",
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Reading section",
+                  "quote": "selecting vocabulary and sentence could fit into a blank space"
+                },
+                {
+                  "document": "SQR",
+                  "at": "questions 11 to 16"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+            },
+            {
+              "task": "Vocabulary, the word described",
+              "interaction": "choice",
+              "count": 1,
+              "choices": 4,
+              "text": "ko",
+              "cites": [
+                {
+                  "document": "SQR",
+                  "at": "question 17"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"]
             },
             {
               "task": "Comprehension",
               "interaction": "choice",
-              "count": 4,
+              "count": 1,
               "choices": 4,
               "cites": [
                 {
                   "document": "HKM",
                   "at": "Reading section",
-                  "quote": "4 Multiple choice"
+                  "quote": "Answer after reading description"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 6, questions 4 and 5"
+                  "document": "SQR",
+                  "at": "question 18"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Practical data information",
+              "interaction": "choice",
+              "count": 1,
+              "choices": 4,
+              "figure": true,
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Reading section",
+                  "quote": "Understanding of information on various signs"
+                },
+                {
+                  "document": "SQR",
+                  "at": "question 19"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Comprehension",
+              "interaction": "choice",
+              "count": 1,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Reading section",
+                  "quote": "Answer after reading description"
+                },
+                {
+                  "document": "SQR",
+                  "at": "question 20"
+                }
+              ],
+              "demands": ["kinds-of-question"]
             }
           ],
           "sharing": [
             {
-              "questions": [16],
+              "questions": [17],
               "cites": [
                 {
-                  "document": "HKE",
-                  "at": "screen 6, questions 1 to 3"
+                  "document": "SQR",
+                  "at": "questions 1 to 17"
                 }
               ]
             },
             {
-              "questions": [2, 2],
+              "questions": [1],
               "shares": "passage",
-              "length": 200,
+              "length": 110,
               "text": "ko",
               "cites": [
                 {
-                  "document": "HKE",
-                  "at": "screen 6, questions 4 and 5"
+                  "document": "SQR",
+                  "at": "question 18"
                 }
-              ],
-              "note": "The demonstration prints the text again with the second question."
+              ]
+            },
+            {
+              "questions": [1],
+              "cites": [
+                {
+                  "document": "SQR",
+                  "at": "question 19"
+                }
+              ]
+            },
+            {
+              "questions": [1],
+              "shares": "passage",
+              "length": 170,
+              "text": "ko",
+              "cites": [
+                {
+                  "document": "SQR",
+                  "at": "question 20"
+                }
+              ]
             }
           ],
           "scoring": {
@@ -289,38 +502,34 @@
             ],
             "demands": ["part-score"]
           }
-        }
-      ]
-    },
-    {
-      "identifier": "listening",
-      "title": "Listening",
-      "timeLimit": {
-        "seconds": 1500,
-        "cites": [
-          {
-            "document": "HKW",
-            "at": "Test hour",
-            "quote": "listening : 25 minutes"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
-      },
-      "navigation": {
-        "mode": "linear",
-        "cites": [
-          {
-            "document": "HKE",
-            "at": "screen 5, the script of Listening"
-          }
-        ],
-        "demands": ["no-return-to-previous-question"],
-        "note": "The demonstration hides Previous and Next in Listening, and moves on by itself."
-      },
-      "sections": [
+        },
         {
           "identifier": "LISTENING",
           "title": "Listening",
+          "told": [
+            {
+              "id": "Pada tes yang sebenarnya, soal lain tidak dapat dibuka selama rekaman diputar.",
+              "en": "In the real test, no other question opens while a recording plays.",
+              "cites": [
+                {
+                  "document": "UM",
+                  "at": "p. 12",
+                  "quote": "When the listening audio is playing, you cannot move to another question."
+                }
+              ]
+            },
+            {
+              "id": "Setelah tes yang sebenarnya ada tes buta warna, yang tidak ada dalam simulasi ini.",
+              "en": "A test of colour vision follows the real test, and is no part of this simulation.",
+              "cites": [
+                {
+                  "document": "UM",
+                  "at": "p. 16",
+                  "quote": "After submitting the answers, a color vision test will be conducted."
+                }
+              ]
+            }
+          ],
           "questions": {
             "count": 20,
             "cites": [
@@ -331,132 +540,189 @@
               }
             ]
           },
-          "questionMinimumTime": {
-            "seconds": 20,
-            "cites": [
-              {
-                "document": "HKE",
-                "at": "screen 5",
-                "quote": "*모든 듣기 문제는 두 번씩 들려 드립니다."
-              }
-            ],
-            "demands": ["audio-repeats-then-moves-on"],
-            "note": "No question is left while its recording plays twice: 20 seconds of the recording of the reference simulation."
-          },
-          "questionTimeLimit": {
-            "seconds": 27,
-            "cites": [
-              {
-                "document": "HKE",
-                "at": "screen 5, the script of Listening",
-                "quote": "time = eval(time) + 7000"
-              }
-            ],
-            "demands": ["audio-repeats-then-moves-on"],
-            "note": "The demonstration goes on to the next question 7 seconds after the recording ends: 27 seconds with the 20 of the recording of the reference simulation."
-          },
           "questionKinds": [
             {
               "task": "Sound and notation",
               "interaction": "choice",
-              "count": 5,
+              "count": 2,
               "choices": 4,
-              "text": "ko",
               "recording": true,
+              "recordingSeconds": 2,
               "plays": 2,
+              "startedBy": "candidateOnce",
               "cites": [
                 {
-                  "document": "HKM",
-                  "at": "Listening section",
-                  "quote": "Listening record"
+                  "document": "SQL",
+                  "at": "questions 21 and 22"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 2",
-                  "quote": "Listening test will be played two times."
+                  "document": "SQA",
+                  "at": "questions 21 and 22"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 6, question 6"
+                  "document": "UM",
+                  "at": "p. 12",
+                  "quote": "You can only listen to the listening audio once(Play twice in a row), and you can't listen to it again once the listening recording has finished playing."
                 }
               ],
               "demands": [
                 "kinds-of-question",
-                "non-latin-scripts-shown",
-                "audio-repeats-then-moves-on"
+                "audio-plays-twice-once-started"
               ],
-              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
+              "note": "The recordings of the two last 2 seconds each."
             },
             {
-              "task": "Visual material, options heard",
+              "task": "Visual material, options in pictures",
               "interaction": "choice",
-              "count": 3,
+              "count": 6,
               "choices": 4,
-              "options": "heard",
-              "figure": true,
               "recording": true,
+              "recordingSeconds": 6,
               "plays": 2,
+              "startedBy": "candidateOnce",
+              "options": "figures",
               "cites": [
                 {
-                  "document": "HKE",
-                  "at": "screen 2",
-                  "quote": "Listening test will be played two times."
+                  "document": "SQL",
+                  "at": "questions 23 to 28"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 6, question 7"
+                  "document": "SQA",
+                  "at": "questions 23 to 28"
+                },
+                {
+                  "document": "UM",
+                  "at": "p. 12",
+                  "quote": "You can only listen to the listening audio once(Play twice in a row), and you can't listen to it again once the listening recording has finished playing."
                 }
               ],
-              "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
-              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
+              "demands": [
+                "kinds-of-question",
+                "audio-plays-twice-once-started"
+              ],
+              "note": "The recordings last 2 to 14 seconds, and 6 on average."
+            },
+            {
+              "task": "Conversation, the answer",
+              "interaction": "choice",
+              "count": 5,
+              "choices": 4,
+              "recording": true,
+              "recordingSeconds": 26,
+              "plays": 2,
+              "startedBy": "candidateOnce",
+              "cites": [
+                {
+                  "document": "SQL",
+                  "at": "questions 29 to 33"
+                },
+                {
+                  "document": "SQA",
+                  "at": "questions 29 to 33"
+                },
+                {
+                  "document": "UM",
+                  "at": "p. 12",
+                  "quote": "You can only listen to the listening audio once(Play twice in a row), and you can't listen to it again once the listening recording has finished playing."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "audio-plays-twice-once-started"
+              ],
+              "note": "The recordings, which read the options aloud too, last 18 to 30 seconds, and 26 on average."
             },
             {
               "task": "Visual material, options in pictures",
               "interaction": "choice",
               "count": 3,
               "choices": 4,
-              "options": "figures",
               "recording": true,
+              "recordingSeconds": 8,
               "plays": 2,
+              "startedBy": "candidateOnce",
+              "options": "figures",
               "cites": [
                 {
-                  "document": "HKE",
-                  "at": "screen 2",
-                  "quote": "Listening test will be played two times."
+                  "document": "SQL",
+                  "at": "questions 34 to 36"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 6, question 8"
+                  "document": "SQA",
+                  "at": "questions 34 to 36"
+                },
+                {
+                  "document": "UM",
+                  "at": "p. 12",
+                  "quote": "You can only listen to the listening audio once(Play twice in a row), and you can't listen to it again once the listening recording has finished playing."
                 }
               ],
-              "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
-              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
+              "demands": [
+                "kinds-of-question",
+                "audio-plays-twice-once-started"
+              ],
+              "note": "The recordings last 6 to 9 seconds, and 8 on average."
+            },
+            {
+              "task": "Visual material, a picture",
+              "interaction": "choice",
+              "count": 1,
+              "choices": 4,
+              "recording": true,
+              "recordingSeconds": 18,
+              "plays": 2,
+              "startedBy": "candidateOnce",
+              "figure": true,
+              "cites": [
+                {
+                  "document": "SQL",
+                  "at": "question 37"
+                },
+                {
+                  "document": "SQA",
+                  "at": "question 37"
+                },
+                {
+                  "document": "UM",
+                  "at": "p. 12",
+                  "quote": "You can only listen to the listening audio once(Play twice in a row), and you can't listen to it again once the listening recording has finished playing."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "audio-plays-twice-once-started"
+              ],
+              "note": "The recording, which reads the options aloud too, lasts 18 seconds."
             },
             {
               "task": "Conversation and story",
               "interaction": "choice",
-              "count": 9,
+              "count": 3,
               "choices": 4,
               "recording": true,
+              "recordingSeconds": 27,
               "plays": 2,
+              "startedBy": "candidateOnce",
               "cites": [
                 {
-                  "document": "HKM",
-                  "at": "Listening section",
-                  "quote": "Listening record"
+                  "document": "SQL",
+                  "at": "questions 38 to 40"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 2",
-                  "quote": "Listening test will be played two times."
+                  "document": "SQA",
+                  "at": "questions 38 to 40"
                 },
                 {
-                  "document": "HKE",
-                  "at": "screen 6, questions 9 and 10"
+                  "document": "UM",
+                  "at": "p. 12",
+                  "quote": "You can only listen to the listening audio once(Play twice in a row), and you can't listen to it again once the listening recording has finished playing."
                 }
               ],
-              "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
-              "note": { "$ref": "#/parts/0/sections/0/questionKinds/0/note" }
+              "demands": [
+                "kinds-of-question",
+                "audio-plays-twice-once-started"
+              ],
+              "note": "The recordings last 23 to 32 seconds, and 27 on average."
             }
           ],
           "scoring": {

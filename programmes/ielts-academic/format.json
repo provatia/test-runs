@@ -66,6 +66,71 @@
       "title": "Verifying IELTS results",
       "address": "https://ielts.org/organisations/ielts-for-organisations/verifying-ielts-results",
       "read": "2026-12-25"
+    },
+    "LB": {
+      "title": "How to calculate the IELTS Listening band score (IDP Egypt)",
+      "address": "https://ielts.idp.com/egypt/results/scores/listening",
+      "read": "2026-12-26"
+    },
+    "RB": {
+      "title": "How to calculate the IELTS Reading band score (IDP Egypt)",
+      "address": "https://ielts.idp.com/egypt/results/scores/reading",
+      "read": "2026-12-26"
+    },
+    "WB": {
+      "title": "What the IELTS Writing band scores mean (IDP Egypt)",
+      "address": "https://ielts.idp.com/egypt/results/scores/writing",
+      "read": "2026-12-26"
+    },
+    "LP": {
+      "title": "Listening preparation for IELTS on computer (IDP Mauritius)",
+      "address": "https://ielts.idp.com/mauritius/about/which-test-do-i-take/ielts-on-computer/listening-preparation",
+      "read": "2026-12-26"
+    },
+    "IDN": {
+      "title": "IELTS on computer (IDP Indonesia)",
+      "address": "https://ielts.idp.com/indonesia/about/which-test-do-i-take/computer-based-ielts/en-gb",
+      "read": "2026-12-26"
+    },
+    "BR": {
+      "title": "What to bring to an IELTS test (IDP Indonesia)",
+      "address": "https://ielts.idp.com/indonesia/about/test-day/what-to-bring/en-gb",
+      "read": "2026-12-26"
+    },
+    "TD": {
+      "title": "IELTS test day advice: what to expect",
+      "address": "https://ielts.org/take-a-test/preparation-resources/on-test-day",
+      "read": "2026-12-26"
+    },
+    "TDB": {
+      "title": "IELTS test day tips (British Council)",
+      "address": "https://takeielts.britishcouncil.org/what-is-ielts/test-day-advice",
+      "read": "2026-12-26"
+    },
+    "CE": {
+      "title": "IELTS and the CEFR",
+      "address": "https://ielts.org/organisations/ielts-for-organisations/compare-ielts/ielts-and-the-cefr",
+      "read": "2026-12-26"
+    },
+    "UKVI": {
+      "title": "IELTS for UKVI",
+      "address": "https://ielts.org/take-a-test/test-types/ielts-tests-for-uk-visas-and-immigration",
+      "read": "2026-12-26"
+    },
+    "ETRF": {
+      "title": "The IELTS digital Test Report Form (IDP)",
+      "address": "https://ielts.idp.com/prepare/article-ielts-etrf-everything-you-should-know",
+      "read": "2026-12-26"
+    },
+    "OSR": {
+      "title": "IELTS One Skill Retake",
+      "address": "https://ielts.org/take-a-test/booking-your-test/one-skill-retake",
+      "read": "2026-12-26"
+    },
+    "CAN": {
+      "title": "IELTS cancellations, refunds, remarks and transfers",
+      "address": "https://ielts.org/take-a-test/booking-your-test/cancellations-refunds-remarks-transfers",
+      "read": "2026-12-26"
     }
   },
   "edition": {
@@ -82,8 +147,14 @@
         "quote": "IELTS Academic is delivered on computer."
       }
     ],
-    "note": "The Speaking test, a conversation with an examiner that may be taken on another day (BC), is outside a simulation; the sheet states Listening, Reading, and Writing, which a candidate takes in one session. In selected markets a candidate may choose to write the Writing answers on paper (UPD); the sheet states the test wholly on computer. The partners publish no number of questions for a kind; how the 40 of Listening and the 40 of Reading divide is the reference simulation's own."
+    "note": "The Speaking test, a conversation with an examiner that may be taken on another day (BC), is outside a simulation; the sheet states Listening, Reading, and Writing, which a candidate takes in one session. In selected markets a candidate may choose to write the Writing answers on paper (UPD); the sheet states the test wholly on computer. The number of questions of a kind is \"variable\" (FL, FR): the reference simulation holds every kind that the partners list, and how the 40 of Listening and the 40 of Reading divide among them is its own."
   },
+  "differs": [
+    "there is no Speaking, so the overall band is the mean of the other three",
+    "the bands of Listening and Reading follow the averages that IDP publishes, from which the table of each real version varies slightly",
+    "every kind of question of Listening and Reading appears, while the real test varies them",
+    "the clock warns once, at the minutes before the end that staff set, while IDP names 10 and 5"
+  ],
   "total": {
     "rule": "mean",
     "of": ["LISTENING", "READING", "WRITING"],
@@ -106,11 +177,15 @@
   },
   "reported": [
     {
-      "score": "The overall band score",
+      "score": "The overall band score and its CEFR level",
       "read": [
         {
           "outcome": "SCORE",
           "label": "Rata-rata tanpa Speaking (mean without Speaking), perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "SCORE_LEVEL",
+          "label": "CEFR, perkiraan simulasi (simulation estimate)"
         }
       ],
       "cites": [
@@ -123,6 +198,11 @@
           "document": "SD",
           "at": "Overall band score",
           "quote": "The overall band score is the average of the four section band scores rounded to the nearest half band."
+        },
+        {
+          "document": "ETRF",
+          "at": "What is an IELTS eTRF?, Test scores",
+          "quote": "It also shows the CEFR level you have achieved"
         }
       ],
       "note": "The simulation holds no Speaking, so the label names the mean for what it is."
@@ -166,6 +246,62 @@
           "quote": "When you receive a Test Report Form you will see your overall test score as well as your scores for the Listening, Reading, Writing, and Speaking sections of the test."
         }
       ]
+    },
+    {
+      "score": "The form after One Skill Retake",
+      "leftOut": "It joins one skill, taken again once and within 60 days, to the three others of the first test, and a result is of one test.",
+      "cites": [
+        {
+          "document": "OSR",
+          "at": "Can I take One Skill Retake?",
+          "quote": "you sit your IELTS One Skill Retake within 60 days of your full IELTS test"
+        },
+        {
+          "document": "OSR",
+          "at": "Can I complete a One Skill Retake multiple times?",
+          "quote": "You can only complete one retake for each full IELTS test."
+        },
+        {
+          "document": "OSR",
+          "at": "Understanding your results",
+          "quote": "This includes your updated IELTS One Skill Retake score as well as the results for the other three skills in the original test."
+        }
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "of": ["SCORE"],
+      "table": [
+        [8.5, "C2"],
+        [7, "C1"],
+        [5.5, "B2"],
+        [4, "B1"]
+      ],
+      "cites": [
+        {
+          "document": "CE",
+          "at": "Does IELTS differentiate at C2 level?",
+          "quote": "Band scores of 8.5 and higher are recognised as C2. Band 8 is borderline."
+        },
+        {
+          "document": "UKVI",
+          "at": "What score do I need for UKVI visa applications?",
+          "quote": "For visas that require CEFR level C1 you need to get at least an IELTS score of 7.0"
+        },
+        {
+          "document": "UKVI",
+          "at": "What score do I need for UKVI visa applications?",
+          "quote": "For visas that require CEFR level B2 you need to get at least an IELTS score of 5.5"
+        },
+        {
+          "document": "UKVI",
+          "at": "What score do I need for UKVI visa applications?",
+          "quote": "you need to get at least an IELTS score of 4.0"
+        }
+      ],
+      "demands": ["level-from-score"],
+      "note": "A band below 4 has no level. CE counts many candidates with 6.5 as C1 and leaves the bands between two levels open; the reference simulation takes the least band that UKVI asks for."
     }
   ],
   "scores": [
@@ -182,31 +318,57 @@
       ],
       "demands": ["part-score"],
       "scale": {
-        "minimum": 0,
+        "minimum": 1,
         "maximum": 9,
+        "unanswered": 0,
         "cites": [
           {
             "document": "SD",
-            "at": "Listening and Reading",
-            "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
+            "at": "IELTS band scores",
+            "quote": "IELTS Band Score: 9"
           },
           {
             "document": "SD",
-            "at": "IELTS band scores"
+            "at": "IELTS band scores",
+            "quote": "IELTS Band Score: 1"
+          },
+          {
+            "document": "SD",
+            "at": "IELTS band scores",
+            "quote": "The test taker did not answer the questions."
           }
         ],
-        "demands": ["part-scores-shown-to-candidate"],
-        "note": "SD gives band 0 to a candidate who did not attempt the test."
+        "demands": ["part-scores-shown-to-candidate"]
       },
       "conversion": {
         "roundTo": 0.5,
         "through": [
+          [11, 4],
+          [12, 4],
+          [13, 4.5],
+          [15, 4.5],
           [16, 5],
+          [17, 5],
+          [18, 5.5],
+          [22, 5.5],
           [23, 6],
+          [25, 6],
+          [26, 6.5],
+          [29, 6.5],
           [30, 7],
-          [35, 8]
+          [31, 7],
+          [32, 7.5],
+          [34, 7.5],
+          [35, 8],
+          [36, 8],
+          [37, 8.5],
+          [38, 8.5],
+          [39, 9]
         ],
-        "placeholder": "The partners publish no table of a test version, only the average marks out of 40 for bands 5 to 8, which \"will vary slightly from test version to test version\" (SD); the reference simulation's line goes through those averages.",
+        "placeholder": {
+          "reason": "The partners publish no table of a test version. IDP gives \"the average number of marks required to achieve a particular IELTS band score\", which \"may vary slightly between tests\" (LB, RB): the reference simulation takes those steps and, below the lowest of them, a straight line from band 1.",
+          "sought": ["LB", "RB", "SD"]
+        },
         "demands": ["scaled-score-from-a-table"]
       }
     }
@@ -216,23 +378,29 @@
       "identifier": "listening",
       "title": "Listening",
       "timeLimit": {
-        "seconds": 1800,
+        "seconds": 1920,
         "cites": [
           {
-            "document": "FL",
-            "at": "Summary",
-            "quote": "Approximately 30 minutes"
+            "document": "LP",
+            "at": "How the IELTS Listening test works on computer",
+            "quote": "30 minutes of listening time"
+          },
+          {
+            "document": "LP",
+            "at": "How the IELTS Listening test works on computer",
+            "quote": "2 extra minutes to check answers"
           },
           {
             "document": "IC",
             "at": "IELTS on computer test format",
-            "quote": "At the end of the Listening test, you will have 2 minutes to check your answers."
+            "quote": "The timing of the Listening test is between 30 and 34 minutes long."
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "IC gives the Listening test between 30 and 34 minutes on computer, with time to read the questions before each part and 2 minutes to check the answers at its end."
+        "note": "The two together are 32 minutes."
       },
       "recording": {
+        "seconds": 1800,
         "cites": [
           {
             "document": "FL",
@@ -240,17 +408,35 @@
             "quote": "You will hear the recordings once only."
           },
           {
+            "document": "LP",
+            "at": "How the IELTS Listening test works on computer",
+            "quote": "30 minutes of listening time"
+          },
+          {
             "document": "ST",
             "at": "IELTS practice experience, Listening, linked from the page"
           }
         ],
         "demands": ["recording-continues-across-questions"],
-        "note": "In the practice experience the candidate presses Play once, and the recording runs on while they move to Part 2. The reference simulation's one recording, a tone of 10 seconds, starts by itself when Listening opens, where the browser lets it, or at the player's start control, and offers no control to pause it or play it again."
+        "note": "In the practice experience the candidate presses Play once, and the recording runs on while they move to Part 2. The recording of the reference simulation starts by itself when Listening opens, where the browser lets it, or at the player's start control."
       },
       "sections": [
         {
           "identifier": "LISTENING1",
           "title": "Listening, Part 1",
+          "told": [
+            {
+              "id": "Pada tes yang sebenarnya, jumlah soal tiap bentuk berbeda-beda, dan tidak semua bentuk selalu muncul. Di sini, setiap bentuk soal Listening dan Reading muncul.",
+              "en": "In the real test the number of questions of each kind varies, and not every kind always appears. Here, every kind of question of Listening and of Reading does.",
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "Types of question, How many questions are there?",
+                  "quote": "Variable."
+                }
+              ]
+            }
+          ],
           "questions": {
             "count": 10,
             "cites": [
@@ -264,13 +450,29 @@
             {
               "task": "Note completion",
               "interaction": "completeText",
-              "count": 10,
-              "together": 10,
+              "count": 7,
+              "together": 7,
               "wordLimit": 2,
               "cites": [
                 {
                   "document": "FL",
                   "at": "question types, Form/note/table/flow chart completion",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Short-answer questions",
+              "interaction": "completeText",
+              "count": 3,
+              "together": 3,
+              "material": "question",
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "question types, Short-answer questions",
                   "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
                 }
               ],
@@ -307,12 +509,13 @@
             {
               "task": "Multiple choice",
               "interaction": "choice",
-              "count": 4,
+              "count": 3,
               "choices": 3,
               "cites": [
                 {
                   "document": "FL",
-                  "at": "question types, Multiple choice"
+                  "at": "question types, Multiple choice",
+                  "quote": "three possible answers"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -326,7 +529,8 @@
               "cites": [
                 {
                   "document": "FL",
-                  "at": "question types, Multiple choice"
+                  "at": "question types, Multiple choice",
+                  "quote": "you have to choose more than one answer"
                 }
               ],
               "demands": ["kinds-of-question"],
@@ -334,15 +538,21 @@
             },
             {
               "task": "Plan, map, or diagram labelling",
-              "interaction": "matching",
-              "count": 4,
-              "together": 4,
+              "interaction": "matchingGaps",
+              "count": 5,
+              "together": 5,
               "choices": 6,
               "figure": true,
               "cites": [
                 {
                   "document": "FL",
-                  "at": "question types, Plan/map/diagram labelling"
+                  "at": "question types, Plan/map/diagram labelling",
+                  "quote": "You have to select your answers from a list."
+                },
+                {
+                  "document": "ST",
+                  "at": "IELTS practice experience, Listening, Parts 2 and 3, linked from the page",
+                  "quote": "Choose the correct answer and move it into the gap."
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -364,24 +574,11 @@
           },
           "questionKinds": [
             {
-              "task": "Multiple choice",
-              "interaction": "choice",
-              "count": 5,
-              "choices": 3,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Multiple choice"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
               "task": "Matching",
               "interaction": "matching",
               "count": 5,
               "together": 5,
-              "choices": 7,
+              "choices": 6,
               "cites": [
                 {
                   "document": "FL",
@@ -391,6 +588,26 @@
                   "document": "ST",
                   "at": "Listening sample tasks",
                   "quote": "For each question, click on the correct space in the table."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Flow-chart completion",
+              "interaction": "matchingGaps",
+              "count": 5,
+              "together": 5,
+              "choices": 8,
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "question types, Form/note/table/flow chart completion",
+                  "quote": "select your answers from a list"
+                },
+                {
+                  "document": "ST",
+                  "at": "IELTS practice experience, Listening, Parts 2 and 3, linked from the page",
+                  "quote": "Choose the correct answer and move it into the gap."
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -410,7 +627,38 @@
               }
             ]
           },
-          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "questionKinds": [
+            {
+              "task": "Table completion",
+              "interaction": "completeText",
+              "count": 6,
+              "together": 6,
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "question types, Form/note/table/flow chart completion",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Sentence completion",
+              "interaction": "completeText",
+              "count": 4,
+              "together": 4,
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "question types, Sentence completion",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
         }
       ]
@@ -440,19 +688,21 @@
                 "document": "FR",
                 "at": "Summary"
               }
-            ],
-            "note": "The practice experience splits the 40 questions 13, 13, and 14 over three passages; the partners do not publish the split as fixed."
+            ]
           },
           "parallelForms": {
             "count": 2,
-            "placeholder": "The partners say that large item banks keep two test takers from seeing the same questions, and not how large a bank is; the reference simulation holds two versions of each question of Reading, and gives each candidate one of them.",
+            "placeholder": {
+              "reason": "The partners say that large item banks keep two test takers from seeing the same questions, and not how large a bank is; the reference simulation holds two versions of each question of Reading, and gives each candidate one of them.",
+              "sought": ["SEC"]
+            },
             "demands": ["form-to-blueprint-recorded"]
           },
           "questionKinds": [
             {
               "task": "Identifying information",
               "interaction": "choice",
-              "count": 6,
+              "count": 4,
               "options": ["True", "False", "Not given"],
               "cites": [
                 {
@@ -464,10 +714,10 @@
               "demands": ["kinds-of-question"]
             },
             {
-              "task": "Summary, note, or table completion",
+              "task": "Summary, note, table, or flow-chart completion",
               "interaction": "completeText",
-              "count": 7,
-              "together": 7,
+              "count": 4,
+              "together": 4,
               "wordLimit": 2,
               "cites": [
                 {
@@ -479,8 +729,40 @@
               "demands": ["kinds-of-question"]
             },
             {
+              "task": "Diagram label completion",
+              "interaction": "completeText",
+              "count": 3,
+              "together": 3,
+              "figure": true,
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "question types, Diagram label completion",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Short-answer questions",
+              "interaction": "completeText",
+              "count": 2,
+              "together": 2,
+              "material": "question",
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "question types, Short-answer questions",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
               "task": "Matching headings",
-              "interaction": "headings",
+              "interaction": "matchingGaps",
               "count": 6,
               "together": 6,
               "choices": 8,
@@ -489,6 +771,11 @@
                   "document": "FR",
                   "at": "question types, Matching headings",
                   "quote": "There will always be more headings than paragraphs"
+                },
+                {
+                  "document": "ST",
+                  "at": "IELTS practice experience, Academic Reading, Part 2, linked from the page",
+                  "quote": "Choose the correct heading for each section and move it into the gap."
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -513,14 +800,31 @@
               "demands": ["kinds-of-question"]
             },
             {
-              "task": "Multiple choice",
-              "interaction": "choice",
+              "task": "Sentence completion",
+              "interaction": "completeText",
               "count": 3,
-              "choices": 4,
+              "together": 3,
+              "wordLimit": 2,
               "cites": [
                 {
                   "document": "FR",
-                  "at": "question types, Multiple choice"
+                  "at": "question types, Sentence completion",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Matching information",
+              "interaction": "matching",
+              "count": 4,
+              "together": 4,
+              "choices": 6,
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "question types, Matching information",
+                  "quote": "some paragraphs (or sections) may be used more than once"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -528,12 +832,43 @@
             {
               "task": "Multiple choice",
               "interaction": "choice",
-              "count": 4,
+              "count": 2,
               "choices": 4,
               "cites": [
                 {
                   "document": "FR",
-                  "at": "question types, Multiple choice"
+                  "at": "question types, Multiple choice",
+                  "quote": "four possible answers"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Multiple choice, several answers",
+              "interaction": "multipleChoice",
+              "count": 2,
+              "together": 2,
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "question types, Multiple choice",
+                  "quote": "you have to choose more than one answer"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Matching sentence endings",
+              "interaction": "matchingGaps",
+              "count": 3,
+              "together": 3,
+              "choices": 6,
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "question types, Matching sentence endings",
+                  "quote": "There will be more sentence endings than beginnings"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -541,27 +876,13 @@
             {
               "task": "Identifying the writer’s views",
               "interaction": "choice",
-              "count": 5,
+              "count": 3,
               "options": ["Yes", "No", "Not given"],
               "cites": [
                 {
                   "document": "FR",
-                  "at": "question types, Identifying writer’s views/claims (Yes/No/Not given)"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
-            {
-              "task": "Summary, note, or table completion",
-              "interaction": "completeText",
-              "count": 5,
-              "together": 5,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Summary/note/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                  "at": "question types, Identifying writer’s views/claims (Yes/No/Not given)",
+                  "quote": "You have to choose ‘Yes’, ‘No’ or ‘Not given’"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -585,7 +906,7 @@
                   "at": "IELTS practice experience, Academic Reading, linked from the page"
                 }
               ],
-              "note": "The split of the questions is that of the practice experience."
+              "note": "The practice experience has 13, 13, and 14 questions, a split that the partners do not publish as fixed."
             }
           ],
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
@@ -604,10 +925,33 @@
           "conversion": {
             "roundTo": 0.5,
             "through": [
+              [4, 2.5],
+              [5, 2.5],
+              [6, 3],
+              [7, 3],
+              [8, 3.5],
+              [9, 3.5],
+              [10, 4],
+              [12, 4],
+              [13, 4.5],
+              [14, 4.5],
               [15, 5],
+              [18, 5],
+              [19, 5.5],
+              [22, 5.5],
               [23, 6],
+              [26, 6],
+              [27, 6.5],
+              [29, 6.5],
               [30, 7],
-              [35, 8]
+              [32, 7],
+              [33, 7.5],
+              [34, 7.5],
+              [35, 8],
+              [36, 8],
+              [37, 8.5],
+              [38, 8.5],
+              [39, 9]
             ],
             "placeholder": { "$ref": "#/scores/0/conversion/placeholder" },
             "demands": ["scaled-score-from-a-table"]
@@ -685,19 +1029,41 @@
             }
           ],
           "scoring": {
-            "markedOutOf": 9,
+            "traits": [
+              {
+                "outcome": "TASK",
+                "maximum": 9
+              },
+              {
+                "outcome": "COHERENCE",
+                "maximum": 9
+              },
+              {
+                "outcome": "LEXICAL",
+                "maximum": 9
+              },
+              {
+                "outcome": "GRAMMAR",
+                "maximum": 9
+              }
+            ],
             "cites": [
               {
                 "document": "SD",
                 "at": "Writing",
-                "quote": "Each task is assessed independently. The criteria are weighted equally and the score on the task is the average."
+                "quote": "The criteria are weighted equally and the score on the task is the average."
+              },
+              {
+                "document": "SD",
+                "at": "Writing",
+                "quote": "Task achievement (for task 1) and task response (for task 2)"
               }
             ],
-            "demands": ["marker-scored-response"],
-            "note": "A marker gives each task its band from 0 to 9, the mean of the four criteria that SD names."
+            "demands": ["marker-scored-response", "traits-of-one-response"],
+            "note": "Each criterion that SD names has a band from 0 to 9: the task, coherence and cohesion, lexical resource, and grammatical range and accuracy."
           },
-          "questionWeights": {
-            "weights": [1, 2],
+          "questionMarks": {
+            "marks": [9, 18],
             "cites": [
               {
                 "document": "FW",
@@ -732,7 +1098,14 @@
           },
           "conversion": {
             "roundTo": 0.5,
-            "placeholder": "The partners state that Task 2 counts twice as much as Task 1, and not how the Writing band is rounded; the reference simulation rounds (Task 1 + 2 × Task 2) / 3 to the nearest half band, the half up.",
+            "through": [
+              [0.25, 1],
+              [3, 1]
+            ],
+            "placeholder": {
+              "reason": "The partners state that Task 2 counts twice as much as Task 1, and not how the Writing band is rounded; the reference simulation rounds (Task 1 + 2 × Task 2) / 3 to the nearest half band, the half up, and gives whoever has any mark band 1 at least.",
+              "sought": ["SD", "WB"]
+            },
             "demands": ["scaled-score-from-a-table"]
           }
         }

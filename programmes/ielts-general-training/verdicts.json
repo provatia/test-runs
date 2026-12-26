@@ -1,4 +1,8 @@
 {
+  "admission-closes": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: no start after admission closes"]
+  },
   "candidate-photo-at-check-in": {
     "verdict": "met",
     "runs": ["skd-cpns/browser: photo beside the waiting entry"]
@@ -6,6 +10,10 @@
   "contrast-and-text-size-for-every-candidate": {
     "verdict": "met",
     "runs": ["browser: contrast for every candidate"]
+  },
+  "device-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: device check"]
   },
   "flag-for-review": {
     "verdict": "met",
@@ -30,6 +38,10 @@
   "kinds-of-question": {
     "verdict": "met",
     "runs": ["scores.json", "browser: kinds of question"]
+  },
+  "level-from-score": {
+    "verdict": "met",
+    "runs": ["scores.json", "browser: all scores read"]
   },
   "marker-scored-response": {
     "verdict": "met",
@@ -78,6 +90,10 @@
   "time-warning-before-the-end": {
     "verdict": "met",
     "runs": ["browser: time warning setting"]
+  },
+  "traits-of-one-response": {
+    "verdict": "met",
+    "runs": ["scores.json"]
   },
   "volume-control": {
     "verdict": "met",

@@ -46,6 +46,31 @@
       "title": "TOEFL iBT Information Bulletin 2026–27",
       "address": "https://www.ets.org/pdfs/toefl/toefl-ibt-bulletin.pdf",
       "read": "2026-12-25"
+    },
+    "PT2": {
+      "title": "TOEFL iBT Practice Test 2",
+      "address": "https://www.ets.org/pdfs/toefl/toefl-ibt-full-length-practice-test-2.pdf",
+      "read": "2026-12-26"
+    },
+    "SU": {
+      "title": "TOEFL iBT Score Scale Update",
+      "address": "https://www.ets.org/toefl/institutions/ibt/score-scale-update.html",
+      "read": "2026-12-26"
+    },
+    "CA": {
+      "title": "Preparing Your CRM for the TOEFL iBT Score Scale Update, with its sample data",
+      "address": "https://toeflaccess.ets.org/help/en/articles/12528641-preparing-your-crm-for-the-toefl-ibt-score-scale-update",
+      "read": "2026-12-26"
+    },
+    "LS": {
+      "title": "Listening Section",
+      "address": "https://www.ets.org/toefl/test-takers/ibt/about/content/listening.html",
+      "read": "2026-12-26"
+    },
+    "TD": {
+      "title": "On Test Day: Test Center, the transcript of its video",
+      "address": "https://www.ets.org/toefl/test-takers/ibt/transcript/on-test-day-test-center.html",
+      "read": "2026-12-26"
     }
   },
   "edition": {
@@ -66,8 +91,15 @@
         "quote": "TOEFL test takers will receive the Reading section first, followed by the Listening section, the Writing section, and the Speaking section."
       }
     ],
-    "note": "BP says it is \"subject to minor revisions … until the official launch\"; no later revision was found. ETS's modules of Reading and Listening also hold questions that count for nothing (TM, II-7), which the reference simulation leaves out. The online practice tests open with an agreement not to disclose their questions, and were not taken."
+    "note": "BP says it is \"subject to minor revisions … until the official launch\"; no later revision was found. The online practice tests open with an agreement not to disclose their questions, and were not taken."
   },
+  "differs": [
+    "the bands rise evenly with the points, while ETS allows for how hard the questions were",
+    "12 of the 20 points of a first module lead to the harder second one, where ETS does not publish how many do",
+    "questions that do not count open both Reading and Listening, while the real test has them in one of the two",
+    "the time of each question of Listening, and that of Build a Sentence, are estimates",
+    "a marker scores what is written and spoken in place of ETS's program"
+  ],
   "total": {
     "rule": "mean",
     "of": ["READING", "LISTENING", "WRITING", "SPEAKING"],
@@ -91,16 +123,36 @@
       }
     ],
     "demands": ["overall-from-part-scores"],
-    "note": "ETS gives no example of an average ending in .75; the rule taken, the half up, agrees with both examples. ETS gives no scores to a candidate who answers nothing in one of the sections (BU p. 11); the reference simulation gives them its least band, 1, for that section."
+    "note": "ETS gives no example of an average ending in .75; the rule taken, the half up, agrees with both examples."
   },
   "reported": [
     {
-      "score": "The four section scores and the overall score, 1 to 6",
+      "score": "The overall score of 1 to 6, the comparable one of 0 to 120, and its CEFR level",
       "read": [
         {
           "outcome": "SCORE",
           "label": "Overall, perkiraan simulasi (simulation estimate)"
         },
+        {
+          "outcome": "SCORE_COMPARABLE",
+          "label": "Overall, 0–120, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "SCORE_LEVEL",
+          "label": "CEFR, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "SU",
+          "at": "Frequently Asked Questions",
+          "quote": "three scores on every score report for the next two years: (1) CEFR level; (2) 1 – 6 overall and section scores; and (3) a comparable 0 – 120 overall score"
+        }
+      ]
+    },
+    {
+      "score": "The four section scores, 1 to 6",
+      "read": [
         {
           "outcome": "READING_SCALED",
           "label": "Reading, perkiraan simulasi (simulation estimate)"
@@ -131,18 +183,7 @@
         }
       ],
       "demands": ["part-scores-shown-to-candidate"],
-      "note": "Writing, Speaking, and the overall have no value until a marker has scored the answers, where ETS posts them after three days."
-    },
-    {
-      "score": "The comparable overall score of 0 to 120",
-      "leftOut": "ETS reports it for two years after January 2026 as the midpoint of a range, and publishes the lower end of each range alone.",
-      "cites": [
-        {
-          "document": "US",
-          "at": "What Changed in January 2026",
-          "quote": "For a two-year transition period after January 2026, you will also receive a comparable overall score on the 0 – 120 scale, representing the midpoint of the corresponding total range."
-        }
-      ]
+      "note": "Writing, Speaking, and what follows from them have no value until a marker has scored the answers, where ETS posts them after three days."
     },
     {
       "score": "MyBest scores",
@@ -189,7 +230,10 @@
       },
       "conversion": {
         "roundTo": 0.5,
-        "placeholder": "ETS converts the points of both modules, weighing the difficulty of the second, by equating based on item response theory (TF Q11), and publishes no table; the reference simulation draws a straight line, from band 1 for no points to band 6 for all, each rounded to the nearest half band, the half up.",
+        "placeholder": {
+          "reason": "ETS converts the points of both modules, weighing the difficulty of the second, by equating based on item response theory (TF Q11), and publishes no table; the reference simulation draws a straight line, from band 1 for no points to band 6 for all, each rounded to the nearest half band, the half up.",
+          "sought": ["TM", "OV", "SU", "US", "TF"]
+        },
         "demands": ["scaled-score-from-a-table"]
       }
     },
@@ -221,7 +265,10 @@
       "scale": { "$ref": "#/scores/0/scale" },
       "conversion": {
         "roundTo": 0.5,
-        "placeholder": "ETS converts the raw points of Writing and of Speaking by weighted equipercentile linking (TF Q11) and publishes no table; the reference simulation draws a straight line, from band 1 for no points to band 6 for all, each rounded to the nearest half band, the half up.",
+        "placeholder": {
+          "reason": "ETS converts the raw points of Writing and of Speaking by weighted equipercentile linking (TF Q11) and publishes no table; the reference simulation draws a straight line, from band 1 for no points to band 6 for all, each rounded to the nearest half band, the half up.",
+          "sought": ["TM", "OV", "SU", "US", "TF"]
+        },
         "demands": ["scaled-score-from-a-table"]
       }
     },
@@ -240,6 +287,83 @@
       "conversion": { "$ref": "#/scores/2/conversion" }
     }
   ],
+  "levels": [
+    {
+      "of": ["SCORE"],
+      "table": [
+        [6, "C2"],
+        [5, "C1"],
+        [4, "B2"],
+        [3, "B1"],
+        [2, "A2"],
+        [1, "A1"]
+      ],
+      "cites": [
+        {
+          "document": "SU",
+          "at": "CEFR"
+        },
+        {
+          "document": "TM",
+          "at": "Table 9"
+        }
+      ],
+      "demands": ["level-from-score"],
+      "note": "6 is C2, 5 and 5.5 are C1, 4 and 4.5 B2, 3 and 3.5 B1, 2 and 2.5 A2, 1 and 1.5 A1."
+    },
+    {
+      "of": ["SCORE"],
+      "ending": "COMPARABLE",
+      "maximum": 120,
+      "table": [
+        [6, 117],
+        [5.5, 110],
+        [5, 100],
+        [4.5, 90],
+        [4, 78],
+        [3.5, 64],
+        [3, 50],
+        [2.5, 38],
+        [2, 28],
+        [1.5, 17],
+        [1, 5]
+      ],
+      "cites": [
+        {
+          "document": "SU",
+          "at": "Total and section scores",
+          "quote": "These comparable scores will represent the midpoint value of the equivalent range on the 0 - 120 scale."
+        },
+        {
+          "document": "CA",
+          "at": "Sample JSON Data",
+          "quote": "\"totalScoreIbtEquivalent\": \"100\""
+        }
+      ],
+      "demands": ["scaled-score-from-a-table"],
+      "note": "The middle of the range of each band, a half down, as CA has 100 for band 5: band 6, 114 to 120, gives 117; 5.5, from 107, 110; 5, from 95, 100; 4.5, from 86, 90; 4, from 72, 78; 3.5, from 58, 64; 3, from 44, 50; 2.5, from 34, 38; 2, from 24, 28; 1.5, from 12, 17; and 1, from 0, 5."
+    }
+  ],
+  "needsAnswers": {
+    "parts": [
+      ["reading-router", "reading-lower", "reading-upper"],
+      ["listening-router", "listening-lower", "listening-upper"],
+      ["writing"],
+      ["speaking"]
+    ],
+    "cites": [
+      {
+        "document": "CS",
+        "at": "Frequently Asked Questions",
+        "quote": "If you don't complete at least one Reading question, one Listening question, one Speaking task and one Writing task, your test will not be scored."
+      },
+      {
+        "document": "BU",
+        "at": "p. 11"
+      }
+    ],
+    "demands": ["no-scores-without-an-answer"]
+  },
   "parts": [
     {
       "identifier": "reading-router",
@@ -260,13 +384,76 @@
         "atLeast": 12,
         "upper": "reading-upper",
         "lower": "reading-lower",
-        "placeholder": "ETS does not publish the points of the first module that lead to the upper second module; the reference simulation routes a candidate with 12 of its 20 points, 60%, to the upper module.",
+        "placeholder": {
+          "reason": "ETS does not publish the points of the first module that lead to the upper second module; the reference simulation routes a candidate with 12 of its 20 points, 60%, to the upper module.",
+          "sought": ["BP", "TM", "OV", "TF"]
+        },
         "demands": ["two-stage-adaptive"]
       },
       "sections": [
         {
+          "identifier": "READING_UNSCORED",
+          "title": "Reading, module 1",
+          "told": [
+            {
+              "id": "Sebagian soal tidak dinilai dan tidak diberi tanda, seperti pada tes aslinya.",
+              "en": "Some questions do not count and are not marked as such, as in the real test.",
+              "cites": [
+                {
+                  "document": "TF",
+                  "at": "Q2",
+                  "quote": "Pretest questions are unscored and designed solely for research purposes."
+                },
+                {
+                  "document": "TM",
+                  "at": "II-7",
+                  "quote": "Reading modules can contain 15 unscored questions; while Listening section modules may include 12 unscored questions."
+                }
+              ]
+            },
+            {
+              "id": "Kalau Anda tidak menjawab satu soal pun di Reading, Listening, Writing, atau Speaking, tes Anda tidak dinilai sama sekali.",
+              "en": "If you answer nothing in Reading, in Listening, in Writing, or in Speaking, none of your test is scored.",
+              "cites": [{ "$ref": "#/needsAnswers/cites/0" }]
+            }
+          ],
+          "questions": {
+            "count": 15,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "II-7",
+                "quote": "Reading modules can contain 15 unscored questions"
+              },
+              {
+                "document": "CS",
+                "at": "table"
+              },
+              {
+                "document": "BP",
+                "at": "p. 3"
+              }
+            ],
+            "note": "With them Reading has the 50 questions of CS in its 30 minutes. BP counts them among the questions of each task, which leaves for them, of those of TM's Table 1, 10 of Complete the Words and 5 of Read in Daily Life or of an Academic Passage. ETS does not say where they stand; here they come first, so that a candidate who is too slow loses questions that count. On the day of a test one of Reading and Listening has them (TF Q2)."
+          },
+          "questionKinds": { "$ref": "#/parts/1/sections/0/questionKinds" },
+          "sharing": { "$ref": "#/parts/1/sections/0/sharing" },
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "TF",
+                "at": "Q2",
+                "quote": "Pretest questions are unscored and designed solely for research purposes."
+              }
+            ],
+            "demands": ["unscored-items"]
+          }
+        },
+        {
           "identifier": "READING1",
           "title": "Reading, module 1",
+          "told": { "$ref": "#/parts/0/sections/0/told" },
           "questions": {
             "count": 20,
             "cites": [
@@ -436,7 +623,7 @@
               "interaction": "completeWords",
               "count": 10,
               "together": 10,
-              "cites": { "$ref": "#/parts/0/sections/0/questionKinds/0/cites" },
+              "cites": { "$ref": "#/parts/0/sections/1/questionKinds/0/cites" },
               "demands": ["kinds-of-question"]
             },
             {
@@ -444,7 +631,7 @@
               "interaction": "choice",
               "count": 5,
               "choices": 4,
-              "cites": { "$ref": "#/parts/0/sections/0/questionKinds/1/cites" },
+              "cites": { "$ref": "#/parts/0/sections/1/questionKinds/1/cites" },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -463,10 +650,10 @@
               "shares": "passage",
               "length": 100,
               "text": "en",
-              "cites": { "$ref": "#/parts/0/sections/0/sharing/1/cites" }
+              "cites": { "$ref": "#/parts/0/sections/1/sharing/1/cites" }
             }
           ],
-          "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" }
         }
       ]
     },
@@ -504,7 +691,7 @@
               "interaction": "choice",
               "count": 5,
               "choices": 4,
-              "cites": { "$ref": "#/parts/0/sections/0/questionKinds/2/cites" },
+              "cites": { "$ref": "#/parts/0/sections/1/questionKinds/2/cites" },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -531,7 +718,7 @@
               ]
             }
           ],
-          "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" }
         }
       ]
     },
@@ -569,8 +756,102 @@
       },
       "sections": [
         {
+          "identifier": "LISTENING_UNSCORED",
+          "title": "Listening, module 1",
+          "told": { "$ref": "#/parts/0/sections/0/told" },
+          "questions": {
+            "count": 12,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "II-7",
+                "quote": "Listening section modules may include 12 unscored questions"
+              },
+              {
+                "document": "CS",
+                "at": "table"
+              },
+              {
+                "document": "BP",
+                "at": "p. 3"
+              }
+            ],
+            "note": "With them Listening has the 47 questions of CS in its 29 minutes. BP's numbers less TM's leave 4 of Listen and Choose a Response, 2 of a conversation, 2 of an announcement, and 4 of a talk."
+          },
+          "questionTimeLimit": {
+            "$ref": "#/parts/3/sections/1/questionTimeLimit"
+          },
+          "questionKinds": [
+            {
+              "task": "Listen and Choose a Response",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "recording": true,
+              "recordingSeconds": 3,
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/0/cites" },
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to a Conversation",
+              "interaction": "choice",
+              "count": 2,
+              "choices": 4,
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/1/cites" },
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to an Announcement",
+              "interaction": "choice",
+              "count": 2,
+              "choices": 4,
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/2/cites" },
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to an Academic Talk",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/3/cites" },
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [4],
+              "cites": [
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ]
+            },
+            {
+              "questions": [2],
+              "shares": "recording",
+              "recordingSeconds": 32,
+              "cites": { "$ref": "#/parts/3/sections/1/sharing/1/cites" }
+            },
+            {
+              "questions": [2],
+              "shares": "recording",
+              "recordingSeconds": 23,
+              "cites": { "$ref": "#/parts/3/sections/1/sharing/2/cites" }
+            },
+            {
+              "questions": [4],
+              "shares": "recording",
+              "recordingSeconds": 80,
+              "cites": { "$ref": "#/parts/3/sections/1/sharing/3/cites" }
+            }
+          ],
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
+        },
+        {
           "identifier": "LISTENING1",
           "title": "Listening, module 1",
+          "told": { "$ref": "#/parts/0/sections/0/told" },
           "questions": {
             "count": 20,
             "cites": [
@@ -580,6 +861,15 @@
               }
             ]
           },
+          "questionTimeLimit": {
+            "seconds": 22,
+            "afterRecording": true,
+            "placeholder": {
+              "reason": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation shares out evenly among the questions of a module what its recordings leave of its time.",
+              "sought": ["BP", "OV", "TM", "PT1", "LS", "TF"]
+            },
+            "demands": ["time-limit-per-question"]
+          },
           "questionKinds": [
             {
               "task": "Listen and Choose a Response",
@@ -587,6 +877,7 @@
               "count": 8,
               "choices": 4,
               "recording": true,
+              "recordingSeconds": 3,
               "cites": [
                 {
                   "document": "OV",
@@ -601,9 +892,18 @@
                   "document": "BP",
                   "at": "p. 11",
                   "quote": "Recordings are played once"
+                },
+                {
+                  "document": "PT1",
+                  "at": "pp. 16–23"
+                },
+                {
+                  "document": "PT2",
+                  "at": "pp. 16–24"
                 }
               ],
-              "demands": ["kinds-of-question"]
+              "demands": ["kinds-of-question"],
+              "note": "What is heard has 8 words on average in PT1 and PT2, 3 seconds at 150 words a minute."
             },
             {
               "task": "Listen to a Conversation",
@@ -683,34 +983,69 @@
               ]
             },
             {
-              "questions": [2, 2, 2, 2],
+              "questions": [2, 2],
               "shares": "recording",
+              "recordingSeconds": 32,
               "cites": [
                 {
                   "document": "OV",
                   "at": "p. 9",
                   "quote": "answers two questions about the conversation"
+                },
+                {
+                  "document": "PT1",
+                  "at": "pp. 16–23"
+                },
+                {
+                  "document": "PT2",
+                  "at": "pp. 16–24"
                 }
-              ]
+              ],
+              "note": "Those of PT1 and PT2 have 79 words on average, 32 seconds at 150 words a minute."
+            },
+            {
+              "questions": [2, 2],
+              "shares": "recording",
+              "recordingSeconds": 23,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 11"
+                },
+                {
+                  "document": "PT1",
+                  "at": "pp. 16–23"
+                },
+                {
+                  "document": "PT2",
+                  "at": "pp. 16–24"
+                }
+              ],
+              "note": "Those of PT1 and PT2 have 57 words on average, 23 seconds at 150 words a minute."
             },
             {
               "questions": [4],
               "shares": "recording",
+              "recordingSeconds": 80,
               "cites": [
                 {
                   "document": "OV",
                   "at": "p. 12",
                   "quote": "answers four questions about it"
+                },
+                {
+                  "document": "PT1",
+                  "at": "pp. 16–23"
+                },
+                {
+                  "document": "PT2",
+                  "at": "pp. 16–24"
                 }
-              ]
+              ],
+              "note": "Those of PT1 and PT2 have 200 words on average, 80 seconds at 150 words a minute."
             }
           ],
-          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
-          "questionTimeLimit": {
-            "seconds": 150,
-            "placeholder": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives 150 seconds, in which the longest recording that ETS describes, a talk of 250 words, is heard at 150 words a minute and 50 seconds are left to answer.",
-            "demands": ["time-limit-per-question"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" },
           "maximum": {
             "points": 20,
             "cites": [
@@ -752,6 +1087,14 @@
               }
             ]
           },
+          "questionTimeLimit": {
+            "seconds": 19,
+            "afterRecording": true,
+            "placeholder": {
+              "$ref": "#/parts/3/sections/1/questionTimeLimit/placeholder"
+            },
+            "demands": ["time-limit-per-question"]
+          },
           "questionKinds": [
             {
               "task": "Listen and Choose a Response",
@@ -759,7 +1102,8 @@
               "count": 7,
               "choices": 4,
               "recording": true,
-              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/0/cites" },
+              "recordingSeconds": 3,
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/0/cites" },
               "demands": ["kinds-of-question"]
             },
             {
@@ -767,7 +1111,7 @@
               "interaction": "choice",
               "count": 4,
               "choices": 4,
-              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/1/cites" },
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/1/cites" },
               "demands": ["kinds-of-question"]
             },
             {
@@ -775,7 +1119,7 @@
               "interaction": "choice",
               "count": 4,
               "choices": 4,
-              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/2/cites" },
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/2/cites" },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -790,21 +1134,19 @@
               ]
             },
             {
-              "questions": [2, 2, 2, 2],
+              "questions": [2, 2],
               "shares": "recording",
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 9",
-                  "quote": "answers two questions about the conversation"
-                }
-              ]
+              "recordingSeconds": 32,
+              "cites": { "$ref": "#/parts/3/sections/1/sharing/1/cites" }
+            },
+            {
+              "questions": [2, 2],
+              "shares": "recording",
+              "recordingSeconds": 23,
+              "cites": { "$ref": "#/parts/3/sections/1/sharing/2/cites" }
             }
           ],
-          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
-          "questionTimeLimit": {
-            "$ref": "#/parts/3/sections/0/questionTimeLimit"
-          }
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" }
         }
       ]
     },
@@ -836,6 +1178,14 @@
               }
             ]
           },
+          "questionTimeLimit": {
+            "seconds": 28,
+            "afterRecording": true,
+            "placeholder": {
+              "$ref": "#/parts/3/sections/1/questionTimeLimit/placeholder"
+            },
+            "demands": ["time-limit-per-question"]
+          },
           "questionKinds": [
             {
               "task": "Listen and Choose a Response",
@@ -843,7 +1193,8 @@
               "count": 3,
               "choices": 4,
               "recording": true,
-              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/0/cites" },
+              "recordingSeconds": 3,
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/0/cites" },
               "demands": ["kinds-of-question"]
             },
             { "$ref": "#/parts/4/sections/0/questionKinds/1" },
@@ -852,7 +1203,7 @@
               "interaction": "choice",
               "count": 8,
               "choices": 4,
-              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/3/cites" },
+              "cites": { "$ref": "#/parts/3/sections/1/questionKinds/3/cites" },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -869,30 +1220,17 @@
             {
               "questions": [2, 2],
               "shares": "recording",
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 9",
-                  "quote": "answers two questions about the conversation"
-                }
-              ]
+              "recordingSeconds": 32,
+              "cites": { "$ref": "#/parts/3/sections/1/sharing/1/cites" }
             },
             {
               "questions": [4, 4],
               "shares": "recording",
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 12",
-                  "quote": "answers four questions about it"
-                }
-              ]
+              "recordingSeconds": 80,
+              "cites": { "$ref": "#/parts/3/sections/1/sharing/3/cites" }
             }
           ],
-          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
-          "questionTimeLimit": {
-            "$ref": "#/parts/3/sections/0/questionTimeLimit"
-          }
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" }
         }
       ]
     },
@@ -917,12 +1255,16 @@
       },
       "navigation": {
         "mode": "linear",
-        "placeholder": "ETS does not say whether a candidate may go back in Writing; the reference simulation leads through its tasks in order."
+        "placeholder": {
+          "reason": "ETS does not say whether a candidate may go back in Writing; the reference simulation leads through its tasks in order.",
+          "sought": ["BP", "OV", "TM", "PT1", "BU"]
+        }
       },
       "sections": [
         {
           "identifier": "BUILD",
           "title": "Build a Sentence",
+          "told": [{ "$ref": "#/parts/0/sections/0/told/1" }],
           "questions": {
             "count": 10,
             "cites": [
@@ -934,7 +1276,10 @@
           },
           "timeLimit": {
             "seconds": 360,
-            "placeholder": "ETS says that one clock times the ten questions, and not for how long; the reference simulation gives them the 6 minutes of Writing's 23 that the other two tasks leave.",
+            "placeholder": {
+              "reason": "ETS says that one clock times the ten questions, and not for how long; the reference simulation gives them the 6 minutes of Writing's 23 that the other two tasks leave.",
+              "sought": ["BP", "OV", "TM", "PT1", "CS"]
+            },
             "demands": ["time-limit-of-a-part"]
           },
           "questionKinds": [
@@ -1124,12 +1469,16 @@
       },
       "navigation": {
         "mode": "linear",
-        "placeholder": "ETS does not say whether a candidate may go back in Speaking; the reference simulation leads through its questions in order."
+        "placeholder": {
+          "reason": "ETS does not say whether a candidate may go back in Speaking; the reference simulation leads through its questions in order.",
+          "sought": ["BP", "OV", "TM", "PT1", "BU"]
+        }
       },
       "sections": [
         {
           "identifier": "REPEAT",
           "title": "Listen and Repeat",
+          "told": [{ "$ref": "#/parts/0/sections/0/told/1" }],
           "questions": {
             "count": 7,
             "cites": [
@@ -1145,6 +1494,7 @@
               "material": "situation",
               "figure": true,
               "recording": true,
+              "recordingSeconds": 4,
               "preparationSeconds": 0,
               "responseSeconds": 12,
               "cites": [
@@ -1157,10 +1507,14 @@
                   "document": "PT1",
                   "at": "p. 33",
                   "quote": "No time for preparation will be provided."
+                },
+                {
+                  "document": "PT2",
+                  "at": "p. 34"
                 }
               ],
               "demands": ["kinds-of-question", "spoken-response-recorded"],
-              "note": "The reference simulation records each answer for the longest of ETS's times, 12 seconds."
+              "note": "The reference simulation records each answer for the longest of ETS's times, 12 seconds. The sentences of PT1 and PT2 have 10 words on average, 4 seconds at 150 words a minute."
             }
           ],
           "scoring": {
@@ -1196,6 +1550,7 @@
               "interaction": "spokenAnswer",
               "material": "situation",
               "recording": true,
+              "recordingSeconds": 17,
               "preparationSeconds": 0,
               "responseSeconds": 45,
               "cites": [
@@ -1208,9 +1563,14 @@
                   "document": "PT1",
                   "at": "p. 34",
                   "quote": "No time for preparation will be provided."
+                },
+                {
+                  "document": "PT2",
+                  "at": "p. 35"
                 }
               ],
-              "demands": ["kinds-of-question", "spoken-response-recorded"]
+              "demands": ["kinds-of-question", "spoken-response-recorded"],
+              "note": "The questions of PT1 and PT2 have 42 words on average, 17 seconds at 150 words a minute."
             }
           ],
           "scoring": {
