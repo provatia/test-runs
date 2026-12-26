@@ -17,12 +17,14 @@ use crate::cohort_scores::{self, PU_STD, cohort_package, standardised};
 use crate::instance::{Answer, SendChecked};
 use crate::pass_marks::scored_package;
 use crate::release_at_completion::read_results;
-use crate::rescoring::{Rescored, rescored_events};
+use crate::rescoring::{Rescored, rescore_with, rescored_events};
 use crate::score_reports::{issued, look_up, reports_once, with_reports};
 use crate::support::{
-    Published, Unserved, answer_deleted, end, examination_of, hold_next_page, import_package,
-    open_window, publish, respond, signed_in, taken_attempt, with_test, within, work_due,
+    Published, Unserved, answer_deleted, end, essay_worth, essays_written, examination_of,
+    hold_next_page, import_package, open_window, package_of, publish, respond, signed_in,
+    taken_attempt, with_test, within, work_due,
 };
+use crate::two_markers::{take_adjudication, take_and_mark};
 
 /// The files of a package.
 type Files = Vec<(String, Vec<u8>)>;
@@ -368,6 +370,151 @@ async fn a_question_worth_other_points_is_counted_once_the_test_holds_it() {
     );
 }
 
+/// A test of an essay of `points`, a question of 2, and one of 5 that counts
+/// twice, which adds them up.
+fn with_essay(points: u32) -> Files {
+    let item = |files: &Files, path: &str| {
+        let held = files.iter().find(|(held, _)| held == path);
+        let (_, item) = held.expect("the item");
+        let item = String::from_utf8(item.clone()).expect("an item is UTF-8");
+        (path.to_owned(), item)
+    };
+    let questions = scored_package(&[(2, "A"), (5, "A")]);
+    let items = [
+        item(&essay_worth(points), "items/essay.xml"),
+        item(&questions, "items/q0.xml"),
+        item(&questions, "items/q1.xml"),
+    ];
+    let maximum = points + 12;
+    with_test(&package_of("weighted", &items), |test| {
+        [
+            (
+                "<qti-test-part",
+                &*format!(r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="{maximum}"/><qti-test-part"#),
+            ),
+            (
+                r#"href="items/q1.xml"/>"#,
+                r#"href="items/q1.xml"><qti-weight identifier="W" value="2"/></qti-assessment-item-ref>"#,
+            ),
+            (
+                "</qti-assessment-test>",
+                r#"<qti-outcome-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum><qti-test-variables variable-identifier="SCORE" weight-identifier="W"/></qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing></qti-assessment-test>"#,
+            ),
+        ]
+        .iter()
+        .fold(test.to_owned(), |test, (replaced, replacement)| {
+            assert!(test.contains(replaced), "the test holds {replaced}");
+            test.replacen(replaced, replacement, 1)
+        })
+    })
+}
+
+/// By hand, of 22 points: the first candidate has 2 + 2 × 5 + 10 = 22, and the
+/// second, who misses the question of 2, 2 × 5 + 8 = 18. The essay turns out
+/// to be worth 8, and the test 20: the 18 stands, and the first, who would
+/// have 22 of 20, has 20 once the essay is given 8.
+///
+/// platform/rescoring#Essay worth fewer points
+#[tokio::test]
+async fn who_has_a_mark_above_the_lowered_maximum_has_no_total_until_it_is_given_anew() {
+    let mut members = open_window();
+    members["marking"] = json!({ "markers": 1 });
+    members["candidates_read"] = json!("score");
+    members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": true });
+    let published = Published::by_administrator((&with_essay(10), 2), &members).await;
+    let administrator = published.session.clone();
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    // The marker is offered the essay once the assessment platform knows that
+    // it awaits a mark.
+    let mark = async |points: u32| {
+        within(MADE_WITHIN, async || {
+            published.take_item(&marker, "I1").await.status() == StatusCode::CREATED
+        })
+        .await;
+        let taken: Value = published.take_item(&marker, "I1").await.json();
+        let response = taken["id"].as_str().expect("an identifier");
+        let given = published
+            .mark(&marker, response, &json!({ "SCORE": points }))
+            .await;
+        assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+        assert_eq!(given.json::<Value>()["state"], "settled");
+    };
+    for ((entry, _), (two, points)) in published.codes.iter().zip([("A", 10), ("B", 8)]) {
+        let entry_token = published.enter(*entry).await;
+        assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
+        let (token, attempt) = taken_attempt(&published, &entry_token).await;
+        let written = json!({ "base": { "string": "Iron oxide" } });
+        respond(&token, &attempt, "I1", &written).await;
+        for (key, choice) in [("I2", two), ("I3", "A")] {
+            let chosen = json!({ "base": { "identifier": choice } });
+            respond(&token, &attempt, key, &chosen).await;
+        }
+        end(&token, &attempt).await;
+        mark(points).await;
+    }
+    published.final_results(2).await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let released = published.release(&administrator, None).await;
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    // Of each entry, in order, where its result stands, its total of how
+    // much, and its rank, as staff read them, and what its candidate reads.
+    let read = async || {
+        published.compute_ranks().await;
+        let path = format!("/v1/examinations/{}/results", published.examination);
+        let listed = published.instance.read(&path, &administrator).await;
+        let listed = listed["data"].as_array().expect("the results").clone();
+        let by_staff = published.codes.iter().map(|(entry, _)| {
+            let of_entry = listed.iter().find(|listed| listed["entry"] == json!(entry));
+            let of_entry = of_entry.expect("the entry");
+            let attempt = &of_entry["attempts"][0];
+            let total = &attempt["outcomes"][0];
+            json!([
+                attempt["status"],
+                total["value"]["base"]["float"],
+                total["maximum"],
+                of_entry["rank"]["rank"],
+            ])
+        });
+        let by_staff: Vec<Value> = by_staff.collect();
+        json!([by_staff, read_by_candidates(&published).await])
+    };
+    assert_eq!(
+        read().await,
+        json!([
+            [["final", 22.0, 22.0, 1], ["final", 18.0, 22.0, 2]],
+            [[22.0, null, 22.0, 1], [18.0, null, 22.0, 2]],
+        ])
+    );
+
+    rescore_with(&published, &administrator, &with_essay(8), "weighted").await;
+
+    assert_eq!(
+        read().await,
+        json!([
+            [
+                ["awaiting_marking", null, 20.0, null],
+                ["final", 18.0, 20.0, 1]
+            ],
+            [[null, null, 20.0, null], [18.0, null, 20.0, 1]],
+        ])
+    );
+    mark(8).await;
+    published.final_results(2).await;
+    assert_eq!(
+        read().await,
+        json!([
+            [["final", 20.0, 20.0, 1], ["final", 18.0, 20.0, 2]],
+            [[20.0, null, 20.0, 1], [18.0, null, 20.0, 2]],
+        ])
+    );
+}
+
 /// A rescoring of many attempts revises the first long before it ends, and
 /// the assessment platform learns of its end here not at all.
 ///
@@ -572,6 +719,88 @@ async fn what_was_corrected_is_listed_with_who_stored_it() {
     assert_eq!(listed.len(), 3, "{listed:?}");
     for content in listed {
         assert!(content.get("corrected_by").is_none(), "{content}");
+    }
+}
+
+/// Of the test corrected since, how many responses have a score that it does not
+/// allow. The essay, corrected with it, has no number: a rescoring with it alone
+/// is refused, since the test counts what it is worth.
+async fn out_of_range(published: &Published, session: &str) -> Value {
+    let listed = corrected(published, session).await;
+    let [test, essay] = &listed[..] else {
+        panic!("a test and an essay are corrected: {listed:?}");
+    };
+    assert_eq!([&test["kind"], &essay["kind"]], ["test", "item"]);
+    assert_eq!(essay.get("marks_out_of_range"), None);
+    test["marks_out_of_range"].clone()
+}
+
+/// platform/rescoring#Maximum mistyped
+#[tokio::test]
+async fn a_maximum_mistyped_shows_by_how_many_scores_it_does_not_allow() {
+    let marking = json!({ "markers": 1 });
+    let published = essays_written(4, &essay_worth(50), &marking).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let marker = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    let mut last = String::new();
+    for points in [5, 6, 50, 40] {
+        let given = take_and_mark(&published, &marker, &json!(points)).await;
+        assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+        last = given.json::<Value>()["response"]
+            .as_str()
+            .expect("the response")
+            .to_owned();
+    }
+    let four = json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal" });
+    let instance = &published.instance;
+    let corrected = instance.correct(&last, &administrator, &four).await;
+    assert_eq!(
+        corrected.status(),
+        StatusCode::CREATED,
+        "{}",
+        corrected.text()
+    );
+
+    test_version(&published, &published.session, &essay_worth(5)).await;
+    let mistyped = out_of_range(&published, &administrator).await;
+    assert_eq!(mistyped, 2);
+
+    test_version(&published, &published.session, &essay_worth(55)).await;
+    let raised = out_of_range(&published, &administrator).await;
+    assert_eq!(raised, 0);
+}
+
+/// Two markers give one essay 9 and 7, whose mean counts, and the other 9 and
+/// 5, too far apart, of which a third makes 6.
+#[tokio::test]
+async fn a_maximum_is_held_against_the_mean_of_two_marks_and_the_mark_that_decides() {
+    let marking = json!({ "markers": 2, "tolerance": 2, "resolution": "mean" });
+    let published = essays_written(2, &essay_worth(10), &marking).await;
+    let session = async |email_address: &str, role: Role| {
+        published.staff_session(email_address, &[role]).await
+    };
+    let first = session("ani@example.org", Role::Marker).await;
+    let second = session("budi@example.org", Role::Marker).await;
+    let third = session("citra@example.org", Role::Marker).await;
+    let administrator = session("dewi@example.org", Role::Administrator).await;
+    for (marker, points) in [(&first, 9), (&first, 9), (&second, 7), (&second, 5)] {
+        let given = take_and_mark(&published, marker, &json!(points)).await;
+        assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+    }
+    let taken: Value = take_adjudication(&published, &third).await.json();
+    let response = taken["id"].as_str().expect("a response");
+    let six = json!({ "SCORE": 6 });
+    let decided = published.mark(&third, response, &six).await;
+    assert_eq!(decided.status(), StatusCode::CREATED, "{}", decided.text());
+
+    for (maximum, outside) in [(8, 0), (7, 1), (5, 2)] {
+        test_version(&published, &published.session, &essay_worth(maximum)).await;
+        let counted = out_of_range(&published, &administrator).await;
+        assert_eq!(counted, outside, "of {maximum}");
     }
 }
 

@@ -142,11 +142,18 @@ async fn a_copy_holds_what_a_candidate_wrote_and_drew_once_their_results_are_rel
     for right in ["correct_responses", "correct_labels"] {
         assert!(choice.get(right).is_none(), "{choice}");
     }
-    let drawing = after
-        .iter()
-        .find(|(name, _)| name.starts_with(attempt.as_str()));
-    assert_eq!(drawing.expect("the drawing").1, &drawing_bytes());
-    assert_eq!(after.len(), 2);
+    let drawing = items.iter().find(|item| item["key"] == "DRAWING");
+    let file = &drawing.expect("the drawing")["responses"]["RESPONSE"]["base"]["file"];
+    let drawing = format!(
+        "{}-{}.png",
+        attempt.as_str(),
+        file["id"].as_str().expect("a file")
+    );
+    assert_eq!(
+        after.keys().collect::<Vec<_>>(),
+        [drawing.as_str(), "candidate.json"]
+    );
+    assert_eq!(after[&drawing], drawing_bytes());
 
     let recorded: Vec<String> =
         sqlx::query_scalar("SELECT resource FROM audit_records WHERE action = 'candidate.export'")
