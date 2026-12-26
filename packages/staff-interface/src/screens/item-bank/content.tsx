@@ -215,7 +215,6 @@ function VersionScreen({
     { isAside: true },
   );
   const isLatest = version === content.version;
-  const isWriter = scopes.includes("content:write");
   const held = useLoaded<QuestionsOfTest>(
     isLatest && assembly.refusal?.problem?.code === "test_not_assembled"
       ? `/v1/tests/${content.id}/questions`
@@ -284,7 +283,7 @@ function VersionScreen({
       actions={
         <>
           <Popover look="text" label={strings.more}>
-            {isQuestion && isWrittenHere && isWriter && isLatest ? (
+            {isQuestion && isWrittenHere && isLatest ? (
               <ActionLink
                 to={`/item-bank/questions/new?like=${content.id}`}
                 variant="text"
@@ -305,20 +304,17 @@ function VersionScreen({
                 name={`${content.qti_identifier}-${String(version)}.zip`}
               />
             ) : null}
-            {isWriter ? (
-              <ConfirmedButton
-                label={words.delete}
-                variant="text"
-                confirmation={{
-                  title: words.deleteTitle(content.title),
-                  consequences: words.deleteConsequences(content.version),
-                }}
-                onConfirm={deletion.remove}
-              />
-            ) : null}
+            <ConfirmedButton
+              label={words.delete}
+              variant="text"
+              confirmation={{
+                title: words.deleteTitle(content.title),
+                consequences: words.deleteConsequences(content.version),
+              }}
+              onConfirm={deletion.remove}
+            />
           </Popover>
-          {isWriter &&
-          isLatest &&
+          {isLatest &&
           (assembly.value !== undefined ||
             set.value !== undefined ||
             isCutOff) ? (
@@ -326,17 +322,17 @@ function VersionScreen({
               {assemblyWords.revise}
             </ActionLink>
           ) : null}
-          {isWriter && held.value !== undefined ? (
+          {held.value !== undefined ? (
             <ActionLink to={`/item-bank/${content.id}/revision`}>
               {exchangeWords.offer}
             </ActionLink>
           ) : null}
-          {isWrittenHere && isWriter && isLatest ? (
+          {isWrittenHere && isLatest ? (
             <ActionLink to={`/item-bank/${content.id}/revision`}>
               {isPassage ? page.changePassage : page.change}
             </ActionLink>
           ) : null}
-          {isPassage && isWriter && isLatest ? (
+          {isPassage && isLatest ? (
             <>
               <ActionLink
                 to={`/item-bank/questions/paste?passage=${content.id}`}
@@ -379,8 +375,7 @@ function VersionScreen({
         </Notice>
       )}
       <NotRun extensions={description.value.vendor_extensions} />
-      {!isWriter ? null : held.refusal?.problem?.code ===
-        "questions_not_exchangeable" ? (
+      {held.refusal?.problem?.code === "questions_not_exchangeable" ? (
         <Notice>{exchangeWords.refusals.questions_not_exchangeable}</Notice>
       ) : (
         <RefusalNotice refusal={held.refusal} />
@@ -414,9 +409,7 @@ function VersionScreen({
       ) : null}
       {isWrittenHere ? (
         <Faults description={description.value}>
-          {isWriter && isLatest ? (
-            <KeyRemedy description={description.value} />
-          ) : null}
+          {isLatest ? <KeyRemedy description={description.value} /> : null}
         </Faults>
       ) : null}
       {stored.value !== undefined ? (
@@ -465,7 +458,7 @@ function VersionScreen({
       {(isQuestion || isPassage || set.value !== undefined) && isLatest ? (
         <WhereUsed content={content} scopes={scopes} />
       ) : null}
-      {isQuestion && isWriter && isLatest ? (
+      {isQuestion && isLatest ? (
         <TopicForm question={content} {...changing} />
       ) : null}
       <div className="staff-section">

@@ -4,6 +4,8 @@
  */
 import { loadFormulaFont } from "@provatia/tokens/formula-font";
 
+import { markupOf } from "../words.ts";
+
 /** The namespace of MathML. */
 const MATHML = "http://www.w3.org/1998/Math/MathML";
 
@@ -31,6 +33,15 @@ export function latexOf(markup: string): string | undefined {
     formulaElement(markup).querySelector(`annotation[encoding="${LATEX}"]`)
       ?.textContent ?? undefined
   );
+}
+
+/**
+ * The MathML that keeps `latex`, which no formula can be made of, as it is
+ * written.
+ */
+export function unreadFormula(latex: string): string {
+  const written = markupOf(latex);
+  return `<math xmlns="${MATHML}"><semantics><merror><mtext>${written}</mtext></merror><annotation encoding="${LATEX}">${written}</annotation></semantics></math>`;
 }
 
 /**

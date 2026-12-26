@@ -30,11 +30,22 @@
   touch-action: none;
 }
 
+.staff-picture-halo,
 .staff-picture-focus,
 .staff-picture-dark,
 .staff-picture-light {
   fill: none;
   vector-effect: non-scaling-stroke;
+}
+
+/* The ring of the focus lies on a band, which it stands out from whatever the
+   colours of the picture. */
+.staff-picture-halo {
+  stroke: none;
+  stroke-width: calc(
+    2 * var(--provatia-semantic-size-border-selected) + 4 *
+      var(--provatia-semantic-size-focus-width)
+  );
 }
 
 .staff-picture-focus {
@@ -43,6 +54,10 @@
     2 * var(--provatia-semantic-size-border-selected) + 2 *
       var(--provatia-semantic-size-focus-width)
   );
+}
+
+.staff-picture-place:focus-visible .staff-picture-halo {
+  stroke: var(--provatia-semantic-color-surface-default);
 }
 
 .staff-picture-place:focus-visible .staff-picture-focus {

@@ -69,6 +69,7 @@ export function DrawnShape({
 }): ReactNode {
   return (
     <>
+      <Line shape={shape} picture={picture} className="staff-picture-halo" />
       <Line shape={shape} picture={picture} className="staff-picture-focus" />
       <Line shape={shape} picture={picture} className="staff-picture-dark" />
       <Line shape={shape} picture={picture} className="staff-picture-light" />

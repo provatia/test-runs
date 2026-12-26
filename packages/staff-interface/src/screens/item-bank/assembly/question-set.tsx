@@ -17,6 +17,8 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
 import { type Contents, useListed } from "../listed.ts";
+import { hasUnreadFormula } from "../question/words.ts";
+import { savedPage } from "../saved-page.ts";
 import { useContents } from "./contents.ts";
 import {
   asChangeOf,
@@ -126,12 +128,8 @@ function QuestionSetEditor({
     { id, version }: StoredVersion,
     { changes: changed }: Draft,
   ) => {
-    say(
-      changed === undefined || version === changed.version + 1
-        ? words.saved
-        : assembly.savedAfter(version),
-    );
-    navigate(`/item-bank/${id}`);
+    say(words.saved);
+    navigate(savedPage(id, version, changed?.version));
   };
   return (
     <div ref={fields} className="staff-section">
@@ -201,7 +199,11 @@ function QuestionSetEditor({
         variant="primary"
         onPress={() => {
           setSent(draft);
-          save(showSaved);
+          if (hasUnreadFormula(section.instructions)) {
+            saving.refuse("/instructions");
+          } else {
+            save(showSaved);
+          }
         }}
       >
         {submitLabel}
