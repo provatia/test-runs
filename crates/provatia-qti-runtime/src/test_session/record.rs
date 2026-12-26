@@ -11,6 +11,7 @@ use serde::de::{self, Unexpected};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value as Json;
 
+use super::phase::Phase;
 use super::question_numbers::Given;
 use super::{ItemKey, PartWindow};
 use crate::saved::SavedValue;
@@ -35,10 +36,10 @@ pub struct SavedTestSession {
 pub struct SavedItem {
     /// The identifier of the item's reference.
     pub reference: Identifier,
-    /// The item's instance: the number of its instance where a section
-    /// selects with replacement, the sections that enclose it, its
-    /// reference's categories, and the seed of its session, which no input
-    /// changes, so that a caller stores it once.
+    /// The item's instance: its number where a section selects with
+    /// replacement, the seed of its session, and the values the template
+    /// defaults of its reference had when the test session was created. No
+    /// input changes it, so that a caller stores it once.
     pub instance: Json,
     /// The item's session, or `None` while it has never been needed: its
     /// initial session is then derived from the instance's seed.
@@ -61,13 +62,11 @@ pub enum Restored<'p> {
     Held(&'p [ItemKey]),
 }
 
-/// The test-level part of a saved test session. Its state, suspension, and
-/// awaited stage are three fields, as the first version of the form writes
-/// them.
+/// The test-level part of a saved test session.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct TestRecord {
-    pub(super) state: RecordedState,
+    pub(super) phase: Phase,
     pub(super) test_part: Identifier,
     pub(super) position: usize,
     /// The number of items of the plan.
@@ -86,7 +85,6 @@ pub(super) struct TestRecord {
     pub(super) item_begun_milliseconds: Option<NonZeroU64>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub(super) ended: BTreeSet<Identifier>,
-    pub(super) suspended: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) additional_time: Option<SavedAdditionalTime>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -103,8 +101,6 @@ pub(super) struct TestRecord {
     pub(super) parts_ended: BTreeSet<Identifier>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) adaptive: Vec<AdaptiveRecord>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) awaiting: Option<Identifier>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) engine_outcomes: BTreeMap<Identifier, SavedValue>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -133,17 +129,6 @@ pub(super) struct ContextRecord {
     pub(super) qti_context: SavedValue,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) values: BTreeMap<Identifier, SavedValue>,
-}
-
-/// The state the test-level part records beside its suspension and the
-/// stage it awaits: whether the session has accepted an input, and whether
-/// the test has ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) enum RecordedState {
-    Initial,
-    Interacting,
-    Closed,
 }
 
 /// An adaptive section of a saved test session: where it stands in the

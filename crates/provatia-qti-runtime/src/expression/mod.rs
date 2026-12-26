@@ -361,9 +361,21 @@ fn integer(value: i64) -> VariableValue {
     VariableValue::Single(Single::Integer(value))
 }
 
-/// The single float `value`.
+/// The single float `value`, a zero without its sign (interpretation
+/// INT-119).
 fn float(value: f64) -> VariableValue {
-    VariableValue::Single(Single::Float(value))
+    VariableValue::Single(Single::Float(value + 0.0))
+}
+
+/// The single float `value`, computed from others, or NULL when it is not
+/// finite (QTI 3.0.1 information model, sections 2.11.3.19 and 2.11.3.30,
+/// and interpretation INT-033).
+pub(crate) fn finite(value: f64) -> VariableValue {
+    if value.is_finite() {
+        float(value)
+    } else {
+        VariableValue::Null
+    }
 }
 
 /// `value`, the work of copying it taken from that left to `variables`, or
@@ -416,7 +428,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use provatia_qti::expression::{self, UnaryOperator};
-    use provatia_qti::{AssessmentItem, Lexical, ResponseRule};
+    use provatia_qti::{AssessmentItem, Lexical, ResponseRule, Shape};
 
     use super::*;
     use crate::unsupported::ItemSupportError;
@@ -737,11 +749,7 @@ mod tests {
                 Identifier::from_static("RESPONSE"),
                 space
             )])),
-            Ok(Area::Circle {
-                x: 150,
-                y: 75,
-                radius: 10,
-            })
+            Ok(Area::of(Shape::Circle, "150,75,10", None).expect("the area resolves"))
         );
         assert_eq!(
             built(BTreeMap::new()),

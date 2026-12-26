@@ -234,6 +234,19 @@ pub(crate) fn set_outcome(
     }
 }
 
+/// Whether `reported`, the outcomes that CAT engines have set, hold a score of
+/// the outcome of `declaration`: neither NULL nor a value that no external
+/// scorer can give ([`OutcomeDeclaration::out_of_range`]; interpretation
+/// INT-155).
+pub(crate) fn is_scored_by_engine(
+    declaration: &OutcomeDeclaration,
+    reported: &BTreeMap<Identifier, VariableValue>,
+) -> bool {
+    reported
+        .get(&declaration.identifier)
+        .is_some_and(|value| !value.is_null() && declaration.out_of_range(value).is_none())
+}
+
 #[cfg(test)]
 mod tests {
     use provatia_qti::AssessmentItem;

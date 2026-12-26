@@ -44,7 +44,7 @@ use provatia_qti::{
 use variables::CompletionStatus;
 
 use crate::expression::Pattern;
-use crate::processing::Rule;
+use crate::processing::{Rule, is_scored_by_engine};
 use crate::random::Random;
 use crate::time::Timestamp;
 
@@ -427,10 +427,11 @@ impl ItemSession {
 
     /// Each outcome of the session that awaits an external score, with who
     /// scores it: once the session is closed, each outcome `content`
-    /// declares `external-scored` and whose value neither an external scorer
-    /// has supplied nor a CAT engine has set.
-    /// Response processing does not set such an outcome, so it keeps the
-    /// value it started with until then.
+    /// declares `external-scored` and to which neither an external scorer nor
+    /// a CAT engine has given a score. Response processing does not set such
+    /// an outcome: until then it keeps the value it started with, or the one
+    /// that an engine reported and that is no score of it (interpretation
+    /// INT-155).
     #[must_use]
     pub fn awaiting_external_scores<'c>(
         &self,
@@ -442,9 +443,9 @@ impl ItemSession {
         self.unscored(content).collect()
     }
 
-    /// Each outcome that `content` declares `external-scored` and whose value
-    /// neither an external scorer has supplied nor a CAT engine has set, with
-    /// who scores it.
+    /// Each outcome that `content` declares `external-scored` and to which
+    /// neither an external scorer nor a CAT engine has given a score, with who
+    /// scores it.
     fn unscored<'c>(
         &self,
         content: &'c ItemContent,
@@ -455,7 +456,7 @@ impl ItemSession {
             .iter()
             .filter(|declaration| {
                 !self.externally_scored.contains(&declaration.identifier)
-                    && !self.engine_outcomes.contains_key(&declaration.identifier)
+                    && !is_scored_by_engine(declaration, &self.engine_outcomes)
             })
             .filter_map(|declaration| Some((&declaration.identifier, declaration.external_scored?)))
     }
@@ -620,7 +621,17 @@ impl ItemSession {
     /// INT-083).
     #[must_use]
     pub fn responded(&self, content: &ItemContent) -> bool {
-        self.held(content).any(|(identifier, value)| {
+        self.responds(content, &self.responses)
+    }
+
+    /// Whether `responses`, given in this session, hold a response, as
+    /// [`ItemSession::responded`] says.
+    pub(crate) fn responds(
+        &self,
+        content: &ItemContent,
+        responses: &BTreeMap<Identifier, VariableValue>,
+    ) -> bool {
+        held(content, responses).any(|(identifier, value)| {
             content.ends_attempt(identifier)
                 || value.matches(&self.default_value(content, identifier)) != Some(true)
         })
@@ -633,7 +644,7 @@ impl ItemSession {
     /// interaction of another kind (interpretation INT-100).
     #[must_use]
     pub fn answered(&self, content: &ItemContent) -> bool {
-        self.held(content)
+        held(content, &self.responses)
             .filter(|(identifier, _)| !content.counts_plays_beside_a_question(identifier))
             .any(|(identifier, value)| {
                 self.given.contains(identifier)
@@ -669,23 +680,23 @@ impl ItemSession {
         }
         values.min(content.item().questions())
     }
+}
 
-    /// The response variables that hold a value other than NULL, but for that
-    /// of an end attempt interaction that the candidate did not choose, or
-    /// that ended an attempt which does not count.
-    fn held<'s>(
-        &'s self,
-        content: &'s ItemContent,
-    ) -> impl Iterator<Item = (&'s Identifier, &'s VariableValue)> {
-        self.responses.iter().filter(
-            |(identifier, value)| match content.interaction(identifier) {
-                Some(Interaction::EndAttempt(end)) => {
-                    end.counts() && **value == VariableValue::Single(Single::Boolean(true))
-                }
-                _ => !value.is_null(),
-            },
-        )
-    }
+/// Those of `responses`, given to `content`, that hold a value other than
+/// NULL, but for that of an end attempt interaction that the candidate did
+/// not choose, or that ended an attempt which does not count.
+fn held<'r>(
+    content: &'r ItemContent,
+    responses: &'r BTreeMap<Identifier, VariableValue>,
+) -> impl Iterator<Item = (&'r Identifier, &'r VariableValue)> {
+    responses.iter().filter(
+        |(identifier, value)| match content.interaction(identifier) {
+            Some(Interaction::EndAttempt(end)) => {
+                end.counts() && **value == VariableValue::Single(Single::Boolean(true))
+            }
+            _ => !value.is_null(),
+        },
+    )
 }
 
 /// `value`, normalized, a value supplied for the variable `identifier`
