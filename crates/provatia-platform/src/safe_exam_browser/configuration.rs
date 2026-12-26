@@ -178,7 +178,7 @@ impl Configuration {
             ])
         };
         let text = |value: &str| Setting::String(value.to_owned());
-        Self(Setting::Dictionary(vec![
+        let mut settings = vec![
             ("startURL".to_owned(), text(candidate_interface.as_str())),
             (
                 "quitURL".to_owned(),
@@ -252,7 +252,12 @@ impl Configuration {
                 "examKeySalt".to_owned(),
                 Setting::Data(examination.uuid().as_bytes().to_vec()),
             ),
-        ]))
+        ];
+        for (key, value) in settings_of_run(examination) {
+            settings.retain(|(present, _)| *present != key);
+            settings.push((key, value));
+        }
+        Self(Setting::Dictionary(settings))
     }
 
     /// The Config Key: the SHA-256 of the settings as SEB-JSON, in
@@ -274,6 +279,41 @@ impl Configuration {
         let mut plain = b"plnd".to_vec();
         plain.extend(gzip(xml.as_bytes()));
         gzip(&plain)
+    }
+}
+
+/// The settings that the file `<examination>.json` of the directory of
+/// `PROVATIA_PLACES_SETTINGS` gives this examination alone, in the place of
+/// its own: a machine of a run is a virtual one, on which the configuration
+/// as it is written opens nothing.
+fn settings_of_run(examination: ExaminationId) -> Vec<(String, Setting)> {
+    let Some(directory) = std::env::var_os("PROVATIA_PLACES_SETTINGS") else {
+        return Vec::new();
+    };
+    let path = std::path::Path::new(&directory).join(format!("{}.json", examination.uuid()));
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    match serde_json::from_str(&text).map(|value| of_json(&value)) {
+        Ok(Setting::Dictionary(members)) => members,
+        _ => panic!("the settings of the run are no JSON object"),
+    }
+}
+
+/// `value`, of JSON, as a setting.
+fn of_json(value: &serde_json::Value) -> Setting {
+    match value {
+        serde_json::Value::Bool(value) => Setting::Boolean(*value),
+        serde_json::Value::Number(value) => Setting::Integer(value.as_i64().expect("an integer")),
+        serde_json::Value::String(value) => Setting::String(value.clone()),
+        serde_json::Value::Array(values) => Setting::Array(values.iter().map(of_json).collect()),
+        serde_json::Value::Object(members) => Setting::Dictionary(
+            members
+                .iter()
+                .map(|(key, value)| (key.clone(), of_json(value)))
+                .collect(),
+        ),
+        serde_json::Value::Null => panic!("a setting is not null"),
     }
 }
 

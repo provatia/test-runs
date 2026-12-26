@@ -128,6 +128,7 @@ export class ProvatiaItem extends LocalizedElement {
     states: { attribute: false },
     portableCustomInteractions: { attribute: false },
     status: { attribute: false },
+    secondsLeft: { attribute: false },
     finalOnceChosen: { attribute: false },
     answered: { attribute: false },
     readOnly: { attribute: false },
@@ -324,6 +325,13 @@ export class ProvatiaItem extends LocalizedElement {
   declare status: ItemStatus;
 
   /**
+   * Returns the seconds left until the first time limit that holds the item
+   * ends, `Infinity` unless the host gives another: a recording ends as long
+   * before as it takes to give it.
+   */
+  declare secondsLeft: () => number;
+
+  /**
    * Whether the first option the candidate chooses is the item's final
    * answer, as the item view's `answer_final_once_chosen` says: a choice is
    * given once the candidate confirms it, by the code of `final-answer.js`,
@@ -433,6 +441,7 @@ export class ProvatiaItem extends LocalizedElement {
     this.states = {};
     this.portableCustomInteractions = [];
     this.status = "interacting";
+    this.secondsLeft = () => Infinity;
     this.finalOnceChosen = false;
     this.answered = false;
     this.readOnly = false;
@@ -665,6 +674,7 @@ export class ProvatiaItem extends LocalizedElement {
       component.status =
         this.readOnly && this.status === "interacting" ? "closed" : this.status;
       component.state = heldFor(this.states, component.responseIdentifier);
+      component.secondsLeft = this.secondsLeft;
     }
   }
 
