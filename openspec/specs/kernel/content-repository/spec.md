@@ -345,6 +345,17 @@ The kernel SHALL store the binary assets content references, with each asset's m
 - **WHEN** a client uploads an asset of 101 MB
 - **THEN** the kernel refuses the upload
 
+### Requirement: Uploaded stylesheets
+Since it reads which files a stylesheet names (`specs/kernel/candidate-session` "Files that an asset loads"), the kernel SHALL refuse one that a client uploads with 413 and the code `body_too_large` when it is larger than 2 MiB, and with 422 and the code `invalid_content` when it names more than 1,000 files.
+
+#### Scenario: Oversized stylesheet
+- **WHEN** a client uploads a file of 2 MiB and one byte as `text/css`
+- **THEN** the kernel refuses it with 413 and the code `body_too_large`
+
+#### Scenario: Stylesheet naming more than 1,000 files
+- **WHEN** a client uploads a stylesheet with 1,001 rules, each with a background image of its own
+- **THEN** the kernel refuses it with 422 and the code `invalid_content`
+
 ### Requirement: Content paths
 Every content document and asset SHALL have a path within a root, and the kernel SHALL refuse a request to create one that names no root or no path. A reference from a document to another document or an asset SHALL resolve by relative path within that root, to the latest version stored at that path, or to the version of a placed item. A package import SHALL create one root holding the package's documents, parts, and assets at their paths in the package.
 
@@ -378,6 +389,10 @@ A path of a root SHALL hold the versions of at most one content object, one asse
 #### Scenario: Asset at a path in use
 - **WHEN** a client uploads an asset to a path that holds another asset, without an idempotency key or with one that an earlier request used for another resource
 - **THEN** the kernel responds with 409 and the code `path_in_use` without reading the body
+
+#### Scenario: Two assets sent to one path at once
+- **WHEN** two clients upload different images to one path of a root at once
+- **THEN** one is stored, and the other is refused with 409 and the code `path_in_use`
 
 ### Requirement: Package import is atomic
 Importing a content package SHALL store either every item, test, section, stimulus, and asset in the package, as new versions where "Content identity" finds the object already in the tenant, or nothing, and SHALL answer with what it stored: the root, each content object as of the version it stored, and each asset.
@@ -469,7 +484,7 @@ The kernel SHALL refuse with 422 and the code `invalid_content` a package whose 
 - **THEN** the kernel responds with 422 and the code `invalid_content`, names the first item and the limit, and stores nothing
 
 ### Requirement: Memory for content
-An instance SHALL read one QTI document at a time that is sent alone or that a client asks it to describe, a further request waiting for its turn after the instance received its body, of which it SHALL hold at most 16 MiB. Content then takes a stated memory however many requests carry it, and no operation of a candidate waits for that turn.
+An instance SHALL read one at a time of the QTI documents and stylesheets that are sent alone and of the documents that a client asks it to describe, a further request waiting for its turn after the instance received its body, of which it SHALL hold at most 16 MiB. Content then takes a stated memory however many requests carry it, and no operation of a candidate waits for that turn.
 
 #### Scenario: Many documents sent at once
 - **WHEN** clients send at once 12 items of 99,000 elements and text, and 4 tests of 33,000 item references

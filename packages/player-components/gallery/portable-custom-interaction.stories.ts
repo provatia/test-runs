@@ -71,7 +71,7 @@ function render(story: Arguments): HTMLElement {
  * `qti-portable-custom-interaction` inside the item renderer: the
  * interaction runs from its modules in a frame of its own, sandboxed in an
  * opaque origin, whose content security policy limits what it loads to
- * the delivery's assets. The content's code draws everything the frame
+ * the kernel's asset route. The content's code draws everything the frame
  * shows; below the frame, the component shows why the interaction calls
  * its response invalid when the item renderer asks.
  */

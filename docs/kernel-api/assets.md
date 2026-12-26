@@ -1,16 +1,27 @@
 # Assets
 
-The asset URLs from which a candidate's browser loads a delivery's images, media, stylesheets, and the modules of portable custom interactions, as the candidate view of an item carries them (design decision "The kernel serves the files of a package, at addresses it signs"), which `specs/kernel/candidate-session` requires.
+The asset URLs from which a candidate's browser loads the images, media, stylesheets, and modules of portable custom interactions that a view of an item shows (design decision "The kernel serves the files of a package, at addresses it signs"), which `specs/kernel/candidate-session` requires.
 
 ## Asset URLs
 
 ```text
-/v1/assets/<grant>/<root>/<path>
+/v1/assets/<grant>/<asset>
 ```
 
-`<root>` and `<path>` are the asset's root and its path within that root, which for an imported package is its path in the package. Each octet of the path but its `/` and the unreserved characters of a URI (RFC 3986, section 2.3) is percent-encoded, so that a file named `mars #1.png` loads as any other. Because the URL keeps that structure, a relative reference from one asset to another, such as `url("../images/starfield.png")` in a stylesheet, resolves to the other asset's URL. A module is served as any other asset, in the media type `text/javascript` its extension `.js` gives, so the modules a portable custom interaction loads into its [frame](../player.md#portable-custom-interactions) come from the delivery's assets on the kernel's origin; the item view names each module's URLs ([Candidate](candidate.md#portable-custom-interactions)).
+`<asset>` is the identifier of the asset, which the kernel makes of its root and its path, so that the file's name, which may tell an answer, stays with the author. The URL of some files goes on after it:
 
-The grant, `<tenant>.<delivery>.<hour>.<signature>`, gives access to the assets of its delivery only: those in the roots of the delivery's test version, of the item versions it pins, and of the versions its rescorings replace them with. The hour is the number of whole hours from the Unix epoch to its issue. The signature is the HMAC-SHA256 of the rest, in hexadecimal, under a key the kernel generates for each tenant and keeps in the tenant's database.
+| A view names | After `<asset>` | The URL opens |
+|---|---|---|
+| An image, a recording, a video, a text track, or a module resolution file | Nothing | The file |
+| Another file of a catalog card, such as braille | `/<name>`, under which a browser saves the file | The file |
+| A stylesheet | `/<path>`, its path within its root | The file; and with another path, a file that the stylesheet names |
+| A module of a portable custom interaction, or a web page (`.html`, `.htm`) among the companion materials | `/<path>` | The file; and with another path, a file of the root that no document has named, other than as a module or a module resolution file |
+
+A relative reference of a stylesheet or a module, such as `url("../images/starfield.png")`, thus resolves to a URL that opens the file it means. The kernel reads what a stylesheet names when it stores it, and answers one that another imports with `307 Temporary Redirect` to its own URL, against which the references in it resolve. It cannot tell what a module or a web page loads, so these reach every module, and whatever no document has named, such as pictures of their own; a file that a document names too, they take from the markup of the item that shows it.
+
+Each octet of a path but its `/` and the unreserved characters of a URI (RFC 3986, section 2.3) is percent-encoded, so that a file named `mars #1.css` loads as any other. A module is served in the media type `text/javascript` that its extension `.js` gives, into the [frame](../player.md#portable-custom-interactions) of its interaction; the item view names each module's URLs ([Candidate](candidate.md#portable-custom-interactions)).
+
+The grant, `<tenant>.<delivery>.<hour>.<signature>`, is for one delivery. The hour is the number of whole hours from the Unix epoch to its issue. The signature is the HMAC-SHA256, in hexadecimal, of the rest, a `/`, and what follows the grant, without the path of a file that loads others, under a key the kernel generates for each tenant and keeps in the tenant's database. Changed to name another asset, a URL opens nothing.
 
 ## Validity and caching
 
@@ -24,7 +35,7 @@ An asset URL of a suspended tenant is refused with `403` and `tenant_suspended` 
 
 An item view states in `asset_urls_valid_seconds` how many seconds after the response its URLs remain valid, so no clock of the candidate's device is compared with the kernel's; the player retrieves the item on screen again before they expire ([`@provatia/attempt-controller`](../../packages/attempt-controller/README.md#how-it-works)).
 
-Every candidate of a delivery receives the same URL within an hour, and a response is marked `Cache-Control: public, max-age=<seconds until the grant expires>, immutable`, so a content delivery network in front of the kernel serves repeated requests. A grant whose signature does not verify, and a path the delivery does not reach, are answered as not found.
+Every candidate of a delivery receives the same URL within an hour, and a response is marked `Cache-Control: public, max-age=<seconds until the grant expires>, immutable`, so a content delivery network in front of the kernel serves repeated requests. A grant whose signature does not verify, and a path that opens no file, are answered as not found.
 
 ## Byte ranges
 
