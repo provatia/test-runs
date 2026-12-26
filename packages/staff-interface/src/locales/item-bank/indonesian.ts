@@ -293,6 +293,15 @@ export const INDONESIAN: typeof ENGLISH = {
         "Ada soal di kumpulan ini yang tidak menyebutkan poin tertingginya, atau kumpulan ini sudah tidak ada atau sudah dipakai tes ini. Hapus, pilih versi lain, atau pilih Poin di pengaturan tes.",
     },
   },
+  answers: {
+    mustGive: (least, most) =>
+      least > 0
+        ? `di sini tiap pilihan harus punya poinnya sendiri, dari ${shown(least)} sampai ${shown(most)}`
+        : least < 0
+          ? `di sini jawaban benar harus bernilai ${shown(most)} poin, dan jawaban salah mengurangi ${shown(-least)}`
+          : "di sini jawaban salah tidak boleh bernilai atau mengurangi poin",
+    areUnknown: "nilai jawaban salahnya tidak diketahui",
+  },
   exchange: {
     offer: "Tukar soal",
     refusals: {
@@ -312,7 +321,7 @@ export const INDONESIAN: typeof ENGLISH = {
     laterVersion: (later, held) =>
       `Versi ${String(later)} menggantikan versi ${String(held)}`,
     notCompared:
-      "Soal lamanya tidak menyebutkan poinnya, jadi poinnya tidak dibandingkan.",
+      "Salah satu dari kedua soal ini tidak menyebutkan semua penilaiannya, jadi keduanya tidak dibandingkan. Pastikan penilaiannya sama.",
     putBack: "Kembalikan",
     putBackTitle: (title) => `Kembalikan ${title}`,
     isPutBack: (title) => `${title} kembali ke tempatnya.`,
@@ -327,6 +336,8 @@ export const INDONESIAN: typeof ENGLISH = {
     mustGive: (points) => `di sini harus ${shown(points)} poin`,
     otherPoints: (title, points, before) =>
       `${title} ${points === undefined ? "tidak menyebutkan poinnya" : `bernilai ${shown(points)} poin`}, sedangkan soal yang digantikan ${shown(before)} poin. Poinnya harus sama.`,
+    scoresOtherwise: (title, must) =>
+      `Penilaian ${title} lain dari soal yang digantikan: ${must}.`,
     takesPlace: (title, before) => `${title} menggantikan ${before}.`,
     count: (count) =>
       count === 0

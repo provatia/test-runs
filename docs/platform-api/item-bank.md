@@ -604,7 +604,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id/versions" --json "$revision
 
 ### Exchanging questions
 
-A test that was imported or made from a [template](#test-templates) has no assembly, and gains another question by an exchange, which leaves its parts, times, and scoring as they are. `GET /v1/tests/{test}/questions`, with `content:read`, says what stands where in its latest version: its test parts, their sections, and for each question the `place`, the identifier of its item reference, the `item` and `version` it holds, its `title`, its `question_kinds`, and the `points` it gives, where its `SCORE` declares a maximum. A page of instructions is no question, and is left out. A question that is not `exchangeable` belongs to a [question set](#question-sets), which stands whole in its version:
+A test that was imported or made from a [template](#test-templates) has no assembly, and gains another question by an exchange, which leaves its parts, times, and scoring as they are. `GET /v1/tests/{test}/questions`, with `content:read`, says what stands where in its latest version: its test parts, their sections, and for each question the `place`, the identifier of its item reference, the `item` and `version` it holds, its `title`, its `question_kinds`, the `points` it gives, where its `SCORE` declares a maximum, and the [`answer_points`](#what-an-answer-gives) of its answers. A page of instructions is no question, and is left out. A question that is not `exchangeable` belongs to a [question set](#question-sets), which stands whole in its version:
 
 ```sh
 mars=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=test&title=mars" | jq --raw-output '.data[0].id')
@@ -649,7 +649,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests/$mars/question-exchanges" --json "$exchan
 { "version": 3, "unchecked_places": ["MOONS"] }
 ```
 
-- A question gives the points of the one before it: another is refused with 422, and `errors` names its `item`. A place whose question before declares no maximum is exchanged unchecked, and `unchecked_places` names it.
+- A question gives the points of the one before it, for the whole and for [one answer](#what-an-answer-gives): another is refused with 422, and `errors` names its `item`. Where the question before declares no maximum, or one of the two has no `answer_points`, the place is exchanged without that comparison, and `unchecked_places` names it.
 - When the test has a later version than the one named, as when a colleague exchanged a question meanwhile, the request is refused with 409 and `test_changed`: read the questions again.
 - A test that uses a file of its package, such as a picture in its instructions, the settings of a CAT engine, or a section document, is refused with 409 and `questions_not_exchangeable`, since its next version would lack the file. So is one that names more than 1,000 questions itself, or whose document is longer than 2 MiB.
 - An assembled test is [revised](#revising-an-assembled-test) instead: both requests are refused with 409 and `test_assembled`.
@@ -697,7 +697,8 @@ staff "$PROVATIA_PLATFORM_URL/v1/test-templates" | jq '.templates[0] | {id, grou
 | `time_limit_seconds` | The time of the whole test, where its test parts share one |
 | `parts` | Its test parts in order, each with its `title`, its `time_limit_seconds`, where it has one, and its `sections` |
 | A section's `qti_identifier`, `title`, `time_limit_seconds` | The identifier by which the section is named, unique within the test; its title; and its time, where it has its own |
-| A section's `question_count`, `question_kinds`, `wrong_costs` | How many questions the testing programme has in it, of which [kinds](#kinds-of-question), and the points a wrong answer takes away |
+| A section's `question_count`, `question_kinds` | How many questions the testing programme has in it, and of which [kinds](#kinds-of-question) |
+| A section's `answer_points` | What [one answer](#what-an-answer-gives) to its questions gives: the `least`, less than 0 where a wrong answer takes points away and more than 0 where every option gives some, and the `most` |
 | A section of 0 questions | A page of instructions, which candidates read before the test part that follows. It comes with the template, and nobody fills it |
 | A section's `points` | The points that its questions must give together, in whatever number |
 | A section's `places` | Only where each question has a weight or a time of its own: its places in order, each filled by one question, with the `points` that the question must give, the `weight` they are multiplied by, and its `time_limit_seconds` |
@@ -706,16 +707,16 @@ staff "$PROVATIA_PLATFORM_URL/v1/test-templates" | jq '.templates[0] | {id, grou
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/test-templates/civil-service-basic-competence" \
-  | jq '.parts[0] | {time_limit_seconds, sections: [.sections[] | {qti_identifier, question_count, points}]}'
+  | jq '.parts[0] | {time_limit_seconds, sections: [.sections[] | {qti_identifier, question_count, points, answer_points}]}'
 ```
 
 ```json
 {
   "time_limit_seconds": 6000,
   "sections": [
-    { "qti_identifier": "TWK", "question_count": 30, "points": 150 },
-    { "qti_identifier": "TIU", "question_count": 35, "points": 175 },
-    { "qti_identifier": "TKP", "question_count": 45, "points": 225 }
+    { "qti_identifier": "TWK", "question_count": 30, "points": 150, "answer_points": { "least": 0, "most": 5 } },
+    { "qti_identifier": "TIU", "question_count": 35, "points": 175, "answer_points": { "least": 0, "most": 5 } },
+    { "qti_identifier": "TKP", "question_count": 45, "points": 225, "answer_points": { "least": 1, "most": 5 } }
   ]
 }
 ```
@@ -742,9 +743,15 @@ staff "$PROVATIA_PLATFORM_URL/v1/test-templates/upper-secondary-anthropology/tes
 | Without `places` | Questions in any number that give its `points` together, by the maximum each declares for its `SCORE`; a question set stands in it whole, with its order and its instructions |
 | With `places` | One question for each place, which gives the points of that place; the items of a question set take the places one by one, without its instructions |
 
-What does not fill a template so is refused with 422 and `invalid_request`, which names the section and both numbers, as the 150 points that TWK asks for and the 145 it is given, and no test is created. So are a section left empty, a question that declares no maximum, and a question set that presents only some of its items, whose points differ from one candidate to another. A test holds a question set once, and at most 1,000 items.
+What does not fill a template so is refused with 422 and `invalid_request`, which names the section and both numbers, as the 150 points that TWK asks for and the 145 it is given, and no test is created. So are a question whose [answers](#what-an-answer-gives) give other than its section asks for, such as one of a single right option in TKP, a section left empty, a question that declares no maximum, and a question set that presents only some of its items, whose points differ from one candidate to another. A test holds a question set once, and at most 1,000 items.
 
 The first test that has a page of instructions stores it in the item bank as an item, "Petunjuk", which every later one presents too.
+
+### What an answer gives
+
+One answer is an option chosen or a gap filled, or a whole response where nothing less gives anything. `answer_points` says what it gives, the `least` for the worst one and the `most` for the best: `{ "least": 0, "most": 5 }` for one right option of 5 points, `{ "least": -1, "most": 4 }` where a wrong one takes a point away, and `{ "least": 1, "most": 5 }` where five options give 1 to 5. A listed question or question set, and a question in its place in a test, have a list of them, each once where parts or items score otherwise. A question whose rules score in a way that its document does not show so has none.
+
+A question scores as a section of a template, or as the question whose place it takes, when both have the same `least` and, unless that is 0, the same `most`. One without `answer_points` is taken: try it in a [preview](#previewing-content) first.
 
 ## Previewing content
 

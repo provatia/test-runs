@@ -11,6 +11,7 @@ use axum::Json;
 use axum::extract::State;
 use provatia_api::{InvalidField, Members, RequestError, member};
 use provatia_authoring::QuestionKind;
+use provatia_authoring::templates::AnswerPoints;
 use provatia_kernel_client::{
     self as kernel_client, Client, ContentDescription, PlacedSection, QtiIdentifier, ResourceId,
 };
@@ -21,7 +22,7 @@ use serde_json::json;
 use utoipa::ToSchema;
 
 use super::endpoints::{missing, read_failure, version};
-use super::placing::{MAX_ITEMS, ToPlace, score_maxima};
+use super::placing::{GivenPoints, MAX_ITEMS, ToPlace, answer_points, in_words, item_points};
 use super::questions::places::Place;
 use super::questions::storing::{self, Target, Written};
 use super::storing::earlier;
@@ -93,6 +94,12 @@ pub(crate) struct PlacedQuestion {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     points: Option<f64>,
+    /// What one answer to it gives, such as an option chosen or a gap filled:
+    /// one range, or several, each once, where its parts score otherwise;
+    /// absent where that is not known.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    answer_points: Vec<AnswerPoints>,
     /// Whether another can take its place. One of a question set cannot be
     /// exchanged, since the set stands whole in its version.
     exchangeable: bool,
@@ -128,8 +135,9 @@ pub(crate) struct ExchangedTest {
     /// The test.
     #[serde(flatten)]
     test: Test,
-    /// The places whose question before declares no maximum for its `SCORE`,
-    /// so that the points of the new one could not be compared with it.
+    /// The places whose points could not be compared: the question before
+    /// declares no maximum for its `SCORE`, or it or the new one does not show
+    /// what one answer gives.
     unchecked_places: Vec<String>,
 }
 
@@ -175,6 +183,7 @@ pub(crate) async fn list(
             title: described.title.clone(),
             question_kinds: QuestionKind::of_content(&described.interactions),
             points: described.outcome(SCORE).and_then(|score| score.maximum),
+            answer_points: answer_points(&described.answer_scores),
             exchangeable: own.is_some(),
         })
     };
@@ -212,7 +221,8 @@ pub(crate) async fn list(
     description = "Creates the next version of an imported test, or of one made from a template, in which the items \
                    named stand in the places named. Everything else is as in the version before, the weight and the \
                    time of each place included. A question gives the points of the one whose place it takes; where \
-                   that one declares no maximum, the answer names the place in `unchecked_places`.",
+                   that one declares no maximum, or one of the two does not show what one answer gives, the \
+                   answer names the place in `unchecked_places`.",
     params(
         ("test" = TestId, Path, description = "The test's identifier in the kernel"),
         IdempotencyKey,
@@ -245,7 +255,7 @@ pub(crate) async fn exchange(
     let asked = (&state, &client);
     let held = exchangeable(asked, organization, test, Some(version)).await?;
     let before = held.in_places(&questions)?;
-    let before = score_maxima(&state, &client, organization, &before).await?;
+    let before = item_points(&state, &client, organization, &before).await?;
     let stored = match repeated {
         Some(stored) => stored,
         None => {
@@ -259,9 +269,24 @@ pub(crate) async fn exchange(
             .await?
         }
     };
-    let unchecked = questions.iter().zip(before);
-    let unchecked = unchecked.filter(|(_, points)| points.is_none());
     let (test, version): (TestId, u32) = stored;
+    // Of the version created, so that a repeated request names the same.
+    let placed = client.get_content_as_of(&held.test, version).await;
+    let placed = placed.map_err(|error| kernel::failure(&error))?.items;
+    let mut placed: HashMap<String, ItemVersion> = placed
+        .into_iter()
+        .map(|item| (item.reference, (item.item, item.version)))
+        .collect();
+    let after = questions
+        .iter()
+        .filter_map(|question| placed.remove(question.place.as_str()));
+    let after = after.collect::<Vec<_>>();
+    let after = item_points(&state, &client, organization, &after).await?;
+    let is_unknown = |given: &GivenPoints| given.answer_points.is_empty();
+    let unchecked = questions.iter().zip(before.iter().zip(&after));
+    let unchecked = unchecked.filter(|(_, (before, after))| {
+        before.most.is_none() || is_unknown(before) || is_unknown(after)
+    });
     let exchanged = ExchangedTest {
         test: created_version(asked, organization, (test, version)).await?,
         unchecked_places: unchecked
@@ -461,19 +486,20 @@ async fn exchangeable(
 }
 
 /// Stores the version after `held` of `test`, in which `questions` stand in
-/// their places, whose questions give the points `before`, once for the
+/// their places, whose questions give what `before` says, once for the
 /// request `once` of `authenticated`, asking the kernel with `client`.
 ///
 /// # Errors
 ///
-/// Refuses a question the item bank lacks, one that gives other points, and
-/// what the kernel refuses; and answers 409 when the test has a later version.
+/// Refuses a question the item bank lacks, one that gives other points, for the
+/// whole or for one answer, and what the kernel refuses; and answers 409 when
+/// the test has a later version.
 async fn store(
     asked: (&ApiState, &Client),
     authenticated: &Authenticated,
     once: &Once,
     (test, held): (TestId, &Exchangeable),
-    (questions, before): (&[ExchangedQuestion], &[Option<f64>]),
+    (questions, before): (&[ExchangedQuestion], &[GivenPoints]),
 ) -> Result<(TestId, u32), ApiError> {
     let organization = authenticated.organization();
     let key = once.kernel_key(organization, "exchange root");
@@ -500,14 +526,28 @@ async fn store(
     let given = root.items.iter().take(questions.len());
     let given = given.map(|placed| (placed.item.clone(), placed.version));
     let given: Vec<ItemVersion> = given.collect();
-    let given = score_maxima(asked.0, asked.1, organization, &given).await?;
+    let given = item_points(asked.0, asked.1, organization, &given).await?;
     let mut refused = Vec::new();
     for (index, (given, before)) in given.iter().zip(before).enumerate() {
-        let Some(before) = before else { continue };
-        let detail = match given {
-            Some(given) if given.total_cmp(before).is_eq() => continue,
-            Some(given) => format!("gives {given} points"),
-            None => "declares no maximum for its score".to_owned(),
+        let (answers, answers_before) = (&given.answer_points, &before.answer_points);
+        let (detail, before) = match (given.most, before.most) {
+            (None, Some(before)) => (
+                "declares no maximum for its score".to_owned(),
+                before.to_string(),
+            ),
+            (Some(given), Some(before)) if given.total_cmp(&before).is_ne() => {
+                (format!("gives {given} points"), before.to_string())
+            }
+            _ if answers.is_empty()
+                || answers_before.is_empty()
+                || AnswerPoints::are_alike(answers, answers_before) =>
+            {
+                continue;
+            }
+            _ => (
+                format!("gives {} for one answer", in_words(answers)),
+                in_words(answers_before),
+            ),
         };
         refused.push(InvalidField::new(
             format!("/questions/{index}/item"),

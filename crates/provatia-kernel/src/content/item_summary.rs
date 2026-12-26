@@ -3,7 +3,7 @@
 //! its key and which materials it declares, kept beside the version.
 
 use provatia_qti::{AssessmentItem, CompanionMaterialsInfo};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::interactions;
@@ -34,6 +34,30 @@ impl KeyFault {
     }
 }
 
+/// What one answer to an item gives its `SCORE`, such as an option chosen or a
+/// gap filled, from the worst to the best.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
+pub(super) struct AnswerScores {
+    /// What the worst answer gives: less than 0 where it takes something
+    /// away, and more than 0 where every answer gives something.
+    minimum: f64,
+    /// What the best answer gives.
+    maximum: f64,
+}
+
+impl AnswerScores {
+    /// What one answer to `item` gives, as
+    /// [`AssessmentItem::answer_scores`] says.
+    pub(super) fn of(item: &AssessmentItem) -> Vec<Self> {
+        let scores = item.answer_scores().into_iter();
+        let scores = scores.map(|of| Self {
+            minimum: of.minimum,
+            maximum: of.maximum,
+        });
+        scores.collect()
+    }
+}
+
 /// What an item asks of a candidate, what it gives for it, what is wrong with
 /// its key, and which materials it declares.
 #[derive(Debug, Clone)]
@@ -43,6 +67,8 @@ pub(super) struct ItemSummary {
     pub(super) interactions: Vec<String>,
     /// The maximum it declares for its `SCORE`, if any.
     pub(super) maximum_score: Option<f64>,
+    /// What one answer to it gives.
+    pub(super) answer_scores: Vec<AnswerScores>,
     /// What is wrong with its key, if anything is.
     pub(super) key_fault: Option<KeyFault>,
     /// The token of each kind of companion material it declares.
@@ -66,6 +92,7 @@ impl ItemSummary {
             maximum_score: outcomes
                 .find(|outcome| outcome.identifier.as_str() == SCORE)
                 .and_then(|score| score.maximum),
+            answer_scores: AnswerScores::of(item),
             key_fault: KeyFault::of(item),
             companion_materials,
         }

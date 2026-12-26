@@ -18,8 +18,8 @@ use provatia_authoring::questions::texts::Text;
 use provatia_authoring::questions::typed::{Accepted, Typed};
 use provatia_authoring::questions::words::Words;
 use provatia_authoring::questions::{Answers, Asked, Common, Question};
-use provatia_qti::{AssessmentItem, Identifier, Pair, Single, VariableValue};
-use provatia_qti_runtime::{ItemContent, ItemInputError, ItemSession, Timestamp};
+use provatia_qti::{Identifier, Pair, Single, VariableValue};
+use provatia_runtime_adapter::score_by;
 
 use crate::support::{
     answer_option, column, identifier, picture, points, question, three, three_places,
@@ -28,24 +28,6 @@ use crate::support::{
 /// The score of `question` for `responses`, by their variables.
 fn score(question: &Question, responses: BTreeMap<Identifier, VariableValue>) -> f64 {
     score_by(&question.document(&identifier("q1")), responses).expect("the response is taken")
-}
-
-/// The score that the item `document` gives `responses`, if it takes them.
-pub(crate) fn score_by(
-    document: &str,
-    responses: BTreeMap<Identifier, VariableValue>,
-) -> Result<f64, ItemInputError> {
-    let item = AssessmentItem::read(document).expect("an item");
-    let content = ItemContent::new(item).expect("the item runs");
-    let mut session = ItemSession::new(&content, 1);
-    let at = |seconds: i64| Timestamp::from_unix_milliseconds(seconds * 1_000);
-    session.begin(&content, at(0)).expect("the item begins");
-    session.respond(&content, responses)?;
-    session.submit(&content, at(1)).expect("the item ends");
-    match session.variable(&identifier("SCORE")) {
-        Some(VariableValue::Single(Single::Float(score))) => Ok(score),
-        other => panic!("{other:?} is no score"),
-    }
 }
 
 /// The choice of the options `chosen` of several.

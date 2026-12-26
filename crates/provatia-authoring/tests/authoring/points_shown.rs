@@ -8,9 +8,9 @@ use provatia_authoring::questions::points::Points;
 use provatia_authoring::questions::{Answers, Asked, Question};
 use provatia_qti::{AssessmentItem, VariableValue};
 use provatia_qti_runtime::ItemInputError;
+use provatia_runtime_adapter::{assert_scores_are_read_as_run, score_by};
 
 use crate::any::any_question;
-use crate::scoring::score_by;
 use crate::support::identifier;
 
 /// The points that `asked` and `answers` state for the right answer, if they
@@ -89,5 +89,16 @@ proptest! {
     fn a_question_of_any_kind_shows_what_its_right_answer_scores(question in any_question()) {
         let document = question.document(&identifier("q1"));
         prop_assert_eq!(fault_of_points(&question, &document), None, "{}", document);
+    }
+
+    /// platform/test-templates#Attitude asked with one right option
+    /// platform/test-templates#Wrong answer that costs nothing
+    #[test]
+    fn what_an_answer_to_a_question_of_any_kind_gives_is_read_as_it_is_scored(
+        question in any_question()
+    ) {
+        if !matches!(question.answers, Answers::Essay(_) | Answers::Spoken(_)) {
+            assert_scores_are_read_as_run(&question.document(&identifier("q1")));
+        }
     }
 }

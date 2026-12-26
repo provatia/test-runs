@@ -24498,7 +24498,7 @@
           "content"
         ],
         "summary": "Exchange questions of a test",
-        "description": "Creates the next version of an imported test, or of one made from a template, in which the items named stand in the places named. Everything else is as in the version before, the weight and the time of each place included. A question gives the points of the one whose place it takes; where that one declares no maximum, the answer names the place in `unchecked_places`.",
+        "description": "Creates the next version of an imported test, or of one made from a template, in which the items named stand in the places named. Everything else is as in the version before, the weight and the time of each place included. A question gives the points of the one whose place it takes; where that one declares no maximum, or one of the two does not show what one answer gives, the answer names the place in `unchecked_places`.",
         "operationId": "exchange_questions",
         "parameters": [
           {
@@ -25478,6 +25478,26 @@
           "text": {
             "$ref": "#/components/schemas/Line",
             "description": "Its text: one line, in the markup of QTI's HTML subset."
+          }
+        }
+      },
+      "AnswerPoints": {
+        "type": "object",
+        "description": "What one answer to a question gives, such as an option chosen or a gap\nfilled, from the worst to the best.",
+        "required": [
+          "least",
+          "most"
+        ],
+        "properties": {
+          "least": {
+            "type": "number",
+            "format": "double",
+            "description": "What the worst answer gives: less than 0 where it takes points away,\nand more than 0 where every answer gives some."
+          },
+          "most": {
+            "type": "number",
+            "format": "double",
+            "description": "What the best answer gives."
           }
         }
       },
@@ -29106,7 +29126,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The places whose question before declares no maximum for its `SCORE`,\nso that the points of the new one could not be compared with it."
+                "description": "The places whose points could not be compared: the question before\ndeclares no maximum for its `SCORE`, or it or the new one does not show\nwhat one answer gives."
               }
             }
           }
@@ -30256,6 +30276,13 @@
           {
             "type": "object",
             "properties": {
+              "answer_points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AnswerPoints"
+                },
+                "description": "What one answer gives, such as an option chosen or a gap filled, to the\nlatest version of an item or to an item of a question set's: one range,\nor several, each once, where parts or items score otherwise; absent\nwhere that is not known, and for content of another kind."
+              },
               "points": {
                 "type": "number",
                 "format": "double",
@@ -32428,6 +32455,13 @@
           "exchangeable"
         ],
         "properties": {
+          "answer_points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerPoints"
+            },
+            "description": "What one answer to it gives, such as an option chosen or a gap filled:\none range, or several, each once, where its parts score otherwise;\nabsent where that is not known."
+          },
           "exchangeable": {
             "type": "boolean",
             "description": "Whether another can take its place. One of a question set cannot be\nexchanged, since the set stands whole in its version."
@@ -35825,9 +35859,13 @@
           "question_count",
           "question_kinds",
           "points",
-          "wrong_costs"
+          "answer_points"
         ],
         "properties": {
+          "answer_points": {
+            "$ref": "#/components/schemas/AnswerPoints",
+            "description": "What one answer gives."
+          },
           "places": {
             "type": "array",
             "items": {
@@ -35866,11 +35904,6 @@
           "title": {
             "type": "string",
             "description": "Its title, which candidates read."
-          },
-          "wrong_costs": {
-            "type": "number",
-            "format": "double",
-            "description": "The points a wrong answer takes away."
           }
         }
       },

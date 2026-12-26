@@ -36,7 +36,7 @@ import {
 await questionStrings.load("en");
 
 const { template: words, section: sectionWords } = WORDS;
-const { assembly } = ITEM_BANK;
+const { answers, assembly } = ITEM_BANK;
 
 /** A template whose sections are called as those of the other. */
 const ANOTHER: TestTemplate = { ...CIVIL_SERVICE, id: "another-template" };
@@ -55,7 +55,7 @@ const WITH_PAGE: TestTemplate = {
         question_count: index === 1 ? 0 : 1,
         question_kinds: index === 1 ? [] : ["choice"],
         points: index === 1 ? 0 : 5,
-        wrong_costs: 0,
+        answer_points: { least: 0, most: index === 1 ? 0 : 5 },
       },
     ],
   })),
@@ -73,6 +73,7 @@ function listed(
     qti_identifier: `q-${String(number)}`,
     question_kinds: ["choice"],
     points: 5,
+    answer_points: [{ least: 0, most: 5 }],
     version: 1,
     created_at: "2026-12-05T09:00:00Z",
     ...given,
@@ -95,9 +96,18 @@ function unscored(
   };
 }
 
-/** `count` questions of 5 points, from the number `first`. */
-function questions(first: number, count: number): readonly ListedContent[] {
-  return Array.from({ length: count }, (_, index) => listed(first + index));
+/**
+ * `count` questions of 5 points, from the number `first`, whose worst answer
+ * gives `least`.
+ */
+function questions(
+  first: number,
+  count: number,
+  least = 0,
+): readonly ListedContent[] {
+  return Array.from({ length: count }, (_, index) =>
+    listed(first + index, { answer_points: [{ least, most: 5 }] }),
+  );
 }
 
 /** What the platform holds, which a test changes as a colleague would. */
@@ -197,7 +207,7 @@ async function fillWith(
 async function oneMissing(shown: Shown, bank: Bank): Promise<void> {
   const twk = questions(1, 29);
   const tiu = questions(101, 35);
-  const tkp = questions(201, 45);
+  const tkp = questions(201, 45, 1);
   await fillWith(shown, bank, "TWK", twk);
   await fillWith(shown, bank, "TIU", tiu);
   await fillWith(shown, bank, "TKP", tkp);
@@ -338,7 +348,11 @@ test.each([
 test("a set of a section's points completes it, and one whose points are not certain says why not", async () => {
   hold({
     content: [
-      { ...unscored("section", "sec_whole", "Insight"), points: 150 },
+      {
+        ...unscored("section", "sec_whole", "Insight"),
+        points: 150,
+        answer_points: [{ least: 0, most: 5 }],
+      },
       unscored("section", "sec_some", "At random"),
     ],
     sets: {
@@ -396,6 +410,69 @@ test("each place shows what it asks for, and a question of other points why it c
     .toContain(sectionWords.place(1, 1));
   expect(rowOf(host, sectionWords.place(1, 1))).toBeUndefined();
   expect(textOf(host, ".staff-sum mark")).toBe(words.lacks.questions(1));
+});
+
+/** platform/staff-interface/tests#Wrong answer without its cost */
+test("a question whose answers give other than the section asks for says what they must, and one that shows nothing that it is not known", async () => {
+  hold({
+    content: [
+      listed("free", { points: 1, answer_points: [{ least: 0, most: 1 }] }),
+      listed("costs", {
+        points: 1,
+        answer_points: [{ least: -0.25, most: 1 }],
+      }),
+      unscored("item", "itm_dark", "Question dark"),
+    ].map((question) => ({ points: 1, ...question })),
+  });
+  const { host } = showScreen(sectionOf(ENGLISH_FOR_GUIDES, "READING"));
+  await shownButton(host, assembly.addItem("Question costs"));
+  expect(rowOf(host, "Question free")?.textContent).toContain(
+    answers.mustGive(-0.25, 1),
+  );
+  expect(rowOf(host, "Question free")?.textContent).not.toContain(assembly.add);
+  press(buttonOf(host, assembly.addItem("Question dark")));
+  await expect
+    .poll(() =>
+      textOf(host, ".provatia-ordered-list-content .provatia-row-note"),
+    )
+    .toContain(answers.areUnknown);
+});
+
+/** platform/staff-interface/tests#Question changed since to one right option */
+test("a question that scores another way since it was chosen is named with what it must give, and no test is created", async () => {
+  const [part] = CIVIL_SERVICE.parts;
+  const template: TestTemplate = {
+    ...CIVIL_SERVICE,
+    parts: [
+      {
+        title: "Attitude",
+        sections: (part?.sections ?? [])
+          .slice(-1)
+          .map((section) => ({ ...section, question_count: 1, points: 5 })),
+      },
+    ],
+  };
+  const bank: Bank = { content: questions(1, 1, 1), templates: [template] };
+  const requests = hold(bank);
+  const { host, show } = showScreen(sectionOf(template, "TKP"));
+  await choose(host, assembly.addItem("Question 1"), 1);
+  show(<Template id={template.id} />);
+  await expect.poll(() => host.querySelector("input")).not.toBeNull();
+  await userEvent.fill(host.querySelector("input") ?? host, "April practice");
+  const said = () => textOf(host, "[role=status]");
+  await expect.poll(said).toBe(words.whole);
+
+  bank.content = [listed(1, { version: 2 })];
+  show(null);
+  show(<Template id={template.id} />);
+  await expect
+    .poll(said)
+    .toBe(`${words.otherScoring}: Tes Karakteristik Pribadi`);
+  press(buttonOf(host, words.create));
+  await expect
+    .poll(() => document.activeElement?.textContent)
+    .toContain(answers.mustGive(1, 5));
+  expect(requests().filter((path) => path.endsWith("/tests"))).toEqual([]);
 });
 
 /** platform/staff-interface/tests#Question deleted since it was chosen */
