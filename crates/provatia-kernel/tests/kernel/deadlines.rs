@@ -13,9 +13,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use provatia_service_testing::{
-    FreezingProxy, LoggedStatement, database_now, pass_time, wait_for_locks,
-};
+use provatia_service_testing::{FreezingProxy, LoggedStatement, database_now, wait_for_locks};
 
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -26,8 +24,8 @@ use crate::support::documents::{
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     CANDIDATE, CandidateAttempt, Installation, POLL_DEADLINE, SCOPES, Tenant, TenantClient,
-    WAIT_SECONDS, assert_acting_for, attempt_uuid, eu2, poll, poll_within, server_process,
-    time_left, waiting_for,
+    WAIT_SECONDS, assert_acting_for, attempt_uuid, eu2, pass_time, poll, poll_within,
+    server_process, time_left, waiting_for,
 };
 
 /// The maximum time of a test that a test here lets elapse by

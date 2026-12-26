@@ -1,24 +1,38 @@
 /**
- * The test parts and sections of a test version, with their time limits and
- * the items each holds, so that a staff member compares a test with the
- * format of a testing programme (`specs/platform/item-bank` "Structure of a
- * test").
+ * How many questions a test gives, how long a candidate has, and how they
+ * move through it, and the same of each of its sections where it has several,
+ * so that a staff member compares it with the format of a testing programme
+ * (`specs/platform/staff-interface/tests` "Whole of a test on its page").
  */
-import type { ContentDescription } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { Table } from "../../components/index.ts";
 import { useLanguage } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { shownDuration } from "../../time/shown.ts";
+import {
+  isLimited,
+  type Moves,
+  overviewOf,
+  type Questions,
+  type Row,
+  type TestStructure,
+} from "./sections.ts";
 
-/** The structure of a test, as its description gives it. */
-type TestStructure = NonNullable<ContentDescription["structure"]>;
+/** The title of `row`, set in as deep as it stands within others. */
+function titleOf({ title, depth, within }: Row): ReactNode {
+  return within === undefined
+    ? title
+    : Array.from({ length: depth }).reduce<ReactNode>(
+        (inner) => <span className="staff-within">{inner}</span>,
+        <>
+          <span className="provatia-visually-hidden">{`${within}: `}</span>
+          {title}
+        </>,
+      );
+}
 
-/** A section of a test part. */
-type Section = TestStructure["parts"][number]["sections"][number];
-
-/** The test parts and sections of `structure`. */
+/** What the structure `structure` of a test says of it and of its sections. */
 export function Structure({
   structure,
 }: {
@@ -26,81 +40,94 @@ export function Structure({
 }): ReactNode {
   const { assembly, itemBank: words } = itemBankStrings.useStrings();
   const language = useLanguage();
-  const limit = ({
+  const given = ({ questions: held, questions_given: each }: Questions) =>
+    each === undefined
+      ? words.atMost(held)
+      : each === held
+        ? new Intl.NumberFormat(language).format(held)
+        : words.presented(each, held);
+  const time = ({
     maximum_seconds: most,
     minimum_seconds: least,
-  }: TestStructure["time_limits"]) =>
+  }: Row["time_limits"]) =>
     [
-      most === undefined ? words.noTimeLimit : shownDuration(most, language),
+      ...(most === undefined ? [] : [shownDuration(most, language)]),
       ...(least === undefined
         ? []
         : [words.leastTime(shownDuration(least, language))]),
+    ].join(", ") || words.noTimeLimit;
+  const moved = ({ mode, isOneWay }: Moves) =>
+    [
+      assembly.navigations[mode].label,
+      ...(isOneWay && mode === "nonlinear" ? [assembly.said.closesBefore] : []),
     ].join(", ");
+
+  const { questions, time_limits, moves, rows } = overviewOf(structure);
+  const isTimed = rows.some((row) => isLimited(row.time_limits));
+  const facts = [
+    ...(questions === undefined ? [] : [[words.items, given(questions)]]),
+    ...(isTimed && !isLimited(time_limits)
+      ? []
+      : [[words.testTimeLimit, time(time_limits)]]),
+    ...(moves === undefined ? [] : [[words.navigation, moved(moves)]]),
+  ];
   return (
-    <section className="staff-section">
-      <h2>{words.structure}</h2>
-      <dl className="staff-facts">
-        <dt>{words.testTimeLimit}</dt>
-        <dd>{limit(structure.time_limits)}</dd>
-      </dl>
-      {structure.parts.map((part, index) => {
-        const name = part.title ?? part.identifier;
-        // The section a nested one is within: the nearest before it of one
-        // depth less.
-        const within = (section: Section) =>
-          part.sections
-            .slice(0, part.sections.indexOf(section))
-            .findLast((before) => before.depth === section.depth - 1)?.title;
-        return (
-          <section key={index} className="staff-section">
-            <h3>{words.partHeading(index + 1, name)}</h3>
-            <dl className="staff-facts">
-              <dt>{words.navigation}</dt>
-              <dd>{assembly.navigations[part.navigation_mode].label}</dd>
-              <dt>{words.timeLimit}</dt>
-              <dd>{limit(part.time_limits)}</dd>
-            </dl>
-            <Table<Section>
-              label={words.sectionsOf(name)}
-              columns={[
-                {
-                  id: "title",
-                  name: words.section,
-                  isRowHeader: true,
-                  cell: (section) => section.title,
-                },
-                ...(part.sections.some(({ depth }) => depth > 0)
-                  ? [
-                      {
-                        id: "within",
-                        name: words.within,
-                        cell: (section: Section) => within(section) ?? "",
-                      },
-                    ]
-                  : []),
-                {
-                  id: "items",
-                  name: words.items,
-                  cell: (section) =>
-                    section.presented === undefined
-                      ? String(section.item_references)
-                      : words.presented(
-                          section.presented,
-                          section.item_references,
-                        ),
-                },
-                {
-                  id: "time",
-                  name: words.timeLimit,
-                  cell: (section) => limit(section.time_limits),
-                },
-              ]}
-              rows={part.sections}
-              rowKey={(section) => String(part.sections.indexOf(section))}
-            />
-          </section>
-        );
-      })}
-    </section>
+    <>
+      {facts.length === 0 ? null : (
+        <dl className="staff-facts">
+          {facts.map(([name, value]) => (
+            <Fragment key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      {rows.length === 1 ? null : (
+        <section className="staff-section">
+          <h2>{assembly.sections}</h2>
+          <Table<Row>
+            label={assembly.sections}
+            columns={[
+              {
+                id: "title",
+                name: words.section,
+                isRowHeader: true,
+                cell: titleOf,
+              },
+              {
+                id: "items",
+                name: words.items,
+                cell: given,
+              },
+              ...(isTimed
+                ? [
+                    {
+                      id: "time",
+                      name: words.timeLimit,
+                      cell: (row: Row) =>
+                        row.depth > 0 && !isLimited(row.time_limits)
+                          ? ""
+                          : time(row.time_limits),
+                    },
+                  ]
+                : []),
+              ...(moves === undefined
+                ? [
+                    {
+                      id: "moves",
+                      name: words.navigation,
+                      cell: (row: Row) =>
+                        row.moves === undefined ? "" : moved(row.moves),
+                    },
+                  ]
+                : []),
+            ]}
+            rows={rows}
+            rowKey={(row) => String(rows.indexOf(row))}
+          />
+        </section>
+      )}
+    </>
   );
 }

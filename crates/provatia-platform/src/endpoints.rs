@@ -104,6 +104,9 @@ fn router_and_description() -> (Router<ApiState>, Description) {
 #[openapi(
     info(
         title = "Provatia assessment platform",
+        // As the paths have it. The release's, which utoipa takes otherwise,
+        // would change the committed description with each release.
+        version = "1",
         description = "The assessment platform's HTTP API. `docs/platform-api/` in the repository is its guide."
     ),
     modifiers(&SecuritySchemes),

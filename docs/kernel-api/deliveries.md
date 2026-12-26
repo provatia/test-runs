@@ -225,7 +225,7 @@ A delivery with `part_schedule` runs each test part between its times, by the ke
 |---|---|
 | It starts before a part opens, or ends the part before it, ahead of the next one's opening | Awaits the opening, with no position and its time standing still: the candidate's state names the part in `awaiting_test_part` ([The attempt in every response](candidate.md#the-attempt-in-every-response)), a request for the item is refused with `awaiting_opening`, and the opening changes the version with `position_change` `test_part_opened` |
 | The part's close comes | The kernel ends the part, connected or not, keeping the responses recorded, and the attempt goes on to the next part, awaits its opening, or is completed after the last |
-| It was suspended in the part, or time was granted to the part or the test while it was in it, or its additional time names the part | The part closes for it later by that time: the additional time is the seconds the start names for the part ([Accommodations](accommodations.md)), or else the PNP document's, applied to the part's scheduled time |
+| It was suspended in the part, or stood still there in an [outage](../kernel.md#outages), or time was granted to the part or the test while it was in it, or its additional time names the part | The part closes for it later by that time: the additional time is the seconds the start names for the part ([Accommodations](accommodations.md)), or else the PNP document's, applied to the part's scheduled time |
 | It stayed in a part past its close | The next part closes for it later by as long as it stayed after that part opened |
 | It starts after a part opened | It begins in that part, with the time left until its close; a part that closed before the start is never entered, and its items are closed without a response, which `test_parts_closed_before_start` names |
 | It starts after the last part closed | The start is refused with `delivery_closed`, and no attempt is recorded |
@@ -237,6 +237,8 @@ A schedule that leaves out a test part of the test or names one it does not hold
 A delivery with `ends_at` ends at that time, by the kernel's clock: the kernel closes it, unless a client closed it earlier, which a `delivery.closed` event with the kernel as its actor records, and completes every attempt of it then open, a suspended one included, with the responses recorded before the end, whether or not its candidate is connected. Each such attempt's position changes with `position_change` `delivery_ended`, and `attempt.completed` names the kernel. A request that arrives after the end finds it applied: a save is refused with `attempt_not_in_progress`, a start with `delivery_closed`, and the delivery reads as closed.
 
 An `ends_at` that is not in the future is refused with `invalid_request`, which names it, when a delivery is created and when it is changed. The end of a closed delivery does not change, and neither does an end that has passed, which closed its delivery: either change is refused with `409 Conflict` and `delivery_closed`. An end moved later lets the attempts run on, and one removed with `null` leaves the delivery open.
+
+The kernel moves an end by itself after an [outage](../kernel.md#outages) alone: one that falls within the outage, or less than 1 hour after it, comes later by as long as the outage lasted, where an attempt of the delivery is open, and `delivery.updated` with the kernel as its actor gives it. A later end stays, for the client to move.
 
 ## Rescoring a delivery
 

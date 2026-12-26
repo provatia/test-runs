@@ -9,12 +9,13 @@
 //! applies nothing. Applying an end makes the deadline of each open attempt of
 //! the delivery due at `ends_at`, and the deadline worker then completes each
 //! attempt, as restoring an attempt after its delivery's end does whatever
-//! restores it.
+//! restores it. An end that an outage of the kernel leaves too near is moved
+//! ([`postpone`]) before anything is applied.
 
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use super::DeliveryState;
+use super::{Delivery, DeliveryState, changes, delivery_columns};
 use crate::api::problem::{ApiError, Invalid};
 use crate::cat_engines::sections;
 use crate::database::{Database, Transaction, read_time, tenant_transaction};
@@ -93,6 +94,26 @@ pub(crate) async fn schedule(
     Ok(())
 }
 
+/// Moves the end of the delivery `id` of `tenant` later by `by`, the time that
+/// an outage of the kernel lasted, as the kernel. A delivery that was closed
+/// stays so, and its open attempts are then completed at the new end.
+pub(crate) async fn postpone(
+    transaction: &mut Transaction,
+    (tenant, id): (TenantId, DeliveryId),
+    by: Duration,
+) -> Result<(), sqlx::Error> {
+    let delivery: Delivery = sqlx::query_as(concat!(
+        "UPDATE deliveries SET ends_at = ends_at + $2 WHERE delivery_id = $1 RETURNING ",
+        delivery_columns!()
+    ))
+    .bind(id.uuid())
+    .bind(by)
+    .fetch_one(&mut **transaction)
+    .await?;
+    schedule(transaction, tenant, id, delivery.ends_at).await?;
+    changes::record(transaction, (tenant, EventActor::Kernel), &delivery).await
+}
+
 /// Opens a transaction of `tenant` for a request to the delivery `id`, once
 /// the delivery's end, if it has passed, is applied, and tells whether it
 /// has passed. An end applied commits in a transaction of its own, so that it
@@ -105,8 +126,9 @@ pub(crate) async fn begin_request(
 ) -> Result<(Transaction, bool), ApiError> {
     let mut transaction = tenant_transaction(database, tenant).await?;
     let (passed, due): (bool, bool) = sqlx::query_as(
-        "SELECT EXISTS (SELECT FROM deliveries WHERE delivery_id = $1 AND ends_at <= now()),
-                EXISTS (SELECT FROM delivery_ends WHERE delivery_id = $1 AND due_at <= now())",
+        "SELECT EXISTS (SELECT FROM deliveries WHERE delivery_id = $1 AND ends_at <= moment),
+                EXISTS (SELECT FROM delivery_ends WHERE delivery_id = $1 AND due_at <= moment)
+         FROM provatia_time()",
     )
     .bind(id.uuid())
     .fetch_one(&mut *transaction)
@@ -124,9 +146,12 @@ pub(crate) async fn begin_request(
 pub(super) async fn list_passed(
     transaction: &mut Transaction,
 ) -> Result<Option<Vec<Uuid>>, sqlx::Error> {
-    sqlx::query_scalar("SELECT array_agg(delivery_id) FROM delivery_ends WHERE due_at <= now()")
-        .fetch_one(&mut **transaction)
-        .await
+    sqlx::query_scalar(
+        "SELECT array_agg(delivery_id) FROM delivery_ends
+         WHERE due_at <= (SELECT moment FROM provatia_time())",
+    )
+    .fetch_one(&mut **transaction)
+    .await
 }
 
 /// Ends the adaptive sections of the delivery `id` of `tenant` at their CAT
@@ -191,7 +216,9 @@ async fn apply(
             .fetch_optional(&mut **transaction)
             .await?;
     let ends_at: Option<OffsetDateTime> = sqlx::query_scalar(
-        "DELETE FROM delivery_ends WHERE delivery_id = $1 AND due_at <= now() RETURNING due_at",
+        "DELETE FROM delivery_ends
+         WHERE delivery_id = $1 AND due_at <= (SELECT moment FROM provatia_time())
+         RETURNING due_at",
     )
     .bind(id.uuid())
     .fetch_optional(&mut **transaction)

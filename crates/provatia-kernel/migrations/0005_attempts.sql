@@ -108,6 +108,11 @@ CREATE TABLE attempts (
     -- for its removal, after which no request retrieves it; NULL until then.
     removal_job        uuid,
     created_at         timestamptz NOT NULL DEFAULT now(),
+    -- From when on its time runs and is still to be applied: its last change
+    -- while it is in progress, the limit of a break during one, and infinite
+    -- while it is suspended otherwise and once it is completed. It has yet to
+    -- stand still through an outage that ended later (`0016_outages.sql`).
+    time_runs_from     timestamptz NOT NULL,
     PRIMARY KEY (tenant_id, attempt_id),
     FOREIGN KEY (tenant_id, delivery_id) REFERENCES deliveries (tenant_id, delivery_id)
 );

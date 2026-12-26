@@ -29,7 +29,8 @@ use crate::tenancy::scope::Scope;
 
 /// A query selecting attempts as [`AttemptRow`] reads them, with the key
 /// of the item at each one's position and the column `pnp_document` as
-/// given, completed by the conditions and order given.
+/// given, completed by the conditions and order given. The time as of which
+/// each is read leaves out the outages it has yet to stand still through.
 macro_rules! select_attempts {
     ($pnp_document:literal, $rest:literal) => {
         concat!(
@@ -48,7 +49,9 @@ macro_rules! select_attempts {
                     (SELECT break_seconds FROM deliveries delivery
                      WHERE delivery.tenant_id = attempt.tenant_id
                        AND delivery.delivery_id = attempt.delivery_id) AS break_seconds,
-                    clock_timestamp() AS now ",
+                    (SELECT moment FROM provatia_time())
+                    - (SELECT coalesce(sum(ended_at - greatest(began_at, attempt.time_runs_from)), '0')
+                       FROM outages WHERE ended_at > attempt.time_runs_from) AS now ",
             from_attempts_at_position!($rest)
         )
     };

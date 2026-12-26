@@ -570,7 +570,7 @@ The view of an item, and the answer to its submission, SHALL carry the test feed
 - **THEN** the answer to the first end, and the view of the second part's first item until the candidate goes on, carry the feedback of the first part; the later views of the second part carry none; and the first item of the third part carries the feedback of the second alone
 
 ### Requirement: Kernel-enforced time
-The kernel SHALL measure every time limit by its own clock, which runs while the candidate is disconnected and stops only while the attempt is suspended, awaits a stage from a CAT engine, or awaits the opening of a test part, and SHALL report the time remaining in each active timed unit. A timed unit is the test, a test part, a section, or an item reference whose time limits `specs/qti/test-processing` "Maximum time limits" enforces; a client names one by its QTI identifier.
+The kernel SHALL measure every time limit by its clock, which runs while the candidate is disconnected and stops only while the attempt is suspended, awaits a CAT engine's stage or the opening of a test part, and in an outage (`specs/kernel/outages`), and SHALL report the time left in each active timed unit. A timed unit is the test, a test part, a section, or an item reference whose time limits `specs/qti/test-processing` "Maximum time limits" enforces; a client names one by its QTI identifier.
 
 #### Scenario: Time while disconnected
 - **WHEN** a candidate with 20 minutes remaining in the test disconnects for 5 minutes and reconnects
@@ -897,7 +897,7 @@ In a delivery with a `part_schedule` (`specs/kernel/deliveries` "Schedule of tes
 - **THEN** the attempt is at the first item of `english`, with the opening as the reason for its position
 
 ### Requirement: Test part ended at its close
-In a delivery with a `part_schedule`, the kernel SHALL end each test part at its close for every attempt in it, connected or not, or awaiting a stage, keeping the responses recorded before; the attempt then goes on to the next part, awaits its opening, or is completed after the last. A part SHALL close at its `closes_at`, later only as "Test part closed later for additional time" and "Test part closed later for lost or granted time" state, and nothing SHALL move a delivery's `ends_at`.
+In a delivery with a `part_schedule`, the kernel SHALL end each test part at its close for every attempt in it, connected or not, or awaiting a stage, keeping the responses recorded before; the attempt then goes on to the next part, awaits its opening, or is completed after the last. A part SHALL close at its `closes_at`, later only as "Test part closed later for additional time" and "Test part closed later for lost or granted time" state, neither of which SHALL move a delivery's `ends_at`.
 
 #### Scenario: Candidate disconnected at the close
 - **WHEN** a candidate whose browser is disconnected has saved 20 responses in `math`, and `math` closes at 02:25:00Z
@@ -908,7 +908,7 @@ In a delivery with a `part_schedule`, the kernel SHALL end each test part at its
 - **THEN** the attempt is completed, with the position change `time_limit_elapsed`
 
 ### Requirement: Test part closed later for lost or granted time
-In a delivery with a `part_schedule`, a test part SHALL close for an attempt later by each second the attempt was suspended while in the part, and by each second granted to the test or to that part while the attempt was in it (`specs/kernel/attempts` "Granting time"), so that a suspension and a grant keep the candidate's time as they do in a test without a schedule.
+In a delivery with a `part_schedule`, a test part SHALL close for an attempt later by each second the attempt was suspended, or stood still in an outage, while in the part, and by each second granted to the test or to that part while the attempt was in it (`specs/kernel/attempts` "Granting time"), so that each keeps the candidate's time as it does in a test without a schedule.
 
 #### Scenario: Suspended across the close
 - **WHEN** an attempt in `math`, scheduled from 02:00:00Z to 02:25:00Z, is suspended at 02:20:00Z and resumed at 02:30:00Z, `english` being scheduled from 02:25:00Z to 02:55:00Z

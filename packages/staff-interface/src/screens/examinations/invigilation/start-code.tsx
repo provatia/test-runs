@@ -7,7 +7,7 @@
 import type { StartCode } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { useLoaded } from "../../../api/loading.ts";
+import { type Loaded, useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button } from "../../../components/index.ts";
@@ -16,26 +16,45 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { shownClock } from "../../../time/shown.ts";
 import { OBSERVED_AFTER_MILLISECONDS } from "./observation.ts";
 
-/**
- * The start code of the examination `id`, released by a staff member who
- * `mayRelease`.
- */
-export function StartCodePanel({
-  id,
-  mayRelease,
-}: {
-  readonly id: string;
-  readonly mayRelease: boolean;
-}): ReactNode {
-  const words = examinationsStrings.useStrings().invigilation.startCode;
-  const language = useLanguage();
-  const path = `/v1/examinations/${id}/start-code`;
+/** The path of the start code of the examination `id`. */
+function pathOf(id: string): string {
+  return `/v1/examinations/${id}/start-code`;
+}
+
+/** The start code of the examination `id`, followed where it `asks` for one. */
+export function useStartCode(id: string, asks: boolean): Loaded<StartCode> {
   // Read as often as the room, by no clock of the browser's: a change is
   // shown within 5 seconds, also where one reading of it failed.
-  const { value, refusal, reload } = useLoaded<StartCode>(path, {
+  return useLoaded<StartCode>(asks ? pathOf(id) : undefined, {
     isAside: true,
     followedAfter: OBSERVED_AFTER_MILLISECONDS,
   });
+}
+
+/** Whether nobody has released the start code that was read. */
+export function isUnreleased({ refusal }: Loaded<StartCode>): boolean {
+  return refusal?.problem?.code === "start_code_not_released";
+}
+
+/**
+ * The start code `read` of the examination `id`, released by a staff member
+ * who `mayRelease`, first of all where it `isAwaited`.
+ */
+export function StartCodePanel({
+  id,
+  read,
+  mayRelease,
+  isAwaited,
+}: {
+  readonly id: string;
+  readonly read: Loaded<StartCode>;
+  readonly mayRelease: boolean;
+  /** Whether its release is what the room needs next. */
+  readonly isAwaited: boolean;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().invigilation.startCode;
+  const language = useLanguage();
+  const { value, refusal, reload } = read;
   const release = useOperation();
   if (value === undefined && refusal === undefined) {
     return null;
@@ -44,15 +63,16 @@ export function StartCodePanel({
     <section className="staff-section" aria-labelledby="start-code">
       <h2 id="start-code">{words.title}</h2>
       {value === undefined ? (
-        refusal?.problem?.code !== "start_code_not_released" ? (
+        !isUnreleased(read) ? (
           <RefusalNotice refusal={refusal} />
         ) : (
           <>
             <p>{mayRelease ? words.toRelease : words.byCoordinator}</p>
             {mayRelease ? (
               <Button
+                variant={isAwaited ? "primary" : "secondary"}
                 onPress={() =>
-                  release.send<StartCode>("POST", path).then(reload)
+                  release.send<StartCode>("POST", pathOf(id)).then(reload)
                 }
               >
                 {words.release}

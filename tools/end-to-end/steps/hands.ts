@@ -300,11 +300,16 @@ export async function keyboard(page: Page): Promise<Hand> {
       ? "Alt+Tab"
       : "Tab";
   const checked = new Set<string>();
-  // The player scrolls a control out from under its bars in the frame after
-  // the focus moves, before the browser draws it.
+  // WebKit scrolls to what takes the focus from a timer of 0 ms
+  // (`LocalFrameView::scheduleScrollToFocusedElement`), and the player scrolls
+  // a control out from under its bars in the frame after the focus moves,
+  // before the browser draws it.
   const problem = async () => {
     await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => requestAnimationFrame(resolve));
+        }),
     );
     return page.evaluate(focusProblem);
   };

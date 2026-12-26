@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use provatia_service_testing::pass_time;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -16,6 +15,7 @@ use crate::support::documents::{
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     BACKENDS, Backend, CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, end_now, intervene,
+    pass_time,
 };
 
 /// The declaration of the response of a file interaction.

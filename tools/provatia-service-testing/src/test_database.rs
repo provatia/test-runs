@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use reqwest::Url;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{AssertSqlSafe, ConnectOptions, PgConnection, PgPool};
+use sqlx::{AssertSqlSafe, ConnectOptions, PgConnection, PgExecutor, PgPool};
 use time::OffsetDateTime;
 use tokio::time::timeout;
 
@@ -393,7 +393,7 @@ pub async fn database_now(pool: &PgPool) -> OffsetDateTime {
         .expect("the database tells the time")
 }
 
-/// Lets `by` pass at once by the clock of the database of `pool`, which
+/// Lets `by` pass at once by the clock of `database`, which
 /// [`TestDatabase::create_with_clock_off`] gave one of its own: for every
 /// session, those that are open and a statement that waits included, while
 /// `now()` of a transaction that is open stays when that began. What a
@@ -403,13 +403,13 @@ pub async fn database_now(pool: &PgPool) -> OffsetDateTime {
 /// # Panics
 ///
 /// Panics if the database has no clock of its own.
-pub async fn pass_time(pool: &PgPool, by: Duration) {
+pub async fn pass_time(database: impl PgExecutor<'_>, by: Duration) {
     let moved = sqlx::query(
         "INSERT INTO test.clock
          SELECT pg_catalog.clock_timestamp(), shift + $1 FROM test.clock ORDER BY since DESC LIMIT 1",
     )
     .bind(by)
-    .execute(pool)
+    .execute(database)
     .await
     .expect("the database has a clock of its own");
     assert_eq!(moved.rows_affected(), 1);

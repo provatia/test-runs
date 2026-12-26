@@ -91,9 +91,10 @@ impl Restore<'_> {
 
 /// The query reading an attempt's record, as a [`StoredRecord`]: the row of
 /// the attempt, what its delivery fixes and states, its next deadline, and
-/// the time. PostgreSQL reads the row, and with it the time, again where a
-/// transaction it waited for changed the attempt, so the time of a change is
-/// never before that of the one it follows.
+/// the kernel's time for it, that of an outage first
+/// (`migrations/0016_outages.sql`). PostgreSQL reads the row, and with it the
+/// time, again where a transaction it waited for changed the attempt, so the
+/// time of a change is never before that of the one it follows.
 macro_rules! select_record {
     () => {
         "SELECT attempt.delivery_id, delivery.test_id, delivery.test_version, delivery.ends_at,
@@ -111,13 +112,18 @@ macro_rules! select_record {
                 coalesce(attempt.sections_cut_short, '{}') AS sections_cut_short,
                 attempt.test_parts_closed_before_start,
                 attempt.breaks_granted, attempt.break_milliseconds, attempt.break_save,
-                attempt.break_started_at, clock_timestamp() AS now
+                attempt.break_started_at, provatia_time(attempt.time_runs_from) AS time
          FROM retrievable_attempts attempt
              JOIN deliveries delivery USING (tenant_id, delivery_id)
              LEFT JOIN attempt_deadlines deadline USING (tenant_id, attempt_id)
          WHERE attempt.attempt_id = $1"
     };
 }
+
+/// The kernel's time for an attempt, as the database's `provatia_time` gives
+/// it: the time as of which the attempt is read, and, where that is when it
+/// began to stand still in an outage, the end of that.
+type KernelTime = (OffsetDateTime, Option<OffsetDateTime>);
 
 /// How an attempt's record is read: locked until the transaction ends, for
 /// a change, or without a lock, for a reading.
@@ -132,6 +138,12 @@ pub(super) struct StoredAttempt {
     pub(super) tenant: TenantId,
     pub(super) id: AttemptId,
     pub(super) record: StoredRecord,
+    /// The time as of which it is restored: the kernel's when the record was
+    /// read, or, where an outage comes first, when its time began to stand
+    /// still in it.
+    pub(super) now: OffsetDateTime,
+    /// The end of that outage.
+    pub(super) outage_ended_at: Option<OffsetDateTime>,
     pub(super) replacements: Replacements,
     pub(super) left_out: Vec<(ItemId, LeftOut)>,
     /// The content the delivery's test version pins, with the replacements.
@@ -143,13 +155,13 @@ impl StoredAttempt {
     /// Opens a transaction of `tenant` for a request to the attempt `id`,
     /// and reads the attempt's record in it, locked as `lock` says, once the
     /// time limits that have elapsed, the limit of a break it has reached,
-    /// and its delivery's end, if it has passed, are applied. What they
-    /// change commits in a transaction of its own: a request that the
-    /// attempt's new state refuses rolls back only what it did, and the
-    /// attempt stays as the kernel left it. With nothing due, the
-    /// transaction that found so is the request's. Nothing elapses in an
-    /// attempt whose session cannot be restored, so that a request that ends
-    /// it, or reads its record alone, goes on.
+    /// its delivery's end, if it has passed, and the outages it has yet to
+    /// stand still through are applied. What they change commits in a
+    /// transaction of its own: a request that the attempt's new state refuses
+    /// rolls back only what it did, and the attempt stays as the kernel left
+    /// it. With nothing due, the transaction that found so is the request's.
+    /// Nothing elapses in an attempt whose session cannot be restored, so that
+    /// a request that ends it, or reads its record alone, goes on.
     pub(super) async fn begin(
         opening: impl Into<Opening<'_>>,
         cache: &Arc<ContentCache>,
@@ -247,10 +259,13 @@ impl StoredAttempt {
         )
         .await?;
         let content = tests.get(test, &replacements)?;
+        let (now, outage_ended_at) = record.time;
         Ok(Self {
             tenant: tests.tenant,
             id,
             record,
+            now,
+            outage_ended_at,
             replacements,
             left_out,
             content,
@@ -259,15 +274,13 @@ impl StoredAttempt {
     }
 
     /// Whether a time limit of the open attempt has elapsed, a break has
-    /// reached its limit, or its delivery has ended.
+    /// reached its limit, its delivery has ended, or it has yet to stand still
+    /// through an outage.
     pub(super) fn is_due(&self) -> bool {
         let record = &self.record;
+        let mut dues = record.due_at.into_iter().chain(record.ends_at);
         record.state != AttemptState::Completed
-            && record
-                .due_at
-                .into_iter()
-                .chain(record.ends_at)
-                .any(|due| due <= record.now)
+            && (self.outage_ended_at.is_some() || dues.any(|due| due <= self.now))
     }
 
     /// Locks the attempt's delivery until the transaction ends, against a
@@ -307,8 +320,8 @@ pub(in crate::attempts) async fn begin_reading(
     (tenant, id): (TenantId, AttemptId),
 ) -> Result<(Transaction, Option<Duration>), ApiError> {
     let (mut transaction, database) = opening.into().begin(tenant).await?;
-    let read: Option<(Option<OffsetDateTime>, OffsetDateTime)> = sqlx::query_as(
-        "SELECT least(deadline.due_at, delivery.ends_at), clock_timestamp()
+    let read: Option<(Option<OffsetDateTime>, KernelTime)> = sqlx::query_as(
+        "SELECT least(deadline.due_at, delivery.ends_at), provatia_time(attempt.time_runs_from)
          FROM retrievable_attempts attempt
          JOIN deliveries delivery USING (tenant_id, delivery_id)
          LEFT JOIN attempt_deadlines deadline USING (tenant_id, attempt_id)
@@ -317,7 +330,10 @@ pub(in crate::attempts) async fn begin_reading(
     .bind(id)
     .fetch_optional(&mut *transaction)
     .await?;
-    let left = read.and_then(|(due, now)| Some(due? - now));
+    let left = read.and_then(|(due, (now, outage_ended_at))| match outage_ended_at {
+        Some(_) => Some(Duration::ZERO),
+        None => Some(due? - now),
+    });
     if left.is_none_or(Duration::is_positive) {
         return Ok((transaction, left));
     }
@@ -546,8 +562,8 @@ impl StoredItems {
 /// stands at [`AttemptRecord`](super::AttemptRecord).
 #[derive(sqlx::FromRow)]
 pub(super) struct StoredRecord {
-    /// The kernel's time when the record was read.
-    pub(super) now: OffsetDateTime,
+    /// The kernel's time for the attempt when the record was read.
+    time: KernelTime,
     pub(super) delivery_id: DeliveryId,
     pub(super) test_id: TestId,
     pub(super) test_version: i32,

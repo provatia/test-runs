@@ -182,6 +182,12 @@ A selection draws each item as likely as any other, so an author who wants fewer
 
 *Alternative: a limit on the share of attempts that may draw an item.* Where each of 1,000 candidates draws 4 of 10 items, no limit can go below 40 per cent, and without one the item drawn most reached 42.6 on average in 200 simulated deliveries. It would count every item, and each start would wait for the one before it.
 
+#### Time stands still while the kernel does not serve
+
+Each instance notes in the database every 5 seconds that it serves, and the first note after a gap records it (`specs/kernel/outages`). The database holds the last note, so that a restored backup tells how long it was away.
+
+*Alternative: staff give everyone more time.* They cannot give it to whoever's time was up meanwhile, whose attempt the first instance to come back completes.
+
 #### A break is a suspension that its candidate starts and ends
 
 A suspension, which every client knows, already stops the clocks and keeps the answers. AccessForAll PNP 3.0 grants breaks without a number or a length, so the delivery limits their sum, and the questions leave the page meanwhile. The delivery's end stays where it is: moved for one candidate, it would hold the room, the results, and the score board for all.

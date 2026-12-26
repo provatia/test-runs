@@ -47,7 +47,7 @@ A staff member sees only the areas their roles give: **Examinations**, **Questio
 | Admit candidates, pause, give time, end an attempt | Invigilator, coordinator, administrator | [Invigilation](#invigilation) |
 | Release the start code | Coordinator, administrator | [Start code](#start-code) |
 | Close the examination, and sign its report | Invigilator, coordinator, administrator | [Closing and the report](#closing-and-the-report) |
-| Enter the absent in a make-up examination | Invigilator, coordinator, administrator | [Enter the absent in another examination](#enter-the-absent-in-another-examination) |
+| Enter in a make-up examination who did not take the first | Invigilator, coordinator, administrator | [Enter candidates in another examination](#enter-candidates-in-another-examination) |
 | Mark responses | Marker | [Marking](#marking) |
 | Read, download, and release results, and withdraw one | Results, administrator | [Results](#results) |
 | Correct a score, rescore | Administrator | [Results](#results) |
@@ -122,11 +122,11 @@ When one line is refused, nothing is taken, and the page shows each line to corr
 
 Enter the same list again whenever you like: nobody is added twice, and new rooms are added to those a person has. To take a room away, open the person.
 
-Each link works for 72 hours. When you hand them out in stages, enter only those of the next stage, or enter the list again shortly before with **Give new links** ticked. Do the same when the file was lost, or someone else may have seen it. Everyone in the file who has not set up their sign-in then gets a new link, and the one they had stops working.
+Each link works for 72 hours. When you hand them out in stages, enter only those of the next stage, or enter the list again shortly before. The page then says how many were given a link before and have not set up their sign-in: **Give new links** gives each of them another, and the one they had stops working. Do the same when the file was lost, or someone else may have seen it.
 
 ### Change a name, an address, or roles
 
-Open the person. Under **Name, address, and roles**, change what you need, and press **Save**. Another **Email address** signs them out everywhere, and an invitation or reset link they have not used stops working: [reset their sign-in](#reset-a-sign-in) for another. An organisation keeps one administrator at least: "This is the last administrator. Make someone else one first."
+Open the person. Under **Name, address, and roles**, change what you need, and press **Save**. Another **Email address** signs them out everywhere, and an invitation or reset link they have not used stops working: [reset their sign-in](#reset-a-sign-in) for another. Do so too when a link went to a wrong address: whoever got it may have set a password with it, which works until then. An organisation keeps one administrator at least: "This is the last administrator. Make someone else one first."
 
 ### Assign to an examination or a room
 
@@ -417,7 +417,7 @@ Invigilators, coordinators, and administrators. **Examinations** lists them unde
 ### Create it
 
 1. In **Examinations**, press **New examination**, or the key N.
-2. Complete the sentence "Give … to …, … at …, for … . Once released, they see … ." Press **which test** and choose the test. Press **whom** and tick one group or several, or press **Choose all … groups**. Of ten groups or more, **Find a group by name** shows the ones you mean, such as "XII-". Or press **Choose later**. The day, the time, the length, and what candidates see are filled in; press one to change it. In place of a length, **Until the end of** takes a last day, as for a practice test open for months.
+2. Complete the sentence "Give … to …, … at …, for … . Once released, they see … ." Press **which test** and choose the test. Press **whom** and tick one group or several, or press **Choose all … groups**. Of ten groups or more, **Find a group by name** shows the ones you mean, such as "XII-". Or press **Choose later**. The day, the time, the length, and what candidates see are filled in; press one to change it. For an examination that opens at once, choose today as its day, and **Now** as its time. In place of a length, **Until the end of** takes a last day, as for a practice test open for months.
 3. **More settings** holds the rest, but for cohort scores; most examinations need none of it. See [Settings](#settings).
 4. Press **Create the examination**. Its page opens, "Not published, so nobody can enter."
 
@@ -526,9 +526,9 @@ Candidates who use a device of their own need Chrome or Edge 135, Firefox 136, S
 
 ## Invigilation
 
-Invigilators, coordinators, and administrators, once the examination is published. On its page, press **Watch over it**. The screen follows the examination by itself.
+Invigilators, coordinators, and administrators, once the examination is published. On its page, press **Watch over it**, or open **Invigilation**. The screen follows the examination by itself.
 
-The heading says who needs you: "… people need you", or **All is well**, or **Everyone has finished**. Where the candidates have rooms, choose yours under **Room**.
+The heading says who needs you: "… people need you". Where nobody does, it says how many are not here yet, or have not started yet, then **All is well**, and at the end **Everyone has finished**. Where the candidates have rooms, choose yours under **Room**.
 
 ### Admit candidates
 
@@ -567,7 +567,7 @@ A room that cannot go on, as after a power cut, can take the test on another day
 
 1. Create the make-up examination, and choose the room under **Room**.
 2. In **Whole room**, press **Pause all …**, then **Move them to another examination**. Those paused are ticked. Untick whoever stays, or press **Choose all …**.
-3. Say where they go on and why, as for one candidate, and press **Move …**. The attempt of each ends with the answers saved so far, and cannot be taken up again. What each has of their own [goes with them](#enter-the-absent-in-another-examination).
+3. Say where they go on and why, as for one candidate, and press **Move …**. The attempt of each ends with the answers saved so far, and cannot be taken up again. What each has of their own [goes with them](#enter-candidates-in-another-examination).
 4. Press **Print … slips** for the new codes. Whoever was not moved is named with why, such as one who ended the test before.
 
 ### Start code
@@ -603,17 +603,17 @@ Once it is closed, **Report** on its page shows who did not take it, the **Atten
 2. Press **Sign the report**. Your name and the time are added. If the report changed after you opened it, the page shows it as it is now and signs nothing: read it again, and press once more.
 3. A signature reads "Holds what was signed." until something changes the report, and then "The report has changed since." Sign again then.
 
-### Enter the absent in another examination
+### Enter candidates in another examination
 
-Once an examination is closed, its page says how many were absent, and names them. They stay absent from it, and get a new code for the other one.
+Once an examination is closed, its page says how many did not take it, and names them: who never came, and who entered the code and was not admitted or had not begun when it closed. Nothing changes in it, and they get a new code for the other one.
 
-1. Press **Enter them in another examination**, and untick whoever is not to go on.
+1. Press **Enter them in another examination**, and untick whoever is not to go on. The page says of each who was not admitted that they had entered the code.
 2. Press **Enter … candidates** beside the examination. Those of the same test stand first. Where it has several rooms, choose one next.
 3. Press **Print … slips**, or **Copy the link** beside each code. An examination that is not published gives the codes once it is.
 
 Additional time, the parts that a candidate chose, and a score from elsewhere go with them. Where the test there does not take one of these, the page names it first, and a second press goes on without it.
 
-**Create a make-up examination** makes a new one like the first, and leads back to the absent.
+**Create a make-up examination** makes a new one like the first, and leads back to them.
 
 ## Marking
 

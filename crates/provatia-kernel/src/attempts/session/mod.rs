@@ -242,6 +242,8 @@ impl AttemptSession {
     /// names, as of the kernel's time: a timed unit whose maximum time has
     /// elapsed is ended, with every item restored, and the attempt is
     /// completed when the test has ended, as the kernel, in the transaction.
+    /// Through each outage that it has yet to, the attempt stands still first,
+    /// once what was due before that is applied.
     pub(super) async fn lock(
         transaction: &mut Transaction,
         cache: &Arc<ContentCache>,
@@ -250,13 +252,21 @@ impl AttemptSession {
         restore: Restore<'_>,
     ) -> Result<Self, ApiError> {
         let mut tests = TestsAtHand::new(cache, tenant);
-        let stored = loop {
-            match StoredAttempt::read(transaction, &tests, id, RecordLock::Exclusive).await {
-                Ok(stored) => break stored,
-                Err(halt) => tests.read(halt, Source::Within(transaction)).await?,
-            }
-        };
-        Self::of_stored(transaction, stored, restore).await
+        loop {
+            let read = StoredAttempt::read(transaction, &tests, id, RecordLock::Exclusive).await;
+            let stored = match read {
+                Ok(stored) => stored,
+                Err(halt) => {
+                    tests.read(halt, Source::Within(transaction)).await?;
+                    continue;
+                }
+            };
+            let Some(ended_at) = stored.outage_ended_at else {
+                return Self::of_stored(transaction, stored, restore).await;
+            };
+            let mut attempt = Self::of_stored(transaction, stored, Restore::Ending).await?;
+            attempt.stand_still(transaction, ended_at).await?;
+        }
     }
 
     /// Opens a transaction for a candidate's request to the attempt `id` of
@@ -310,7 +320,7 @@ impl AttemptSession {
             stored.lock_delivery(transaction).await?;
         }
         let record = &stored.record;
-        let now = record.now;
+        let now = stored.now;
         let ended = record
             .ends_at
             .filter(|ends_at| *ends_at <= now && record.state != AttemptState::Completed);
@@ -363,6 +373,51 @@ impl AttemptSession {
             &before,
         )
         .await
+    }
+
+    /// Has the attempt, restored with every item as of the moment its time
+    /// began to stand still in an outage, stand still until the outage
+    /// `ended_at`, as in a suspension by the kernel from the one to the other
+    /// (`specs/kernel/outages` "Time during an outage"). One completed since, or
+    /// whose session cannot be restored for its walk, only passes over the
+    /// outage.
+    async fn stand_still(
+        &mut self,
+        transaction: &mut Transaction,
+        ended_at: OffsetDateTime,
+    ) -> Result<(), ApiError> {
+        if self.session.state() == TestState::Closed {
+            sqlx::query(
+                "UPDATE attempts SET time_runs_from = greatest(time_runs_from, $2) WHERE attempt_id = $1",
+            )
+            .bind(self.record.id)
+            .bind(ended_at)
+            .execute(&mut **transaction)
+            .await?;
+            return Ok(());
+        }
+        let before = self.before_change();
+        self.suspend()?;
+        self.append_for_outage(transaction, TrailKind::Suspended)
+            .await?;
+        self.record.now = ended_at;
+        self.resume()?;
+        self.append_for_outage(transaction, TrailKind::Resumed)
+            .await?;
+        self.change_limits();
+        completion::write(transaction, self, EventActor::Kernel, &before).await
+    }
+
+    /// Appends `kind`, a suspension or a resumption by the kernel for an outage,
+    /// to the attempt's trail.
+    async fn append_for_outage(
+        &self,
+        transaction: &mut Transaction,
+        kind: TrailKind,
+    ) -> Result<(), ApiError> {
+        let action = Action::of(kind, EventActor::Kernel, self.record.now);
+        self.append_to_trail(transaction, action.for_reason(SuspensionReason::Outage))
+            .await
     }
 
     /// Completes the attempt, restored with every item as of its delivery's
@@ -652,7 +707,7 @@ impl AttemptSession<HeldKeys> {
         stored: StoredAttempt,
         key: &ItemKey,
     ) -> Result<Self, ApiError> {
-        let now = stored.record.now;
+        let now = stored.now;
         let restored = RestoredItems::of_item(transaction, &stored, key).await?;
         Self::restored(stored, restored, (), now)
     }
@@ -680,6 +735,7 @@ impl<P: Following> AttemptSession<P> {
             left_out,
             content,
             cache,
+            ..
         } = stored;
         let stored_state = FollowedState::of(
             (record.state, record.breaks.is_running()),
@@ -801,8 +857,8 @@ impl<P: Following> AttemptSession<P> {
     }
 
     /// The key of the item the candidate is at, which an attempt in
-    /// progress has unless it awaits a stage, which is refused
-    /// (`awaiting_stage`).
+    /// progress has unless it awaits a stage or the opening of a test part,
+    /// which is refused (`awaiting_stage`, `awaiting_opening`).
     pub(super) fn current_key(&self) -> Result<ItemKey, ApiError> {
         match self.session.state() {
             TestState::AwaitingStage => return Err(awaiting_stage()),
@@ -817,8 +873,8 @@ impl<P: Following> AttemptSession<P> {
         })
     }
 
-    /// The plan index of the item the candidate is at, which an attempt in
-    /// progress always has.
+    /// The plan index of the item the candidate is at, refused as
+    /// [`Self::current_key`] refuses it.
     pub(super) fn current_index(&self) -> Result<usize, ApiError> {
         let key = self.current_key()?;
         self.index_of(&key).ok_or_else(|| {

@@ -343,6 +343,14 @@ export const INDONESIAN: Strings = {
     evened: "Dengan skor dari 100, nilai penuh semua orang sama.",
     even: "Hitung skor dari 100",
   },
+  scores: {
+    total: "Total",
+    passed: "Lulus",
+    ofSections: (name, first, last) =>
+      first === last
+        ? `${name} (bagian ${String(first)})`
+        : `${name} (bagian ${String(first)} sampai ${String(last)})`,
+  },
   order: {
     moveUp: (name) => `Naikkan ${name}`,
     moveDown: (name) => `Turunkan ${name}`,

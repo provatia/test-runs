@@ -4,7 +4,6 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
-use provatia_service_testing::pass_time;
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -15,7 +14,7 @@ use uuid::Uuid;
 use super::api::with_idempotency_key;
 use super::documents::item_package;
 use super::operations::EVERY_SCOPE;
-use super::{Checked, Tenant, TenantClient, attempt_uuid, poll, reads_attempt_state};
+use super::{Checked, Tenant, TenantClient, attempt_uuid, pass_time, poll, reads_attempt_state};
 
 /// The candidate of every attempt started by [`CandidateAttempt::start`].
 pub(crate) const CANDIDATE: &str = "candidate-7f3a";

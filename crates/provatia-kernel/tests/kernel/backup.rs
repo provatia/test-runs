@@ -11,7 +11,8 @@ use crate::support::{
 
 /// The types and positions of the events of `client` that the query `after`
 /// asks for, once the last is of a result that is final, as an attempt that
-/// ended records it last.
+/// ended records it last. That of an outage, which a slow restoration is, is
+/// left out.
 async fn events(client: &TenantClient, after: &str) -> Vec<(Value, Value)> {
     let path = format!("/v1/events?{after}");
     poll(
@@ -21,6 +22,7 @@ async fn events(client: &TenantClient, after: &str) -> Vec<(Value, Value)> {
             let events = page.json()["data"].as_array().expect("a page").clone();
             events
                 .iter()
+                .filter(|event| event["type"] != "outage.ended")
                 .map(|event| (event["type"].clone(), event["position"].clone()))
                 .collect()
         },

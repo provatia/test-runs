@@ -1,17 +1,40 @@
-import type { StartCode } from "@provatia/platform-client";
+import type {
+  ObservationCounts,
+  Scope,
+  StartCode,
+} from "@provatia/platform-client";
+import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
-import { StartCodePanel } from "../../../../../src/screens/examinations/invigilation/start-code.tsx";
+import { Invigilation } from "../../../../../src/screens/examinations/invigilation/screen.tsx";
 import {
+  StartCodePanel,
+  useStartCode,
+} from "../../../../../src/screens/examinations/invigilation/start-code.tsx";
+import {
+  answerRequests,
   drawn,
   press,
   refused,
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
+import { EMPTY_ROOM } from "../support.ts";
 
 const WORDS = EXAMINATIONS.invigilation.startCode;
+
+/** The start code of an examination, for a staff member who may release it. */
+function Panel(): ReactNode {
+  return (
+    <StartCodePanel
+      id="exm_1"
+      read={useStartCode("exm_1", true)}
+      mayRelease
+      isAwaited={false}
+    />
+  );
+}
 
 /** The start code `code`, which changes at once. */
 function codeOf(code: string): Response {
@@ -48,7 +71,7 @@ test.for([
       between,
       () => codeOf("BBBBBB"),
     );
-    const { host } = showScreen(<StartCodePanel id="exm_1" mayRelease />);
+    const { host } = showScreen(<Panel />);
     await expect
       .poll(() => host.querySelector(".staff-start-code")?.textContent)
       .toBe("AAAAAA");
@@ -73,7 +96,7 @@ test("a start code released too early says from when it can be", async () => {
       ),
     ),
   );
-  const { host } = showScreen(<StartCodePanel id="exm_1" mayRelease />);
+  const { host } = showScreen(<Panel />);
   press(await shownButton(host, WORDS.release));
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
@@ -89,7 +112,7 @@ test("the release of the start code is offered once the API says that nobody has
       }),
   );
   onTestFinished(() => fetching.mockRestore());
-  const { host } = showScreen(<StartCodePanel id="exm_1" mayRelease />);
+  const { host } = showScreen(<Panel />);
   await drawn();
   expect(host.textContent).not.toContain(WORDS.release);
   answer(
@@ -102,4 +125,61 @@ test("the release of the start code is offered once the API says that nobody has
     ),
   );
   await expect.poll(() => host.textContent).toContain(WORDS.release);
+});
+
+/** platform/staff-interface/invigilation#Candidates who wait for the start code */
+test.each<{
+  readonly who: string;
+  readonly scopes: readonly Scope[];
+  readonly standing: Partial<ObservationCounts>;
+  readonly heading: string;
+  readonly filled: readonly string[];
+}>([
+  {
+    who: "who may release the start code reads how many wait for it",
+    scopes: ["coordination:write"],
+    standing: { not_started: 3, still_to_come: 27, absent: 27 },
+    heading: WORDS.awaitedBy(3).join(" "),
+    filled: [WORDS.release],
+  },
+  {
+    who: "who may not reads that the coordinator has not released it",
+    scopes: [],
+    standing: { not_started: 3, still_to_come: 27, absent: 27 },
+    heading: WORDS.notReleased,
+    filled: [],
+  },
+  {
+    who: "who may release it reads who is not here yet, while nobody waits for it",
+    scopes: ["coordination:write"],
+    standing: { still_to_come: 30, absent: 30 },
+    heading: EXAMINATIONS.invigilation.stillToCome(30),
+    filled: [],
+  },
+])("$who", async ({ scopes, standing, heading, filled }) => {
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? {
+          id: "exm_1",
+          title: "Mars",
+          state: "published",
+          rooms: [],
+          start_code_minutes: 15,
+        }
+      : path.endsWith("/start-code")
+        ? refused(409, "start_code_not_released")
+        : path.includes("/observation/counts")
+          ? { ...EMPTY_ROOM, ...standing }
+          : { data: [] },
+  );
+  const { host } = showScreen(
+    <Invigilation
+      id="exm_1"
+      me={{ assignments: [], roles: [], scopes }}
+      arePhotosHeld={false}
+    />,
+  );
+  await expect.poll(() => host.querySelector("h1")?.textContent).toBe(heading);
+  const primary = host.querySelectorAll('button[data-variant="primary"]');
+  expect([...primary].map(({ textContent }) => textContent)).toEqual(filled);
 });

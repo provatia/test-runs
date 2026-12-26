@@ -15,6 +15,7 @@ use serde_json::json;
 use thiserror::Error;
 
 use crate::attempts::accommodations;
+use crate::attempts::session::{AttemptSession, Restore};
 use crate::attempts::stages::{self, Answer, Applied};
 use crate::cat_engines::calls::{self, Call, NewCall, Operation};
 use crate::cat_engines::{
@@ -213,9 +214,19 @@ impl CatEngineCalls {
         end_unused(&mut transaction, lease.tenant, call, created).await?;
         let stage = call.attempt().zip(call.section.as_deref());
         // The attempt's record is locked before the call's row, as every
-        // change to the attempt that deletes its call locks them.
+        // change to the attempt that deletes its call locks them, and what is
+        // due is applied, so that its trail stays in the order of time.
         if let Some((attempt, _)) = stage {
-            match crate::attempts::lock(&mut transaction, attempt).await {
+            let restore = Restore::Current;
+            match AttemptSession::lock(
+                &mut transaction,
+                &self.cache,
+                lease.tenant,
+                attempt,
+                restore,
+            )
+            .await
+            {
                 Ok(_) => {}
                 // A client asked for the attempt's removal, which removed
                 // the call with it.

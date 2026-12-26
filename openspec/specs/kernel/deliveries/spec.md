@@ -126,7 +126,7 @@ The kernel SHALL record a `delivery.removed` event when the removal of a deleted
 - **THEN** once its data is removed, the log holds a `delivery.removed` event for the delivery, and no row or object of the delivery, its attempts, or their files remains
 
 ### Requirement: End of a delivery
-A delivery MAY state `ends_at`, given when it is created or by an update. At `ends_at` the kernel SHALL close the delivery and complete every attempt of it then open, a suspended one included, with the responses recorded before `ends_at`, whether or not a candidate is connected, within the time `specs/kernel/performance` "Simultaneous end" bounds.
+A delivery MAY state `ends_at`, given when it is created or by an update, and moved by the kernel near an outage alone (`specs/kernel/outages` "Delivery's end near an outage"). At `ends_at` the kernel SHALL close the delivery and complete every attempt of it then open, a suspended one included, with the responses recorded before `ends_at`, whether or not a candidate is connected, within the time `specs/kernel/performance` "Simultaneous end" bounds.
 
 #### Scenario: Attempts with no candidate connected
 - **WHEN** a delivery's `ends_at` is 12:30:00, one of its attempts is in progress with its candidate disconnected, and another is suspended

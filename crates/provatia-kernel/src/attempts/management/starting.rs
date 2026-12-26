@@ -35,12 +35,13 @@ use crate::attempts::status::{AwaitedTestPart, NamedTestPart, PositionChange};
 use crate::attempts::timers::Timers;
 use crate::attempts::{AttemptState, deadlines, not_found, stages};
 use crate::content::cache::ContentCache;
+use crate::content::cached_test::CachedTest;
 use crate::content::pins::PinnedItem;
-use crate::content::test_content::{Replacements, Source};
+use crate::content::test_content::Source;
 use crate::content::tests_at_hand::{Halt, TestsAtHand};
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::database::{Transaction, read_time};
-use crate::deliveries::{self, schedules};
+use crate::deliveries::{self, Delivered, schedules};
 use crate::events::{self, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, DeliveryId};
 use crate::secret;
@@ -133,8 +134,9 @@ pub(crate) struct StartedAttempt {
                    candidate's identifier, are the context every item session of the attempt reads, and the PNP \
                    document applies to the attempt alone. When the candidate already has an open attempt in the \
                    delivery, whether the delivery is open or closed, that attempt is returned instead, with a new \
-                   token, and the request's environment identifier, context values, PNP document, additional \
-                   seconds, and `preview` are ignored: the attempt stays as it was started.",
+                   token, and stays as it was started: the request's environment identifier, context values, PNP \
+                   document, additional seconds, and `preview` are checked as for a new attempt, and give it \
+                   nothing.",
     params(
         ("delivery" = DeliveryId, Path, description = "The delivery"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request start nothing; see the API conventions"),
@@ -145,10 +147,10 @@ pub(crate) struct StartedAttempt {
         (status = 200, description = "The candidate's open attempt, or the attempt the first request with the idempotency key started, with a new candidate session token", body = StartedAttempt),
         (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The delivery is closed and the candidate has no open attempt in it: `delivery_closed`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The delivery is closed, or the last of its scheduled test parts has, and the candidate has no open attempt in it: `delivery_closed`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body or the idempotency key is invalid, a context value is not one of a variable the test declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The body or the idempotency key is invalid, a context value is not one of a variable that the test or an item of it declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -200,7 +202,8 @@ async fn started(
     let (mut transaction, ended) =
         deliveries::ends::begin_request(&credential.database, tenant, delivery).await?;
     if ended
-        && let Some(open) = open_attempt(&mut transaction, delivery, &request.candidate).await?
+        && let Some((open, _)) =
+            open_attempt(&mut transaction, delivery, &request.candidate).await?
     {
         // The connection returns to the pool before another is taken.
         drop(transaction);
@@ -219,7 +222,7 @@ async fn started(
     )
     .await?;
     let open = open_attempt(&mut transaction, delivery, &request.candidate).await?;
-    let id = open.unwrap_or_else(AttemptId::generate);
+    let id = open.map_or_else(AttemptId::generate, |(id, _)| id);
     // The fingerprint leaves out the candidate's identifier, which a repeat
     // compares with the attempt it started instead, so that no digest of
     // the identifier outlives the candidate's erasure.
@@ -237,8 +240,8 @@ async fn started(
     let claim = idempotency_key
         .claim(&mut transaction, tenant, &fingerprint, id.uuid())
         .await?;
-    let (id, status) = match claim {
-        Claim::New if open.is_none() => {
+    let (id, status) = match (claim, open) {
+        (Claim::New, None) => {
             insert(
                 &mut transaction,
                 tests,
@@ -251,13 +254,11 @@ async fn started(
             .await?;
             (id, StatusCode::CREATED)
         }
-        Claim::New => {
-            if let Some(seconds) = &request.additional_seconds {
-                require_units(&mut transaction, tests, delivery, seconds).await?;
-            }
+        (Claim::New, Some((_, rescoring))) => {
+            require_settings(&mut transaction, tests, (delivery, rescoring), request).await?;
             (id, StatusCode::OK)
         }
-        Claim::Repeat(earlier) => (AttemptId::from(earlier), StatusCode::OK),
+        (Claim::Repeat(earlier), _) => (AttemptId::from(earlier), StatusCode::OK),
     };
     let attempt = load(&mut transaction, id)
         .await?
@@ -284,36 +285,58 @@ async fn started(
     })
 }
 
-/// Refuses `seconds`, which a start that returns the candidate's open
-/// attempt ignores, where they name a unit the test of `delivery` does not
-/// hold, as a start of a new attempt refuses them.
-async fn require_units(
+/// Refuses the context values and additional seconds of `request`, a start
+/// that returns the candidate's open attempt of `delivery`, where they would
+/// start no attempt. They are held against what that attempt started with,
+/// the replacements of the rescorings up to the one numbered `rescoring`, so
+/// that its own start, repeated, is not refused after a later one.
+async fn require_settings(
     transaction: &mut Transaction,
     tests: &TestsAtHand<'_>,
-    delivery: DeliveryId,
-    seconds: &BTreeMap<String, u32>,
+    (delivery, rescoring): (DeliveryId, i32),
+    request: &StartAttempt,
 ) -> Result<(), Halt> {
+    if request.context_values.is_none() && request.additional_seconds.is_none() {
+        return Ok(());
+    }
     let delivered = deliveries::load_delivered(transaction, delivery).await?;
-    // A replacement changes an item's version, and no unit of the test.
-    let test = (delivered.test, delivered.test_version);
-    let content = tests.get(test, &Replacements::default())?;
-    accommodations::unit_additional_time(&content, seconds)?;
+    let content = content_since(transaction, tests, (delivery, rescoring), &delivered).await?;
+    let now = read_time(transaction).await?;
+    // Made and let go, so that one rule refuses the settings of either start.
+    let keys = content.pins().keys();
+    new_session(&content, keys, request, (None, BTreeMap::new()), now)?;
     Ok(())
 }
 
-/// The attempt of `candidate` in `delivery` that is open, if one is, its
-/// record locked FOR SHARE until the transaction ends, so that it is open
-/// when the start returns it: its end or its erasure waits for the start, or
-/// was committed before, and then the look-up, which reads the record again
-/// once it has waited, does not find it (PostgreSQL, "Read Committed
-/// Isolation Level").
+/// The content of `delivered`, what `delivery` delivers, for an attempt that
+/// starts, or started, with the replacements of the rescorings up to the one
+/// numbered `rescoring`.
+async fn content_since(
+    transaction: &mut Transaction,
+    tests: &TestsAtHand<'_>,
+    (delivery, rescoring): (DeliveryId, i32),
+    delivered: &Delivered,
+) -> Result<Arc<CachedTest>, Halt> {
+    let pinned = (rescoring, rescoring);
+    let (replacements, _) =
+        reevaluation::replacements(transaction, delivery, pinned, &Refused::new()).await?;
+    tests.get((delivered.test, delivered.test_version), &replacements)
+}
+
+/// The attempt of `candidate` in `delivery` that is open, if one is, and the
+/// number of the latest rescoring when it started. Its record is locked FOR
+/// SHARE until the transaction ends, so that it is open when the start
+/// returns it: its end or its erasure waits for the start, or was committed
+/// before, and then the look-up, which reads the record again once it has
+/// waited, does not find it (PostgreSQL, "Read Committed Isolation Level").
 async fn open_attempt(
     transaction: &mut Transaction,
     delivery: DeliveryId,
     candidate: &str,
-) -> Result<Option<AttemptId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT attempt_id FROM open_attempts WHERE delivery_id = $1 AND candidate = $2 FOR SHARE",
+) -> Result<Option<(AttemptId, i32)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT attempt_id, pinned_rescoring FROM open_attempts
+         WHERE delivery_id = $1 AND candidate = $2 FOR SHARE",
     )
     .bind(delivery)
     .bind(candidate)
@@ -341,11 +364,7 @@ async fn insert(
     // The delivery's row is locked FOR SHARE, so the latest rescoring stays
     // the latest until the attempt is stored, pinning its replacements.
     let rescoring = delivered.latest_rescoring;
-    let refused = Refused::new();
-    let (replacements, _) =
-        reevaluation::replacements(transaction, delivery, (rescoring, rescoring), &refused).await?;
-    let test = (delivered.test, delivered.test_version);
-    let content = tests.get(test, &replacements)?;
+    let content = content_since(transaction, tests, (delivery, rescoring), &delivered).await?;
     let pinned = content.pins();
     let preview = request.preview.unwrap_or(false);
     // Read last, since loading the content takes nothing from the candidate's
@@ -372,8 +391,9 @@ async fn insert(
         "INSERT INTO attempts
              (tenant_id, attempt_id, delivery_id, candidate, preview, pnp_document, state, position,
               position_change, awaiting_stage, test_session, timers, pinned_rescoring,
-              scored_rescoring, awaiting_test_part, test_parts_closed_before_start, breaks_granted)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16)",
+              scored_rescoring, awaiting_test_part, test_parts_closed_before_start, breaks_granted,
+              time_runs_from)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16, $17)",
     )
     .bind(tenant)
     .bind(id)
@@ -391,6 +411,7 @@ async fn insert(
     .bind(AwaitedTestPart::of(&session, &content).map(sqlx::types::Json))
     .bind(sqlx::types::Json(&closed_before_start))
     .bind(granted.breaks)
+    .bind(now)
     .execute(&mut **transaction)
     .await?;
     plan::insert(transaction, tenant, id, &planned).await?;

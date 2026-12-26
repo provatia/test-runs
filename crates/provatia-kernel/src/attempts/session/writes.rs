@@ -201,7 +201,8 @@ impl<P: Following> AttemptSession<P> {
                  sections_cut_short = $11, awaiting_stage = $12, response_bytes = $13,
                  chosen_labels = $14, awaiting_test_part = $15, break_milliseconds = $16,
                  break_save = $17, break_started_at = $18, closed_unanswered = $19,
-                 questions_answered = $20, refused_rescorings = $21
+                 questions_answered = $20, refused_rescorings = $21,
+                 time_runs_from = coalesce($22, 'infinity')
              WHERE attempt_id = $1",
         )
         .bind(self.record.id)
@@ -240,6 +241,11 @@ impl<P: Following> AttemptSession<P> {
             (!self.record.refused_rescorings.is_empty())
                 .then_some(sqlx::types::Json(&self.record.refused_rescorings)),
         )
+        .bind(match self.record.state {
+            AttemptState::InProgress => Some(self.record.now),
+            AttemptState::Suspended => self.record.breaks.limit_reached_at(),
+            AttemptState::Completed => None,
+        })
         .execute(&mut **transaction)
         .await?;
         if deadline != self.record.deadline {

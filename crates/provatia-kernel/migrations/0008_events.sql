@@ -17,14 +17,16 @@ CREATE TABLE events (
                                   'delivery.rescored', 'delivery.deleted', 'delivery.removed',
                                   'attempt.started', 'attempt.suspended', 'attempt.resumed',
                                   'attempt.completed', 'candidate.erased', 'candidate.removed',
-                                  'result.created', 'result.revised', 'result.finalized')),
+                                  'result.created', 'result.revised', 'result.finalized',
+                                  'outage.ended')),
     occurred_at   timestamptz NOT NULL DEFAULT now(),
     actor         text        NOT NULL CHECK (actor IN ('credential', 'candidate', 'kernel')),
     credential_id uuid,
     resource_type text        NOT NULL CHECK (resource_type IN (
-                                  'delivery', 'attempt', 'result', 'candidate')),
-    -- The resource's identifier; a candidate has none the kernel keeps.
-    resource_id   uuid        CHECK ((resource_type = 'candidate') = (resource_id IS NULL)),
+                                  'delivery', 'attempt', 'result', 'candidate', 'outage')),
+    -- The resource's identifier; a candidate has none the kernel keeps, and
+    -- an outage none.
+    resource_id   uuid        CHECK ((resource_type IN ('candidate', 'outage')) = (resource_id IS NULL)),
     state         jsonb       NOT NULL,
     -- Whether it concerns a preview attempt: the attempt or its result.
     preview       boolean     NOT NULL,

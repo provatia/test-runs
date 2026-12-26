@@ -46,6 +46,7 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | assignment | What binds an invigilator or a coordinator to an examination, or to one room of it, within which they act on its entries | allocation |
 | start code | The code that a coordinator releases and an invigilator announces, without which a candidate of an examination that asks for one does not start; it changes at the period the examination states | session token, token, session code |
 | break | A suspension of an attempt that its candidate, whose PNP document grants breaks, starts and ends, and that is limited where its delivery says so | pause, recess |
+| outage | A time in which no kernel instance served a database, through which the time of the attempts in it stands still | downtime, interruption |
 | device check | What a candidate does on the start page before Start: hears a sample sound and, where the examination records answers, a recording of their own | equipment test |
 | final answer | A first choice that the candidate confirmed and cannot change, in an examination that asks for it | locked answer |
 | make-up examination | An examination in which staff enter a candidate who was absent from another, or to which they move, with the reason, an entry whose candidate could not finish | make-up session |

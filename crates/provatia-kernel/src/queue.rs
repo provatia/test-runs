@@ -377,7 +377,7 @@ async fn claim<Q: Queue>(
     let claiming = async {
         let mut transaction = directory_transaction(database).await?;
         let claimed: Vec<(Uuid, Uuid, OffsetDateTime, String)> = sqlx::query_as(AssertSqlSafe(
-            format!("SELECT * FROM provatia_claim_{name}(now(), $1, $2)"),
+            format!("SELECT claimed.* FROM provatia_time(), provatia_claim_{name}(moment, $1, $2) AS claimed"),
         ))
         .bind(LEASE)
         .bind(running)

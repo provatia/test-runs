@@ -40,44 +40,29 @@ const MAX_EXAMINED: i64 = 10_000;
 const NOT_A_POSITION: &str = "is not a position this log returned";
 
 provatia_api::named_values! {
-    /// What an event records.
+    /// What an event records, as the table "Event types" of
+    /// `docs/kernel-api/events.md` says of each type, with its actor and state.
     #[derive(Debug, Clone, Copy)]
-    pub(crate) enum EventType("an event type", "What an event records.") {
-        /// A delivery was created.
+    pub(crate) enum EventType(
+        "an event type",
+        "What an event records. The guide to events says of each type when it is recorded, by which actor, and with which state."
+    ) {
         DeliveryCreated = "delivery.created",
-        /// A delivery's title, review policy, end, schedule, or keys of Safe
-        /// Exam Browser were changed.
         DeliveryUpdated = "delivery.updated",
-        /// A delivery was closed.
         DeliveryClosed = "delivery.closed",
-        /// The rescoring of a delivery ended: every completed attempt reflects
-        /// its replacements.
         DeliveryRescored = "delivery.rescored",
-        /// A client deleted a delivery: it and its attempts are no longer
-        /// retrievable, and their data is being removed.
         DeliveryDeleted = "delivery.deleted",
-        /// The data of a deleted delivery and of its attempts was removed.
         DeliveryRemoved = "delivery.removed",
-        /// An attempt was started.
         AttemptStarted = "attempt.started",
-        /// A client suspended an attempt, or the kernel did at a request from
-        /// outside Safe Exam Browser.
         AttemptSuspended = "attempt.suspended",
-        /// A client resumed a suspended attempt.
         AttemptResumed = "attempt.resumed",
-        /// An attempt was completed.
         AttemptCompleted = "attempt.completed",
-        /// A client erased a candidate: the candidate's attempts are no longer
-        /// retrievable, and their data is being removed.
         CandidateErased = "candidate.erased",
-        /// The data of an erasure's attempts was removed.
         CandidateRemoved = "candidate.removed",
-        /// The result of a completed attempt was created.
         ResultCreated = "result.created",
-        /// A result gained a revision that did not make it final.
         ResultRevised = "result.revised",
-        /// A result became final: no outcome awaits an external score.
         ResultFinalized = "result.finalized",
+        OutageEnded = "outage.ended",
     }
 }
 
@@ -147,6 +132,8 @@ pub(crate) enum Resource {
     Result(ResultId),
     /// A candidate, whose identifier no event holds.
     Candidate,
+    /// An outage of the kernel, which has no identifier.
+    Outage,
 }
 
 impl Resource {
@@ -156,17 +143,18 @@ impl Resource {
             Resource::Attempt(_) => ResourceType::Attempt,
             Resource::Result(_) => ResourceType::Result,
             Resource::Candidate => ResourceType::Candidate,
+            Resource::Outage => ResourceType::Outage,
         }
     }
 
     /// The UUID the database holds for the resource, which a candidate
-    /// does not have.
+    /// and an outage do not have.
     fn uuid(self) -> Option<Uuid> {
         match self {
             Resource::Delivery(id) => Some(id.uuid()),
             Resource::Attempt(id) => Some(id.uuid()),
             Resource::Result(id) => Some(id.uuid()),
-            Resource::Candidate => None,
+            Resource::Candidate | Resource::Outage => None,
         }
     }
 }
@@ -574,17 +562,18 @@ enum ResourceType {
     Attempt,
     Result,
     Candidate,
+    Outage,
 }
 
 impl ResourceType {
     /// The prefix of the identifiers of resources of this type, which a
-    /// candidate's have not.
+    /// candidate and an outage have none of.
     fn prefix(self) -> Option<&'static str> {
         match self {
             ResourceType::Delivery => Some(DeliveryId::PREFIX),
             ResourceType::Attempt => Some(AttemptId::PREFIX),
             ResourceType::Result => Some(ResultId::PREFIX),
-            ResourceType::Candidate => None,
+            ResourceType::Candidate | ResourceType::Outage => None,
         }
     }
 }

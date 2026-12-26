@@ -158,7 +158,7 @@ impl Installation {
             },
             sensitive: Sensitive::default(),
         };
-        for key in self.stored_objects().await {
+        for key in self.objects_under("").await {
             let object = self
                 .object_store
                 .client()
@@ -171,16 +171,28 @@ impl Installation {
         restored
     }
 
-    /// The key of each object of the installation's object store, in order.
+    /// The key of each object of the installation's tenants, in order.
     pub(crate) async fn stored_objects(&self) -> Vec<String> {
+        self.objects_under("tenants/").await
+    }
+
+    /// The key of each object of the installation's object store whose key
+    /// begins with `prefix`, in order.
+    pub(crate) async fn objects_under(&self, prefix: &str) -> Vec<String> {
         let mut objects: Vec<String> = listed(self.object_store.client().as_ref())
             .await
             .expect("the object store is listed")
             .into_iter()
             .map(|path| path.to_string())
+            .filter(|key| key.starts_with(prefix))
             .collect();
         objects.sort();
         objects
+    }
+
+    /// The variables that configure the installation's object store.
+    pub(crate) fn object_store_variables(&self) -> Vec<(String, String)> {
+        self.object_store.variables()
     }
 
     /// The directory of the installation's object store, which is a
@@ -190,6 +202,19 @@ impl Installation {
             panic!("the installation stores its objects in a directory")
         };
         &directory.0
+    }
+
+    /// Unmounts the installation's object store, which is a directory: its
+    /// objects are gone, and an empty mount point is in its place.
+    pub(crate) fn unmount_object_store(&self) -> Unmounted {
+        let mount_point = self.object_store_directory().to_owned();
+        let directory = mount_point.with_extension("unmounted");
+        std::fs::rename(&mount_point, &directory).expect("the directory is moved away");
+        std::fs::create_dir(&mount_point).expect("its mount point stays");
+        Unmounted {
+            directory,
+            mount_point,
+        }
     }
 
     /// The time by the clock of the installation's object store, as of an
@@ -327,10 +352,11 @@ impl Installation {
     /// removed when no row names it.
     pub(crate) async fn collect(&self, written_before: OffsetDateTime) -> Collected {
         let configuration = self.configuration();
-        let storage = Storage::open(&configuration.object_store)
+        let directory = Directory::new(connect(&configuration).await);
+        let main = directory.databases().main().pool();
+        let storage = Storage::open(&configuration.object_store, main)
             .await
             .expect("the object store opens");
-        let directory = Directory::new(connect(&configuration).await);
         collection::collect(&directory, &storage, written_before)
             .await
             .expect("the object store is collected")
@@ -492,7 +518,8 @@ impl Installation {
         // connections close when the server stops.
         let server = LocalServer::start(async move {
             let directory = Directory::new(connect(&configuration).await);
-            let storage = Storage::open(&configuration.object_store)
+            let main = directory.databases().main().pool();
+            let storage = Storage::open(&configuration.object_store, main)
                 .await
                 .expect("the object store opens");
             let instance = Instance::new(directory, storage, &configuration)
@@ -598,6 +625,16 @@ impl KernelProcess {
     /// Sends the process `SIGTERM`, as an orchestrator stopping it does.
     pub(crate) fn terminate(&self) {
         self.signal("-TERM");
+    }
+
+    /// Has the process stand still, as one does whose machine is suspended.
+    pub(crate) fn freeze(&self) {
+        self.signal("-STOP");
+    }
+
+    /// Has the process go on where it stood still.
+    pub(crate) fn thaw(&self) {
+        self.signal("-CONT");
     }
 
     /// Returns once the process refuses a new connection, as it does once a
@@ -889,5 +926,24 @@ impl Drop for ObjectStoreDirectory {
                 self.0.display()
             );
         }
+    }
+}
+
+/// The directory that [`Installation::unmount_object_store`] took away.
+pub(crate) struct Unmounted {
+    directory: PathBuf,
+    mount_point: PathBuf,
+}
+
+impl Unmounted {
+    /// Mounts the directory again; how many files and directories were made
+    /// at its mount point meanwhile.
+    pub(crate) fn mount(self) -> usize {
+        let made = std::fs::read_dir(&self.mount_point)
+            .expect("the mount point is read")
+            .count();
+        std::fs::remove_dir_all(&self.mount_point).expect("the mount point is removed");
+        std::fs::rename(&self.directory, &self.mount_point).expect("the directory is back");
+        made
     }
 }

@@ -4,8 +4,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel::configuration::DatabaseName;
-use provatia_service_testing::{database_now, pass_time};
+use provatia_service_testing::database_now;
 use provatia_test_cat_engine::{Operation, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -15,8 +14,8 @@ use crate::support::adaptive::{adaptive_attempt, adaptive_section, answer_and_mo
 use crate::support::documents::timed_planets;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Checked, Installation, Tenant, TenantClient, WAIT_SECONDS,
-    attempt_uuid, choice, end_now, intervene, poll, seconds_left, without_status,
+    CANDIDATE, CandidateAttempt, Checked, Tenant, TenantClient, WAIT_SECONDS, attempt_uuid, choice,
+    end_now, intervene, pass_time, poll, seconds_left, without_status,
 };
 
 /// A PNP document whose `environment` gives `breaks` as `breaks`.
@@ -486,6 +485,11 @@ async fn a_break_ends_at_its_limit_while_nobody_asks_and_no_further_one_starts()
     );
     let resumed = attempt.follow(None, 0).await;
     assert_eq!(breaks_left(&resumed), 0.0);
+    let passed = seconds_left(&on_break, "planets") - seconds_left(&resumed, "planets");
+    assert!(
+        (300.0..=330.0).contains(&passed),
+        "{passed} s of the test passed, not those since the limit"
+    );
     assert!(resumed["version"].as_i64() > on_break["version"].as_i64());
     // The return the candidate sends as the limit is reached changes nothing.
     assert_eq!(
@@ -519,39 +523,6 @@ async fn a_break_ends_at_its_limit_while_nobody_asks_and_no_further_one_starts()
             json!(["attempt.suspended", "candidate", "break"]),
             json!(["attempt.resumed", "kernel", "break"]),
         ]
-    );
-}
-
-/// kernel/breaks#Limit reached while away
-#[tokio::test]
-async fn the_time_runs_from_the_limit_though_the_kernel_was_killed_before_it() {
-    let installation = Installation::with_clock_off("0 s").await;
-    let credential = installation.credential(&EVERY_SCOPE);
-    let killed = installation.spawn(&[]).await;
-    let client = TenantClient::new(&killed.url, credential.clone()).await;
-    let attempt = granted_by(&client, &json!({ "break_seconds": 600 })).await;
-    let database = installation.pool(&DatabaseName::main());
-    let started = database_now(&database).await;
-    let on_break = accepted(&attempt.take_break("break-1").await);
-    drop(killed);
-    // The break's 10 minutes, and 4 of the test's.
-    pass_time(&database, Duration::from_mins(14)).await;
-
-    let kernel = installation.spawn(&[]).await;
-    let client = TenantClient::new(&kernel.url, credential).await;
-    let attempt = attempt.through(&client);
-    let state = attempt.follow(None, 0).await;
-    let since_the_limit = (database_now(&database).await - started).as_seconds_f64() - 600.0;
-    assert_eq!(state["state"], "in_progress");
-    let passed = seconds_left(&on_break, "planets") - seconds_left(&state, "planets");
-    assert!(
-        (240.0..=since_the_limit).contains(&passed),
-        "{passed} s of the test passed, 240 of them before the kernel started, of {since_the_limit}"
-    );
-    assert_refused(
-        &attempt.take_break("break-2").await,
-        StatusCode::CONFLICT,
-        "breaks_used_up",
     );
 }
 

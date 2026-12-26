@@ -36,7 +36,8 @@ use crate::tenancy::scope::Scope;
 macro_rules! delivery_columns {
     () => {
         "delivery_id AS id, title, test_id AS test, test_version,
-         CASE WHEN ends_at <= now() THEN 'closed' ELSE state END AS state, review_policy, ends_at,
+         CASE WHEN ends_at <= (SELECT moment FROM provatia_time()) THEN 'closed' ELSE state END AS state,
+         review_policy, ends_at,
          end_waits_for_answers, answers_final_when_chosen, time_warning_minutes,
          break_seconds, part_schedule, latest_rescoring,
          coalesce((SELECT jsonb_agg(jsonb_build_array(latest.content_id, latest.version)
@@ -460,7 +461,8 @@ macro_rules! select_page {
             $after,
             " $1)
                AND ($3::text IS NULL
-                    OR state = $3 AND ($3 = 'closed' OR ends_at IS NULL OR ends_at > now())
+                    OR state = $3 AND ($3 = 'closed' OR ends_at IS NULL
+                                       OR ends_at > (SELECT moment FROM provatia_time()))
                     OR $6::uuid[] IS NOT NULL AND delivery_id = ANY ($6))
                AND ($4::uuid IS NULL OR test_id = $4)
                AND ($5::text IS NULL OR strpos(lower(normalize(title)), lower(normalize($5))) > 0)

@@ -27,10 +27,11 @@ pub(crate) enum TrailKind {
     /// moved them on.
     Navigated,
     /// A client suspended the attempt, or the kernel, for a request from
-    /// outside Safe Exam Browser, or its candidate, for a break.
+    /// outside Safe Exam Browser or as an outage began, or its candidate, for a
+    /// break.
     Suspended,
     /// A client resumed the attempt, or its candidate returned from a break,
-    /// or the kernel ended one at its limit.
+    /// or the kernel ended one at its limit, or served again after an outage.
     Resumed,
     /// A client granted time to a timed unit.
     TimeGranted,
@@ -61,6 +62,10 @@ pub(crate) enum SuspensionReason {
     /// Its candidate takes a break (`specs/kernel/breaks` "Break of a
     /// candidate").
     Break,
+    /// No instance of the kernel served (`specs/kernel/outages` "Time during
+    /// an outage"). The attempt is in progress all along, and its time stands
+    /// still.
+    Outage,
 }
 
 /// An action to append to an attempt's trail.
@@ -78,8 +83,8 @@ pub(super) struct Action<'a> {
     /// The timed unit the action concerns, if one, and the seconds it
     /// granted the unit.
     unit: Option<(&'a Identifier, Option<i32>)>,
-    /// Why the attempt was suspended, where a reason was given, or that its
-    /// resumption ended a break.
+    /// Why the attempt was suspended, where a reason was given, or what its
+    /// resumption ended, a break or an outage.
     reason: Option<SuspensionReason>,
     /// The kernel's time of the action.
     at: OffsetDateTime,
@@ -146,7 +151,7 @@ impl<'a> Action<'a> {
     }
 
     /// The action, a suspension made for `reason` or the resumption that ended
-    /// a break.
+    /// a break or an outage.
     pub(super) fn for_reason(mut self, reason: SuspensionReason) -> Self {
         self.reason = Some(reason);
         self

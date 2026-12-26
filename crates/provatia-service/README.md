@@ -92,6 +92,7 @@ sequenceDiagram
   service->>process: the service, once it has its databases (a signal before ends the process at once)
   process->>process: bind the address
   process->>service: router, pools: what to serve, and whom readiness asks
+  process->>process: every 10 s, have the runtime run a task, and exit with status 1 after three misses in a row
   signals->>process: SIGINT or SIGTERM
   process->>process: answer readiness with 503
   process->>service: stop_claiming

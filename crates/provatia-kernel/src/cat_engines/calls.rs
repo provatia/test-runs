@@ -302,7 +302,8 @@ pub(crate) struct Call {
     pub(crate) engine_session: Option<String>,
     pub(crate) session_state: Option<String>,
     pub(crate) item_results: Option<Value>,
-    /// How many times in a row it has failed, and when it first failed.
+    /// How many times in a row it has failed, and when it first failed, later
+    /// by the outages since, which the retry period leaves out.
     pub(crate) failures: i32,
     pub(crate) first_failed_at: Option<OffsetDateTime>,
 }
@@ -324,7 +325,10 @@ pub(crate) async fn load(
     sqlx::query_as(
         "SELECT c.operation, c.delivery_id, c.engine, coalesce(e.credentials, c.credentials) AS credentials,
                 c.engine_section, c.attempt_id, c.section, c.engine_session, c.session_state,
-                c.item_results, c.failures, c.first_failed_at
+                c.item_results, c.failures,
+                c.first_failed_at
+                + (SELECT coalesce(sum(ended_at - greatest(began_at, c.first_failed_at)), '0')
+                   FROM outages WHERE ended_at > c.first_failed_at) AS first_failed_at
          FROM cat_engine_calls c
              LEFT JOIN delivery_cat_engines e ON e.tenant_id = c.tenant_id
                                                  AND e.delivery_id = c.delivery_id AND e.engine = c.engine

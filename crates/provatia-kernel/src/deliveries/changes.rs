@@ -25,7 +25,7 @@ use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::content::test_content;
 use crate::database::Transaction;
-use crate::events::{self, EventType, NewEvent, Resource};
+use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, TenantId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -147,6 +147,28 @@ struct UpdatedState<'a> {
     part_schedule: Option<&'a [schedules::ScheduledPart]>,
 }
 
+/// Records that `actor` changed a delivery of `tenant`, which since is
+/// `delivery`.
+pub(super) async fn record(
+    transaction: &mut Transaction,
+    (tenant, actor): (TenantId, EventActor),
+    delivery: &Delivery,
+) -> Result<(), sqlx::Error> {
+    let updated = NewEvent {
+        kind: EventType::DeliveryUpdated,
+        actor,
+        resource: Resource::Delivery(delivery.id),
+        state: json!(UpdatedState {
+            title: &delivery.title,
+            review_policy: delivery.review_policy,
+            ends_at: delivery.ends_at,
+            part_schedule: delivery.part_schedule.as_deref(),
+        }),
+        preview: false,
+    };
+    events::insert(transaction, tenant, updated).await
+}
+
 #[utoipa::path(
     patch,
     path = "/deliveries/{delivery}",
@@ -258,23 +280,8 @@ pub(crate) async fn update(
     let changed = store(&mut transaction, id, (&request, browser.as_ref())).await?;
     let delivery = match changed {
         Some(delivery) => {
-            events::insert(
-                &mut transaction,
-                credential.tenant,
-                NewEvent {
-                    kind: EventType::DeliveryUpdated,
-                    actor: credential.actor(),
-                    resource: Resource::Delivery(id),
-                    state: json!(UpdatedState {
-                        title: &delivery.title,
-                        review_policy: delivery.review_policy,
-                        ends_at: delivery.ends_at,
-                        part_schedule: delivery.part_schedule.as_deref(),
-                    }),
-                    preview: false,
-                },
-            )
-            .await?;
+            let by = (credential.tenant, credential.actor());
+            record(&mut transaction, by, &delivery).await?;
             delivery
         }
         None => read,

@@ -27,6 +27,7 @@ pub(crate) use self::responses::{
     ApiCredentialProblems, BreakProblems, CandidateSessionTokenProblems, InternalErrorProblem,
 };
 use crate::id::{ContentId, DeliveryId, TestId};
+use crate::outages;
 use crate::storage::NamingLate;
 
 /// How often the kernel could not use data it stored, by the kind of data.
@@ -295,10 +296,16 @@ impl From<RequestError> for ApiError {
 impl From<sqlx::Error> for ApiError {
     /// A database error is reported to the operator, never to the client.
     /// A database that `is_database_unavailable` tells of is answered
-    /// `temporarily_unavailable`, since repeating the request may succeed;
-    /// any other failure is the kernel's.
+    /// `temporarily_unavailable`, since repeating the request may succeed, and
+    /// so is a kernel that tells no time until it has recorded an outage, which
+    /// is reported then; any other failure is the kernel's.
     fn from(error: sqlx::Error) -> Self {
-        let problem = if is_database_unavailable(&error) {
+        let problem = if outages::is_not_recorded(&error) {
+            ApiError::new(
+                Code::TemporarilyUnavailable,
+                "the kernel serves again and has yet to record its outage; the request may be repeated",
+            )
+        } else if is_database_unavailable(&error) {
             log::warning(
                 "the database was unavailable",
                 [("error", json!(log::chain(&error)))],
@@ -397,7 +404,8 @@ pub(crate) enum Code {
     /// object, which therefore stays.
     ContentInUse,
     /// The delivery is closed, so it starts no new attempt, and its end and
-    /// its keys of Safe Exam Browser do not change.
+    /// its keys of Safe Exam Browser do not change; or the last of its
+    /// scheduled test parts has closed, so it starts none either.
     DeliveryClosed,
     /// An attempt of the delivery is open, so the delivery stays.
     DeliveryInUse,

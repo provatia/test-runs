@@ -23,10 +23,11 @@ use crate::content::creation::DocumentTurns;
 use crate::content::packages::PackageTurns;
 use crate::database::DatabaseListenError;
 use crate::deliveries::ends::DeliveryEnds;
+use crate::outages::NoteError;
 use crate::queue::{Work, Worker};
 use crate::storage::Storage;
 use crate::tenancy::Directory;
-use crate::{collection, endpoints, expiry, metrics};
+use crate::{collection, endpoints, expiry, metrics, outages};
 
 /// The parts of a kernel instance, of which a handler names in its arguments
 /// those it takes, and the tasks that go on beside the requests.
@@ -50,9 +51,9 @@ pub struct Instance {
     documents: DocumentTurns,
     /// What goes on beside the requests until the instance's last copy is
     /// dropped: listening on each database for the changes that requests wait
-    /// for, and, while the instance holds the lease on each, reading the
-    /// counts of the gauges, collecting the object store, and deleting what
-    /// has expired.
+    /// for, noting on each that the instance serves it, and, while the instance
+    /// holds the lease on each, reading the counts of the gauges, collecting
+    /// the object store, and deleting what has expired.
     _background: Arc<[Background]>,
     /// The workers that process the deadlines that have passed, the ends of
     /// deliveries, the bulk jobs, and the calls to CAT engines, one of each
@@ -69,12 +70,13 @@ impl Instance {
     /// `warning` when `configuration` lets it call CAT engines at insecure and
     /// internal addresses. It returns once a connection listens for
     /// notifications on every database, so that a change notified while it
-    /// serves wakes the requests waiting for it.
+    /// serves wakes the requests waiting for it, and once it has noted on every
+    /// database that it serves it, so that an outage before it is recorded.
     ///
     /// # Errors
     ///
     /// Returns why the client of CAT engines cannot be built, or which
-    /// database cannot be listened on, and why.
+    /// database cannot be listened on, or did not take the note, and why.
     pub async fn new(
         directory: Directory,
         storage: Storage,
@@ -97,6 +99,11 @@ impl Instance {
             .listen()
             .await
             .map_err(InstanceStartError::Listen)?;
+        background.extend(
+            outages::keep_noting(directory.databases())
+                .await
+                .map_err(InstanceStartError::Note)?,
+        );
         let content_cache = Arc::<ContentCache>::default();
         let cat_engines = Arc::new(cat_engines);
         let cat_credential_keys = configuration
@@ -234,4 +241,7 @@ pub enum InstanceStartError {
     /// A database cannot be listened on for notifications.
     #[error("listening for notifications does not start")]
     Listen(#[source] DatabaseListenError),
+    /// A database does not take the note that the instance serves it.
+    #[error("the kernel's time does not start")]
+    Note(#[source] NoteError),
 }

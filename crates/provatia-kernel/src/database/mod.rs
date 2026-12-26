@@ -262,6 +262,20 @@ impl Transaction {
         self.queued = true;
     }
 
+    /// Has the transaction act for `tenant` from here on, as one that
+    /// [`tenant_transaction`] opens does, for work on several tenants that
+    /// takes effect as one.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub(crate) async fn act_for(&mut self, tenant: TenantId) -> Result<(), sqlx::Error> {
+        sqlx::raw_sql(AssertSqlSafe(acting(Role::Tenant, Some(tenant))))
+            .execute(&mut **self)
+            .await?;
+        Ok(())
+    }
+
     /// Commits the transaction and, once it has committed, sends the
     /// notifications it gathered. A commit that gathered some runs to its
     /// end though the request that made it is dropped, as when its client
@@ -294,15 +308,7 @@ impl Transaction {
             .to_owned();
         let attribute = tenant.map(|tenant| KeyValue::new("provatia.tenant", tenant.to_string()));
         let observation = Observation::start(name, role, attribute);
-        let acting = tenant.map_or_else(String::new, |tenant| {
-            format!(
-                "; SET LOCAL provatia.tenant = '{}'",
-                tenant.uuid().hyphenated()
-            )
-        });
-        let opening = format!("{beginning}; SET LOCAL ROLE {}{acting}", role.name());
-        // The statement is built from a constant, the name of a role, and the
-        // digits of a UUID.
+        let opening = format!("{beginning}; {}", acting(role, tenant));
         let inner =
             transactions::Transaction::begin(&database.pool, AssertSqlSafe(opening)).await?;
         Ok(Self {
@@ -360,6 +366,19 @@ impl DerefMut for Transaction {
     }
 }
 
+/// The statement with which a transaction takes `role` and names `tenant`, if
+/// given, in the setting `provatia.tenant`: built from the name of a role and
+/// the digits of a UUID.
+fn acting(role: Role, tenant: Option<TenantId>) -> String {
+    let named = tenant.map_or_else(String::new, |tenant| {
+        format!(
+            "; SET LOCAL provatia.tenant = '{}'",
+            tenant.uuid().hyphenated()
+        )
+    });
+    format!("SET LOCAL ROLE {}{named}", role.name())
+}
+
 /// Opens a transaction that acts for `tenant`: it takes the role
 /// `provatia_tenant` and names the tenant in the setting `provatia.tenant`,
 /// so that row-level security limits every statement to that tenant's rows.
@@ -389,12 +408,12 @@ pub(crate) async fn tenant_snapshot(
     Transaction::begin(database, beginning, Role::Tenant, Some(tenant)).await
 }
 
-/// The kernel's time, which is PostgreSQL's clock, so that all instances
-/// share it, for work that reads no row to bring it along.
+/// The kernel's time (`migrations/0016_outages.sql`), for work that reads no
+/// row to bring it along.
 pub(crate) async fn read_time(
     transaction: &mut Transaction,
 ) -> Result<OffsetDateTime, sqlx::Error> {
-    sqlx::query_scalar("SELECT clock_timestamp()")
+    sqlx::query_scalar("SELECT moment FROM provatia_time()")
         .fetch_one(&mut **transaction)
         .await
 }

@@ -7,7 +7,7 @@ Defines the ordered log of events through which clients learn what changed in th
 ## Requirements
 
 ### Requirement: Event log
-The kernel SHALL record an immutable event for every change of state that has an event type, carrying its type, time, its actor (an API credential, named by its identifier; the candidate; or the kernel), the identifier and state of the resource concerned, and whether it concerns a preview attempt. The `result.created` and `result.finalized` events of a completed attempt SHALL follow its `attempt.completed` event.
+The kernel SHALL record an immutable event for every change of state that has an event type, carrying its type, time, its actor (an API credential, named by its identifier; the candidate; or the kernel), the state of the resource concerned and its identifier, if it has one, and whether it concerns a preview attempt. The `result.created` and `result.finalized` events of a completed attempt SHALL follow its `attempt.completed` event.
 
 #### Scenario: Attempt completes
 - **WHEN** a fully machine-scored attempt is completed
@@ -30,7 +30,7 @@ The kernel SHALL record an immutable event for every change of state that has an
 - **THEN** its `attempt.completed`, `result.created`, and `result.finalized` events each state that they concern a preview attempt
 
 ### Requirement: Event types
-The event types SHALL be `delivery.created`, `delivery.updated`, `delivery.closed`, `delivery.rescored`, `delivery.deleted`, `delivery.removed`, `attempt.started`, `attempt.suspended`, `attempt.resumed`, `attempt.completed`, `candidate.erased`, `candidate.removed`, `result.created`, `result.revised`, and `result.finalized`, each recorded by the operation its name describes, `delivery.rescored` when a rescoring ends.
+The event types SHALL be `delivery.created`, `delivery.updated`, `delivery.closed`, `delivery.rescored`, `delivery.deleted`, `delivery.removed`, `attempt.started`, `attempt.suspended`, `attempt.resumed`, `attempt.completed`, `candidate.erased`, `candidate.removed`, `result.created`, `result.revised`, `result.finalized`, and `outage.ended`, each recorded by the operation its name describes, `delivery.rescored` when a rescoring ends.
 
 #### Scenario: Delivery updated
 - **WHEN** a delivery's review policy or title is changed

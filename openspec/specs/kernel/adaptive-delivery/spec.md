@@ -230,7 +230,7 @@ While an engine is unreachable, returns an error, or returns an answer the secti
 - **THEN** the kernel sends the call again 1, 2, 4, 8, 16, and 30 seconds after each failure
 
 ### Requirement: Engine that does not recover
-When a CAT engine is still failing at the end of the retry period, the kernel SHALL end the adaptive section with the items already presented, continue the attempt with what follows the section, and record the engine failure on the attempt and its result. The retry period is 10 minutes and starts at the first failed call for the stage.
+When a CAT engine is still failing at the end of the retry period, the kernel SHALL end the adaptive section with the items already presented, continue the attempt with what follows the section, and record the engine failure on the attempt and its result. The retry period is 10 minutes, starts at the first failed call for the stage, and leaves out each outage (`specs/kernel/outages`).
 
 #### Scenario: Engine down for the whole retry period
 - **WHEN** the engine fails every call for the 10 minutes after the first failed call for a stage

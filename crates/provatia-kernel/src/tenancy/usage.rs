@@ -11,7 +11,7 @@ use time::format_description::well_known::Rfc3339;
 
 use super::tenants::{self, TenantError, TenantState};
 use super::{Directory, TenantLookupError};
-use crate::database::{read_time, tenant_snapshot};
+use crate::database::tenant_snapshot;
 use crate::id::TenantId;
 
 /// What a tenant used in a month, and stores now.
@@ -71,7 +71,9 @@ pub async fn get(
         .await?
         .ok_or(TenantError::UnknownTenant(tenant))?;
     let mut transaction = tenant_snapshot(&database, tenant).await?;
-    let now = read_time(&mut transaction).await?;
+    let now: OffsetDateTime = sqlx::query_scalar("SELECT now()")
+        .fetch_one(&mut *transaction)
+        .await?;
     if month.start > now {
         return Err(TenantUsageError::Month("has not begun"));
     }

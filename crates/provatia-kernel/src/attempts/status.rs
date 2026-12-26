@@ -211,7 +211,7 @@ pub(super) async fn load_status(
                     attempt.test_parts_closed_before_start, attempt.breaks_granted,
                     attempt.break_milliseconds, attempt.break_save, attempt.break_started_at,
                     delivery.ends_at, delivery.time_warning_minutes, delivery.break_seconds,
-                    clock_timestamp() AS now ",
+                    (provatia_time(attempt.time_runs_from)).moment AS now ",
         from_attempts_at_position!(
             "JOIN deliveries delivery ON delivery.tenant_id = attempt.tenant_id
                      AND delivery.delivery_id = attempt.delivery_id
