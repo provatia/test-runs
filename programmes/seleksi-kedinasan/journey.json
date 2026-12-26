@@ -1,4 +1,91 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "For SKD participants register until 5 minutes before the session; at PKN STAN they are verified from 07.00 to 08.00 for TPA and TBI and from 12.45 to 13.30 for the psychological test. Whoever is later is not let in, and is out of the selection.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 19, huruf c",
+          "quote": "Pemberian Nomor Identifikasi Pribadi registrasi ditutup 5 (lima) menit sebelum jadwal seleksi dimulai."
+        },
+        {
+          "document": "PB5",
+          "at": "p. 20, angka 2 huruf a",
+          "quote": "tidak diperkenankan masuk untuk mengikuti seleksi atau dianggap gugur"
+        },
+        {
+          "document": "STAN6",
+          "at": "p. 4, huruf l, and p. 5",
+          "quote": "Peserta yang hadir di tempat verifikasi setelah batas waktu verifikasi (waktu setempat) tidak diizinkan mengikuti tes dan dinyatakan gugur kepesertaannya"
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "They show their participant card and an original identity card, or a paper that may stand for it; the child's identity card does for whoever is not yet 17.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 19, huruf d",
+          "quote": "Bagi peserta seleksi penerimaan mahasiswa/praja/taruna Sekolah Kedinasan yang belum berusia 17 (tujuh belas) tahun dapat membawa kartu identitas anak asli."
+        },
+        {
+          "document": "STAN6",
+          "at": "p. 5, huruf m",
+          "quote": "Kartu Peserta Ujian (KPU); dan Kartu Identitas Diri"
+        }
+      ]
+    },
+    "calculator": {
+      "statement": "No calculator comes into the room, nor a telephone or another device or a camera.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 19, huruf i",
+          "quote": "kalkulator, gawai, kamera dalam bentuk apapun, jam tangan dan alat tulis kecuali pensil kayu"
+        },
+        {
+          "document": "STAN6",
+          "at": "p. 5, huruf n",
+          "quote": "dilarang membawa ke ruang ujian antara lain kalkulator, gawai/handphone, kamera, diska lepas/flashdisk"
+        }
+      ]
+    },
+    "paper": {
+      "statement": "SKD has scratch paper in each session, for which a participant may bring a wooden pencil; at PKN STAN they bring no paper, and may have the committee's.",
+      "cites": [
+        {
+          "document": "PB5",
+          "at": "p. 13, huruf j",
+          "quote": "memastikan tersedianya kertas coretan bagi peserta di setiap sesi"
+        },
+        {
+          "document": "STAN6",
+          "at": "p. 5, huruf n",
+          "quote": "kertas selain dari Panitia"
+        }
+      ]
+    },
+    "notes": { "unsaid": ["G2018", "PB5", "STAN", "STAN6"] },
+    "marks": { "unsaid": ["G2018", "PB5", "STAN", "STAN6"] },
+    "devices": { "$ref": "../skd-cpns/journey.json#/day/devices" },
+    "breaks": {
+      "statement": "SKD has none. At PKN STAN the psychological test begins at 13.30, after TPA and TBI end at 11.40.",
+      "cites": [
+        {
+          "document": "K406",
+          "at": "p. 5, Diktum KETIGA",
+          "quote": "dilaksanakan dalam durasi waktu 100 (seratus) menit"
+        },
+        {
+          "document": "STAN6",
+          "at": "p. 4, huruf l",
+          "quote": "2 Tes Psikologi 12.45 s.d. 13.30 13.30 s.d. 17.10"
+        }
+      ]
+    },
+    "leaving": { "$ref": "../skd-cpns/journey.json#/day/leaving" }
+  },
   "screens": [
     { "$ref": "../skd-cpns/journey.json#/screens/0" },
     { "$ref": "../skd-cpns/journey.json#/screens/1" },
@@ -38,6 +125,22 @@
             }
           ],
           "demands": ["kinds-of-question"]
+        },
+        {
+          "statement": "TPA and TBI are held in one sitting and the psychological test in another after it, and a candidate does not come back to the first.",
+          "cites": [
+            {
+              "document": "STAN6",
+              "at": "p. 4, huruf l",
+              "quote": "1 TPA dan TBI 07.00 s.d. 08.00 08.00 s.d. 11.40"
+            },
+            {
+              "document": "STAN6",
+              "at": "p. 4, huruf l",
+              "quote": "2 Tes Psikologi 12.45 s.d. 13.30 13.30 s.d. 17.10"
+            }
+          ],
+          "demands": ["no-return-to-ended-part"]
         }
       ]
     },

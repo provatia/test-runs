@@ -1,5 +1,5 @@
 {
-  "title": "SKD closes at 100 minutes, refusing an answer a second later and going on to Seleksi Lanjutan, and the answer given before counts",
+  "title": "SKD closes at 100 minutes, refusing an answer a second later and going on to TPA and TBI, and the answer given before counts",
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1
@@ -44,7 +44,7 @@
         "rejected": true,
         "test": {
           "position": {
-            "testPart": "SL",
+            "testPart": "TPA_TBI",
             "item": "VERBAL-01"
           },
           "variables": {

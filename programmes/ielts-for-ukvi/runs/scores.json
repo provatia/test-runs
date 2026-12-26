@@ -1,143 +1,139 @@
 {
-  "title": "A right answer of each kind of question scores 1, each gap, row, and heading of an item for itself; the four parts of Listening make its points, each paper's points convert to its band by the table the package carries, a marker's band of Task 2 counts twice that of Task 1, and the overall band is the mean of the three bands rounded to the nearest half, with a question of Reading opened again and its answer changed",
+  "title": "Each right answer is worth a mark, each gap, row, and statement of a question for itself: 29 of Listening and 29 of Academic Reading, whose first answer is changed later, give band 6.5, which is B2 and not the C1 that some visas ask for in each skill",
   "session": {
-    "at": "2027-03-13T09:00:00+07:00",
+    "at": "2027-04-10T09:00:00+07:00",
     "seed": 1,
     "context": {
       "variables": {
         "CHOSEN_PARTS": {
-          "list": {
-            "identifier": ["reading-academic", "writing-academic"]
-          }
+          "list": { "identifier": ["reading-academic", "writing-academic"] }
         }
       }
     }
   },
   "steps": [
+    { "at": "2027-04-10T09:00:01+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:01+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:02+07:00",
+      "at": "2027-04-10T09:00:02+07:00",
       "input": {
         "type": "respond",
         "responses": {
-          "G1": {
-            "base": {
-              "string": "8"
-            }
-          },
-          "G2": {
-            "base": {
-              "string": "kitchen"
-            }
-          },
-          "G3": {
-            "base": {
-              "string": "3"
-            }
-          },
-          "G4": {
-            "base": {
-              "string": "two weeks"
-            }
-          },
-          "G5": {
-            "base": {
-              "string": "Saturday"
-            }
-          },
-          "G6": {
-            "base": {
-              "string": "volunteers"
-            }
-          },
-          "G7": {
-            "base": {
-              "string": "teacher"
-            }
-          },
-          "G8": {
-            "base": {
-              "string": "windows"
-            }
-          },
-          "G9": {
-            "base": {
-              "string": "school"
-            }
-          },
-          "G10": {
-            "base": {
-              "string": "guest book"
-            }
-          }
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "garden" } },
+          "G3": { "base": { "string": "3" } },
+          "G4": { "base": { "string": "two weeks" } },
+          "G5": { "base": { "string": "Saturday" } },
+          "G6": { "base": { "string": "kitchen" } },
+          "G7": { "base": { "string": "kitchen" } }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:05+07:00",
-      "answers": {
-        "LISTENING2": "A........."
-      }
+      "at": "2027-04-10T09:00:03+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING1-08" } }
     },
+    { "at": "2027-04-10T09:00:04+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:06+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "LISTENING2-05"
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:07+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:08+07:00",
+      "at": "2027-04-10T09:00:05+07:00",
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["A", "C"]
-            }
-          }
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "Saturday" } },
+          "G3": { "base": { "string": "kitchen" } }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:09+07:00",
+      "at": "2027-04-10T09:00:06+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING2-01" } }
+    },
+    { "at": "2027-04-10T09:00:07+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:08+07:00",
       "input": {
-        "type": "navigate",
-        "target": {
-          "item": "LISTENING2-07"
-        }
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
       }
     },
     {
-      "at": "2027-03-13T09:00:10+07:00",
+      "at": "2027-04-10T09:00:09+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING2-02" } }
+    },
+    { "at": "2027-04-10T09:00:10+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:11+07:00",
       "input": {
-        "type": "begin"
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       }
     },
     {
-      "at": "2027-03-13T09:00:11+07:00",
+      "at": "2027-04-10T09:00:12+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING2-03" } }
+    },
+    { "at": "2027-04-10T09:00:13+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:14+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:15+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING2-04" } }
+    },
+    { "at": "2027-04-10T09:00:16+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:17+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "list": { "identifier": ["B", "D"] } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:18+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING2-06" } }
+    },
+    { "at": "2027-04-10T09:00:19+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:20+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
             "list": {
               "directedPair": [
+                ["F", "P1"],
+                ["A", "P2"],
+                ["B", "P3"],
+                ["C", "P4"],
+                ["E", "P5"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:21+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING3-01" } }
+    },
+    { "at": "2027-04-10T09:00:22+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:23+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "A"],
                 ["P2", "B"],
                 ["P3", "C"],
-                ["P4", "D"]
+                ["P4", "D"],
+                ["P5", "F"]
               ]
             }
           }
@@ -145,33 +141,21 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:12+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "LISTENING3-06"
-        }
-      }
+      "at": "2027-04-10T09:00:24+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING3-06" } }
     },
+    { "at": "2027-04-10T09:00:25+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:13+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:14+07:00",
+      "at": "2027-04-10T09:00:26+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "F"],
-                ["P2", "G"],
-                ["P3", "A"],
-                ["P4", "B"],
-                ["P5", "C"]
+                ["F", "P1"],
+                ["G", "P2"],
+                ["H", "P3"]
               ]
             }
           }
@@ -179,10 +163,44 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:15+07:00",
+      "at": "2027-04-10T09:00:27+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING4-01" } }
+    },
+    { "at": "2027-04-10T09:00:28+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:29+07:00",
       "input": {
-        "type": "endTestPart"
-      },
+        "type": "respond",
+        "responses": {
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "garden" } },
+          "G3": { "base": { "string": "3" } },
+          "G4": { "base": { "string": "two weeks" } },
+          "G5": { "base": { "string": "kitchen" } },
+          "G6": { "base": { "string": "kitchen" } }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:30+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING4-07" } }
+    },
+    { "at": "2027-04-10T09:00:31+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:32+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "garden" } },
+          "G3": { "base": { "string": "3" } },
+          "G4": { "base": { "string": "kitchen" } }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:33+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
@@ -192,98 +210,151 @@
         }
       }
     },
+    { "at": "2027-04-10T09:00:34+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:17+07:00",
-      "answers": {
-        "READING_ACADEMIC": "A......................................."
+      "at": "2027-04-10T09:00:35+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       }
     },
     {
-      "at": "2027-03-13T09:00:18+07:00",
+      "at": "2027-04-10T09:00:36+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "READING_ACADEMIC-07"
-        }
+        "target": { "item": "READING_ACADEMIC-02" }
       }
     },
+    { "at": "2027-04-10T09:00:37+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:19+07:00",
+      "at": "2027-04-10T09:00:38+07:00",
       "input": {
-        "type": "begin"
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       }
     },
     {
-      "at": "2027-03-13T09:00:20+07:00",
+      "at": "2027-04-10T09:00:39+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-03" }
+      }
+    },
+    { "at": "2027-04-10T09:00:40+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:41+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "C" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:27+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-01" }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:28+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:29+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-04" }
+      }
+    },
+    { "at": "2027-04-10T09:01:30+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:31+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:32+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-05" }
+      }
+    },
+    { "at": "2027-04-10T09:01:33+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:34+07:00",
       "input": {
         "type": "respond",
         "responses": {
-          "G1": {
-            "base": {
-              "string": "8"
-            }
-          },
-          "G2": {
-            "base": {
-              "string": "kitchen"
-            }
-          },
-          "G3": {
-            "base": {
-              "string": "3"
-            }
-          },
-          "G4": {
-            "base": {
-              "string": "two weeks"
-            }
-          },
-          "G5": {
-            "base": {
-              "string": "Saturday"
-            }
-          },
-          "G6": {
-            "base": {
-              "string": "volunteers"
-            }
-          },
-          "G7": {
-            "base": {
-              "string": "teacher"
-            }
-          }
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "garden" } },
+          "G3": { "base": { "string": "3" } },
+          "G4": { "base": { "string": "kitchen" } }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:21+07:00",
+      "at": "2027-04-10T09:01:35+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "READING_ACADEMIC-14"
+        "target": { "item": "READING_ACADEMIC-09" }
+      }
+    },
+    { "at": "2027-04-10T09:01:36+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:37+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "garden" } },
+          "G3": { "base": { "string": "kitchen" } }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:22+07:00",
+      "at": "2027-04-10T09:01:38+07:00",
       "input": {
-        "type": "begin"
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-12" }
+      }
+    },
+    { "at": "2027-04-10T09:01:39+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "Saturday" } }
+        }
       }
     },
     {
-      "at": "2027-03-13T09:00:23+07:00",
+      "at": "2027-04-10T09:01:41+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-14" }
+      }
+    },
+    { "at": "2027-04-10T09:01:42+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:43+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
             "list": {
               "directedPair": [
+                ["F", "P1"],
                 ["G", "P2"],
                 ["H", "P3"],
                 ["A", "P4"],
-                ["B", "P5"],
-                ["C", "P6"]
+                ["B", "P5"]
               ]
             }
           }
@@ -291,57 +362,15 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:24+07:00",
+      "at": "2027-04-10T09:01:44+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "READING_ACADEMIC-01"
-        }
+        "target": { "item": "READING_ACADEMIC-20" }
       }
     },
+    { "at": "2027-04-10T09:01:45+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:25+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:26+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:27+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING_ACADEMIC-20"
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:28+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:29+07:00",
+      "at": "2027-04-10T09:01:46+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -351,7 +380,7 @@
                 ["P1", "E"],
                 ["P2", "A"],
                 ["P3", "B"],
-                ["P4", "C"]
+                ["P4", "D"]
               ]
             }
           }
@@ -359,16 +388,168 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:32+07:00",
-      "answers": {
-        "READING_ACADEMIC": ".......................D................"
+      "at": "2027-04-10T09:01:47+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-24" }
+      }
+    },
+    { "at": "2027-04-10T09:01:48+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:49+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "garden" } },
+          "G3": { "base": { "string": "kitchen" } }
+        }
       }
     },
     {
-      "at": "2027-03-13T09:00:33+07:00",
+      "at": "2027-04-10T09:01:50+07:00",
       "input": {
-        "type": "endTestPart"
-      },
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-27" }
+      }
+    },
+    { "at": "2027-04-10T09:01:51+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:52+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "C"],
+                ["P2", "D"],
+                ["P3", "E"],
+                ["P4", "A"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:53+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-31" }
+      }
+    },
+    { "at": "2027-04-10T09:01:54+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "C" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:56+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-32" }
+      }
+    },
+    { "at": "2027-04-10T09:01:57+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:58+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-33" }
+      }
+    },
+    { "at": "2027-04-10T09:02:00+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:02:01+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "list": { "identifier": ["A", "D"] } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:02:02+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-35" }
+      }
+    },
+    { "at": "2027-04-10T09:02:03+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:02:04+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["E", "P1"],
+                ["F", "P2"],
+                ["B", "P3"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:02:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-38" }
+      }
+    },
+    { "at": "2027-04-10T09:02:06+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:02:07+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:02:08+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-39" }
+      }
+    },
+    { "at": "2027-04-10T09:02:09+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:02:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "C" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:02:11+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_ACADEMIC-40" }
+      }
+    },
+    { "at": "2027-04-10T09:02:12+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:02:13+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:02:14+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
@@ -376,100 +557,67 @@
             "item": "WRITING_ACADEMIC-01"
           },
           "variables": {
-            "LISTENING": {
-              "base": {
-                "float": 19
-              }
-            },
-            "LISTENING_SCALED": {
-              "base": {
-                "float": 5.5
-              }
-            },
-            "READING_ACADEMIC": {
-              "base": {
-                "float": 17
-              }
-            },
-            "READING_ACADEMIC_SCALED": {
-              "base": {
-                "float": 5.5
-              }
-            }
-          }
+            "LISTENING": { "base": { "float": 29 } },
+            "LISTENING_SCALED": { "base": { "float": 6.5 } },
+            "READING_ACADEMIC": { "base": { "float": 29 } },
+            "READING_ACADEMIC_SCALED": { "base": { "float": 6.5 } }
+          },
+          "remaining": { "writing-academic": 3600 }
         }
       }
     },
+    { "at": "2027-04-10T09:02:15+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:34+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:35+07:00",
+      "at": "2027-04-10T09:02:16+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
-            "base": {
-              "string": "Grafik itu menunjukkan dua hal."
-            }
+            "base": { "string": "Grafik itu menunjukkan dua hal." }
           }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:36+07:00",
+      "at": "2027-04-10T09:02:17+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "WRITING_ACADEMIC-02"
-        }
+        "target": { "item": "WRITING_ACADEMIC-02" }
       }
     },
+    { "at": "2027-04-10T09:02:18+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:37+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:38+07:00",
+      "at": "2027-04-10T09:02:19+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
-            "base": {
-              "string": "Saya setuju dengan pendapat itu."
-            }
+            "base": { "string": "Saya setuju dengan pendapat itu." }
           }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:39+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2027-04-10T09:02:20+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "state": "closed",
           "items": {
             "WRITING_ACADEMIC-01": {
               "awaitingExternalScore": [
-                {
-                  "outcome": "SCORE",
-                  "kind": "human"
-                }
+                { "outcome": "TASK", "kind": "externalMachine" },
+                { "outcome": "COHERENCE", "kind": "externalMachine" },
+                { "outcome": "LEXICAL", "kind": "externalMachine" },
+                { "outcome": "GRAMMAR", "kind": "externalMachine" }
               ]
             },
             "WRITING_ACADEMIC-02": {
               "awaitingExternalScore": [
-                {
-                  "outcome": "SCORE",
-                  "kind": "human"
-                }
+                { "outcome": "TASK", "kind": "externalMachine" },
+                { "outcome": "COHERENCE", "kind": "externalMachine" },
+                { "outcome": "LEXICAL", "kind": "externalMachine" },
+                { "outcome": "GRAMMAR", "kind": "externalMachine" }
               ]
             }
           }
@@ -477,74 +625,90 @@
       }
     },
     {
-      "at": "2027-03-13T11:00:01+07:00",
+      "at": "2027-04-10T11:00:01+07:00",
       "input": {
         "type": "externalScore",
         "item": "WRITING_ACADEMIC-01",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 6
-          }
-        }
+        "outcome": "TASK",
+        "value": { "base": { "float": 6 } }
       }
     },
     {
-      "at": "2027-03-13T11:00:02+07:00",
+      "at": "2027-04-10T11:00:02+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_ACADEMIC-01",
+        "outcome": "COHERENCE",
+        "value": { "base": { "float": 6 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:03+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_ACADEMIC-01",
+        "outcome": "LEXICAL",
+        "value": { "base": { "float": 7 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:04+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_ACADEMIC-01",
+        "outcome": "GRAMMAR",
+        "value": { "base": { "float": 6 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:05+07:00",
       "input": {
         "type": "externalScore",
         "item": "WRITING_ACADEMIC-02",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 7
-          }
-        }
+        "outcome": "TASK",
+        "value": { "base": { "float": 7 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:06+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_ACADEMIC-02",
+        "outcome": "COHERENCE",
+        "value": { "base": { "float": 7 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:07+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_ACADEMIC-02",
+        "outcome": "LEXICAL",
+        "value": { "base": { "float": 6 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:08+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_ACADEMIC-02",
+        "outcome": "GRAMMAR",
+        "value": { "base": { "float": 6 } }
       },
       "expect": {
         "test": {
           "state": "closed",
           "variables": {
-            "LISTENING": {
-              "base": {
-                "float": 19
-              }
-            },
-            "LISTENING_SCALED": {
-              "base": {
-                "float": 5.5
-              }
-            },
-            "READING_ACADEMIC": {
-              "base": {
-                "float": 17
-              }
-            },
-            "READING_ACADEMIC_SCALED": {
-              "base": {
-                "float": 5.5
-              }
-            },
-            "WRITING_ACADEMIC": {
-              "base": {
-                "float": 20
-              }
-            },
-            "WRITING_ACADEMIC_SCALED": {
-              "base": {
-                "float": 6.5
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 6.0
-              }
-            }
-          },
-          "items": {
-            "WRITING_ACADEMIC-02": {
-              "awaitingExternalScore": []
-            }
+            "LISTENING": { "base": { "float": 29 } },
+            "LISTENING_SCALED": { "base": { "float": 6.5 } },
+            "READING_ACADEMIC": { "base": { "float": 29 } },
+            "READING_ACADEMIC_SCALED": { "base": { "float": 6.5 } },
+            "WRITING_ACADEMIC": { "base": { "float": 19.25 } },
+            "WRITING_ACADEMIC_SCALED": { "base": { "float": 6.5 } },
+            "SCORE": { "base": { "float": 6.5 } },
+            "LISTENING_SCALED_LEVEL": { "base": { "string": "B2" } },
+            "READING_ACADEMIC_SCALED_LEVEL": { "base": { "string": "B2" } },
+            "WRITING_ACADEMIC_SCALED_LEVEL": { "base": { "string": "B2" } }
           }
         }
       }

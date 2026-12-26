@@ -1,78 +1,147 @@
 {
-  "title": "A candidate of the General Training form meets its Reading after Listening, and its Writing after that; 18 right answers of its Reading give the band 4.5, where those of Academic Reading give 5.5, and the overall band is that of the three papers taken",
+  "title": "A candidate of the General Training form meets its Reading after Listening, and its Writing after that; 26 right answers of its Reading give band 5, which is B1, and nothing answered in Listening band 0, which has no level",
   "scenarios": ["programmes/coverage#One form chosen"],
   "session": {
-    "at": "2027-03-13T09:00:00+07:00",
+    "at": "2027-04-10T09:00:00+07:00",
     "seed": 1,
     "context": {
       "variables": {
         "CHOSEN_PARTS": {
-          "list": {
-            "identifier": ["reading-general", "writing-general"]
-          }
+          "list": { "identifier": ["reading-general", "writing-general"] }
         }
       }
     }
   },
   "steps": [
     {
-      "at": "2027-03-13T09:00:01+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:02+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2027-04-10T09:00:01+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
             "testPart": "reading-general",
             "item": "READING_GENERAL-01"
-          },
-          "remaining": {
-            "reading-general": 3600
           }
         }
       }
     },
+    { "at": "2027-04-10T09:00:02+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:04+07:00",
-      "answers": {
-        "READING_GENERAL": "A......................................."
+      "at": "2027-04-10T09:00:03+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       }
     },
     {
-      "at": "2027-03-13T09:00:05+07:00",
+      "at": "2027-04-10T09:00:04+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "READING_GENERAL-08"
-        }
+        "target": { "item": "READING_GENERAL-02" }
       }
     },
+    { "at": "2027-04-10T09:00:05+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:06+07:00",
+      "at": "2027-04-10T09:00:06+07:00",
       "input": {
-        "type": "begin"
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       }
     },
     {
-      "at": "2027-03-13T09:00:07+07:00",
+      "at": "2027-04-10T09:00:07+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-03" }
+      }
+    },
+    { "at": "2027-04-10T09:00:08+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:09+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "C" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:52+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-01" }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:53+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:54+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-04" }
+      }
+    },
+    { "at": "2027-04-10T09:00:55+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:56+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:57+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-05" }
+      }
+    },
+    { "at": "2027-04-10T09:00:58+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:59+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-06" }
+      }
+    },
+    { "at": "2027-04-10T09:01:01+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:02+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:03+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-08" }
+      }
+    },
+    { "at": "2027-04-10T09:01:04+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:05+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
             "list": {
               "directedPair": [
+                ["P1", "C"],
                 ["P2", "D"],
                 ["P3", "E"],
-                ["P4", "A"],
-                ["P5", "B"],
-                ["P6", "C"],
-                ["P7", "D"]
+                ["P4", "B"]
               ]
             }
           }
@@ -80,127 +149,131 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:08+07:00",
+      "at": "2027-04-10T09:01:06+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "READING_GENERAL-15"
-        }
+        "target": { "item": "READING_GENERAL-12" }
       }
     },
+    { "at": "2027-04-10T09:01:07+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:09+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:10+07:00",
+      "at": "2027-04-10T09:01:08+07:00",
       "input": {
         "type": "respond",
         "responses": {
-          "G1": {
-            "base": {
-              "string": "8"
-            }
-          },
-          "G2": {
-            "base": {
-              "string": "kitchen"
-            }
-          },
-          "G3": {
-            "base": {
-              "string": "3"
-            }
-          },
-          "G4": {
-            "base": {
-              "string": "two weeks"
-            }
-          },
-          "G5": {
-            "base": {
-              "string": "Saturday"
-            }
-          },
-          "G6": {
-            "base": {
-              "string": "volunteers"
-            }
-          }
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "Saturday" } },
+          "G3": { "base": { "string": "kitchen" } }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:13+07:00",
-      "answers": {
-        "READING_GENERAL": "....................A..................."
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:14+07:00",
+      "at": "2027-04-10T09:01:09+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "READING_GENERAL-01"
-        }
+        "target": { "item": "READING_GENERAL-15" }
       }
     },
+    { "at": "2027-04-10T09:01:10+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:15+07:00",
+      "at": "2027-04-10T09:01:11+07:00",
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "garden" } },
+          "G3": { "base": { "string": "3" } },
+          "G4": { "base": { "string": "two weeks" } },
+          "G5": { "base": { "string": "kitchen" } },
+          "G6": { "base": { "string": "kitchen" } }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:16+07:00",
+      "at": "2027-04-10T09:01:12+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-21" }
+      }
+    },
+    { "at": "2027-04-10T09:01:13+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:14+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-22" }
+      }
+    },
+    { "at": "2027-04-10T09:01:16+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:17+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:18+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-23" }
+      }
+    },
+    { "at": "2027-04-10T09:01:19+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:21+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-24" }
+      }
+    },
+    { "at": "2027-04-10T09:01:22+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:23+07:00",
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
+          "G1": { "base": { "string": "8" } },
+          "G2": { "base": { "string": "garden" } },
+          "G3": { "base": { "string": "3" } },
+          "G4": { "base": { "string": "kitchen" } }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:17+07:00",
+      "at": "2027-04-10T09:01:24+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "READING_GENERAL-28"
-        }
+        "target": { "item": "READING_GENERAL-28" }
       }
     },
+    { "at": "2027-04-10T09:01:25+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:18+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:19+07:00",
+      "at": "2027-04-10T09:01:26+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
             "list": {
               "directedPair": [
+                ["D", "P1"],
                 ["E", "P2"],
                 ["F", "P3"],
-                ["G", "P4"],
-                ["H", "P5"],
-                ["A", "P6"]
+                ["G", "P4"]
               ]
             }
           }
@@ -208,10 +281,62 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:20+07:00",
+      "at": "2027-04-10T09:01:27+07:00",
       "input": {
-        "type": "endTestPart"
-      },
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-34" }
+      }
+    },
+    { "at": "2027-04-10T09:01:28+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:29+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "D"],
+                ["P2", "E"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-38" }
+      }
+    },
+    { "at": "2027-04-10T09:01:31+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:32+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:33+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "READING_GENERAL-39" }
+      }
+    },
+    { "at": "2027-04-10T09:01:34+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:01:35+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:36+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
@@ -219,98 +344,67 @@
             "item": "WRITING_GENERAL-01"
           },
           "variables": {
-            "LISTENING_SCALED": {
-              "base": {
-                "float": 0
-              }
-            },
-            "READING_GENERAL": {
-              "base": {
-                "float": 18
-              }
-            },
-            "READING_GENERAL_SCALED": {
-              "base": {
-                "float": 4.5
-              }
-            }
+            "LISTENING": { "base": { "float": 0 } },
+            "LISTENING_SCALED": { "base": { "float": 0 } },
+            "READING_GENERAL": { "base": { "float": 26 } },
+            "READING_GENERAL_SCALED": { "base": { "float": 5 } }
           },
-          "remaining": {
-            "writing-general": 3600
-          }
+          "remaining": { "writing-general": 3600 }
         }
       }
     },
+    { "at": "2027-04-10T09:01:37+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:21+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:22+07:00",
+      "at": "2027-04-10T09:01:38+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
-            "base": {
-              "string": "Grafik itu menunjukkan dua hal."
-            }
+            "base": { "string": "Grafik itu menunjukkan dua hal." }
           }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:23+07:00",
+      "at": "2027-04-10T09:01:39+07:00",
       "input": {
         "type": "navigate",
-        "target": {
-          "item": "WRITING_GENERAL-02"
-        }
+        "target": { "item": "WRITING_GENERAL-02" }
       }
     },
+    { "at": "2027-04-10T09:01:40+07:00", "input": { "type": "begin" } },
     {
-      "at": "2027-03-13T09:00:24+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:25+07:00",
+      "at": "2027-04-10T09:01:41+07:00",
       "input": {
         "type": "respond",
         "responses": {
           "RESPONSE": {
-            "base": {
-              "string": "Saya setuju dengan pendapat itu."
-            }
+            "base": { "string": "Saya setuju dengan pendapat itu." }
           }
         }
       }
     },
     {
-      "at": "2027-03-13T09:00:26+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2027-04-10T09:01:42+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "state": "closed",
           "items": {
             "WRITING_GENERAL-01": {
               "awaitingExternalScore": [
-                {
-                  "outcome": "SCORE",
-                  "kind": "human"
-                }
+                { "outcome": "TASK", "kind": "externalMachine" },
+                { "outcome": "COHERENCE", "kind": "externalMachine" },
+                { "outcome": "LEXICAL", "kind": "externalMachine" },
+                { "outcome": "GRAMMAR", "kind": "externalMachine" }
               ]
             },
             "WRITING_GENERAL-02": {
               "awaitingExternalScore": [
-                {
-                  "outcome": "SCORE",
-                  "kind": "human"
-                }
+                { "outcome": "TASK", "kind": "externalMachine" },
+                { "outcome": "COHERENCE", "kind": "externalMachine" },
+                { "outcome": "LEXICAL", "kind": "externalMachine" },
+                { "outcome": "GRAMMAR", "kind": "externalMachine" }
               ]
             }
           }
@@ -318,69 +412,90 @@
       }
     },
     {
-      "at": "2027-03-13T11:00:01+07:00",
+      "at": "2027-04-10T11:00:01+07:00",
       "input": {
         "type": "externalScore",
         "item": "WRITING_GENERAL-01",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 6
-          }
-        }
+        "outcome": "TASK",
+        "value": { "base": { "float": 6 } }
       }
     },
     {
-      "at": "2027-03-13T11:00:02+07:00",
+      "at": "2027-04-10T11:00:02+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_GENERAL-01",
+        "outcome": "COHERENCE",
+        "value": { "base": { "float": 6 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:03+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_GENERAL-01",
+        "outcome": "LEXICAL",
+        "value": { "base": { "float": 7 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:04+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_GENERAL-01",
+        "outcome": "GRAMMAR",
+        "value": { "base": { "float": 6 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:05+07:00",
       "input": {
         "type": "externalScore",
         "item": "WRITING_GENERAL-02",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 7
-          }
-        }
+        "outcome": "TASK",
+        "value": { "base": { "float": 7 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:06+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_GENERAL-02",
+        "outcome": "COHERENCE",
+        "value": { "base": { "float": 7 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:07+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_GENERAL-02",
+        "outcome": "LEXICAL",
+        "value": { "base": { "float": 6 } }
+      }
+    },
+    {
+      "at": "2027-04-10T11:00:08+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "WRITING_GENERAL-02",
+        "outcome": "GRAMMAR",
+        "value": { "base": { "float": 6 } }
       },
       "expect": {
         "test": {
           "state": "closed",
           "variables": {
-            "LISTENING_SCALED": {
-              "base": {
-                "float": 0
-              }
-            },
-            "READING_GENERAL": {
-              "base": {
-                "float": 18
-              }
-            },
-            "READING_GENERAL_SCALED": {
-              "base": {
-                "float": 4.5
-              }
-            },
-            "WRITING_GENERAL": {
-              "base": {
-                "float": 20
-              }
-            },
-            "WRITING_GENERAL_SCALED": {
-              "base": {
-                "float": 6.5
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 3.5
-              }
-            }
-          },
-          "items": {
-            "WRITING_GENERAL-02": {
-              "awaitingExternalScore": []
-            }
+            "LISTENING": { "base": { "float": 0 } },
+            "LISTENING_SCALED": { "base": { "float": 0 } },
+            "READING_GENERAL": { "base": { "float": 26 } },
+            "READING_GENERAL_SCALED": { "base": { "float": 5 } },
+            "WRITING_GENERAL": { "base": { "float": 19.25 } },
+            "WRITING_GENERAL_SCALED": { "base": { "float": 6.5 } },
+            "SCORE": { "base": { "float": 4 } },
+            "LISTENING_SCALED_LEVEL": { "base": null },
+            "READING_GENERAL_SCALED_LEVEL": { "base": { "string": "B1" } },
+            "WRITING_GENERAL_SCALED_LEVEL": { "base": { "string": "B2" } }
           }
         }
       }

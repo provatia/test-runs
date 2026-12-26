@@ -1,5 +1,5 @@
 {
-  "title": "A right answer of TWK and TIU scores 5 and a wrong one 0, an option of TKP 5, 4, 3, 2, or 1, and the total the three sections of SKD; a right answer of Seleksi Lanjutan, which follows, scores 1 and an option of its psychological test 5, 4, 3, 2, or 1, each section the sum of its questions",
+  "title": "A right answer of TWK and TIU scores 5 and a wrong one 0, an option of TKP 5, 4, 3, 2, or 1, and the total the three sections of SKD; a right answer of TPA and TBI, which follow, scores 1 and an option of the psychological test, after a break, 5, 4, 3, 2, or 1, each section the sum of its questions",
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1
@@ -21,11 +21,11 @@
       "expect": {
         "test": {
           "position": {
-            "testPart": "SL",
+            "testPart": "TPA_TBI",
             "item": "VERBAL-01"
           },
           "remaining": {
-            "SL": 2700
+            "TPA_TBI": 2250
           }
         }
       }
@@ -37,12 +37,46 @@
         "NUMERIK": "AB..E",
         "FIGURAL": "ABCAE",
         "STRUCTURE": "ABCDE",
-        "READING": "E...E",
-        "PSIKOLOGI": "AAAAA"
+        "READING": "E...E"
       }
     },
     {
       "at": "2027-01-11T08:20:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "ISTIRAHAT",
+            "item": "JEDA-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:25:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "TES_PSIKOLOGI",
+            "item": "PSIKOLOGI-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:30:00+07:00",
+      "answers": {
+        "PSIKOLOGI": "AAAAA"
+      }
+    },
+    {
+      "at": "2027-01-11T08:30:05+07:00",
       "input": {
         "type": "endTestPart"
       },

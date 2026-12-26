@@ -1,11 +1,24 @@
 {
   "programme": "SKB CPNS",
-  "owners": { "$ref": "../skd-cpns/format.json#/owners" },
+  "owners": [
+    { "$ref": "../skd-cpns/format.json#/owners/0" },
+    { "$ref": "../skd-cpns/format.json#/owners/1" },
+    {
+      "name": "BPKP, whose psychological test stands for those that agencies add",
+      "hosts": ["bpkp.go.id"]
+    }
+  ],
   "documents": {
     "K674": { "$ref": "../skd-cpns/format.json#/documents/K674" },
     "P18": { "$ref": "../skd-cpns/format.json#/documents/P18" },
+    "BPKP": {
+      "title": "Pengumuman BPKP Nomor KP.00.01/PENG-2/SU/02/2026 tentang Pengadaan Pegawai Negeri Sipil Tahun Anggaran 2026",
+      "address": "https://www.bpkp.go.id/assets/pengumuman/file/1/20261127161700%20Pengumuman%20Pengadaan%20PNS%20BPKP%20TA%202026_signed.pdf",
+      "read": "2026-12-26"
+    },
     "PB5": { "$ref": "../skd-cpns/format.json#/documents/PB5" },
     "G2018": { "$ref": "../skd-cpns/format.json#/documents/G2018" },
+    "PORTAL": { "$ref": "../skd-cpns/format.json#/documents/PORTAL" },
     "M2020": { "$ref": "../skd-cpns/format.json#/documents/M2020" },
     "FAQ10": { "$ref": "../skd-cpns/format.json#/documents/FAQ10" },
     "SERT": { "$ref": "../skd-cpns/format.json#/documents/SERT" },
@@ -17,15 +30,25 @@
     }
   },
   "edition": {
-    "edition": "Tahun Anggaran 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026; its SKB is held from January to March 2027",
+    "edition": "Tahun Anggaran 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026, with the psychological test that BPKP adds",
     "cites": [
       {
         "document": "K674",
         "at": "Lampiran I huruf G, p. 20"
+      },
+      {
+        "document": "BPKP",
+        "at": "p. 4, angka 2 huruf c"
       }
     ],
-    "note": "The questions of each job come from the agency that guides it (K674, Lampiran I huruf G angka 2); the reference simulation stands for any job whose questions are not mostly calculation."
+    "note": "The questions of each job come from the agency that guides it (K674, Lampiran I huruf G angka 2); the reference simulation stands for any job whose questions are not mostly calculation. BPKP adds a psychological test and an interview for every job."
   },
+  "differs": [
+    "it stands for a job with 100 questions, while one of mostly calculation has 80",
+    "of the further tests that agencies add it holds a psychological test like BPKP's, whose questions, time, and scoring are estimates",
+    "the 10% that some applicants from the selection of KDKMP and KNMP are given is left out",
+    { "$ref": "../skd-cpns/format.json#/differs/0" }
+  ],
   "total": {
     "rule": "sum",
     "of": ["BIDANG"],
@@ -42,15 +65,30 @@
   },
   "stages": {
     "identifier": "NILAI_AKHIR",
-    "earlier": [
+    "given": [
       {
         "identifier": "SKD",
         "title": "Nilai SKD",
-        "maximum": 550,
-        "percent": 40
+        "maximum": 550
+      },
+      {
+        "identifier": "WAWANCARA",
+        "title": "Nilai wawancara",
+        "maximum": 100
       }
     ],
-    "percent": 60,
+    "percents": [
+      {
+        "SKD": 40,
+        "SCORE": 60
+      },
+      {
+        "SKD": 40,
+        "SCORE": 30,
+        "PSIKOTES": 24,
+        "WAWANCARA": 6
+      }
+    ],
     "cites": [
       {
         "document": "P18",
@@ -61,9 +99,30 @@
         "document": "K674",
         "at": "Lampiran I huruf F angka 5, p. 19",
         "quote": "Nilai kumulatif paling tinggi untuk SKD adalah 550 (lima ratus lima puluh)"
+      },
+      {
+        "document": "BPKP",
+        "at": "p. 4, table of the final score",
+        "quote": "SKB (60%) SKB dengan CAT 50.00% 30.00%"
+      },
+      {
+        "document": "BPKP",
+        "at": "p. 4, table of the final score",
+        "quote": "SKB Tambahan (Psikotes) 40.00% 24.00%"
+      },
+      {
+        "document": "BPKP",
+        "at": "p. 4, table of the final score",
+        "quote": "SKB Tambahan (Wawancara) 10.00% 6.00%"
+      },
+      {
+        "document": "SP2017",
+        "at": "item 2, p. 2",
+        "quote": "80 maka nilainya menjadi 80 x 40% = 32"
       }
     ],
     "demands": ["total-across-stages"],
+    "note": "Whoever takes SKB alone has the first weights, and whoever takes the psychological test of BPKP the second. BPKP does not say on what scale its interview is scored; BKN counted one of 80 as 80% of its weight in 2017, so as one of at most 100.",
     "scale": {
       "maximum": 100,
       "cites": [
@@ -110,7 +169,7 @@
       "read": [
         {
           "outcome": "NILAI_AKHIR",
-          "label": "Nilai akhir"
+          "label": "Nilai akhir (jika ada psikotes: perkiraan simulasi, simulation estimate)"
         }
       ],
       "cites": [
@@ -121,20 +180,32 @@
         }
       ],
       "note": "The selection adds the two after SKB; the reference simulation gives a candidate theirs with the points of SKB."
+    },
+    {
+      "score": "The scores of the further tests that BPKP adds",
+      "leftOut": "Open: BPKP weighs them into the final score, and names no place where a participant reads them.",
+      "outcomes": ["PSIKOTES", "PSIKOTES_SCALED", "WAWANCARA"],
+      "cites": [
+        {
+          "document": "BPKP",
+          "at": "p. 4, angka 2 huruf c",
+          "quote": "Psikotes, dengan nilai ambang batas minimal sebesar 61 (enam puluh satu)"
+        }
+      ]
     }
   ],
   "unreported": [
     {
       "outcomes": ["BIDANG"],
-      "reason": "SCORE gives the same points, since SKB of this edition is Kompetensi Bidang alone."
-    },
-    {
-      "outcomes": ["PSIKOTES"],
-      "reason": "The psychological test that an agency adds has no published scoring, and counts for nothing here."
+      "reason": "SCORE gives the same points."
     },
     {
       "outcomes": ["SKD"],
       "reason": "The candidate read it after SKD; an examination breaks the ties of its rank by it."
+    },
+    {
+      "outcomes": ["PASS"],
+      "reason": "The screen gives points alone. PASS says whether the least score of the psychological test is reached, and has no value for whoever does not take it, since SKB with CAT has no least score: the rank of an examination and its cut say who passes."
     }
   ],
   "parts": [
@@ -170,9 +241,22 @@
                 "at": "Lampiran I huruf G angka 4, p. 20",
                 "quote": "b. 100 (seratus) butir soal untuk Jabatan dengan materi SKB tidak dominan memuat operasi perhitungan"
               }
-            ],
-            "note": "A job whose questions are mostly calculation has 80 (huruf a)."
+            ]
           },
+          "told": [
+            {
+              "id": "Jabatan yang materi SKB-nya dominan memuat operasi perhitungan mendapat 80 soal, bukan 100.",
+              "en": "A job whose questions are mostly calculation has 80 questions, not 100.",
+              "cites": [
+                {
+                  "document": "K674",
+                  "at": "Lampiran I huruf G angka 4, p. 20",
+                  "quote": "a. 80 (delapan puluh) butir soal untuk Jabatan dengan materi SKB dominan memuat operasi perhitungan"
+                }
+              ]
+            },
+            { "$ref": "../skd-cpns/format.json#/parts/0/sections/1/told/0" }
+          ],
           "shuffled": {
             "$ref": "../skd-cpns/format.json#/parts/0/sections/0/shuffled"
           },
@@ -180,15 +264,11 @@
             {
               "interaction": "choice",
               "choices": 5,
-              "cites": [
-                {
-                  "document": "G2018",
-                  "at": "p. 18, and Gambar 3",
-                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "BKN's guide shows CAT BKN with options A to E; no document states the options of SKB."
+              "placeholder": {
+                "reason": "BKN's guide shows a question of SKD on CAT BKN with the options A to E (G2018, p. 18, Gambar 3); no document states how many options a question of SKB has.",
+                "sought": ["K674", "P18", "G2018"]
+              },
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": {
@@ -223,19 +303,27 @@
       "title": "Psikotes tambahan",
       "timeLimit": {
         "seconds": 1800,
-        "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
+        "placeholder": {
+          "reason": "BPKP publishes the weight of its psychological test and its least score of 61 (p. 4), and neither its questions, nor its time, nor how its score is reached; the reference simulation gives ten statements, each answered on a scale worth 5 to 1 points, in 30 minutes, and doubles the points for a score of at most 100.",
+          "sought": ["BPKP", "K674", "P18"]
+        },
         "demands": ["time-limit-of-a-part"]
       },
       "chosen": {
         "cites": [
           {
             "document": "P18",
-            "at": "Pasal 31 ayat (1) to (3), pp. 15 and 16",
+            "at": "Pasal 31 ayat (1) and (2), pp. 15 and 16",
             "quote": "psikotes"
+          },
+          {
+            "document": "BPKP",
+            "at": "p. 4, angka 2 huruf c",
+            "quote": "Psikotes, dengan nilai ambang batas minimal sebesar 61 (enam puluh satu)"
           }
         ],
         "demands": ["chosen-subjects-per-candidate"],
-        "note": "A central agency may add up to three further tests, a psychological test among them, weighing at most 50% of SKB, and a regional agency one, weighing at most 40% (Pasal 32); the reference simulation presents it only where the entry names it."
+        "note": "Each agency says which further tests a job has, up to three in a central agency and one in a regional one (P18, Pasal 31 and 32); the reference simulation presents that of BPKP where the entry names it."
       },
       "sections": [
         {
@@ -245,19 +333,30 @@
             "count": 10,
             "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" }
           },
+          "told": [
+            {
+              "id": "BPKP mengadakan psikotes pada jadwal tersendiri, dengan nilai minimal 61, dan menambahkan wawancara.",
+              "en": "BPKP holds the psychological test on a schedule of its own, with a least score of 61, and adds an interview.",
+              "cites": [
+                {
+                  "document": "BPKP",
+                  "at": "p. 4, angka 2 huruf c",
+                  "quote": "Psikotes, dengan nilai ambang batas minimal sebesar 61 (enam puluh satu)"
+                },
+                {
+                  "document": "BPKP",
+                  "at": "p. 5, angka 3 nomor 19",
+                  "quote": "3 s.d. 12 April 2027"
+                }
+              ]
+            }
+          ],
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 5,
-              "cites": [
-                {
-                  "document": "P18",
-                  "at": "Pasal 31 ayat (2), p. 15",
-                  "quote": "psikotes"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "An inventory of statements, each answered on a scale, stands for the psychological test."
+              "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": {
@@ -270,6 +369,26 @@
             "points": 50,
             "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
             "demands": ["part-score"]
+          },
+          "scale": {
+            "minimum": 0,
+            "maximum": 100,
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" }
+          },
+          "conversion": {
+            "roundTo": 1,
+            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" }
+          },
+          "threshold": {
+            "minimum": 61,
+            "cites": [
+              {
+                "document": "BPKP",
+                "at": "p. 4, angka 2 huruf c",
+                "quote": "Psikotes, dengan nilai ambang batas minimal sebesar 61 (enam puluh satu)"
+              }
+            ],
+            "demands": ["threshold-per-part"]
           }
         }
       ]
