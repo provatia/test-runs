@@ -37,10 +37,8 @@ const ANSWER_HEADERS: [HeaderName; 3] = [CONTENT_TYPE, ETAG, RETRY_AFTER];
 /// package's bound, 128 MiB, the largest body a service sends the kernel.
 const MAX_BODY_BYTES: usize = 128 * 1024 * 1024;
 
-/// A request that reached the proxy: its method, its path and query, its
-/// `Authorization` header, its trace context, and its body. Its `Debug`
-/// leaves out the credential and the body, so that a failed check prints
-/// neither.
+/// A request that reached the proxy. Its `Debug` leaves out the credential
+/// and the body, so that a failed check prints neither.
 #[derive(Clone)]
 pub struct Recorded {
     /// The method.
@@ -73,30 +71,6 @@ impl fmt::Debug for Recorded {
     }
 }
 
-/// What the proxy shares between requests.
-#[derive(Clone)]
-struct Proxy {
-    kernel: Url,
-    http: reqwest::Client,
-    recorded: Arc<Mutex<Vec<Recorded>>>,
-    stop: Arc<Mutex<Option<Stop>>>,
-    hold: Arc<Mutex<Option<Hold>>>,
-    /// The problem that answers each path and query the test has refused.
-    refused: Arc<Mutex<HashMap<Uri, Value>>>,
-}
-
-/// The request the proxy holds back.
-#[derive(Debug)]
-struct Hold {
-    /// Whether only a request that changes something is held, and no `GET`.
-    changes: bool,
-    /// The end of its path.
-    path_end: String,
-    held: Held,
-    /// Whether the kernel answers it first, and its answer is held back.
-    answered: bool,
-}
-
 /// A request the proxy holds back until the test lets it go on, as one that
 /// another request overtakes, or refuses it.
 #[derive(Debug, Clone)]
@@ -104,16 +78,6 @@ pub struct Held {
     arrived: Arc<Semaphore>,
     released: Arc<Semaphore>,
     refusal: Arc<Mutex<Option<Refusal>>>,
-}
-
-/// The answer the test gave a request it held back in the kernel's place.
-#[derive(Debug)]
-struct Refusal {
-    /// A problem document, whose `status` is the answer's.
-    problem: Value,
-    /// Whether the requests of the same path and query after it are
-    /// answered so too, or passed on.
-    each: bool,
 }
 
 impl Held {
@@ -174,6 +138,151 @@ impl Held {
             .unwrap_or_else(PoisonError::into_inner)
             .take()
     }
+}
+
+/// A proxy in front of the kernel `PROVATIA_URL` names, served on a local
+/// port until dropped, that records each request it passes on.
+#[derive(Debug)]
+pub struct RecordingProxy {
+    server: LocalServer,
+    recorded: Arc<Mutex<Vec<Recorded>>>,
+    stop: Arc<Mutex<Option<Stop>>>,
+    hold: Arc<Mutex<Option<Hold>>>,
+}
+
+impl RecordingProxy {
+    /// Serves the proxy.
+    ///
+    /// # Panics
+    ///
+    /// Panics if no local port can be served.
+    pub async fn start() -> Self {
+        let recorded = Arc::new(Mutex::new(Vec::new()));
+        let stop = Arc::new(Mutex::new(None));
+        let hold = Arc::new(Mutex::new(None));
+        let proxy = Proxy {
+            kernel: kernel_url(),
+            // Longer than a waiting read of the event log, which a service
+            // gives up on first.
+            http: http_client_builder()
+                .timeout(Duration::from_secs(90))
+                .build()
+                .expect("the HTTP client builds"),
+            recorded: Arc::clone(&recorded),
+            stop: Arc::clone(&stop),
+            hold: Arc::clone(&hold),
+            refused: Arc::new(Mutex::new(HashMap::new())),
+        };
+        let app = Router::new().fallback(forward).with_state(proxy);
+        let server = LocalServer::start(future::ready(app)).await;
+        Self {
+            server,
+            recorded,
+            stop,
+            hold,
+        }
+    }
+
+    /// Passes on the next `count` requests whose path ends in `path_end`,
+    /// and after them no request, as a kernel that stops: each is answered
+    /// 502, without a problem document, as by a proxy whose kernel is gone.
+    pub fn stop_after(&self, path_end: &str, count: usize) {
+        *self.stop.lock().unwrap_or_else(PoisonError::into_inner) = Some(Stop {
+            path_end: path_end.to_owned(),
+            left: count,
+        });
+    }
+
+    /// Passes every request on again, as a kernel that is reachable again
+    /// after a stop.
+    pub fn restart(&self) {
+        *self.stop.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    /// Holds back the next request whose path ends in `path_end`.
+    #[must_use]
+    pub fn hold(&self, path_end: &str) -> Held {
+        self.hold_back(false, path_end, false)
+    }
+
+    /// Holds back the next change whose path ends in `path_end`.
+    #[must_use]
+    pub fn hold_change(&self, path_end: &str) -> Held {
+        self.hold_back(true, path_end, false)
+    }
+
+    /// Holds back the kernel's answer to the next change whose path ends in
+    /// `path_end`, as one that a later event of the kernel overtakes.
+    #[must_use]
+    pub fn hold_answer(&self, path_end: &str) -> Held {
+        self.hold_back(true, path_end, true)
+    }
+
+    /// The proxy's base URL, which the service under test takes for the
+    /// kernel's.
+    #[must_use]
+    pub fn url(&self) -> &Url {
+        self.server.url()
+    }
+
+    /// Each request passed on so far, in the order it arrived.
+    #[must_use]
+    pub fn recorded(&self) -> Vec<Recorded> {
+        self.recorded
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Holds back the next request, or only one that `changes` something,
+    /// whose path ends in `path_end`, or, once it is `answered`, its answer.
+    fn hold_back(&self, changes: bool, path_end: &str, answered: bool) -> Held {
+        let held = Held {
+            arrived: Arc::new(Semaphore::new(0)),
+            released: Arc::new(Semaphore::new(0)),
+            refusal: Arc::new(Mutex::new(None)),
+        };
+        *self.hold.lock().unwrap_or_else(PoisonError::into_inner) = Some(Hold {
+            changes,
+            path_end: path_end.to_owned(),
+            held: held.clone(),
+            answered,
+        });
+        held
+    }
+}
+
+/// What the proxy shares between requests.
+#[derive(Clone)]
+struct Proxy {
+    kernel: Url,
+    http: reqwest::Client,
+    recorded: Arc<Mutex<Vec<Recorded>>>,
+    stop: Arc<Mutex<Option<Stop>>>,
+    hold: Arc<Mutex<Option<Hold>>>,
+    /// The problem that answers each path and query the test has refused.
+    refused: Arc<Mutex<HashMap<Uri, Value>>>,
+}
+
+/// The request the proxy holds back.
+#[derive(Debug)]
+struct Hold {
+    /// Whether only a request that changes something is held, and no `GET`.
+    changes: bool,
+    path_end: String,
+    held: Held,
+    /// Whether the kernel answers it first, and its answer is held back.
+    answered: bool,
+}
+
+/// The answer the test gave a request it held back in the kernel's place.
+#[derive(Debug)]
+struct Refusal {
+    /// A problem document, whose `status` is the answer's.
+    problem: Value,
+    /// Whether the requests of the same path and query after it are
+    /// answered so too, or passed on.
+    each: bool,
 }
 
 /// The answer that `problem`, a problem document, makes. A 503 carries
@@ -329,118 +438,6 @@ async fn passed_on(answer: reqwest::Response) -> Response {
     let mut response = (status, Body::from(bytes)).into_response();
     response.headers_mut().extend(headers);
     response
-}
-
-/// A proxy in front of the kernel `PROVATIA_URL` names, served on a local
-/// port until dropped, that records each request it passes on.
-#[derive(Debug)]
-pub struct RecordingProxy {
-    server: LocalServer,
-    recorded: Arc<Mutex<Vec<Recorded>>>,
-    stop: Arc<Mutex<Option<Stop>>>,
-    hold: Arc<Mutex<Option<Hold>>>,
-}
-
-impl RecordingProxy {
-    /// Serves the proxy.
-    ///
-    /// # Panics
-    ///
-    /// Panics if no local port can be served.
-    pub async fn start() -> Self {
-        let recorded = Arc::new(Mutex::new(Vec::new()));
-        let stop = Arc::new(Mutex::new(None));
-        let hold = Arc::new(Mutex::new(None));
-        let proxy = Proxy {
-            kernel: kernel_url(),
-            // Longer than a waiting read of the event log, which a service
-            // gives up on first.
-            http: http_client_builder()
-                .timeout(Duration::from_secs(90))
-                .build()
-                .expect("the HTTP client builds"),
-            recorded: Arc::clone(&recorded),
-            stop: Arc::clone(&stop),
-            hold: Arc::clone(&hold),
-            refused: Arc::new(Mutex::new(HashMap::new())),
-        };
-        let app = Router::new().fallback(forward).with_state(proxy);
-        let server = LocalServer::start(future::ready(app)).await;
-        Self {
-            server,
-            recorded,
-            stop,
-            hold,
-        }
-    }
-
-    /// Passes on the next `count` requests whose path ends in `path_end`,
-    /// and after them no request, as a kernel that stops: each is answered
-    /// 502, without a problem document, as by a proxy whose kernel is gone.
-    pub fn stop_after(&self, path_end: &str, count: usize) {
-        *self.stop.lock().unwrap_or_else(PoisonError::into_inner) = Some(Stop {
-            path_end: path_end.to_owned(),
-            left: count,
-        });
-    }
-
-    /// Passes every request on again, as a kernel that is reachable again
-    /// after a stop.
-    pub fn restart(&self) {
-        *self.stop.lock().unwrap_or_else(PoisonError::into_inner) = None;
-    }
-
-    /// Holds back the next request whose path ends in `path_end`.
-    #[must_use]
-    pub fn hold(&self, path_end: &str) -> Held {
-        self.hold_back(false, path_end, false)
-    }
-
-    /// Holds back the next change whose path ends in `path_end`.
-    #[must_use]
-    pub fn hold_change(&self, path_end: &str) -> Held {
-        self.hold_back(true, path_end, false)
-    }
-
-    /// Holds back the kernel's answer to the next change whose path ends in
-    /// `path_end`, as one that a later event of the kernel overtakes.
-    #[must_use]
-    pub fn hold_answer(&self, path_end: &str) -> Held {
-        self.hold_back(true, path_end, true)
-    }
-
-    /// Holds back the next request, or only one that `changes` something,
-    /// whose path ends in `path_end`, or, once it is `answered`, its answer.
-    fn hold_back(&self, changes: bool, path_end: &str, answered: bool) -> Held {
-        let held = Held {
-            arrived: Arc::new(Semaphore::new(0)),
-            released: Arc::new(Semaphore::new(0)),
-            refusal: Arc::new(Mutex::new(None)),
-        };
-        *self.hold.lock().unwrap_or_else(PoisonError::into_inner) = Some(Hold {
-            changes,
-            path_end: path_end.to_owned(),
-            held: held.clone(),
-            answered,
-        });
-        held
-    }
-
-    /// The proxy's base URL, which the service under test takes for the
-    /// kernel's.
-    #[must_use]
-    pub fn url(&self) -> &Url {
-        self.server.url()
-    }
-
-    /// Each request passed on so far, in the order it arrived.
-    #[must_use]
-    pub fn recorded(&self) -> Vec<Recorded> {
-        self.recorded
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
 }
 
 // The proxy's answers are tested without a kernel, which this crate's own

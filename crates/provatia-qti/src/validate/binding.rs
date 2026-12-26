@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use super::expressions::{self, Resolution, Scope, Wanted};
 use super::item::ItemVariables;
-use super::{Report, VariableKind};
+use super::{Report, Variable, VariableKind};
 use crate::content::interaction::InteractionKind;
 use crate::content::{BodyPart, Interaction, PortableCustomInteraction};
 use crate::diagnostics::Location;
@@ -18,20 +18,22 @@ use crate::variables::{BaseType, Cardinality};
 /// variable that no other interaction is bound to, of a base type and a
 /// cardinality the interaction can set. "Each response variable declared may
 /// be bound to one and only one interaction" (QTI 3.0.1 information model,
-/// section 2.2.2.2).
-pub(super) fn binding<'m>(
+/// section 2.2.2.2). Returns the variable, unless it is not known or is
+/// that of another interaction, whose type says nothing of this one.
+pub(super) fn binding<'m, 'v>(
     report: &mut Report<'_>,
-    variables: &ItemVariables<'_>,
+    variables: &'v ItemVariables<'_>,
     bound: &mut HashMap<&'m str, (InteractionKind, Location)>,
     found: Interaction<'m>,
-) {
+) -> Option<&'v Variable> {
     let Interaction {
         kind,
         response,
         location,
     } = found;
     let variable = match variables.resolve(response) {
-        Resolution::Declared(variable) if !variable.built_in => variable,
+        Resolution::Declared(variable) if !variable.built_in => Some(variable),
+        Resolution::Unseen => None,
         _ => {
             report.at(
                 &location,
@@ -39,10 +41,12 @@ pub(super) fn binding<'m>(
                     "{kind} is bound to {response}, which no qti-response-declaration declares"
                 ),
             );
-            return;
+            return None;
         }
     };
-    if variable.kind != VariableKind::Response {
+    if let Some(variable) = variable
+        && variable.kind != VariableKind::Response
+    {
         report.at(
             &location,
             format!(
@@ -50,7 +54,7 @@ pub(super) fn binding<'m>(
                 variable.kind.description()
             ),
         );
-        return;
+        return None;
     }
     if let Some((earlier_kind, earlier)) = bound.insert(response.as_str(), (kind, location)) {
         let earlier = report.position(&earlier);
@@ -61,9 +65,11 @@ pub(super) fn binding<'m>(
                  already; a response variable is bound to one interaction"
             ),
         );
+        return None;
     }
+    let variable = variable?;
     let Some(binding) = Binding::of(kind) else {
-        return;
+        return Some(variable);
     };
     let fits = binding
         .base_types
@@ -95,10 +101,11 @@ pub(super) fn binding<'m>(
             ),
         );
     }
+    Some(variable)
 }
 
-/// Checks the cardinality of the response variable the interaction `part`,
-/// `found`, is bound to: unless the interaction allows one choice or
+/// Checks the cardinality of `variable`, the response variable that the
+/// interaction `part`, `found`, is bound to: unless the interaction allows one choice or
 /// association, "the interaction must be bound to a response with multiple
 /// cardinality", and so must a gap match interaction with "more than one
 /// gap" (QTI 3.0.1 information model, Tables 5.30.2, 5.57.8, and those of the
@@ -106,7 +113,7 @@ pub(super) fn binding<'m>(
 /// reported by [`binding`].
 pub(super) fn cardinality_of_maximum(
     report: &mut Report<'_>,
-    variables: &ItemVariables<'_>,
+    variable: &Variable,
     part: BodyPart<'_>,
     found: Interaction<'_>,
 ) {
@@ -151,11 +158,7 @@ pub(super) fn cardinality_of_maximum(
         ),
         _ => return,
     };
-    let response = found.response;
-    let Resolution::Declared(variable) = variables.resolve(response) else {
-        return;
-    };
-    if variable.kind != VariableKind::Response || variable.cardinality != Cardinality::Single {
+    if variable.cardinality != Cardinality::Single {
         return;
     }
     let (several, rule) = match (part, allowed) {
@@ -170,8 +173,8 @@ pub(super) fn cardinality_of_maximum(
     report.at(
         &found.location,
         format!(
-            "{} {several}, so {response} must have multiple cardinality, not single ({rule})",
-            found.kind
+            "{} {several}, so {} must have multiple cardinality, not single ({rule})",
+            found.kind, found.response
         ),
     );
 }
@@ -219,6 +222,20 @@ pub(super) fn string_identifier<'m>(
     if variable.kind != VariableKind::Response {
         return;
     }
+    if let Some((earlier_kind, earlier)) =
+        bound.insert(string_identifier.as_str(), (kind, *location))
+    {
+        let earlier = report.position(&earlier);
+        report.at(
+            location,
+            format!(
+                "{kind} has the string-identifier {string_identifier}, which the {earlier_kind} \
+                 at {earlier} is bound to already; a response variable is bound to one \
+                 interaction"
+            ),
+        );
+        return;
+    }
     if variable.base_type != Some(BaseType::String) {
         let declared = variable
             .base_type
@@ -240,19 +257,6 @@ pub(super) fn string_identifier<'m>(
                  must be of {} cardinality",
                 variable.cardinality,
                 alternatives(cardinalities)
-            ),
-        );
-    }
-    if let Some((earlier_kind, earlier)) =
-        bound.insert(string_identifier.as_str(), (kind, *location))
-    {
-        let earlier = report.position(&earlier);
-        report.at(
-            location,
-            format!(
-                "{kind} has the string-identifier {string_identifier}, which the {earlier_kind} \
-                 at {earlier} is bound to already; a response variable is bound to one \
-                 interaction"
             ),
         );
     }
@@ -645,6 +649,21 @@ mod tests {
         );
     }
 
+    /// qti/content-model#Interaction bound to the variable of another
+    #[test]
+    fn the_variable_of_another_interaction_says_nothing_of_the_type_of_this_one() {
+        let choice = "    <qti-choice-interaction response-identifier=\"RESPONSE\"><qti-simple-choice identifier=\"A\">a</qti-simple-choice></qti-choice-interaction>";
+        let text = "    <p><qti-text-entry-interaction response-identifier=\"RESPONSE\"/></p>";
+        let several = "    <qti-choice-interaction response-identifier=\"RESPONSE\" max-choices=\"0\"><qti-simple-choice identifier=\"B\">b</qti-simple-choice></qti-choice-interaction>";
+        assert_eq!(
+            body_diagnostics("", &[choice, text, several].join("\n")),
+            [
+                "7:8: qti-text-entry-interaction is bound to RESPONSE, which the qti-choice-interaction at 6:5 is bound to already; a response variable is bound to one interaction",
+                "8:5: qti-choice-interaction is bound to RESPONSE, which the qti-text-entry-interaction at 7:8 is bound to already; a response variable is bound to one interaction",
+            ]
+        );
+    }
+
     #[test]
     fn a_string_identifier_names_a_string_response_variable_no_other_interaction_binds() {
         let declarations = "  <qti-response-declaration identifier=\"N\" cardinality=\"single\" base-type=\"integer\"/>\n  <qti-response-declaration identifier=\"M\" cardinality=\"single\" base-type=\"integer\"/>\n  <qti-response-declaration identifier=\"TYPED\" cardinality=\"single\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"COUNT\" cardinality=\"multiple\" base-type=\"integer\"/>";
@@ -697,8 +716,7 @@ mod tests {
         assert_eq!(
             diagnostics(AssessmentItem::read, &text),
             [
-                "5:8: qti-text-entry-interaction has the string-identifier duration, of base type duration; it must be of base type string",
-                "5:67: attribute string-identifier of qti-text-entry-interaction refers to the ID duration, which no element of the document has",
+                "5:8: qti-text-entry-interaction has the string-identifier duration, of base type duration; it must be of base type string"
             ]
         );
     }

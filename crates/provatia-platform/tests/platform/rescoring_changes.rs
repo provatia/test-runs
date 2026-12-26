@@ -17,7 +17,8 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::instance::{Instance, PlatformDatabase};
+use crate::instance::{Instance, PlatformDatabase, SendChecked};
+use crate::kernel::enter;
 use crate::support::{KERNEL, published_on, rank_by_scores};
 
 /// A closed examination that ranks its entries, 2027-0042 and on, by their
@@ -27,6 +28,8 @@ struct Ranked {
     organization: OrganizationId,
     examination: ExaminationId,
     entries: Vec<EntryId>,
+    /// The access code of each entry.
+    codes: Vec<String>,
 }
 
 /// A row of the changes: the candidate's reference, the score before and
@@ -44,11 +47,13 @@ impl Ranked {
         let (instance, organization, examination, entries) =
             published_on(instance, scores.len()).await;
         rank_by_scores(&instance.database.pool, &entries, scores).await;
+        let (entries, codes) = entries.into_iter().unzip();
         let ranked = Self {
             instance,
             organization,
             examination,
-            entries: entries.into_iter().map(|(entry, _)| entry).collect(),
+            entries,
+            codes,
         };
         ranked.run("UPDATE examinations SET state = 'closed'").await;
         ranked.rank().await;
@@ -278,6 +283,36 @@ async fn a_result_without_a_score_any_more_comes_first_and_one_marked_meanwhile_
         ],
         "a later rescoring gives the score back"
     );
+}
+
+/// The examination is open, and the first candidate has not chosen yet.
+///
+/// platform/rescoring#Result cancelled while a rescoring runs
+#[tokio::test]
+async fn a_result_that_its_candidate_cancels_while_a_rescoring_runs_is_none_that_it_changed() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked
+        .run("UPDATE examinations SET state = 'published', candidates_may_cancel = true")
+        .await;
+    ranked
+        .run("UPDATE entry_attempts SET chosen = 'kept' WHERE attempt_id NOT LIKE '%000'")
+        .await;
+    ranked.rank().await;
+    ranked.ask(1).await;
+    ranked.score(0, Some(3.0)).await;
+    ranked.score(1, Some(3.5)).await;
+
+    let token = enter(&ranked.instance, &ranked.codes[0]).await;
+    let choice = "/v1/entry/attempts/att_01m92pkxv0e2gsdxbq5m1vj000/choice";
+    let choice = ranked.instance.request(Method::POST, choice);
+    let choice = choice.bearer_auth(token);
+    let cancel = choice.json(&json!({ "choice": "cancelled" }));
+    let cancelled = cancel.send_checked().await;
+    assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
+    ranked.end().await;
+
+    let kept = change("2027-0043", (Some(3.0), Some(3.5)), (Some(1), Some(1)));
+    assert_eq!(ranked.changes().await, [kept]);
 }
 
 /// platform/rescoring#Second rescoring before the first has ended

@@ -13,15 +13,15 @@ use provatia_service::log;
 use serde_json::Value;
 use time::{Duration, OffsetDateTime};
 
-use super::super::breaks::Breaks;
-use super::super::following::{NamedTestPart, PositionChange};
-use super::super::interaction_states::InteractionStates;
-use super::super::plan::{self, DeliveredItem, Rows, stored_index};
-use super::super::rescoring::{LeftOut, Refused};
-use super::super::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
-use super::super::{AttemptState, not_found, rescoring};
 use super::{AttemptSession, ItemRow};
 use crate::api::problem::ApiError;
+use crate::attempts::breaks::Breaks;
+use crate::attempts::interaction_states::InteractionStates;
+use crate::attempts::plan::{self, DeliveredItem, Rows, stored_index};
+use crate::attempts::reevaluation::{self, LeftOut, Refused};
+use crate::attempts::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
+use crate::attempts::status::{NamedTestPart, PositionChange};
+use crate::attempts::{AttemptState, not_found};
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::content::test_content::{self, Replacements};
@@ -209,7 +209,7 @@ impl StoredAttempt {
             .await?
             .ok_or_else(|| not_found(id))?;
         let test = (record.test_id, record.test_version);
-        let (replacements, left_out) = rescoring::replacements(
+        let (replacements, left_out) = reevaluation::replacements(
             transaction,
             record.delivery_id,
             (record.pinned_rescoring, record.scored_rescoring),

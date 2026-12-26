@@ -622,9 +622,7 @@ pub(crate) async fn update(
                 {
                     score_reports::queue_examination(transaction, examination).await?;
                 }
-                if given.rank != locked.settings.rank
-                    || given.candidates_may_cancel != locked.settings.candidates_may_cancel
-                {
+                if given.rank != locked.settings.rank {
                     ranks::update(transaction, examination).await?;
                 }
                 Ok(match updated {

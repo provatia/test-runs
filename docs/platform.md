@@ -187,11 +187,11 @@ Every row of an organisation's data carries its identifier, and every transactio
 | `provatia_platform_organization` | The rows of the organisation the setting `provatia_platform.organization` names, which row-level security compares; without it, none |
 | `provatia_platform_directory` | What a request looks up before its organisation is known: the organisation directory, the organisation of an email address, of an access code's digest, of a score board, and of a score report's number; and the due rows of the queue |
 
-A third, `provatia_platform_metrics`, owns the function that counts the entries waiting over every organisation; no transaction takes it. Roles belong to the PostgreSQL cluster, so the platform's databases on one cluster share them.
+Roles belong to the PostgreSQL cluster, so the platform's databases on one cluster share them.
 
 ## Growth
 
-"Constant" is as many for one element as for a hundred. The test modules `growth` count each row, and `plans` shows that each query reads what it returns through an index. A candidate's request checks its entry token in the transaction that does its work, and a request that asks the kernel reads the organisation's API credential in a transaction it reads in, that of its authorisation where it reads nothing else; one that needs only a test's description the instance keeps does not read it.
+"Constant" is as many for one element as for a hundred. The test modules `growth` count each row, and `plans` shows that each query reads what it returns through an index. A page of the audit trail filtered by two members at once reads the records of the rarer one until it is full, 100,000 in 0.2 seconds: an index for each pair would be written with every act. A candidate's request checks its entry token in the transaction that does its work, and a request that asks the kernel reads the organisation's API credential in a transaction it reads in, that of its authorisation where it reads nothing else; one that needs only a test's description the instance keeps does not read it.
 
 | Request | Statements | Requests to the kernel |
 |---|---|---|
@@ -218,6 +218,8 @@ A third, `provatia_platform_metrics`, owns the function that counts the entries 
 | An export of results | Constant | The results of the examination, 100 attempts a request |
 | The QTI document of a result | Constant | 1 for the result, and, the first time an instance reads them, 1 for the description of the test and of each item version, and 1 for the document of each item whose response is a list |
 | An export of results as QTI documents | Constant | As many for each attempt |
+| The export of what is held about a candidate | As many more for each entry, whose record it holds as that record is read alone: few candidates ask, and seldom | 1 for each attempt it holds |
+| The erasure of a candidate record | Constant | 1 |
 | A candidate's results | Constant | 1 for each 100 of the entry's completed attempts |
 | A release | Constant | 1 for each attempt, the first time |
 | A page of a score board | Constant, once in 5 seconds for all its pages, whoever asks, and they read every released entry | 1 for the 100 completed attempts the page shows, once in 5 seconds, and, the first time, 1 for the test's description |
@@ -239,7 +241,7 @@ A third, `provatia_platform_metrics`, owns the function that counts the entries 
 
 | Work | Statements | Requests to the kernel |
 |---|---|---|
-| An instance with nothing to do | Constant, however many organisations: their list every 10 seconds, the queue every 15, and the entries waiting every 5 when telemetry is exported; 34 a minute without telemetry, counted with 1 organisation and with 20 | 1 waiting read of up to 55 seconds for each organisation, since each tenant has a log of its own |
+| An instance with nothing to do | Constant, however many organisations: their list every 10 seconds, and the queue every 15; 34 a minute, counted with 1 organisation and with 20 | 1 waiting read of up to 55 seconds for each organisation, since each tenant has a log of its own |
 | A read of up to 100 events | Constant for each examination it concerns | 2 for each attempt completed, 1 more for each completed before the first release of an examination that releases at completion, 1 for each page of the activity trail of an attempt completed whose candidate is granted breaks, and 1 for each result finalized or revised whose attempt the read does not complete |
 | A queued row | As many for each thing due | As many for each thing due |
 | A check of the score reports of up to 100 queued entries | Constant for each examination they enter | 1 for the test's description and 1 for each 100 completed attempts, for each examination |

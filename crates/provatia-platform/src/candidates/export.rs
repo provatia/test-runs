@@ -31,7 +31,7 @@ use crate::examinations::{self, CandidatesRead, Examination, ExaminationQuery, E
 use crate::id::{AttemptId, CandidateRecordId, EntryId, ExaminationId};
 use crate::invigilation::entry_record::{self, EntryRecord};
 use crate::records::{self, AuditQuery, AuditRecord, RecordedAudit};
-use crate::results::endpoints::{self as results, ResultOfOneAttempt};
+use crate::results::of_attempt::{self as results, ResultOfOneAttempt};
 use crate::results::ranks::Placed;
 use crate::results::rescoring_changes;
 use crate::score_reports::endpoints::{self as score_reports, ListedReport};

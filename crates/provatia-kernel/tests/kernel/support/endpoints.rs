@@ -19,26 +19,6 @@ use super::{
     image_source,
 };
 
-/// A secret a request may carry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Secret {
-    ApiCredential,
-    CandidateSessionToken,
-    OperatorCredential,
-}
-
-impl Secret {
-    /// The secret an operation of `kind` takes, or `None` for an open one.
-    fn of(kind: Kind) -> Option<Self> {
-        match kind {
-            Kind::Management(_) | Kind::Credential => Some(Self::ApiCredential),
-            Kind::Candidate => Some(Self::CandidateSessionToken),
-            Kind::Operator => Some(Self::OperatorCredential),
-            Kind::Open => None,
-        }
-    }
-}
-
 /// The longest JSON body or QTI document, 2 MiB (`specs/kernel/api-
 /// conventions` "Request size").
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
@@ -71,6 +51,401 @@ pub(crate) struct Operation {
     takes_key: bool,
 }
 
+/// Each operation of `description`, by its `operationId`.
+pub(crate) fn operations(description: &Value) -> BTreeMap<String, Operation> {
+    let mut operations = BTreeMap::new();
+    for (path, item) in description["paths"]
+        .as_object()
+        .expect("the description has paths")
+    {
+        for (method, operation) in item.as_object().expect("a path item is an object") {
+            let identifiers = operation["parameters"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|parameter| parameter["in"] == "path")
+                .filter_map(|parameter| {
+                    let schema = match parameter["schema"]["$ref"].as_str() {
+                        Some(reference) => description
+                            .pointer(reference.strip_prefix('#')?)
+                            .expect("a reference names a schema of the description"),
+                        None => &parameter["schema"],
+                    };
+                    let pattern = schema["pattern"].as_str()?;
+                    let (prefixes, _) = pattern.strip_prefix('^')?.split_once('_')?;
+                    let prefixes = prefixes.trim_matches(['(', ')']).split('|');
+                    Some((
+                        parameter["name"].as_str()?.to_owned(),
+                        prefixes.map(str::to_owned).collect(),
+                    ))
+                })
+                .collect();
+            let query = operation["parameters"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|parameter| parameter["in"] == "query")
+                .filter_map(|parameter| parameter["name"].as_str())
+                .map(str::to_owned)
+                .collect();
+            let body = operation["requestBody"]["content"]
+                .as_object()
+                .map_or_else(BTreeSet::new, |content| content.keys().cloned().collect());
+            let takes_key = operation["parameters"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|parameter| parameter["name"] == "Idempotency-Key");
+            operations.insert(
+                operation["operationId"]
+                    .as_str()
+                    .expect("an operation has an operationId")
+                    .to_owned(),
+                Operation {
+                    method: Method::from_bytes(method.to_ascii_uppercase().as_bytes())
+                        .expect("a method"),
+                    path: path.clone(),
+                    identifiers,
+                    query,
+                    body,
+                    takes_key,
+                },
+            );
+        }
+    }
+    operations
+}
+
+/// The identifiers of a new root of `client`'s tenant that holds an image,
+/// and of the item in it, whose QTI identifier is
+/// [`ROOT_ITEM_QTI_IDENTIFIER`].
+pub(crate) async fn root_with_an_item(client: &TenantClient) -> (String, String) {
+    let root = client.create_root().await;
+    let image = client
+        .upload(
+            &root,
+            IMAGE,
+            "image/png",
+            &provatia_service_testing::content::file(IMAGE),
+            None,
+        )
+        .await;
+    assert_eq!(image.status, StatusCode::CREATED);
+    let item = item(ROOT_ITEM_QTI_IDENTIFIER, "Moons", None);
+    let item = client
+        .create_content(&root, "items/moons.xml", &item, None)
+        .await
+        .created_id();
+    (root, item)
+}
+
+/// Calls every endpoint the description of the kernel at `url` lists,
+/// asserting that each follows the conventions: its kind of credential, its
+/// versioned path, its typed identifiers, its refusal of a parameter it does
+/// not take, the limits of its body, its refusal of U+0000, and the pages of
+/// its list.
+pub(crate) async fn call_every_endpoint(url: &Url) {
+    let setup = set_up(url).await;
+    fill_lists(&setup).await;
+    let operations = operations(setup.api.description());
+    let table: BTreeMap<&str, _> = OPERATIONS
+        .iter()
+        .map(|operation| (operation.id, operation))
+        .collect();
+    for (name, operation) in &operations {
+        let entry = table[name.as_str()];
+        let described: Vec<&str> = operation.body.iter().map(String::as_str).collect();
+        let expected: &[&str] = match entry.body {
+            Body::Empty => &[],
+            Body::Json => &["application/json"],
+            Body::MergePatch => &["application/merge-patch+json"],
+            Body::Document => &["application/xml"],
+            Body::Binary(media_types) => media_types,
+        };
+        assert_eq!(
+            described, expected,
+            "{name} takes the body OPERATIONS gives"
+        );
+        let endpoint = Endpoint {
+            name,
+            operation,
+            secret: Secret::of(entry.kind),
+            path: setup.path(operation, None),
+        };
+        check_credentials(&setup, &endpoint).await;
+        check_versioned_path(&setup, &endpoint).await;
+        check_typed_identifiers(&setup, &endpoint).await;
+        check_undecodable_path(&setup, &endpoint).await;
+        check_undecodable_query(&setup, &endpoint).await;
+        check_unknown_parameter(&setup, &endpoint).await;
+        check_media_type(&setup, &endpoint, entry.body).await;
+        check_body_limits(
+            &setup,
+            &endpoint,
+            entry.body,
+            expected.first().copied().unwrap_or_default(),
+        )
+        .await;
+        check_null_characters(
+            &setup,
+            &endpoint,
+            entry.body,
+            expected.first().copied().unwrap_or_default(),
+        )
+        .await;
+        if entry.list {
+            check_pages(&setup, &endpoint).await;
+        }
+    }
+}
+
+/// Every endpoint of a kernel, ready to be asked in a state in which it can
+/// serve none of them.
+pub(crate) struct EveryEndpoint {
+    setup: Setup,
+    operations: BTreeMap<String, Operation>,
+}
+
+impl EveryEndpoint {
+    /// The endpoints of the kernel at `url`.
+    pub(crate) async fn new(url: &Url) -> Self {
+        let setup = set_up(url).await;
+        let operations = operations(setup.api.description());
+        Self { setup, operations }
+    }
+
+    /// The tenant whose resources the requests name.
+    pub(crate) fn tenant(&self) -> &str {
+        &self.setup.resources["ten"]
+    }
+
+    pub(crate) fn operator(&self) -> &OperatorClient {
+        &self.setup.operator
+    }
+
+    /// Changes the delivery of the attempt the requests name by `change`.
+    pub(crate) async fn change_delivery(&self, change: &Value) {
+        let path = format!("/v1/deliveries/{}", self.setup.resources["dlv"]);
+        let changed = self.setup.client.merge_patch(&path, change).await;
+        assert_eq!(changed.status, StatusCode::OK, "{}", changed.text());
+    }
+
+    /// Asks each endpoint whose kind `asked` holds of, with the secret it
+    /// takes, all at once, and fails unless each refuses with `status` and
+    /// `code`.
+    pub(crate) async fn all_refuse(
+        &self,
+        asked: impl Fn(&str, Kind) -> bool,
+        status: StatusCode,
+        code: &str,
+    ) {
+        let requests = OPERATIONS
+            .iter()
+            .filter(|operation| asked(operation.id, operation.kind))
+            .map(|asked| async {
+                let operation = &self.operations[asked.id];
+                let path = self.setup.path(operation, None);
+                let request = self.setup.request(operation, &path, Secret::of(asked.kind));
+                // The operator's credential is checked without the database,
+                // which a request that lacks a body or a month never reaches.
+                let request = match asked.id {
+                    "create_tenant" => {
+                        request.json(&json!({ "name": "Northfield", "database": "main" }))
+                    }
+                    "issue_credential" => request.json(&json!({ "scopes": ["content:read"] })),
+                    "get_tenant_usage" => request.query(&[("month", "2026-11")]),
+                    _ => request,
+                };
+                (asked.id, self.setup.api.send(request).await)
+            });
+        for (name, response) in futures_util::future::join_all(requests).await {
+            assert_problem(&response, status, code, name);
+        }
+    }
+
+    /// Asks each endpoint that takes an idempotency key what it can serve,
+    /// once with a key that is not one and once with the key of another
+    /// request, and fails unless each is refused.
+    pub(crate) async fn all_check_idempotency_keys(&self) {
+        let used = "of-another-request";
+        let root = self.setup.client.request(Method::POST, "/v1/roots");
+        let root = root.header("idempotency-key", used);
+        assert_eq!(
+            self.setup.client.send(root).await.status,
+            StatusCode::CREATED
+        );
+        let tenant = json!({ "name": "Southfield", "database": "main" });
+        let tenant = self
+            .setup
+            .operator
+            .post_json("/v1/tenants", &tenant, Some(used))
+            .await;
+        assert_eq!(tenant.status, StatusCode::CREATED);
+        // The score of a result is supplied once its attempt is completed.
+        let end = self.setup.path(&self.operations["end_attempt"], None);
+        let end = self.setup.api.request(Method::POST, &end);
+        let ended = self
+            .setup
+            .api
+            .send(end.bearer_auth(&self.setup.token))
+            .await;
+        assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
+        for (key, code) in [
+            ("another request", "invalid_request"),
+            (used, "idempotency_key_reused"),
+        ] {
+            for (name, operation) in &self.operations {
+                if !operation.takes_key {
+                    continue;
+                }
+                let kind = OPERATIONS
+                    .iter()
+                    .find(|listed| listed.id == name)
+                    .expect("the operation is listed")
+                    .kind;
+                let path = self.setup.path(operation, None);
+                let request = self
+                    .served(name, self.setup.request(operation, &path, Secret::of(kind)))
+                    .header("idempotency-key", key);
+                assert_problem(
+                    &self.setup.api.send(request).await,
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    code,
+                    name,
+                );
+            }
+        }
+    }
+
+    /// The operations that take an idempotency key, by name.
+    pub(crate) fn taking_a_key(&self) -> Vec<String> {
+        let taking = self.operations.iter();
+        taking
+            .filter(|(_, operation)| operation.takes_key)
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
+    /// Asks the endpoint of the operation `name` twice with one idempotency
+    /// key, and fails unless both are served, the second says nothing but
+    /// what the first did, and it leaves no event.
+    pub(crate) async fn acts_once(&self, database: &PgPool, name: &str) {
+        let before = match name {
+            "reinstate_tenant" => Some(("suspend_tenant", Secret::OperatorCredential)),
+            "resume_attempt" => Some(("suspend_attempt", Secret::ApiCredential)),
+            _ => None,
+        };
+        if let Some((before, secret)) = before {
+            let operation = &self.operations[before];
+            let path = self.setup.path(operation, None);
+            let request = self.setup.request(operation, &path, Some(secret));
+            let answer = self.setup.api.send(self.served(before, request)).await;
+            assert_eq!(answer.status, StatusCode::OK, "{before}: {}", answer.text());
+        }
+        let kind = OPERATIONS
+            .iter()
+            .find(|listed| listed.id == name)
+            .expect("the operation is listed")
+            .kind;
+        let operation = &self.operations[name];
+        let path = self.setup.path(operation, None);
+        // What the kernel does later, by itself, is no act of the request.
+        let recorded = async || -> i64 {
+            sqlx::query_scalar("SELECT count(*) FROM events WHERE actor <> 'kernel'")
+                .fetch_one(database)
+                .await
+                .expect("the events are counted")
+        };
+        let ask = async || {
+            let request = self.setup.request(operation, &path, Secret::of(kind));
+            let request = self.served(name, request).header("idempotency-key", name);
+            let answer = self.setup.api.send(request).await;
+            assert!(answer.status.is_success(), "{name}: {}", answer.text());
+            answer.json()
+        };
+        let first = ask().await;
+        let acts = recorded().await;
+        let second = ask().await;
+        for (member, value) in second.as_object().expect("an object") {
+            // A candidate session token is issued anew.
+            let anew = ["token", "candidate_session_token"].contains(&member.as_str());
+            let same = first.get(member) == Some(value);
+            assert_ne!(same, anew, "{member} of {name}: {value}");
+        }
+        assert_eq!(recorded().await, acts, "{name} acts once");
+    }
+
+    /// `request` of the operation `name`, with a body and a query that it
+    /// accepts.
+    fn served(&self, name: &str, request: RequestBuilder) -> RequestBuilder {
+        let placed = |request: RequestBuilder, path: &str| {
+            let root = self.setup.resources["rot"].as_str();
+            request.query(&[("root", root), ("path", path)])
+        };
+        let document = |request, identifier: &str| {
+            placed(request, "new.xml")
+                .header("content-type", "application/xml")
+                .body(item(identifier, "New", None))
+        };
+        match name {
+            "create_asset" => placed(request, "new.png")
+                .header("content-type", "image/png")
+                .body(provatia_service_testing::content::file(IMAGE)),
+            "import_package" => request
+                .header("content-type", "application/zip")
+                .body(archive(&files())),
+            // New content has a QTI identifier of its own, and a new version
+            // that of the content.
+            "create_content" => document(request, "new"),
+            "create_content_version" => document(request, ROOT_ITEM_QTI_IDENTIFIER),
+            _ => match self.members(name) {
+                Value::Null => request,
+                members => request.json(&members),
+            },
+        }
+    }
+
+    /// The members the operation `name` accepts, or null where it takes no
+    /// body.
+    fn members(&self, name: &str) -> Value {
+        let resources = &self.setup.resources;
+        match name {
+            "create_root" => json!({ "items": [{ "item": resources["itm"] }] }),
+            "create_tenant" => json!({ "name": "Northfield", "database": "main" }),
+            "issue_credential" => json!({ "scopes": ["content:read"] }),
+            "create_delivery" => json!({ "test": resources["tst"], "test_version": 1 }),
+            "start_attempt" | "erase_candidate" => json!({ "candidate": "cand-other" }),
+            "issue_candidate_session_token" | "suspend_attempt" => json!({}),
+            "grant_time" => json!({ "unit": "test", "seconds": 60 }),
+            "rescore_delivery" => json!({ "item": resources["itm"], "version": 1 }),
+            "supply_external_scores" => {
+                json!({ "scorer": "rina", "scores": [{ "outcome": "SCORE", "value": 1 }] })
+            }
+            _ => Value::Null,
+        }
+    }
+}
+
+/// A secret a request may carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Secret {
+    ApiCredential,
+    CandidateSessionToken,
+    OperatorCredential,
+}
+
+impl Secret {
+    /// The secret an operation of `kind` takes, or `None` for an open one.
+    fn of(kind: Kind) -> Option<Self> {
+        match kind {
+            Kind::Management(_) | Kind::Credential => Some(Self::ApiCredential),
+            Kind::Candidate => Some(Self::CandidateSessionToken),
+            Kind::Operator => Some(Self::OperatorCredential),
+            Kind::Open => None,
+        }
+    }
+}
+
 /// The installation the endpoints are called on, and what a call needs of
 /// it: a credential of every scope, a candidate session token, the
 /// operator credential, and a resource of each kind a path names.
@@ -91,7 +466,6 @@ struct Setup {
 }
 
 impl Setup {
-    /// The value of `secret`.
     fn secret(&self, secret: Secret) -> &str {
         match secret {
             Secret::ApiCredential => &self.credential,
@@ -286,71 +660,6 @@ impl Setup {
     }
 }
 
-/// Each operation of `description`, by its `operationId`.
-pub(crate) fn operations(description: &Value) -> BTreeMap<String, Operation> {
-    let mut operations = BTreeMap::new();
-    for (path, item) in description["paths"]
-        .as_object()
-        .expect("the description has paths")
-    {
-        for (method, operation) in item.as_object().expect("a path item is an object") {
-            let identifiers = operation["parameters"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|parameter| parameter["in"] == "path")
-                .filter_map(|parameter| {
-                    let schema = match parameter["schema"]["$ref"].as_str() {
-                        Some(reference) => description
-                            .pointer(reference.strip_prefix('#')?)
-                            .expect("a reference names a schema of the description"),
-                        None => &parameter["schema"],
-                    };
-                    let pattern = schema["pattern"].as_str()?;
-                    let (prefixes, _) = pattern.strip_prefix('^')?.split_once('_')?;
-                    let prefixes = prefixes.trim_matches(['(', ')']).split('|');
-                    Some((
-                        parameter["name"].as_str()?.to_owned(),
-                        prefixes.map(str::to_owned).collect(),
-                    ))
-                })
-                .collect();
-            let query = operation["parameters"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|parameter| parameter["in"] == "query")
-                .filter_map(|parameter| parameter["name"].as_str())
-                .map(str::to_owned)
-                .collect();
-            let body = operation["requestBody"]["content"]
-                .as_object()
-                .map_or_else(BTreeSet::new, |content| content.keys().cloned().collect());
-            let takes_key = operation["parameters"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|parameter| parameter["name"] == "Idempotency-Key");
-            operations.insert(
-                operation["operationId"]
-                    .as_str()
-                    .expect("an operation has an operationId")
-                    .to_owned(),
-                Operation {
-                    method: Method::from_bytes(method.to_ascii_uppercase().as_bytes())
-                        .expect("a method"),
-                    path: path.clone(),
-                    identifiers,
-                    query,
-                    body,
-                    takes_key,
-                },
-            );
-        }
-    }
-    operations
-}
-
 /// The installation of the calls: a tenant holding the planets test, a
 /// delivery of it, an attempt, and a root holding an item and a test of it.
 async fn set_up(url: &Url) -> Setup {
@@ -444,29 +753,6 @@ async fn fill_lists(setup: &Setup) {
             setup.add(list).await;
         }
     }
-}
-
-/// The identifiers of a new root of `client`'s tenant that holds an image,
-/// and of the item in it, whose QTI identifier is
-/// [`ROOT_ITEM_QTI_IDENTIFIER`].
-pub(crate) async fn root_with_an_item(client: &TenantClient) -> (String, String) {
-    let root = client.create_root().await;
-    let image = client
-        .upload(
-            &root,
-            IMAGE,
-            "image/png",
-            &provatia_service_testing::content::file(IMAGE),
-            None,
-        )
-        .await;
-    assert_eq!(image.status, StatusCode::CREATED);
-    let item = item(ROOT_ITEM_QTI_IDENTIFIER, "Moons", None);
-    let item = client
-        .create_content(&root, "items/moons.xml", &item, None)
-        .await
-        .created_id();
-    (root, item)
 }
 
 /// Fails unless `response` is a problem document with `status` and `code`,
@@ -860,292 +1146,4 @@ async fn check_pages(setup: &Setup, endpoint: &Endpoint<'_>) {
         before.iter().all(|resource| distinct.contains(resource)),
         "{name} skips no resource"
     );
-}
-
-/// Calls every endpoint the description of the kernel at `url` lists,
-/// asserting that each follows the conventions: its kind of credential, its
-/// versioned path, its typed identifiers, its refusal of a parameter it does
-/// not take, the limits of its body, its refusal of U+0000, and the pages of
-/// its list.
-pub(crate) async fn call_every_endpoint(url: &Url) {
-    let setup = set_up(url).await;
-    fill_lists(&setup).await;
-    let operations = operations(setup.api.description());
-    let table: BTreeMap<&str, _> = OPERATIONS
-        .iter()
-        .map(|operation| (operation.id, operation))
-        .collect();
-    for (name, operation) in &operations {
-        let entry = table[name.as_str()];
-        let described: Vec<&str> = operation.body.iter().map(String::as_str).collect();
-        let expected: &[&str] = match entry.body {
-            Body::Empty => &[],
-            Body::Json => &["application/json"],
-            Body::MergePatch => &["application/merge-patch+json"],
-            Body::Document => &["application/xml"],
-            Body::Binary(media_types) => media_types,
-        };
-        assert_eq!(
-            described, expected,
-            "{name} takes the body OPERATIONS gives"
-        );
-        let endpoint = Endpoint {
-            name,
-            operation,
-            secret: Secret::of(entry.kind),
-            path: setup.path(operation, None),
-        };
-        check_credentials(&setup, &endpoint).await;
-        check_versioned_path(&setup, &endpoint).await;
-        check_typed_identifiers(&setup, &endpoint).await;
-        check_undecodable_path(&setup, &endpoint).await;
-        check_undecodable_query(&setup, &endpoint).await;
-        check_unknown_parameter(&setup, &endpoint).await;
-        check_media_type(&setup, &endpoint, entry.body).await;
-        check_body_limits(
-            &setup,
-            &endpoint,
-            entry.body,
-            expected.first().copied().unwrap_or_default(),
-        )
-        .await;
-        check_null_characters(
-            &setup,
-            &endpoint,
-            entry.body,
-            expected.first().copied().unwrap_or_default(),
-        )
-        .await;
-        if entry.list {
-            check_pages(&setup, &endpoint).await;
-        }
-    }
-}
-
-/// Every endpoint of a kernel, ready to be asked in a state in which it can
-/// serve none of them.
-pub(crate) struct EveryEndpoint {
-    setup: Setup,
-    operations: BTreeMap<String, Operation>,
-}
-
-impl EveryEndpoint {
-    /// The endpoints of the kernel at `url`.
-    pub(crate) async fn new(url: &Url) -> Self {
-        let setup = set_up(url).await;
-        let operations = operations(setup.api.description());
-        Self { setup, operations }
-    }
-
-    /// The tenant whose resources the requests name.
-    pub(crate) fn tenant(&self) -> &str {
-        &self.setup.resources["ten"]
-    }
-
-    /// The client of the operator.
-    pub(crate) fn operator(&self) -> &OperatorClient {
-        &self.setup.operator
-    }
-
-    /// Changes the delivery of the attempt the requests name by `change`.
-    pub(crate) async fn change_delivery(&self, change: &Value) {
-        let path = format!("/v1/deliveries/{}", self.setup.resources["dlv"]);
-        let changed = self.setup.client.merge_patch(&path, change).await;
-        assert_eq!(changed.status, StatusCode::OK, "{}", changed.text());
-    }
-
-    /// Asks each endpoint whose kind `asked` holds of, with the secret it
-    /// takes, all at once, and fails unless each refuses with `status` and
-    /// `code`.
-    pub(crate) async fn all_refuse(
-        &self,
-        asked: impl Fn(&str, Kind) -> bool,
-        status: StatusCode,
-        code: &str,
-    ) {
-        let requests = OPERATIONS
-            .iter()
-            .filter(|operation| asked(operation.id, operation.kind))
-            .map(|asked| async {
-                let operation = &self.operations[asked.id];
-                let path = self.setup.path(operation, None);
-                let request = self.setup.request(operation, &path, Secret::of(asked.kind));
-                // The operator's credential is checked without the database,
-                // which a request that lacks a body or a month never reaches.
-                let request = match asked.id {
-                    "create_tenant" => {
-                        request.json(&json!({ "name": "Northfield", "database": "main" }))
-                    }
-                    "issue_credential" => request.json(&json!({ "scopes": ["content:read"] })),
-                    "get_tenant_usage" => request.query(&[("month", "2026-11")]),
-                    _ => request,
-                };
-                (asked.id, self.setup.api.send(request).await)
-            });
-        for (name, response) in futures_util::future::join_all(requests).await {
-            assert_problem(&response, status, code, name);
-        }
-    }
-
-    /// Asks each endpoint that takes an idempotency key what it can serve,
-    /// once with a key that is not one and once with the key of another
-    /// request, and fails unless each is refused.
-    pub(crate) async fn all_check_idempotency_keys(&self) {
-        let used = "of-another-request";
-        let root = self.setup.client.request(Method::POST, "/v1/roots");
-        let root = root.header("idempotency-key", used);
-        assert_eq!(
-            self.setup.client.send(root).await.status,
-            StatusCode::CREATED
-        );
-        let tenant = json!({ "name": "Southfield", "database": "main" });
-        let tenant = self
-            .setup
-            .operator
-            .post_json("/v1/tenants", &tenant, Some(used))
-            .await;
-        assert_eq!(tenant.status, StatusCode::CREATED);
-        // The score of a result is supplied once its attempt is completed.
-        let end = self.setup.path(&self.operations["end_attempt"], None);
-        let end = self.setup.api.request(Method::POST, &end);
-        let ended = self
-            .setup
-            .api
-            .send(end.bearer_auth(&self.setup.token))
-            .await;
-        assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
-        for (key, code) in [
-            ("another request", "invalid_request"),
-            (used, "idempotency_key_reused"),
-        ] {
-            for (name, operation) in &self.operations {
-                if !operation.takes_key {
-                    continue;
-                }
-                let kind = OPERATIONS
-                    .iter()
-                    .find(|listed| listed.id == name)
-                    .expect("the operation is listed")
-                    .kind;
-                let path = self.setup.path(operation, None);
-                let request = self
-                    .served(name, self.setup.request(operation, &path, Secret::of(kind)))
-                    .header("idempotency-key", key);
-                assert_problem(
-                    &self.setup.api.send(request).await,
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    code,
-                    name,
-                );
-            }
-        }
-    }
-
-    /// The operations that take an idempotency key, by name.
-    pub(crate) fn taking_a_key(&self) -> Vec<String> {
-        let taking = self.operations.iter();
-        taking
-            .filter(|(_, operation)| operation.takes_key)
-            .map(|(name, _)| name.clone())
-            .collect()
-    }
-
-    /// Asks the endpoint of the operation `name` twice with one idempotency
-    /// key, and fails unless both are served, the second says nothing but
-    /// what the first did, and it leaves no event.
-    pub(crate) async fn acts_once(&self, database: &PgPool, name: &str) {
-        let before = match name {
-            "reinstate_tenant" => Some(("suspend_tenant", Secret::OperatorCredential)),
-            "resume_attempt" => Some(("suspend_attempt", Secret::ApiCredential)),
-            _ => None,
-        };
-        if let Some((before, secret)) = before {
-            let operation = &self.operations[before];
-            let path = self.setup.path(operation, None);
-            let request = self.setup.request(operation, &path, Some(secret));
-            let answer = self.setup.api.send(self.served(before, request)).await;
-            assert_eq!(answer.status, StatusCode::OK, "{before}: {}", answer.text());
-        }
-        let kind = OPERATIONS
-            .iter()
-            .find(|listed| listed.id == name)
-            .expect("the operation is listed")
-            .kind;
-        let operation = &self.operations[name];
-        let path = self.setup.path(operation, None);
-        // What the kernel does later, by itself, is no act of the request.
-        let recorded = async || -> i64 {
-            sqlx::query_scalar("SELECT count(*) FROM events WHERE actor <> 'kernel'")
-                .fetch_one(database)
-                .await
-                .expect("the events are counted")
-        };
-        let ask = async || {
-            let request = self.setup.request(operation, &path, Secret::of(kind));
-            let request = self.served(name, request).header("idempotency-key", name);
-            let answer = self.setup.api.send(request).await;
-            assert!(answer.status.is_success(), "{name}: {}", answer.text());
-            answer.json()
-        };
-        let first = ask().await;
-        let acts = recorded().await;
-        let second = ask().await;
-        for (member, value) in second.as_object().expect("an object") {
-            // A candidate session token is issued anew.
-            let anew = ["token", "candidate_session_token"].contains(&member.as_str());
-            let same = first.get(member) == Some(value);
-            assert_ne!(same, anew, "{member} of {name}: {value}");
-        }
-        assert_eq!(recorded().await, acts, "{name} acts once");
-    }
-
-    /// `request` of the operation `name`, with a body and a query that it
-    /// accepts.
-    fn served(&self, name: &str, request: RequestBuilder) -> RequestBuilder {
-        let placed = |request: RequestBuilder, path: &str| {
-            let root = self.setup.resources["rot"].as_str();
-            request.query(&[("root", root), ("path", path)])
-        };
-        let document = |request, identifier: &str| {
-            placed(request, "new.xml")
-                .header("content-type", "application/xml")
-                .body(item(identifier, "New", None))
-        };
-        match name {
-            "create_asset" => placed(request, "new.png")
-                .header("content-type", "image/png")
-                .body(provatia_service_testing::content::file(IMAGE)),
-            "import_package" => request
-                .header("content-type", "application/zip")
-                .body(archive(&files())),
-            // New content has a QTI identifier of its own, and a new version
-            // that of the content.
-            "create_content" => document(request, "new"),
-            "create_content_version" => document(request, ROOT_ITEM_QTI_IDENTIFIER),
-            _ => match self.members(name) {
-                Value::Null => request,
-                members => request.json(&members),
-            },
-        }
-    }
-
-    /// The members the operation `name` accepts, or null where it takes no
-    /// body.
-    fn members(&self, name: &str) -> Value {
-        let resources = &self.setup.resources;
-        match name {
-            "create_root" => json!({ "items": [{ "item": resources["itm"] }] }),
-            "create_tenant" => json!({ "name": "Northfield", "database": "main" }),
-            "issue_credential" => json!({ "scopes": ["content:read"] }),
-            "create_delivery" => json!({ "test": resources["tst"], "test_version": 1 }),
-            "start_attempt" | "erase_candidate" => json!({ "candidate": "cand-other" }),
-            "issue_candidate_session_token" | "suspend_attempt" => json!({}),
-            "grant_time" => json!({ "unit": "test", "seconds": 60 }),
-            "rescore_delivery" => json!({ "item": resources["itm"], "version": 1 }),
-            "supply_external_scores" => {
-                json!({ "scorer": "rina", "scores": [{ "outcome": "SCORE", "value": 1 }] })
-            }
-            _ => Value::Null,
-        }
-    }
 }

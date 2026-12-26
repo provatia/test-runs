@@ -18,7 +18,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use uuid::Uuid;
 
-use crate::assembled_tests::imported_items;
 use crate::blind_marking::spoken_package;
 use crate::instance::{Answer, Instance, PUBLIC_URL, SendChecked, wait_for_locks};
 use crate::questions::created;
@@ -473,6 +472,7 @@ async fn an_import_and_a_description_say_what_will_not_work_in_a_question() {
     );
 }
 
+/// platform/item-bank#Test with an item written for another system
 #[tokio::test]
 async fn a_description_names_each_element_left_to_a_vendor_and_where_it_is() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
@@ -483,14 +483,28 @@ async fn a_description_names_each_element_left_to_a_vendor_and_where_it_is() {
   </qti-item-body>
 </qti-assessment-item>"#;
     let files = package_of("maps", &[("map.xml".to_owned(), item.to_owned())]);
-    let items = imported_items(&instance, &session, &files).await;
-
-    let path = format!("/v1/content/{}/versions/1/description", items[0]);
-    let description = instance.read(&path, &session).await;
+    let imported = import_package(&instance, &session, &files).await;
+    let imported = imported.json::<Value>();
+    let extensions_of = async |kind: &str| {
+        let content = imported["content"]
+            .as_array()
+            .expect("the content imported");
+        let of_kind = content.iter().find(|content| content["kind"] == kind);
+        let id = of_kind.expect("the package holds one")["id"].as_str();
+        let path = format!(
+            "/v1/content/{}/versions/1/description",
+            id.expect("an identifier")
+        );
+        instance.read(&path, &session).await["vendor_extensions"].clone()
+    };
 
     assert_eq!(
-        description["vendor_extensions"],
+        extensions_of("item").await,
         json!([{ "kind": "qti-custom-interaction", "line": 4, "column": 5 }])
+    );
+    assert_eq!(
+        extensions_of("test").await,
+        json!([{ "kind": "qti-custom-interaction", "title": "Map", "line": 4, "column": 5 }])
     );
 }
 

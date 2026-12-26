@@ -137,47 +137,51 @@ macro_rules! processing_rules {
         }
 
         impl $name {
-            /// Reads `element`, a child of `parent` where a rule is expected.
-            fn read(reporter: &mut Reporter, element: &Element, parent: &Element) -> Read<Self> {
+            /// Reads `element`, if it is a rule.
+            fn read(reporter: &mut Reporter, element: &Element) -> Option<Read<Self>> {
                 if is_include(&element.name) {
                     let read = |reporter: &mut Reporter, child: &Element, fallback: &Element| {
-                        read::qti_local(&child.name)
-                            .is_some()
-                            .then(|| Self::read(reporter, child, fallback))
+                        read::qti_local(&child.name)?;
+                        Some(
+                            Self::read(reporter, child)
+                                .unwrap_or_else(|| read::not_allowed(reporter, child, fallback)),
+                        )
                     };
-                    return Include::read(reporter, element, &read)
-                        .map(|include| $name::Include(Box::new(include)));
+                    let include = Include::read(reporter, element, &read);
+                    return Some(include.map(|include| $name::Include(Box::new(include))));
                 }
-                match read::qti_local(&element.name) {
-                    Some($condition_name) => {
-                        read_condition(reporter, element).map($name::$condition)
-                    }
-                    Some($fragment_name) => read_content(reporter, element).map($name::$fragment),
-                    Some("qti-set-outcome-value") => {
+                Some(match read::qti_local(&element.name)? {
+                    $condition_name => read_condition(reporter, element).map($name::$condition),
+                    $fragment_name => read_content(reporter, element).map($name::$fragment),
+                    "qti-set-outcome-value" => {
                         ElementType::read(reporter, element).map($name::SetOutcomeValue)
                     }
-                    Some($exit_name) => {
+                    $exit_name => {
                         Attributes::new(element).finish(reporter);
                         read::empty_content(reporter, element);
                         Ok($name::$exit)
                     }
-                    Some("qti-lookup-outcome-value") => {
+                    "qti-lookup-outcome-value" => {
                         ElementType::read(reporter, element).map($name::LookupOutcomeValue)
                     }
-                    _ => read::not_allowed(reporter, element, parent),
-                }
+                    _ => return None,
+                })
             }
         }
 
         impl Child for $name {
             const NAMES: &'static str = "rule";
 
-            fn read_next(
+            fn is_stand_in(_: &Name) -> bool {
+                true
+            }
+
+            fn read_child(
                 reporter: &mut Reporter,
-                children: &mut Children<'_>,
+                child: &Element,
+                _: &Element,
             ) -> Option<Read<Self>> {
-                let element = children.next_element()?;
-                Some(Self::read(reporter, element, children.parent()))
+                Self::read(reporter, child)
             }
         }
 
@@ -264,7 +268,7 @@ fn read_condition<R: Rule>(reporter: &mut Reporter, element: &Element) -> Read<C
     let if_branch = children.required(reporter, if_name, read_branch);
     let else_if_branches = children.each(reporter, else_if_name, read_branch);
     let else_branch = children.read_optional(reporter, else_name, read_content);
-    children.finish(reporter);
+    children.finish(reporter)?;
     Ok(Condition {
         if_branch: if_branch?,
         else_if_branches: else_if_branches?,
@@ -278,7 +282,7 @@ fn read_branch<R: Rule>(reporter: &mut Reporter, element: &Element) -> Read<Bran
     let mut children = Children::new(reporter, element);
     let expression = ChildField::read_from(reporter, &mut children);
     let rules = ChildField::read_from(reporter, &mut children);
-    children.finish(reporter);
+    children.finish(reporter)?;
     Ok(Branch {
         expression: expression?,
         rules: rules?,
@@ -299,7 +303,7 @@ fn read_content<T: ChildField>(reporter: &mut Reporter, element: &Element) -> Re
     Attributes::new(element).finish(reporter);
     let mut children = Children::new(reporter, element);
     let content = T::read_from(reporter, &mut children);
-    children.finish(reporter);
+    children.finish(reporter)?;
     content
 }
 
@@ -392,10 +396,7 @@ mod tests {
             diagnostics(&format!(
                 "<qti-response-condition><qti-response-else/><qti-response-if>{NULL}</qti-response-if></qti-response-condition>"
             )),
-            [
-                "3:1: qti-response-condition lacks the required element qti-response-if",
-                "3:45: qti-response-if is not allowed here in qti-response-condition",
-            ]
+            ["3:45: qti-response-if is not allowed here in qti-response-condition"]
         );
     }
 

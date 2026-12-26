@@ -282,50 +282,6 @@ pub async fn revoke(
     Ok(credential)
 }
 
-/// A request to issue an API credential.
-#[derive(Debug, ToSchema)]
-struct IssueCredential {
-    /// What the credential allows: one or more scopes, each named once.
-    #[schema(min_items = 1)]
-    scopes: Vec<Scope>,
-    /// When the credential stops authenticating, an RFC 3339 time that has
-    /// not passed; it authenticates until revoked when omitted.
-    #[schema(nullable = false)]
-    expires_at: Option<OffsetDateTime>,
-    /// Whether the credential is issued although another of the tenant starts
-    /// attempts already, as to replace that one; `false` when omitted.
-    #[schema(required = false, default = false)]
-    even_if_another_starts_attempts: bool,
-}
-
-impl IssueCredential {
-    fn read(body: Result<Members, ApiError>) -> Result<Self, ApiError> {
-        let mut members = body?;
-        let scopes = members.required("scopes", member::enumerated_set);
-        let expires_at = members.optional("expires_at", member::rfc3339_time);
-        let even_if_another_starts_attempts =
-            members.optional("even_if_another_starts_attempts", member::boolean);
-        members.finish(scopes.map(|scopes| Self {
-            scopes,
-            expires_at,
-            even_if_another_starts_attempts: even_if_another_starts_attempts.unwrap_or(false),
-        }))
-    }
-}
-
-/// An API credential as the request that issued it is answered.
-#[derive(Serialize, ToSchema)]
-struct IssuedCredential {
-    #[serde(flatten)]
-    credential: ApiCredential,
-    /// The secret a client authenticates with, present only in the response
-    /// of the request that issued the credential: a repeat of the request
-    /// with its idempotency key is answered without it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    secret: Option<String>,
-}
-
 #[utoipa::path(
     post,
     path = "/tenants/{tenant}/credentials",
@@ -491,7 +447,7 @@ pub(crate) async fn revoke_credential(
     // Looked up before the key's transaction opens, so that the request
     // holds one connection of the directory's pool at a time.
     let database = tenant_database(&directory, tenant).await.map_err(problem)?;
-    let mut keys = directory_transaction(directory.databases.directory()).await?;
+    let mut keys = directory_transaction(directory.databases().directory()).await?;
     let fingerprint = fingerprint(
         "revoke credential",
         &[
@@ -544,6 +500,50 @@ impl CredentialError {
     }
 }
 
+/// A request to issue an API credential.
+#[derive(Debug, ToSchema)]
+struct IssueCredential {
+    /// What the credential allows: one or more scopes, each named once.
+    #[schema(min_items = 1)]
+    scopes: Vec<Scope>,
+    /// When the credential stops authenticating, an RFC 3339 time that has
+    /// not passed; it authenticates until revoked when omitted.
+    #[schema(nullable = false)]
+    expires_at: Option<OffsetDateTime>,
+    /// Whether the credential is issued although another of the tenant starts
+    /// attempts already, as to replace that one; `false` when omitted.
+    #[schema(required = false, default = false)]
+    even_if_another_starts_attempts: bool,
+}
+
+impl IssueCredential {
+    fn read(body: Result<Members, ApiError>) -> Result<Self, ApiError> {
+        let mut members = body?;
+        let scopes = members.required("scopes", member::enumerated_set);
+        let expires_at = members.optional("expires_at", member::rfc3339_time);
+        let even_if_another_starts_attempts =
+            members.optional("even_if_another_starts_attempts", member::boolean);
+        members.finish(scopes.map(|scopes| Self {
+            scopes,
+            expires_at,
+            even_if_another_starts_attempts: even_if_another_starts_attempts.unwrap_or(false),
+        }))
+    }
+}
+
+/// An API credential as the request that issued it is answered.
+#[derive(Serialize, ToSchema)]
+struct IssuedCredential {
+    #[serde(flatten)]
+    credential: ApiCredential,
+    /// The secret a client authenticates with, present only in the response
+    /// of the request that issued the credential: a repeat of the request
+    /// with its idempotency key is answered without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    secret: Option<String>,
+}
+
 /// Issues `tenant` the API credential `request` asks for, unless the request
 /// repeats one with its idempotency key, whose credential is returned without
 /// its secret.
@@ -556,7 +556,7 @@ async fn issue_once(
     // Looked up before the key's transaction opens, so that the request
     // holds one connection of the directory's pool at a time.
     let database = tenant_database(directory, tenant).await.map_err(problem)?;
-    let mut keys = directory_transaction(directory.databases.directory()).await?;
+    let mut keys = directory_transaction(directory.databases().directory()).await?;
     let fingerprint = fingerprint(
         "issue credential",
         &[

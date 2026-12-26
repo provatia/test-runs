@@ -445,7 +445,7 @@ async fn a_test_of_a_delivery_being_removed_is_refused_without_listing_it() {
         .as_str()
         .expect("the import holds a test");
     // The removal that a deletion queues, left unprocessed.
-    sqlx::query("UPDATE deliveries SET removal = gen_random_uuid()")
+    sqlx::query("UPDATE deliveries SET removal_job = gen_random_uuid()")
         .execute(&tenant.database())
         .await
         .expect("the delivery is being removed");

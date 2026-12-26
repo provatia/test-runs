@@ -1,7 +1,12 @@
 /** The parts of a question, each with its kind, its text, and its answers. */
 import { type ReactNode, useRef } from "react";
 
-import { Button, OrderedList, Select } from "../../../../components/index.ts";
+import {
+  Button,
+  OrderedList,
+  Select,
+  withMoved,
+} from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
 import { useStrings } from "../../../../locales/localization.tsx";
@@ -19,7 +24,6 @@ import {
   isForEach,
   type Kind,
   type Place,
-  withMoved,
 } from "./asked.ts";
 import { ROWS } from "./fields.tsx";
 import { LookOfAnswers } from "./look-fields.tsx";

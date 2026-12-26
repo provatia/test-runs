@@ -190,3 +190,28 @@ async fn the_250_entries_of_an_examination_come_in_pages_of_100_100_and_50() {
     distinct.dedup();
     assert_eq!(distinct.len(), 250);
 }
+
+/// services/api-conventions#Key reused with a different body
+#[tokio::test]
+async fn a_key_that_admitted_one_room_is_refused_for_another() {
+    let (instance, organization, examination, _) = published_entries(KERNEL, 1).await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{examination}/admission");
+    let admit = async |room: &str| {
+        instance
+            .with_session(Method::POST, &path, &session)
+            .header("Idempotency-Key", "admit-the-morning")
+            .json(&json!({ "room": room }))
+            .send_checked()
+            .await
+    };
+    let first = admit("Hall A").await.json_with(StatusCode::OK);
+
+    let other = admit("Hall B").await;
+
+    let refused = other.json_with(StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refused["code"], "idempotency_key_reused");
+    assert_eq!(admit("Hall A").await.json_with(StatusCode::OK), first);
+}

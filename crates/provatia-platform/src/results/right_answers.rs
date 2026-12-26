@@ -167,7 +167,7 @@ pub(crate) struct RightAnswers {
 impl RightAnswers {
     /// What is told of it to who reads no content, which is nothing where it
     /// has no number, since its title alone names it.
-    pub(crate) fn without_question(self) -> Option<Self> {
+    pub(super) fn without_question(self) -> Option<Self> {
         self.number?;
         Some(Self {
             question: None,
@@ -176,7 +176,7 @@ impl RightAnswers {
     }
 
     /// Whether it names the right option.
-    pub(crate) fn names_key(&self) -> bool {
+    pub(super) fn names_key(&self) -> bool {
         self.question
             .as_ref()
             .is_some_and(|question| question.key.is_some())
@@ -254,7 +254,7 @@ pub(crate) async fn load_counting(
 /// The questions of `examination`, of the organisation `transaction` acts
 /// for, answered right least often, the least first; none until they are
 /// counted.
-pub(crate) async fn list_least_right(
+pub(super) async fn list_least_right(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<RightAnswers>, sqlx::Error> {

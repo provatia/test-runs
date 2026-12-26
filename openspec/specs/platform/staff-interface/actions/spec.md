@@ -197,12 +197,12 @@ An admission or a release of several entries SHALL be of those its control count
 - **THEN** the question is still whether to close it, and its confirmation deletes nothing
 
 #### Scenario: Test changed by two authors
-- **WHEN** an author saves a change of a test of which a colleague has saved a version since
-- **THEN** both versions are kept, and the interface says that the author's is the later of two
+- **WHEN** an author saves a change of version 1 of a test of which a colleague has saved version 2
+- **THEN** both are kept, and the page of the test says that the author's is version 3, and leads to version 2
 
 #### Scenario: Change returned to after a colleague's
 - **WHEN** an author leaves the screen of version 1 of a test half changed, a colleague saves version 2, and the author returns and saves
-- **THEN** the screen says that the change began from version 1, and then that the author's version 3 is the later of two
+- **THEN** the screen says that the change began from version 1, and the page of the test then that the author's is version 3, and leads to version 2
 
 ### Requirement: Refusals are shown where they apply
 When the API refuses a request, the staff interface SHALL keep what the staff member entered and SHALL show each reason beside the field it names, or at the head of the form when it names none. The long forms of a question, a passage, a question set, and a test SHALL show the latter beside the button that saves. A problem of one field alone, such as a number that another candidate has, SHALL stand beside that field, which takes the focus.

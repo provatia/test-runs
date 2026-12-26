@@ -23,7 +23,7 @@ use super::problem::{ApiError, Code, ProblemEntry};
 use crate::access::Scope;
 use crate::database::organization_transaction;
 use crate::id::OrganizationId;
-use crate::kernel::TenantError;
+use crate::kernel::{self, TenantError};
 use crate::organizations::CredentialError;
 use crate::records::Actor;
 use crate::state::ApiState;
@@ -162,6 +162,16 @@ pub(crate) fn failure(error: &RequestError) -> ApiError {
             )
         }
     }
+}
+
+/// What the kernel answered, or `None` when it does not hold what it was asked
+/// for, as [`kernel::if_held`] tells.
+///
+/// # Errors
+///
+/// As [`failure`] answers.
+pub(crate) fn if_held<T>(answered: Result<T, RequestError>) -> Result<Option<T>, ApiError> {
+    kernel::if_held(answered).map_err(|error| failure(&error))
 }
 
 /// The answer to work on the organisation and its tenant that failed: the

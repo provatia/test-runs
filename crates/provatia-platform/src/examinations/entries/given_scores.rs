@@ -23,8 +23,7 @@ use axum::extract::{Path, State};
 use futures_util::{StreamExt, stream};
 use provatia_api::{InvalidField, Members, RequestError, from_path, json_pointer};
 use provatia_kernel_client::{
-    AttemptId, Client, OutcomeScore, ProblemCode, QtiValue, RequestError as KernelError,
-    SupplyScores,
+    AttemptId, Client, OutcomeScore, QtiValue, RequestError as KernelError,
 };
 use provatia_service::log;
 use serde::{Deserialize, Serialize};
@@ -44,7 +43,7 @@ use crate::examinations::endpoints::unknown;
 use crate::examinations::offered_test::read_description;
 use crate::examinations::{self, needs};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
-use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError};
+use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held, supply_scores};
 use crate::marking::corrections;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
@@ -258,9 +257,8 @@ pub(crate) async fn supply(
     if scores.is_empty() {
         return Ok(());
     }
-    let result = match client.get_result_scores(attempt).await {
-        Err(error) if error.is_refused_with(&ProblemCode::NotFound) => return Ok(()),
-        read => read?,
+    let Some(result) = if_held(client.get_result_scores(attempt).await)? else {
+        return Ok(());
     };
     for (outcome, given) in scores {
         let held = result
@@ -272,29 +270,14 @@ pub(crate) async fn supply(
         if is_held && !is_awaited {
             continue;
         }
-        // Of the revision read, so that a request sent twice adds one.
-        let key = provatia_api::fingerprint(
-            "a score from elsewhere",
-            &[
-                attempt.as_str().as_bytes(),
-                &result.revision.to_be_bytes(),
-                outcome.as_bytes(),
-                given.value.0.to_string().as_bytes(),
-            ],
-        );
-        let supplied = SupplyScores {
-            scorer: &given.given_by,
-            explanation: given.reason.as_deref(),
-            scores: &[OutcomeScore {
-                key: None,
-                outcome,
-                value: &given.value,
-            }],
+        let score = OutcomeScore {
+            key: None,
+            outcome,
+            value: &given.value,
         };
-        let key = format!("given-score-{}", base16ct::lower::encode_string(&key));
-        client
-            .supply_external_scores(attempt, &supplied, &key)
-            .await?;
+        let revision = result.revision.to_be_bytes();
+        let by = (&*given.given_by, given.reason.as_deref());
+        supply_scores(client, attempt, &revision, by, &[score]).await?;
     }
     Ok(())
 }

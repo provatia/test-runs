@@ -20,7 +20,7 @@ import {
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
-import { detailsRun } from "../steps/question-screen.ts";
+import { answerEach, detailsRun, optionOf } from "../steps/question-screen.ts";
 import {
   openScoreBoard,
   rankRun,
@@ -29,8 +29,6 @@ import {
 } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 import {
-  answerEach,
-  best,
   COLUMNS,
   expectFullSections,
   least,
@@ -60,9 +58,9 @@ const FURTHER = 30;
  */
 async function takeTest(
   page: Page,
-  chosen: (number: number) => string,
+  chosen: (key: string) => string,
 ): Promise<void> {
-  await answerEach(page, chosen);
+  await answerEach(page, QUESTIONS, chosen);
   await checkAnswers(page);
   await endControl(page).click();
   for (let index = 1; index <= FURTHER; index += 1) {
@@ -112,19 +110,21 @@ test("a candidate of Seleksi Kedinasan takes SKD and Seleksi Lanjutan of PKN STA
   await questionRuns(runs, ani);
 
   // Ani answers every question of SKD with its best option, for 550.
-  await takeTest(ani, best);
+  await takeTest(ani, optionOf);
   await runs.run("score at end", async () => {
     await expect(ani.locator(".score")).toHaveText(/^\s*550\s+of 550\s*$/);
   });
 
-  // Budi answers the first question rightly, and every other with the
+  // Budi answers one question of TWK rightly, and every other with the
   // option that scores least: 5, and 1 for each of the 45 of TKP, for 50.
   // Meanwhile anyone with the address reads the board.
   const budi = await newPage(browser);
   await enterCode(budi, codeOf(BUDI));
   await budi.getByRole("button", { name: "Start" }).click();
   const board = await openScoreBoard(browser, id);
-  await takeTest(budi, (number) => (number === 1 ? best(1) : least(number)));
+  await takeTest(budi, (key) =>
+    key === "TWK-01" ? optionOf(key) : least(key),
+  );
 
   // The results.
   await closeExamination(administrator, id, true);

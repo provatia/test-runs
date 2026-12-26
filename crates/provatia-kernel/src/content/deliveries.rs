@@ -77,7 +77,7 @@ pub(crate) async fn list(
              SELECT ARRAY[version] AS versions, annulled FROM delivery_replacements
              WHERE delivery_id = d.delivery_id AND content_id = $1
              ORDER BY rescoring DESC LIMIT 1) latest ON true
-         WHERE d.removal IS NULL AND ($2::uuid IS NULL OR d.delivery_id < $2)
+         WHERE d.removal_job IS NULL AND ($2::uuid IS NULL OR d.delivery_id < $2)
          ORDER BY d.delivery_id DESC LIMIT $3",
     )
     .bind(item.uuid())

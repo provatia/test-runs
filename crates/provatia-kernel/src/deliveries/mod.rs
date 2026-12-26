@@ -464,7 +464,7 @@ impl DeliveryFilter {
 macro_rules! select_page {
     ($after:literal, $order:literal) => {
         select_deliveries!(
-            "WHERE removal IS NULL AND ($1::uuid IS NULL OR delivery_id ",
+            "WHERE removal_job IS NULL AND ($1::uuid IS NULL OR delivery_id ",
             $after,
             " $1)
                AND ($3::text IS NULL OR state = $3)
@@ -564,7 +564,7 @@ pub(crate) async fn close(
             // second event. The update waits for the starts that locked the
             // row, as `load_open` states.
             sqlx::query_as(concat!(
-                "UPDATE deliveries SET state = $2 WHERE delivery_id = $1 AND state = $3 AND removal IS NULL
+                "UPDATE deliveries SET state = $2 WHERE delivery_id = $1 AND state = $3 AND removal_job IS NULL
                  RETURNING ",
                 delivery_columns!()
             ))
@@ -612,7 +612,7 @@ pub(crate) async fn load(
     id: DeliveryId,
 ) -> Result<Option<Delivery>, sqlx::Error> {
     sqlx::query_as(select_deliveries!(
-        "WHERE delivery_id = $1 AND removal IS NULL"
+        "WHERE delivery_id = $1 AND removal_job IS NULL"
     ))
     .bind(id.uuid())
     .fetch_optional(&mut **transaction)
@@ -633,7 +633,7 @@ pub(crate) async fn load_open(
     id: DeliveryId,
 ) -> Result<Delivery, ApiError> {
     let delivery: Delivery = sqlx::query_as(select_deliveries!(
-        "WHERE delivery_id = $1 AND removal IS NULL FOR SHARE"
+        "WHERE delivery_id = $1 AND removal_job IS NULL FOR SHARE"
     ))
     .bind(id.uuid())
     .fetch_optional(&mut **transaction)
@@ -664,7 +664,7 @@ pub(crate) async fn list_by_test_versions(
     // `unnest` returns, and would read every delivery of the table where its
     // statistics hold those of a few tests.
     let deliveries: Vec<(Uuid, bool)> = sqlx::query_as(
-        "SELECT d.delivery_id, d.removal IS NOT NULL FROM deliveries d
+        "SELECT d.delivery_id, d.removal_job IS NOT NULL FROM deliveries d
          JOIN unnest($1::uuid[], $2::integer[]) AS listed (test_id, test_version) USING (test_id, test_version)
          WHERE d.test_id = ANY($1)
          ORDER BY d.delivery_id",

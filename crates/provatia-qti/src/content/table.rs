@@ -150,16 +150,10 @@ pub enum TableBody {
 
 impl ChildField for TableBody {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let sections: Vec<TableSection> = NamedChildren::read_named(reporter, children, "tbody")?;
-        if !sections.is_empty() {
-            return Ok(TableBody::Sections(sections));
+        if children.first_of(&["tbody", "tr"]) == Some("tr") {
+            return NamedChildren::read_named(reporter, children, "tr").map(TableBody::Rows);
         }
-        let rows: Vec<TableRow> = NamedChildren::read_named(reporter, children, "tr")?;
-        Ok(if rows.is_empty() {
-            TableBody::Sections(sections)
-        } else {
-            TableBody::Rows(rows)
-        })
+        NamedChildren::read_named(reporter, children, "tbody").map(TableBody::Sections)
     }
 }
 

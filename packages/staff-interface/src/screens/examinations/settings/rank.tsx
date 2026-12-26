@@ -10,6 +10,7 @@ import {
   OrderedList,
   Select,
   TextField,
+  withMoved,
 } from "../../../components/index.ts";
 import { AddButtons } from "../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../forms/form.tsx";
@@ -249,14 +250,7 @@ function RankFields({
           moveDownLabel={moveDown}
           movedText={movedTo}
           announcement={announcement}
-          onMove={(from, to) => {
-            const moved = [...chosen];
-            const [item] = moved.splice(from, 1);
-            if (item !== undefined) {
-              moved.splice(to, 0, item);
-              change(moved);
-            }
-          }}
+          onMove={(from, to) => change(withMoved(chosen, from, to))}
         >
           {(outcome, index) => {
             const fault = errorAt(

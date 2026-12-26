@@ -129,7 +129,8 @@ pub struct Event {
 pub struct EventPage {
     /// The events, in the order they were recorded.
     pub data: Vec<Event>,
-    /// The position to read after next.
+    /// The position to read after next: the one given once no event follows
+    /// it, which an empty page of some types does not say.
     pub position: EventPosition,
 }
 

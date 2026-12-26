@@ -138,3 +138,10 @@ An instance SHALL import or export one package at a time, the later ones waiting
 #### Scenario: Four packages imported at once
 - **WHEN** four packages of 120 MB, each of 12 media files of 10 MB, are imported at once on one instance, and each refused with `Retry-After` is sent again after it
 - **THEN** each import is answered with 201, and the instance was not ended for its memory
+
+### Requirement: Import of the largest documents
+On the reference environment, an instance that works on nothing else SHALL answer the import of a package whose documents are near the size that `specs/qti/content-model` "Size of a document" allows within 10 seconds, the time that another import waits for its turn (`specs/kernel/content-repository` "Waiting for content's turn"), though each document names every one of its elements.
+
+#### Scenario: Largest documents of a package
+- **WHEN** a client imports a package of three items, each of 90,000 elements and attributes: a table of 45,000 header cells, one cell of which names each of them five times; a choice interaction of 15,000 choices; and a match interaction of 9,000 choices on each side, the last two with every right answer in their key and their mapping
+- **THEN** the import is answered with 201 within 10 seconds

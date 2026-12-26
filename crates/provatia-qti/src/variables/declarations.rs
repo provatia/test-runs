@@ -5,7 +5,7 @@ use std::fmt;
 
 use super::{AreaMapping, LookupTable, Mapping, Value};
 use crate::diagnostics::{DocumentError, Location};
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Children, Read, Reported, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ElementType, element};
 use crate::simple_types::{FromText, Identifier, Lexical, NonNegative, Views, qti_enumeration};
@@ -101,16 +101,18 @@ macro_rules! value_container {
         impl Child for $type {
             const NAMES: &'static str = $name;
 
-            fn read_next(
+            fn read_child(
                 reporter: &mut Reporter,
-                children: &mut Children<'_>,
+                child: &Element,
+                parent: &Element,
             ) -> Option<Read<Self>> {
-                let element = children.optional($name)?;
-                let read = read_container(reporter, element, children.parent());
-                Some(read.map(|(interpretation, values)| Self {
-                    interpretation,
-                    values,
-                }))
+                child.name.is(Some(QTI), $name).then(|| {
+                    let (interpretation, values) = read_container(reporter, child, parent)?;
+                    Ok(Self {
+                        interpretation,
+                        values,
+                    })
+                })
             }
         }
 
@@ -315,7 +317,8 @@ impl Attributes<'_> {
     fn declared_base_type(&mut self, reporter: &mut Reporter) -> Read<Option<BaseType>> {
         let base_type = self.optional(reporter, "base-type")?;
         let element = self.element();
-        if base_type.is_some() && declared(element, "cardinality") == Some(Cardinality::Record) {
+        if base_type.is_some() && declared(element, "cardinality") == Ok(Some(Cardinality::Record))
+        {
             reporter.report(
                 element.position,
                 format!(
@@ -328,10 +331,12 @@ impl Attributes<'_> {
     }
 }
 
-/// The attribute `name` of `declaration`, unless it is absent or invalid,
-/// which its own reading reports.
-fn declared<T: FromText>(declaration: &Element, name: &str) -> Option<T> {
-    T::from_text(&declaration.attribute(None, name)?.value)
+/// The attribute `name` of `declaration`, unless it is absent. That it is
+/// invalid, its own reading reports.
+fn declared<T: FromText>(declaration: &Element, name: &str) -> Read<Option<T>> {
+    let attribute = declaration.attribute(None, name);
+    let value = attribute.map(|attribute| T::from_text(&attribute.value).ok_or(Reported));
+    value.transpose()
 }
 
 /// Reads the interpretation and the `qti-value` children of `element`, a
@@ -347,17 +352,20 @@ fn read_container(
     attributes.finish(reporter);
     let mut children = Children::new(reporter, element);
     let cardinality = declared(declaration, "cardinality");
-    let declared = declared(declaration, "base-type");
+    let declared = match declared(declaration, "base-type") {
+        Ok(None) if reporter.is_partly_read(declaration.position) => Err(Reported),
+        declared => declared,
+    };
     let values = children.at_least_one(reporter, "qti-value", |reporter, element| {
         let value = Value::read(reporter, element, declared)?;
         match (cardinality, value.base_type, declared) {
-            (Some(Cardinality::Record), ..) if value.field_identifier.is_none() => {
+            (Ok(Some(Cardinality::Record)), ..) if value.field_identifier.is_none() => {
                 reporter.report(
                     element.position,
                     "qti-value of a record needs a field-identifier",
                 );
             }
-            (Some(cardinality), Some(own), Some(declared))
+            (Ok(Some(cardinality)), Some(own), Ok(Some(declared)))
                 if cardinality != Cardinality::Record && own != declared =>
             {
                 reporter.report(
@@ -372,9 +380,9 @@ fn read_container(
         }
         Ok(value)
     });
-    children.finish(reporter);
+    children.finish(reporter)?;
     let (interpretation, values) = (interpretation?, values?);
-    if matches!(cardinality, Some(Cardinality::Single)) && values.len() > 1 {
+    if cardinality == Ok(Some(Cardinality::Single)) && values.len() > 1 {
         reporter.report(
             element.position,
             format!(
@@ -437,6 +445,29 @@ mod tests {
                 "3:86: attribute normal-maximum of qti-outcome-declaration is \"-1\"; expected a number of at least 0",
                 "4:24: qti-value of base type float is \"x\"; expected a number",
             ]
+        );
+    }
+
+    /// qti/content-model#Misspelt base type
+    #[test]
+    fn a_base_type_that_is_not_read_makes_nothing_else_wrong() {
+        let item = |base_type: &str| {
+            format!(
+                "<qti-assessment-item xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"i\" title=\"t\" time-dependent=\"false\">\n<qti-response-declaration identifier=\"R\" cardinality=\"single\" {base_type}>\n<qti-correct-response><qti-value>A</qti-value></qti-correct-response>\n</qti-response-declaration>\n<qti-item-body>\n<qti-choice-interaction response-identifier=\"R\"><qti-simple-choice identifier=\"A\">a</qti-simple-choice></qti-choice-interaction>\n</qti-item-body>\n</qti-assessment-item>"
+            )
+        };
+        let told = |base_type: &str| diagnostics(AssessmentItem::read, &item(base_type));
+        let misspelt = told("base-type=\"identifer\"");
+        assert_eq!(misspelt.len(), 1, "{misspelt:?}");
+        assert!(
+            misspelt[0].starts_with("2:63: attribute base-type of qti-response-declaration is")
+        );
+        let unknown = told("basetype=\"identifier\"");
+        assert_eq!(unknown.len(), 1, "{unknown:?}");
+        assert!(
+            unknown[0].starts_with(
+                "2:63: qti-response-declaration does not allow the attribute basetype"
+            )
         );
     }
 

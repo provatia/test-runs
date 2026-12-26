@@ -360,7 +360,6 @@ pub(crate) enum Kind {
 /// The body an operation takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Body {
-    /// None.
     Empty,
     /// A JSON object, `application/json`.
     Json,

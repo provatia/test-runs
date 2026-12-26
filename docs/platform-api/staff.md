@@ -272,6 +272,8 @@ change "$PROVATIA_PLATFORM_URL/v1/staff-members/$ani" \
 
 An examination the organisation does not hold is refused with 422, naming `/assignments/0/examination`.
 
+An invigilator or a coordinator who [creates an examination](examinations.md#creating-an-examination), and is no administrator, is assigned to the whole of it as it is created, so that they give it its first room. A patch takes that assignment away as any other. Whoever holds 1,000 is given none.
+
 ### Importing staff members
 
 `POST /v1/staff-members/import` takes a file of comma-separated values as the [import of candidate records](candidates.md#importing-candidate-records) does: whole or not at all, with each fault named by its `row` and `column_name`, at most 10,000 rows and 2 MiB, and no `Idempotency-Key`. Its first line is `name,email_address,roles,examination,room`:

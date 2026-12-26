@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { screenAt } from "../../../src/navigation/paths.ts";
+import { SCREEN_PATHS, screenAt } from "../../../src/navigation/paths.ts";
 
 test("a path that names a screen is not taken for a parameter", () => {
   expect(screenAt("/item-bank/import")).toEqual({
@@ -47,4 +47,28 @@ test("a path of no screen, and one whose parameter encodes nothing, have none", 
   expect(screenAt("/elsewhere")).toBeUndefined();
   expect(screenAt("/examinations/exm_1/settings/more")).toBeUndefined();
   expect(screenAt("/examinations/exm_1/marking/100%/rsp_1")).toBeUndefined();
+});
+
+/** The files of the interface as they are written, by their path. */
+const SOURCES = import.meta.glob<string>("../../../src/**/*.{ts,tsx}", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+test("each path that the interface writes out leads to a screen", () => {
+  const written = /["`]((?:\/(?:[\w-]+|\$\{[^{}"`?]*\}))+)/g;
+  const areas = new Set(SCREEN_PATHS.map((path) => path.split("/")[1]));
+  const paths = Object.entries(SOURCES).flatMap(([file, source]) =>
+    [...source.matchAll(written)]
+      .map(([, path = ""]) => ({ file, path }))
+      .filter(({ path }) => areas.has(path.split("/")[1])),
+  );
+  expect(paths.length).toBeGreaterThan(200);
+  expect(
+    paths.filter(
+      ({ path }) =>
+        screenAt(path.replaceAll(/\$\{[^}]*\}/g, "x")) === undefined,
+    ),
+  ).toEqual([]);
 });

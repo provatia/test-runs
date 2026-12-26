@@ -557,6 +557,14 @@ impl<T> Recognized<T> {
             Recognized::Read(read) => Recognized::Read(read.map(convert)),
         }
     }
+
+    /// The result of reading the element, if it is content of the kind.
+    pub(crate) fn read(self) -> Option<Read<T>> {
+        match self {
+            Recognized::Other => None,
+            Recognized::Read(read) => Some(read),
+        }
+    }
 }
 
 /// Reads every child that is left as content of one kind, as `model` admits
@@ -566,16 +574,22 @@ pub(crate) fn read_left<T: Kind>(
     children: &mut Children<'_>,
     model: ContentModel,
 ) -> Read<Vec<T>> {
-    let mut content = Vec::with_capacity(children.left());
-    while let Some(element) = children.next_element() {
-        content.push(recognize_or_reject(
-            reporter,
-            element,
-            children.parent(),
-            model,
-        ));
+    read::all(children.take(|child| T::recognize(reporter, child, model).read()))
+}
+
+/// Reads every child that is left, as [`read_left`] does, where the content
+/// model requires one: what is no content stands for it, and is reported in
+/// its stead.
+pub(crate) fn read_some_left<T: Kind>(
+    reporter: &mut Reporter,
+    children: &mut Children<'_>,
+    model: ContentModel,
+) -> Read<Vec<T>> {
+    let read = read_left(reporter, children, model)?;
+    if read.is_empty() {
+        children.reject_first(reporter, |_| true)?;
     }
-    read::all(content)
+    children.non_empty(reporter, read, "block of content")
 }
 
 /// Reads mixed content: text, and the elements of one kind that `model`
@@ -585,15 +599,10 @@ pub(crate) fn read_mixed<T: Mixed>(
     parent: &Element,
     model: ContentModel,
 ) -> Read<Vec<T>> {
-    let content = parent
-        .content
-        .iter()
-        .map(|node| match node {
-            Node::Text { text, .. } => Ok(T::text(text.clone())),
-            Node::Element(element) => recognize_or_reject(reporter, element, parent, model),
-        })
-        .collect();
-    read::all(content)
+    read::all(parent.content.iter().map(|node| match node {
+        Node::Text { text, .. } => Ok(T::text(text.clone())),
+        Node::Element(element) => recognize_or_reject(reporter, element, parent, model),
+    }))
 }
 
 /// A field that holds the content of a `qti-content-body`: a `Vec` where the
@@ -664,14 +673,9 @@ fn read_include(
     element: &Element,
     model: ContentModel,
 ) -> Read<Include<Flow>> {
-    Include::read(
-        reporter,
-        element,
-        &|reporter, child, _| match Flow::recognize(reporter, child, model) {
-            Recognized::Read(content) => Some(content),
-            Recognized::Other => None,
-        },
-    )
+    Include::read(reporter, element, &|reporter, child, _| {
+        Flow::recognize(reporter, child, model).read()
+    })
 }
 
 /// Reads `element` as content of kind `T` in `parent`, reporting it as not
@@ -682,8 +686,7 @@ fn recognize_or_reject<T: Kind>(
     parent: &Element,
     model: ContentModel,
 ) -> Read<T> {
-    match T::recognize(reporter, element, model) {
-        Recognized::Read(content) => content,
-        Recognized::Other => read::not_allowed(reporter, element, parent),
-    }
+    T::recognize(reporter, element, model)
+        .read()
+        .unwrap_or_else(|| read::not_allowed(reporter, element, parent))
 }

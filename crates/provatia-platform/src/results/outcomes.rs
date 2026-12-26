@@ -19,7 +19,7 @@ use serde_json::Value;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
 
-use super::endpoints::{TestOutcome, completed};
+use super::endpoints::TestOutcome;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change};
@@ -66,7 +66,7 @@ impl NumberType {
 
 /// An outcome of the test that its CAT engine sets, and that staff may give.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct EngineOutcome {
+pub(super) struct EngineOutcome {
     /// The outcome's identifier, such as `THETA`.
     identifier: String,
     /// What the test says it means, its `interpretation`, when it does.
@@ -254,7 +254,7 @@ pub(crate) async fn give(
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let failed = |error| kernel::failure(&error);
-    let result = completed(client.get_result_scores(&attempt).await)?.ok_or_else(unknown)?;
+    let result = kernel::if_held(client.get_result_scores(&attempt).await)?.ok_or_else(unknown)?;
     let scored_by = (&examination.settings.tested().0, result.scored_test_version);
     let description = (state.descriptions)
         .of_test(&client, organization, scored_by)

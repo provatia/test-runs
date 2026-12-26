@@ -5,7 +5,8 @@
 //! them.
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::iter;
 
 use crate::capped_list::CappedList;
 use crate::content_inspection;
@@ -18,7 +19,7 @@ use crate::xml::{self, Attribute, Element, Name, QTI, XML, XSI};
 
 /// The thing read violates the binding, and every violation has been
 /// reported.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Reported;
 
 /// The result of reading: the value, or [`Reported`].
@@ -43,6 +44,9 @@ pub(crate) struct Reporter {
     root: Position,
     /// The attributes of type `ID`, `IDREF`, and `IDREFS` read.
     ids: ElementIds,
+    /// The position of each element with an attribute that was reported in
+    /// place of being read into the model.
+    partly_read: HashSet<Position>,
     /// When recording, each element read, by the position of its start tag,
     /// with whether each of its attributes was read into the model.
     record: Option<HashMap<Position, Vec<bool>>>,
@@ -56,6 +60,7 @@ impl Reporter {
             found: 0,
             root: root.position,
             ids: ElementIds::default(),
+            partly_read: HashSet::new(),
             record: None,
         }
     }
@@ -123,6 +128,13 @@ impl Reporter {
     fn check_ids(&mut self) {
         let ids = std::mem::take(&mut self.ids);
         ids.check(|diagnostic| self.add(diagnostic));
+    }
+
+    /// Whether an attribute of the element at `position` was reported in
+    /// place of being read, so that what the model lacks of the element, the
+    /// document may have under another name.
+    pub(crate) fn is_partly_read(&self, position: Position) -> bool {
+        self.partly_read.contains(&position)
     }
 
     /// Whether no diagnostic has been recorded.
@@ -288,6 +300,7 @@ impl<'e> Attributes<'e> {
             return extensions;
         }
         reporter.record_read(self.element, &self.taken);
+        let found = reporter.found;
         let attributes = self.element.attributes.iter().zip(&self.taken);
         for (index, (attribute, &taken)) in attributes.enumerate() {
             if taken {
@@ -323,6 +336,9 @@ impl<'e> Attributes<'e> {
                 reporter.add(diagnostic);
             }
         }
+        if reporter.found > found {
+            reporter.partly_read.insert(self.element.position);
+        }
         extensions
     }
 
@@ -342,11 +358,15 @@ impl<'e> Attributes<'e> {
 }
 
 /// The child elements of an element whose content is elements only, matched
-/// in order against its content model.
+/// against its content model. Each field in turn takes the children that are
+/// its own, wherever they stand, and [`Children::finish`] reports those out
+/// of place, so that one of them hides neither itself nor the others.
 pub(crate) struct Children<'e> {
     parent: &'e Element,
-    elements: Vec<&'e Element>,
-    next: usize,
+    /// Each child, with the number of the field that took it.
+    elements: Vec<(&'e Element, Option<usize>)>,
+    /// The number of fields that took theirs.
+    fields: usize,
 }
 
 impl<'e> Children<'e> {
@@ -356,8 +376,8 @@ impl<'e> Children<'e> {
         reporter.add_all(parent.stray_text());
         Self {
             parent,
-            elements: parent.elements().collect(),
-            next: 0,
+            elements: parent.elements().map(|child| (child, None)).collect(),
+            fields: 0,
         }
     }
 
@@ -367,7 +387,7 @@ impl<'e> Children<'e> {
         Self {
             parent,
             elements: Vec::new(),
-            next: 0,
+            fields: 0,
         }
     }
 
@@ -376,19 +396,47 @@ impl<'e> Children<'e> {
         self.parent
     }
 
-    /// The local name of the next child, if it is a QTI element.
-    pub(crate) fn next_local(&self) -> Option<&'e str> {
-        qti_local(&self.peek()?.name)
+    /// The children of one field: what `read` makes of each child that no
+    /// field has taken, if it makes something of it. A child is read, and
+    /// taken, when the iterator comes to it.
+    pub(crate) fn take<T>(
+        &mut self,
+        mut read: impl FnMut(&'e Element) -> Option<T>,
+    ) -> impl Iterator<Item = T> {
+        self.fields += 1;
+        let field = self.fields;
+        self.elements
+            .iter_mut()
+            .filter(|(_, taken)| taken.is_none())
+            .filter_map(move |(child, taken)| {
+                let read = read(child)?;
+                *taken = Some(field);
+                Some(read)
+            })
     }
 
-    /// How many children are not matched yet.
-    pub(crate) fn left(&self) -> usize {
-        self.elements.len() - self.next
+    /// The name of the first child that has one of `names` and the parent's
+    /// namespace: where the content model admits either of two contents, the
+    /// one that the parent begins.
+    pub(crate) fn first_of(&self, names: &[&'static str]) -> Option<&'static str> {
+        self.elements.iter().find_map(|(child, _)| {
+            let is_named = |name: &&str| child.name.is(self.parent.name.namespace.as_deref(), name);
+            names.iter().copied().find(is_named)
+        })
     }
 
-    /// The next child, which stays the next.
-    pub(crate) fn peek(&self) -> Option<&'e Element> {
-        self.elements.get(self.next).copied()
+    /// Reports the first child that no field has taken and whose name `is`
+    /// accepts, if there is one, as not allowed.
+    pub(crate) fn reject_first(
+        &mut self,
+        reporter: &mut Reporter,
+        is: impl Fn(&Name) -> bool,
+    ) -> Read<()> {
+        let mut children = self.elements.iter();
+        match children.position(|(child, taken)| taken.is_none() && is(&child.name)) {
+            Some(first) => not_allowed(reporter, self.elements.remove(first).0, self.parent),
+            None => Ok(()),
+        }
     }
 
     /// Reports what is `wrong` with the parent, completing a sentence that
@@ -414,13 +462,18 @@ impl<'e> Children<'e> {
         Ok(read)
     }
 
-    /// The next child, if it is the QTI element named `local`.
-    pub(crate) fn optional(&mut self, local: &str) -> Option<&'e Element> {
-        self.next_if(|name| name.is(Some(QTI), local))
+    /// The children that are the QTI element named `local`.
+    fn named(&mut self, local: &str) -> impl Iterator<Item = &'e Element> {
+        self.take(move |child| child.name.is(Some(QTI), local).then_some(child))
     }
 
-    /// The next child, read with `read`, where the content model requires
-    /// the QTI element named `local`: its absence is reported.
+    /// The child that is the QTI element named `local`, if there is one.
+    pub(crate) fn optional(&mut self, local: &str) -> Option<&'e Element> {
+        self.named(local).next()
+    }
+
+    /// The child that is the QTI element named `local`, read with `read`,
+    /// which the content model requires: its absence is reported.
     pub(crate) fn required<T>(
         &mut self,
         reporter: &mut Reporter,
@@ -433,8 +486,8 @@ impl<'e> Children<'e> {
         }
     }
 
-    /// The next child, read with `read`, where the content model admits
-    /// the QTI element named `local` once or not at all.
+    /// The child that is the QTI element named `local`, read with `read`,
+    /// which the content model admits once or not at all.
     pub(crate) fn read_optional<T>(
         &mut self,
         reporter: &mut Reporter,
@@ -446,21 +499,20 @@ impl<'e> Children<'e> {
             .transpose()
     }
 
-    /// The consecutive children that are the QTI element named `local`, each
-    /// read with `read`.
+    /// The children that are the QTI element named `local`, each read with
+    /// `read`.
     pub(crate) fn each<T>(
         &mut self,
         reporter: &mut Reporter,
         local: &str,
         read: impl Fn(&mut Reporter, &'e Element) -> Read<T>,
     ) -> Read<Vec<T>> {
-        let children = std::iter::from_fn(|| self.optional(local));
-        all(children.map(|child| read(reporter, child)).collect())
+        all(self.named(local).map(|child| read(reporter, child)))
     }
 
-    /// The consecutive children that are the QTI element named `local`, each
-    /// read with `read`, where the content model requires at least one: its
-    /// absence is reported.
+    /// The children that are the QTI element named `local`, each read with
+    /// `read`, where the content model requires at least one: its absence is
+    /// reported.
     pub(crate) fn at_least_one<T>(
         &mut self,
         reporter: &mut Reporter,
@@ -471,38 +523,52 @@ impl<'e> Children<'e> {
         self.non_empty(reporter, read, local)
     }
 
-    /// The next child, if its name satisfies `accepts`.
-    pub(crate) fn next_if(&mut self, accepts: impl Fn(&Name) -> bool) -> Option<&'e Element> {
-        let element = self.peek()?;
-        accepts(&element.name).then(|| {
-            self.next += 1;
-            element
-        })
+    /// Reports each child that no field took, without which the parent
+    /// cannot be built, and each that was read though it stands out of the
+    /// order of the fields.
+    pub(crate) fn finish(&mut self, reporter: &mut Reporter) -> Read<()> {
+        let mut whole = Ok(());
+        self.elements.retain(|(child, field)| {
+            if field.is_none() {
+                whole = not_allowed(reporter, child, self.parent);
+            }
+            field.is_some()
+        });
+        for child in out_of_order(&self.elements) {
+            reporter.add(child.not_allowed_in(self.parent));
+        }
+        whole
     }
+}
 
-    /// The next child with what `read` makes of its name, if `read` makes
-    /// something of it.
-    pub(crate) fn next_with<T>(
-        &mut self,
-        read: impl Fn(&Name) -> Option<T>,
-    ) -> Option<(&'e Element, T)> {
-        let element = self.peek()?;
-        let value = read(&element.name)?;
-        self.next += 1;
-        Some((element, value))
+/// Those of `children`, each with its place, that stand out of order: the
+/// fewest without which the others are in order, and the later of two that
+/// have each other's place.
+pub(crate) fn out_of_order<T, P: Ord>(children: &[(T, P)]) -> Vec<&T> {
+    if children.is_sorted_by_key(|(_, place)| place) {
+        return Vec::new();
     }
-
-    /// The next child, whatever it is.
-    pub(crate) fn next_element(&mut self) -> Option<&'e Element> {
-        self.next_if(|_| true)
-    }
-
-    /// Reports every child not matched.
-    pub(crate) fn finish(&self, reporter: &mut Reporter) {
-        for element in &self.elements[self.next..] {
-            reporter.add(element.not_allowed_in(self.parent));
+    // The longest row of children in order, from the last child to the
+    // first: `rows` holds, for each length, the child of the latest place
+    // that begins a row of it, and `next` what follows each child in its row.
+    let mut rows: Vec<usize> = Vec::new();
+    let mut next = vec![None; children.len()];
+    for (index, (_, place)) in children.iter().enumerate().rev() {
+        let length = rows.partition_point(|&first| children[first].1 >= *place);
+        next[index] = length.checked_sub(1).map(|shorter| rows[shorter]);
+        match rows.get_mut(length) {
+            Some(first) => *first = index,
+            None => rows.push(index),
         }
     }
+    let mut in_order = vec![false; children.len()];
+    for index in iter::successors(rows.last().copied(), |&index| next[index]) {
+        in_order[index] = true;
+    }
+    let placed = children.iter().zip(in_order);
+    placed
+        .filter_map(|((child, _), in_order)| (!in_order).then_some(child))
+        .collect()
 }
 
 /// Reports the content of an element whose type admits none, whitespace
@@ -562,18 +628,26 @@ pub(crate) fn not_allowed<T>(
 }
 
 /// Collects the results of reading repeated children, which is reported
-/// when any child is. The room a list reserves beyond its items, four for
-/// the first, is given back: a table of one cell a row took twice the memory
-/// with it.
-pub(crate) fn all<T>(read: Vec<Read<T>>) -> Read<Vec<T>> {
-    let mut all: Vec<T> = read.into_iter().collect::<Read<_>>()?;
+/// when any child is. The list is as long as it can be from the first item,
+/// since one that grows holds its items twice while it does, and a hostile
+/// document has many. The room it does not need is given back: a table of
+/// one cell a row took twice the memory with it.
+pub(crate) fn all<T>(mut read: impl Iterator<Item = Read<T>>) -> Read<Vec<T>> {
+    let Some(first) = read.next() else {
+        return Ok(Vec::new());
+    };
+    let mut all = Vec::with_capacity(1 + read.size_hint().1.unwrap_or_default());
+    all.push(first);
+    all.extend(read);
+    let mut all: Vec<T> = all.into_iter().collect::<Read<_>>()?;
     all.shrink_to_fit();
     Ok(all)
 }
 
 /// Reads a document from its tree, `element`, whose root is to be the
 /// element `root` in `namespace`, with `read`, checks the assets it refers
-/// to, then checks the model with `validate` once it has been built.
+/// to, then checks the model with `validate` once it has been built. Until
+/// then, what a reference names may stand in what could not be read.
 pub(crate) fn tree<T>(
     element: &Element,
     namespace: &str,
@@ -587,6 +661,9 @@ pub(crate) fn tree<T>(
         return Err(reporter.into_error());
     }
     let model = read(&mut reporter, element);
+    if model.is_err() {
+        reporter.leave_references();
+    }
     reporter.check_ids();
     content_inspection::check_assets(&mut reporter, element);
     if let Ok(model) = &model {
@@ -638,5 +715,59 @@ impl PartialOrd for Found {
 impl Ord for Found {
     fn cmp(&self, other: &Self) -> Ordering {
         self.order.cmp(&other.order)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn as_few_children_as_can_be_are_out_of_order() {
+        for length in 0..=6 {
+            for row in 0..3_usize.pow(length) {
+                let children: Vec<_> = (0..length)
+                    .map(|child| (child, row / 3_usize.pow(child) % 3))
+                    .collect();
+                let is_in_order = |out: &dyn Fn(u32) -> bool| {
+                    let others = children.iter().filter(|(child, _)| !out(*child));
+                    others.is_sorted_by_key(|(_, place)| place)
+                };
+                let found = out_of_order(&children);
+                assert!(
+                    is_in_order(&|child| found.contains(&&child)),
+                    "{children:?}"
+                );
+                let fewest = (0..1_u32 << length)
+                    .filter(|set| is_in_order(&|child| set >> child & 1 == 1))
+                    .map(u32::count_ones)
+                    .min();
+                assert_eq!(
+                    Some(found.len()),
+                    fewest.map(|it| it as usize),
+                    "{children:?}"
+                );
+            }
+        }
+        assert_eq!(out_of_order(&[("a", 2), ("b", 1), ("c", 3)]), [&"b"]);
+    }
+
+    #[test]
+    fn each_field_looks_once_at_each_child_no_other_has_taken() {
+        let looks = |pairs: usize| {
+            let text = format!("<a>{}</a>", "<c/><b/>".repeat(pairs));
+            let parent = xml::parse(&text).expect("the document is well-formed");
+            let mut children = Children::new(&mut Reporter::new(&parent), &parent);
+            let mut looks = 0;
+            for name in ["b", "c"] {
+                let taken = children.take(|child| {
+                    looks += 1;
+                    (child.name.local == name).then_some(())
+                });
+                assert_eq!(taken.count(), pairs);
+            }
+            looks
+        };
+        assert_eq!((looks(100), looks(200)), (300, 600));
     }
 }

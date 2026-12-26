@@ -1,30 +1,20 @@
 //! The assessment platform's metrics: its sign-ins by outcome; the failures
-//! of queued rows by kind of work; the entries waiting, which every instance
-//! reads from its database every `GAUGES_READ_INTERVAL` and reports as last
-//! read; and how far behind each organisation's event log the follower is,
-//! from when its last successful read found the log read up to. Its requests
-//! to the kernel are counted by `provatia-kernel-client`, and the use of its
-//! connections to the database by `provatia-service`.
+//! of queued rows by kind of work; and how far behind each organisation's event
+//! log the follower is, from when its last successful read found the log read
+//! up to. Its requests to the kernel are counted by `provatia-kernel-client`,
+//! and the use of its connections to the database by `provatia-service`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::Duration;
 
 use opentelemetry::metrics::Counter;
 use opentelemetry::{KeyValue, global};
 use provatia_service::telemetry::SCOPE;
-use provatia_service::transactions::unless_server_gone;
-use provatia_service::{Background, is_database_unavailable, log};
+use provatia_service::{is_database_unavailable, log};
 use serde_json::json;
-use sqlx::PgPool;
 use time::OffsetDateTime;
 
-use crate::database::directory_transaction;
 use crate::id::OrganizationId;
-
-/// How often each instance reads the entries waiting, so that an export
-/// carries values at most this old, as the kernel reads its gauges.
-const GAUGES_READ_INTERVAL: Duration = Duration::from_secs(5);
 
 /// The sign-ins, by outcome.
 static SIGN_INS: LazyLock<Counter<u64>> = LazyLock::new(|| {
@@ -96,7 +86,8 @@ pub(crate) fn log_unmeasured(message: &str, error: &sqlx::Error) {
 
 /// Up to when each organisation's event log is known to be read: the time
 /// its last successful read returned an empty page, or the time of the
-/// first event that read returned. Copies share the readings.
+/// first event that read returned; for a log no read of which has succeeded,
+/// the time the first failed. Copies share the readings.
 #[derive(Debug, Clone, Default)]
 pub struct Lags(Arc<Mutex<HashMap<OrganizationId, OffsetDateTime>>>);
 
@@ -122,7 +113,7 @@ impl Lags {
 }
 
 /// The lag of one organisation, reported while its follower holds this, from
-/// the first reading on.
+/// the first read on, whether it succeeds or fails.
 #[derive(Debug)]
 pub(crate) struct Lag {
     lags: Lags,
@@ -130,13 +121,20 @@ pub(crate) struct Lag {
 }
 
 impl Lag {
-    /// Records that the event log is read up to `read_up_to`.
-    pub(crate) fn record(&self, read_up_to: OffsetDateTime) {
+    /// Records that a read returned events, the first of them recorded at
+    /// `first`, or none, up to the log's end.
+    pub(crate) fn record(&self, first: Option<OffsetDateTime>) {
         let mut lags = self.lags.0.lock().unwrap_or_else(PoisonError::into_inner);
-        lags.insert(self.organization, read_up_to);
+        lags.insert(self.organization, first.unwrap_or_else(now));
     }
 
-    /// Reports none until the next reading.
+    /// Records that a read failed: a lag not reported yet is counted from now.
+    pub(crate) fn record_failure(&self) {
+        let mut lags = self.lags.0.lock().unwrap_or_else(PoisonError::into_inner);
+        lags.entry(self.organization).or_insert_with(now);
+    }
+
+    /// Reports none until the next read.
     pub(crate) fn forget(&self) {
         let mut lags = self.lags.0.lock().unwrap_or_else(PoisonError::into_inner);
         lags.remove(&self.organization);
@@ -149,34 +147,23 @@ impl Drop for Lag {
     }
 }
 
-/// Registers the gauges of the entries waiting, which it starts reading from
-/// `pool`, and of the follower's `lags`.
-pub(crate) fn start_gauges(pool: PgPool, lags: Lags) -> Background {
-    // `None` before the first read, and after a read failed.
-    let waiting: Arc<Mutex<Option<i64>>> = Arc::default();
-    let meter = global::meter(SCOPE);
-    let counted = Arc::clone(&waiting);
-    meter
-        .i64_observable_gauge("provatia.platform.entries.waiting")
-        .with_unit("{entry}")
-        .with_description("Entries waiting to be admitted")
-        .with_callback(move |observer| {
-            if let Some(count) = *counted.lock().unwrap_or_else(PoisonError::into_inner) {
-                observer.observe(count, &[]);
-            }
-        })
-        .build();
-    meter
+/// The time from which a lag is counted, and at which it is reported.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the lag is counted from the time the kernel gives an event, which this database does not keep"
+)]
+fn now() -> OffsetDateTime {
+    OffsetDateTime::now_utc()
+}
+
+/// Registers the gauge of the follower's `lags`.
+pub(crate) fn register_lag_gauge(lags: Lags) {
+    global::meter(SCOPE)
         .f64_observable_gauge("provatia.platform.event_log.lag")
         .with_unit("s")
         .with_description("How far behind each organisation's event log the last read was")
         .with_callback(move |observer| {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the lag is counted from the time the kernel gives an event, which this database does not keep"
-            )]
-            let now = OffsetDateTime::now_utc();
-            for (organization, seconds) in lags.readings(now) {
+            for (organization, seconds) in lags.readings(now()) {
                 observer.observe(
                     seconds,
                     &[KeyValue::new("organization", organization.to_string())],
@@ -184,33 +171,6 @@ pub(crate) fn start_gauges(pool: PgPool, lags: Lags) -> Background {
             }
         })
         .build();
-    Background::start(keep_reading(pool, waiting))
-}
-
-/// Reads the entries waiting from `pool` into `waiting` every
-/// [`GAUGES_READ_INTERVAL`], logging a read that fails.
-async fn keep_reading(pool: PgPool, waiting: Arc<Mutex<Option<i64>>>) {
-    loop {
-        let read = match unless_server_gone(count_waiting(&pool)).await {
-            Ok(count) => Some(count),
-            Err(error) => {
-                log_unmeasured("the entries waiting cannot be read", &error);
-                None
-            }
-        };
-        *waiting.lock().unwrap_or_else(PoisonError::into_inner) = read;
-        tokio::time::sleep(GAUGES_READ_INTERVAL).await;
-    }
-}
-
-/// The entries waiting, over every organisation.
-async fn count_waiting(pool: &PgPool) -> Result<i64, sqlx::Error> {
-    let mut transaction = directory_transaction(pool).await?;
-    let count = sqlx::query_scalar("SELECT provatia_platform_entries_waiting()")
-        .fetch_one(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
-    Ok(count)
 }
 
 #[cfg(test)]

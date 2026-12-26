@@ -573,6 +573,16 @@ stateDiagram-v2
 
 `packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. The [local start](../README.md#run-the-whole-system-locally), `pnpm serve-local`, serves it with the sample test, and prints its address.
 
+## Growth
+
+A question is loaded as the candidate comes to it, and takes the place of the one before. An answer, a play, and a move send as many requests in a test of a hundred questions as in one of ten. What does grow:
+
+| Grows | With |
+|---|---|
+| What the kernel answers to the opening and to each move, and the list of questions once it is open | The questions the candidate may go to, each named by its key, with whether it is answered and the label of the option chosen |
+| The review, which one request brings whole | The questions it shows, each with its text and its answer |
+| What the device holds | The answers the kernel has not acknowledged, and the candidate's highlights, 500 at most, which take about 2 MB when each has a full note |
+
 ## Sources
 
 | Fact | Source |

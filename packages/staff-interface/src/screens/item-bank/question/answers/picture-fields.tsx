@@ -102,6 +102,7 @@ export function Labels({
           <RightWord
             label={onPicture.wordOf(number)}
             bank={bank}
+            language={language}
             value={word}
             onChange={(chosen) => {
               onChange({

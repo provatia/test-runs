@@ -211,7 +211,6 @@ fn position_bits(position: &Value) -> u128 {
         })
 }
 
-/// The types of the events of `page`.
 fn types(page: &Value) -> Vec<&str> {
     data(page)
         .iter()
@@ -407,6 +406,70 @@ async fn a_filtered_read_answers_with_the_position_of_the_last_event_it_examined
     );
 }
 
+/// The completions after `after`, waiting up to `wait` seconds.
+async fn read_completions(client: &TenantClient, after: &str, wait: u64) -> Value {
+    let query = [
+        ("after", after.to_owned()),
+        ("types", "attempt.completed".to_owned()),
+        ("wait", wait.to_string()),
+    ];
+    let response = client
+        .send(client.request(Method::GET, "/v1/events").query(&query))
+        .await;
+    assert_eq!(response.status, StatusCode::OK);
+    response.json()
+}
+
+/// An attempt completed after 10,005 events of another type, which would take
+/// the API longer than a test may, and the position before them.
+async fn completed_behind_others() -> (CandidateAttempt, String) {
+    let attempt = attempt().await;
+    let client = &attempt.tenant.client;
+    let before = latest_position(client, 2).await;
+    sqlx::query(
+        "INSERT INTO events (tenant_id, type, actor, resource_type, resource_id, state, preview)
+         SELECT $1, 'delivery.removed', 'kernel', 'delivery', gen_random_uuid(), '{}', false
+         FROM generate_series(1, 10005)",
+    )
+    .bind(tenant_id(client).uuid())
+    .execute(&attempt.tenant.database())
+    .await
+    .expect("the events are recorded");
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    (attempt, before)
+}
+
+/// kernel/events#Filtered read of a long log
+#[tokio::test]
+async fn a_filtered_read_examines_10_000_events_and_the_next_goes_on_after_them() {
+    let (attempt, before) = completed_behind_others().await;
+    let client = &attempt.tenant.client;
+    let first = read_completions(client, &before, 0).await;
+    assert_eq!(data(&first), [] as [Value; 0]);
+    let examined = first["position"].as_str().expect("a position");
+    let mut following = vec!["delivery.removed"; 5];
+    following.extend(["attempt.completed", "result.created", "result.finalized"]);
+    assert_eq!(
+        types(&read_events(client, Some(examined), 8).await),
+        following
+    );
+    let second = read_completions(client, examined, 0).await;
+    assert_eq!(types(&second), ["attempt.completed"]);
+    let end = second["position"].as_str().expect("a position");
+    assert_eq!(
+        read_completions(client, end, 0).await,
+        json!({ "data": [], "position": end })
+    );
+}
+
+/// kernel/events#Event far behind others
+#[tokio::test]
+async fn a_filtered_read_that_waits_goes_on_until_it_finds_an_event() {
+    let (attempt, before) = completed_behind_others().await;
+    let read = read_completions(&attempt.tenant.client, &before, WAIT_SECONDS);
+    assert_eq!(types(&woken(read).await), ["attempt.completed"]);
+}
+
 /// kernel/events#Failed operation
 #[tokio::test]
 async fn a_start_refused_in_a_closed_delivery_records_no_event() {
@@ -598,7 +661,6 @@ async fn no_event_holds_candidate_data() {
     assert_eq!(disclosed(&sensitive, &rows), Vec::<String>::new());
 }
 
-/// The tenant of `client`.
 fn tenant_id(client: &TenantClient) -> TenantId {
     client
         .tenant()

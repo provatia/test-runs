@@ -181,9 +181,9 @@ test.each([
             marks: [
               {
                 id: "mrk_1",
-                marker: "stf_1",
+                marked_by: "stf_1",
                 values: given,
-                recorded_at: "2027-02-01T09:00:00Z",
+                marked_at: "2027-02-01T09:00:00Z",
               },
             ],
           }

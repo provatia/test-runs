@@ -73,7 +73,7 @@ flowchart LR
 
 The declaration of an element is one statement after its struct, `element!`, which says what each field holds: an attribute, a group of them, or children. Reading, writing, and the walk over content follow from it. `src/element/statement.rs` explains the statement, and its test shows one with what follows from it. A new element takes its struct, its statement, and its name in each enum of what may stand where it does. An element that no statement fits implements `ElementType` by hand.
 
-A rejected document comes back with its first `MAX_DIAGNOSTICS_REPORTED` violations in document order, and the count of the rest. A value a violation quotes is cut by `excerpt` to its first `MAX_QUOTED_BYTES`, 1,024 bytes.
+A rejected document comes back with its first `MAX_DIAGNOSTICS_REPORTED` violations in document order, and the count of the rest. What cannot be judged because of one of them, such as a reference to an element that could not be read, is not reported with it. A value a violation quotes is cut by `excerpt` to its first `MAX_QUOTED_BYTES`, 1,024 bytes.
 
 ### What a model keeps
 
@@ -167,6 +167,7 @@ The library resolves no file. `describe`, and reading a test with its documents,
 | `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, and the selections and orderings a vendor extends, each with its position |
 | `value_types` | The rejection of a rule whose expression gives no value its variable holds and of a comparison of values of two types, each with what to write, and the type of each expression |
 | `unmatched_keys` | The keys that no candidate can give and those of more answers than a candidate can give, the items that score nobody, and that of the items of `qti-examples`, the conformance fixtures, and `content/` one alone is reported, an example whose key has a pair the wrong way round |
+| `out_of_place` | That an element out of place is reported once, and nothing on its account |
 | `unsafe_markup` | The rejection of markup that would run script |
 | `element_ids` | The IDs of a document, and the references to them |
 | `asset_references` | The files a document names, and their references rewritten |

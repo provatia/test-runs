@@ -230,8 +230,8 @@ test("three questions are shown as they were read, and saved once the right opti
   await expect
     .poll(() => rowsOf(host))
     .toEqual([
-      [words.numbered(1), words.isRight("B")],
-      [words.numbered(2), words.isRight("B")],
+      [words.numbered(1), words.areRight("B", 1)],
+      [words.numbered(2), words.areRight("B", 1)],
       [words.numbered(3), words.noAnswer],
     ]);
 
@@ -280,8 +280,8 @@ test("a question is shown as candidates will see it once its row is opened, with
   await expect
     .poll(() => rowsOf(host))
     .toEqual([
-      [words.numbered(7), words.isRight("B")],
-      [words.numbered(8), words.isRight("B") + words.withExplanation],
+      [words.numbered(7), words.areRight("B", 1)],
+      [words.numbered(8), words.areRight("B", 1) + words.withExplanation],
     ]);
   const [first, second] = [7, 8].map((number) =>
     rowOf(host, words.numbered(number)),
@@ -362,21 +362,50 @@ test("a question that stands twice is said to be saved once", async () => {
 });
 
 /** platform/staff-interface/questions#Answer that names two letters */
-test("an answer that names two letters is said beside its question, which is saved once one is chosen", async () => {
+test("a question whose answer names two letters shows both chosen, and is saved with several answers at no cost", async () => {
+  window.history.replaceState(null, "", "?points=4&wrong_costs=1");
+  onTestFinished(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+  const { stored } = bank();
+  const { host, field } = open();
+  paste(field, "Which hold iron?\nA. Mars\nB. Gold\nC. Rust\nAnswer: C, A");
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([[words.numbered(1), words.areRight("A and C", 2)]]);
+  const choices = page.elementLocator(host).getByRole("checkbox");
+  await expect
+    .poll(() =>
+      choices.elements().map((each) => (each as HTMLInputElement).checked),
+    )
+    .toEqual([true, false, true]);
+  press(buttonOf(host, words.save(1)));
+  await expect.poll(() => host.textContent).toContain(words.done(1));
+  const [question] = [...stored.values()];
+  expect(question).toMatchObject({
+    kind: "several_answers",
+    right: ["A", "C"],
+    points: 4,
+  });
+  expect(question).not.toHaveProperty("wrong_costs");
+});
+
+/** platform/staff-interface/questions#Answer that leaves open which option it names */
+test("an answer that names one letter or another is said beside its question, which is saved once one is chosen", async () => {
   const { stored } = bank();
   const { host, field } = open();
   // One without a number is called by its place.
-  paste(field, "Which is red?\nA. Venus\nB. Mars\nAnswer: A and B");
+  paste(field, "Which is red?\nA. Venus\nB. Mars\nAnswer: A or B");
   await expect
     .poll(() => rowsOf(host)[0]?.[1])
-    .toContain(words.unclearAnswer("A and B"));
+    .toContain(words.unclearAnswer("A or B"));
   expect(rowsOf(host)[0]?.[0]).toBe(words.numbered(1));
   expect(host.textContent).not.toContain(words.chooseRule);
   await userEvent.selectOptions(
     host.querySelector("section select") ?? host,
     "B",
   );
-  expect(host.textContent).not.toContain(words.unclearAnswer("A and B"));
+  expect(host.textContent).not.toContain(words.unclearAnswer("A or B"));
   press(buttonOf(host, words.save(1)));
   await expect.poll(() => host.textContent).toContain(words.done(1));
   expect([...stored.values()]).toMatchObject([{ right: "B" }]);
@@ -439,9 +468,9 @@ test("saving again after the network failed, in a browser that was killed, repea
     .toBe(false);
   press(buttonOf(host, words.save(100)));
   await expect
-    .poll(() => host.textContent, { timeout: 20_000 })
-    .toContain(words.keptOf(40, 100));
-  expect(host.querySelector("[role=alert]")).not.toBeNull();
+    .poll(() => host.querySelector("[role=alert]"), { timeout: 20_000 })
+    .not.toBeNull();
+  expect(host.textContent).toContain(words.keptOf(40, 100));
 
   const again = open().host;
   expect(again.textContent).toContain(COMMON.restored);
@@ -468,7 +497,7 @@ test("a question that was changed after it was saved is saved again as its next 
     `${THREE}\nAnswer: A`.replace("Saturn\nAnswer: B", "Saturn\nAnswer: A"),
   );
   await expect.poll(() => host.textContent).toContain(words.keptOf(1, 3));
-  expect(rowsOf(host)[1]?.[1]).toBe(words.isRight("A"));
+  expect(rowsOf(host)[1]?.[1]).toBe(words.areRight("A", 1));
   press(buttonOf(host, words.saveOthers(2)));
   await expect.poll(() => host.textContent).toContain(words.done(3));
   expect(stored.size).toBe(3);
@@ -515,12 +544,12 @@ test("a picture that comes with a question is stored, shown in its place, and sa
   await expect
     .poll(() => rowsOf(host))
     .toEqual([
-      [words.numbered(1), words.isRight("B")],
+      [words.numbered(1), words.areRight("B", 1)],
       [
         words.numbered(2),
-        `${words.isRight("B")} \u00b7 ${words.isUndescribed}`,
+        `${words.areRight("B", 1)} \u00b7 ${words.isUndescribed}`,
       ],
-      [words.numbered(3), words.isRight("A")],
+      [words.numbered(3), words.areRight("A", 1)],
     ]);
   await expect
     .poll(() => (buttonOf(host, words.save(3)) as HTMLButtonElement).disabled)
@@ -582,8 +611,11 @@ test("a question of pictures that only decorate is not saved, since nothing name
     await drawn();
   }
   expect(decorating().every(({ checked }) => checked)).toBe(true);
+  const save = buttonOf(host, words.save(1)) as HTMLButtonElement;
+  // The last of the pictures may still be on its way.
+  await expect.poll(() => save.disabled).toBe(false);
   expect(rowsOf(host)[0]?.[1]).toContain(words.isUndescribed);
-  press(buttonOf(host, words.save(1)));
+  press(save);
   await drawn();
   expect(stored.size).toBe(0);
 });
@@ -790,7 +822,8 @@ test("a question saved without its picture is in the list though the saving afte
   paste(field, `${THREE}\nAnswer: A`, WITH_LOSSES);
   await expect.poll(() => host.textContent).toContain(words.found(3));
   press(buttonOf(host, words.save(3)));
-  await expect.poll(() => host.textContent).toContain(words.keptOf(2, 3));
+  await expect.poll(() => host.querySelector("[role=alert]")).not.toBeNull();
+  expect(host.textContent).toContain(words.keptOf(2, 3));
   expect(lossesOf(open().host).map(({ textContent }) => textContent)).toEqual([
     "Which is this?",
   ]);
@@ -974,7 +1007,7 @@ test("an essay is shown with what its markers read, and saved without a right op
     .poll(() => rowsOf(host))
     .toEqual([
       [words.numbered(1), essay + words.withGuide + words.withExplanation],
-      [words.numbered(2), words.isRight("B")],
+      [words.numbered(2), words.areRight("B", 1)],
     ]);
   const first = page.elementLocator(rowOf(host, words.numbered(1)));
   for (const shown of [

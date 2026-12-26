@@ -13,7 +13,7 @@ use std::sync::Arc;
 use crate::content::{ContentModel, Kind, Recognized, walk_fields, walk_variants};
 use crate::diagnostics::Location;
 use crate::element::Child;
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Read, Reporter};
 use crate::element::unsafe_markup;
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::simple_types::ExtensionAttribute;
@@ -179,10 +179,8 @@ impl ExtensionElement {
 impl Child for ExtensionElement {
     const NAMES: &'static str = "element of another namespace";
 
-    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
-        children
-            .next_if(|name| read::is_outside(name, QTI))
-            .map(|element| Ok(Self::read(reporter, element)))
+    fn read_child(reporter: &mut Reporter, child: &Element, _: &Element) -> Option<Read<Self>> {
+        read::is_outside(&child.name, QTI).then(|| Ok(Self::read(reporter, child)))
     }
 }
 

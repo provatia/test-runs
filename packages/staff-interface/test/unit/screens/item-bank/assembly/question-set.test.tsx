@@ -7,6 +7,7 @@ import { page, userEvent } from "vitest/browser";
 import { ReadsOfScreen } from "../../../../../src/api/reads.tsx";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
+import { ENGLISH as TEXT_EDITOR } from "../../../../../src/locales/text-editor/english.ts";
 import {
   ChangedQuestionSet,
   NewQuestionSet,
@@ -15,6 +16,7 @@ import {
   ChangedTest,
   NewAssembly,
 } from "../../../../../src/screens/item-bank/assembly/screens.tsx";
+import { mathmlOf } from "../../../../../src/screens/item-bank/question/formula/convert.ts";
 import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -26,6 +28,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
+import { paste } from "../question/text/support.tsx";
 
 const { assembly, questionSet: words } = ITEM_BANK;
 
@@ -101,6 +104,36 @@ test("a question set added to a test leaves the focus at the button that adds an
   const title = host.querySelector<HTMLElement>("[name=title]");
   await addSet("Essays", () => title?.focus());
   expect(document.activeElement).toBe(title);
+});
+
+/** platform/staff-interface/questions#Instructions with a formula that cannot be read */
+test("a question set is not sent while its instructions hold a formula that cannot be read", async () => {
+  const sent: string[] = [];
+  answerRequests((path) => {
+    sent.push(path);
+    return { data: [] };
+  });
+  const { host } = showScreen(<NewQuestionSet />);
+  await userEvent.fill(
+    page.getByRole("textbox", { name: words.title }),
+    "Mars",
+  );
+  await userEvent.click(page.getByText(assembly.itemSettings, { exact: true }));
+  const instructions = page.getByRole("textbox", {
+    name: assembly.instructions,
+  });
+  await expect.element(instructions).toBeVisible();
+  paste(
+    instructions.element() as HTMLElement,
+    `<p>${mathmlOf(String.raw`\unknown`)}</p>`,
+  );
+  await drawn();
+  buttonOf(host, words.save).click();
+  await expect
+    .poll(() => host.textContent)
+    .toContain(assembly.rules.instructions);
+  expect(host.textContent).toContain(TEXT_EDITOR.unreadFormula);
+  expect(sent).not.toContain("/v1/question-sets");
 });
 
 test("a refused question set shows each reason at what it is of, and keeps what was entered", async () => {
@@ -330,7 +363,7 @@ test.for<[string, (id: string) => ReactNode]>([
   ["a test", (id) => <ChangedTest id={id} />],
   ["a question set", (id) => <ChangedQuestionSet id={id} />],
 ])(
-  "a change of %s is shown for no other, and returned to says the version it was begun from, and once saved that a colleague's is before it",
+  "a change of %s is shown for no other, and returned to says the version it was begun from, by which the page of what is saved knows a colleague's",
   async ([, screen]) => {
     let version = 1;
     answerRequests((path, body) => {
@@ -374,6 +407,8 @@ test.for<[string, (id: string) => ReactNode]>([
     await expect.poll(() => title()?.value).toBe("Moons");
     expect(host.textContent).toContain(assembly.revisePurpose(1));
     buttonOf(host, assembly.submitRevision(3)).click();
-    await expect.poll(() => host.textContent).toContain(assembly.savedAfter(3));
+    await expect
+      .poll(() => window.location.pathname + window.location.search)
+      .toBe("/item-bank/saved?changed=1");
   },
 );

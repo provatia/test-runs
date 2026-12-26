@@ -10,23 +10,23 @@
 //! scores the kernel refuses, as when a rescoring has narrowed the range of
 //! an outcome, is kept with why, and counts as none from then on.
 
-use provatia_api::fingerprint;
-use provatia_kernel_client::{
-    Client, OutcomeScore, ProblemCode, QtiValue, RequestError, SupplyScores,
-};
+use provatia_kernel_client::{Client, OutcomeScore, ProblemCode, QtiValue, RequestError};
+use provatia_qti::decimal;
 use provatia_service::log;
 use serde_json::json;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
 use super::corrections::{self, Correction};
-use super::marks::{self, Mark, OutcomeValues};
-use super::settings::MarkingSettings;
+use super::marks::{self, Mark};
+use super::outcome_values::OutcomeValues;
+use super::settings::{MarkingSettings, Resolution};
 use super::{HeldResponse, ResponseState};
 use crate::cohort_scoring;
+use crate::decimals::settled;
 use crate::examinations;
 use crate::id::{OrganizationId, ResponseToMarkId};
-use crate::kernel::{SCORES_A_REQUEST, Tenant, TenantError};
+use crate::kernel::{Tenant, TenantError, if_held, supply_scores};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor};
@@ -48,12 +48,47 @@ pub(crate) fn scores(settings: MarkingSettings, marks: &[Mark]) -> Option<Outcom
             .values
             .iter()
             .map(|(outcome, value)| {
-                let score = resolution.resolve(tolerance, value, second.values.get(outcome)?)?;
-                Some((outcome.clone(), score))
+                let two = (value, second.values.get(outcome)?);
+                Some((outcome.clone(), resolved(two, tolerance, resolution)?))
             })
             .collect(),
         (_, marks) => marks.last().map(|mark| mark.values.clone()),
     }
+}
+
+/// The score that two marks of one outcome give by `resolution` when they
+/// differ by no more than `tolerance`; `None` when they differ by more, and when
+/// the mean of two whole numbers is none.
+fn resolved(
+    (first, second): (&QtiValue, &QtiValue),
+    tolerance: f64,
+    resolution: Resolution,
+) -> Option<QtiValue> {
+    let (one, other) = (first.number()?, second.number()?);
+    if settled(decimal::difference(one, other).abs()) > settled(tolerance) {
+        return None;
+    }
+    match resolution {
+        Resolution::Higher => Some(if one >= other { first } else { second }.clone()),
+        Resolution::Mean => mean(first, second),
+    }
+}
+
+/// The mean of `first` and `second`, two numbers of one base type, when the
+/// type holds it.
+fn mean(first: &QtiValue, second: &QtiValue) -> Option<QtiValue> {
+    if first == second {
+        return Some(first.clone());
+    }
+    let integer = |value: &QtiValue| value.0["base"]["integer"].as_i64();
+    if let (Some(one), Some(other)) = (integer(first), integer(second)) {
+        let whole = (one ^ other) & 1 == 0;
+        return whole
+            .then(|| QtiValue(json!({ "base": { "integer": i64::midpoint(one, other) } })));
+    }
+    let (one, other) = (first.number()?, second.number()?);
+    let mean = decimal::sum(&[one / 2.0, other / 2.0]);
+    Some(QtiValue(json!({ "base": { "float": mean } })))
 }
 
 /// The marks and the corrections of a response that count, each in the order
@@ -180,20 +215,20 @@ async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Tenant
     let (state, event, by) = match (given.corrections.last(), refusal) {
         (None, None) => {
             let event = held.event(EventType::ResponseSettled, ResponseState::Settled);
-            (ResponseState::Settled, Some(event), mark.marker)
+            (ResponseState::Settled, Some(event), mark.marked_by)
         }
         (Some(correction), None) => {
             let event = held.event(EventType::ScoreCorrected, ResponseState::Settled);
-            (ResponseState::Settled, Some(event), correction.corrector)
+            (ResponseState::Settled, Some(event), correction.corrected_by)
         }
         (None, Some(why)) => {
             marks::update_refusal(&mut transaction, mark.id, &why).await?;
             let state = ResponseState::awaiting(given.marks.len() - 1);
-            (state, held.sent_to_adjudication(state), mark.marker)
+            (state, held.sent_to_adjudication(state), mark.marked_by)
         }
         (Some(correction), Some(why)) => {
             corrections::update_refusal(&mut transaction, correction.id, &why).await?;
-            (ResponseState::Settled, None, correction.corrector)
+            (ResponseState::Settled, None, correction.corrected_by)
         }
     };
     super::update_state(&mut transaction, held.id, state).await?;
@@ -217,9 +252,8 @@ async fn supply(
     response: &HeldResponse,
     (last, scores): (&str, &OutcomeValues),
 ) -> Result<(), RequestError> {
-    let (_, item) = match super::scored_item(client, response).await {
-        Err(error) if error.is_refused_with(&ProblemCode::NotFound) => return Ok(()),
-        read => read?,
+    let Some((_, item)) = if_held(super::scored_item(client, response).await)? else {
+        return Ok(());
     };
     let is_held = |outcome: &str, score: &QtiValue| {
         (item.outcomes.iter())
@@ -237,21 +271,62 @@ async fn supply(
             value,
         })
         .collect();
+    // Of the mark or the correction, so that one of the request and the queue
+    // that is late takes back no later correction.
     let identifier = response.id.to_string();
-    for scores in missing.chunks(SCORES_A_REQUEST) {
-        let supplied = SupplyScores {
-            scorer: &identifier,
-            explanation: None,
-            scores,
-        };
-        // The request and the queue, at once, add one revision by one key, and
-        // one of them that is late takes back no correction.
-        let written = serde_json::to_vec(&supplied).expect("scores are written as JSON");
-        let digest = fingerprint("scores", &[last.as_bytes(), &written]);
-        let key = format!("marks-{}", base16ct::lower::encode_string(&digest));
-        client
-            .supply_external_scores(&response.attempt, &supplied, &key)
-            .await?;
+    let (attempt, cause) = (&response.attempt, last.as_bytes());
+    supply_scores(client, attempt, cause, (&identifier, None), &missing).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mark of `number` for an outcome of base type `float`.
+    fn float(number: f64) -> QtiValue {
+        QtiValue(json!({ "base": { "float": number } }))
     }
-    Ok(())
+
+    /// A mark of `number` for an outcome of base type `integer`.
+    fn integer(number: i64) -> QtiValue {
+        QtiValue(json!({ "base": { "integer": number } }))
+    }
+
+    /// platform/marking#One mark computed in two ways
+    #[test]
+    fn two_marks_within_the_tolerance_give_the_higher_or_the_mean() {
+        use Resolution::{Higher, Mean};
+        for (resolution, tolerance, marks, score) in [
+            (Higher, 0.0, (4.0, 4.0), Some(4.0)),
+            (Higher, 1.0, (3.0, 4.0), Some(4.0)),
+            (Higher, 1.0, (4.0, 3.0), Some(4.0)),
+            (Mean, 1.0, (3.0, 4.0), Some(3.5)),
+            (Mean, 1.0, (2.0, 5.0), None),
+            (Higher, 0.0, (4.0, 4.5), None),
+            // Their difference as floats is more than 0.1.
+            (Higher, 0.1, (4.3, 4.4), Some(4.4)),
+            (Higher, 0.1, (4.3, 4.41), None),
+            // The first is 0.1 added a hundred times.
+            (Higher, 0.0, (9.999_999_999_999_98, 10.0), Some(10.0)),
+            // Their mean as floats is 3.1500000000000004.
+            (Mean, 0.1, (3.1, 3.2), Some(3.15)),
+        ] {
+            let (one, other) = marks;
+            assert_eq!(
+                resolved((&float(one), &float(other)), tolerance, resolution),
+                score.map(float),
+                "{resolution:?} of {marks:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_mean_of_two_whole_numbers_is_a_score_when_it_is_one() {
+        let mean = |one, other| resolved((&integer(one), &integer(other)), 2.0, Resolution::Mean);
+        assert_eq!(mean(3, 5), Some(integer(4)));
+        assert_eq!(mean(-3, -5), Some(integer(-4)));
+        assert_eq!(mean(4, 4), Some(integer(4)));
+        assert_eq!(mean(3, 4), None);
+        assert_eq!(mean(-1, 0), None);
+    }
 }

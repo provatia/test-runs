@@ -196,9 +196,10 @@ pub struct StaffMember {
     #[schema(required = true)]
     pub(crate) sign_in_link: Option<AwaitedLink>,
     /// The examinations, or rooms of them, they are assigned to, which an
-    /// administrator gives: in an examination one of whose entries has a
-    /// room, an invigilator or a coordinator who is not an administrator
-    /// acts on the entries these cover alone.
+    /// administrator gives, or the creation of an examination: in an
+    /// examination one of whose entries has a room, an invigilator or a
+    /// coordinator who is not an administrator acts on the entries these
+    /// cover alone.
     #[sqlx(json)]
     pub(crate) assignments: Vec<Assignment>,
     /// When they were created.
@@ -726,5 +727,12 @@ mod tests {
         assert!("é".repeat(200).parse::<DisplayName>().is_ok());
         assert_eq!("".parse::<DisplayName>(), refused);
         assert_eq!("é".repeat(201).parse::<DisplayName>(), refused);
+    }
+
+    #[test]
+    fn a_display_name_is_held_in_one_spelling() {
+        let spelled = ["Rene\u{301}e", "Ren\u{e9}e"].map(str::parse::<DisplayName>);
+        assert!(spelled[0].is_ok());
+        assert_eq!(spelled[0], spelled[1]);
     }
 }

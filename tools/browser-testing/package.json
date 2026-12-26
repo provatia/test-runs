@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./another-origin": "./src/another-origin.ts",
+    "./chromium-protocol": "./src/chromium-protocol.ts",
     "./contrast": "./src/contrast.ts",
     "./events": "./src/events.ts",
     "./gallery": "./src/gallery.ts",

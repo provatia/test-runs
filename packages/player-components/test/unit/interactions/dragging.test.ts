@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
+import { pressMouse } from "../../mouse.ts";
 import { handleOf, partOf, placeInteraction } from "../../placed-item.ts";
 import { standInImages } from "../../stand-in-images.ts";
 
@@ -92,27 +93,14 @@ function layoutOf(box: Element) {
  * of the drag.
  */
 function startDrag(component: HTMLElement, handle: Element) {
-  const box = handle.getBoundingClientRect();
-  const init = {
-    bubbles: true,
-    pointerId: 1,
-    pointerType: "mouse",
-    isPrimary: true,
-    clientX: box.left + 2,
-    clientY: box.top + 2,
-  };
-  handle.dispatchEvent(
-    new PointerEvent("pointerdown", { ...init, buttons: 1 }),
-  );
+  const end = pressMouse(handle);
   return {
     copy: partOf(
       component,
       ".drag-preview foreignObject > *",
       "copy of the dragged element",
     ),
-    end: () => {
-      handle.dispatchEvent(new PointerEvent("pointercancel", init));
-    },
+    end,
   };
 }
 

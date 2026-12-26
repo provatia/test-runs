@@ -16,6 +16,7 @@ use provatia_qti::xml::Element;
 use provatia_qti::{
     AssessmentItem, AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentStimulus,
     AssessmentStimulusRef, AssessmentTest, DeclaredVariables, Description, Identifier,
+    VendorExtension,
 };
 use provatia_qti_package::{package_path, resolve_href};
 use uuid::Uuid;
@@ -43,14 +44,13 @@ const READ_AT_ONCE_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_PRESENTED_BYTES: u64 = 8 * 1024 * 1024;
 
 /// The section documents a test or a section document refers to, read, and
-/// the descriptions of the items it refers to, by the path its root holds
-/// each at.
+/// what describes the items it refers to, by the path its root holds each at.
 #[derive(Debug)]
 pub(super) struct Referenced {
     /// The section documents.
-    pub(super) sections: BTreeMap<String, Arc<ReferencedSection>>,
-    /// The descriptions of the items, one shared by the paths of an item.
-    pub(super) items: BTreeMap<String, Arc<Description>>,
+    pub(super) sections: BTreeMap<String, Arc<HeldSection>>,
+    /// The items, one shared by the paths of an item.
+    pub(super) items: BTreeMap<String, Arc<HeldItem>>,
     /// Whether a shared stimulus that a test version pins plays a sound;
     /// `false` for a section document, whose items' stimuli are not read.
     pub(super) plays_sound: bool,
@@ -78,6 +78,7 @@ pub(super) async fn resolve(
     let mut resolution = Resolution::of(location, memory);
     let Followed {
         sections,
+        section_versions,
         item_refs,
         items,
     } = resolution
@@ -126,15 +127,11 @@ pub(super) async fn resolve(
         .collect();
     let adaptive = adaptive_sections_among(location, test, |path| {
         let held = sections.get(path)?;
-        Some((held.stored.location.clone(), &held.section))
+        Some((held.location.clone(), &held.section))
     });
     let pins = Pins {
         items: pinned_items,
-        documents: sections
-            .iter()
-            .map(|(path, held)| (path.clone(), held.stored.key()))
-            .chain(pinned_stimuli)
-            .collect(),
+        documents: section_versions.into_iter().chain(pinned_stimuli).collect(),
     };
     Ok((pins, adaptive))
 }
@@ -187,8 +184,8 @@ pub(super) async fn require_of_item(
 
 /// The section documents that the references of `section`, the section
 /// document at `location`, which takes `memory` bytes once read, lead to,
-/// read, and the descriptions of the items, by path. A reference of an
-/// earlier version may resolve to nothing by now, and is left out.
+/// read, and what describes the items, by path. A reference of an earlier
+/// version may resolve to nothing by now, and is left out.
 ///
 /// # Errors
 ///
@@ -202,28 +199,28 @@ pub(super) async fn resolve_section(
         sections,
         item_refs,
         items,
+        ..
     } = Resolution::of(location, memory)
         .follow(transaction, section.section_refs(), section.item_refs())
         .await?;
-    let describe = |item: AssessmentItem| Arc::new(item.describe());
-    let described = read(transaction, items.values(), describe).await?;
+    let kept = |item: AssessmentItem| HeldItem::of(&item);
+    let described = read(transaction, items.values(), kept).await?;
     Ok(Referenced {
         sections,
         items: held(item_refs.iter().map(|(_, reference)| reference))
             .into_iter()
             .filter_map(|(path, named)| {
-                let description = described.get(&items.get(&named)?.key())?;
-                Some((path, Arc::clone(description)))
+                let item = described.get(&items.get(&named)?.key())?;
+                Some((path, Arc::clone(item)))
             })
             .collect(),
         plays_sound: false,
     })
 }
 
-/// The section documents version `version` of `test` pins, read, and the
-/// descriptions of the items it pins, by the path the test's root holds each
-/// at, which its references name, and whether a stimulus it pins plays a
-/// sound.
+/// The section documents version `version` of `test` pins, read, and what
+/// describes the items it pins, by the path the test's root holds each at,
+/// which its references name, and whether a stimulus it pins plays a sound.
 pub(super) async fn read_pinned(
     transaction: &mut Transaction,
     test: TestId,
@@ -242,8 +239,8 @@ pub(super) async fn read_pinned(
     }
     let whole = |section: AssessmentSection| section;
     let mut whole_sections = read(transaction, sections.values(), whole).await?;
-    let describe = |item: AssessmentItem| Arc::new(item.describe());
-    let described = read(transaction, items.values(), describe).await?;
+    let kept = |item: AssessmentItem| HeldItem::of(&item);
+    let described = read(transaction, items.values(), kept).await?;
     let plays_sound = |stimulus: AssessmentStimulus| stimulus.describe().plays_sound;
     let stimuli = read(transaction, stimuli.values(), plays_sound).await?;
     Ok(Referenced {
@@ -251,9 +248,9 @@ pub(super) async fn read_pinned(
             .into_iter()
             .filter_map(|(path, stored)| {
                 let section = whole_sections.remove(&stored.key())?;
-                let held = ReferencedSection {
+                let held = HeldSection {
                     path: path.clone(),
-                    stored,
+                    location: stored.location,
                     section,
                 };
                 Some((path, Arc::new(held)))
@@ -262,8 +259,8 @@ pub(super) async fn read_pinned(
         items: items
             .into_iter()
             .filter_map(|(path, stored)| {
-                let description = described.get(&stored.key())?;
-                Some((path, Arc::clone(description)))
+                let item = described.get(&stored.key())?;
+                Some((path, Arc::clone(item)))
             })
             .collect(),
         plays_sound: stimuli.into_values().any(|plays| plays),
@@ -394,15 +391,35 @@ fn section_reference(
     }
 }
 
-/// A section document that references lead to.
+/// What is kept of an item that references lead to: a test may refer to
+/// thousands.
 #[derive(Debug)]
-pub(super) struct ReferencedSection {
+pub(super) struct HeldItem {
+    /// Its description.
+    pub(super) description: Description,
+    /// The first of its vendor-defined extensions, if it has any.
+    pub(super) vendor_extension: Option<VendorExtension>,
+}
+
+impl HeldItem {
+    /// What is kept of `item`.
+    fn of(item: &AssessmentItem) -> Arc<Self> {
+        Arc::new(Self {
+            description: item.describe(),
+            vendor_extension: item.vendor_extensions().first().copied(),
+        })
+    }
+}
+
+/// A section document that references lead to, read.
+#[derive(Debug, Clone)]
+pub(super) struct HeldSection {
     /// The path the root of the document that leads to it holds it at, or
     /// the first of several, by which it is named.
     pub(super) path: String,
-    /// The version, with where it was stored.
-    stored: StoredVersion,
-    /// The section document, read.
+    /// Where it was stored, which its assets lie beside.
+    pub(super) location: Location,
+    /// The section.
     pub(super) section: AssessmentSection,
 }
 
@@ -412,7 +429,9 @@ pub(super) struct ReferencedSection {
 struct Followed {
     /// The section documents, by each path the root of the document holds
     /// them at.
-    sections: BTreeMap<String, Arc<ReferencedSection>>,
+    sections: BTreeMap<String, Arc<HeldSection>>,
+    /// The version of each, by the same paths, which a test version pins.
+    section_versions: BTreeMap<String, (Uuid, i32)>,
     /// The item references of the document and of its section documents, each
     /// with its identifier, which a test version pins.
     item_refs: Vec<(Identifier, Reference)>,
@@ -550,7 +569,8 @@ impl<'d> Resolution<'d> {
             .map(|item_ref| item_reference(holder, item_ref))
             .collect();
         let mut sections = BTreeMap::new();
-        let mut met: BTreeMap<(Uuid, i32), Arc<ReferencedSection>> = BTreeMap::new();
+        let mut section_versions = BTreeMap::new();
+        let mut met: BTreeMap<(Uuid, i32), Arc<HeldSection>> = BTreeMap::new();
         // Each round reads the section documents that the previous one's
         // refer to and no earlier round read, so the rounds end.
         while !pending.is_empty() {
@@ -574,14 +594,15 @@ impl<'d> Resolution<'d> {
                     next.extend(refs.map(|section_ref| section_reference(holder, section_ref)));
                     let refs = section.item_refs().into_iter();
                     item_refs.extend(refs.map(|item_ref| item_reference(holder, item_ref)));
-                    let held = ReferencedSection {
+                    let held = HeldSection {
                         path: path.clone(),
-                        stored: stored.clone(),
+                        location: stored.location.clone(),
                         section,
                     };
                     met.insert(stored.key(), Arc::new(held));
                 }
                 if let Some(section) = met.get(&stored.key()) {
+                    section_versions.insert(path.clone(), stored.key());
                     sections.insert(path, Arc::clone(section));
                 }
             }
@@ -594,6 +615,7 @@ impl<'d> Resolution<'d> {
             .await?;
         Ok(Followed {
             sections,
+            section_versions,
             item_refs,
             items,
         })
@@ -783,7 +805,7 @@ fn refuse_past<'p>(
 async fn check_with_documents(
     path: &str,
     tree: &Element,
-    sections: BTreeMap<String, Arc<ReferencedSection>>,
+    sections: BTreeMap<String, Arc<HeldSection>>,
     items: BTreeMap<String, Arc<DeclaredVariables>>,
 ) -> Result<(), ApiError> {
     if sections.is_empty() && items.is_empty() {

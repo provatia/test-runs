@@ -570,7 +570,7 @@ export const ENGLISH = {
     mayStart: "May start",
     candidates: (count: number) => counted(count, "candidate"),
     watchedBy: (names: string) => `watched over by ${names}`,
-    unwatched: "no invigilator yet",
+    unwatched: "no invigilator of its own yet",
     withoutRoom: (count: number) =>
       `${counted(count, "candidate")} ${count === 1 ? "has" : "have"} no room yet`,
     name: "Name of the room",

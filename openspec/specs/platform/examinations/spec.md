@@ -328,7 +328,7 @@ Each examination listed SHALL name the test it offers, with the title of its ver
 - **THEN** each names its test, and the first alone the title "Mathematics XI, form B"
 
 ### Requirement: Absent candidates
-With an examination read alone, the assessment platform SHALL return how many of its entries have a candidate who never entered their access code, who are absent once it is closed, of the entries that the reader's assignments cover (`specs/platform/assignments`).
+With an examination read alone, the assessment platform SHALL return how many of its entries are `absent` (`specs/platform/admission` "Entry states"), of those that the reader's assignments cover (`specs/platform/assignments`).
 
 #### Scenario: Absent from two rooms
 - **WHEN** an examination is closed in which 2 candidates of "Lab 2" and 1 of "Lab 3" never entered their access code, and an administrator reads it, and then an invigilator assigned to "Lab 2"

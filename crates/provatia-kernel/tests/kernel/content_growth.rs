@@ -336,6 +336,9 @@ async fn a_list_and_a_change_of_content_read_no_more_of_3000_items_than_they_nee
         );
         let passed = rows_passed_over(&statements, 11);
         assert!(passed.is_empty(), "{path}: {}", passed.join("\n\n"));
+        let of_one = path.replace("limit=10", "limit=1");
+        let (_, for_one) = tenant.statements_of(tenant.client.get(&of_one)).await;
+        assert_eq!(statements.len(), for_one.len(), "{path}, and one of one");
     }
     let last = tenant.client.get(PAGES[0]).await.json();
     let last = last["data"].as_array().expect("a page").iter();

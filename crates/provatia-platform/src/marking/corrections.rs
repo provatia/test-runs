@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ResponseState;
-use super::marks::endpoints::{described_item, markable, number, outcome_value};
+use super::outcome_values::{described_item, markable, number, outcome_value};
 use super::settlements::{self, Given};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -44,7 +44,7 @@ pub(crate) struct Correction {
     pub(crate) response: ResponseToMarkId,
     /// Who gave it.
     #[sqlx(flatten)]
-    pub(crate) corrector: StaffActor,
+    pub(crate) corrected_by: StaffActor,
     /// The outcome whose score it replaces.
     pub(crate) outcome: String,
     /// The score, in the JSON binding of QTI values.
@@ -53,7 +53,7 @@ pub(crate) struct Correction {
     /// Why.
     pub(crate) reason: String,
     /// When it was given.
-    pub(crate) recorded_at: OffsetDateTime,
+    pub(crate) corrected_at: OffsetDateTime,
     /// Why the kernel refused its score, if it did.
     pub(crate) refusal: Option<String>,
 }
@@ -66,19 +66,19 @@ async fn insert(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO corrections
-           (organization_id, correction_id, response_id, corrector, corrector_id, outcome,
-            value, reason, recorded_at, refusal)
+           (organization_id, correction_id, response_id, corrected_by, corrected_by_id,
+            outcome, value, reason, corrected_at, refusal)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
     )
     .bind(organization)
     .bind(correction.id)
     .bind(correction.response)
-    .bind(correction.corrector.kind())
-    .bind(correction.corrector.uuid())
+    .bind(correction.corrected_by.kind())
+    .bind(correction.corrected_by.uuid())
     .bind(&correction.outcome)
     .bind(&correction.value.0)
     .bind(&correction.reason)
-    .bind(correction.recorded_at)
+    .bind(correction.corrected_at)
     .bind(&correction.refusal)
     .execute(transaction)
     .await?;
@@ -91,9 +91,9 @@ pub(crate) async fn list(
     responses: &[ResponseToMarkId],
 ) -> Result<Vec<Correction>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT correction_id, response_id, corrector AS actor, corrector_id AS actor_id, outcome,
-                value, reason, recorded_at, refusal
-         FROM corrections WHERE response_id = ANY($1) ORDER BY recorded_at",
+        "SELECT correction_id, response_id, corrected_by AS actor, corrected_by_id AS actor_id,
+                outcome, value, reason, corrected_at, refusal
+         FROM corrections WHERE response_id = ANY($1) ORDER BY corrected_at",
     )
     .bind(responses)
     .fetch_all(transaction)
@@ -151,8 +151,8 @@ impl From<Correction> for CorrectionView {
             value: number(&correction.value),
             outcome: correction.outcome,
             reason: correction.reason,
-            corrected_by: correction.corrector.to_string(),
-            corrected_at: correction.recorded_at,
+            corrected_by: correction.corrected_by.to_string(),
+            corrected_at: correction.corrected_at,
             refused: correction.refusal,
         }
     }
@@ -257,7 +257,7 @@ async fn give(
     (response, request): (ResponseToMarkId, CorrectScore),
 ) -> Result<CorrectionId, ApiError> {
     let organization = authenticated.organization();
-    let corrector = authenticated.staff_actor();
+    let corrected_by = authenticated.staff_actor();
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let held = super::load(&mut transaction, response).await?;
     let held = held.ok_or_else(|| unknown(response))?;
@@ -304,11 +304,11 @@ async fn give(
             let correction = Correction {
                 id: CorrectionId::generate(),
                 response,
-                corrector,
+                corrected_by,
                 outcome: request.outcome,
                 value,
                 reason: request.reason,
-                recorded_at: read_time(&mut *transaction).await?,
+                corrected_at: read_time(&mut *transaction).await?,
                 refusal: None,
             };
             insert(transaction, organization, &correction).await?;

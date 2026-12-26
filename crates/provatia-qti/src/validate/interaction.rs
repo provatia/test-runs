@@ -3,12 +3,11 @@
 
 use std::collections::HashMap;
 
-use super::Report;
 use super::binding::{
     binding, cardinality_of_maximum, portable_custom_variables, string_identifier,
 };
-use super::expressions::{Resolution, Scope};
 use super::item::ItemVariables;
+use super::{Report, Variable};
 use crate::content::interaction::{InteractionKind, Pairs, unlimited};
 use crate::content::{AssociableAttributes, BodyPart, ExtendedTextInteraction, Interaction};
 use crate::diagnostics::{Location, excerpt};
@@ -24,7 +23,7 @@ pub(super) fn interaction<'m>(
     part: BodyPart<'m>,
     found: Interaction<'m>,
 ) {
-    binding(report, variables, bound, found);
+    let variable = binding(report, variables, bound, found);
     if let Some(bounds) = bounds(part) {
         bounds.check(report, &found.location);
         pairs_asked_for(report, part, found, &bounds);
@@ -37,7 +36,7 @@ pub(super) fn interaction<'m>(
             let rule = "RULE INTERACTION 3Ba: Assertion 1";
             string_identifier(report, variables, bound, found, string, rule);
             pattern_mask(report, found, interaction.pattern_mask.as_deref());
-            strings(report, variables, found, interaction);
+            strings(report, variable, found, interaction);
         }
         BodyPart::TextEntryInteraction(interaction) => {
             let string = interaction.string_identifier.as_ref();
@@ -75,7 +74,9 @@ pub(super) fn interaction<'m>(
         }
         _ => {}
     }
-    cardinality_of_maximum(report, variables, part, found);
+    if let Some(variable) = variable {
+        cardinality_of_maximum(report, variable, part, found);
+    }
 }
 
 /// Reports each hotspot of the interaction `part` whose shape is the whole
@@ -200,14 +201,14 @@ fn pairs_asked_for(
 }
 
 /// Checks the numbers of strings the extended text `interaction`, `found`,
-/// accepts and requires. "The max-strings characteristic is required when
+/// accepts and requires, bound to `variable`, if that is known. "The max-strings characteristic is required when
 /// the interaction is bound to a response variable that is a container",
 /// `min-strings` is at most `max-strings`, of which 0 accepts none, and bound
 /// to a single value, or to a record, whose fields describe one string, it is
 /// at most 1 (QTI 3.0.1 information model, Tables 5.48.6 and 5.48.7).
 fn strings(
     report: &mut Report<'_>,
-    variables: &ItemVariables<'_>,
+    variable: Option<&Variable>,
     found: Interaction<'_>,
     interaction: &ExtendedTextInteraction,
 ) {
@@ -224,7 +225,7 @@ fn strings(
     {
         bounds.report(report, &found.location);
     }
-    let Resolution::Declared(variable) = variables.resolve(found.response) else {
+    let Some(variable) = variable else {
         return;
     };
     match variable.cardinality {

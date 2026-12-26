@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashSet};
 use super::Prompt;
 use crate::catalog::CatalogInfo;
 use crate::content::walk::walk_fields;
-use crate::content::{CommonAttributes, ContentModel, FlowStatic, Kind, Recognized};
+use crate::content::{CommonAttributes, ContentModel, FlowStatic, Kind};
 use crate::diagnostics::Location;
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::unsafe_markup::Url;
@@ -195,19 +195,16 @@ impl ElementType for InteractionMarkup {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         Attributes::new(element).finish(reporter);
         let mut children = Children::new(reporter, element);
-        let mut content = Vec::new();
-        while let Some(child) = children.next_if(|name| !name.is(Some(QTI), "template")) {
-            content.push(
-                match FlowStatic::recognize(reporter, child, ContentModel::CHOICE) {
-                    Recognized::Read(read) => read,
-                    Recognized::Other => read::not_allowed(reporter, child, element),
-                },
-            );
-        }
+        let content = read::all(children.take(|child| {
+            if child.name.is(Some(QTI), Template::NAME) {
+                return None;
+            }
+            FlowStatic::recognize(reporter, child, ContentModel::CHOICE).read()
+        }));
         let templates = ChildField::read_from(reporter, &mut children);
-        children.finish(reporter);
+        children.finish(reporter)?;
         Ok(Self {
-            content: read::all(content)?,
+            content: content?,
             templates: templates?,
         })
     }

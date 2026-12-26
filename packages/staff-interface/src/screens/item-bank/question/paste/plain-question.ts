@@ -42,15 +42,15 @@ interface PlainOption {
   readonly points?: string | undefined;
 }
 
-/** A question of one right answer, or without options an essay, in plain text. */
+/** A question answered by choosing, or without options an essay, in plain text. */
 export interface PlainQuestion {
   /** Its text, each line of which is a paragraph. */
   readonly text: string;
   readonly options: readonly PlainOption[];
   /** The letters before its options, which its explanation may name. */
   readonly labels: keyof typeof LABELS;
-  /** The `id` of the right option, if the text names one. */
-  readonly right?: string | undefined;
+  /** The `id` of each right option, as far as the text names them. */
+  readonly right: readonly string[];
   /** The model answer of an essay, each line a paragraph, if it has one. */
   readonly guide?: string | undefined;
   /** Why its answer is right, each line a paragraph, if the text says so. */
@@ -62,9 +62,9 @@ export function isEssay({ options }: PlainQuestion): boolean {
   return options.length === 0;
 }
 
-/** Whether `question` names its right option, or is one that markers mark. */
+/** Whether `question` names a right option, or is one that markers mark. */
 export function isAnswered(question: PlainQuestion): boolean {
-  return isEssay(question) || question.right !== undefined;
+  return isEssay(question) || question.right.length > 0;
 }
 
 /** `text` as markup shows it, in one line. */
@@ -149,7 +149,7 @@ export function askedOf(
   plain: PlainQuestion,
   pictures: PastedPictures,
 ): string {
-  const { text, options, labels } = plain;
+  const { text, options, labels, right } = plain;
   if (isEssay(plain)) {
     return paragraphsOf(text, pictures);
   }
@@ -167,16 +167,17 @@ export function askedOf(
     ({ id, text: option }) =>
       `<qti-simple-choice identifier="${id}">${markupOf(option, pictures)}</qti-simple-choice>`,
   );
-  return `${before ?? ""}<qti-choice-interaction class="${LABELS[labels]}" response-identifier="${RESPONSE}" max-choices="1"><qti-prompt>${asked ?? ""}</qti-prompt>${choices.join("")}</qti-choice-interaction>`;
+  return `${before ?? ""}<qti-choice-interaction class="${LABELS[labels]}" response-identifier="${RESPONSE}" max-choices="${right.length > 1 ? "0" : "1"}"><qti-prompt>${asked ?? ""}</qti-prompt>${choices.join("")}</qti-choice-interaction>`;
 }
 
 /** The `id` of the option that gives the most, once each states its points. */
-export function bestOf(options: readonly PlainOption[]): string | undefined {
+export function bestOf(options: readonly PlainOption[]): readonly string[] {
   const given = options.map(({ points = "" }) =>
     isPoints(points) ? pointsOf(points) : NaN,
   );
   // One that is no number makes the greatest none, which stands nowhere.
-  return options[given.indexOf(Math.max(...given))]?.id;
+  const best = options[given.indexOf(Math.max(...given))];
+  return best === undefined ? [] : [best.id];
 }
 
 /** The question in `language` that `plain`, which is answered, states. */
@@ -185,7 +186,7 @@ export function questionOf(
   pictures: PastedPictures,
   language: string,
 ): Question {
-  const { text, options, labels, right = "" } = plain;
+  const { text, options, labels, right } = plain;
   const { guide = "", explanation = "" } = plain;
   const asked = paragraphsOf(text, pictures);
   const choices = options
@@ -208,7 +209,13 @@ export function questionOf(
           kind: "essay",
           ...(!isEmptyText(guide) && { guide: paragraphsOf(guide, pictures) }),
         }
-      : { kind: "one_answer", options: choices, look: { labels }, right }),
+      : {
+          options: choices,
+          look: { labels },
+          ...(right.length > 1
+            ? { kind: "several_answers", right }
+            : { kind: "one_answer", right: right.join("") }),
+        }),
     ...(!isEmptyText(explanation) && {
       explanation: paragraphsOf(explanation, pictures),
     }),

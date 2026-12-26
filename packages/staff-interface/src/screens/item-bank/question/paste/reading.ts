@@ -1,7 +1,7 @@
 /**
  * The questions that a text holds, written as teachers write them in a
  * document: a text with an optional number, options that begin with a letter,
- * a line with the letter of the right one, or with each letter and its
+ * a line with the letters of the right ones, or with each letter and its
  * points, and before or after that line an explanation; or without options and
  * with a model answer or an explanation, as an essay; or with the answers of
  * all behind them, each by the number of its question; or the rows of a
@@ -46,12 +46,15 @@ export type Block =
       /** The number before it, if it has one. */
       readonly number?: number | undefined;
       readonly question: PlainQuestion;
-      /** What is stated as its answer, where that names no one option. */
+      /** What is stated as its answer, where that leaves open which is right. */
       readonly unclear?: string | undefined;
       readonly leftOut: readonly LeftOut[];
     }
   /** One that is no question, by its first words. */
   | { readonly kind: "unread"; readonly start: string };
+
+/** What stands between two answers to one question, of which either may hold. */
+export const OR = " / ";
 
 /** The words of a block that is no question that name it. */
 const START_WORDS = 8;
@@ -68,11 +71,17 @@ const GIVEN = String.raw`([a-z])\s*(?:=\s*)?(\d+(?:[.,]\d+)?)(?!\d)`;
 /** Nothing but such letters, each with its points. */
 const ALL_GIVEN = String.raw`(?:${GIVEN}[\s,;]*)+$`;
 
-/** Nothing but the letter of an option, such as `B`, `(b)`, or `B.`. */
-const ONE_LETTER = String.raw`\(?[a-z][.)]*$`;
+/** The letter of an option, such as `B`, `(b)`, or `B.`. */
+const LETTER = String.raw`\(?[a-z](?![\p{L}\p{N}])[.)]*`;
+
+/** What stands between the letters of options that are right together. */
+const TOGETHER = String.raw`(?:\s*[,;&+]\s*(?:(?:dan|and)\s+)?|\s+(?:dan|and)\s+)`;
+
+/** The letters of the right options, such as `B`, or `A, C, dan D`. */
+const RIGHT = `${LETTER}(?:${TOGETHER}${LETTER})*`;
 
 /** The words that name an answer. */
-const NAME = String.raw`(?:answer|ans\.?|jawab(?:an)?|key|kunci)`;
+const NAME = String.raw`(?:answers?|ans\.?|jawab(?:an)?|key|kunci)`;
 
 /** What stands between the words that name an answer and what they state. */
 const STATES = String.raw`(?:\s*[:=]\s*|\s+)`;
@@ -83,13 +92,13 @@ const STATES = String.raw`(?:\s*[:=]\s*|\s+)`;
  * as the end of the last option. Behind a shorter word stands the colon, as
  * an instruction may begin with one: "Jawab soal berikut:".
  */
-const WITH_COLON = String.raw`(?:(?:answer|jawaban|kunci)(?:\s+\p{L}+){0,2}?|ans\.?|jawab|key)\s*[:=]\s*`;
+const WITH_COLON = String.raw`(?:(?:answers?|jawaban|kunci)(?:\s+\p{L}+){0,2}?|ans\.?|jawab|key)\s*[:=]\s*`;
 
 /** An answer that is stated and nothing else. */
-const ALONE = String.raw`${NAME}(?:\s+\p{L}+){0,2}?${STATES}(?=${ONE_LETTER}|${ALL_GIVEN})`;
+const ALONE = String.raw`${NAME}(?:\s+\p{L}+){0,2}?${STATES}(?=${RIGHT}$|${ALL_GIVEN})`;
 
 /** An answer in a sentence, which may go on from the letter. */
-const IN_SENTENCE = String.raw`${NAME}(?:\s+\p{L}+){0,8}?\s+(?:adalah|ialah|yaitu|is)${STATES}(?=\(?[a-z](?:[.,;)]|$|\s+(?:dan|atau|karena|sebab|and|or|because)\b))`;
+const IN_SENTENCE = String.raw`${NAME}(?:\s+\p{L}+){0,8}?\s+(?:adalah|ialah|yaitu|is|are)${STATES}(?=\(?[a-z](?:[.,;)]|$|\s+(?:dan|atau|karena|sebab|and|or|because)\b))`;
 
 /** What names an answer before it is stated. */
 export const ANSWER = new RegExp(
@@ -101,8 +110,8 @@ export const ANSWER = new RegExp(
 const NAME_ALONE =
   /^(?:(?:contoh|kunci|model|sample)\s+){0,2}(?:answer(?:\s+key)?|ans\.?|jawab(?:an)?|key|kunci)\s*[:=]/i;
 
-/** What states an answer and nothing else: a letter, or the points. */
-const STATED = new RegExp(`^(?:${ONE_LETTER}|${ALL_GIVEN})`, "i");
+/** What states an answer and nothing else: the letters, or the points. */
+const STATED = new RegExp(`^(?:${RIGHT}$|${ALL_GIVEN})`, "iu");
 
 /**
  * What names an explanation before it, with what the name ends in: a colon, a
@@ -118,15 +127,26 @@ const ANSWER_COLUMN = new RegExp(
   "iu",
 );
 
-/** The letter that an answer begins with, and what it says behind it. */
-const LETTER_FIRST =
-  /^\(?([a-z])(?:[.,;)]+\s*|\s+(?=(?:karena|sebab|because)\b)|$)(.*)$/i;
+/**
+ * The letters that an answer begins with, and what it says behind them. One
+ * that goes on with another letter, as `A, or C` does, leaves open which.
+ */
+const LETTERS_FIRST = new RegExp(
+  String.raw`^(${RIGHT})(?:[.)]+\s*|[,;](?!\s*(?:(?:dan|and|atau|or)\s+)?${LETTER})\s*|\s+(?=(?:karena|sebab|because)\b)|$)(.*)$`,
+  "iu",
+);
+
+/** What stands before the next option in an answer that repeats their texts. */
+const NEXT_REPEATED = new RegExp(
+  String.raw`${TOGETHER}(?=\(?[a-z][.)]\s)`,
+  "iu",
+);
 
 /** The number that an answer begins with, where options are counted. */
 const NUMBER_FIRST = /^\(?(\d{1,3})(?:[.)]|$)/;
 
 /** Letters of options, such as `C`, or `C, dan D`. */
-const LETTERS = String.raw`\(?[a-z](?:[\s.,;&/)]+(?:(?:dan|and|atau|or)\s+)?\(?[a-z](?![a-z]))*[.)]*`;
+const LETTERS = String.raw`\(?[a-z](?:[\s.,;&+/)]+(?:(?:dan|and|atau|or)\s+)?\(?[a-z](?![a-z]))*[.)]*`;
 
 /** Such letters and nothing else. */
 const ALL_LETTERS = new RegExp(`^${LETTERS}$`, "i");
@@ -244,21 +264,51 @@ function pointsIn(answer: string): ReadonlyMap<string, string> {
 
 /** What the line of an answer says. */
 interface Said {
-  /** The capital letter of one option, or else the whole. */
+  /** The capital letters of the right options, as `A, C`, or else the whole. */
   readonly stated: string;
-  /** What it says behind that letter. */
+  /** What it says behind those letters. */
   readonly reason: string;
 }
 
-/** What `answer` says; one that states several letters states no one. */
-function saidIn(answer: string): Said {
-  const [, letter = "", reason = ""] = LETTER_FIRST.exec(answer) ?? [];
-  return letter === "" || ALL_LETTERS.test(reason)
-    ? { stated: answer, reason: "" }
-    : { stated: letter.toUpperCase(), reason };
+/** The capital letters of the options that `right` names, as `A, C`. */
+function lettersIn(right: string): string {
+  const letters = right.toUpperCase().match(/(?<!\p{L})\p{L}(?!\p{L})/gu);
+  return [...new Set(letters)].sort().join(", ");
 }
 
-/** Whether `answer` states an option, whatever it says behind that. */
+/** What `answer` says; one that leaves open which is right states no letter. */
+function saidIn(answer: string): Said {
+  const [, right = "", reason = ""] = LETTERS_FIRST.exec(answer) ?? [];
+  return right === "" || ALL_LETTERS.test(reason)
+    ? { stated: answer, reason: "" }
+    : { stated: lettersIn(right), reason };
+}
+
+/**
+ * What `answer` says of `options`, whose texts it may repeat behind their
+ * letters, as `A. Mars, C. Venus` does. Where it goes on otherwise behind the
+ * first, it leaves open which are right.
+ */
+function saidOf(answer: string, options: PlainQuestion["options"]): Said {
+  const parts = answer.split(NEXT_REPEATED).map((part) => {
+    const { stated, reason } = saidIn(part);
+    const option = options.find(({ id }) => id === stated);
+    const isRepeated =
+      option !== undefined &&
+      reason !== "" &&
+      lettersOf(reason) === lettersOf(option.text);
+    return { stated, isRepeated };
+  });
+  if (parts.every(({ isRepeated }) => isRepeated)) {
+    const right = parts.map(({ stated }) => stated).join(", ");
+    return { stated: lettersIn(right), reason: "" };
+  }
+  return parts.length > 1 && parts[0]?.isRepeated === true
+    ? { stated: answer, reason: "" }
+    : saidIn(answer);
+}
+
+/** Whether `answer` states options, whatever it says behind them. */
 function isStated(answer: string): boolean {
   return STATED.test(saidIn(answer).stated);
 }
@@ -296,7 +346,7 @@ function isWrittenAsEssay({
 }
 
 /**
- * The block that is written so. What its answer says behind the letter is of
+ * The block that is written so. What its answer says behind the letters is of
  * the explanation, unless it repeats the option.
  */
 function blockOf(written: Written): Block {
@@ -304,11 +354,7 @@ function blockOf(written: Written): Block {
   const { text: lines, explanation = [] } = written;
   const guide = isWrittenAsEssay(written) ? answers : undefined;
   const leftOut = new Set<LeftOut>();
-  const said = (guide === undefined ? answers : [])
-    .filter((answer) => !isEmptyText(answer))
-    .map(saidIn);
-  const stated = [...new Set(said.map((each) => each.stated))].join(", ");
-  const points = pointsIn(stated);
+  const points = pointsIn(answers.join(", "));
   const paragraphs = (each: readonly string[]) =>
     each
       .map((line) => unmarked(line, leftOut))
@@ -328,12 +374,19 @@ function blockOf(written: Written): Block {
   ) {
     return unreadOf([...lines, ...options]);
   }
-  const right = texts.find(({ id }) => id === stated);
-  const reasons = said.flatMap(({ reason }) =>
-    lettersOf(reason) === lettersOf(right?.text ?? "") ? [] : [reason],
-  );
+  const said = (guide === undefined ? answers : [])
+    .filter((answer) => !isEmptyText(answer))
+    .map((answer) => saidOf(answer, texts));
+  const stated = [...new Set(said.map((each) => each.stated))];
+  const named = stated.length === 1 ? (stated[0] ?? "").split(", ") : [];
+  const right = named.every((letter) => texts.some(({ id }) => id === letter))
+    ? named
+    : [];
   const guided = paragraphs(guide ?? []);
-  const explained = paragraphs([...reasons, ...explanation]);
+  const explained = paragraphs([
+    ...said.map(({ reason }) => reason),
+    ...explanation,
+  ]);
   return {
     kind: "question",
     number,
@@ -341,13 +394,13 @@ function blockOf(written: Written): Block {
       text,
       options: texts,
       labels: isSmall ? "small_letters" : "capital_letters",
-      ...(right && { right: right.id }),
+      right,
       ...(guided && { guide: guided }),
       ...(explained && { explanation: explained }),
     },
-    ...(right === undefined &&
+    ...(right.length === 0 &&
       points.size === 0 &&
-      stated !== "" && { unclear: stated }),
+      stated.length > 0 && { unclear: stated.join(OR) }),
     leftOut: [...leftOut],
   };
 }

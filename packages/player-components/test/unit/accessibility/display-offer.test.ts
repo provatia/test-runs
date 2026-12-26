@@ -170,9 +170,9 @@ test("the fonts and spacing of the PNP document are left without its size or its
     true,
     true,
   ]);
-  expect(first).toMatchObject({ size: 1.5, letterSpacing: "2.66667px" });
+  expect(first.size).toBe(1.5);
   const { letterSpacing, ...others } = first;
-  expect(letterSpacing).not.toBe("normal");
+  expect(letterSpacing).toMatch(/^2\.6+7px$/);
   expect(await chosen({ isOwnLettering: false })).toEqual({
     ...others,
     letterSpacing: "normal",

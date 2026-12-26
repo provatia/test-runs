@@ -51,13 +51,18 @@ async function placeCanvas(markup: string, shown?: Placement) {
   return { ...placed, canvas };
 }
 
-/** How opaque `canvas` is at `x`, `y`, from 0 to 255. */
+/**
+ * How opaque `canvas` is at `x`, `y`: 255 on a line, whose edge WebKit draws a
+ * little lighter, and 0 beside it.
+ */
 function alphaAt(
   canvas: HTMLCanvasElement | undefined,
   x: number,
   y: number,
-): number | undefined {
-  return canvas?.getContext("2d")?.getImageData(x, y, 1, 1).data[3];
+): number {
+  const [, , , alpha = 0] =
+    canvas?.getContext("2d")?.getImageData(x, y, 1, 1).data ?? [];
+  return Math.round(alpha / 255) * 255;
 }
 
 /** The image a file response holds, decoded. */
@@ -89,7 +94,7 @@ test("a line drawn on a PNG canvas records a PNG file of the canvas's size holdi
   const { file, image, context } = await imageOf(reported.get("RESPONSE"));
   expect(file.mime).toBe("image/png");
   expect([image.naturalWidth, image.naturalHeight]).toEqual([300, 200]);
-  expect(context?.getImageData(150, 100, 1, 1).data[3]).toBe(255);
+  expect(alphaAt(context?.canvas, 150, 100)).toBe(255);
   expect(context?.getImageData(150, 50, 1, 1).data[3]).toBe(0);
 });
 
@@ -135,7 +140,9 @@ test("a drawing cleared is brought back by the control that cleared it, until th
   expect(reported.get("RESPONSE")).toEqual({ base: null });
   expect(drawn()).toEqual([0, 0]);
 
-  await userEvent.click(control);
+  // By a key, since a press of the pointer gives a button no focus in Safari.
+  control.focus();
+  await userEvent.keyboard("{Enter}");
   await drawable(canvas);
   expect(drawn()).toEqual([255, 255]);
   const { context } = await imageOf(reported.get("RESPONSE"));
@@ -234,7 +241,7 @@ test("a drawing the response names alone is asked of the host once, takes no lin
     "{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift} {Escape}",
   );
   const { context } = await imageOf(reported.get("RESPONSE"));
-  expect(context?.getImageData(150, 100, 1, 1).data[3]).toBe(255);
+  expect(alphaAt(context?.canvas, 150, 100)).toBe(255);
 });
 
 /** player/rendering#Drawing of another page */
@@ -371,7 +378,7 @@ test("a drawing that does not come is cleared to draw anew, and not brought back
   // A press at once would be the second of the one that cleared it.
   await userEvent.keyboard("{ArrowLeft}{ArrowRight} {Escape}");
   const { context } = await imageOf(reported.get("RESPONSE"));
-  expect(context?.getImageData(150, 100, 1, 1).data[3]).toBe(255);
+  expect(alphaAt(context?.canvas, 150, 100)).toBe(255);
 });
 
 /** player/rendering#Drawing on an image that does not load */
@@ -474,7 +481,7 @@ test("taps on the canvas without dragging join their points by straight segments
   );
   await item.readResponses();
   const { context } = await imageOf(reported.get("RESPONSE"));
-  expect(context?.getImageData(150, 100, 1, 1).data[3]).toBe(255);
+  expect(alphaAt(context?.canvas, 150, 100)).toBe(255);
 });
 
 test("a line dragged draws its new end at each move, and the canvas whole once it ends; the file the kernel records for it draws nothing again", async () => {

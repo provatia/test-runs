@@ -4,6 +4,7 @@
 use opentelemetry_proto::tonic::common::v1::KeyValue;
 use opentelemetry_proto::tonic::common::v1::any_value::Value as Attribute;
 use opentelemetry_proto::tonic::metrics::v1::metric::Data;
+use opentelemetry_proto::tonic::metrics::v1::number_data_point::Value as Number;
 use provatia_lti_tool::configuration;
 use provatia_lti_tool_testing::Installation;
 use provatia_service_testing::{StandIn, metric_data};
@@ -32,11 +33,11 @@ async fn exporting_tool(collector: &StandIn) -> Installation {
     .0
 }
 
-/// A tool that cannot count the scores waiting says so in its log.
+/// A tool that cannot read the scores waiting says so in its log.
 ///
 /// lti/operations#Tool without a collector
 #[tokio::test]
-async fn the_scores_waiting_are_counted_for_a_collector_alone() {
+async fn the_scores_waiting_are_read_for_a_collector_alone() {
     let collector = StandIn::start(StatusCode::OK, COLLECTOR_MEDIA_TYPE, Vec::new()).await;
     let mut tool = exporting_tool(&collector).await;
     sqlx::raw_sql("REVOKE SELECT ON pending_scores FROM provatia_lti_directory")
@@ -45,7 +46,7 @@ async fn the_scores_waiting_are_counted_for_a_collector_alone() {
         .expect("the right is revoked");
     let executable = env!("CARGO_BIN_EXE_provatia-lti-tool");
     let endpoint = collector.url().to_string();
-    let failed = "the scores waiting to be published cannot be counted";
+    let failed = "the scores waiting to be published cannot be read";
     tool.kill();
     let exporting = [(configuration::OTLP_ENDPOINT, endpoint.as_str())];
     tool.serve_again(executable, &exporting).await;
@@ -82,11 +83,17 @@ fn exported(collector: &StandIn, name: &str, key: &str, value: &str) -> bool {
     })
 }
 
-/// Whether `collector` has received a value of the gauge `name`.
-fn gauged(collector: &StandIn, name: &str) -> bool {
-    metric_data(collector, name)
+/// Whether `collector` has received an age of the oldest score waiting that
+/// `expected` holds for.
+fn aged(collector: &StandIn, expected: impl Fn(f64) -> bool) -> bool {
+    metric_data(collector, "provatia.lti.scores.pending.oldest_age")
         .iter()
-        .any(|data| matches!(data, Data::Gauge(gauge) if !gauge.data_points.is_empty()))
+        .filter_map(|data| match data {
+            Data::Gauge(gauge) => Some(&gauge.data_points),
+            _ => None,
+        })
+        .flatten()
+        .any(|point| matches!(point.value, Some(Number::AsDouble(age)) if expected(age)))
 }
 
 /// lti/operations#Telemetry exported
@@ -94,6 +101,7 @@ fn gauged(collector: &StandIn, name: &str) -> bool {
 async fn launches_publications_requests_and_waiting_scores_are_exported() {
     let collector = StandIn::start(StatusCode::OK, COLLECTOR_MEDIA_TYPE, Vec::new()).await;
     let tool = exporting_tool(&collector).await;
+    until(async || aged(&collector, |age| age == 0.0)).await;
     // A launch needs a kernel and the player's bundle, which this suite runs without.
     sqlx::query(
         "WITH launched AS (
@@ -137,6 +145,5 @@ async fn launches_publications_requests_and_waiting_scores_are_exported() {
     until(async || exported(&collector, publications, outcome, "retried")).await;
     let requests = "http.server.request.duration";
     until(async || exported(&collector, requests, "http.route", "/launch")).await;
-    until(async || gauged(&collector, "provatia.lti.scores.pending")).await;
-    until(async || gauged(&collector, "provatia.lti.scores.pending.oldest_age")).await;
+    until(async || aged(&collector, |age| age > 0.0)).await;
 }

@@ -6,7 +6,7 @@ use std::fmt;
 
 use crate::catalog::CatalogInfo;
 use crate::content::template::PrintedVariable;
-use crate::content::{CommonAttributes, FlowStatic};
+use crate::content::{CommonAttributes, FlowStatic, Inline, Walk};
 use crate::element::write::Writer;
 use crate::simple_types::{ExtensionName, FromText, Views, qti_enumeration};
 use crate::stylesheet::Stylesheet;
@@ -75,7 +75,7 @@ element!(part RubricBlock = "qti-rubric-block" [rubric_use = "use", view, ..attr
 });
 
 /// A `qti-rubric-block` of a test, a test part, or a section, whose content
-/// holds HTML, MathML, and SSML but no QTI element.
+/// holds HTML, MathML, and SSML, and a QTI element only inside theirs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestRubricBlock {
     /// The views the block is shown to.
@@ -128,6 +128,13 @@ impl TestRubricBlock {
     #[must_use]
     pub fn to_xml(&self) -> String {
         Writer::element(self)
+    }
+
+    /// Calls `visit` with each inline node of the rubric block's content, as
+    /// [`ItemBody::visit_inline_mut`](crate::ItemBody::visit_inline_mut)
+    /// does for an item body.
+    pub fn visit_inline_mut(&mut self, mut visit: impl FnMut(&mut Inline)) {
+        self.walk_inline_mut(&mut visit);
     }
 }
 

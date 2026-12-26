@@ -1,8 +1,9 @@
 import type { Highlight, HighlightId } from "@provatia/attempt-controller";
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import { pressEnterAt } from "@provatia/browser-testing/keys";
 import type { ItemKey, ResponseId } from "@provatia/kernel-client";
 import { expect, onTestFinished, test } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup, RESPONSE_DECLARATION } from "../../../samples/items.ts";
 import { NO_SUPPORTS, type ProvatiaItem } from "../../../src/index.ts";
@@ -356,7 +357,7 @@ test("once a highlight is taken off by the keyboard, Tab enters the question", a
 
 /** player/shell#Highlight in forced colours */
 test("in forced colours a highlight is underlined, apart from the words around it", async () => {
-  await cdp().send("Emulation.setEmulatedMedia", {
+  await chromiumProtocol().send("Emulation.setEmulatedMedia", {
     features: [{ name: "forced-colors", value: "active" }],
   });
   try {
@@ -372,7 +373,9 @@ test("in forced colours a highlight is underlined, apart from the words around i
     expect(getComputedStyle(mark).textDecorationLine).toBe("underline");
     expect(getComputedStyle(paragraph).textDecorationLine).toBe("none");
   } finally {
-    await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    await chromiumProtocol().send("Emulation.setEmulatedMedia", {
+      features: [],
+    });
   }
 });
 

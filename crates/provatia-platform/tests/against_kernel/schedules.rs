@@ -244,7 +244,7 @@ async fn an_examination_suspended_in_a_scheduled_part_closes_it_later_by_the_sus
 
     let suspended: Value = published.act("suspension").await.json();
     let before = observed(&published, "math").await;
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
     let resuming = Instant::now();
     let resumed: Value = published.act("resumption").await.json();
     let after = observed(&published, "math").await;

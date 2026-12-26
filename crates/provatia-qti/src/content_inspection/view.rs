@@ -3,10 +3,11 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalog::Catalog;
-use crate::content::{BodyPart, BodyPartMut, ModalFeedback, Walk};
+use crate::content::{BodyPart, BodyPartMut, ModalFeedback, TestRubricBlock, Walk};
 use crate::extension::ExtensionElement;
 use crate::item::AssessmentItem;
 use crate::simple_types::{self, Identifier, View};
+use crate::test::TestFeedback;
 use crate::xml::QTI;
 
 /// The QTI elements besides rubric blocks that no candidate view holds,
@@ -37,12 +38,14 @@ impl AssessmentItem {
     /// declarations, the outcome, template, and context declarations, whose
     /// default values can be a correct response, template processing,
     /// response processing, and feedback: inline feedback, feedback blocks,
-    /// and modal feedback. Its content still names the variables it shows
-    /// or binds, whose declarations it omits, so a candidate view with such
-    /// content does not read back as an item, and neither does one with a
-    /// gap match or hottext interaction that held nothing but feedback. Of
-    /// the item's catalogs it holds those that [`AssessmentItem::retain`]
-    /// keeps.
+    /// and modal feedback. It omits the titles of the stimulus references and
+    /// leaves the item's, which the XSD requires, empty: authors give them for
+    /// themselves, and one may tell the answer. Its content still names the
+    /// variables it shows or binds, whose declarations it omits, so a
+    /// candidate view with such content does not read back as an item, and
+    /// neither does one with a gap match or hottext interaction that held
+    /// nothing but feedback. Of the item's catalogs it holds those that
+    /// [`AssessmentItem::retain`] keeps.
     #[must_use]
     pub fn view(&self, view: View) -> AssessmentItem {
         self.seen(view, view != View::Candidate)
@@ -68,6 +71,10 @@ impl AssessmentItem {
             |_| feedback,
         );
         if view == View::Candidate {
+            item.title.clear();
+            for stimulus in &mut item.stimulus_refs {
+                stimulus.title = None;
+            }
             for declaration in &mut item.response_declarations {
                 declaration.correct_response = None;
                 declaration.mapping = None;
@@ -120,38 +127,58 @@ impl AssessmentItem {
     ) {
         self.modal_feedbacks.retain(keep_modal);
         self.prune(&mut keep);
-        self.remove_catalogs_out_of_reach();
-    }
-
-    /// Removes each catalog, wherever it stands, that neither content outside
-    /// the catalogs refers to nor a card of a catalog left.
-    fn remove_catalogs_out_of_reach(&mut self) {
-        let mut found = Found::default();
-        found.within(self);
-        let on_body = self.item_body.as_ref();
-        found
-            .named
-            .extend(on_body.and_then(|body| body.data_catalog_idref.clone()));
-        let mut left = HashSet::new();
-        while let Some(id) = found.named.pop() {
-            if let Some(catalog) = found.catalogs.get(&id).copied()
-                && left.insert(id)
-            {
-                found.within(catalog);
-            }
-        }
-        self.walk_mut(&mut |part| {
-            if let BodyPartMut::CatalogInfo(info) = part {
-                info.catalogs.retain(|catalog| left.contains(&catalog.id));
-            }
-        });
-        self.prune(
-            &mut |part| !matches!(part, BodyPart::CatalogInfo(info) if info.catalogs.is_empty()),
-        );
+        let body = self.item_body.as_ref();
+        let on_body = body.and_then(|body| body.data_catalog_idref.clone());
+        remove_catalogs_out_of_reach(self, on_body);
     }
 }
 
-/// The catalogs of an item, and the references to them met so far.
+impl TestFeedback {
+    /// Removes each part of the feedback's content that `keep` refuses, and
+    /// each catalog that nothing left refers to, as
+    /// [`AssessmentItem::retain`] does of an item.
+    pub fn retain(&mut self, mut keep: impl FnMut(BodyPart<'_>) -> bool) {
+        self.prune(&mut keep);
+        remove_catalogs_out_of_reach(self, None);
+    }
+}
+
+impl TestRubricBlock {
+    /// Removes each part of the rubric block's content that `keep` refuses,
+    /// and each catalog that nothing left refers to, as
+    /// [`AssessmentItem::retain`] does of an item.
+    pub fn retain(&mut self, mut keep: impl FnMut(BodyPart<'_>) -> bool) {
+        self.prune(&mut keep);
+        remove_catalogs_out_of_reach(self, None);
+    }
+}
+
+/// Removes each catalog of `document`, wherever it stands, that is not
+/// `named` and that neither content outside the catalogs refers to nor a card
+/// of a catalog left.
+fn remove_catalogs_out_of_reach(document: &mut impl Walk, named: Option<Identifier>) {
+    let mut found = Found::default();
+    found.within(document);
+    found.named.extend(named);
+    let mut left = HashSet::new();
+    while let Some(id) = found.named.pop() {
+        if let Some(catalog) = found.catalogs.get(&id).copied()
+            && left.insert(id)
+        {
+            found.within(catalog);
+        }
+    }
+    document.walk_mut(&mut |part| {
+        if let BodyPartMut::CatalogInfo(info) = part {
+            info.catalogs.retain(|catalog| left.contains(&catalog.id));
+        }
+    });
+    document.prune(
+        &mut |part| !matches!(part, BodyPart::CatalogInfo(info) if info.catalogs.is_empty()),
+    );
+}
+
+/// The catalogs of a document, and the references to them met so far.
 #[derive(Default)]
 struct Found<'a> {
     catalogs: HashMap<&'a Identifier, &'a Catalog>,

@@ -6,7 +6,12 @@ import type { Question, StoredQuestion } from "@provatia/platform-client";
 
 import { isTooLong } from "../topic.tsx";
 import { aidFaults, aidMembers, type Aids, aidsOf, NO_AIDS } from "./aids.ts";
-import { type Asked, type Fault, placeOf } from "./answers/asked.ts";
+import {
+  type Asked,
+  type Fault,
+  heldFaults,
+  placeOf,
+} from "./answers/asked.ts";
 import { answersOf } from "./answers/kinds.ts";
 import { lookFaults, lookRead } from "./answers/look.ts";
 import {
@@ -29,7 +34,6 @@ import {
 } from "./answers/texts.ts";
 import { nameAtHead } from "./files.tsx";
 import {
-  hasUndescribed,
   isBlank,
   markedPlacesOf,
   markupIn,
@@ -275,16 +279,6 @@ export function asChangeOf(
   };
 }
 
-/** What the text `name` of `draft` lacks. */
-function writtenFaults(
-  draft: Draft,
-  name: "explanation" | "instructions",
-): readonly Fault[] {
-  return hasUndescribed(draft[name])
-    ? [{ kind: "description", at: placeOf(name) }]
-    : [];
-}
-
 /** What `draft` lacks, in the order of the screen. */
 export function faultsOf(draft: Draft): readonly Fault[] {
   const { kind, text, sounds, aids, topic, title } = draft;
@@ -298,10 +292,10 @@ export function faultsOf(draft: Draft): readonly Fault[] {
     faults.push({ kind: "topic", at: placeOf("topic") });
   }
   faults.push(
-    ...writtenFaults(draft, "explanation"),
+    ...heldFaults(draft.explanation, placeOf("explanation")),
     ...costFaults(draft, placeOf),
     ...lookFaults(draft, placeOf),
-    ...writtenFaults(draft, "instructions"),
+    ...heldFaults(draft.instructions, placeOf("instructions")),
   );
   return faults.length === 0 && title === undefined && isNameless(draft)
     ? [{ kind: "text", at: placeOf("text") }]

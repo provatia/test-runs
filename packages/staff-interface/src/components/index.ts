@@ -17,6 +17,7 @@ export type { FieldOption } from "./field-option.ts";
 export { FileField } from "./file-field.tsx";
 export { Highlight } from "./highlight.tsx";
 export { isMeant } from "./meant.ts";
+export { withMoved } from "./moved.ts";
 export { Notice } from "./notice.tsx";
 export { OrderedList, OrderedRows } from "./ordered-list.tsx";
 export { Pagination } from "./pagination.tsx";

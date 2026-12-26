@@ -22,7 +22,7 @@ use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
 use crate::kernel::open_attempts::Readings;
 use crate::kernel::{Kernel, Tenant};
-use crate::metrics::{Lags, start_gauges};
+use crate::metrics::{Lags, register_lag_gauge};
 use crate::notifications::Subject;
 use crate::score_reports::document::ReportFonts;
 use crate::staff::passwords::Hashing;
@@ -33,11 +33,11 @@ use crate::{pictures, results};
 /// What the endpoints share: the database and its outbox; the requests
 /// waiting for its changes; what goes on beside the requests until the last
 /// clone is dropped, which wakes those that wait, follows the kernel's events,
-/// processes the queue, and reads the gauges; the key the secrets it holds are
-/// sealed under; the assessment platform's own origin and the staff
-/// interface's base URL; the kernel, and what it answered that is kept: the
-/// descriptions of content, the numbers of the items of tests, and the open
-/// attempts of the examinations observed; the bytes of packages held at once;
+/// and processes the queue; the key the secrets it holds are sealed under; the
+/// assessment platform's own origin and the staff interface's base URL; the
+/// kernel, and what it answered that is kept: the descriptions of content, the
+/// numbers of the items of tests, and the open attempts of the examinations
+/// observed; the bytes of packages held at once;
 /// and the passwords hashed and the photos made at once.
 /// A clone shares them: the router makes several for each request.
 #[derive(Debug, Clone)]
@@ -119,15 +119,12 @@ impl ApiState {
             numberings: Arc::clone(&numberings),
             lags: lags.clone(),
         };
-        let mut background = vec![
+        let background = vec![
             listening,
             Background::start(follow_every_organization(following)),
             Background::start(process_due(database.clone(), kernel.clone())),
         ];
-        // Without an endpoint nothing reads the gauges.
-        if configuration.otlp_endpoint.is_some() {
-            background.push(start_gauges(database.pool().clone(), lags));
-        }
+        register_lag_gauge(lags);
         Ok(Self(Arc::new(Shared {
             database,
             waiting,

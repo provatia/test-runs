@@ -27,7 +27,7 @@ export function LanguageOfWords({
           : words.languageOfParagraph
       }
       options={[
-        { value: question, label: words.languageOfQuestion },
+        { value: question, label: words.languageOfText },
         ...languages.filter((language) => language.value !== question),
       ]}
       value={value}

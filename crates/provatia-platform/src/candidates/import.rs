@@ -476,10 +476,10 @@ mod tests {
                 |file, (groups, row)| file + &format!("{row},Ani,{groups}\n"),
             )
         };
-        let at_bound = read(&file(&[names(MAX_GROUPS), names(1)]));
-        assert_eq!(at_bound.map(|rows| rows[0].groups.len()), Ok(MAX_GROUPS));
+        let at_bound = read(&file(&[names(1_000), names(1)]));
+        assert_eq!(at_bound.map(|rows| rows[0].groups.len()), Ok(1_000));
         assert_eq!(
-            faults(&file(&[names(1), names(MAX_GROUPS + 1), names(2)])),
+            faults(&file(&[names(1), names(1_001), names(2)])),
             [(2, Some("groups"))]
         );
         let tens = vec![names(10); MAX_ROWS];

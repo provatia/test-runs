@@ -4,6 +4,7 @@
  */
 import { type Browser, expect, type Page } from "@playwright/test";
 
+import { expectPage } from "../../steps/candidate.ts";
 import {
   answer,
   endPartOrTest,
@@ -50,6 +51,28 @@ export async function practiceRuns(
     await expectSaved(page);
   });
   await endPartOrTest(page);
+}
+
+/**
+ * Takes the candidate on `page` from the practice through `parts`, each with
+ * its number of questions, numbered on from those before it, and whether they
+ * answer its first with `A`, to the end of the test.
+ */
+export async function takeParts(
+  page: Page,
+  parts: readonly (readonly [questions: number, isAnswered: boolean])[],
+): Promise<void> {
+  // The three questions of the practice come before.
+  let before = 3;
+  for (const [count, isAnswered] of parts) {
+    await expectPlace(page, before + 1, before + count);
+    before += count;
+    if (isAnswered) {
+      await answer(page, "A");
+    }
+    await endPartOrTest(page);
+  }
+  await expectPage(page, "Done. All your answers are saved.");
 }
 
 /**

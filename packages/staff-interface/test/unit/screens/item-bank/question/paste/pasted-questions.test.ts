@@ -32,7 +32,7 @@ function told(block: Block): string {
         [id, option, ...(points === undefined ? [] : [points])].join(" "),
       )
       .join(", "),
-    right ?? ["?", block.unclear].join(" ").trim(),
+    right.join(" ") || ["?", block.unclear].join(" ").trim(),
   ];
   return [
     text,
@@ -101,9 +101,6 @@ test("a line that names the answer in other words is never a part of an option, 
     ["Jawaban yang benar adalah B", "B"],
     ["Jadi, jawaban yang paling tepat untuk soal ini adalah: B.", "B"],
     ["The correct answer to this question is B.", "B"],
-    ["Answer: B and C", "? B and C"],
-    ["Answer: B, C", "? B, C"],
-    ["Jawaban yang benar adalah A dan B", "? A dan B"],
     ["Jawab: Mars", "? Mars"],
     ["Answer:", "?"],
     ["Key: E", "? E"],
@@ -114,7 +111,47 @@ test("a line that names the answer in other words is never a part of an option, 
   }
   expect(
     read("Red?", "A. Venus", "B. Mars", "Jawab: B", "Kunci: A", "Key: B"),
-  ).toEqual(["Red? | A Venus, B Mars | ? B, A"]);
+  ).toEqual(["Red? | A Venus, B Mars | ? B / A"]);
+});
+
+const IRON = ["Which hold iron?", "A. Mars", "B. Gold", "C. Rust", "D. Lead"];
+
+/** platform/staff-interface/questions#Answer that names two letters */
+test("letters that an answer joins are right together, and what it says behind them explains", () => {
+  const asked = "Which hold iron? | A Mars, B Gold, C Rust, D Lead";
+  for (const line of [
+    ...["Answer: A and C", "Answer: A, C", "Answers: C & A", "Key: A + C."],
+    ...["Jawaban: c; a", "Jawaban A dan C", "Kunci: (A), (C)"],
+    "Kunci: A dan C, A",
+    "The right answers are A and C",
+    "Jawaban yang benar adalah A, C",
+    "Answer: A. Mars, C. Rust",
+    "Jawaban: A) Mars dan C) Rust",
+  ]) {
+    expect(read(...IRON, line)).toEqual([`${asked} | A C`]);
+  }
+  expect(read(...IRON, "Answer: A, B, dan D")).toEqual([`${asked} | A B D`]);
+  for (const [line, right, explanation] of [
+    ["Answer: A, C. Both rust.", "A C", "Both rust."],
+    ["Jawaban: A dan C karena berkarat", "A C", "karena berkarat"],
+    ["Answer: C. Not B and D. Both shine.", "C", "Not B and D. Both shine."],
+  ] as const) {
+    expect(read(...IRON, line)).toEqual([
+      `${asked} | ${right} | \u2192 ${explanation}`,
+    ]);
+  }
+});
+
+/** platform/staff-interface/questions#Answer that leaves open which option it names */
+test("an answer that leaves open which option it names marks none", () => {
+  for (const stated of [
+    ...["A or C", "A atau C", "A/C", "A C", "A. C", "A, or C", "A, C benar"],
+    ...["A. Mars, C. Vesta", "A, E", "A, B, atau C"],
+  ]) {
+    expect(read(...IRON, `Answer: ${stated}`)).toEqual([
+      `Which hold iron? | A Mars, B Gold, C Rust, D Lead | ? ${stated}`,
+    ]);
+  }
 });
 
 /** platform/staff-interface/questions#Instruction that begins as an answer does */
@@ -189,7 +226,7 @@ test("keys that stand together after the questions are the answers of those with
   ).toEqual([
     "Red? | A Venus 1, B Mars 5 | ?",
     "Blue? | A Neptune 5, B Mars 1 | ?",
-    "Ringed? | A Saturn, B Mars | ? A, B",
+    "Ringed? | A Saturn, B Mars | A B",
   ]);
 });
 
@@ -201,7 +238,7 @@ test("a key that differs from the line of the answer leaves the question without
       ...[...WITHOUT_KEYS.slice(3), "Jawab: B"],
       "Kunci: 1. B 2. B 3. A",
     ),
-  ).toEqual(withKeys("B", "B", "? B, A"));
+  ).toEqual(withKeys("B", "B", "? B / A"));
 });
 
 /** platform/staff-interface/questions#Key of a question that is not there */
@@ -296,7 +333,7 @@ test("a question that stands twice with another answer has none, nor points of a
   const answeredBy = (...answers: readonly string[]) =>
     found(...answers.flatMap((each) => [...asked, `Answer: ${each}`, ""]));
   expect(answeredBy("B", "A", "B")).toEqual([
-    "Which is red? | A Venus, B Mars | ? B, A",
+    "Which is red? | A Venus, B Mars | ? B / A",
   ]);
   expect(answeredBy("A5 B1", "A5 B2", "A5 B2")).toEqual([
     "Which is red? | A Venus 5, B Mars | ?",
@@ -782,7 +819,7 @@ test.for<
   [
     "the line of the answer without a colon is no heading of keys",
     ["1. Red?", "A. Venus", "B. Mars", "Kunci B", "1. A 2. B"],
-    "Red? | A Venus, B Mars | ? B, A",
+    "Red? | A Venus, B Mars | ? B / A",
     "unread: 2. B",
   ],
   [
@@ -1212,6 +1249,7 @@ test("the last line that says something names the options, and a picture beneath
         { id: "B", text: "Mars" },
       ],
       labels: "capital_letters",
+      right: ["B"],
     },
     { "1": { alt: "Mars", file: "mars.png" } },
   );
@@ -1228,7 +1266,7 @@ test("what a paste brings that XML does not hold is no part of a question", () =
       { id: "C", text: "\u0002" },
     ],
     labels: "capital_letters",
-    right: "A",
+    right: ["A"],
   } as const;
   expect(questionOf(plain, {}, "en")).toMatchObject({
     text: "<p>Is a[b[1]]&gt;2?</p>",
