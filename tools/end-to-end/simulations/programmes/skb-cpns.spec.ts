@@ -18,15 +18,17 @@ import {
   open,
   option,
   publishExamination,
-  questionShown,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
 import {
+  answerEach,
   answeredRuns,
   beforeEndRuns,
   detailsRun,
   expectOptions,
+  keyShown,
+  optionOf,
   timeLeftRun,
 } from "../steps/question-screen.ts";
 import {
@@ -49,40 +51,14 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 const QUESTIONS = 100;
 
 /**
- * The number of the question shown in the reference simulation: each
- * candidate meets the questions in an order of their own.
- */
-async function shown(page: Page): Promise<number> {
-  await expect.poll(() => questionShown(page)).toBeDefined();
-  return Number(/\d+/.exec((await questionShown(page)) ?? "")?.[0]);
-}
-
-/** The label of the correct option of question `number`. */
-function correct(number: number): string {
-  return "ABCDE"[(number - 1) % 5] ?? "";
-}
-
-/** The label of an option that is not correct in question `number`. */
-function wrong(number: number): string {
-  return "ABCDE"[number % 5] ?? "";
-}
-
-/**
- * Answers each question on `page` from the first, with the option `chosen`
- * gives the question's number, and ends the test.
+ * Answers each question on `page` from the first, with the option that
+ * `chosen` gives its key, and ends the test.
  */
 async function takeTest(
   page: Page,
-  chosen: (number: number) => string,
+  chosen: (key: string) => string,
 ): Promise<void> {
-  await open(page, 1, QUESTIONS);
-  for (let place = 1; place <= QUESTIONS; place += 1) {
-    await expectPlace(page, place, QUESTIONS);
-    await answer(page, chosen(await shown(page)));
-    if (place < QUESTIONS) {
-      await page.locator('[part="next"]').click();
-    }
-  }
+  await answerEach(page, QUESTIONS, chosen);
   // The part after SKB is presented to nobody whose entry does not name
   // it, so the page before the end offers the end of the part.
   await checkAnswers(page);
@@ -121,7 +97,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
   await runs.run("five options", async () => {
     await expectOptions(ani, "ABCDE");
   });
-  const first = correct(await shown(ani));
+  const first = optionOf(await keyShown(ani));
   await answer(ani, first);
   await answeredRuns(runs, ani, first);
 
@@ -142,7 +118,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
 
   // Ani answers every question rightly, for 500, and Budi none: with their
   // SKD scores of 440 and 550, their final scores are 92 and 40.
-  await takeTest(ani, correct);
+  await takeTest(ani, optionOf);
   await runs.run("score at end", async () => {
     await expect(ani.locator(".score")).toHaveText(/^\s*500\s+of 500\s*$/);
   });
@@ -151,7 +127,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
   await enterCode(budi, codeOf(BUDI));
   await budi.getByRole("button", { name: "Start" }).click();
   const board = await openScoreBoard(browser, id);
-  await takeTest(budi, wrong);
+  await takeTest(budi, (key) => optionOf(key, 1));
 
   // The results.
   await closeExamination(administrator, id, true);

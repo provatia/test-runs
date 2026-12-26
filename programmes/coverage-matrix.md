@@ -72,7 +72,7 @@ Every practice demand is met.
 | `minimum-time-of-a-part` | |  | |  | |  | |  | |  | |  | met | |  | |  | |  | |  |
 | `move-on-confirmed-when-unanswered` | |  | |  | met | |  | |  | |  | |  | |  | |  | |  | |  |
 | `multistage-adaptive` | |  | |  | |  | |  | |  | |  | |  | |  | |  | met | |  |
-| `neighbours-see-different-items` | |  | |  | |  | |  | |  | met | |  | |  | |  | |  | |  |
+| `neighbours-see-different-items` | |  | |  | |  | |  | met | | met | met | |  | |  | |  | |  | |
 | `no-links-out-of-attempt` | |  | |  | |  | |  | | met | |  | |  | |  | |  | |  | |
 | `no-rank-when-terminated` | |  | |  | |  | |  | |  | |  | |  | |  | |  | | met | |
 | `no-report-when-terminated` | |  | |  | |  | |  | |  | |  | |  | |  | met | met | | met | |
@@ -140,16 +140,16 @@ Every practice demand is met.
 
 | Demand | Testing programmes | Why |
 |---|---|---|
-| `biometric-identity` | EPS-TOPIK, IELTS Academic, IELTS for UKVI, IELTS General Training, PPPK, PTE Academic, Seleksi Kedinasan, SKB CPNS, SKD CPNS, TOEFL iBT, TOEIC | The design decision "What Provatia leaves out, and why" leaves out fingerprints and the recognition of faces: an invigilator checks who sits against the photo the organisation holds. |
-| `booked-slot` | UKBI Adaptif | The design decision "What Provatia leaves out, and why" leaves the booking of a session in each owner's portal. |
-| `examiner-interview` | IELTS Academic, IELTS for UKVI, IELTS General Training | The design decision "What Provatia leaves out, and why" leaves out an interview that a person holds in a room: the simulations of IELTS hold no Speaking. |
-| `identity-typed-at-start` | TBS LPDP, TKA, TKA SD/MI and SMP/MTs | The design decision "What Provatia leaves out, and why" leaves out a birth date typed at the start: the platform holds no birth date, and an invigilator checks who sits against the photo. |
-| `in-person-practical` | Seleksi Kedinasan, SKB CPNS | The design decision "What Provatia leaves out, and why" leaves out an interview held by video inside Provatia and a test that a person holds in a room, whose score enters as a context value of the entry. |
-| `offline-delivery` | TKA, TKA SD/MI and SMP/MTs | The design decision "What Provatia leaves out, and why" leaves out delivery without a connection to the installation: its answer key and clock would sit on a machine in the room, where whoever takes or watches the examination can read and change them. |
-| `registration-and-payment` | PTE Academic, UKBI Adaptif | The design decision "What Provatia leaves out, and why" leaves registration, payment, and documents in each owner's portal, from which candidates are imported. |
-| `retake-after-a-wait` | JFT-Basic, UKBI Adaptif | The design decision "What Provatia leaves out, and why" leaves who may register again, and when, to each owner's portal. |
-| `time-held-while-a-question-opens` | TBS LPDP | The design decision "What Provatia leaves out, and why" leaves out a clock that waits for the candidate's browser: whoever holds the browser could hold the time. An invigilator gives a candidate whose connection failed more time. |
-| `video-proctoring-in-provatia` | IELTS for UKVI, SIMAK UI, TBS LPDP | The design decision "What Provatia leaves out, and why" leaves out recordings of the candidate's camera or screen: a programme that proctors at home links a proctoring service of its own. |
+| `biometric-identity` | EPS-TOPIK, IELTS Academic, IELTS for UKVI, IELTS General Training, PPPK, PTE Academic, Seleksi Kedinasan, SKB CPNS, SKD CPNS, TOEFL iBT, TOEIC | The design decision "What Provatia leaves out, and why", under fingerprints and faces. |
+| `booked-slot` | UKBI Adaptif | The design decision "What Provatia leaves out, and why", under booking. |
+| `examiner-interview` | IELTS Academic, IELTS for UKVI, IELTS General Training | The design decision "What Provatia leaves out, and why", under an interview that a person holds. |
+| `identity-typed-at-start` | TBS LPDP, TKA, TKA SD/MI and SMP/MTs | The design decision "What Provatia leaves out, and why", under a birth date typed at the start; the platform holds none to compare it with. |
+| `in-person-practical` | Seleksi Kedinasan, SKB CPNS | The design decision "What Provatia leaves out, and why", under a practical test or an interview that a person holds. |
+| `offline-delivery` | TKA, TKA SD/MI and SMP/MTs | The design decision "What Provatia leaves out, and why", under delivery without a connection. |
+| `registration-and-payment` | PTE Academic, UKBI Adaptif | The design decision "What Provatia leaves out, and why", under registration and payment. |
+| `retake-after-a-wait` | JFT-Basic, UKBI Adaptif | The design decision "What Provatia leaves out, and why", under who may register again. |
+| `time-held-while-a-question-opens` | TBS LPDP | The design decision "What Provatia leaves out, and why", under a clock that stands still. |
+| `video-proctoring-in-provatia` | IELTS for UKVI, SIMAK UI, TBS LPDP | The design decision "What Provatia leaves out, and why", under recordings of the candidate's camera or screen. |
 
 ## Exceptions
 
@@ -200,7 +200,7 @@ Who writes the questions of each reference simulation: `written`, staff write al
 | TKA | 1 | the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states |
 | TKA SD/MI and SMP/MTs | 12 | qti-correct-response is missing, which a question of the assessment platform states |
 | TKA SD/MI and SMP/MTs | 1 | the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states |
-| TOEFL iBT | 3 | placeholder-text of qti-text-entry-interaction is nothing a question of the assessment platform states so; and 1 more |
+| TOEFL iBT | 3 | aria-label of qti-text-entry-interaction is nothing a question of the assessment platform states so |
 | TOEIC | 2 | qti-outcome-declaration PRONUNCIATION is nothing a question of the assessment platform holds there; and 2 more |
 | UTBK SNBT | 2 | qti-correct-response is missing, which a question of the assessment platform states |
 | UTBK SNBT | 1 | the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states |

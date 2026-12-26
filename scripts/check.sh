@@ -38,7 +38,7 @@ code() {
 
 documents() {
   try pnpm build
-  try pnpm run --no-bail '/^check-(?!(bundle-size|component-styles|gallery|manifests|programmes|types|unused)$)/'
+  try pnpm run --no-bail '/^(check-(?!(bundle-size|component-styles|gallery|programmes|types|unused)$).*|test)$/'
 }
 
 if (($# > 0)); then

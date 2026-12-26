@@ -174,15 +174,7 @@
             "note": "A job whose questions are mostly calculation has 80 (huruf a)."
           },
           "shuffled": {
-            "cites": [
-              {
-                "document": "M2020",
-                "at": "paragraph on the questions",
-                "quote": "setiap peserta akan mendapatkan soal yang berbeda dengan peserta lainnya meskipun meja bersebelahan"
-              }
-            ],
-            "demands": ["neighbours-see-different-items"],
-            "note": "The reference simulation gives each candidate its questions in another order."
+            "$ref": "../skd-cpns/format.json#/parts/0/sections/0/shuffled"
           },
           "questionKinds": [
             {
