@@ -18,13 +18,23 @@ use crate::support::{
 /// Supplies `score` for the item `key` of `attempt` to the kernel, as a
 /// settled mark and a correction do.
 pub(crate) async fn score(published: &Published, attempt: &AttemptId, key: &str, score: f64) {
+    scored(published, attempt, (key, score), None).await;
+}
+
+/// As [`score`], and why, where it is a correction.
+async fn scored(
+    published: &Published,
+    attempt: &AttemptId,
+    (key, score): (&str, f64),
+    explanation: Option<&str>,
+) {
     published
         .kernel
         .supply_external_scores(
             attempt,
             &SupplyScores {
                 scorer: "stf_01m9tjr2q8e4yv5s0w7n3xkc6b",
-                explanation: None,
+                explanation,
                 scores: &[OutcomeScore {
                     key: Some(key),
                     outcome: "SCORE",
@@ -56,7 +66,7 @@ async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_com
     let attempt = the_attempt(&published).await;
     score(&published, &attempt, "ESSAY", 4.0).await;
     score(&published, &attempt, "DRAWING", 5.0).await;
-    score(&published, &attempt, "ESSAY", 3.0).await;
+    scored(&published, &attempt, ("ESSAY", 3.0), Some("Rubric misread")).await;
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;

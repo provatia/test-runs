@@ -1,6 +1,6 @@
 /**
  * The candidates: a search by name or reference first, and the way to
- * register one, to import many, and to the groups.
+ * register one, to import many, to their photos, and to the groups.
  */
 import type { ListedCandidateRecord, Scope } from "@provatia/platform-client";
 import { type ReactNode, useCallback } from "react";
@@ -19,11 +19,16 @@ import { useKept } from "../../navigation/kept.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 
-/** The screen of the list, for a staff member whose scopes are `scopes`. */
+/**
+ * The screen of the list, for a staff member whose scopes are `scopes`, in an
+ * organisation that holds its candidates' photos where `arePhotosHeld`.
+ */
 export function Candidates({
   scopes,
+  arePhotosHeld,
 }: {
   readonly scopes: readonly Scope[];
+  readonly arePhotosHeld: boolean;
 }): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();
@@ -50,6 +55,11 @@ export function Candidates({
           <ActionLink to="/candidates/groups" variant="text">
             {words.groups}
           </ActionLink>
+          {isWriter && arePhotosHeld ? (
+            <ActionLink to="/candidates/photos" variant="text">
+              {words.photos.link}
+            </ActionLink>
+          ) : null}
           {isWriter ? (
             <>
               <ActionLink to="/candidates/new">{words.register}</ActionLink>

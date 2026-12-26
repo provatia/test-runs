@@ -27,6 +27,8 @@ interface FileFieldProps {
   readonly acceptedFileTypes?: readonly string[];
   /** What choosing a file does. */
   readonly onSelect?: Act<[file: File]>;
+  /** What choosing several at once does, which the field then lets do. */
+  readonly onSelectSeveral?: Act<[files: readonly File[]]>;
   /** What the field is for, shown under it. */
   readonly description?: string;
   /** Why the file is refused; the field is shown invalid while it is given. */
@@ -43,6 +45,7 @@ export function FileField({
   variant = "secondary",
   acceptedFileTypes,
   onSelect,
+  onSelectSeveral,
   description,
   errorMessage,
   isDisabled = false,
@@ -64,10 +67,13 @@ export function FileField({
           type="file"
           hidden
           accept={acceptedFileTypes?.join(",")}
+          multiple={onSelectSeveral !== undefined}
           onChange={(event) => {
-            const file = event.target.files?.item(0);
-            if (file != null) {
+            const files = [...(event.target.files ?? [])];
+            const [file] = files;
+            if (file !== undefined) {
               onSelect?.(file);
+              onSelectSeveral?.(files);
             }
             // The same file, corrected and chosen again, is a change too.
             event.target.value = "";

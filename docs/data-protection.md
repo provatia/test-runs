@@ -22,16 +22,16 @@ Row-level security keeps tenants apart, and does not keep out whoever reads the 
 | Responses, uploaded files, the activity trail, results | Personal | Kernel | The candidate is erased or the delivery deleted ([What is kept](kernel.md#what-is-kept)) |
 | A candidate's identifier and PNP document, which may tell of a disability | Personal | Kernel | The same |
 | What a CAT engine is sent: the PNP document of an attempt, and the results of the items its section presented | Personal | The engine | As agreed with whoever runs it |
-| What a [marking program](#a-marking-program) fetches: the answers that await a mark, the recording of a voice among them | Personal | The program, and each service it calls | As the organisation agrees with whoever runs them |
+| What a [marking program](#a-marking-program) fetches: the answers to mark, the recording of a voice among them | Personal | The program, and each service it calls | As the organisation agrees with whoever runs them |
 | Name, reference, PNP document, and groups of a candidate | Personal | Assessment platform | The [candidate is erased](platform-api/candidates.md#erasing-a-candidate-record), or the last examination of a candidate in no group is deleted by its [retention](platform-api/examinations.md#retention-of-closed-examinations) |
 | The identifier an erased candidate has in the kernel | Personal | Assessment platform | The kernel reports its data removed |
 | A candidate's photo | Personal | Assessment platform | The candidate is erased, or the retention the organisation sets has passed ([Photos](platform-api/candidates.md#photos)) |
 | Entries, with their rooms, context values, additional time, times, scores from elsewhere with the reason of a change, scores copied to rank them, ranks, the scores and the ranks before the last rescoring, and breaks | Personal | Assessment platform | The candidate is erased, the entry deleted, or the examination deleted, by a staff member or once the retention the organisation gives closed examinations has passed |
 | Incidents, interventions, and the reason of a move, a withdrawal, or a reinstatement, which may tell of an illness or a fraud | Personal | Assessment platform | The same |
-| Marks, comments, which a candidate reads where the examination shows them, and the reason of a correction | Personal | Assessment platform, and the kernel as external scores without the comment and the reason | The same |
+| Marks, comments, which a candidate reads where the examination shows them, and the reason of a correction | Personal | Assessment platform, and the kernel as external scores without the comment, those of a correction with the reason | The same |
 | Score reports, each with the name, the reference, and the scores it shows | Personal | Assessment platform | The same, or the report is withdrawn, which leaves its number and its times |
 | Email address and name of a staff member | Personal | Assessment platform | An administrator [removes them](platform-api/staff.md#removing-a-name) after the staff member left, or the [organisation is removed](operating.md#commands) |
-| The roles and the language of a staff member, and the examinations and rooms they are assigned to | Personal | Assessment platform | The organisation is removed, or the examination deleted |
+| The roles and the language of a staff member, and the examinations and rooms they are assigned to or chosen to mark | Personal | Assessment platform | The organisation is removed, or the examination deleted |
 | The name in a signature of an [examination's report](platform-api/invigilation.md#report-of-an-examination) | Personal | Assessment platform | The examination is deleted, or the organisation removed |
 | The browser a staff member signed in with, and when they last used it | Personal | Assessment platform | The staff session ends, or within 1 hour of its expiry |
 | How many sign-ins of a staff member failed in a row, counted for each browser they signed in with and once for all others | Personal | Assessment platform | A sign-in succeeds or is reset, or 90 days have passed since that browser signed in |
@@ -111,11 +111,11 @@ Each service speaks HTTP and leaves TLS to the [proxy in front of it](installing
 
 ### A marking program
 
-An organisation may let a program mark, with a platform credential of `marks:write` ([Marking by a program](platform-api/marking.md#marking-by-a-program)). Provatia neither names such a program nor sends it anything: whoever holds the credential fetches what a marker is shown.
+An organisation may let a program mark, with a platform credential of `marks:write` ([Marking by a program](platform-api/marking.md#marking-by-a-program)). Provatia neither names such a program nor sends it anything: whoever holds the credential fetches what a marker is shown, of each examination that the program is [chosen](platform-api/marking.md#who-marks-an-examination) for and of each for which nobody is. An administrator who chooses who marks an examination keeps its answers from every other program.
 
 | It reads | It does not read |
 |---|---|
-| Each answer that awaits a mark, with the files and recordings in it, and its question, with the rubric | The candidate's name, reference, and groups |
+| Each answer that awaits a mark, and each it marked while it may [change the mark](platform-api/marking.md#changing-a-mark), with the files and recordings in it, and its question, with the rubric | The candidate's name, reference, and groups |
 | The two marks that an adjudication decides between, with their comments | Who gave them |
 | The title of the examination, and how many answers of it are marked | The attempt, and its result |
 

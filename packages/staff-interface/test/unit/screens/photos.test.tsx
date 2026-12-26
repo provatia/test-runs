@@ -20,14 +20,11 @@ import {
   answerRequests,
   buttonOf,
   enlargeText,
+  PIXEL,
   refused,
   shownButton,
   showScreen,
 } from "../../support.tsx";
-
-/** A PNG of one pixel. */
-const PIXEL =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 /** Ani, who waits. */
 const ANI: ObservedEntry = {
@@ -170,7 +167,7 @@ const ADMINISTRATOR: Me = {
   assignments: [],
 };
 
-test("an administrator turns photos on with a retention, and is then one whose organisation holds photos", async () => {
+test("an administrator turns photos on with a retention, is then one whose organisation holds photos, and is led to where they are chosen", async () => {
   const sent: unknown[] = [];
   const answer = (days: number | null) =>
     Response.json({
@@ -194,6 +191,8 @@ test("an administrator turns photos on with a retention, and is then one whose o
     <PhotoSettings me={ADMINISTRATOR} onMeChanged={(me) => changed.push(me)} />,
   );
   await expect.poll(() => host.textContent).toContain(SETTINGS.photos.notHeld);
+  const choosing = () => host.querySelector("a[href='/candidates/photos']");
+  expect(choosing()).toBeNull();
 
   await userEvent.fill(host.querySelector("input") ?? host, "365");
   buttonOf(host, SETTINGS.photos.turnOn).click();
@@ -203,4 +202,5 @@ test("an administrator turns photos on with a retention, and is then one whose o
     .toContain(SETTINGS.photos.held(365));
   expect(sent).toEqual([["PATCH", { photo_retention_days: 365 }]]);
   expect(changed).toEqual([{ ...ADMINISTRATOR, photos_held: true }]);
+  expect(choosing()?.textContent).toBe(SETTINGS.photos.choose);
 });

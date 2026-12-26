@@ -291,10 +291,10 @@ impl Instance {
             .await
     }
 
-    /// The answer to a request of `method`, which replaces a score, to `path`
-    /// with the staff session `session` and the JSON `body`, with
-    /// `If-Match: tag` when `tag` is given.
-    pub(crate) async fn replace_score(
+    /// The answer to a request of `method`, which replaces what `path` holds,
+    /// such as a score, with the staff session `session` and the JSON `body`,
+    /// with `If-Match: tag` when `tag` is given.
+    pub(crate) async fn replace(
         &self,
         (method, path): (Method, &str),
         session: &str,
@@ -314,7 +314,7 @@ impl Instance {
         let response = format!("/v1/responses/{response}");
         let tag = self.tag_of(&format!("{response}/marks"), session).await;
         let corrections = format!("{response}/corrections");
-        self.replace_score((Method::POST, &corrections), session, tag.as_deref(), body)
+        self.replace((Method::POST, &corrections), session, tag.as_deref(), body)
             .await
     }
 

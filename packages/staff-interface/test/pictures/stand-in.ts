@@ -17,6 +17,7 @@ import type {
   ExaminationInFull,
   ExaminationOfQuestion,
   Group,
+  LastMark,
   ListedContent,
   ListedExamination,
   MarkingProgress,
@@ -1101,6 +1102,15 @@ const RESPONSES = {
   ESSAY: { base: { string: "The air scatters blue light more than red." } },
 };
 
+/** The mark that the marker gave last. */
+const LAST_MARK: LastMark = {
+  response: identifier("rsp", 2),
+  item: "sky",
+  number: 12,
+  title: "Why the sky is blue",
+  values: { SCORE: 3 },
+};
+
 /** The response taken. */
 export const TAKEN: TakenResponse = {
   id: RESPONSE,
@@ -1115,7 +1125,9 @@ export const TAKEN: TakenResponse = {
     { identifier: "SCORE", base_type: "float", minimum: 0, maximum: 5 },
   ],
   comment_shown: false,
+  stands_at_once: false,
   reservation_ends_at: "2027-01-11T02:50:00Z",
+  last_mark: LAST_MARK,
 };
 
 /** The result of one attempt, which is final. */
@@ -1208,10 +1220,11 @@ const PROGRESS: MarkingProgress = {
         awaiting_second_mark: 0,
         awaiting_adjudication: 1,
         awaiting_others: 0,
-        settled: 25,
+        marked: 25,
       },
     },
   ],
+  last_mark: LAST_MARK,
 };
 
 /** The access codes of the entries. */
@@ -1246,6 +1259,31 @@ const CREDENTIALS: readonly PlatformCredential[] = [
     revoked_at: "2027-01-05T02:00:00Z",
   },
 ];
+
+/** A program that marks, and staff who do beside {@link MEMBERS}. */
+export const MARKERS = {
+  program: {
+    id: identifier("plc", 3),
+    name: "Essay scorer",
+    scopes: ["marks:write"],
+    created_at: "2026-12-01T02:00:00Z",
+    expires_at: null,
+    revoked_at: null,
+  } satisfies PlatformCredential,
+  staff: ["Dewi Kartika", "Rani Hapsari", "Yusuf Pratama"].map(
+    (name, index): StaffMember => ({
+      id: identifier("stf", 5 + index),
+      display_name: name,
+      email_address: `${name.split(" ")[0]?.toLowerCase() ?? ""}@observatorium.example`,
+      active: name !== "Yusuf Pratama",
+      enrolled: true,
+      roles: ["marker"],
+      assignments: [],
+      created_at: "2026-11-01T02:00:00Z",
+      sign_in_link: null,
+    }),
+  ),
+};
 
 /** What staff did. */
 const AUDITED: readonly AuditRecord[] = (
@@ -1334,6 +1372,7 @@ function ofExamination(id: string): Answers {
     [`${at}/report`]: ({ searchParams }: URL) =>
       reportIn(searchParams.get("room")),
     [`${at}/marking-progress`]: PROGRESS,
+    [`${at}/markers`]: { markers: [] },
     [`${at}/results`]: page(RESULTS),
     [`${at}/release`]: RELEASE,
     [`${at}/corrected-content`]: page(CORRECTED),

@@ -40,7 +40,7 @@ A staff member sees only the areas their roles give: **Examinations**, **Questio
 | Let another system act, have old examinations deleted, keep photos, read the audit trail | Administrator | [Other settings](#other-settings) |
 | Write a question, import a package, preview it, make a test | Author, administrator | [Questions](#questions) |
 | Keep the questions secret until the day | Author, administrator | [Keep questions secret until the day](#keep-questions-secret-until-the-day) |
-| Register candidates and their access needs | Invigilator, coordinator, administrator | [Candidates](#candidates) |
+| Register candidates, with their access needs and photos | Invigilator, coordinator, administrator | [Candidates](#candidates) |
 | Create an examination, enter its candidates, publish it | Invigilator, coordinator, administrator | [Preparing an examination](#preparing-an-examination) |
 | Hold an examination in several places or sessions | Invigilator, coordinator, administrator | [Hold it in many places](#hold-it-in-many-places) |
 | Hand out the access codes | Invigilator, coordinator, administrator | [Access codes](#access-codes) |
@@ -49,6 +49,7 @@ A staff member sees only the areas their roles give: **Examinations**, **Questio
 | Close the examination, and sign its report | Invigilator, coordinator, administrator | [Closing and the report](#closing-and-the-report) |
 | Enter the absent in a make-up examination | Invigilator, coordinator, administrator | [Enter the absent in another examination](#enter-the-absent-in-another-examination) |
 | Mark responses | Marker | [Marking](#marking) |
+| Choose who marks an examination | Administrator | [Choose who marks an examination](#choose-who-marks-an-examination) |
 | Read, download, and release results, and withdraw one | Results, administrator | [Results](#results) |
 | Correct a score, rescore | Administrator | [Results](#results) |
 
@@ -167,7 +168,7 @@ Administrators alone, under **Settings**.
 |---|---|
 | **Platform credentials**: another system, such as a proctoring service, acts here | Press **Issue a credential**. Enter a **Name**, tick **What it may do**, and set **Until when**, or leave it empty. Press **Issue**, then **Copy the secret**, and enter it in that system: it is not shown again. To stop it, open the credential and press **Revoke** |
 | **Closed examinations**, which are kept until you delete them, or for the days you choose | [Have old examinations deleted](#have-old-examinations-deleted) |
-| **Photos of candidates**, which those who admit candidates compare with who comes | Enter **Days each photo is held**, from 1 to 1,095, and press **Hold photos**. The days count from the close of the candidate's last examination, or from the day the photo was stored where that is later, as for a candidate who is in no examination yet; a draft you never publish counts as closed at its closing time. **Stop holding photos** erases every photo at once |
+| **Photos of candidates**, which those who admit candidates compare with who comes | Enter **Days each photo is held**, from 1 to 1,095, and press **Hold photos**. The days count from the close of the candidate's last examination, or from the day the photo was stored where that is later, as for a candidate who is in no examination yet; a draft you never publish counts as closed at its closing time. **Choose photos of candidates** then leads to where [they are stored](#candidates). **Stop holding photos** erases every photo at once |
 | **Audit trail**: who did what, and when | It opens on the records of the day. **Show only some of it** limits them by **Who**, **What they did**, **From**, and **Until**. From a staff member, an examination, or a candidate, **More** › **Who changed this** shows that one alone. An auditor from outside needs no account: a program with a platform credential that may **Read the audit trail** alone [writes it to a file](platform-api/audit.md) |
 
 ### Have old examinations deleted
@@ -406,8 +407,9 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 | Correct a name or a number | Open the candidate. Under **Name and number**, change it, and press **Save**. A score report that shows the earlier one is withdrawn, and issued again |
 | Give access needs, such as more time or larger text | Open the candidate. Under **Access needs**, open **Change the access needs**, choose what they need, and press **Save the access needs**. The page then says it in one line, such as "Half as much time again, larger text". For the wrong candidate, press **Undo**. Every examination they start from then on follows it |
 | Take the needs from another system | Under **Access needs**, open **PNP document**, and add the XML file of at most 64 KiB that the system gave. It replaces the needs there, and the page names what the form has no field for. That stays when you change the needs |
-| Store a photo, where photos are held, or remove it | Open the candidate. Under **Photo**, press **Choose a photo**, then **Store the photo**, or **Remove the photo** |
-| Give a person a copy of what is held about them, as an administrator | Open the candidate, and press **More** › **Download everything about them**. The ZIP file holds their name, their needs, what happened in each examination, and their answers, marks, results, and uploaded files. The results of an examination are in it once they are released. Read it before you hand it over: the comments of markers and the reasons of staff are in it too |
+| Store the photos of a class, where photos are held | Name each file after its candidate's number, such as `2027-0042.jpg`. **Candidates** › **Photos** › **Choose photos** takes up to 500 at once. The page shows each face above a name, and names each file it leaves out, with the reason. Compare them, then press **Store … photos**. Back on the first page, **Without a photo** names those in an examination that is not closed yet who still have none |
+| Store one photo, or remove it | Open the candidate. Under **Photo**, press **Choose a photo**, then **Store the photo**, or **Remove the photo** |
+| Give a person a copy of what is held about them, as an administrator | Open the candidate, and press **More** › **Download everything about them**. The ZIP file holds their name, their photo, their needs, what happened in each examination, and their answers, marks, results, and uploaded files. The results of an examination are in it once they are released. Read it before you hand it over: the comments of markers and the reasons of staff are in it too |
 | Erase a candidate, as an administrator | Open the candidate, press **Erase everything about them**, and confirm. Their answers, marks, and results go too |
 
 ## Preparing an examination
@@ -459,6 +461,7 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Every candidate may turn on** | The supports of [access needs](#candidates), in the same words: **Larger text**, **High contrast**, **Reading aloud**, and, under **More supports**, the others |
 | | **Each part opens and closes at its own time** | Times for each part of the test |
 | **Marking** | **Who marks each response** | **One marker** or **Two markers**, with **How far the two marks may be apart** and **The score the two marks give**. Marks further apart need a third person with the role Marker, who decides |
+| | **Choose who marks it** | Every marker does, until an administrator [chooses some of them](#choose-who-marks-an-examination) |
 | **Results** | **Candidates see their result** | **Once you release it, after the close**, or **As soon as they end**. An invigilator chooses the second only for practice: **Their code alone, as they enter it**, and with the solutions only if they are also an author |
 | | **Candidates may cancel their result** | They keep or cancel it as they end, until the close |
 | | **Once released, candidates see** | **nothing**, **their score**, **their score and answers**, or **their score, answers, and the solutions**. An imported test may not allow its solutions to be shown: the screen then says so |
@@ -490,7 +493,7 @@ If the test cannot be shown to candidates, the screen lists why. Where it lets a
 
 ### Make another like it
 
-On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, codes, and times are not copied. [Standardised scores](#settings) of the two do not compare: to rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-many-places) in the first examination instead, before it closes.
+On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, codes, and times are not copied, nor is the choice of [who marks it](#choose-who-marks-an-examination). [Standardised scores](#settings) of the two do not compare: to rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-many-places) in the first examination instead, before it closes.
 
 ### Sell one place after another
 
@@ -627,11 +630,24 @@ Markers, while responses wait. A marker sees no candidate's name.
 | When | Do |
 |---|---|
 | You can tell whose response it is, as by the handwriting | Press **Leave it to another marker** |
+| You gave the wrong mark | Press **Change** beside "Your last mark was 3.", and the answer is there again. Press the right mark, and then **Change … to …**, or go back with **Keep …**. The answer before it is reached from there in the same way |
 | Two marks are too far apart | The question shows **Decide**. Your mark decides the score |
 | It says "… await another marker." | You have marked these. The second mark, or the decision between two, is somebody else's |
 | Keys get in the way | Press **Turn the keys off** |
 
-A response stays yours until the time shown, "Yours until …". A mark recorded is not taken back; an administrator [corrects a score](#correct-a-score).
+A response stays yours until the time shown, "Yours until …". You can change your mark until results are released, unless an administrator has [corrected the score](#correct-a-score) or a third marker has begun to decide between two marks. Where candidates read their results as soon as they finish, or may cancel them, you cannot change a mark once it is recorded, and the screen says so before. An administrator can still correct the score.
+
+### Choose who marks an examination
+
+Administrators alone. Everyone with the role **Marker** marks every examination, until you choose who marks one, such as the teachers of its subject.
+
+1. In the examination's [settings](#settings), or under **Marking** on its page, press **Choose who marks it**. This works before the examination as well as while its answers are marked.
+2. Tick who marks it. A program that marks stands below the staff, as "… (a program)".
+3. Press **Save**. Only those you ticked are given its answers from then on, and administrators, who mark every examination.
+
+The marks of someone you untick still count, and they are given no more answers. Untick everyone, and every marker marks it again.
+
+Whoever is ticked and was deactivated since, or lost the role, stands there with "Can no longer mark." When that is so of everyone ticked, the answers wait for an administrator, and the page says so: tick somebody else.
 
 ## Results
 
@@ -662,7 +678,7 @@ The first pages list whoever has no report, with the reason, such as "Not releas
 Press a candidate's name. The page answers a candidate who asks about their score, from the top down:
 
 1. **What the candidate reads**: their scores, each with its greatest value, and their rank, where candidates read it. A score that is still awaited says so.
-2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the exam stands beside the end, when it came into the result.
+2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the exam stands beside the end, when it came into the result. A mark that its marker changed says that it does not count.
 3. **Questions**: each with the answer given, the right one, and its points. A question the candidate never opened stands there too, so that the points add up. Where the test weighs its questions, as IELTS Writing counts Task 2 twice, they stand here before that. Press a question to see it as the candidate saw it.
 
 Where the examination issues score reports, **Download the score report** beside the name saves the one the candidate holds, to print it.

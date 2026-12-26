@@ -26,8 +26,8 @@ use crate::turns::TURN_WAIT;
 
 pub(crate) use responses::{
     ENTRY_NOT_ASSIGNED, ENTRY_OR_ROOM_NOT_ASSIGNED, EXAMINATION_NOT_ASSIGNED, KernelProblems,
-    NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR, RECORD_NOT_ASSIGNED, ROOMS_NOT_ASSIGNED,
-    describe_problems,
+    NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR, NOT_CHOSEN, RECORD_NOT_ASSIGNED,
+    ROOMS_NOT_ASSIGNED, describe_problems,
 };
 
 /// An error the API answers with, its document boxed, so that a result that
@@ -325,8 +325,9 @@ pub(crate) enum Code {
     /// The operation is an administrator's, and the staff session's staff
     /// member holds no administrator role.
     AdministratorRequired,
-    /// The entry is in an examination with rooms, and no assignment of the
-    /// staff session's staff member covers it.
+    /// No assignment of the staff member covers what the request acts on, in an
+    /// examination with rooms, or an administrator chose others to mark the
+    /// examination.
     NotAssigned,
     /// The operation is a staff member's own, as a signature, and the
     /// request is a platform credential's.
@@ -489,8 +490,12 @@ pub(crate) enum Code {
     /// The response is not reserved to the marker.
     ResponseNotReserved,
     /// The response awaits a mark, or the kernel its scores, and the
-    /// operation corrects one.
+    /// operation corrects one of them, or changes a mark.
     ResponseNotSettled,
+    /// The marker's mark is one that only a correction changes: it stood as it
+    /// was recorded, or its result is released, a score of the response is
+    /// corrected, or a third marker has taken it for adjudication.
+    MarkStands,
     /// The candidate cancelled the result, which a QTI document cannot say.
     ResultCancelled,
     /// Another test of the item bank has the QTI identifier.
@@ -577,6 +582,7 @@ pub(crate) enum Code {
 
 impl Code {
     /// The status a problem with this code is answered with.
+    #[expect(clippy::too_many_lines, reason = "a line for each code")]
     pub(crate) const fn status(self) -> StatusCode {
         match self {
             Self::MalformedRequest => StatusCode::BAD_REQUEST,
@@ -646,6 +652,7 @@ impl Code {
             | Self::NoResponseToMark
             | Self::ResponseNotReserved
             | Self::ResponseNotSettled
+            | Self::MarkStands
             | Self::ResultCancelled
             | Self::QtiIdentifierInUse
             | Self::TestNotAssembled

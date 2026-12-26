@@ -124,6 +124,7 @@ async fn a_control_character_in_a_text_a_list_is_limited_to_is_refused_naming_th
     let (instance, session) = signed_in(&Role::ALL).await;
     let examination = format!("/v1/examinations/{}", ExaminationId::generate());
     for (path, parameter) in [
+        ("/v1/candidate-records", "reference"),
         ("/v1/candidate-records", "starts_with"),
         ("/v1/staff-members", "starts_with"),
         (&format!("{examination}/access-codes"), "reference"),

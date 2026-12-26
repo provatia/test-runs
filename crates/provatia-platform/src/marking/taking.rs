@@ -1,15 +1,14 @@
 //! Taking a response, to mark or to adjudicate: a marker takes the next one
 //! of an item, sees it as the kernel's `scorer` view shows it, with nothing
-//! that names the candidate, reads it again, and returns it when they do
-//! not mark it.
+//! that names the candidate, reads it again, also once they have marked it,
+//! and returns it when they do not mark it.
 
-use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use provatia_api::text::check_one_line;
-use provatia_api::{fingerprint, from_path};
+use provatia_api::{Tagged, fingerprint, from_path};
 use provatia_kernel_client::{BaseType, ContentDescription, QtiValue, RoleView};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -17,16 +16,18 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::marks::Mark;
+use super::marks::endpoints::MarkView;
+use super::marks::own::{self, LastMarkView};
+use super::marks::{self, Mark};
 use super::outcome_values::{described_item, least, markable, numbers};
-use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, marks};
+use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, markers};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorize, change, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::kernel::{self, ShownStimulus};
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::api::problem::{ApiError, Code, KernelProblems, NOT_CHOSEN};
 use crate::api::{Created, created};
 use crate::content::readings;
 use crate::database::{Database, organization_transaction};
@@ -85,23 +86,37 @@ pub(crate) struct TakenResponse {
     responses: Map<String, Value>,
     /// The outcomes to mark.
     outcomes: Vec<OutcomeToMark>,
-    /// When the response is taken for adjudication, its two marks, without
-    /// their markers.
+    /// The two marks that the marker decides between, or has decided between,
+    /// when they took the response for adjudication, without their markers.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     marks: Option<Vec<ShownMark>>,
-    /// The last mark that the marker gave the response and that counts no
-    /// more, if there is one: a rescoring has given an outcome a range that
-    /// does not hold the score, which may have been another marker's.
+    /// The last mark that the marker gave the response and that a rescoring
+    /// has let go, if there is one: it has given an outcome a range that does
+    /// not hold the score, which may have been another marker's.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     refused_mark: Option<ShownMark>,
+    /// The mark that the marker gave the response, where they read it again
+    /// to change it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    own_mark: Option<MarkView>,
+    /// The last mark that the marker gave in the examination and may still
+    /// change, of those before their mark of this response, if there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    last_mark: Option<LastMarkView>,
+    /// Whether a mark of the response stands as it is recorded, so that its
+    /// marker cannot change it.
+    stands_at_once: bool,
     /// Whether the candidate may read the comment of the marker's mark with
     /// their result, as the examination's `marker_comments_shown` stated when
     /// the marker took the response.
     comment_shown: bool,
     /// When the reservation of the response to the marker ends, or `null`
-    /// once it has ended, as a repeat of the take finds it then.
+    /// once it has ended, as a repeat of the take and a marker who marked it
+    /// find it.
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(required = true)]
     reservation_ends_at: Option<OffsetDateTime>,
@@ -184,32 +199,34 @@ fn without_file_names(mut response: Value) -> Value {
 
 /// The marks of `held`, of the organisation `transaction` acts for, that
 /// `marker` is shown: the two to decide between, when they have taken it for
-/// adjudication, and the last of their own that counts no more. A marker who
-/// took it for a mark, and whose request is repeated once its marks await
-/// adjudication, is shown none to decide between.
+/// adjudication or given the third mark, and the last of their own that the
+/// kernel refused. A marker who took it for a mark, and whose request is
+/// repeated once its marks await adjudication, is shown none to decide between.
 async fn shown_marks(
     transaction: &mut PgConnection,
     held: &HeldResponse,
     marker: StaffActor,
 ) -> Result<(Option<Vec<ShownMark>>, Option<ShownMark>), sqlx::Error> {
-    let marks = marks::list(transaction, &[held.id]).await?;
-    let (counted, refused): (Vec<_>, Vec<_>) =
-        marks.into_iter().partition(|mark| mark.refusal.is_none());
-    let adjudicates =
-        held.state == ResponseState::AwaitingAdjudication && held.is_reserved_to(marker);
-    let own = refused.into_iter().rfind(|mark| mark.marked_by == marker);
-    Ok((
-        adjudicates.then(|| counted.into_iter().map(ShownMark::from).collect()),
-        own.map(ShownMark::from),
-    ))
+    let mut given = marks::list(transaction, &[held.id]).await?;
+    let refused = (given.iter())
+        .rfind(|mark| mark.marked_by == marker && mark.refusal.is_some())
+        .cloned();
+    given.retain(|mark| mark.replaced_at.is_none() && mark.refusal.is_none());
+    let adjudicates = match given.get(2) {
+        Some(third) => third.marked_by == marker,
+        None => held.state == ResponseState::AwaitingAdjudication && held.is_reserved_to(marker),
+    };
+    let to_decide = adjudicates.then(|| given.into_iter().take(2).map(ShownMark::from).collect());
+    Ok((to_decide, refused.map(ShownMark::from)))
 }
 
 /// The response `held` as the marker who took it, `authenticated`, is shown
-/// it, read from the kernel of `state`.
+/// it, or who gave it the mark `own`, read from the kernel of `state`.
 async fn shown(
     state: &ApiState,
     authenticated: &Authenticated,
     held: &HeldResponse,
+    own: Option<Mark>,
 ) -> Result<TakenResponse, ApiError> {
     let organization = authenticated.organization();
     let marker = authenticated.staff_actor();
@@ -218,6 +235,11 @@ async fn shown(
         .await?
         .ok_or_else(|| not_reserved(held.id))?;
     let (marks, refused_mark) = shown_marks(&mut transaction, held, marker).await?;
+    let before = own.as_ref().map(|own| own.id);
+    let last = marks::load_last(&mut transaction, marker, held.examination, before).await?;
+    let stands_at_once = marks::load_stands_at_once(&mut transaction, held.id)
+        .await?
+        .ok_or_else(|| not_reserved(held.id))?;
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let item = client
@@ -246,7 +268,12 @@ async fn shown(
         outcomes: outcomes_to_mark(held, &described)?,
         marks,
         refused_mark,
-        comment_shown: held.comment_shown,
+        comment_shown: own
+            .as_ref()
+            .map_or(held.comment_shown, |own| own.comment_shown),
+        own_mark: own.map(MarkView::from),
+        last_mark: last.map(LastMarkView::from),
+        stands_at_once,
         reservation_ends_at: held
             .reservation
             .filter(|(by, _)| *by == marker)
@@ -271,6 +298,7 @@ async fn shown(
     ),
     responses(
         (status = 201, description = "The response, reserved to the marker", body = TakenResponse, headers(("Location" = String, description = "The path of the response"))),
+        (status = 403, description = NOT_CHOSEN),
         (status = 409, description = "No response of the item awaits a mark from the marker: `no_response_to_mark`"),
         KernelProblems,
     ),
@@ -304,6 +332,7 @@ pub(crate) async fn take(
     ),
     responses(
         (status = 201, description = "The response, reserved to the marker", body = TakenResponse, headers(("Location" = String, description = "The path of the response"))),
+        (status = 403, description = NOT_CHOSEN),
         (status = 409, description = "No response of the item awaits adjudication by the marker: `no_response_to_mark`"),
         KernelProblems,
     ),
@@ -352,6 +381,7 @@ async fn take_for(
         Access::Scope(Scope::MarksWrite),
         &once,
         async |transaction| {
+            markers::refuse_unchosen(&mut *transaction, examination, marker).await?;
             // No item's key holds a control character, and PostgreSQL takes
             // no text that holds U+0000.
             let held = match check_one_line(&key) {
@@ -361,6 +391,9 @@ async fn take_for(
                 }
                 Err(_) => None,
             };
+            if let (Some(held), TakenFor::Adjudication) = (&held, taken_for) {
+                marks::update_adjudicated(transaction, held.id).await?;
+            }
             let Some(held) = held else {
                 if examinations::load(transaction, examination)
                     .await?
@@ -377,6 +410,7 @@ async fn take_for(
             Ok((held.id.to_string(), Changed::recorded(held, record)))
         },
         async |transaction, response| {
+            markers::refuse_unchosen(&mut *transaction, examination, marker).await?;
             let response: ResponseToMarkId = recorded(&response)?;
             super::load(transaction, response)
                 .await?
@@ -384,7 +418,7 @@ async fn take_for(
         },
     )
     .await?;
-    let taken = shown(state, authenticated, &held).await?;
+    let taken = shown(state, authenticated, &held, None).await?;
     Ok(created(format!("/v1/responses/{}", taken.id), taken))
 }
 
@@ -395,11 +429,15 @@ async fn take_for(
     tag = "marking",
     summary = "Read a taken response again",
     description = "The response as it was given to the marker who took it, until it is marked or returned, or another \
-                   marker takes it once its reservation has lapsed. Reading it leaves the reservation as it is.",
-    params(("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker")),
+                   marker takes it once its reservation has lapsed, and again, with their mark, to who marked it, \
+                   while they may change that. Reading it leaves the reservation as it is.",
+    params(("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker or marked by them")),
     responses(
-        (status = 200, description = "The response", body = TakenResponse),
-        (status = 404, description = "No response reserved to the marker has the identifier, or it names another type: `not_found`"),
+        (status = 200, description = "The response", body = TakenResponse, headers(
+            ("ETag" = String, description = "The entity tag of what a change of the marker's own mark is made on"),
+        )),
+        (status = 403, description = NOT_CHOSEN),
+        (status = 404, description = "No response has the identifier that is reserved to the marker or that they may change their mark of, or it names another type: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
@@ -408,7 +446,7 @@ pub(crate) async fn get(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     PathId(response): PathId<ResponseToMarkId>,
-) -> Result<Json<TakenResponse>, ApiError> {
+) -> Result<Tagged<TakenResponse>, ApiError> {
     let organization = authenticated.organization();
     authorize(
         state.pool(),
@@ -418,25 +456,35 @@ pub(crate) async fn get(
     )
     .await?;
     let marker = authenticated.staff_actor();
-    let held = taken_by(&state, organization, response, marker).await?;
-    Ok(Json(shown(&state, &authenticated, &held).await?))
+    let (held, own) = held_by(&state, organization, response, marker).await?;
+    let tag = own::entity_tag(own.as_ref());
+    let shown = shown(&state, &authenticated, &held, own).await?;
+    Ok(Tagged::new(tag, shown))
 }
 
-/// The response `response` of `organization`, when it is reserved to
-/// `marker`; 404 otherwise.
-async fn taken_by(
+/// The response `response` of `organization`, when it is reserved to `marker`,
+/// or with the mark they gave it, when they may change that; 404 otherwise, and
+/// 403 when they mark its examination no more.
+async fn held_by(
     state: &ApiState,
     organization: OrganizationId,
     response: ResponseToMarkId,
     marker: StaffActor,
-) -> Result<HeldResponse, ApiError> {
+) -> Result<(HeldResponse, Option<Mark>), ApiError> {
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let held = super::load(&mut transaction, response).await?;
-    transaction.commit().await?;
-    held.filter(|held| held.is_reserved_to(marker))
+    let own = marks::load_own(&mut transaction, response, marker).await?;
+    let own = own.filter(|own| !own.stands).map(|own| own.mark);
+    let held = held
+        .filter(|held| own.is_some() || held.is_reserved_to(marker))
         .ok_or_else(|| {
-            ApiError::not_found(format!("no response reserved to the marker is {response}"))
-        })
+            ApiError::not_found(format!(
+                "no response that the marker took, or may mark otherwise, is {response}"
+            ))
+        })?;
+    markers::refuse_unchosen(&mut transaction, held.examination, marker).await?;
+    transaction.commit().await?;
+    Ok((held, own))
 }
 
 #[utoipa::path(
@@ -446,16 +494,17 @@ async fn taken_by(
     tag = "marking",
     summary = "Download a file of a taken response",
     description = "A file the candidate uploaded as the response, in the media type the upload declared, as a \
-                   download without its name, for the marker the response is reserved to.",
+                   download without its name, for the marker whom the response is returned to.",
     params(
-        ("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker"),
+        ("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker or marked by them"),
         ("file" = FileId, Path, description = "The file, as the response names it"),
     ),
     responses(
         (status = 200, description = "The file, as a download", content(("*/*")), headers(
             ("Content-Disposition" = String, description = "`attachment`"),
         )),
-        (status = 404, description = "No response reserved to the marker has the identifier or holds the file, or a path member names another type: `not_found`"),
+        (status = 403, description = NOT_CHOSEN),
+        (status = 404, description = "No response has the identifier that is reserved to the marker or that they may change their mark of, it does not hold the file, or a path member names another type: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
@@ -469,7 +518,7 @@ pub(crate) async fn get_file(
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::MarksWrite).await?;
     let marker = authenticated.staff_actor();
-    let held = taken_by(&state, organization, response, marker).await?;
+    let (held, _) = held_by(&state, organization, response, marker).await?;
     let item = client
         .get_result_item(&held.attempt, &held.key, RoleView::Scorer)
         .await

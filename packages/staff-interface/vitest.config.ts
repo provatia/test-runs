@@ -1,8 +1,14 @@
-import { chromium, webkit } from "@provatia/browser-testing/vitest-browser";
+import {
+  chromium,
+  everyEngine,
+  webkit,
+} from "@provatia/browser-testing/vitest-browser";
 import { defineConfig } from "vitest/config";
 
 // The unit tests; those of screens and components render into a DOM, so
-// every test runs in Chromium. The other directories hold Playwright's.
+// every test runs in Chromium, and the small copy of a photo, which each
+// engine makes in its own way, in all three. The other directories hold
+// Playwright's.
 export default defineConfig({
   test: {
     // A screen that loads a part of the interface shows it 300 ms after the
@@ -22,6 +28,13 @@ export default defineConfig({
           setupFiles: ["test/unit/console.ts", "test/unit/requests.ts"],
           include: ["test/unit/**/*.test.{ts,tsx}"],
           browser: chromium(),
+        },
+      },
+      {
+        test: {
+          name: "photos",
+          include: ["test/photos/*.test.ts"],
+          browser: everyEngine(),
         },
       },
       // A recording made in one browser is played in the other: in WebKit

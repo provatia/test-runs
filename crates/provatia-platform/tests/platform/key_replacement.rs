@@ -9,7 +9,7 @@ use provatia_platform::candidates::photos;
 use provatia_platform::configuration::{SECOND_SECRET_KEY, SECRET_KEY as FIRST};
 use provatia_platform::database::{DATABASE, organization_transaction};
 use provatia_platform::examinations::{access_codes, entries};
-use provatia_platform::id::{EntryId, ExaminationId, OrganizationId};
+use provatia_platform::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use provatia_platform::score_reports::keys;
 use provatia_service::sealing::{SealingKey, SealingKeys};
 use provatia_service_testing::http_client;
@@ -365,6 +365,55 @@ async fn the_new_key_serves_alone_only_once_the_old_one_is_replaced() {
     printed(&output.expect("the command ends"));
     let served = installation.serve(&alone).await;
     installation.check_codes(&served, &installation.codes).await;
+}
+
+/// platform/operations#Photos sealed under a lost key
+#[tokio::test]
+async fn the_photos_that_only_a_lost_key_opens_are_deleted_as_another_is_recorded() {
+    let installation = Installation::sealed_under_the_old_key().await;
+    let pool = &installation.database.pool;
+    let another: Uuid = sqlx::query_scalar(
+        "SELECT candidate_record_id FROM entries
+         WHERE candidate_record_id NOT IN (SELECT candidate_record_id FROM candidate_photos)
+         LIMIT 1",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("another candidate record");
+    let another = CandidateRecordId::from(another);
+    let mut transaction = organization_transaction(pool, installation.organization)
+        .await
+        .expect("a transaction");
+    photos::upsert(
+        &mut transaction,
+        &new_key().into(),
+        installation.organization,
+        another,
+        b"photo",
+        30,
+    )
+    .await
+    .expect("the photo");
+    transaction.commit().await.expect("the photo is stored");
+
+    let output = installation
+        .database
+        .command(EXECUTABLE, KERNEL)
+        .arg("replace-lost-key")
+        .env(FIRST, NEW)
+        .output()
+        .expect("the command ends");
+    let served = installation.serve(&[(FIRST, NEW)]).await;
+    let shown = installation.shown(&served, "/v1/candidate-records").await;
+
+    assert_eq!(printed(&output), "recorded\nphotos deleted: 1\n");
+    let shown = shown.json::<Value>();
+    let records = shown["data"].as_array().expect("the candidate records");
+    let with_photo: Vec<&Value> = (records.iter())
+        .filter(|record| record["has_photo"] == true)
+        .map(|record| &record["id"])
+        .collect();
+    assert_eq!(with_photo, [&json!(another)]);
 }
 
 /// A value that names the key without opening under it, as one a disk

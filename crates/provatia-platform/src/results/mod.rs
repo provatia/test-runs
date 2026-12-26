@@ -253,6 +253,34 @@ pub(crate) async fn turn(
     })
 }
 
+/// Has `result`, that of an attempt with a reopened response
+/// ([`marking::reopened`]), await its score, whatever the kernel says: it holds
+/// the one given before, and any outcome of the test may rest on that.
+///
+/// [`marking::reopened`]: crate::marking::reopened
+pub(crate) fn reopen<Items>(result: &mut AttemptResult<Items>) {
+    result.status = ResultStatus::PendingExternalScoring;
+    result.unsettled_outcomes = result.test_outcomes.keys().cloned().collect();
+}
+
+/// An attempt whose result is read.
+#[derive(Debug, Clone)]
+pub(crate) struct NamedAttempt {
+    /// The attempt.
+    pub(crate) id: AttemptId,
+    /// Whether a response of it is reopened ([`reopen`]).
+    pub(crate) is_reopened: bool,
+}
+
+impl From<&AdmittedAttempt> for NamedAttempt {
+    fn from(attempt: &AdmittedAttempt) -> Self {
+        Self {
+            id: attempt.id.clone(),
+            is_reopened: !attempt.reopened_items.is_empty(),
+        }
+    }
+}
+
 /// The result of each completed attempt among `admitted`, of `examination`, as
 /// the kernel holds it now, read as many as a request may name at a time; one
 /// the kernel holds no more is left out.
@@ -265,9 +293,9 @@ pub(crate) async fn read(
 }
 
 /// Those of `admitted` that have a result, the completed ones.
-fn with_result<'a>(admitted: impl IntoIterator<Item = &'a AdmittedAttempt>) -> Vec<AttemptId> {
+fn with_result<'a>(admitted: impl IntoIterator<Item = &'a AdmittedAttempt>) -> Vec<NamedAttempt> {
     let completed = admitted.into_iter().filter(|attempt| attempt.completed);
-    completed.map(|attempt| attempt.id.clone()).collect()
+    completed.map(NamedAttempt::from).collect()
 }
 
 /// The versions of a test that scored results, each as the kernel describes
@@ -294,7 +322,7 @@ pub(crate) async fn read_described(
     (state, client): (&ApiState, &Client),
     organization: OrganizationId,
     examination: &Examination,
-    named: &[AttemptId],
+    named: &[NamedAttempt],
 ) -> Result<(Results, ScoringVersions), ApiError> {
     let failed = |error| kernel::failure(&error);
     let read = read_named(client, examination, named, |values| values).await;
@@ -317,7 +345,7 @@ pub(crate) async fn read_described(
 async fn read_named<Outcomes>(
     client: &Client,
     examination: &Examination,
-    named: &[AttemptId],
+    named: &[NamedAttempt],
     keep: impl Fn(Values) -> Outcomes,
 ) -> Result<Results<Outcomes>, RequestError> {
     let mut results = Results::new();
@@ -340,7 +368,7 @@ async fn read_named<Outcomes>(
 async fn read_pages<Outcomes>(
     client: &Client,
     delivery: &DeliveryId,
-    (attempts, scores): (&[AttemptId], &[CohortScore]),
+    (attempts, scores): (&[NamedAttempt], &[CohortScore]),
     keep: impl Fn(Values) -> Outcomes,
 ) -> Result<Results<Outcomes>, RequestError> {
     let mut results = Results::new();
@@ -348,14 +376,19 @@ async fn read_pages<Outcomes>(
     if attempts.is_empty() {
         return Ok(results);
     }
+    let named: Vec<AttemptId> = attempts.iter().map(|named| named.id.clone()).collect();
     let mut cursor = None;
     loop {
         let query = ResultQuery {
-            attempts,
+            attempts: &named,
             cursor: cursor.as_ref(),
         };
         let page = client.list_results(delivery, &query).await?;
-        results.extend(page.data.into_iter().map(|result| {
+        results.extend(page.data.into_iter().map(|mut result| {
+            let mut reopened = attempts.iter().filter(|named| named.is_reopened);
+            if reopened.any(|named| named.id == result.attempt) {
+                reopen(&mut result);
+            }
             let kept = TestResult {
                 standing: Standing::of(&result, scores),
                 completed_at: result.completed_at,
@@ -422,10 +455,16 @@ mod tests {
             ))
             .expect("an API credential"),
         );
-        let named = ["att_1", "att_2"].map(|id| AttemptId::from(id.to_owned()));
+        let named = ["att_1", "att_2"].map(|id| NamedAttempt {
+            id: AttemptId::from(id.to_owned()),
+            is_reopened: false,
+        });
         let delivery = DeliveryId::from("dlv_1".to_owned());
         let read = read_pages(&client, &delivery, (&named, &[]), |values| values).await;
         let read = read.expect("the kernel answers");
-        assert!(read.keys().eq(&named), "{read:?}");
+        assert!(
+            read.keys().eq(named.iter().map(|named| &named.id)),
+            "{read:?}"
+        );
     }
 }

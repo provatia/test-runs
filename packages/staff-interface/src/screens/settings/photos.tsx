@@ -1,7 +1,8 @@
 /**
  * Whether the organisation holds its candidates' photos, and for how long:
- * an administrator turns them on with a retention, changes it, or turns
- * them off, which erases every photo once confirmed
+ * an administrator turns them on with a retention, which leads to the page
+ * that stores some, changes it, or turns them off, which erases every photo
+ * once confirmed
  * (`specs/platform/candidates` "Photos held by choice").
  */
 import type { Me } from "@provatia/platform-client";
@@ -9,6 +10,7 @@ import type { ReactNode } from "react";
 
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { settingsStrings } from "../../locales/part-strings.ts";
+import { Link } from "../../navigation/routing.tsx";
 import { RetentionScreen } from "./retention-screen.tsx";
 
 /**
@@ -31,6 +33,11 @@ export function PhotoSettings({
         <>
           <p>{held === null ? words.notHeld : words.held(held)}</p>
           <p>{words.whoSees}</p>
+          {held === null ? null : (
+            <p>
+              <Link to="/candidates/photos">{words.choose}</Link>
+            </p>
+          )}
         </>
       )}
       turnOff={(onTurnedOff) => (

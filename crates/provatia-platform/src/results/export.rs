@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 
 use super::endpoints::{AdmittedEntry, load_awaiting_marks, published_or_closed, with_attempts};
 use super::ranks;
-use super::{NumberedAttempt, Results, Standing, TestResult, Values, read_named};
+use super::{NamedAttempt, NumberedAttempt, Results, Standing, TestResult, Values, read_named};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
@@ -374,10 +374,10 @@ impl Export {
         // Each attempt is named, as the kernel may have completed one whose
         // completion the platform has not read yet; one in progress has no
         // result.
-        let named: Vec<AttemptId> = entries
+        let named: Vec<NamedAttempt> = entries
             .iter()
             .flat_map(|entered| &entered.admitted)
-            .map(|attempt| attempt.id.clone())
+            .map(NamedAttempt::from)
             .collect();
         let outcomes: Vec<&str> = self.outcomes.iter().map(String::as_str).collect();
         let rank = self.examination.settings.rank.as_ref();

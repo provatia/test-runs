@@ -273,6 +273,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "group.remove_members": "Mengeluarkan peserta dari grup",
       "examination.create": "Membuat ujian",
       "examination.update": "Mengubah ujian",
+      "examination.choose_markers": "Memilih penilai ujian",
       "examination.publish": "Menerbitkan ujian",
       "examination.disclose_access_codes": "Melihat kode akses",
       "examination.disclose_quit_password": "Melihat kata sandi keluar",
@@ -300,6 +301,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "response.take": "Mengambil jawaban untuk dinilai",
       "response.return": "Mengembalikan jawaban",
       "mark.record": "Mencatat nilai",
+      "mark.change": "Mengubah nilai yang sudah diberikan",
       "score.correct": "Mengoreksi skor",
       "outcome.supply": "Mengisi skor dari luar tes",
       "outcome.supply_unconfirmed":
@@ -349,6 +351,7 @@ export const INDONESIAN: typeof ENGLISH = {
       `Setiap foto disimpan ${shown(days)} hari sejak ujian terakhir pesertanya ditutup, atau sejak fotonya disimpan bila itu lebih akhir.`,
     whoSees:
       "Foto ditampilkan kepada yang menerima pesertanya, sejak sehari sebelum setiap ujian sampai ujian ditutup, dan setiap kali dilihat dicatat.",
+    choose: "Pilih foto peserta",
     retention: "Lama setiap foto disimpan, dalam hari",
     retentionDescription:
       "Dari 1 sampai 1.095, dihitung sejak ujian terakhir pesertanya ditutup, atau sejak fotonya disimpan bila itu lebih akhir.",

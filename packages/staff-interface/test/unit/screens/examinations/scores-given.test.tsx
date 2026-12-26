@@ -29,6 +29,16 @@ const TAKEN = {
   ],
 } as unknown as TakenResponse;
 
+/** The form that records a mark. */
+const MARK_FORM = (
+  <MarkForm
+    taken={TAKEN}
+    read={{ tag: undefined, renew: () => Promise.resolve() }}
+    onRecorded={() => undefined}
+    onKept={() => undefined}
+  />
+);
+
 const MARKS = {
   response: "rsp_1",
   state: "settled",
@@ -121,13 +131,9 @@ function engineForm(range: object, released?: string): ReactNode {
 
 /** platform/staff-interface/accessibility#Mark of a thousand */
 test("a mark, a correction, and a score for a CAT engine that may be thousands are sent as typed, for the API to refuse", async () => {
-  expect(
-    await sentFrom(
-      <MarkForm taken={TAKEN} onRecorded={() => undefined} />,
-      "SCORE",
-      "1.000",
-    ),
-  ).toEqual({ values: { SCORE: "1.000" } });
+  expect(await sentFrom(MARK_FORM, "SCORE", "1.000")).toEqual({
+    values: { SCORE: "1.000" },
+  });
   expect(
     await sentFrom(
       <CorrectionScreen examination="exm_1" attempt="att_1" response="rsp_1" />,
@@ -216,7 +222,7 @@ test("an ability whose range holds no thousand keeps its decimals", async () => 
 
 /** platform/staff-interface/actions#Mark recorded over a slow connection */
 test.for([
-  ["mark", <MarkForm taken={TAKEN} onRecorded={() => undefined} />, "SCORE"],
+  ["mark", MARK_FORM, "SCORE"],
   [
     "correction",
     <CorrectionScreen examination="exm_1" attempt="att_1" response="rsp_1" />,

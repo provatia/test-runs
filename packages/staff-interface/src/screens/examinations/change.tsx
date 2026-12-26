@@ -103,12 +103,15 @@ function ChangeForm({
   read,
   draftKey,
   scopes,
+  choosesMarkers,
 }: {
   readonly examination: ExaminationInFull;
   /** What a change of the examination is made on, as it was read last. */
   readonly read: Read;
   /** The scopes of the staff member. */
   readonly scopes: readonly Scope[];
+  /** Whether the staff member chooses who marks it. */
+  readonly choosesMarkers: boolean;
   /** The key the settings are kept under while they are not sent. */
   readonly draftKey: string;
 }): ReactNode {
@@ -239,6 +242,7 @@ function ChangeForm({
           examination={examination}
           offered={offered}
           scopes={scopes}
+          choosesMarkers={choosesMarkers}
         />
       </SavedForm>
       <FixedSettings examination={examination} test={offered.test} />
@@ -250,9 +254,12 @@ function ChangeForm({
 export function ChangeExamination({
   id,
   scopes,
+  choosesMarkers = false,
 }: {
   readonly id: string;
   readonly scopes: readonly Scope[];
+  /** Whether the staff member chooses who marks it. */
+  readonly choosesMarkers?: boolean;
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
@@ -297,6 +304,7 @@ export function ChangeExamination({
           read={{ tag, renew }}
           draftKey={draftKey}
           scopes={scopes}
+          choosesMarkers={choosesMarkers}
         />
       </Restorable>
     </Page>

@@ -998,6 +998,24 @@ async fn the_lists_of_a_room_s_invigilator_hold_its_entries_alone() {
             .filter(|record| **record != without_entry)
             .all(|record| of_lab_2.contains(record))
     );
+    let count = async |filter: &str| {
+        let path = format!("/v1/candidate-records?{filter}&limit=100");
+        let listed = rooms.read(&rooms.sari, &path).await;
+        listed["data"].as_array().map(Vec::len)
+    };
+    assert_eq!(count("lacks_photo=true").await, Some(20));
+    for (room, found) in [("Lab%202", 1), ("Lab%203", 0)] {
+        let path = format!("/v1/examinations/{examination}/entries?room={room}&limit=1");
+        let of_room = rooms.read(&rooms.administrator, &path).await;
+        let reference = of_room["data"][0]["reference"]
+            .as_str()
+            .expect("a reference");
+        assert_eq!(
+            count(&format!("reference={reference}")).await,
+            Some(found),
+            "{room}"
+        );
+    }
 
     // Once no entry has a room, the examination binds no one.
     for (entry, _) in &rooms.entries {
@@ -1980,6 +1998,8 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
             ("GET", ""),
             ("GET", "/safe-exam-browser-configuration"),
             ("GET", "/marking-progress"),
+            ("GET", "/markers"),
+            ("PUT", "/markers"),
             ("POST", "/items/{item_key}/next-response"),
             ("POST", "/items/{item_key}/next-adjudication"),
         ],

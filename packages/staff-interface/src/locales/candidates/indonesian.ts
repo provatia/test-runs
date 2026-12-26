@@ -65,8 +65,8 @@ export const INDONESIAN: typeof ENGLISH = {
     "Foto ditampilkan kepada yang menerima peserta ini, sejak sehari sebelum setiap ujian sampai ujian ditutup.",
   choosePhoto: "Pilih foto",
   photoFile:
-    "JPEG atau PNG paling besar 10 MB. Yang disimpan salinan 400 piksel, tanpa keterangan tempat dan waktu foto diambil.",
-  photoRule: "Pilih JPEG atau PNG paling besar 10 MB.",
+    "JPEG atau PNG. Yang disimpan salinan 400 piksel, tanpa keterangan tempat dan waktu foto diambil.",
+  photoRule: "Pilih JPEG atau PNG.",
   photoToStore: "Foto yang akan disimpan",
   notAPhoto: "Berkas ini tidak berisi foto.",
   storePhoto: "Simpan foto",
@@ -77,6 +77,33 @@ export const INDONESIAN: typeof ENGLISH = {
   removePhotoConsequences:
     "Foto langsung dihapus. Yang menerima peserta ini tidak melihat foto sampai foto lain disimpan.",
   photoRemoved: "Fotonya dihapus.",
+  photos: {
+    link: "Foto",
+    title: "Foto peserta",
+    lead: (most) =>
+      `Beri nama setiap foto dengan nomor pesertanya, misalnya 2027-0042.jpg. JPEG atau PNG, paling banyak ${shown(most)} sekaligus.`,
+    choose: "Pilih foto",
+    tooMany: (most, count) =>
+      `Pilih paling banyak ${shown(most)} sekaligus. Ini ${shown(count)}.`,
+    reading: (read, count) =>
+      `${shown(read)} dari ${shown(count)} foto sudah dibaca.`,
+    stored: (count) => `${shown(count)} foto sudah disimpan.`,
+    leftOut: (count) => `${shown(count)} berkas tidak ikut disimpan`,
+    leftOutRule: "Perbaiki, lalu pilih lagi berkas itu saja.",
+    nobody: "Tidak ada peserta dengan nomor ini.",
+    second: (first, name) => `Sudah ada ${first} untuk ${name}.`,
+    lacking: "Belum punya foto",
+    lackingNote: "Peserta yang ujiannya belum ditutup.",
+    nobodyLacks: "Semua peserta yang ujiannya belum ditutup sudah punya foto.",
+    toStore: (count) => `${shown(count)} foto akan disimpan`,
+    toReplace: (count) => `${shown(count)} menggantikan foto lama.`,
+    notYet: "Belum ada yang disimpan.",
+    store: (count) => `Simpan ${shown(count)} foto`,
+    storing: (stored, count) =>
+      `${shown(stored)} dari ${shown(count)} foto sudah disimpan.`,
+    compare: "Cocokkan wajah dan namanya",
+    replaces: "Menggantikan foto lama",
+  },
   copy: "Unduh semua tentang orang ini",
   copyPurpose:
     "Untuk peserta yang meminta datanya. Hasil sebuah ujian ada di dalamnya setelah dirilis.",

@@ -10,7 +10,7 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use provatia_api::{
     InvalidField, Members, MergePatch, Page, PageQuery, RequestError, json_pointer, member,
-    note_omitted,
+    note_omitted, parameter,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -25,7 +25,7 @@ use super::{
 use crate::access::Scope;
 use crate::access_needs::{self, AccessNeeds, OtherNeeds, UpdateAccessNeeds};
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, authorized, change, change_once};
+use crate::api::change::{Access, Changed, authorize, authorized, change, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, ProblemEntry, RECORD_NOT_ASSIGNED};
@@ -301,16 +301,25 @@ pub(crate) struct CandidateFilter {
     /// Only the members of this group.
     #[param(value_type = Option<GroupId>, nullable = false)]
     group: Option<String>,
+    /// Only the candidate record with this reference, whose case counts.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    reference: Option<String>,
     /// Only the candidate records whose name or reference starts with this
     /// text, compared without regard to case.
     #[serde(default, deserialize_with = "deserialize_composed")]
     #[param(nullable = false)]
     starts_with: Option<String>,
+    /// With `true`, only the candidate records without a photo that have an
+    /// entry, not withdrawn, in an examination that is not closed, nor a
+    /// draft whose `closes_at` has passed. With `false`, only the others.
+    #[param(value_type = Option<bool>, nullable = false)]
+    lacks_photo: Option<String>,
 }
 
 impl CandidateFilter {
-    /// The group, or each invalid parameter.
-    fn check(&self) -> Result<Option<GroupId>, Vec<InvalidField>> {
+    /// The group and what `lacks_photo` asks for, or each invalid parameter.
+    fn check(&self) -> Result<(Option<GroupId>, Option<bool>), Vec<InvalidField>> {
         let group = self
             .group
             .as_deref()
@@ -320,13 +329,24 @@ impl CandidateFilter {
                     .map_err(|error| InvalidField::new("group", error.to_string()))
             })
             .transpose();
+        let reference = filter_text("reference", self.reference.as_deref());
         let starts_with = filter_text("starts_with", self.starts_with.as_deref());
-        match (group, starts_with) {
-            (Ok(group), Ok(())) => Ok(group),
-            (group, starts_with) => Err([group.err(), starts_with.err()]
-                .into_iter()
-                .flatten()
-                .collect()),
+        let lacks_photo = self
+            .lacks_photo
+            .as_deref()
+            .map(|asked| parameter::boolean("lacks_photo", asked))
+            .transpose();
+        match (group, reference, starts_with, lacks_photo) {
+            (Ok(group), Ok(()), Ok(()), Ok(lacks_photo)) => Ok((group, lacks_photo)),
+            (group, reference, starts_with, lacks_photo) => Err([
+                group.err(),
+                reference.err(),
+                starts_with.err(),
+                lacks_photo.err(),
+            ]
+            .into_iter()
+            .flatten()
+            .collect()),
         }
     }
 }
@@ -338,13 +358,15 @@ impl CandidateFilter {
     tag = "candidates",
     summary = "List candidate records",
     description = "The organisation's candidate records, oldest first, a page at a time, limited to the members of \
-                   a group and to those whose name or reference starts with a text, when given. An invigilator or a \
-                   coordinator who is not an administrator lists no record whose every entry is in an examination \
-                   with rooms and is covered by no assignment of theirs.",
+                   a group, to the one with a reference, to those whose name or reference starts with a text, and to \
+                   those that lack a photo, when given. An invigilator or a coordinator who is not an administrator \
+                   lists no record whose every entry is in an examination with rooms and is covered by no assignment \
+                   of theirs.",
     params(CandidateFilter, PageQuery),
     responses(
         (status = 200, description = "A page of candidate records", body = Page<ListedCandidateRecord>),
-        (status = 422, description = "The group names no group of the organisation, `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
+        (status = 403, description = "the staff session or the platform credential lacks `candidates:read`, or, to limit the records by `lacks_photo`, `examinations:read`: `missing_scope`"),
+        (status = 422, description = "The group names no group of the organisation, the reference or `starts_with` holds a control character, or `lacks_photo`, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["candidates:read"]), ("platform_credential" = ["candidates:read"])),
 )]
@@ -355,9 +377,12 @@ pub(crate) async fn list(
     filter: Result<Query<CandidateFilter>, QueryRejection>,
 ) -> Result<Json<Page<ListedCandidateRecord>>, ApiError> {
     let Query(filter) = filter?;
-    let (page, group) = page?.0.validate_with(filter.check())?;
+    let (page, (group, lacks_photo)) = page?.0.validate_with(filter.check())?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
+    if lacks_photo.is_some() {
+        authorize(&pool, organization, actor, Scope::ExaminationsRead).await?;
+    }
     let (mut transaction, _) =
         authorized(&pool, organization, actor, Scope::CandidatesRead).await?;
     let within_assignments_of = assignments::bound_staff_member(&mut transaction, actor).await?;
@@ -375,7 +400,9 @@ pub(crate) async fn list(
         &mut transaction,
         &CandidateQuery {
             group,
+            reference: filter.reference.as_deref(),
             starting: filter.starts_with.as_deref(),
+            lacks_photo,
             within_assignments_of,
             page: Some(page),
             ..CandidateQuery::default()
