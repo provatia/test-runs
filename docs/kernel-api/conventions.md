@@ -191,7 +191,7 @@ A management request that creates a resource, acts on one, or issues a candidate
 | Created a resource, `201` | `201`, the same resource, a content object as of the version the first request stored, or `404` with `not_found` when it was deleted since |
 | Started an attempt | `200`, the same attempt, with a new candidate session token, or `404` with `not_found` once its candidate is erased; once the erasure's data is removed the key is forgotten, and a repeat starts anew |
 | Issued a candidate session token | `201`, a new candidate session token |
-| Closed a delivery | `200`, the delivery in its current state, or `404` with `not_found` when it was deleted since |
+| Closed or rescored a delivery | `200`, or `202` for a rescoring, the delivery in its current state, or `404` with `not_found` when it was deleted since |
 | Suspended, resumed, granted time to, or terminated an attempt | `200`, the attempt in its current state |
 | Supplied external scores | `200`, the result as of its current revision |
 | Erased a candidate | `202`, the same erasure; once its data is removed the key is forgotten, and a repeat erases anew |
@@ -296,7 +296,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 409 | `path_in_use` | The path of the root already holds another content object or an asset |
 | 409 | `qti_identifier_in_use` | Content of the same kind already has the QTI identifier |
 | 409 | `content_in_use` | A delivery, a test version, or the latest version of other content references the content to delete, which `referenced_by` lists, or a delivery whose removal is in progress does |
-| 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change |
+| 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change; or the last of its [scheduled test parts](deliveries.md#the-schedule-of-test-parts) has closed, so it starts none either |
 | 409 | `delivery_in_use` | An attempt of the delivery is open, so the delivery is not deleted |
 | 409 | `attempt_started` | An attempt of the delivery has started, so the schedule of its test parts does not change |
 | 409 | `attempt_not_in_progress` | The attempt is completed |
@@ -331,7 +331,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 428 | `precondition_required` | A [change](#changes) without `If-Match` |
 | 500 | `internal_error` | The kernel failed; the request may be repeated |
 | 502 | `cat_engine_failed` | A CAT engine or its token endpoint could not be reached, or did not accept a call; the request may be repeated |
-| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored within 15 minutes of writing it ([Kernel](../kernel.md#object-store)), the instance was at work on the packages, the documents, the tests, or the adaptive sections of other requests for 10 s, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on other requests' content, and 1 otherwise |
+| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored within 15 minutes of writing it ([Kernel](../kernel.md#object-store)), the instance was at work on the packages, the documents, the tests, or the adaptive sections of other requests for 10 s, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, lacked disk or memory, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on other requests' content, and 1 otherwise |
 
 ## Answers in a browser
 
