@@ -13,7 +13,10 @@
       "quote": "it must not be possible for the candidate to play the media object more than max-play times. A value of 0 (the default) indicates that there is no limit."
     }
   ],
-  "scenarios": ["qti/item-processing#Play limit reached"],
+  "scenarios": [
+    "qti/item-processing#Play limit reached",
+    "qti/item-processing#Media without a play limit"
+  ],
   "subject": { "item": "item.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [

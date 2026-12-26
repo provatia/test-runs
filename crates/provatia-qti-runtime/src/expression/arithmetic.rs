@@ -6,7 +6,7 @@ use provatia_qti::{VariableValue, decimal};
 
 use super::number::{self, Number};
 use super::rounding::Rounding;
-use super::{float, integer};
+use super::{finite, float, integer};
 
 /// An operator over the numbers of any number of operands, each single or a
 /// container, whose result is an integer when every number is one.
@@ -387,20 +387,10 @@ fn gcd(a: u64, b: u64) -> u64 {
     if b == 0 { a } else { gcd(b, a % b) }
 }
 
-/// `value`, or NULL when it is not finite (sections 2.11.3.19 and
-/// 2.11.3.30, and interpretation INT-033).
-fn finite(value: f64) -> VariableValue {
-    if value.is_finite() {
-        float(value)
-    } else {
-        VariableValue::Null
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use provatia_qti::expression::RoundingMode;
-    use provatia_qti::{Identifier, Single};
+    use provatia_qti::{Canonical, Identifier, Single};
 
     use super::*;
 
@@ -724,6 +714,17 @@ mod tests {
         ];
         for (name, operand, result) in cases {
             assert_eq!(statistic(name, &operand), result, "{name} {operand:?}");
+        }
+    }
+
+    /// The test of interpretation INT-119 of the conformance suite.
+    #[test]
+    fn a_zero_that_an_operator_gives_has_no_sign() {
+        let whole = Rounding::new(RoundingMode::DecimalPlaces, 0);
+        let least = [f(1e-320), f(-1e-320)];
+        for zero in [round_to(whole, &f(-0.4)), Aggregate::Product.apply(&least)] {
+            let written: Vec<_> = zero.singles().map(Single::canonical).collect();
+            assert_eq!(written, ["0"]);
         }
     }
 

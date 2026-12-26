@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use proptest::prelude::*;
+use provatia_qti::pnp::{AdditionalTime, TimeMultiplier};
 use provatia_qti::{Identifier, NavigationMode, Single, TestPartSection, VariableValue};
 use provatia_qti_runtime::{
     ExternalScore, ItemContent, ItemKey, ItemSession, ItemsNeeded, Move, PartWindow, Plan,
@@ -135,7 +136,8 @@ fn part_of<'c>(content: &'c TestContent, item: &Identifier) -> Option<&'c Identi
 /// A session of `content`, the content of the test `test`, created from
 /// `seed`: one whose first part opens a minute after it is created, and
 /// whose second opens as the first closes ten minutes later, for the tests
-/// of two test parts.
+/// of two test parts, with additional time of which their share is no whole
+/// number of milliseconds.
 fn session_of(test: usize, content: &TestContent, seed: u64) -> TestSession {
     if test < TESTS.len() + 1 {
         return TestSession::new(content, at(0), seed);
@@ -148,7 +150,9 @@ fn session_of(test: usize, content: &TestContent, seed: u64) -> TestSession {
         (Identifier::from_static("math"), window(1)),
         (Identifier::from_static("english"), window(11)),
     ]);
+    let multiplier = TimeMultiplier::new(1.333_333_3).expect("a multiplier");
     let setup = TestSetup {
+        additional_time: Some(AdditionalTime::Multiplier(multiplier)),
         part_schedule,
         ..TestSetup::new(seed)
     };

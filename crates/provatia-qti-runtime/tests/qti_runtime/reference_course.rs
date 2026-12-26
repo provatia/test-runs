@@ -1,7 +1,8 @@
 //! The items a session presents through pre-conditions and branch rules, and
-//! their numbers, against a second way of finding them: a walk of the tree of
-//! the test's parts, sections, and items, where the session goes from place
-//! to place of its plan.
+//! their numbers, also where the candidate ends the test before the last,
+//! against a second way of finding them: a walk of the tree of the test's
+//! parts, sections, and items, where the session goes from place to place of
+//! its plan.
 
 use std::slice;
 
@@ -165,11 +166,9 @@ impl Walk<'_> {
                 Some(members) => self.through(members, place + 1, within),
             };
             left = match left {
-                // The rules of a section that one of its members exits, or
-                // that presents nothing, are not asked.
-                Onward::ExitSection => continue,
+                // The rules of a section that presents nothing are not asked.
                 Onward::Next if self.presented.len() == before => continue,
-                Onward::Next => {
+                Onward::Next | Onward::ExitSection => {
                     let presents = |place: usize| self.every[place].presents();
                     member.rules.onward(end, self.every.len() - 1, presents)
                 }
@@ -319,6 +318,14 @@ proptest! {
             if let Some(last) = session.last_question_number(&content) {
                 prop_assert_eq!(last, last_of_part);
             }
+
+            let mut ended = session.clone();
+            prop_assert_eq!(ended.end_test(&content, at(0)), Ok(()));
+            let numbered = ended.presented_items(&content).zip(ended.question_numbers(&content));
+            let given: Vec<String> = numbered
+                .filter_map(|((key, _), number)| number.map(|_| key.to_string()))
+                .collect();
+            prop_assert!(given.iter().eq(walked.iter().map(|(_, item)| item)), "{:?}", given);
 
             let moves = session.moves(&content, at(0));
             prop_assert!(!moves.next_ends_test || number == walked.len());

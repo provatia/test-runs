@@ -59,8 +59,6 @@ use crate::time::Timestamp;
 enumeration! {
     /// The state of a test session.
     pub TestState {
-        /// The session is created, and has accepted no input.
-        Initial = "initial",
         /// The candidate is taking the test.
         Interacting = "interacting",
         /// The session is suspended, and accepts no candidate input until it
@@ -361,7 +359,7 @@ impl TestSession {
             .enumerate()
             .collect();
         let mut session = Self {
-            phase: Phase::Initial,
+            phase: Phase::Interacting,
             test_part: content.first_test_part().clone(),
             position: 0,
             plan: WholePlan::of(assembled.items),
@@ -449,7 +447,7 @@ impl TestSession {
     /// input makes on items not restored is left to the input.
     #[must_use]
     pub fn moves(&self, content: &TestContent, at: Timestamp) -> Moves {
-        if !matches!(self.phase, Phase::Initial | Phase::Interacting) || self.opening.is_some() {
+        if self.phase != Phase::Interacting || self.opening.is_some() {
             return Moves::default();
         }
         let allowed = |checked: Result<(), TestInputError>| match checked {
@@ -552,10 +550,7 @@ impl<P: Plan> TestSession<P> {
     #[must_use]
     pub fn state(&self) -> TestState {
         match self.phase {
-            Phase::Initial | Phase::Interacting if self.opening.is_some() => {
-                TestState::AwaitingOpening
-            }
-            Phase::Initial => TestState::Initial,
+            Phase::Interacting if self.opening.is_some() => TestState::AwaitingOpening,
             Phase::Interacting => TestState::Interacting,
             Phase::Suspended { .. } => TestState::Suspended,
             Phase::Awaiting { .. } => TestState::AwaitingStage,
@@ -582,7 +577,7 @@ impl<P: Plan> TestSession<P> {
         let (_, place) = content.place(&key.reference)?;
         matches!(
             self.phase,
-            Phase::Initial | Phase::Interacting | Phase::Suspended { awaiting: None, .. }
+            Phase::Interacting | Phase::Suspended { awaiting: None }
         )
         .then_some(Position {
             test_part: &place.test_part,
