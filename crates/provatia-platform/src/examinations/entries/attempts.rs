@@ -6,7 +6,6 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use provatia_kernel_client::{AttemptId, DeliveryId, EventActor};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
@@ -47,6 +46,25 @@ provatia_api::named_values! {
     }
 }
 
+/// The condition that the result of an attempt named `$attempt`, a row of
+/// `entry_attempts`, is final: the kernel said so, and no response of it is
+/// reopened since ([`marking::reopened`]).
+macro_rules! is_final {
+    ($attempt:literal) => {
+        concat!(
+            "(",
+            $attempt,
+            ".finalized_at IS NOT NULL AND NOT EXISTS (
+                 SELECT FROM responses AS response WHERE response.attempt_id = ",
+            $attempt,
+            ".attempt_id AND ",
+            crate::marking::reopened!(),
+            "))"
+        )
+    };
+}
+pub(crate) use is_final;
+
 /// An attempt an entry was admitted to.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub(crate) struct AdmittedAttempt {
@@ -64,6 +82,9 @@ pub(crate) struct AdmittedAttempt {
     /// Whether its result, or an item of it, kept its score in a rescoring
     /// that could not score it again.
     pub(crate) not_rescored: bool,
+    /// The key of each item of its result whose response is reopened
+    /// ([`marking::reopened`]), so that what the kernel holds does not stand.
+    pub(crate) reopened_items: Vec<String>,
 }
 
 impl AdmittedAttempt {
@@ -122,6 +143,22 @@ pub(crate) async fn list_completed_attempts(
     .await
 }
 
+/// The key of each item whose response is reopened in the result of an attempt
+/// named `$attempt`, a row of `entry_attempts`, as an array.
+macro_rules! reopened_items {
+    ($attempt:literal) => {
+        concat!(
+            "ARRAY(SELECT response.item_key FROM responses AS response
+                   WHERE response.attempt_id = ",
+            $attempt,
+            ".attempt_id AND ",
+            crate::marking::reopened!(),
+            ")"
+        )
+    };
+}
+pub(crate) use reopened_items;
+
 /// An attempt and its entry.
 #[derive(sqlx::FromRow)]
 struct AttemptOfEntry {
@@ -141,7 +178,10 @@ pub(crate) async fn list_attempts_of_each(
     let rows: Vec<AttemptOfEntry> = sqlx::query_as(concat!(
         "SELECT entry_id, attempt_id, started_at, completed_at IS NOT NULL AS completed, chosen, ",
         terminated!("attempts"),
-        " AS terminated, not_rescored FROM entry_attempts AS attempts WHERE entry_id = ANY($1)
+        " AS terminated, not_rescored, ",
+        reopened_items!("attempts"),
+        " AS reopened_items
+         FROM entry_attempts AS attempts WHERE entry_id = ANY($1)
          ORDER BY started_at, attempt_id"
     ))
     .bind(entries)
@@ -154,28 +194,39 @@ pub(crate) async fn list_attempts_of_each(
     Ok(attempts)
 }
 
+/// An attempt whose result is written as a document.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct DocumentedAttempt {
+    /// The attempt, in the kernel.
+    #[sqlx(rename = "attempt_id", try_from = "String")]
+    pub(crate) id: AttemptId,
+    /// The record of its candidate.
+    #[sqlx(rename = "candidate_record_id")]
+    pub(crate) candidate_record: CandidateRecordId,
+    /// As [`AdmittedAttempt::reopened_items`].
+    pub(crate) reopened_items: Vec<String>,
+}
+
 /// The attempts of `examination`, of the organisation `transaction` acts for,
 /// that the archive of its results holds, those of no withdrawn entry and of
-/// no cancelled result, each with its candidate's record: in the order of the
-/// entries' identifiers, and those of one as they started.
+/// no cancelled result: in the order of the entries' identifiers, and those of
+/// one as they started.
 pub(crate) async fn list_documented_attempts(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-) -> Result<Vec<(AttemptId, CandidateRecordId)>, sqlx::Error> {
-    let rows: Vec<(String, Uuid)> = sqlx::query_as(
-        "SELECT attempt.attempt_id, entry.candidate_record_id
+) -> Result<Vec<DocumentedAttempt>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT attempt.attempt_id, entry.candidate_record_id, ",
+        reopened_items!("attempt"),
+        " AS reopened_items
          FROM entries AS entry JOIN entry_attempts AS attempt USING (organization_id, entry_id)
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND attempt.chosen IS DISTINCT FROM 'cancelled'
-         ORDER BY entry.entry_id, attempt.started_at, attempt.attempt_id",
-    )
+         ORDER BY entry.entry_id, attempt.started_at, attempt.attempt_id"
+    ))
     .bind(examination)
     .fetch_all(transaction)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(attempt, record)| (attempt.into(), record.into()))
-        .collect())
+    .await
 }
 
 /// Whether an attempt of an entry of `examination`, of the organisation

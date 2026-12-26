@@ -35,6 +35,7 @@ use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code};
 use crate::database::organization_transaction;
 use crate::examinations::access_codes;
+use crate::examinations::entries::is_final;
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
 use crate::records::AuditRecord;
@@ -373,7 +374,9 @@ impl Printing {
             terminated!("last"),
             " THEN 'terminated'
                          WHEN last.chosen = 'cancelled' THEN 'cancelled'
-                         WHEN last.finalized_at IS NULL THEN 'not_final'
+                         WHEN NOT ",
+            is_final!("last"),
+            " THEN 'not_final'
                          WHEN entry.released_at IS NULL THEN 'not_released'
                          ELSE 'not_issued' END AS reason,
                     report.report_number, report.held, report.statement, report.issued_at

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read as _};
 
 use provatia_platform::access::{Role, Scope};
+use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use zip::ZipArchive;
@@ -59,6 +60,25 @@ async fn mark_and_release(published: &Published, administrator: &str) {
     assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
 }
 
+/// Has the organisation hold photos, and stores one of the candidate record
+/// `record`, as `administrator`.
+async fn store_photo(published: &Published, administrator: &str, record: &str) {
+    let instance = &published.instance;
+    let held = json!({ "photo_retention_days": 365 });
+    instance
+        .patch("/v1/organization", administrator, &held)
+        .await
+        .json_with(StatusCode::OK);
+    let photo = format!("/v1/candidate-records/{record}/photo");
+    instance
+        .with_session(Method::PUT, &photo, administrator)
+        .header(CONTENT_TYPE, "image/png")
+        .body(drawing_bytes())
+        .send_checked()
+        .await
+        .json_with(StatusCode::OK);
+}
+
 /// platform/candidates#Candidate who asks for their data
 /// platform/candidates#Results that wait for their release
 /// platform/candidates#Questions with a right answer
@@ -86,6 +106,7 @@ async fn a_copy_holds_what_a_candidate_wrote_and_drew_once_their_results_are_rel
     published
         .another_examination("Resit", &[&entry["candidate_record"]])
         .await;
+    store_photo(&published, &administrator, record).await;
     let titles = |copy: &Value| {
         let examinations = copy["examinations"].as_array().expect("the examinations");
         examinations
@@ -105,7 +126,8 @@ async fn a_copy_holds_what_a_candidate_wrote_and_drew_once_their_results_are_rel
     mark_and_release(&published, &administrator).await;
     let after = exported(&published, &administrator, record).await;
 
-    assert_eq!(before.keys().collect::<Vec<_>>(), ["candidate.json"]);
+    let names = before.keys().collect::<Vec<_>>();
+    assert_eq!(names, ["candidate.json", "photo.jpg"]);
     assert_eq!(
         titles(&document(&before)),
         [
@@ -151,9 +173,10 @@ async fn a_copy_holds_what_a_candidate_wrote_and_drew_once_their_results_are_rel
     );
     assert_eq!(
         after.keys().collect::<Vec<_>>(),
-        [drawing.as_str(), "candidate.json"]
+        [drawing.as_str(), "candidate.json", "photo.jpg"]
     );
     assert_eq!(after[&drawing], drawing_bytes());
+    assert!(after["photo.jpg"].starts_with(&[0xFF, 0xD8, 0xFF]));
 
     let recorded: Vec<String> =
         sqlx::query_scalar("SELECT resource FROM audit_records WHERE action = 'candidate.export'")

@@ -3,7 +3,6 @@
 //! held about a candidate").
 
 use std::collections::HashMap;
-use std::future;
 use std::sync::Arc;
 
 use axum::Json;
@@ -18,6 +17,7 @@ use serde_json::json;
 
 use super::endpoints::{CandidateRecordView, found};
 use super::groups::{self, Group};
+use super::photos;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorize, authorized, change};
@@ -37,8 +37,8 @@ use crate::results::rescoring_changes;
 use crate::score_reports::endpoints::{self as score_reports, ListedReport};
 use crate::state::ApiState;
 
-/// The scopes that together read all that a copy holds.
-const SCOPES: [Scope; 7] = [
+/// The scopes that together read all that a copy holds, a photo included.
+const SCOPES: [Scope; 8] = [
     Scope::CandidatesRead,
     Scope::AuditRead,
     Scope::ExaminationsRead,
@@ -46,6 +46,7 @@ const SCOPES: [Scope; 7] = [
     Scope::ResultsRead,
     Scope::ContentRead,
     Scope::MarksRead,
+    Scope::AdmissionWrite,
 ];
 
 /// The document of a copy, each part as the API gives it alone.
@@ -100,21 +101,21 @@ fn awaits_release(entry: &Entry, attempts: &[AdmittedAttempt], examination: &Exa
     description = "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the \
                    candidate record, the groups it is in, its audit records, and of each entry, with the title of its \
                    examination, the entry, its record, its rank, the one before the last rescoring where that changed \
-                   it, its score reports, and the result of each completed attempt, without the right answers. Each \
-                   file the candidate uploaded stands beside it, named by its attempt and its identifier, with the \
-                   extension of the name they gave it when that is of at most 10 ASCII letters and digits. The \
-                   results of an entry are left out, and `awaiting_release` is `true`, until they are released, or \
-                   until the close where none will be: of a withdrawn entry, of one with no attempt whose result was \
-                   not cancelled, and in an examination whose candidates read nothing. The export is recorded in the \
-                   audit trail.",
+                   it, its score reports, and the result of each completed attempt, without the right answers. \
+                   Beside it stand `photo.jpg`, when the record holds a photo, and each file the candidate uploaded, \
+                   named by its attempt and its identifier, with the extension of the name they gave it when that is \
+                   of at most 10 ASCII letters and digits. The results of an entry are left out, and \
+                   `awaiting_release` is `true`, until they are released, or until the close where none will be: of a \
+                   withdrawn entry, of one with no attempt whose result was not cancelled, and in an examination \
+                   whose candidates read nothing. The export is recorded in the audit trail.",
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
         (status = 200, description = "The archive", body = Vec<u8>, content_type = "application/zip"),
         KernelProblems,
     ),
     security(
-        ("staff_session" = ["candidates:read", "audit:read", "examinations:read", "invigilation:read", "results:read", "content:read", "marks:read"]),
-        ("platform_credential" = ["candidates:read", "audit:read", "examinations:read", "invigilation:read", "results:read", "content:read", "marks:read"]),
+        ("staff_session" = ["candidates:read", "audit:read", "examinations:read", "invigilation:read", "results:read", "content:read", "marks:read", "admission:write"]),
+        ("platform_credential" = ["candidates:read", "audit:read", "examinations:read", "invigilation:read", "results:read", "content:read", "marks:read", "admission:write"]),
     ),
 )]
 pub(crate) async fn export(
@@ -130,6 +131,7 @@ pub(crate) async fn export(
     let (mut transaction, _) =
         authorized(state.pool(), organization, actor, Scope::CandidatesRead).await?;
     let candidate_record = found(&mut transaction, record).await?;
+    let photo = photos::load(&mut transaction, &state.secret_keys, organization, record).await?;
     let mut groups = Vec::new();
     for member in groups::list_memberships(&mut transaction, &[record]).await? {
         groups.extend(groups::load(&mut transaction, member.group).await?);
@@ -189,11 +191,13 @@ pub(crate) async fn export(
         )
     })?;
     let document = ("candidate.json".to_owned(), document);
+    let photo = photo.map(|photo| ("photo.jpg".to_owned(), photo));
+    let held = [document].into_iter().chain(photo).map(Ok);
     let uploads = stream::iter(uploaded).then(move |(name, file)| {
         let client = Arc::clone(&client);
         async move { Ok((name, content(&client, &file).await?)) }
     });
-    let written = archive(stream::once(future::ready(Ok(document))).chain(uploads)).await?;
+    let written = archive(stream::iter(held).chain(uploads)).await?;
     let access = Access::Scope(Scope::CandidatesRead);
     change(&state.database, organization, actor, access, async |_| {
         let answer = ([(CONTENT_TYPE, "application/zip")], written);

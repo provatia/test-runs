@@ -6,15 +6,18 @@
 //! holds the scores they give: the request that gave the last one sends them
 //! at once, and the queue's worker what such a request left, as when the
 //! kernel was gone. Nothing changes them meanwhile, since a response takes no
-//! mark and no correction while it is settling. A rescoring that narrows the
-//! range of an outcome has the kernel refuse a score, or let go one it held,
-//! which is then sent again to learn why. Where the kernel holds no other,
-//! the marks and the corrections that gave the score are kept with why, and
-//! count as none; the response awaits a first mark. Until it is given one,
-//! they are sent once more whenever a rescoring puts another version in place.
+//! mark, no change of one, and no correction while it is settling. A rescoring
+//! that narrows the range of an outcome has the kernel refuse a score, or let
+//! go one it held, which is then sent again to learn why. The marks and the
+//! corrections that gave the score are kept with why, and count as none; the
+//! response awaits a first mark. Until it is given one, they are sent once more
+//! whenever a rescoring puts another version in place. A correction alone counts
+//! as none where the kernel still holds the score that it was to replace.
 
 use provatia_api::EntityTag;
-use provatia_kernel_client::{Client, OutcomeScore, ProblemCode, QtiValue, RequestError};
+use provatia_kernel_client::{
+    Client, ContentDescription, OutcomeScore, ProblemCode, QtiValue, RequestError,
+};
 use provatia_qti::decimal;
 use provatia_service::log;
 use serde_json::json;
@@ -23,7 +26,7 @@ use time::OffsetDateTime;
 
 use super::corrections::{self, Correction};
 use super::marks::{self, Mark};
-use super::outcome_values::OutcomeValues;
+use super::outcome_values::{OutcomeValues, within_ranges};
 use super::settings::{MarkingSettings, Resolution};
 use super::{HeldResponse, ResponseState};
 use crate::cohort_scoring;
@@ -34,12 +37,30 @@ use crate::kernel::{Tenant, TenantError, if_held, supply_scores};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor};
+use crate::results::ranks;
+use crate::score_reports;
 use crate::state::ApiState;
+
+/// Where a response stands that `marks`, those that count, in the order they
+/// were given, mark under `settings`, once one of them is new: its scores are
+/// sent, where they give each outcome one within the range that `described`
+/// declares, or it awaits another marker.
+pub(super) fn state_by(
+    settings: MarkingSettings,
+    marks: &[Mark],
+    described: &ContentDescription,
+) -> ResponseState {
+    match scores(settings, marks) {
+        // A mark given before a rescoring may lie outside the range since.
+        Some(scores) if within_ranges(described, &scores) => ResponseState::Settling,
+        _ => ResponseState::awaiting(marks.len()),
+    }
+}
 
 /// The score that `marks`, those of a response that count, in the order they
 /// were given, give each outcome under `settings`, or `None` while they give
 /// none.
-pub(crate) fn scores(settings: MarkingSettings, marks: &[Mark]) -> Option<OutcomeValues> {
+fn scores(settings: MarkingSettings, marks: &[Mark]) -> Option<OutcomeValues> {
     match (settings, marks) {
         (MarkingSettings::TwoMarkers { .. }, [_]) => None,
         (
@@ -211,9 +232,9 @@ pub(crate) async fn send_at_once(
 
 /// Has the kernel hold the scores of `response`, of `tenant`, when it is
 /// settling, and settles it, in the name of who gave the last mark or
-/// correction. Where the kernel refuses them, a last correction counts no
-/// more, and the response keeps the score it had, or, where the kernel awaits
-/// one, nothing that it was given does, and it awaits a first mark.
+/// correction. Where the kernel refuses them, nothing that the response was
+/// given counts any more, and it awaits a first mark; but where it refuses a
+/// correction and holds the score before, the correction alone counts no more.
 ///
 /// # Errors
 ///
@@ -237,7 +258,8 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
     transaction.commit().await?;
     let scores = given.scores(examination.settings.marking);
     let mark = given.marks.last().expect("a settling response is marked");
-    let refusal = supply(client, &held, &scores).await?;
+    let why = given.corrections.last().map(|given| given.reason.as_str());
+    let refusal = supply(client, &held, &scores, why).await?;
     // Read after the refusal: a rescoring may let go what was held before.
     let awaits = match &refusal {
         Some(_) => if_held(super::scored_item(client, &held).await)?
@@ -270,11 +292,20 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
         }
         (_, Some(refusal)) => {
             given.update_refusal(&mut transaction, &refusal).await?;
+            if awaits {
+                super::update_let_go(&mut transaction, held.id).await?;
+            }
             state = ResponseState::AwaitingFirst;
         }
     }
     super::update_state(&mut transaction, held.id, state).await?;
     cohort_scoring::make_due_after_settlement(&mut transaction, held.examination).await?;
+    if held.scored {
+        // Of scores that it held already, the kernel makes no revision that
+        // the follower would hear of.
+        score_reports::queue(&mut transaction, &[held.entry]).await?;
+        ranks::make_due(&mut transaction, &[held.examination]).await?;
+    }
     if let Some((by, event)) = event {
         let actor = Actor::from_staff(by);
         records::write(&mut transaction, tenant.organization, actor, &[], &[event]).await?;
@@ -285,8 +316,9 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
 
 /// Has the kernel take each of `scores`, those of `response`, which is
 /// settling, that its result does not hold, with the response's identifier as
-/// their scorer identifier, and returns why it refuses them, if it does. An
-/// attempt erased in the kernel since has none.
+/// their scorer identifier, and `why` they were corrected, where they were, by
+/// which its revisions tell a correction from a mark; and returns why it
+/// refuses them, if it does. An attempt erased in the kernel since has none.
 ///
 /// # Errors
 ///
@@ -295,6 +327,7 @@ async fn supply(
     client: &Client,
     response: &HeldResponse,
     scores: &OutcomeValues,
+    why: Option<&str>,
 ) -> Result<Option<Refusal>, RequestError> {
     let Some((_, item)) = if_held(super::scored_item(client, response).await)? else {
         return Ok(None);
@@ -321,7 +354,7 @@ async fn supply(
     // answers as it did before a rescoring let the score go.
     let identifier = response.id.to_string();
     let cause = format!("{identifier} {:?}", response.scores_due_at);
-    let (attempt, by) = (&response.attempt, (identifier.as_str(), None));
+    let (attempt, by) = (&response.attempt, (identifier.as_str(), why));
     match supply_scores(client, attempt, cause.as_bytes(), by, &missing).await {
         Err(RequestError::Problem(problem)) if problem.code == ProblemCode::InvalidRequest => {
             let faults: Vec<String> = problem.errors.into_iter().map(|one| one.detail).collect();
