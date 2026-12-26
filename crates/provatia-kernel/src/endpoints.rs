@@ -61,6 +61,9 @@ fn router_and_description() -> (Router<Instance>, Description) {
 #[openapi(
     info(
         title = "Provatia kernel",
+        // As the paths have it. The release's, which utoipa takes otherwise,
+        // would change the committed description with each release.
+        version = "1",
         description = "The kernel's HTTP API. `docs/kernel-api/` in the repository describes its conventions."
     ),
     modifiers(&SecuritySchemes),

@@ -14,6 +14,7 @@ import {
   press,
   showScreen,
 } from "../../../../support.tsx";
+import { titledTest } from "../../examinations/support.ts";
 
 const MARS: ListedContent = {
   id: "itm_mars",
@@ -24,11 +25,7 @@ const MARS: ListedContent = {
   created_at: "2026-12-05T09:00:00Z",
 };
 
-const PLANETS = {
-  id: "tst_planets",
-  title: "Planets",
-  version: 2,
-} as Test;
+const PLANETS = titledTest("tst_planets", "Planets");
 
 /** Shows the screen of a new test at `address`, in a page just opened. */
 function open(address: string): HTMLElement {

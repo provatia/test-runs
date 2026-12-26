@@ -222,9 +222,10 @@ impl ToSchema for MoveOutcome {
                    move to the next item first submits the item left. The move states the item the candidate was at, \
                    and is refused when that is no longer the current position. It carries an identifier: a move \
                    sent again with the identifier is answered with the item the candidate is at by then, \
-                   without moving them again. The answer is the item moved to, \
-                   presented, or the attempt: completed by a move out of the last test part, or awaiting the \
-                   opening of the next or a stage of an adaptive section.",
+                   without moving them again, and refused as any other where they are at none, as after the \
+                   move that ended the test: the attempt's state then says what became of it. The answer is the \
+                   item moved to, presented, or the attempt: completed by a move out of the last test part, or \
+                   awaiting the opening of the next or a stage of an adaptive section.",
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     request_body(content = MoveCandidate, content_type = "application/json"),
     responses(

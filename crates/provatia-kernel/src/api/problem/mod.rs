@@ -397,7 +397,8 @@ pub(crate) enum Code {
     /// object, which therefore stays.
     ContentInUse,
     /// The delivery is closed, so it starts no new attempt, and its end and
-    /// its keys of Safe Exam Browser do not change.
+    /// its keys of Safe Exam Browser do not change; or the last of its
+    /// scheduled test parts has closed, so it starts none either.
     DeliveryClosed,
     /// An attempt of the delivery is open, so the delivery stays.
     DeliveryInUse,

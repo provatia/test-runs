@@ -55,7 +55,7 @@ assert_eq!(errors[0].detail, "expected the identifier of an examination, which b
 | `read_document`, `read_limited`, `next_chunk`, and what stands beside them | A body read within its length and its time |
 | `parameter`, `PageQuery`, `Page`, `refuse_invalid_query`, `refuse_method` | Query parameters, cursor pagination, and the refusals of a parameter that an endpoint does not take and of a method that no endpoint takes |
 | `Id`, `Resource`, `resource!`, `from_path` | Identifiers, `<prefix>_<base32>`, one of another type refused by its prefix; with the feature `sqlx`, a statement binds and reads one as a `uuid` |
-| `named_values!` | An enumeration with the name of each value; with the feature `sqlx`, a statement binds and reads one by its name, and a stored name of none is an error that names the column and the name |
+| `named_values!` | An enumeration with the name of each value, whose comment describes it in the API description; with the feature `sqlx`, a statement binds and reads one by its name, and a stored name of none is an error that names the column and the name |
 | `bearer_token`, `new_secret`, `secret_owner`, `secret_digest` | The secrets an API issues, `<owner>_<random>`, and the header that carries one |
 | `idempotency_key`, `fingerprint`, `EventPosition`, `EventPositionKey` | What idempotency keys and event logs have in common |
 | `text` | A text that a client gives, bounded in characters and without control characters |

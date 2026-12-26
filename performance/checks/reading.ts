@@ -82,12 +82,13 @@ export const reading: Check = {
       readNowAndThen(resultsOfThird, cookieOfThird, seconds),
     ]);
     const platform = await standing("platform");
-    const made = valueOf(metrics, "http_reqs", "count");
-    const failed = valueOf(metrics, "http_req_failed", "passes");
+    const answered = valueOf(metrics, "http_req_failed", "fails");
+    const refused = valueOf(metrics, "reads_refused", "count");
+    const failed = valueOf(metrics, "http_req_failed", "passes") - refused;
     return [
       {
         of: "`platform/performance#Lists and exports without a pause`",
-        measured: `saves: ${saves.measured}; beside them, ${counted(atOnce, "requests")} at once made ${counted(made, "lists and exports")}, of which ${counted(failed, "failed")}`,
+        measured: `saves: ${saves.measured}; beside them, of ${counted(atOnce, "requests")} at once, ${counted(answered, "lists and exports")} were answered, ${counted(refused, "refused")} after a wait for a turn, and ${counted(failed, "failed")}`,
         met: saves.met,
       },
       {

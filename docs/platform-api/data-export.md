@@ -22,9 +22,9 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 ```json
 [
   { "title": "Mars", "awaiting_release": false, "attempts": 1 },
-  { "title": "Mars, second sitting", "awaiting_release": false, "attempts": 1 },
   { "title": "Mars, resit", "awaiting_release": false, "attempts": 0 },
-  { "title": "Mars, examination hall", "awaiting_release": true, "attempts": 0 }
+  { "title": "Mars, examination hall", "awaiting_release": true, "attempts": 0 },
+  { "title": "Mars, second sitting", "awaiting_release": false, "attempts": 1 }
 ]
 ```
 
@@ -43,7 +43,7 @@ Beside it stands each file they uploaded, as `<attempt>-<file>` with the extensi
 |---|---|
 | The rank, the reports, and the attempts where `awaiting_release` is `true`, since the results are not [released](results.md#release) | Export it again after the release. Where none follows, since the entry is withdrawn, its candidate made no attempt or cancelled the result of each, or the examination lets its candidates read nothing, they are in it from the close on |
 | An attempt still open | Export it again once it has ended |
-| The [photo](candidates.md#photos), of which `has_photo` says that one is held, for the days of `photo_retention_days` | The organisation gives the file it stored. Provatia's smaller copy of it is read from 24 hours before an examination opens until its close |
+| The photo, of which `has_photo` says that one is held, for the days of `photo_retention_days` | The organisation gives the file it stored. Provatia's smaller copy of it is read from 24 hours before an examination opens until its close |
 | The PDF document of a score report | [Download it](results.md#score-reports) by its number |
 
 A learner who came through the [LTI tool](../lti-tool.md) has no candidate record: the tool's operator [takes out](../lti-tool.md#taking-data-out) which attempts are theirs.

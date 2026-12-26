@@ -24,9 +24,11 @@ export const ENTRY = { rate: 75, latencyMilliseconds: 50 };
 
 /**
  * "Admitting an examination room": the time to the last candidate's start
- * page, and to the answer of each start that follows.
+ * page, the time over which the starts that follow are spread, and the time to
+ * the answer of each.
  */
 export const MAX_ADMISSION_SECONDS = 15;
+export const STARTS_SECONDS = 10;
 export const MAX_START_SECONDS = 5;
 
 /** "A room that finishes together": the time to the last completed attempt. */

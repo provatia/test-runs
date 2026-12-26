@@ -87,6 +87,10 @@ A change of the access needs ("Changes by merge patch" of `specs/services/api-co
 - **WHEN** a candidate record holds a PNP document that prohibits `captions`, gives `text-appearance` a `font-color` and a `font-size` of 18, and names medical equipment, and an invigilator changes the size to 24
 - **THEN** the document gives 24 points, still prohibits `captions`, and keeps the colour and the equipment
 
+#### Scenario: More languages than a change states
+- **WHEN** a candidate record's PNP document names 22 languages of the interface, of which a change states at most 20, and an invigilator gives the candidate breaks
+- **THEN** the candidate record has the breaks and the 22 languages
+
 #### Scenario: Needs unchanged
 - **WHEN** an invigilator states the access needs a candidate record already has
 - **THEN** its PNP document stays as it was written, character by character, and no change is recorded
@@ -152,6 +156,10 @@ The assessment platform SHALL import candidate records from UTF-8 comma-separate
 #### Scenario: New and existing rows
 - **WHEN** an invigilator imports the rows `2027-0042,Budi Santoso,Year 12` and `2027-0043,Citra Dewi,Year 12;Resit` into an organisation that holds `2027-0042`, Budi Santoso, in the group "Year 11"
 - **THEN** `2027-0043` is created, both belong to "Year 12", and `2027-0042` to "Year 11" no more
+
+#### Scenario: Two files at once
+- **WHEN** two files that name the same three candidates, of whom the organisation holds none, in opposite orders are imported at the same moment
+- **THEN** both are taken: one creates the candidate records, and the other leaves them unchanged
 
 ### Requirement: Names an import replaces
 An import SHALL refuse a row that gives a candidate record's reference with another name than the record has, unless the request asks that names are replaced. It SHALL then say which candidate records it renamed, each with the name before, and how many issued score reports show such a name, which are withdrawn and issued again (`specs/platform/score-reports` "Report withdrawn when its values change").

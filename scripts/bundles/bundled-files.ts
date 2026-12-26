@@ -21,9 +21,10 @@ export function bundledFile(fileName: string, text: string) {
   };
 }
 
-/** A plugin of Vite that writes the licence at `source` as `fileName`. */
-export function bundledLicense(fileName: string, source: URL) {
-  return bundledFile(fileName, readFileSync(source, "utf8"));
+/** A plugin of Vite that writes the licences at `sources` as `fileName`. */
+export function bundledLicense(fileName: string, ...sources: readonly URL[]) {
+  const texts = sources.map((source) => readFileSync(source, "utf8"));
+  return bundledFile(fileName, texts.join(""));
 }
 
 /**

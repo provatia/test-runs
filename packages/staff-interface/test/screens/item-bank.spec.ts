@@ -161,8 +161,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    /** platform/item-bank#Test parts timed apart */
-    test("an imported test shows its parts and sections with their time limits in minutes and seconds", async ({
+    /** platform/staff-interface/tests#Test parts timed apart */
+    test("the page of an imported test lists its sections with their time limits in minutes and seconds", async ({
       page,
     }) => {
       const words = strings.itemBank;
@@ -185,25 +185,24 @@ for (const { browserLocale, strings } of LANGUAGES) {
         .getByRole("searchbox", { name: strings.content.titleContains })
         .fill(mark);
       await follow(`${mark} Mars examination`);
-      await expect(
-        main.getByRole("heading", {
-          name: words.partHeading(2, "Penalaran Matematika"),
-        }),
-      ).toBeVisible();
-      const second = main.getByRole("region", {
-        name: words.sectionsOf("Penalaran Matematika"),
-      });
-      await expect(second.getByRole("row")).toHaveText([
-        [words.section, words.items, words.timeLimit].join(""),
-        `Written answers${words.presented(1, 2)}${words.noTimeLimit}`,
-      ]);
-      const facts = main.locator(".staff-facts").nth(2);
-      await expect(facts.locator("dd")).toHaveText([
-        strings.assembly.navigations.linear.label,
+      const { sections, navigations } = strings.assembly;
+      const [whole, second] =
         browserLocale === "en-US"
-          ? "42 minutes 30 seconds"
-          : "42 menit 30 detik",
+          ? ["90 minutes", "42 minutes 30 seconds"]
+          : ["90 menit", "42 menit 30 detik"];
+      const listed = main.getByRole("region", { name: sections });
+      const oneOfTwo = words.presented(1, 2);
+      await expect(listed.getByRole("row")).toHaveText([
+        [words.section, words.items, words.timeLimit, words.navigation].join(
+          "",
+        ),
+        `Moons2${words.noTimeLimit}${navigations.nonlinear.label}`,
+        `Penalaran Matematika${oneOfTwo}${second}${navigations.linear.label}`,
+        `Penalaran Matematika: Written answers${oneOfTwo}`,
       ]);
+      await expect(main.locator(".staff-facts").first()).toHaveText(
+        `${words.testTimeLimit}${whole}`,
+      );
       await check();
     });
   });
