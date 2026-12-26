@@ -146,7 +146,7 @@ Instances of two consecutive releases SHALL serve the same attempts interchangea
 - **THEN** the command removes it, the earlier kernel serves, and the candidates go on answering
 
 ### Requirement: Readiness of the kernel
-An instance SHALL serve only once each of its databases and its object store has answered it, and SHALL end and say why when one does not, so that an upgrade to an instance with a wrong address leaves the earlier ones serving.
+An instance SHALL serve only once each of its databases has answered it, and its object store holds the object named after the installation, which the first instance stored and a copy of the store brings along. It SHALL end and say why otherwise, so that an instance with a wrong address, or on a host where the shared directory is not mounted, leaves the others serving. One that serves SHALL write nothing to a directory that has lost that object.
 
 #### Scenario: Object store unreachable
 - **WHEN** an instance starts, and nothing answers at the address of its object store
@@ -159,6 +159,18 @@ An instance SHALL serve only once each of its databases and its object store has
 #### Scenario: Database missing
 - **WHEN** an instance starts, and the server of its database answers and has no database of the configured name
 - **THEN** it ends with status 1 and names the database
+
+#### Scenario: Directory not mounted
+- **WHEN** an instance starts on a second host, whose directory for the object store is there, and empty, since nothing is mounted on it
+- **THEN** it ends with status 1, names the directory and the object that it lacks, and stores nothing there
+
+#### Scenario: Directory no longer mounted
+- **WHEN** the directory of the object store is unmounted while an instance serves, and a client reads one asset and uploads another
+- **THEN** both are answered 503 with `temporarily_unavailable`, and nothing is stored under the mount point; once the directory is mounted again, the instance serves the one and stores the other
+
+#### Scenario: First instances of an installation
+- **WHEN** three instances of a new installation start at once, with one object store
+- **THEN** each serves, and the store holds one object named after the installation
 
 ### Requirement: Loss of the object store
 The loss of the object store SHALL take no instance out of service ("Health reporting" in `specs/services/operations`), and a candidate SHALL go on answering. A request that reads or stores an asset or a file SHALL be refused with 503 and `temporarily_unavailable`: within 10 seconds when the store does not begin to answer a read, within 11 minutes when it falls silent as it takes a candidate's file, and within 3 minutes otherwise, so that an import soon leaves its turn to the next.

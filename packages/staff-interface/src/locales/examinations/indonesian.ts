@@ -325,7 +325,6 @@ export const INDONESIAN: typeof ENGLISH = {
       "Peserta membacanya di samping peringkatnya, dengan keterangan bahwa batas ini menerapkan aturan itu dan bukan keputusan pemilik program ujian.",
     cutEligible: "Hanya hasil yang skor ini benar",
     anyResult: "Hasil apa pun",
-    passed: "Lulus",
     candidatesRead: "Yang dilihat peserta setelah dirilis",
     reads: {
       nothing: "tidak ada",
@@ -862,10 +861,14 @@ export const INDONESIAN: typeof ENGLISH = {
       releaseRule:
         "Token bisa dirilis sejak 30 menit sebelum ujian dibuka sampai ujian ditutup, setelah ujian diterbitkan.",
       changesAt: (time) => `Umumkan token ini. Token berganti pukul ${time}.`,
+      awaitedBy: (count) => [`${shown(count)} orang`, "menunggu token"],
+      notReleased: "Koordinator belum merilis token",
     },
     needYou: (count) => [`${shown(count)} orang`, "menunggu Anda"],
     lookAtEach: "Periksa satu per satu",
     waitingToStart: "Menunggu mulai",
+    stillToCome: (count) => `${shown(count)} orang belum datang`,
+    notStarted: (count) => `${shown(count)} orang belum mulai`,
     allIsWell: "Semua berjalan baik",
     nobodyYours: "Belum ada peserta untuk Anda di sini",
     askForRoom:
