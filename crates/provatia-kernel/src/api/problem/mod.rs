@@ -835,6 +835,18 @@ mod tests {
     }
 
     #[test]
+    fn a_failure_of_a_service_may_pass_and_unusable_data_does_not() {
+        let database = sqlx::Error::Protocol("a failure".to_owned());
+        let object_store = object_store::Error::NotFound {
+            path: "an-object".to_owned(),
+            source: "a failure".into(),
+        };
+        assert!(ApiError::from(database).may_pass());
+        assert!(ApiError::from(object_store).may_pass());
+        assert!(!ApiError::unusable_stored("content", "a reason").may_pass());
+    }
+
+    #[test]
     fn every_temporarily_unavailable_asks_for_a_wait() {
         for (problem, wait) in [
             (ApiError::unavailable("database"), "1"),

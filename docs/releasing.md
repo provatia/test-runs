@@ -54,7 +54,7 @@ Every crate and npm package carries the same version, set in `Cargo.toml` under 
 
 ## Compatibility
 
-Before the first release there is no installed base to upgrade, so every surface changes whenever a better design is found, and migrations and the stored forms of attempt state and results are edited in place: each stored form stays at version 1, which the first release is the first to read, and a test pins its JSON as it now is.
+Before the first release there is no installed base to upgrade, so every surface changes whenever a better design is found, and migrations and the stored forms of attempt state and results are edited in place: each stored form stays at version 1, which the first release is the first to read.
 
 | Surface | What a release may change, from the first release |
 |---|---|
@@ -70,6 +70,8 @@ Two things that no job of CI does come before a release, on the current version,
 
 - Measure the budgets, on a computer set up as [Measuring](../performance/README.md#measuring) says. `node performance/measure.ts --short` shows in 15 minutes that every check works, and `node performance/measure.ts` then takes about two hours. Commit the rows it writes to [`baseline.md`](../performance/baseline.md): each names its processor, and a budget met there says nothing of a slower one. Release nothing that misses a budget.
 - Make a dry run: steps 3 and 4, without committing or tagging.
+
+Before the first release, also commit saved sessions that together hold every member of the saved form, such as those that runtime fixtures leave halfway and at their end, with a test of `provatia-qti-runtime` that restores each and saves it unchanged. They guard the attempts open while an installation is upgraded, which every later release restores (`specs/qti/test-processing` "Saved and restored sessions").
 
 Then make the release:
 

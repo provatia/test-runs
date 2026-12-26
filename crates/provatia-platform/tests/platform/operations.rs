@@ -19,7 +19,8 @@ type Named = (&'static str, &'static str);
 
 /// The operations of each scope, but for [`DELETE_EXAMINATION`],
 /// [`OF_WITHDRAWALS`], [`OF_WHAT_WAS_ANSWERED`], [`STATING_EXAMINATIONS`],
-/// [`START_PREVIEW`], [`TESTS`], and [`SIGN_REPORT`].
+/// [`LIST_ENTRIES`], [`LIST_ACCESS_CODES`], [`START_PREVIEW`], [`TESTS`],
+/// and [`SIGN_REPORT`].
 const OF_SCOPES: [(Scope, &[Named]); 18] = [
     (
         Scope::ContentRead,
@@ -60,7 +61,6 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
         &[
             ("GET", "/v1/examinations"),
             ("GET", "/v1/examinations/{examination}"),
-            ("GET", "/v1/examinations/{examination}/entries"),
             ("GET", "/v1/examinations/{examination}/entries/{entry}"),
             (
                 "GET",
@@ -159,7 +159,6 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
                 "POST",
                 "/v1/examinations/{examination}/entries/{entry}/move",
             ),
-            ("GET", "/v1/examinations/{examination}/access-codes"),
             (
                 "POST",
                 "/v1/examinations/{examination}/entries/{entry}/access-code",
@@ -298,6 +297,14 @@ const STATING_EXAMINATIONS: [Named; 2] = [
     ("POST", "/v1/examinations"),
     ("PATCH", "/v1/examinations/{examination}"),
 ];
+
+/// The entries of an examination, which need `examinations:read`, and besides
+/// `candidates:read` to be limited to a reference.
+const LIST_ENTRIES: Named = ("GET", "/v1/examinations/{examination}/entries");
+
+/// The access codes of an examination, which need `examinations:write`, and
+/// besides `candidates:read` to be limited to a reference.
+const LIST_ACCESS_CODES: Named = ("GET", "/v1/examinations/{examination}/access-codes");
 
 /// The start of a preview, which needs `content:read`, and besides
 /// `content:write` for a question the request states.
@@ -475,10 +482,14 @@ fn table() -> BTreeMap<Named, Needs> {
         Scope::ResultsRelease,
         Scope::ContentRead,
     ]);
+    let listing_entries = Needs::ByRequest(&[Scope::ExaminationsRead, Scope::CandidatesRead]);
+    let listing_codes = Needs::ByRequest(&[Scope::ExaminationsWrite, Scope::CandidatesRead]);
     let previewing = Needs::ByRequest(&[Scope::ContentRead, Scope::ContentWrite]);
     let signing = Needs::StaffMember(Scope::InvigilationWrite);
     let others = [
         (DELETE_EXAMINATION, deletion),
+        (LIST_ENTRIES, listing_entries),
+        (LIST_ACCESS_CODES, listing_codes),
         (START_PREVIEW, previewing),
         (SIGN_REPORT, signing),
         (EXPORT_CANDIDATE, copying),
