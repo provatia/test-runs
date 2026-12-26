@@ -4,10 +4,10 @@
 //! tested against the kernel.
 
 use provatia_platform::access::Role;
-use provatia_platform::candidates;
 use provatia_platform::database::organization_transaction;
-use provatia_platform::examinations::{closing, entries, retention};
+use provatia_platform::examinations::{closing, deletion, entries, retention};
 use provatia_platform::id::{CandidateRecordId, ExaminationId, OrganizationId, StaffMemberId};
+use provatia_service_testing::database_now;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -68,8 +68,8 @@ async fn queued(pool: &PgPool, organization: OrganizationId) -> Option<OffsetDat
 }
 
 /// The days from now until `time`.
-fn days_until(time: OffsetDateTime) -> f64 {
-    (time - OffsetDateTime::now_utc()).as_seconds_f64() / 86_400.0
+async fn days_until(pool: &PgPool, time: OffsetDateTime) -> f64 {
+    (time - database_now(pool).await).as_seconds_f64() / 86_400.0
 }
 
 /// platform/examinations#Retention of closed examinations out of range
@@ -119,6 +119,7 @@ async fn an_administrator_gives_closed_examinations_a_retention_of_30_to_3650_da
 #[tokio::test]
 async fn the_first_examination_to_be_deleted_is_told_with_its_day_and_how_many_follow() {
     let (instance, administrator) = signed_in(&[Role::Administrator]).await;
+    let pool = &instance.database.pool;
     closed(&instance, "Planets 2025", 400).await;
     closed(&instance, "Planets 2024", 800).await;
     closed(&instance, "Planets 2025, resit", 370).await;
@@ -129,7 +130,7 @@ async fn the_first_examination_to_be_deleted_is_told_with_its_day_and_how_many_f
     let next = given.json::<Value>()["next_examination_deletion"].clone();
     let deletes_at = at(next["deletes_at"].as_str().expect("a time"));
     assert!(
-        (6.99..=7.0).contains(&days_until(deletes_at)),
+        (6.99..=7.0).contains(&days_until(pool, deletes_at).await),
         "{deletes_at}"
     );
     assert_eq!(
@@ -142,7 +143,7 @@ async fn the_first_examination_to_be_deleted_is_told_with_its_day_and_how_many_f
     let next = lengthened.json::<Value>()["next_examination_deletion"].clone();
     let deletes_at = at(next["deletes_at"].as_str().expect("a time"));
     assert!(
-        (199.9..=200.0).contains(&days_until(deletes_at)),
+        (199.9..=200.0).contains(&days_until(pool, deletes_at).await),
         "{deletes_at}"
     );
     assert_eq!(
@@ -213,14 +214,17 @@ async fn a_close_and_a_change_of_the_retention_queue_the_first_deletion() {
     let due = queued(pool, organization)
         .await
         .expect("the first deletion");
-    assert!((89.9..=90.0).contains(&days_until(due)), "{due}");
+    assert!(
+        (89.9..=90.0).contains(&days_until(pool, due).await),
+        "{due}"
+    );
 
     closed(&instance, "Planets 2024", 800).await;
     retain(&instance, &administrator, Some(80)).await;
     let due = queued(pool, organization)
         .await
         .expect("the first deletion");
-    assert!((6.9..=7.0).contains(&days_until(due)), "{due}");
+    assert!((6.9..=7.0).contains(&days_until(pool, due).await), "{due}");
 }
 
 /// An examination closed while an administrator gives the retention is
@@ -255,7 +259,10 @@ async fn an_examination_closed_while_the_retention_is_given_is_queued() {
     let due = queued(pool, organization)
         .await
         .expect("the first deletion");
-    assert!((89.9..=90.0).contains(&days_until(due)), "{due}");
+    assert!(
+        (89.9..=90.0).contains(&days_until(pool, due).await),
+        "{due}"
+    );
 }
 
 /// The rows of examinations that a look for what is due reads, in an
@@ -302,7 +309,7 @@ async fn read_to_find_the_passed(held: i32) -> (usize, u64) {
             .await
             .expect("the first due")
             .expect("one is due");
-        let passed = retention::list_passed(&mut transaction, OffsetDateTime::now_utc(), 10)
+        let passed = retention::list_passed(&mut transaction, 10)
             .await
             .expect("those passed");
         transaction.commit().await.expect("the look ends");
@@ -324,19 +331,8 @@ async fn a_look_for_a_passed_retention_reads_as_much_of_2000_examinations_as_of_
     assert_eq!(read_of_fewer, read_of_more);
 }
 
-/// A candidate record entered in a draft while the examination it is left by
-/// goes is found entered, and stays.
-#[tokio::test]
-async fn a_record_entered_elsewhere_as_its_examination_goes_stays() {
-    let instance = Instance::start(KERNEL).await;
-    let (instance, organization, examination, _) = published_on(instance, 1).await;
-    let pool = &instance.database.pool;
-    let record: Uuid = sqlx::query_scalar("SELECT candidate_record_id FROM candidate_records")
-        .fetch_one(pool)
-        .await
-        .expect("the candidate record");
-    let record = CandidateRecordId::from(record);
-    // A second examination, as a draft, to enter the record in.
+/// A draft of the same test as the one examination of `pool`.
+async fn draft_beside(pool: &PgPool) -> ExaminationId {
     let draft: Uuid = sqlx::query_scalar(
         "INSERT INTO examinations
              (organization_id, examination_id, title, test_id, test_version, opens_at, closes_at,
@@ -349,38 +345,87 @@ async fn a_record_entered_elsewhere_as_its_examination_goes_stays() {
     .fetch_one(pool)
     .await
     .expect("the draft");
+    draft.into()
+}
+
+/// The candidate records there are, in the order of their identifiers.
+async fn candidate_records(pool: &PgPool) -> Vec<CandidateRecordId> {
+    sqlx::query_scalar(
+        "SELECT candidate_record_id FROM candidate_records ORDER BY candidate_record_id",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("the candidate records")
+}
+
+/// A candidate record entered in a draft while the examination it is left by
+/// goes is found entered, and stays.
+#[tokio::test]
+async fn a_record_entered_elsewhere_as_its_examination_goes_stays() {
+    let instance = Instance::start(KERNEL).await;
+    let (instance, organization, examination, _) = published_on(instance, 1).await;
+    let pool = &instance.database.pool;
+    let records = candidate_records(pool).await;
+    let draft = draft_beside(pool).await;
     let mut entering = organization_transaction(pool, organization)
         .await
         .expect("a transaction");
-    entries::insert(
-        &mut entering,
-        organization,
-        ExaminationId::from(draft),
-        &[record],
-        None,
-    )
-    .await
-    .expect("the entry");
+    entries::insert(&mut entering, organization, draft, &records, None)
+        .await
+        .expect("the entry");
     let mut deleting = organization_transaction(pool, organization)
         .await
         .expect("a transaction");
-    provatia_platform::examinations::delete(&mut deleting, examination)
-        .await
-        .expect("the examination is deleted");
 
-    let records = [record];
-    let (left, ()) = tokio::join!(candidates::delete_left(&mut deleting, &records), async {
-        wait_for_locks(pool, 1).await;
-        entering.commit().await.expect("the entry committed");
-    });
+    let (deleted, ()) = tokio::join!(
+        deletion::record_expiry(&mut deleting, organization, examination),
+        async {
+            wait_for_locks(pool, 1).await;
+            entering.commit().await.expect("the entry committed");
+        }
+    );
 
-    assert_eq!(left.expect("the records left"), []);
+    deleted.expect("the examination is deleted");
     deleting.commit().await.expect("the deletion committed");
-    let held: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM candidate_records JOIN entries USING (candidate_record_id)",
-    )
-    .fetch_one(pool)
-    .await
-    .expect("the record with its entry");
-    assert_eq!(held, 1);
+    assert_eq!(candidate_records(pool).await, records);
+}
+
+/// A deletion that waits for one of its candidate records holds none that
+/// an entry in another examination would wait for in turn.
+#[tokio::test]
+async fn a_record_is_entered_elsewhere_while_the_deletion_of_its_examination_waits() {
+    let instance = Instance::start(KERNEL).await;
+    let (instance, organization, examination, _) = published_on(instance, 2).await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Invigilator])
+        .await;
+    let pool = &instance.database.pool;
+    let records = candidate_records(pool).await;
+    let draft = draft_beside(pool).await;
+    let mut held = pool.begin().await.expect("a transaction");
+    sqlx::query("SELECT FROM candidate_records WHERE candidate_record_id = $1 FOR KEY SHARE")
+        .bind(records[0])
+        .execute(&mut *held)
+        .await
+        .expect("the first record held");
+    let mut deleting = organization_transaction(pool, organization)
+        .await
+        .expect("a transaction");
+    let path = format!("/v1/examinations/{draft}/entries");
+    let body = json!({ "candidate_records": [records[1].to_string()] });
+
+    let (deleted, added) = tokio::join!(
+        deletion::record_expiry(&mut deleting, organization, examination),
+        async {
+            wait_for_locks(pool, 1).await;
+            let added = instance.post(&path, &session, &body).await;
+            held.commit().await.expect("the first record let go");
+            added
+        }
+    );
+
+    assert_eq!(added.status(), StatusCode::OK, "{}", added.text());
+    deleted.expect("the examination is deleted");
+    deleting.commit().await.expect("the deletion committed");
+    assert_eq!(candidate_records(pool).await, records[1..]);
 }

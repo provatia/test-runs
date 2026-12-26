@@ -11,7 +11,7 @@ import { html, type TemplateResult } from "lit";
 import type { Language } from "../locales/locale.ts";
 import { REPORT_STRINGS } from "../locales/report.ts";
 import { SCORE_STRINGS } from "../locales/score.ts";
-import { shownValue } from "../page/outcome-value.ts";
+import { outcomeLabel, shownValue } from "../page/outcome-value.ts";
 import { valueList } from "../page/value-list.ts";
 
 /** What a report shows, as both endpoints give it while it is issued. */
@@ -27,31 +27,26 @@ export interface ShownReport {
   readonly issued_at: string;
 }
 
-/** The time zone of the browser, which the report's times are shown in. */
-export function zone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** `instant` as `format` writes it, and the time zone it is written in. */
+function zoned(instant: string, format: Intl.DateTimeFormat): string {
+  const { timeZone } = format.resolvedOptions();
+  return `${format.format(new Date(instant))} (${timeZone})`;
 }
 
 /** The day of `instant` in the browser's time zone, which it names. */
-function shownDate(instant: string, language: Language): string {
-  const date = new Intl.DateTimeFormat(language, { dateStyle: "long" });
-  return REPORT_STRINGS[language].inZone(
-    date.format(new Date(instant)),
-    zone(),
-  );
+function zonedDate(instant: string, language: Language): string {
+  const format = new Intl.DateTimeFormat(language, { dateStyle: "long" });
+  return zoned(instant, format);
 }
 
 /** `instant` in the browser's time zone, which it names. */
-export function shownInstant(instant: string, language: Language): string {
-  const time = new Intl.DateTimeFormat(language, {
+export function zonedTime(instant: string, language: Language): string {
+  const format = new Intl.DateTimeFormat(language, {
     dateStyle: "long",
     timeStyle: "short",
     hourCycle: "h23",
   });
-  return REPORT_STRINGS[language].inZone(
-    time.format(new Date(instant)),
-    zone(),
-  );
+  return zoned(instant, format);
 }
 
 /** The value of `outcome`, of its maximum where it has one. */
@@ -59,11 +54,10 @@ function valueOf(
   { value, maximum }: CandidateOutcome,
   language: Language,
 ): string {
-  const words = SCORE_STRINGS[language];
-  const shown = value === undefined ? "–" : shownValue(value, language, words);
+  const shown = value === undefined ? "–" : shownValue(value, language);
   return maximum === undefined
     ? shown
-    : `${shown} ${words.of(new Intl.NumberFormat(language).format(maximum))}`;
+    : `${shown} ${SCORE_STRINGS[language].of(new Intl.NumberFormat(language).format(maximum))}`;
 }
 
 /**
@@ -84,7 +78,7 @@ function detailsOf(
       ? []
       : [[words.reference, report.reference, true] as const]),
     [words.entryNumber, String(report.entry_number), false],
-    [words.completed, shownDate(report.completed_at, language), false],
+    [words.completed, zonedDate(report.completed_at, language), false],
   ];
 }
 
@@ -108,11 +102,9 @@ export function reportValues(
     <h2>${words.scores}</h2>
     ${valueList(
       report.outcomes.map((outcome) => [
-        outcome.label === undefined
-          ? SCORE_STRINGS[language].score
-          : written(outcome.label),
+        outcomeLabel(outcome, SCORE_STRINGS[language]),
         valueOf(outcome, language),
       ]),
     )}
-    <p>${`${words.issued}: ${shownInstant(report.issued_at, language)}`}</p>`;
+    <p>${`${words.issued}: ${zonedTime(report.issued_at, language)}`}</p>`;
 }

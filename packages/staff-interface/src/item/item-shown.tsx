@@ -60,9 +60,10 @@ export function filesOf(
 
 /**
  * The item renderer's registry, but that a rubric block the candidate did not
- * read stands apart as `name`: beside an answer it would read as part of it.
+ * read stands apart as `name`, a word of `language`: beside an answer it would
+ * read as part of it.
  */
-function namingGuides(name: string): Registry {
+function namingGuides(name: string, language: string): Registry {
   const shownOf = defaultRegistry.get("qti-rubric-block");
   const registry = new Registry(defaultRegistry);
   registry.define("qti-rubric-block", (element, context) => {
@@ -73,15 +74,17 @@ function namingGuides(name: string): Registry {
     ) {
       return shown;
     }
-    const guide = document.createElement("section");
-    guide.ariaLabel = name;
+    const guide = document.createElement("div");
     // It stands in the shadow root of the item's body, where no stylesheet of
     // the page applies, so it wears the part of a notice in one of its own.
     const root = guide.attachShadow({ mode: "open" });
     root.adoptedStyleSheets = [NOTICE];
-    const surface = document.createElement("div");
+    const surface = document.createElement("section");
     surface.className = "provatia-notice";
+    surface.setAttribute("aria-labelledby", "name");
     const heading = document.createElement("strong");
+    heading.id = "name";
+    heading.lang = language;
     heading.textContent = name;
     const text = document.createElement("div");
     text.append(heading, document.createElement("slot"));
@@ -128,7 +131,7 @@ export function ItemShown({
         event.bytes = fileAt(`${files}/${event.file}`, leaving.signal);
       });
     }
-    item.registry = namingGuides(guide);
+    item.registry = namingGuides(guide, locale.language);
     item.base = answered.kernel_url;
     item.locale = locale;
     item.markup = answered.markup;

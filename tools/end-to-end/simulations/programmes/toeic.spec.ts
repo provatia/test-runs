@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import {
@@ -15,6 +15,7 @@ import {
   newPage,
   place,
   publishExamination,
+  question,
   through,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
@@ -26,8 +27,10 @@ import {
 } from "../steps/results.ts";
 import {
   expectOptions,
+  flagRun,
   playsOnceRun,
   timeLeftRun,
+  wordCountRun,
   writingBoxRun,
 } from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
@@ -39,16 +42,6 @@ const MARK = crypto.randomUUID().slice(0, 8);
 
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
-
-/** The prompt of choice question `number`. */
-function choice(page: Page, number: number): Locator {
-  return page.getByText(new RegExp(`^Soal nomor ${String(number)}: pilih `));
-}
-
-/** The prompt of written question `number`. */
-function written(page: Page, number: number): Locator {
-  return page.getByText(`Soal nomor ${String(number)}: tulis jawaban Anda.`);
-}
 
 test("a candidate of TOEIC Listening and Reading hears each recording once and hides the time, and one of Speaking and Writing meets the preparation and the writing box, as the journey sheet says", async ({
   browser,
@@ -87,7 +80,7 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   });
   // The first question, answered rightly: 1 point, which gives 10.
   await answer(ani, "A");
-  await through(ani, choice(ani, 101));
+  await through(ani, question(ani, 101));
 
   // Reading: the time, the list, and the flag.
   await timeLeftRun(runs, ani);
@@ -111,29 +104,18 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
     ).toBeVisible();
     await ani.keyboard.press("Escape");
   });
-  await runs.run("flag a question", async () => {
-    const flag = ani
-      .getByRole("checkbox", { name: "Flag" })
-      .or(ani.getByRole("button", { name: "Flag" }));
-    await flag.click();
-    await place(ani).click();
-    await expect(
-      ani.getByRole("button", { name: /\bflagged\b/ }).first(),
-    ).toBeVisible();
-    await ani.keyboard.press("Escape");
-  });
+  await flagRun(runs, ani, 101);
   // Speaking and Writing follow for nobody who did not choose them, so the
   // page before the end offers the end of the part.
   await endPartOrTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  await resultLaterRun(runs, ani);
 
   // Budi: Speaking, past the tasks with long preparation, to one of 3
   // seconds of preparation after its question of 10, and 15 of response.
   const budi = await newPage(browser);
   await enterCode(budi, codeOf(BUDI));
   await budi.getByRole("button", { name: "Start" }).click();
-  await through(budi, budi.getByText(/^Soal nomor 205:/));
+  await through(budi, question(budi, 5));
   await runs.run("preparation then response", async () => {
     const phase = (name: string) =>
       budi.locator(`provatia-recording-interaction [data-phase="${name}"]`);
@@ -147,16 +129,13 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
     });
     await expect(phase("recorded")).toBeVisible({ timeout: 30_000 });
   });
-  await through(budi, written(budi, 212));
+  await through(budi, question(budi, 12));
 
   // Writing: the box counts the words, and offers its own editing.
-  await runs.run("word count", async () => {
-    await budi.getByRole("textbox").fill("Mars has  two moons");
-    await expect(budi.getByText(/\b4 words\b/).first()).toBeVisible();
-  });
+  await wordCountRun(runs, budi);
   await writingBoxRun(runs, budi);
   await endPart(budi);
-  await through(budi, written(budi, 219));
+  await through(budi, question(budi, 19));
   // The last question offers the end in place of Next.
   await budi.locator('provatia-navigation [part="check"]').click();
   const end = budi.locator('provatia-answer-check [part="end-test"]');
@@ -167,6 +146,7 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   await expect(budi.getByRole("heading", { level: 1 })).toHaveText(/^Done\./);
 
   await closeExamination(administrator, id, true);
+  await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
     await expectResult(ani, codeOf(ANI), "20 of 990");

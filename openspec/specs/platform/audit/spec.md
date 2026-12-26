@@ -105,7 +105,7 @@ The assessment platform SHALL record every export of results or of what is held 
 - **THEN** the audit trail holds a `content.export` record naming the author and the test version
 
 ### Requirement: Reading of questions recorded
-Before it answers with a version of a question and its key, or of a passage, the assessment platform SHALL record its actor and that version as `content.read`: for a question or a passage, its document, an item of a result, a response to mark, and a stored version previewed; and, for the answers of a result, the version of its test. One record SHALL stand for that version and actor for an hour, but readings at once MAY each leave one. A title, a file, and the author's own write SHALL leave none.
+Before it answers with a version of a question and its key, or of a passage, the assessment platform SHALL record its actor and that version as `content.read`: for its document, an item of a result, a response to mark, or a stored version previewed; for the answers of a result and the questions least often answered right, the version of the test. One record SHALL stand for both for an hour, but readings at once MAY each leave one. A title, a file, and the author's own write SHALL leave none.
 
 #### Scenario: Question opened
 - **WHEN** the author `stf_02` opens version 3 of a question that `stf_03` wrote, again 20 minutes later, and once more after 2 hours
@@ -115,6 +115,10 @@ Before it answers with a version of a question and its key, or of a passage, the
 - **WHEN** an author lists the item bank, opens the page of a test, and asks for a version of a question that the item bank does not hold
 - **THEN** the audit trail holds no `content.read` record
 
+#### Scenario: Document of a question asked for as a file
+- **WHEN** an author asks for the file at the path at which the document of a question is stored
+- **THEN** the assessment platform answers 404, as for a path that holds no file
+
 #### Scenario: Question read in a result
 - **WHEN** an administrator reads an item of the result of an attempt that was given version 1 of its question, and rescored with version 2
 - **THEN** the audit trail holds a `content.read` record naming the administrator and version 1 of the question
@@ -122,6 +126,10 @@ Before it answers with a version of a question and its key, or of a passage, the
 #### Scenario: Answers of a result read
 - **WHEN** a staff member holding only the results role reads the results of two attempts of version 1 of a test within an hour, once their examination is closed, and opens one question of the first
 - **THEN** the audit trail holds two `content.read` records of them, one naming version 1 of the test and one the version of the question
+
+#### Scenario: Right options read before a release
+- **WHEN** an administrator reads twice within an hour the questions of an examination least often answered right, which name the right option of one, and a staff member holding only the results role reads them
+- **THEN** the audit trail holds one `content.read` record of them, naming the administrator and the version of the test the examination offers
 
 #### Scenario: Responses taken to mark
 - **WHEN** a marker takes three responses to one question within an hour, and reads the last again

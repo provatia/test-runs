@@ -16,8 +16,7 @@
 # guide, carry a Drupal theme_token that changes with each request, and are
 # stored without the line that holds it. The PNP examples of the QTI 3 Best
 # Practices and Implementation Guide are extracted from its page into
-# sources/pnp-examples/, one file per example in the order of the page, and
-# each is checked as a fetched file is; that page itself has no checksum.
+# sources/pnp-examples/, one file per example in the order of the page.
 #
 # Usage: conformance/fetch-sources.sh [--record]
 set -euo pipefail
@@ -35,11 +34,12 @@ esac
 cd "$(dirname "$0")"
 
 qti_examples_commit=7cde716e59319d1a65e23a8ca5ed48dbf4ea4c00
-guide=https://www.imsglobal.org/spec/qti/v3p0/impl
 
 urls="
 https://www.imsglobal.org/sites/default/files/spec/qti/v3/info/imsqti_asi_v3p0p1_infomodel_v1p0.html
+https://www.imsglobal.org/spec/qti/v3p0/impl
 https://www.imsglobal.org/spec/qti/v3p0/conf
+https://www.imsglobal.org/spec/qti/v3p0/vocab
 https://www.imsglobal.org/spec/cat/v1p0/impl
 https://www.imsglobal.org/spec/cat/v1p0/info
 https://www.imsglobal.org/spec/cat/v1p0/bind
@@ -140,21 +140,28 @@ for url in $urls; do
   fi
 done
 
+while read -r _ path; do
+  if [ ! -f "$path" ]; then
+    echo "recorded in $checksums, and not among the sources: $path" >&2
+    failed=1
+  fi
+done <"$checksums"
+
 if [ "$failed" -ne 0 ]; then
   exit 1
 fi
 
+page=sources/www.imsglobal.org/spec/qti/v3p0/impl
 pnp_examples=sources/pnp-examples
-if [ ! -d "$pnp_examples" ]; then
-  mkdir -p "$pnp_examples.partial"
-  page="$pnp_examples.partial/page.html"
-  fetch "$guide" "$page"
+if [ ! "$pnp_examples" -nt "$page" ]; then
+  rm -rf "$pnp_examples" "$pnp_examples.partial"
+  mkdir "$pnp_examples.partial"
   # The HTML parser reports each HTML5 element of the page as an invalid tag,
   # so its errors are not shown.
   listing="//pre[contains(., 'access-for-all-pnp')]"
   count=$(xmllint --html --xpath "count($listing)" "$page" 2>/dev/null)
   if [ "$count" -eq 0 ]; then
-    echo "no PNP example found in $guide" >&2
+    echo "no PNP example found in $page" >&2
     exit 1
   fi
   # The page indents the examples with no-break spaces, which XML does not
@@ -167,23 +174,7 @@ if [ ! -d "$pnp_examples" ]; then
       >"$pnp_examples.partial/$(printf '%02d' "$number").xml"
     number=$((number + 1))
   done
-  rm "$page"
   mv "$pnp_examples.partial" "$pnp_examples"
-fi
-while read -r _ path; do
-  if [ ! -f "$path" ]; then
-    echo "recorded in $checksums, and not among the sources: $path" >&2
-    failed=1
-  fi
-done <"$checksums"
-for example in "$pnp_examples"/*.xml; do
-  check "$example" "$example"
-done
-# A PNP example that failed is removed with its directory, so that the next
-# run extracts the examples again.
-if [ "$failed" -ne 0 ]; then
-  rm -rf "$pnp_examples"
-  exit 1
 fi
 
 # The extracted tree records the commit it holds, so that a change of commit

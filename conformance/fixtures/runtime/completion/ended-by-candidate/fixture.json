@@ -1,5 +1,5 @@
 {
-  "title": "When the candidate ends a test, each item session closes: an open attempt is processed with the default it was left at, an item never attempted with no response, though its declaration gives the correct one as the default, and the test outcomes are computed from them",
+  "title": "When the candidate ends a test, no item can be moved to and each item session closes: an open attempt is processed with the default it was left at, an item never attempted has no response, though its declaration gives the correct one as the default, and the test outcomes are computed from them",
   "features": ["T-9", "I-9b"],
   "sources": [
     {
@@ -18,8 +18,11 @@
       "quote": "The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions described by the outcome rules."
     }
   ],
-  "interpretations": ["INT-104", "INT-108"],
-  "scenarios": ["qti/test-processing#Test ended early by the candidate"],
+  "interpretations": ["INT-104"],
+  "scenarios": [
+    "qti/test-processing#Test ended early by the candidate",
+    "qti/test-processing#Move after the end of the test"
+  ],
   "subject": { "test": "test.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
@@ -35,7 +38,7 @@
       "at": "2026-01-05T09:00:15Z",
       "input": { "type": "submit" },
       "expect": {
-        "test": { "variables": { "SCORE": { "base": { "float": 2 } } } }
+        "test": { "variables": { "SCORE": { "base": { "float": 0 } } } }
       }
     },
     {
@@ -73,6 +76,14 @@
             }
           }
         }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "navigate", "target": { "item": "I1" } },
+      "expect": {
+        "rejected": true,
+        "test": { "state": "closed", "position": null }
       }
     }
   ]

@@ -486,6 +486,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -951,6 +961,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -1078,7 +1098,17 @@
             }
           },
           "409": {
-            "description": "The attempt is suspended or completed, the minimum time of the test, its part, or, in a part navigated in linear mode, a section or the item has not passed, the delivery's end waits for every answer and an item is not answered, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `minimum_time_not_elapsed`, `items_unanswered`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The attempt is suspended or completed, the minimum time of the test, its part, or, in a part navigated in linear mode, a section or the item has not passed, the delivery's end waits for every answer and a question is not answered or still to come, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `minimum_time_not_elapsed`, `items_unanswered`, `awaiting_stage`, `awaiting_opening`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1246,6 +1276,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -1372,6 +1412,16 @@
           },
           "409": {
             "description": "The attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2383,7 +2433,7 @@
           "candidate"
         ],
         "summary": "Move to another item",
-        "description": "Moves the candidate to the next or previous item, or to an item it names, or out of the current test part, as the test's navigation allows. In a linear test part with individual submission, a move to the next item first submits the item left. The move states the item the candidate was at, and is refused when that is no longer the current position. It carries an identifier: a move sent again with the identifier is answered with the item the candidate is at by then, without moving them again. The answer is the item moved to, presented, or, for a move out of the last test part, the attempt, completed.",
+        "description": "Moves the candidate to the next or previous item, or to an item it names, or out of the current test part, as the test's navigation allows. In a linear test part with individual submission, a move to the next item first submits the item left. The move states the item the candidate was at, and is refused when that is no longer the current position. It carries an identifier: a move sent again with the identifier is answered with the item the candidate is at by then, without moving them again. The answer is the item moved to, presented, or the attempt: completed by a move out of the last test part, or awaiting the opening of the next or a stage of an adaptive section.",
         "operationId": "move_candidate",
         "parameters": [
           {
@@ -2408,7 +2458,7 @@
         },
         "responses": {
           "200": {
-            "description": "The item moved to, or the attempt a move out of the last test part completed or that awaits a stage of an adaptive section",
+            "description": "The item moved to, or the attempt, completed or awaiting the opening of a test part or a stage of an adaptive section",
             "content": {
               "application/json": {
                 "schema": {
@@ -2474,7 +2524,7 @@
             }
           },
           "409": {
-            "description": "The stated position is not current, the move is not available, or leaves a timed unit before its minimum time has passed, or ends a test part while the delivery's end waits for every answer and an item is not answered, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_position`, `move_not_available`, `minimum_time_not_elapsed`, `items_unanswered`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The stated position is not current, the move is not available, or leaves a timed unit before its minimum time has passed, or ends a test part, or leaves the last item of a stage, while the delivery's end waits for every answer and an item is not answered, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_position`, `move_not_available`, `minimum_time_not_elapsed`, `items_unanswered`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2557,7 +2607,7 @@
           "results"
         ],
         "summary": "Retrieve an attempt's result",
-        "description": "The result of a completed attempt, as of its current revision: the test's outcomes and, for each item presented, its outcomes, the candidate's responses and comment, its template values, the number of attempts, and the duration; and the PNP document the attempt was started with.",
+        "description": "The result of a completed attempt, as of its current revision: the test's outcomes and, for each item presented, its outcomes, the candidate's responses and comment, its template values, the number of attempts, and the duration; the outcomes of each item given and never opened; and the PNP document the attempt was started with.",
         "operationId": "get_result",
         "parameters": [
           {
@@ -2629,6 +2679,16 @@
           },
           "404": {
             "description": "No such attempt, an identifier of another type, or an attempt not completed: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2755,6 +2815,16 @@
           },
           "404": {
             "description": "No such attempt, an identifier of another type, or an attempt not completed: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3046,6 +3116,16 @@
           },
           "404": {
             "description": "No such attempt or revision, an identifier of another type, or an attempt not completed: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3686,6 +3766,16 @@
           },
           "409": {
             "description": "The attempt is not completed: `attempt_not_completed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4794,6 +4884,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -4910,7 +5010,7 @@
           {
             "name": "interactions_except",
             "in": "query",
-            "description": "Only items whose latest version holds an interaction of none of these\nkinds, given as those of `interactions` are.",
+            "description": "Only items whose latest version holds an interaction of another kind\nthan these, given as those of `interactions` are.",
             "required": false,
             "schema": {
               "type": "string"
@@ -4932,7 +5032,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "The order of a list of content.",
+              "description": "Which entry of a list leads.",
               "enum": [
                 "oldest_first",
                 "newest_first"
@@ -5407,7 +5507,7 @@
           "content"
         ],
         "summary": "Delete a content object",
-        "description": "Deletes the content object and every version of it, permanently, unless a delivery or a test version references one.",
+        "description": "Deletes the content object and every version of it, permanently, unless a delivery, a test version, or the latest version of another content object references one.",
         "operationId": "delete_content",
         "parameters": [
           {
@@ -5481,7 +5581,17 @@
             }
           },
           "409": {
-            "description": "A delivery or a test version references a version of the content object, which `referenced_by` names: `content_in_use`",
+            "description": "A delivery, a test version, or the latest version of another content object references a version of the content object, which `referenced_by` names: `content_in_use`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6219,6 +6329,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -6356,6 +6476,16 @@
               }
             }
           },
+          "422": {
+            "description": "The version is of a section document that takes too much memory with what it leads to: `invalid_content`, naming it in `errors`; or the query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -6367,7 +6497,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "As for every endpoint; or the kernel instance was at work on other content for 10 seconds: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6402,7 +6532,7 @@
           "deliveries"
         ],
         "summary": "List the deliveries of an item",
-        "description": "The deliveries whose test version pins a version of the item, the latest first, a page at a time, each with the versions of the item that score its attempts.",
+        "description": "The deliveries whose test version pins a version of the item, the latest first, a page at a time, each with the versions of the item that score its attempts, and whether the item is annulled there.",
         "operationId": "list_item_deliveries",
         "parameters": [
           {
@@ -6608,6 +6738,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -6652,7 +6792,7 @@
           "deliveries"
         ],
         "summary": "List deliveries",
-        "description": "The tenant's deliveries, oldest first, a page at a time, limited to those the filters given match.",
+        "description": "The tenant's deliveries, in the order asked for, a page at a time, limited to those every filter given matches.",
         "operationId": "list_deliveries",
         "parameters": [
           {
@@ -6692,6 +6832,29 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/TestId"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Only deliveries whose title contains this text, compared without\nregard to case.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Which delivery leads; the one created first when omitted.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which entry of a list leads.",
+              "enum": [
+                "oldest_first",
+                "newest_first"
+              ]
             }
           }
         ],
@@ -6753,7 +6916,7 @@
             }
           },
           "422": {
-            "description": "The limit, cursor, state, or test is invalid: `invalid_request`",
+            "description": "The limit, cursor, state, test, or order is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7068,6 +7231,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -7187,6 +7360,16 @@
           },
           "409": {
             "description": "An attempt of the delivery is open: `delivery_in_use`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7452,6 +7635,151 @@
           {
             "api_credential": [
               "deliveries:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/deliveries/{delivery}/annulments/{item}": {
+      "get": {
+        "tags": [
+          "deliveries"
+        ],
+        "summary": "Read whom annulling an item reaches",
+        "description": "How many candidates of the delivery were given the item, and the points each has once a rescoring annuls it, or why the kernel would refuse to. Nothing is annulled by it.",
+        "operationId": "get_annulment",
+        "parameters": [
+          {
+            "name": "delivery",
+            "in": "path",
+            "description": "The delivery",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DeliveryId"
+            }
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "description": "The item",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ItemId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What annulling the item would do",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Annulment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path cannot be decoded: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API credential: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the scope the operation's security requirement names: `missing_scope`; or its tenant is suspended: `tenant_suspended`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3, whose realm is `api_credential`; for `missing_scope`, its error is `insufficient_scope` and its scope the one the operation needs"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such delivery, an item that its test version does not pin, or an identifier of another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The kernel failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_credential": [
+              "deliveries:read"
             ]
           }
         ]
@@ -8143,7 +8471,7 @@
           "deliveries"
         ],
         "summary": "Rescore a delivery",
-        "description": "Replaces the version of one of the delivery's items with another version of it, which the kernel accepts when it declares the response variables and the externally scored outcomes of the version the delivery delivers, and no others, at least that version's other outcome variables, each with the same cardinality and base type, and every other variable that the test reads of it, when it binds a portable custom interaction to each response that version binds one to, and when it refers only to stimuli the delivery's test version pins. A version of an item that declares another highest score is accepted alone only where the test declares none for an outcome of its own. Or replaces the scoring of the delivery's test with that of another version of it, `test_version`: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references, together with the later versions of its items that it pins, each of which the kernel accepts as it does one alone. The kernel accepts a version that differs in nothing else from the version delivered but titles and tool names, and that declares every outcome of that one, with its cardinality, base type, and `external-scored` value, and no further externally scored one. In the background, the recorded responses to the item, if one was replaced, are re-evaluated in every completed attempt, and outcome processing runs again; each attempt that other versions then score gains a result revision, `rescored`, which names them, and one whose stored state cannot be re-evaluated is skipped. The delivery lists what was put in place, and reports the rescoring's progress until it ends, which the event `delivery.rescored` records.",
+        "description": "Replaces the version of one of the delivery's items with another version of it, which the kernel accepts when it declares the response variables and the externally scored outcomes of the version the delivery delivers, and no others, at least that version's other outcome variables, each with the same cardinality and base type, and every other variable that the test reads of it, when it binds a portable custom interaction to each response that version binds one to, and when it refers only to stimuli the delivery's test version pins. A version of an item that declares another highest score is accepted alone only where the test declares none for an outcome of its own. Or replaces the scoring of the delivery's test with that of another version of it, `test_version`: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references, together with the later versions of its items that it pins, each of which the kernel accepts as it does one alone. Or annuls an item found faulty, `annulled`: every candidate given it has the points of the version that scores it, whatever they answered, until a rescoring with a version of the item takes the place of that; an item with an externally scored outcome is not annulled, and neither is one that says no highest score. The kernel accepts a version that differs in nothing else from the version delivered but titles and tool names, and that declares every outcome of that one, with its cardinality, base type, and `external-scored` value, and no further externally scored one. In the background, the recorded responses to the item, if one was replaced, are re-evaluated in every completed attempt, and outcome processing runs again; each attempt that other versions then score gains a result revision, `rescored`, which names them, and one whose stored state cannot be re-evaluated is skipped. The delivery lists what was put in place, and reports the rescoring's progress until it ends, which the event `delivery.rescored` records.",
         "operationId": "rescore_delivery",
         "parameters": [
           {
@@ -8383,7 +8711,7 @@
           {
             "name": "items",
             "in": "query",
-            "description": "Whether each result holds its `items`, as it does unless this is\n`false`: a client that needs none of them reads far less without.",
+            "description": "Whether each result holds its `items` and `unopened_items`, as it does\nunless this is `false`: a client that needs none of them reads far less\nwithout.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -9084,6 +9412,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -9138,6 +9476,16 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -9939,6 +10287,16 @@
               }
             }
           },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The kernel failed; the request may be repeated: `internal_error`",
             "content": {
@@ -10354,6 +10712,16 @@
           },
           "404": {
             "description": "No such tenant or credential, or an identifier of another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11099,6 +11467,63 @@
           }
         }
       },
+      "AnnulledItem": {
+        "type": "object",
+        "description": "An item that a rescoring annuls: every candidate given it has its points,\nwhatever they answered.",
+        "required": [
+          "item",
+          "annulled"
+        ],
+        "properties": {
+          "annulled": {
+            "type": "boolean",
+            "description": "Always `true`."
+          },
+          "item": {
+            "$ref": "#/components/schemas/ItemId"
+          }
+        }
+      },
+      "Annulment": {
+        "type": "object",
+        "description": "What annulling an item of a delivery would do.",
+        "required": [
+          "candidates",
+          "candidates_open"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many candidates were given the item, by now, in an attempt that is\nopen or completed and no preview.",
+            "minimum": 0
+          },
+          "candidates_open": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of them were given it in an attempt that is open still, whose\nresult has the points only once it is completed.",
+            "minimum": 0
+          },
+          "maximum_score": {
+            "type": "number",
+            "format": "double",
+            "description": "The `SCORE` each of them has: the greatest that the version which\nscores the item declares. Absent for an item that declares none, or\nthat is not annulled."
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/AnnulmentRefusal",
+            "description": "Why the kernel would refuse to annul the item; absent where it would\nnot."
+          }
+        }
+      },
+      "AnnulmentRefusal": {
+        "type": "string",
+        "description": "Why an item cannot be annulled.",
+        "enum": [
+          "annulled",
+          "scored_externally",
+          "no_highest_score"
+        ]
+      },
       "Answer": {
         "type": "object",
         "description": "An item a completed attempt was given, as it was answered.",
@@ -11119,7 +11544,7 @@
           },
           "correct": {
             "type": "boolean",
-            "description": "Whether the answer is right: the item's `SCORE` is `maximum_score` or,\nwhere the item declares none, its responses match the correct ones.\nAbsent for an item without a correct response."
+            "description": "Whether the answer is right: the item's `SCORE` is `maximum_score` or,\nwhere the item declares none, its responses match the correct ones.\nAbsent for an item without a correct response, for one annulled, and\nwhile its `SCORE` is awaited."
           },
           "correct_labels": {
             "type": "array",
@@ -11153,7 +11578,7 @@
           "maximum_score": {
             "type": "number",
             "format": "double",
-            "description": "The greatest value that version declares its `SCORE` normally takes,\nwhere it does."
+            "description": "The greatest value that version declares its `SCORE` normally takes,\nwhere it does, or the points of the item, where it is annulled."
           },
           "number": {
             "type": "integer",
@@ -11162,7 +11587,7 @@
           },
           "opened": {
             "type": "boolean",
-            "description": "Whether the candidate opened it. The result lists an item opened, and\nno other."
+            "description": "Whether the candidate opened it: the result lists an item opened among\nits `items`, and any other among its `unopened_items`."
           },
           "title": {
             "type": "string",
@@ -11322,9 +11747,17 @@
           "unsettled_outcomes",
           "outcome_processing_stopped",
           "sections_cut_short",
+          "annulled_items",
           "created_at"
         ],
         "properties": {
+          "annulled_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemId"
+            },
+            "description": "The items annulled as of the revision that the candidate was given, in\norder of item: they have the points of each, whatever they answered,\nand of one they never opened, which `items` leaves out, too."
+          },
           "attempt": {
             "$ref": "#/components/schemas/AttemptId"
           },
@@ -11417,6 +11850,22 @@
             "description": "The test's outcome variables, by identifier, each in the JSON binding\nof QTI values.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "unopened_items": {
+            "type": "object",
+            "description": "The outcome variables of each item the attempt was given and its\ncandidate never opened, by the item's key, each in the JSON binding of\nQTI values, as its processing leaves them without a response. An item\nthat a pre-condition or a branch rule passed over is in neither, and\nthey are left out where `items` is.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/components/schemas/QtiValue"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
             },
             "propertyNames": {
               "type": "string"
@@ -11655,7 +12104,7 @@
           },
           "position": {
             "type": "string",
-            "description": "The key of the item the candidate is at, as the item view gives it,\nwhile the attempt is open."
+            "description": "The key of the item the candidate is at, as the item view gives it,\nwhile the attempt is open and awaits neither a stage nor the opening\nof a test part."
           },
           "preview": {
             "type": "boolean",
@@ -11724,7 +12173,7 @@
           },
           "end_test": {
             "type": "boolean",
-            "description": "Whether the candidate may end the test."
+            "description": "Whether the candidate may end the test: false also while the\ndelivery's end waits for every answer and questions follow that they\nhave yet to reach, to which they move on."
           },
           "end_test_part": {
             "type": "boolean",
@@ -11752,7 +12201,7 @@
           },
           "next_needs_response": {
             "type": "boolean",
-            "description": "Whether the move to the next item waits until the candidate has\nanswered the current one: where it submits an item whose session\ncontrol does not allow skipping, or has its responses validated\nagainst a constraint that no response breaks, and where it ends the\ntest part and the delivery's end waits for every answer."
+            "description": "Whether the move to the next item waits until the candidate has\nanswered the current one: where it submits an item whose session\ncontrol does not allow skipping, or has its responses validated\nagainst a constraint that no response breaks, and, where the\ndelivery's end waits for every answer, where it ends the test part or\nleaves the last item of an adaptive section's stage, which may."
           },
           "next_submits": {
             "type": "boolean",
@@ -11994,14 +12443,14 @@
           },
           "engine": {
             "type": "string",
-            "description": "The engine reference: the `href` of the `qti-adaptive-engine-ref`\nthat names the engine, of 1 to 2048 characters.",
+            "description": "The engine reference: the `href` of the `qti-adaptive-engine-ref`\nthat names the engine, of 1 to 2048 bytes in UTF-8.",
             "maxLength": 2048,
             "minLength": 1
           },
           "token_endpoint": {
             "type": "string",
             "format": "uri",
-            "description": "The `http` or `https` URL of the token endpoint that grants the\nclient access tokens, of at most 2048 characters.",
+            "description": "The `http` or `https` URL of the token endpoint that grants the\nclient access tokens, of at most 2048 bytes in UTF-8.",
             "maxLength": 2048
           }
         }
@@ -12137,7 +12586,6 @@
           "adaptive_sections",
           "features",
           "vendor_extensions",
-          "misfit_rules",
           "items"
         ],
         "properties": {
@@ -12190,13 +12638,6 @@
           "kind": {
             "$ref": "#/components/schemas/ContentKind",
             "description": "The kind of content."
-          },
-          "misfit_rules": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MisfitRuleDescription"
-            },
-            "description": "Each processing rule of its document that never gives its variable a\nvalue, since its expression gives none the variable can hold, in\ndocument order; empty for a section document or a stimulus."
           },
           "outcomes": {
             "type": "array",
@@ -12523,6 +12964,25 @@
           }
         }
       },
+      "ContentVersion": {
+        "type": "object",
+        "description": "A version of a content object.",
+        "required": [
+          "content",
+          "version"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ContentId"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the version.",
+            "minimum": 1
+          }
+        }
+      },
       "ContextVariableDescription": {
         "type": "object",
         "description": "A context variable as declared.",
@@ -12782,6 +13242,7 @@
           "answers_final_when_chosen",
           "time_warning_minutes",
           "replacements",
+          "annulled_items",
           "accepted_rescorings",
           "created_at",
           "cat_engines"
@@ -12793,6 +13254,13 @@
               "$ref": "#/components/schemas/Rescoring"
             },
             "description": "What each rescoring accepted for it was asked for with, in the order\nthey were accepted, those replaced again since included, so that a\nclient whose request was not answered finds whether the kernel\naccepted it."
+          },
+          "annulled_items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemId"
+            },
+            "description": "The items its rescorings annulled, in order of item: every candidate\ngiven one has its points, until a rescoring with a version of the\nitem takes the place of that."
           },
           "answers_final_when_chosen": {
             "type": "boolean",
@@ -12899,9 +13367,14 @@
         "description": "A delivery whose test version pins a version of an item.",
         "required": [
           "delivery",
-          "versions"
+          "versions",
+          "annulled"
         ],
         "properties": {
+          "annulled": {
+            "type": "boolean",
+            "description": "Whether the item is annulled there, so that every candidate given it\nhas its points."
+          },
           "delivery": {
             "$ref": "#/components/schemas/DeliveryId",
             "description": "The delivery."
@@ -13179,7 +13652,7 @@
                 "items": {
                   "$ref": "#/components/schemas/ExportedItem"
                 },
-                "maxItems": 100,
+                "maxItems": 1000,
                 "minItems": 1
               }
             }
@@ -13632,6 +14105,7 @@
           "scored_version",
           "outcomes",
           "awaiting_scores",
+          "unsettled_outcomes",
           "responses",
           "template_values",
           "num_attempts",
@@ -13720,6 +14194,13 @@
             "propertyNames": {
               "type": "string"
             }
+          },
+          "unsettled_outcomes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The item's outcomes whose value rests on a score still awaited, in the\norder declared: those of `awaiting_scores`, and each that a rule of the\nitem sets from one, or sets where one decides whether it does. Where\nprocessing stopped, each that it sets is among them."
           }
         }
       },
@@ -13947,41 +14428,6 @@
           "score_out_of_range"
         ]
       },
-      "MisfitRuleDescription": {
-        "type": "object",
-        "description": "A processing rule that sets a variable to a value the variable cannot\nhold, which leaves it without one.",
-        "required": [
-          "variable",
-          "declared",
-          "given",
-          "line",
-          "column"
-        ],
-        "properties": {
-          "column": {
-            "type": "integer",
-            "description": "The column it is at, counted from 1 in characters.",
-            "minimum": 0
-          },
-          "declared": {
-            "type": "string",
-            "description": "The QTI `cardinality` and `base-type` tokens the variable declares,\nsuch as `single float`."
-          },
-          "given": {
-            "type": "string",
-            "description": "Those of the value the rule's expression gives, such as `single\ninteger`, each where the document tells it."
-          },
-          "line": {
-            "type": "integer",
-            "description": "The line the rule is at, counted from 1.",
-            "minimum": 0
-          },
-          "variable": {
-            "type": "string",
-            "description": "The variable the rule sets."
-          }
-        }
-      },
       "ModuleUrl": {
         "type": "object",
         "description": "A location of a module.",
@@ -14061,7 +14507,7 @@
             "$ref": "#/components/schemas/AttemptStatus"
           }
         ],
-        "description": "What a move leads to: the item moved to, presented, or the attempt where it presents no item, completed by a move out of its last test part or awaiting a stage of an adaptive section."
+        "description": "What a move leads to: the item moved to, presented, or the attempt where it presents no item, completed by a move out of its last test part, or awaiting the opening of the next or a stage of an adaptive section."
       },
       "NamedTestPart": {
         "type": "object",
@@ -14166,47 +14612,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "An API credential of a tenant, without its secret, which is shown only\nwhen it is issued.",
-              "required": [
-                "id",
-                "scopes",
-                "created_at"
-              ],
-              "properties": {
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When it was issued."
-                },
-                "expires_at": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "date-time",
-                  "description": "When it stops authenticating, if it was issued with an expiry time."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/CredentialId",
-                  "description": "The credential's identifier, which events name as their actor."
-                },
-                "revoked_at": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "format": "date-time",
-                  "description": "When it was revoked, if it was."
-                },
-                "scopes": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Scope"
-                  },
-                  "description": "What the credential allows."
-                }
-              }
+              "$ref": "#/components/schemas/ApiCredential"
             },
             "description": "The resources of the page."
           },
@@ -14226,132 +14632,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "The result of an attempt, as of one of its revisions.",
-              "required": [
-                "id",
-                "attempt",
-                "delivery",
-                "candidate",
-                "preview",
-                "status",
-                "revision",
-                "reason",
-                "revised_at",
-                "scored_test_version",
-                "test_outcomes",
-                "awaiting_scores",
-                "unsettled_outcomes",
-                "outcome_processing_stopped",
-                "sections_cut_short",
-                "created_at"
-              ],
-              "properties": {
-                "attempt": {
-                  "$ref": "#/components/schemas/AttemptId"
-                },
-                "awaiting_scores": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "The test's outcomes declared externally scored that await their\nscore, in the order declared."
-                },
-                "candidate": {
-                  "type": "string",
-                  "description": "The candidate's identifier."
-                },
-                "change": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/RevisionChange",
-                      "description": "What the revision changed, null for the first."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the attempt completed."
-                },
-                "delivery": {
-                  "$ref": "#/components/schemas/DeliveryId"
-                },
-                "id": {
-                  "$ref": "#/components/schemas/ResultId"
-                },
-                "items": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ItemResult"
-                  },
-                  "description": "The items presented, in the order the test presents them. Only a list\nasked for without items leaves them out."
-                },
-                "outcome_processing_stopped": {
-                  "type": "boolean",
-                  "description": "Whether the test's outcome processing would have taken more work than\none run may, and stopped, so that `test_outcomes` is not what the\noutcomes of the items give."
-                },
-                "pnp_document": {
-                  "type": "string",
-                  "description": "The PNP document of the attempt the result is of."
-                },
-                "preview": {
-                  "type": "boolean",
-                  "description": "Whether its attempt is a preview."
-                },
-                "reason": {
-                  "$ref": "#/components/schemas/RevisionReason",
-                  "description": "Why the revision was made."
-                },
-                "revised_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the revision was made."
-                },
-                "revision": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The number of the revision, counted from 1.",
-                  "minimum": 1
-                },
-                "scored_test_version": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The number of the test version whose scoring gave `test_outcomes`: the\nversion delivered, or the one a rescoring put in its place.",
-                  "minimum": 1
-                },
-                "sections_cut_short": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "The QTI identifiers of the adaptive sections a CAT engine failure\ncut short, in the order cut: the engine failed for the whole retry\nperiod, and the section ended with the items it had presented."
-                },
-                "status": {
-                  "$ref": "#/components/schemas/ResultStatus",
-                  "description": "Whether it awaited a score from outside the kernel as of the\nrevision."
-                },
-                "test_outcomes": {
-                  "type": "object",
-                  "description": "The test's outcome variables, by identifier, each in the JSON binding\nof QTI values.",
-                  "additionalProperties": {
-                    "$ref": "#/components/schemas/QtiValue"
-                  },
-                  "propertyNames": {
-                    "type": "string"
-                  }
-                },
-                "unsettled_outcomes": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. An item\nwhose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does."
-                }
-              }
+              "$ref": "#/components/schemas/AttemptResult"
             },
             "description": "The resources of the page."
           },
@@ -14371,75 +14652,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "An attempt as it stands, as a list shows it: without its PNP document,\nof up to 64 KiB, which a monitor of an examination needs no more than\nthe clients of the API do.",
-              "required": [
-                "id",
-                "delivery",
-                "candidate",
-                "preview",
-                "state",
-                "remaining_times",
-                "items_presented",
-                "items_responded",
-                "created_at"
-              ],
-              "properties": {
-                "break": {
-                  "$ref": "#/components/schemas/CurrentBreak",
-                  "description": "The break its candidate is on, while it is suspended for one."
-                },
-                "candidate": {
-                  "type": "string",
-                  "description": "The candidate's identifier, as the client gave it."
-                },
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When it was started."
-                },
-                "delivery": {
-                  "$ref": "#/components/schemas/DeliveryId",
-                  "description": "The delivery it belongs to."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/AttemptId"
-                },
-                "items_presented": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "How many of its items have been presented to the candidate.",
-                  "minimum": 0
-                },
-                "items_responded": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "How many of its items hold a response the candidate gave.",
-                  "minimum": 0
-                },
-                "position": {
-                  "type": "string",
-                  "description": "The key of the item the candidate is at, as the item view gives it,\nwhile the attempt is open."
-                },
-                "preview": {
-                  "type": "boolean",
-                  "description": "Whether the client started it as a preview, which marks its result\nand its events; for the candidate it is like any other."
-                },
-                "remaining_times": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RemainingTime"
-                  },
-                  "description": "The time left in each active timed unit, in the order and with the\ntitles the candidate is told them, a section whose `visible` is false\nincluded, since time is granted to any unit."
-                },
-                "state": {
-                  "$ref": "#/components/schemas/AttemptState"
-                },
-                "suspension_reason": {
-                  "$ref": "#/components/schemas/SuspensionReason",
-                  "description": "Why it is suspended, while it is and where its suspension gave a\nreason."
-                }
-              }
+              "$ref": "#/components/schemas/AttemptSummary"
             },
             "description": "The resources of the page."
           },
@@ -14459,68 +14672,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "One content object in a list.",
-              "required": [
-                "id",
-                "kind",
-                "qti_identifier",
-                "title",
-                "version",
-                "created_at"
-              ],
-              "properties": {
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When it was created."
-                },
-                "external_scored": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ExternalScored"
-                  },
-                  "description": "Who, other than processing, scores an outcome of its latest version or\nof an item that version pins, each once, and nobody where processing\nscores them all; present for a test."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/ContentId",
-                  "description": "Its identifier."
-                },
-                "interactions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "Each kind of interaction its latest version holds, in order of first\nuse; present for an item. A kind is the name of its element, such as\n`qti-choice-interaction`, followed for a portable custom interaction\nby a colon and its `custom-interaction-type-identifier`, such as\n`qti-portable-custom-interaction:urn:example:graph`."
-                },
-                "kind": {
-                  "$ref": "#/components/schemas/ContentKind",
-                  "description": "The kind of content."
-                },
-                "maximum_score": {
-                  "type": "number",
-                  "format": "double",
-                  "description": "The maximum its latest version declares for its outcome variable\n`SCORE`; present for an item that declares one."
-                },
-                "qti_identifier": {
-                  "type": "string",
-                  "description": "The QTI identifier of its latest version."
-                },
-                "title": {
-                  "type": "string",
-                  "description": "The title of its latest version."
-                },
-                "topic": {
-                  "type": "string",
-                  "description": "The topic of an item that has one."
-                },
-                "version": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The number of its latest version: its versions are numbered from 1\nto it.",
-                  "minimum": 1
-                }
-              }
+              "$ref": "#/components/schemas/ContentSummary"
             },
             "description": "The resources of the page."
           },
@@ -14540,66 +14692,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "Something corrected since a delivery was created: an item it delivers, or\nits test, whose latest version a rescoring could score its attempts by.",
-              "required": [
-                "id",
-                "kind",
-                "title",
-                "version",
-                "root",
-                "created_at",
-                "differences"
-              ],
-              "properties": {
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the version was stored."
-                },
-                "differences": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ContentDifference"
-                  },
-                  "description": "What a rescoring with the version would be refused for: empty where\nthe kernel would accept it."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/ContentId",
-                  "description": "The item, or the delivery's test."
-                },
-                "items": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ItemVersion"
-                  },
-                  "description": "The later versions of its items that the version of the test pins,\nwhich a rescoring with it puts in place too. Absent for an item."
-                },
-                "kind": {
-                  "$ref": "#/components/schemas/CorrectedKind"
-                },
-                "root": {
-                  "$ref": "#/components/schemas/RootId",
-                  "description": "The root that holds the version."
-                },
-                "scoring": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CorrectedScoring"
-                  },
-                  "description": "What of the test's scoring changed, of the parts that have a name:\nempty where only other rules or labels did. Absent for an item."
-                },
-                "title": {
-                  "type": "string",
-                  "description": "The title of the version."
-                },
-                "version": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The number of its latest version.",
-                  "minimum": 1
-                }
-              }
+              "$ref": "#/components/schemas/CorrectedContent"
             },
             "description": "The resources of the page."
           },
@@ -14619,125 +14712,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "A delivery.",
-              "required": [
-                "id",
-                "title",
-                "test",
-                "test_version",
-                "state",
-                "review_policy",
-                "end_waits_for_answers",
-                "answers_final_when_chosen",
-                "time_warning_minutes",
-                "replacements",
-                "accepted_rescorings",
-                "created_at",
-                "cat_engines"
-              ],
-              "properties": {
-                "accepted_rescorings": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Rescoring"
-                  },
-                  "description": "What each rescoring accepted for it was asked for with, in the order\nthey were accepted, those replaced again since included, so that a\nclient whose request was not answered finds whether the kernel\naccepted it."
-                },
-                "answers_final_when_chosen": {
-                  "type": "boolean",
-                  "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer."
-                },
-                "break_seconds": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "How many seconds the breaks of one attempt may take together, if they\nhave a limit of their own.",
-                  "maximum": 86400,
-                  "minimum": 0
-                },
-                "cat_engines": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "The references of the CAT engines its adaptive sections are created\non, in order, each the `href` of a `qti-adaptive-engine-ref`; the\ncredentials given for them are never returned."
-                },
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When it was created."
-                },
-                "end_waits_for_answers": {
-                  "type": "boolean",
-                  "description": "Whether a candidate's end of the test, or of a test part, waits until\nevery question of the part that asks for an answer and is open is\nanswered."
-                },
-                "ends_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When the kernel closes it and completes every attempt of it then\nopen, by its own clock, if it has an end."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/DeliveryId",
-                  "description": "The delivery's identifier."
-                },
-                "part_schedule": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ScheduledPart"
-                  },
-                  "description": "When each test part of its test opens and closes, in the test's\norder, if its parts have a schedule."
-                },
-                "replacements": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ItemVersion"
-                  },
-                  "description": "The item versions its rescorings put in the place of those its test\nversion pins, the latest of each item, in order of item: an attempt\nstarted now is presented them, and every completed attempt is\nscored with them once its rescoring ends."
-                },
-                "rescoring": {
-                  "$ref": "#/components/schemas/RescoringProgress",
-                  "description": "The progress of its rescoring while one runs."
-                },
-                "review_policy": {
-                  "$ref": "#/components/schemas/ReviewPolicy",
-                  "description": "What a candidate may see of a completed attempt."
-                },
-                "safe_exam_browser": {
-                  "$ref": "#/components/schemas/SafeExamBrowser",
-                  "description": "The keys of Safe Exam Browser that each candidate request of its open\nattempts carries the hashes of, if its attempts are taken in the\nbrowser."
-                },
-                "scored_test_version": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The version of its test whose scoring a rescoring put in the place of\nthat of the version delivered: its outcome declarations, its outcome\nprocessing, and the weights, variable mappings, and categories of its\nitem references. Absent until one did.",
-                  "minimum": 1
-                },
-                "state": {
-                  "$ref": "#/components/schemas/DeliveryState",
-                  "description": "Whether it starts new attempts."
-                },
-                "test": {
-                  "$ref": "#/components/schemas/TestId",
-                  "description": "The test it delivers."
-                },
-                "test_version": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The version of the test it delivers, with the content that version\npins.",
-                  "minimum": 1
-                },
-                "time_warning_minutes": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The minutes before the end of a time limit at which its candidates\nare warned.",
-                  "maximum": 60,
-                  "minimum": 1
-                },
-                "title": {
-                  "type": "string",
-                  "description": "Its title: the one a client gave it, or else the title of its test\nversion."
-                }
-              }
+              "$ref": "#/components/schemas/Delivery"
             },
             "description": "The resources of the page."
           },
@@ -14757,28 +14732,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "A delivery whose test version pins a version of an item.",
-              "required": [
-                "delivery",
-                "versions"
-              ],
-              "properties": {
-                "delivery": {
-                  "$ref": "#/components/schemas/DeliveryId",
-                  "description": "The delivery."
-                },
-                "versions": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 1
-                  },
-                  "description": "The number of each version of the item that scores its attempts, in\norder: the one the last rescoring with the item put in place, or else\nthose the test version pins.",
-                  "minItems": 1
-                }
-              }
+              "$ref": "#/components/schemas/DeliveryOfItem"
             },
             "description": "The resources of the page."
           },
@@ -14798,57 +14752,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "A content object whose latest version refers to another.",
-              "required": [
-                "id",
-                "kind",
-                "qti_identifier",
-                "title",
-                "version",
-                "referenced_versions"
-              ],
-              "properties": {
-                "id": {
-                  "$ref": "#/components/schemas/ContentId",
-                  "description": "Its identifier."
-                },
-                "kind": {
-                  "$ref": "#/components/schemas/ContentKind",
-                  "description": "The kind of content."
-                },
-                "qti_identifier": {
-                  "type": "string",
-                  "description": "The `identifier` of its documents."
-                },
-                "referenced_versions": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 1
-                  },
-                  "description": "The number of each version it refers to of the content object asked\nfor, in order: more than one when its references name paths that\nhold different versions.",
-                  "minItems": 1
-                },
-                "through": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ReferringSection"
-                  },
-                  "description": "Of a test, each section document it pins whose own latest version\nrefers to the content object asked for: a later version of the object\nreaches the test through a later version of that section."
-                },
-                "title": {
-                  "type": "string",
-                  "description": "The title of its latest version."
-                },
-                "version": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The number of its latest version.",
-                  "minimum": 1
-                }
-              }
+              "$ref": "#/components/schemas/ReferringContent"
             },
             "description": "The resources of the page."
           },
@@ -14868,38 +14772,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "A tenant, as the tenant directory records it.",
-              "required": [
-                "id",
-                "name",
-                "database",
-                "state",
-                "created_at"
-              ],
-              "properties": {
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "When it was created."
-                },
-                "database": {
-                  "type": "string",
-                  "description": "The configured database that holds its data."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/TenantId",
-                  "description": "The tenant's identifier, which begins its API credentials and\ncandidate session tokens."
-                },
-                "name": {
-                  "type": "string",
-                  "description": "Its name, as the operator gave it."
-                },
-                "state": {
-                  "$ref": "#/components/schemas/TenantState",
-                  "description": "Whether requests with its API credentials and candidate session\ntokens are accepted."
-                }
-              }
+              "$ref": "#/components/schemas/Tenant"
             },
             "description": "The resources of the page."
           },
@@ -14919,17 +14792,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "A topic that at least one item has.",
-              "required": [
-                "topic"
-              ],
-              "properties": {
-                "topic": {
-                  "type": "string",
-                  "description": "The topic, as the first item that had it was given it."
-                }
-              }
+              "$ref": "#/components/schemas/Topic"
             },
             "description": "The resources of the page."
           },
@@ -14949,58 +14812,7 @@
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "description": "An entry of the trail.",
-              "required": [
-                "sequence",
-                "kind",
-                "actor",
-                "occurred_at"
-              ],
-              "properties": {
-                "actor": {
-                  "$ref": "#/components/schemas/EventActor",
-                  "description": "Who acted: the candidate, a client with the API credential named, or\nthe kernel, as when a time limit elapses."
-                },
-                "item": {
-                  "type": "string",
-                  "description": "The key of the item the action concerns, as the item view gives it:\nthe item viewed, saved, or submitted, or the item moved to."
-                },
-                "kind": {
-                  "$ref": "#/components/schemas/TrailKind",
-                  "description": "What it records."
-                },
-                "occurred_at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "The kernel's time when it occurred."
-                },
-                "reason": {
-                  "$ref": "#/components/schemas/SuspensionReason",
-                  "description": "Why the attempt was suspended, where a reason was given, and `break`\nfor a resumption that ended its candidate's break."
-                },
-                "revision": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The item session's revision the action produced."
-                },
-                "seconds": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The seconds granted to the unit.",
-                  "minimum": 1
-                },
-                "sequence": {
-                  "type": "integer",
-                  "format": "int64",
-                  "description": "Its place in the trail, counted from 1.",
-                  "minimum": 1
-                },
-                "unit": {
-                  "type": "string",
-                  "description": "The QTI identifier of the timed unit granted time or whose maximum\ntime elapsed, or of the adaptive section a stage was received for or\nwhose CAT engine failed."
-                }
-              }
+              "$ref": "#/components/schemas/TrailEntry"
             },
             "description": "The resources of the page."
           },
@@ -15358,7 +15170,7 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "With `items_unanswered`: the number of each question of the items that\nthe candidate can still answer and has not, in order."
+            "description": "With `items_unanswered`: the number of each question within the\ncandidate's reach that they can still answer and have not, in order."
           }
         }
       },
@@ -15452,9 +15264,17 @@
         "description": "The resources that reference content a request would delete, each list\nholding at most 100, the problem's detail counting the rest.",
         "required": [
           "deliveries",
-          "test_versions"
+          "test_versions",
+          "content"
         ],
         "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentVersion"
+            },
+            "description": "The other content whose latest version refers to the content: the\nitems that present a stimulus, and the section documents that hold an\nitem or a section."
+          },
           "deliveries": {
             "type": "array",
             "items": {
@@ -15623,9 +15443,12 @@
           },
           {
             "$ref": "#/components/schemas/ScoringVersion"
+          },
+          {
+            "$ref": "#/components/schemas/AnnulledItem"
           }
         ],
-        "description": "What a rescoring puts in place: a version of an item the delivery's test\nversion pins, or the scoring of a version of the test."
+        "description": "What a rescoring puts in place: a version of an item the delivery's test\nversion pins, the scoring of a version of the test, or the points of an item\nfor every answer to it."
       },
       "RescoringProgress": {
         "type": "object",
@@ -15914,7 +15737,7 @@
           },
           {
             "type": "object",
-            "description": "The item versions the item sessions were re-evaluated against, and the\nversion of the test whose scoring the test was.",
+            "description": "The item versions the item sessions were re-evaluated against, and the\nversion of the test whose scoring the test was: neither, where a\nrescoring annulled an item, which `annulled_items` says.",
             "required": [
               "replacements",
               "kind"
@@ -16165,7 +15988,7 @@
           "closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the part closes, an RFC 3339 time after `opens_at`: later for\nan attempt by its additional time, and by the time it was suspended\nor granted in the part or stayed in earlier parts past their close."
+            "description": "When the part closes, an RFC 3339 time after `opens_at`: later for\nan attempt by its additional time, and by the time it was suspended\nor granted in the part or stayed in the one before after `opens_at`."
           },
           "opens_at": {
             "type": "string",
@@ -16821,7 +16644,7 @@
           "most": {
             "type": "integer",
             "format": "int64",
-            "description": "How many values a candidate can give at most, where only the whole\ncorrect response scores, and it holds more; absent otherwise.",
+            "description": "How many values of its correct response a candidate can give at most,\nwhere only the whole of it scores, and it holds more; absent otherwise.",
             "minimum": 0
           },
           "options": {

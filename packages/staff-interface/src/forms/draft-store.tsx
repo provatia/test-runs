@@ -8,7 +8,8 @@
  *
  * The browser keeps one draft of each screen for all its tabs. A tab writes
  * over or deletes the one it wrote, or read for the screen it shows, and no
- * other's.
+ * other's. A draft that all tabs share is no tab's own: each changes it as the
+ * others left it.
  */
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
@@ -67,10 +68,34 @@ const KEPT_KEYS =
   /^(assembly( |$)|template |question( |$)|passage$|pasted( |$)|mark )/;
 
 /**
+ * Whether all tabs share the draft of `key`: the sections of a template are
+ * screens of their own, which an author may open side by side, and one test.
+ */
+export function isShared(key: string): boolean {
+  return key.startsWith("template ");
+}
+
+/**
  * The start of the names the browser keeps drafts under. The number changes
  * with what a draft holds, so that a release reads none of another.
  */
 const KEPT = "provatia-draft 1 ";
+
+/**
+ * Calls `onChange` whenever another tab has changed the draft of `key`;
+ * returns what ends that.
+ */
+export function followDraft(key: string, onChange: () => void): () => void {
+  const take = ({ key: name }: StorageEvent) => {
+    if (name === KEPT + key) {
+      onChange();
+    }
+  };
+  window.addEventListener("storage", take);
+  return () => {
+    window.removeEventListener("storage", take);
+  };
+}
 
 /** Deletes every draft the browser keeps, of an earlier release too. */
 function deleteKept(): void {
@@ -94,7 +119,7 @@ export function keepDraftsOf(owner: string): void {
 
 /** The drafts of the staff member `owner`. */
 function createStore(owner: string): Store {
-  /** What was entered here, by key. */
+  /** What was entered here, by key, but for what all tabs share and hold. */
   const entered = new Map<string, Kept>();
   /** What this tab wrote or read last of what the browser keeps, by key. */
   const seen = new Map<string, string | null>();
@@ -119,6 +144,9 @@ function createStore(owner: string): Store {
       try {
         localStorage.setItem(KEPT + key, text);
         seen.set(key, text);
+        if (isShared(key)) {
+          entered.delete(key);
+        }
       } catch {
         // The browser has no room for it: the page holds it alone.
       }

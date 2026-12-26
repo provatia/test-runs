@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::ControlFlow;
+use std::sync::Arc;
 
 use provatia_qti::expression::Expression as Model;
 use provatia_qti::{Branch, Identifier, OutcomeDeclaration, Single, VariableValue};
@@ -26,7 +27,7 @@ pub(crate) enum Rule {
     LookupOutcomeValue {
         identifier: Identifier,
         expression: Expression,
-        table: LookupTable,
+        table: Arc<LookupTable>,
     },
     /// `qti-exit-response` or `qti-exit-test`: no further rule runs in this
     /// run (section 6.32.5).
@@ -72,6 +73,28 @@ impl Rule {
             }
         }
         ControlFlow::Continue(())
+    }
+
+    /// Each outcome that a run of `rules` may set.
+    pub(crate) fn outcomes(rules: &[Rule]) -> BTreeSet<&Identifier> {
+        rules
+            .iter()
+            .flat_map(|rule| match rule {
+                Rule::Condition(Condition {
+                    branches,
+                    otherwise,
+                }) => {
+                    let chosen = branches.iter().map(|(_, rules)| rules);
+                    chosen
+                        .chain([otherwise])
+                        .flat_map(|it| Self::outcomes(it))
+                        .collect()
+                }
+                Rule::SetOutcomeValue { identifier, .. }
+                | Rule::LookupOutcomeValue { identifier, .. } => BTreeSet::from([identifier]),
+                Rule::Exit => BTreeSet::new(),
+            })
+            .collect()
     }
 
     /// Adds to `awaited`, the outcomes that await a score, each that a run of
@@ -279,6 +302,43 @@ mod tests {
             let rules = rules.concat();
             assert_eq!(awaiting(&rules, false), expected, "{rules}");
             assert_eq!(awaiting(&rules, true), [""; 0], "{rules}");
+        }
+    }
+
+    /// qti/item-processing#Mark that an attribute names
+    #[test]
+    fn an_outcome_awaits_a_score_that_an_attribute_names() {
+        const ONE: &str = r#"<qti-base-value base-type="integer">1</qti-base-value>"#;
+        const TRUE: &str = r#"<qti-base-value base-type="boolean">true</qti-base-value>"#;
+        for expression in [
+            format!(r#"<qti-any-n min="ESSAY" max="1">{TRUE}</qti-any-n>"#),
+            format!(r#"<qti-any-n min="0" max="ESSAY">{TRUE}</qti-any-n>"#),
+            format!(
+                r#"<qti-equal tolerance-mode="absolute" tolerance="ESSAY 1">{ONE}{ONE}</qti-equal>"#
+            ),
+            format!(
+                r#"<qti-equal tolerance-mode="relative" tolerance="1 ESSAY">{ONE}{ONE}</qti-equal>"#
+            ),
+            format!(r#"<qti-equal-rounded figures="ESSAY">{ONE}{ONE}</qti-equal-rounded>"#),
+            format!(
+                r#"<qti-round-to rounding-mode="decimalPlaces" figures="ESSAY">{ONE}</qti-round-to>"#
+            ),
+            format!(r#"<qti-index n="ESSAY"><qti-ordered>{ONE}</qti-ordered></qti-index>"#),
+            format!(r#"<qti-repeat number-repeats="ESSAY">{ONE}</qti-repeat>"#),
+            r#"<qti-random-integer min="ESSAY" max="9"/>"#.to_owned(),
+            r#"<qti-random-integer max="ESSAY"/>"#.to_owned(),
+            r#"<qti-random-integer max="9" step="ESSAY"/>"#.to_owned(),
+            r#"<qti-random-float min="ESSAY" max="9"/>"#.to_owned(),
+            r#"<qti-random-float max="ESSAY"/>"#.to_owned(),
+        ] {
+            let rules = |expression: &str| {
+                format!(
+                    r#"<qti-response-condition><qti-response-if><qti-is-null>{expression}</qti-is-null><qti-set-outcome-value identifier="A">{ONE}</qti-set-outcome-value></qti-response-if></qti-response-condition>"#
+                )
+            };
+            assert_eq!(awaiting(&rules(&expression), false), ["A"], "{expression}");
+            let written = expression.replace("ESSAY", "1");
+            assert_eq!(awaiting(&rules(&written), false), [""; 0], "{written}");
         }
     }
 }

@@ -6,9 +6,6 @@
  * removal of their name and email address, after which nothing is changed.
  */
 import type {
-  Assignment,
-  ExaminationInFull,
-  ListedExamination,
   Me,
   ResetStaffMember,
   Role,
@@ -18,39 +15,27 @@ import { type ReactNode, useState } from "react";
 
 import { renewActorNames, staffMemberName } from "../../../api/actor-names.tsx";
 import { request } from "../../../api/api.ts";
-import { useEvery } from "../../../api/lists.ts";
 import { useChanging, useLoaded } from "../../../api/loading.ts";
 import { type Read, useOperation } from "../../../api/operation.ts";
 import { errorAt, RefusalNotice } from "../../../api/refusal.tsx";
 import {
-  type Act,
   Button,
   Notice,
   Popover,
-  Row,
-  Rows,
-  Select,
   TextField,
 } from "../../../components/index.ts";
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
 import { Form, useEntered } from "../../../forms/form.tsx";
-import { onceSent } from "../../../forms/once-sent.ts";
 import { headingAfter } from "../../../heading.ts";
-import { examinationChoice } from "../../../lists/examination-choice.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { settingsStrings } from "../../../locales/part-strings.ts";
 import { ChangesLink } from "../../../navigation/changes-link.tsx";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
-import { shownMoment, shownTime } from "../../../time/shown.ts";
+import { shownMoment } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
-import {
-  type ChosenRoom,
-  NO_ROOM,
-  RoomField,
-  roomIn,
-} from "../../examinations/rooms/room-field.tsx";
 import { ShownOnce } from "../shown-once.tsx";
+import { AssignmentsSection } from "./assignments.tsx";
 import { signInState } from "./list.tsx";
 import { RolesField } from "./roles-field.tsx";
 
@@ -82,9 +67,14 @@ function DetailsForm({ member, read, onChanged }: SectionProps): ReactNode {
   const areaStrings = settingsStrings.useStrings();
   const say = useToast();
   const saving = useOperation();
-  const [name, setName] = useEntered(member.display_name);
-  const [address, setAddress] = useEntered(member.email_address);
-  const [roles, setRoles] = useEntered<readonly Role[]>(member.roles);
+  const [name, setName, changedName] = useEntered(member.display_name);
+  const [address, setAddress, changedAddress] = useEntered(
+    member.email_address,
+  );
+  const [roles, setRoles, changedRoles] = useEntered<readonly Role[]>(
+    member.roles,
+    (held) => held.map((role) => strings.roleNames[role]).join(", "),
+  );
   const rules = { ...areaStrings.staffMembers.rules, ...strings.problems };
   const isSameRoles =
     roles.length === member.roles.length &&
@@ -125,7 +115,7 @@ function DetailsForm({ member, read, onChanged }: SectionProps): ReactNode {
           isRequired
           value={name}
           onChange={setName}
-          {...errorAt(saving.refusal, rules, "/display_name")}
+          {...errorAt(saving.refusal, rules, "/display_name", changedName)}
         />
         <TextField
           label={areaStrings.staffMembers.emailAddress}
@@ -136,12 +126,12 @@ function DetailsForm({ member, read, onChanged }: SectionProps): ReactNode {
           isRequired
           value={address}
           onChange={setAddress}
-          {...errorAt(saving.refusal, rules, "/email_address")}
+          {...errorAt(saving.refusal, rules, "/email_address", changedAddress)}
         />
         <RolesField
           value={roles}
           onChange={setRoles}
-          {...errorAt(saving.refusal, rules, "/roles")}
+          {...errorAt(saving.refusal, rules, "/roles", changedRoles)}
         />
         <Button type="submit">{strings.save}</Button>
       </Form>
@@ -207,218 +197,22 @@ function SignInSection({ member, onChanged }: SectionProps): ReactNode {
 }
 
 /**
- * The row of `assignment`, named by its examination's title: of `titles`,
- * or, for a closed examination, read alone.
- */
-function AssignmentRow({
-  assignment,
-  known,
-  onUnassign,
-}: {
-  readonly assignment: Assignment;
-  /** The examinations read already, each by its identifier. */
-  readonly known: ReadonlyMap<string, ListedExamination>;
-  readonly onUnassign: Act;
-}): ReactNode {
-  const words = settingsStrings.useStrings().staffMembers;
-  const { examination: id, room } = assignment;
-  const language = useLanguage();
-  const listed = known.get(id);
-  const { value } = useLoaded<ExaminationInFull>(
-    listed === undefined ? `/v1/examinations/${id}` : undefined,
-    { isAside: true },
-  );
-  const examination = listed ?? value;
-  const opens = examination && shownTime(examination.opens_at, language);
-  const named = words.assignment(
-    examination?.title ?? id,
-    room ?? words.everyRoom,
-  );
-  return (
-    <Row
-      title={named}
-      actions={
-        <Button
-          variant="text"
-          label={words.unassignOf(
-            opens === undefined ? named : `${named}, ${opens}`,
-          )}
-          onPress={onUnassign}
-        >
-          {words.unassign}
-        </Button>
-      }
-    >
-      {opens}
-    </Row>
-  );
-}
-
-/**
- * The room of an assignment to `examination`. Its field comes once the rooms
- * are read, or refused, so that none goes while it is typed in.
- */
-function AssignedRoom({
-  examination,
-  ...field
-}: {
-  readonly examination: string;
-  readonly chosen: ChosenRoom;
-  readonly onChange: (chosen: ChosenRoom) => void;
-  readonly errorMessage?: string;
-}): ReactNode {
-  const words = settingsStrings.useStrings().staffMembers;
-  const { value, refusal } = useLoaded<ExaminationInFull>(
-    examination === "" ? undefined : `/v1/examinations/${examination}`,
-    { isAside: true },
-  );
-  return value === undefined && refusal === undefined ? null : (
-    <RoomField
-      words={{ ...words, noRoom: words.wholeExamination }}
-      examination={value}
-      {...field}
-    />
-  );
-}
-
-/**
- * The examinations, or rooms of them, the staff member is assigned to, within
- * which they act where an examination has rooms; an administrator adds and
- * removes them, each change replacing the whole list.
- */
-function AssignmentsSection({
-  member,
-  read,
-  onChanged,
-}: SectionProps): ReactNode {
-  const strings = useStrings();
-  const words = settingsStrings.useStrings().staffMembers;
-  const say = useToast();
-  const saving = useOperation();
-  // They may be assigned to those not closed, read by their states, so that
-  // the screen does not read every examination the organisation has held.
-  const drafts = useEvery<ListedExamination>("/v1/examinations?state=draft");
-  const published = useEvery<ListedExamination>(
-    "/v1/examinations?state=published",
-  );
-  const examinations = [...drafts.entries, ...published.entries];
-  const [examination, setExamination] = useState("");
-  const [assigned, setAssigned] = useState(NO_ROOM);
-  // A refusal names the members of the assignment added, which stands last.
-  const added = `/assignments/${String(member.assignments.length)}`;
-  const rules = {
-    [`${added}/examination`]: words.examinationRule,
-    [`${added}/room`]: assigned.isOther ? words.otherRoomRule : words.roomRule,
-  };
-  const language = useLanguage();
-  const known = new Map(examinations.map((each) => [each.id, each]));
-
-  const save = async (assignments: readonly Assignment[]) => {
-    const saved = await saving.send<StaffMember>(
-      "PATCH",
-      `/v1/staff-members/${member.id}`,
-      {
-        body: { assignments },
-        mediaType: "application/merge-patch+json",
-        changes: read,
-      },
-    );
-    if (saved !== undefined) {
-      say(strings.saved);
-      onChanged(saved.value, saved.tag);
-    }
-    return saved !== undefined;
-  };
-  const unassign = async (assignment: Assignment) => {
-    const focusAfter = headingAfter();
-    if (await save(member.assignments.filter((kept) => kept !== assignment))) {
-      focusAfter({ preventScroll: true });
-    }
-  };
-  const assign = async () => {
-    if (examination === "") {
-      saving.refuse(`${added}/examination`);
-      return;
-    }
-    const room = roomIn(assigned);
-    // Left empty, it would assign every room.
-    if (room === undefined) {
-      saving.refuse(`${added}/room`);
-      return;
-    }
-    const isAssigned = await save([
-      ...member.assignments,
-      { examination, room },
-    ]);
-    if (isAssigned) {
-      setAssigned(onceSent(assigned, NO_ROOM));
-    }
-  };
-
-  return (
-    <section className="staff-form">
-      <h2>{words.assignmentsHeading}</h2>
-      <p>{words.assignmentsPurpose}</p>
-      {member.assignments.length === 0 ? (
-        <p>{words.noAssignments}</p>
-      ) : (
-        <Rows
-          label={words.assignmentsHeading}
-          rows={member.assignments}
-          rowKey={(each) => `${each.examination} ${each.room ?? ""}`}
-        >
-          {(each) => (
-            <AssignmentRow
-              assignment={each}
-              known={known}
-              onUnassign={() => unassign(each)}
-            />
-          )}
-        </Rows>
-      )}
-      <Form operation={saving} rules={rules} onSubmit={assign}>
-        <RefusalNotice refusal={drafts.refusal ?? published.refusal} />
-        <Select
-          label={words.examination}
-          options={[
-            { value: "", label: words.chooseExamination },
-            ...examinations.map((each) => examinationChoice(each, language)),
-          ]}
-          value={examination}
-          onChange={(chosen) => {
-            setExamination(chosen);
-            setAssigned(NO_ROOM);
-          }}
-          {...errorAt(saving.refusal, rules, `${added}/examination`)}
-        />
-        <AssignedRoom
-          key={examination}
-          examination={examination}
-          chosen={assigned}
-          onChange={setAssigned}
-          {...errorAt(saving.refusal, rules, `${added}/room`)}
-        />
-        <Button type="submit">{words.assign}</Button>
-      </Form>
-    </section>
-  );
-}
-
-/**
  * The deactivation, confirmed first, or the activation, and the removal of the
  * name and the email address of one who is deactivated, confirmed first.
  */
 function AccessSection({ member, onChanged }: SectionProps): ReactNode {
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();
+  const { activateTitle, deactivateTitle } = areaStrings.staffMembers;
   const say = useToast();
   const changing = useOperation();
 
   const change = async (action: "activation" | "deactivation") => {
+    const title = action === "activation" ? activateTitle : deactivateTitle;
     const changed = await changing.send<StaffMember>(
       "POST",
       `/v1/staff-members/${member.id}/${action}`,
-      { isAnew: true },
+      { isAnew: true, act: title(member.display_name) },
     );
     if (changed !== undefined) {
       say(
@@ -464,9 +258,7 @@ function AccessSection({ member, onChanged }: SectionProps): ReactNode {
         {...(member.active
           ? {
               confirmation: {
-                title: areaStrings.staffMembers.deactivateTitle(
-                  member.display_name,
-                ),
+                title: deactivateTitle(member.display_name),
                 consequences: areaStrings.staffMembers.deactivateConsequences,
               },
             }

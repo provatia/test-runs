@@ -1,5 +1,5 @@
 {
-  "title": "Marking the point 60 40 of the image of a select point interaction records the point 60 40",
+  "title": "Marking the point 60 40 of the image of a select point interaction records the point 60 40, also where the screen shows the image smaller than it is",
   "features": ["Q-18"],
   "sources": [
     {
@@ -16,6 +16,7 @@
   "subject": {
     "item": "item.xml"
   },
+  "viewportWidth": 320,
   "actions": [
     {
       "type": "point",

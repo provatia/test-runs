@@ -25,7 +25,7 @@ A password is any text of 15 to 128 characters but one that is too common, and i
 
 ## Sign-in
 
-A staff member signs in with `POST /v1/sign-in`, `email_address`, compared without regard to case, `password`, and `code`, a code of the current time step or the one before, later than the last one accepted for them. An accepted sign-in is answered with 204 and starts a staff session, whose secret the response sets in the [cookie](conventions.md#secrets) `__Host-provatia-staff-session`, and gives the browser a new device cookie, `__Host-provatia-device`, in place of the one it presented; completing an enrolment through a sign-in link gives one too. A staff member may be signed in from any number of browsers, with one staff session in each: a sign-in ends the one its browser held.
+A staff member signs in with `POST /v1/sign-in`, `email_address`, compared without regard to case, `password`, and `code`, a code of the current time step or the one before, later than the last one accepted for them. An accepted sign-in is answered with 204 and starts a staff session, whose secret the response sets in the [cookie](conventions.md#secrets) `__Host-provatia-staff-session`, and gives the browser a new device cookie of theirs, in `__Host-provatia-device`, in place of the one it presented; completing an enrolment through a sign-in link gives one too. A browser keeps those of the 10 staff members who signed in there last, so that colleagues share a computer and each keep their own. A staff member may be signed in from any number of browsers, with one staff session in each: a sign-in ends the one its browser held.
 
 A staff member's failed sign-ins in a row are counted apart for each device cookie of theirs that a browser presents and, together, for the browsers that present none, so that someone else's guesses leave the browser they sign in from usable:
 
@@ -107,6 +107,7 @@ A request that changes who can sign in, or what they may do then, needs the pass
 | Request | Needs a confirmation |
 |---|---|
 | `POST /v1/staff-members`, `POST /v1/staff-members/import`, `POST /v1/staff-members/{staff_member}/reset`, `POST /v1/platform-credentials` | Always |
+| `POST /v1/staff-members/{staff_member}/activation` | When the staff member is deactivated |
 | `PATCH /v1/staff-members/{staff_member}` | When it gives another email address or other roles than the staff member has |
 | `DELETE /v1/me/staff-sessions/{staff_session}`, `POST /v1/me/staff-sessions/end-others` | Always |
 
@@ -136,7 +137,7 @@ A request already under way with the former cookie, such as that of another tab,
 
 ## One's own staff sessions
 
-`GET /v1/me/staff-sessions` lists the staff member's staff sessions that have not ended, a page at a time: when each `started_at` and made its last request, up to a minute early, the `user_agent` its browser named at the sign-in, up to 512 characters or `null`, and whether it is the `current` one:
+A staff member may be signed in with any number of browsers at once, each with a staff session of its own. `GET /v1/me/staff-sessions` lists those that have not ended, a page at a time: when each `started_at` and made its last request, up to a minute early, the `user_agent` its browser named at the sign-in, up to 512 characters or `null`, and whether it is the `current` one:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/me/staff-sessions" | jq '[.data[] | {current}]'
@@ -196,6 +197,16 @@ staff "$PROVATIA_PLATFORM_URL/v1/staff-members" | jq --exit-status '[.data[].ema
 staff "$PROVATIA_PLATFORM_URL/v1/staff-members/$ani" | jq --exit-status '.enrolled == false' >/dev/null
 ```
 
+`starts_with` limits the list to the staff members whose display name or email address starts with the text, compared without regard to case:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/staff-members?starts_with=RINA" | jq '[.data[].display_name]'
+```
+
+```json
+["Rina Halim"]
+```
+
 `PATCH /v1/staff-members/{staff_member}`, with a JSON merge patch, replaces any of `email_address`, `display_name`, `roles`, and [`assignments`](#assignments):
 
 ```sh
@@ -218,21 +229,6 @@ change "$PROVATIA_PLATFORM_URL/v1/staff-members/$ani" --data '{"email_address": 
 ```
 
 An invitation or reset link that awaits use goes with the earlier address, so hand over the one a reset gives. Reset the sign-in too when somebody else may have enrolled through a link sent to a mistyped address, since the password they set stays otherwise. The change is recorded as `staff.change_email_address`, the others as `staff.update`.
-
-### Assignments
-
-`assignments`, given in the same patch, puts in the place of a staff member's assignments up to 1,000, each to an `examination`, or to one `room` of it, `null` standing for every entry. In an examination with [rooms](examinations.md#rooms), an invigilator or a coordinator who is not an administrator acts on and reads the entries their assignments cover alone. Assignments bind nobody else, and nobody's reading and releasing of [results](results.md):
-
-```sh
-change "$PROVATIA_PLATFORM_URL/v1/staff-members/$ani" \
-  --data "{\"assignments\": [{\"examination\": \"$resit\", \"room\": \"Lab 2\"}]}" | jq '.assignments | length'
-```
-
-```json
-1
-```
-
-An examination the organisation does not hold is refused with 422, naming `/assignments/0/examination`.
 
 `POST /v1/staff-members/{staff_member}/reset` [resets the sign-in](../operating.md#recovering-a-staff-members-sign-in) of a staff member who lost their authenticator or their password, and answers with the staff member and `reset_link`, a [sign-in link](#sign-in-link) of the page `reset`, which no later response discloses:
 
@@ -260,6 +256,21 @@ rina=$(staff "$PROVATIA_PLATFORM_URL/v1/me" | jq --raw-output '.id')
 refused 409 last_administrator "$PROVATIA_PLATFORM_URL/v1/staff-members/$rina/deactivation" --request POST \
   --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL"
 ```
+
+### Assignments
+
+`assignments`, given in the same patch, puts in the place of a staff member's assignments up to 1,000, each to an `examination`, or to one `room` of it, `null` standing for every entry. In an examination with [rooms](examinations.md#rooms), an invigilator or a coordinator who is not an administrator acts on and reads the entries their assignments cover alone. Assignments bind nobody else, and nobody's reading and releasing of [results](results.md):
+
+```sh
+change "$PROVATIA_PLATFORM_URL/v1/staff-members/$ani" \
+  --data "{\"assignments\": [{\"examination\": \"$resit\", \"room\": \"Lab 2\"}]}" | jq '.assignments | length'
+```
+
+```json
+1
+```
+
+An examination the organisation does not hold is refused with 422, naming `/assignments/0/examination`.
 
 ### Importing staff members
 

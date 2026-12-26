@@ -16,13 +16,15 @@ use provatia_authoring::questions::spoken::{Spoken, module_path};
 use provatia_authoring::questions::texts::Text;
 use provatia_authoring::questions::typed::{Accepted, Typed};
 use provatia_authoring::questions::videos::Video;
-use provatia_authoring::questions::{Answers, Question};
+use provatia_authoring::questions::{Answers, Obstacle, Question};
 use provatia_qti::AssessmentItem;
 use provatia_qti_runtime::ItemContent;
 use provatia_service_testing::validate_against_schema;
+use serde_json::json;
 
 use crate::any::{BLOCKS, HELPED, any_passage, any_question};
-use crate::support::{answer_option, identifier, points, question};
+use crate::refused::{of_kind, options, request};
+use crate::support::{answer_option, identifier, points, question, stated_question};
 
 /// What the elements of a question may state and mean the same without: the
 /// defaults of the XSD, and the name of the tool that wrote the item.
@@ -222,6 +224,18 @@ fn a_gap_filled_from_a_bank_stands_directly_in_each_block_that_holds_words() {
     }
 }
 
+#[test]
+fn an_item_with_a_right_answer_of_too_many_digits_is_no_question() {
+    let answers = Answers::Typed(Typed {
+        accepted: Accepted::Number(vec!["999999999999999".parse().expect("a number")]),
+        wrong_costs: Points::ZERO,
+    });
+    let document = question(Some(Points::ONE), answers).document(&identifier("q1"));
+    let longer = document.replace("999999999999999", "9999999999999999");
+    let lacks = Obstacle::Missing("a right answer of at most 15 digits".to_owned());
+    assert_eq!(Question::read(&longer), Err(vec![lacks]), "{longer}");
+}
+
 /// The field of a typed answer may stand in a paragraph of its own.
 #[test]
 fn a_typed_question_that_ends_in_an_empty_paragraph_is_read_as_it_was_written() {
@@ -240,6 +254,59 @@ fn a_typed_question_that_ends_in_an_empty_paragraph_is_read_as_it_was_written() 
             Ok(&question),
             "{document}"
         );
+    }
+}
+
+#[tokio::test]
+async fn the_words_of_a_prompt_need_no_paragraph() {
+    let marked = json!({
+        "text": "<p>Mark the verb.</p><p>Mars <span id=\"w1\">is</span> red.</p>",
+        "right": ["w1"],
+    });
+    let question = stated_question(&of_kind("words", &marked)).await;
+    let question = question.expect("a question");
+    let document = question.document(&identifier("q1"));
+    let without = document.replace("<p>Mark the verb.</p>", "Mark the verb.");
+    assert_ne!(without, document);
+    assert_eq!(Question::read(&without), Ok(question), "{without}");
+}
+
+/// A statement that may stand in two of three columns, and an option that
+/// takes a point away beside others that give some.
+#[tokio::test]
+async fn what_a_candidate_can_reach_is_not_left_out_of_an_item() {
+    let statement = json!({ "id": "S", "text": "Mars is red.", "right": ["O0"] });
+    let another = json!({ "id": "T", "text": "Mars is blue.", "right": ["O1"] });
+    let statements = json!({ "columns": options(3), "statements": [statement, another] });
+    let scored = [("A", 0), ("B", 2), ("C", 1)]
+        .map(|(id, points)| json!({ "id": id, "text": id, "points": points }));
+    let cases = [
+        (
+            of_kind("statements", &statements),
+            vec![("match-max=\"1\"", "match-max=\"2\"")],
+            ("qti-simple-associable-choice", "match-max"),
+        ),
+        (
+            request(&json!({ "options": scored })),
+            vec![
+                ("default-value=\"0\"", "default-value=\"-1\""),
+                ("<qti-map-entry map-key=\"A\" mapped-value=\"0\"/>", ""),
+            ],
+            ("qti-mapping", "default-value"),
+        ),
+    ];
+    for (body, changes, (element, name)) in cases {
+        let question = stated_question(&body).await.expect("a question");
+        let mut document = question.document(&identifier("q1"));
+        for (stated, instead) in changes {
+            assert!(document.contains(stated), "{document}");
+            document = document.replace(stated, instead);
+        }
+        let lost = Obstacle::Attribute {
+            element: element.to_owned(),
+            name: name.to_owned(),
+        };
+        assert_eq!(Question::read(&document), Err(vec![lost]), "{document}");
     }
 }
 

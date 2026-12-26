@@ -3,12 +3,20 @@
  * renderer and the test feedback, given what a fixture gives the player, in
  * an element that stands for the host page.
  */
-import type { QtiValue } from "@provatia/kernel-client";
+import type { QtiValue, Supports } from "@provatia/kernel-client";
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
 import { userEvent } from "vitest/browser";
 
-import { initialSupports, type ProvatiaItem } from "../../src/index.ts";
+import {
+  ChooseDisplayEvent,
+  DisplayOffer,
+} from "../../src/accessibility/supports.ts";
+import {
+  type ActiveSupports,
+  initialSupports,
+  type ProvatiaItem,
+} from "../../src/index.ts";
 import "../../src/shell/later-components.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import "../../src/shell/breaks.ts";
@@ -66,6 +74,32 @@ async function offerBreaks(
 }
 
 /**
+ * Shows the control "Display" before the item renderer, where `supports` name
+ * what a candidate chooses in it, and gives `apply` the supports that each
+ * choice makes of those `given`, as a host does.
+ */
+async function offerDisplay(
+  page: HTMLElement,
+  supports: Supports,
+  given: ActiveSupports,
+  apply: (chosen: ActiveSupports) => void,
+): Promise<void> {
+  const offer = new DisplayOffer(supports, given.document);
+  if (offer.sizes.length + offer.colors.length === 0) {
+    return;
+  }
+  const control = document.createElement("provatia-display");
+  control.locale = ENGLISH;
+  control.offer = offer;
+  control.addEventListener(ChooseDisplayEvent.type, ({ choice }) => {
+    control.choice = choice;
+    apply(offer.apply(given.names, choice));
+  });
+  page.prepend(control);
+  await control.updateComplete;
+}
+
+/**
  * Shows in the page the item renderer and the test feedback, in English,
  * given what `shown` presents and `responses`, those the session holds as
  * the item is shown, with the candidate's PNP document where `withPnp`,
@@ -82,6 +116,9 @@ export async function show(
   const page = document.createElement("div");
   page.setAttribute("lang", "");
   page.innerHTML = fixture.host ?? "";
+  const pnp = withPnp ? shown.pnp : undefined;
+  let supports =
+    pnp === undefined ? undefined : initialSupports(pnp.supports, pnp.document);
   const showItem = () => {
     const item = document.createElement("provatia-item");
     item.locale = ENGLISH;
@@ -93,8 +130,8 @@ export async function show(
     item.brokenConstraints = shown.brokenConstraints;
     item.responses = Object.fromEntries(responses);
     item.readOnly = fixture.subject.review ?? false;
-    if (withPnp && shown.pnp !== undefined) {
-      item.supports = initialSupports(shown.pnp.supports, shown.pnp.document);
+    if (supports !== undefined) {
+      item.supports = supports;
       item.catalogCards = shown.catalogCards;
     }
     return item;
@@ -106,7 +143,13 @@ export async function show(
   feedback.feedback = shown.testFeedback;
   page.append(item, feedback);
   document.body.append(page);
-  if (withPnp && shown.pnp?.grantsBreaks === true) {
+  if (pnp !== undefined && supports !== undefined) {
+    await offerDisplay(page, pnp.supports, supports, (chosen) => {
+      supports = chosen;
+      item.supports = chosen;
+    });
+  }
+  if (pnp?.grantsBreaks === true) {
     await offerBreaks(
       page,
       () => item,

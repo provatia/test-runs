@@ -1,8 +1,9 @@
-/** What becomes of cohort scores in the forms of an examination. */
+/** What an examination states of its test, once another is chosen for it. */
 import type { CohortScore, Test } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 import { expect, onTestFinished, test } from "vitest";
 
+import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { ChangeExamination } from "../../../../src/screens/examinations/change.tsx";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
@@ -30,6 +31,9 @@ function titled(id: string, title: string): Test {
   };
 }
 
+/** What an item of the first test reads, as another system states it. */
+const VALUES = { COHORT: { base: { string: "B2" } } };
+
 /** The creation, by an administrator, of an examination like {@link DRAFT}. */
 const ANOTHER = (
   <NewExamination
@@ -38,9 +42,9 @@ const ANOTHER = (
 );
 
 /**
- * `form`, of {@link DRAFT}, whose one cohort score is on the scale of the
- * mean 500, or of one like it, with the requests it sends, each answered by
- * `answer`.
+ * `form`, of {@link DRAFT} with {@link VALUES}, whose one cohort score is on
+ * the scale of the mean 500, or of one like it, with the requests it sends,
+ * each answered by `answer`.
  */
 function shown(form: ReactNode, answer: () => unknown) {
   const sent: Record<string, unknown>[] = [];
@@ -53,6 +57,7 @@ function shown(form: ReactNode, answer: () => unknown) {
     if (path === `/v1/examinations/${DRAFT.id}`) {
       return {
         ...DRAFT,
+        context_values: VALUES,
         cohort_scores: [
           {
             method: "standardised",
@@ -88,26 +93,28 @@ function shown(form: ReactNode, answer: () => unknown) {
 
 /** platform/staff-interface/examinations#Another examination of another test */
 test.for([
-  { chosen: "Physics", test: "tst_1", means: [500] },
-  { chosen: "Chemistry", test: "tst_2", means: undefined },
+  { chosen: "Physics", test: "tst_1", means: [500], values: VALUES },
+  { chosen: "Chemistry", test: "tst_2", means: undefined, values: {} },
 ])(
-  "an examination like another states its cohort scores for the same test, and says that it loses them with another: $chosen",
-  async ({ chosen, test: id, means }) => {
+  "an examination like another states its cohort scores and its context values for the same test, and says that it loses them with another: $chosen",
+  async ({ chosen, test: id, means, values }) => {
     const { host, sent, choose, create } = shown(ANOTHER, () => ({
       ...DRAFT,
       id: "exm_new",
     }));
-    const lost = WORDS.cohortLost(1);
+    const lost = `${WORDS.cohortLost(1)} ${WORDS.contextLost}`;
     await choose("Physics", "Chemistry");
     expect(host.textContent).toContain(lost);
     await choose("Chemistry", "Physics");
-    expect(host.textContent).not.toContain(lost);
+    expect(host.textContent).not.toContain(WORDS.cohortLost(1));
+    expect(host.textContent).not.toContain(WORDS.contextLost);
     await choose("Physics", chosen);
     await create();
     await expect
       .poll(() => window.location.pathname)
       .toBe("/examinations/exm_new");
     expect(sent[0]).toMatchObject({ test: id });
+    expect(sent[0]?.["context_values"]).toEqual(values);
     const scores = sent[0]?.["cohort_scores"] as CohortScore[] | undefined;
     expect(scores?.map(({ mean }) => mean)).toEqual(means);
   },
@@ -140,15 +147,22 @@ test("a release at completion that the scores of the test refuse is explained be
 });
 
 /** platform/staff-interface/examinations#Another test for a draft whose cohort scores were changed */
-test("the settings of a draft say that its cohort scores go with another test, before that is saved", async () => {
+test("the settings of a draft say that its cohort scores and its context values go with another test, before that is saved", async () => {
   const { host, sent, choose } = shown(
     <ChangeExamination id={DRAFT.id} scopes={["examinations:write"]} />,
     () => DRAFT,
   );
-  const lost = WORDS.cohortLost(1);
   await shownButton(host, "Physics");
-  expect(host.textContent).not.toContain(lost);
+  expect(host.textContent).not.toContain(WORDS.cohortLost(1));
+  expect(host.textContent).not.toContain(WORDS.contextLost);
   await choose("Physics", "Chemistry");
-  expect(host.textContent).toContain(lost);
+  expect(host.textContent).toContain(
+    `${WORDS.cohortLost(1)} ${WORDS.contextLost}`,
+  );
   expect(sent).toEqual([]);
+
+  press(await shownButton(host, ENGLISH.save));
+  await expect
+    .poll(() => sent)
+    .toEqual([{ test: "tst_2", context_values: { COHORT: null } }]);
 });

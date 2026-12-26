@@ -84,7 +84,7 @@ The library SHALL reject a package in which a document refers to an asset by wha
 - **THEN** the library rejects the package, naming the document and the reference
 
 ### Requirement: Stylesheets load files of the package
-The library SHALL reject a package in which a file whose name ends in `.css` names, by `url()`, by `@import`, or by a string that a function of CSS may load from, a URL of another host, or a `data:` URL of the media type `text/css`, a stylesheet that may import one from there, naming the file and the URL, for the reasons of "Assets are files of the package". It SHALL keep any other `data:` URL, which requests nothing, and the URL of an `@namespace`, which names no file.
+The library SHALL reject a package in which a file whose name ends in `.css` names a URL of another host, by `url()`, `@import`, or a string a function of CSS may load from, naming the file and the URL, for the reasons of "Assets are files of the package". A `data:` URL counts as one, since a browser may take it for a stylesheet that imports from there, unless its media type is an image's or a font's, or it has none and is plain text. The URL of an `@namespace`, which names no file, does not.
 
 #### Scenario: Stylesheet that loads from another host
 - **WHEN** a package's stylesheet `item.css` holds `@import "https://fonts.other.example/css";` and a rule whose background is `url(//other.example/mars.png)`
@@ -93,6 +93,13 @@ The library SHALL reject a package in which a file whose name ends in `.css` nam
 #### Scenario: Stylesheet written in the URL of an import
 - **WHEN** a package's stylesheet `item.css` holds `@import "data:text/css,@import%20'https://other.example/mars.css';";`
 - **THEN** the library rejects the package, naming `item.css` and the `data:` URL
+
+### Requirement: Parts of images in stylesheets
+The library SHALL reject a package in which a stylesheet names a part of a file, as `halo.svg#soft` does, for a filter, a mask, a shape, or a property of the author's own, naming the stylesheet and the URL. Firefox opens the file there as a document, whose stylesheets may import one from another host. A background or a list shows it as an image, which loads nothing.
+
+#### Scenario: Stylesheet that names a part of an image
+- **WHEN** a package's stylesheet `item.css` holds a rule whose filter is `url(halo.svg#soft)` and whose background is `url(planets.svg#mars)`
+- **THEN** the library rejects the package, naming `item.css` and `halo.svg#soft` alone
 
 ### Requirement: Stylesheets are UTF-8
 The library SHALL reject a stylesheet whose `@charset` names an encoding other than UTF-8, in which a browser may read a URL where the library sees none.
@@ -154,15 +161,19 @@ The library SHALL reject an archive containing an entry whose path escapes the a
 - **THEN** the library yields its content and no file is created or changed
 
 ### Requirement: Entry names a file system may refuse
-The library SHALL reject an archive containing an entry whose name holds a `:`, a `\`, or an ASCII control character, a C0 control or DEL, or is longer than 1,024 bytes, as written or in Unicode Normalization Form C, the longest path macOS takes, each of which a file system may refuse, with a failure that says so. An `href` whose path in the package would be longer SHALL resolve to no file. A rejection names such an entry with each control character escaped as `\u{..}`.
+The library SHALL reject an archive containing an entry whose name a file system may refuse, with a failure that says so: one that holds a `:`, a `\`, an ASCII control character, a C0 control or DEL, or U+FFFE or U+FFFF, which XML has none of, so no manifest could name the file; or one longer than 1,024 bytes, as written or in Unicode Normalization Form C, the longest path macOS takes. An `href` SHALL resolve to no such path. A rejection writes each such character but `:` and `\` as `\u{..}`.
 
 #### Scenario: Entry name with a colon or a backslash
 - **WHEN** an archive contains an entry named `images/ratio 1:2.png`, or `images\mars.png`, where ZIP separates directories by `/`
-- **THEN** the library rejects the archive, stating that the entry's name holds a colon, a backslash, or a control character
+- **THEN** the library rejects the archive, stating that the entry's name holds a colon, a backslash, a control character, U+FFFE, or U+FFFF
 
 #### Scenario: Entry name with a control character
 - **WHEN** an archive contains an entry whose name holds a line feed
 - **THEN** the library rejects the archive, naming the entry with the line feed escaped as `\u{a}`
+
+#### Scenario: Entry name with a character that XML has none of
+- **WHEN** an archive contains an entry whose name holds U+FFFF
+- **THEN** the library rejects the archive, naming the entry with the character escaped as `\u{ffff}`
 
 #### Scenario: Entry name of more than 1,024 bytes
 - **WHEN** an archive contains an entry whose name is 1,025 bytes long
@@ -217,7 +228,7 @@ The library SHALL reject a manifest of more than 1,000,000 elements and attribut
 - **THEN** the library reads the first, and rejects the second with a located diagnostic
 
 ### Requirement: Memory for the documents
-The library SHALL reject an archive whose documents exceed a limit its caller sets on the memory for the documents, 1 GB by default, twice what a manifest at its limit takes, stopping at the first byte past it. The memory for the documents SHALL be what the package holds of every document it has read, with what reading the largest takes, and SHALL be counted from the text of a document before it is parsed, at no less than the document takes.
+The library SHALL reject an archive whose documents exceed a limit its caller sets on the memory for them, 1 GB by default, twice what a manifest at its limit takes, stopping at the first byte past it. That memory SHALL be what the package holds of every document it has read, with what reading the largest takes, counted at no less than they take: from the text of a document before it is parsed, and from the path of each file that its references name before the next is resolved.
 
 #### Scenario: Documents beyond the memory
 - **WHEN** an archive of 178 kB that holds ten items of 900,000 empty paragraphs each is read with a limit of 256 MiB of memory for its documents
@@ -226,6 +237,18 @@ The library SHALL reject an archive whose documents exceed a limit its caller se
 #### Scenario: Items with long names
 - **WHEN** an archive of eight items, each of which declares 250 variables whose names have 1,000 characters, is read with a limit on the memory for its documents of what reading them takes
 - **THEN** the library rejects the archive, since each name counts at no less than it takes
+
+#### Scenario: Elements with attributes, and a long value
+- **WHEN** an archive whose documents hold elements each with a `role`, with one attribute, or with 65, or a value of 200,000 characters, is read with a limit on the memory for its documents of what reading it takes
+- **THEN** the library rejects the archive, since elements, attributes, and characters count at no less than they take
+
+#### Scenario: References at a long path
+- **WHEN** an archive whose documents stand at paths of 1,006 bytes, and name one of them as an image 5,000 times in five items, or 1,000 times as a stimulus, an item, or a section, is read with a limit on the memory for its documents of what reading them takes
+- **THEN** the library rejects the archive, since the path of the file that each reference names counts
+
+#### Scenario: Patterns of many parts
+- **WHEN** an item whose text entry interactions have four patterns of 10,000 characters, one of 5,000 classes, one of a class of 4,999 others, one of a class of 9,998 letters, and one of 10,001 branches, is read with a limit on the memory for its documents of what reading it takes
+- **THEN** the library rejects the archive, since the item counts at no less than it takes
 
 #### Scenario: Manifest and documents that do not fit together
 - **WHEN** a package is built whose manifest fits within the limit on the memory for its documents, and whose documents do, but not both
@@ -466,6 +489,10 @@ The library SHALL write a resource given as a manifest declared it with its type
 #### Scenario: Part of a package
 - **WHEN** a resource that depends on `glossary` and `notes` is written in a package that holds the resource `notes` alone beside it
 - **THEN** the manifest declares its dependency on `notes`, and none on `glossary`
+
+#### Scenario: File that two resources declare
+- **WHEN** the resources of two items, given as declared, both declare `styles/planets.css`
+- **THEN** the manifest declares both items, each with the stylesheet
 
 #### Scenario: Two resources of one identifier
 - **WHEN** two resources given as declared have the identifier `item-1`

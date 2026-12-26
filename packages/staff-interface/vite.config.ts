@@ -29,7 +29,9 @@ export default defineConfig({
     // The notices of the packages the bundle holds, beside it.
     license: { fileName: "third-party-notices.md" },
   },
-  server: { proxy: { "/v1": PLATFORM_URL } },
+  // The address that the README has the platform take changes from. Vite serves
+  // `localhost` otherwise, which is ::1 on a Mac.
+  server: { host: "127.0.0.1", proxy: { "/v1": PLATFORM_URL } },
   plugins: [
     LATE_PARTS,
     RESOLVED_TOKENS,

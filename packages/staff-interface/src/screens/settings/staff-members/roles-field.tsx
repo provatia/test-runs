@@ -6,16 +6,6 @@ import { CheckboxGroup } from "../../../components/index.ts";
 import { useStrings } from "../../../locales/localization.tsx";
 import { settingsStrings } from "../../../locales/part-strings.ts";
 
-/** The roles, from the one that does the most. */
-export const ROLES: readonly Role[] = [
-  "administrator",
-  "author",
-  "coordinator",
-  "invigilator",
-  "marker",
-  "results",
-];
-
 /** The field of the roles `value`. */
 export function RolesField({
   value,
@@ -26,15 +16,15 @@ export function RolesField({
   readonly onChange: (roles: readonly Role[]) => void;
   readonly errorMessage?: string;
 }): ReactNode {
-  const strings = useStrings();
-  const areaStrings = settingsStrings.useStrings();
+  const { roleNames } = useStrings();
+  const { roles, roleDescriptions } = settingsStrings.useStrings().staffMembers;
   return (
     <CheckboxGroup<Role>
-      label={areaStrings.staffMembers.roles}
-      options={ROLES.map((role) => ({
+      label={roles}
+      options={(Object.keys(roleDescriptions) as Role[]).map((role) => ({
         value: role,
-        label: strings.roleNames[role],
-        description: areaStrings.staffMembers.roleDescriptions[role],
+        label: roleNames[role],
+        description: roleDescriptions[role],
       }))}
       value={value}
       onChange={onChange}

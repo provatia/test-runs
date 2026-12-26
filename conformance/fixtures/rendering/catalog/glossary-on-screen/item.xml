@@ -3,12 +3,17 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="rendering-catalog-glossary-on-screen" title="Orbits" adaptive="false" time-dependent="false" xml:lang="en">
   <qti-item-body>
-    <p>Mars takes 687 Earth days to complete one <span data-catalog-idref="support">orbit</span>.</p>
+    <p>Mars takes 687 Earth days to complete one <span data-catalog-idref="orbit">orbit</span>, and 24.6 hours to complete one <span data-catalog-idref="rotation">rotation</span>.</p>
   </qti-item-body>
   <qti-catalog-info>
-    <qti-catalog id="support">
+    <qti-catalog id="orbit">
       <qti-card support="glossary-on-screen">
         <qti-html-content>The path one body takes around another.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="rotation">
+      <qti-card support="glossary-on-screen">
+        <qti-html-content>One turn of a body around its own axis.</qti-html-content>
       </qti-card>
     </qti-catalog>
   </qti-catalog-info>

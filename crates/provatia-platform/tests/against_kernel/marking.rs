@@ -13,6 +13,7 @@ use crate::instance::{Answer, SendChecked};
 use crate::support::{
     Published, attempts, essay_package, essays_written, import_package, marked_by_one, the_attempt,
 };
+use crate::two_markers::{marks_held, result};
 
 /// platform/marking#Essay with a rubric
 #[tokio::test]
@@ -189,48 +190,33 @@ async fn a_comment_of_two_lines_is_recorded_as_given() {
     assert_eq!(held.as_deref(), Some(comment));
 }
 
+/// A mark whose commit fails is none: its marker may give another, whose
+/// score the kernel takes.
 #[tokio::test]
-async fn a_settling_mark_repeated_after_a_failed_commit_scores_the_result_once() {
+async fn a_mark_whose_commit_fails_leaves_nothing_and_another_is_given() {
     let (published, marker) = marked_by_one(1).await;
     let taken: Value = published.take(&marker).await.json();
     let response = taken["id"].as_str().expect("an identifier");
+    let database = &published.instance.database;
 
-    published
-        .instance
-        .database
-        .fail_commits_writing("audit_records")
-        .await;
+    database.fail_commits_writing("audit_records").await;
     let failed = published
         .mark(&marker, response, &json!({ "SCORE": 4 }))
         .await;
-    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    published
-        .instance
-        .database
-        .allow_commits_writing("audit_records")
-        .await;
-    let otherwise = published
+    database.allow_commits_writing("audit_records").await;
+    let before = result(&published).await;
+    let given = published
         .mark(&marker, response, &json!({ "SCORE": 3 }))
         .await;
-    assert_eq!(otherwise.status(), StatusCode::CONFLICT);
-    let problem: Value = otherwise.json();
-    assert_eq!(problem["code"], "response_scored");
-    let repeated = published
-        .mark(&marker, response, &json!({ "SCORE": 4 }))
-        .await;
 
-    assert_eq!(repeated.status(), StatusCode::CREATED);
-    let result = published
-        .kernel
-        .get_result(&the_attempt(&published).await)
-        .await
-        .expect("the result");
-    assert_eq!((result.status, result.revision), (ResultStatus::Final, 2));
-    let marks: i64 = sqlx::query_scalar("SELECT count(*) FROM marks")
-        .fetch_one(&published.instance.database.pool)
-        .await
-        .expect("the marks");
-    assert_eq!(marks, 1);
+    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(before, (ResultStatus::PendingExternalScoring, 1, None));
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+    assert_eq!(
+        result(&published).await,
+        (ResultStatus::Final, 2, Some(3.0))
+    );
+    assert_eq!(marks_held(&published).await, (1, 0));
 }
 
 /// The answer to `marker` reading `response` by its identifier.
@@ -342,6 +328,53 @@ async fn a_returned_response_awaits_a_mark_again_and_another_marker_takes_it() {
             .await
             .expect("the audit records");
     assert_eq!(returns, 1, "a refused return leaves no record");
+}
+
+/// The loop of `docs/platform-api/marking.md`, "Marking by a program", ends.
+///
+/// platform/marking#Program that cannot tell
+#[tokio::test]
+async fn a_program_is_given_what_it_returned_only_once_it_has_been_given_the_rest() {
+    let (published, marker) = marked_by_one(3).await;
+    let program = published
+        .staff_session("citra@example.org", &[Role::Marker])
+        .await;
+    let mut given = Vec::new();
+    loop {
+        let taken: Value = published.take(&program).await.json();
+        let response = taken["id"].as_str().expect("an identifier").to_owned();
+        let is_done = given.contains(&response);
+        given.push(response.clone());
+        // It can tell of the second alone.
+        if given.len() == 2 {
+            let recorded = published
+                .mark(&program, &response, &json!({ "SCORE": 4 }))
+                .await;
+            assert_eq!(recorded.status(), StatusCode::CREATED);
+        } else {
+            let path = format!("/v1/responses/{response}/reservation");
+            let returned = published.instance.delete(&path, &program).await;
+            assert_eq!(returned.status(), StatusCode::NO_CONTENT);
+        }
+        if is_done {
+            break;
+        }
+    }
+
+    assert_eq!(given.len(), 4, "{given:?}");
+    let mut left = Vec::new();
+    for _ in 0..2 {
+        let taken: Value = published.take(&marker).await.json();
+        let response = taken["id"].as_str().expect("an identifier").to_owned();
+        published
+            .mark(&marker, &response, &json!({ "SCORE": 3 }))
+            .await;
+        left.push(response);
+    }
+    left.sort();
+    let mut returned = [given[0].clone(), given[2].clone()];
+    returned.sort();
+    assert_eq!(left, returned);
 }
 
 /// platform/access#Two roles

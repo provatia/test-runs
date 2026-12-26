@@ -36,6 +36,9 @@ export const ENGLISH = {
   deleteColumn: "Remove the column",
   toggleHeaders: "Headings in the first row",
   deleteTable: "Remove the table",
+  languageOfWords: "Language of the selected words",
+  languageOfParagraph: "Language of this paragraph",
+  languageOfQuestion: "Same as the question",
   unmarked: "Select words of one paragraph first.",
   leftOut: {
     picture: "The picture was left out. Insert it here from a file of its own.",

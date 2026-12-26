@@ -53,20 +53,27 @@ export function useAttempts<Value extends ResultsOfEntry>(
   return { ...pages, rows };
 }
 
-/** The score among `outcomes`, with its maximum where one is declared. */
+/**
+ * The score `shown` among `outcomes`, the total unless another is asked for,
+ * with its maximum where one is declared; nothing where the test has none.
+ */
 export function shownScore(
   outcomes: readonly TestOutcome[],
   language: Language,
   strings: ExaminationsStrings,
+  shown = "SCORE",
 ): string {
   const number = new Intl.NumberFormat(language);
-  const { value: held, maximum } =
-    outcomes.find(({ identifier }) => identifier === "SCORE") ?? {};
-  const value = held && numberOf(held);
-  if (value === undefined) {
+  const outcome = outcomes.find(({ identifier }) => identifier === shown);
+  if (outcome === undefined) {
     return "";
   }
   const words = strings.results;
+  const { value: held, maximum } = outcome;
+  const value = held && numberOf(held);
+  if (value === undefined) {
+    return words.score(words.noValue);
+  }
   return words.score(
     maximum === undefined
       ? number.format(value)
@@ -110,6 +117,7 @@ export function AttemptRow({
   name,
   note,
   examination,
+  rankedBy,
   row: { entry, attempt },
   actions,
 }: {
@@ -117,6 +125,8 @@ export function AttemptRow({
   /** What tells it from its like, such as the candidate's reference. */
   readonly note: string;
   readonly examination: string;
+  /** The score that ranks beside others, shown in place of the total. */
+  readonly rankedBy?: string | undefined;
   readonly row: AttemptOf<ResultsOfEntry>;
   readonly actions?: ReactNode;
 }): ReactNode {
@@ -138,7 +148,7 @@ export function AttemptRow({
       }
       value={
         status === "final"
-          ? shownScore(outcomes, language, areaStrings)
+          ? shownScore(outcomes, language, areaStrings, rankedBy)
           : words.statuses[status]
       }
       actions={actions}

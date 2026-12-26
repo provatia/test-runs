@@ -17,17 +17,6 @@
 @import "@provatia/tokens/parts/highlight.css";
 
 /*
- * With text at 200%, a word or a name is longer than a line of a phone. It
- * breaks, and no part gets wider than the page. A part laid out by its
- * longest word takes `break-word`, with which that word keeps its width.
- */
-body {
-  margin: 0;
-  background: var(--provatia-semantic-color-surface-default);
-  overflow-wrap: anywhere;
-}
-
-/*
  * The headings of a screen of the staff interface, each level smaller than
  * the one it is under, and the last heavier than a field's label, in the
  * place of the page's, whose h2 is a caption; the screen's own, the h1, is
@@ -251,7 +240,7 @@ h5 {
 
 @media (forced-colors: none) {
   .provatia-row-actions:has(
-    > .provatia-button[data-variant="text"]:last-of-type
+    > .provatia-button[data-variant="text"]:nth-last-child(1 of a, button)
   ) {
     margin-inline-end: calc(-1 * var(--provatia-semantic-space-inset-control));
   }

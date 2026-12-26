@@ -46,6 +46,20 @@ function placeAttributes(
   };
 }
 
+/**
+ * What states a language of its own in the markup, by the names of its
+ * attributes: `xml:lang`, and `dir` where it is stated too. A paragraph may
+ * state none.
+ */
+export type Stated = Readonly<Record<string, string>>;
+
+/** Words in a language of their own. */
+const LANGUAGE: MarkSpec = {
+  attrs: { stated: {} },
+  inclusive: false,
+  toDOM: ({ attrs }) => ["span", attrs["stated"] as Stated, 0],
+};
+
 /** Words of a text that are a place of `kind`. */
 const placed = (kind: "word" | "help"): MarkSpec => ({
   attrs: PLACE_ATTRIBUTES,
@@ -99,6 +113,15 @@ const MARKS = {
     toDOM: () => ["sub", 0],
   },
 } satisfies Record<string, MarkSpec>;
+
+/** A paragraph, which may be in a language of its own. */
+const PARAGRAPH: NodeSpec = {
+  group: "block",
+  content: "inline*",
+  attrs: { stated: { default: {} } },
+  parseDOM: [{ tag: "p" }],
+  toDOM: ({ attrs }) => ["p", attrs["stated"] as Stated, 0],
+};
 
 /** Characters, which either kind of text holds. */
 const TEXT: NodeSpec = { group: "inline" };
@@ -169,12 +192,7 @@ const KEPT_WORDS: NodeSpec = { ...WHOLE, group: "inline", inline: true };
 export const TEXT_SCHEMA = new Schema({
   nodes: {
     doc: { content: "(block | media)+" },
-    paragraph: {
-      group: "block",
-      content: "inline*",
-      parseDOM: [{ tag: "p" }],
-      toDOM: () => ["p", 0],
-    },
+    paragraph: PARAGRAPH,
     bullet_list: {
       group: "block",
       content: "list_item+",
@@ -214,25 +232,36 @@ export const TEXT_SCHEMA = new Schema({
     gap: GAP,
     text: TEXT,
   },
-  // The first is the outermost, so that one place holds words of two styles.
-  marks: { word: placed("word"), help: placed("help"), ...MARKS },
+  // The first is the outermost, so that one place holds words of two styles,
+  // and a sentence in another language runs on through a place.
+  marks: {
+    language: LANGUAGE,
+    word: placed("word"),
+    help: placed("help"),
+    ...MARKS,
+  },
 });
 
-/** A text of one line, such as an option. */
+/** A text of one line, such as an option: one paragraph, written as its words. */
 export const LINE_SCHEMA = new Schema({
   nodes: {
-    doc: { content: "inline*" },
+    doc: { content: "paragraph" },
+    paragraph: PARAGRAPH,
     formula: FORMULA,
     picture: PICTURE,
     kept_words: KEPT_WORDS,
     text: TEXT,
   },
-  marks: MARKS,
+  marks: { language: LANGUAGE, ...MARKS },
 });
+
+/** The attributes that state a language and its direction. */
+const STATING = ["xml:lang", "dir"];
 
 /** The elements the editor writes, each with the attributes it may have. */
 const WRITTEN: Readonly<Record<string, readonly string[]>> = {
-  p: [],
+  p: STATING,
+  span: STATING,
   strong: [],
   b: [],
   em: [],
@@ -242,12 +271,12 @@ const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   br: [],
   ul: [],
   ol: [],
-  li: [],
+  li: STATING,
   table: [],
   tbody: [],
   tr: [],
-  th: ["colspan", "rowspan"],
-  td: ["colspan", "rowspan"],
+  th: ["colspan", "rowspan", ...STATING],
+  td: ["colspan", "rowspan", ...STATING],
   img: ["src", "alt"],
 };
 
@@ -266,17 +295,53 @@ function keptAs(element: Element): "media" | "kept_block" | "kept_words" {
     : "kept_words";
 }
 
-/** Whether the editor writes `element` as it is, leaving its content aside. */
-function isWritten({ localName, attributes, children }: Element): boolean {
+/**
+ * The blocks that an element of the text can hold: of an item, those it
+ * begins with. What holds another is kept whole, or that would leave it.
+ */
+const HELD_IN: Readonly<Record<string, string>> = {
+  ul: "li",
+  ol: "li",
+  li: "p",
+  table: "tbody, tr",
+  tbody: "tr",
+  tr: "th, td",
+  th: "p",
+  td: "p",
+};
+
+/**
+ * Whether the editor writes `element` as it is, leaving its words aside, and
+ * the schema has a place for each block that it holds.
+ */
+function isWritten(element: Element): boolean {
+  const { localName, attributes, childNodes, parentElement } = element;
   const allowed = WRITTEN[localName];
+  const held = HELD_IN[localName];
+  const language = element.getAttribute("xml:lang");
+  const content = [...childNodes].filter(
+    (each) => !(each instanceof Text) || each.data.trim() !== "",
+  );
   return (
     localName === "math" ||
     (allowed !== undefined &&
-      // A table with a caption or a head is kept with all it has.
-      (localName !== "table" ||
-        [...children].every((child) => child.matches("tbody, tr"))) &&
       [...attributes].every(
         ({ name }) => name === "xmlns" || allowed.includes(name),
+      ) &&
+      (language === null
+        ? localName !== "span" && !element.hasAttribute("dir")
+        : // Within a place, or words of a language, it would part them.
+          language !== "" &&
+          (localName !== "span" || parentElement?.closest("span") === null)) &&
+      (localName === "li" && language === null
+        ? content.slice(0, 1)
+        : content
+      ).every(
+        (each) =>
+          held === undefined ||
+          !(each instanceof Element) ||
+          each.matches(IN_LINES) ||
+          (each.matches(held) && language === null && isWritten(each)),
       ))
   );
 }
@@ -338,6 +403,49 @@ export const PLACES: Readonly<Record<PlaceKind, TagParseRule>> = {
   },
 };
 
+/** What `element` states of its language, `null` where it states none. */
+function statedBy(element: Element): { readonly stated: Stated } | null {
+  return element.hasAttribute("xml:lang")
+    ? {
+        stated: Object.fromEntries(
+          [...element.attributes]
+            .filter(({ name }) => STATING.includes(name))
+            .map(({ name, value }) => [name, value]),
+        ),
+      }
+    : null;
+}
+
+/** How a paragraph, and words within one, are read in their language. */
+export const LANGUAGES: readonly TagParseRule[] = [
+  { tag: "p", node: "paragraph", getAttrs: statedBy },
+  {
+    tag: "span",
+    mark: "language",
+    getAttrs: (span) => statedBy(span) ?? false,
+  },
+];
+
+/** The elements that hold their text itself where it is one paragraph. */
+const HOLDERS_OF_PARAGRAPHS = "li, td, th";
+
+/**
+ * What `holder` holds, such as one of {@link HOLDERS_OF_PARAGRAPHS}: where it
+ * states a language, a paragraph that does.
+ */
+function contentOf(holder: HTMLElement): HTMLElement {
+  const { stated } = statedBy(holder) ?? {};
+  if (stated === undefined) {
+    return holder;
+  }
+  const content = rootOf("<p/>") as HTMLElement;
+  for (const [name, value] of Object.entries(stated)) {
+    content.firstElementChild?.setAttribute(name, value);
+  }
+  content.firstElementChild?.append(...holder.childNodes);
+  return content;
+}
+
 /**
  * The text that `markup` of the API or of a draft states, with the places of
  * each kind of `places`; what marks another is kept as it is.
@@ -347,12 +455,29 @@ export function readMarkup(
   markup: string,
   places: readonly PlaceKind[] = [],
 ): Node {
+  const text = rootOf(markup);
+  const [whole] = text.childNodes;
+  // The words of a line that is wholly of a language are its paragraph's.
+  const root =
+    schema === LINE_SCHEMA &&
+    text.childNodes.length === 1 &&
+    whole instanceof HTMLElement &&
+    whole.localName === "span" &&
+    isWritten(whole)
+      ? contentOf(whole)
+      : text;
   return new MarkupParser(schema, [
     ...places.map((kind) => PLACES[kind]),
     ...KEEPING.filter(({ node = "" }) => schema.nodes[node] !== undefined),
     pictures(),
-    ...MarkupParser.fromSchema(schema).rules,
-  ]).parse(rootOf(markup));
+    ...LANGUAGES,
+    ...MarkupParser.fromSchema(schema).rules.map((rule) =>
+      rule.tag !== undefined &&
+      HOLDERS_OF_PARAGRAPHS.split(", ").includes(rule.tag)
+        ? { ...rule, contentElement: contentOf }
+        : rule,
+    ),
+  ]).parse(root);
 }
 
 /** The attributes of a copied node of {@link WHOLES}: which, and its markup. */
@@ -406,30 +531,59 @@ export function copying(
   );
 }
 
-/** The elements that hold their text itself where it is one paragraph. */
-const HOLDERS_OF_PARAGRAPHS = "li, td, th";
-
 /** `text` as the API takes it: empty when it holds nothing. */
 export function writeMarkup(text: Node): string {
+  const { schema } = text.type;
+  const isLine = schema === LINE_SCHEMA;
   const written = document.implementation.createDocument(XHTML, "div");
   const root = written.documentElement;
-  DOMSerializer.fromSchema(text.type.schema).serializeFragment(
-    text.content,
-    { document: written },
-    root,
-  );
-  for (const holder of root.querySelectorAll(HOLDERS_OF_PARAGRAPHS)) {
-    const [first, ...more] = holder.children;
+  const { nodes, marks } = DOMSerializer.fromSchema(schema);
+  // What is kept may hold paragraphs too, which stay as they came.
+  const paragraphs: Element[] = [];
+  new DOMSerializer(
+    {
+      ...nodes,
+      paragraph: ({ attrs }) => {
+        const paragraph = written.createElementNS(XHTML, isLine ? "span" : "p");
+        for (const [name, value] of Object.entries(attrs["stated"] as Stated)) {
+          paragraph.setAttribute(name, value);
+        }
+        paragraphs.push(paragraph);
+        return { dom: paragraph, contentDOM: paragraph };
+      },
+    },
+    marks,
+  ).serializeFragment(text.content, { document: written }, root);
+  for (const paragraph of paragraphs) {
+    const { parentElement: holder, attributes, childNodes } = paragraph;
+    const others = [...(holder?.children ?? [])].filter(
+      (each) => each !== paragraph,
+    );
     if (
-      first?.localName === "p" &&
-      more.every(({ localName }) => localName !== "p")
+      holder?.matches(HOLDERS_OF_PARAGRAPHS) === true &&
+      others.length === 0
     ) {
-      first.replaceWith(...first.childNodes);
+      for (const { name, value } of [...attributes]) {
+        holder.setAttribute(name, value);
+        paragraph.removeAttribute(name);
+      }
+    }
+    if (
+      attributes.length === 0 &&
+      (isLine ||
+        (holder?.matches(HOLDERS_OF_PARAGRAPHS) === true &&
+          others.every(({ localName }) => localName !== "p")))
+    ) {
+      paragraph.replaceWith(...childNodes);
     }
   }
   for (const last of [root.lastElementChild, root.firstElementChild]) {
     // The place to write after or before a table, left empty.
-    if (last?.localName === "p" && last.childNodes.length === 0) {
+    if (
+      last !== null &&
+      paragraphs.includes(last) &&
+      last.childNodes.length === 0
+    ) {
       last.remove();
     }
   }

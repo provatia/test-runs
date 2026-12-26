@@ -12,7 +12,7 @@ use super::media::Media;
 use super::processing;
 use super::question::{
     Mapping, Question, Response, build_sentence, choice, complete_text, complete_words,
-    extended_text, headings, matching, multiple_choice, named, spoken_answer, table, text_entry,
+    extended_text, headings, matching, multiple_choice, spoken_answer, table, text_entry,
     translated_directions, wrong_part,
 };
 use super::right_parts::{dictation, drop_downs, order, typed_words, word_bank, wrong_words};
@@ -52,27 +52,26 @@ pub(super) fn item(
     } else {
         0
     };
-    let name = named(number, questions);
     let question = match kind.interaction {
-        Interaction::Choice => choice(identifier, number, placed, scoring, section.counted())?,
+        Interaction::Choice => choice(identifier, placed, scoring, section.counted())?,
         Interaction::MultipleChoice => multiple_choice(identifier, number, placed, scoring)?,
-        Interaction::Match => table(identifier, number, kind)?,
-        Interaction::TextEntry => text_entry(number, index),
-        Interaction::ExtendedText => extended_text(number, kind),
-        Interaction::Matching => matching(identifier, number, placed, scoring)?,
-        Interaction::Headings => headings(identifier, number, placed, scoring)?,
-        Interaction::CompleteText => complete_text(identifier, number, placed, scoring)?,
-        Interaction::CompleteWords => complete_words(identifier, number, placed, scoring)?,
-        Interaction::BuildSentence => build_sentence(identifier, number, kind)?,
-        Interaction::WrongPart => wrong_part(number, index),
-        Interaction::SpokenAnswer => spoken_answer(&name, kind),
+        Interaction::Match => table(identifier, number, placed)?,
+        Interaction::TextEntry => text_entry(index),
+        Interaction::ExtendedText => extended_text(kind),
+        Interaction::Matching => matching(identifier, placed, scoring)?,
+        Interaction::Headings => headings(identifier, placed, scoring)?,
+        Interaction::CompleteText => complete_text(identifier, placed, scoring)?,
+        Interaction::CompleteWords => complete_words(identifier, placed, scoring)?,
+        Interaction::BuildSentence => build_sentence(identifier, kind)?,
+        Interaction::WrongPart => wrong_part(index),
+        Interaction::SpokenAnswer => spoken_answer(identifier, kind)?,
         Interaction::Instructions => return Ok(instructions(identifier)),
-        Interaction::DropDowns => drop_downs(identifier, number, kind, scoring)?,
-        Interaction::WordBank => word_bank(identifier, number, kind, scoring)?,
-        Interaction::TypedWords => typed_words(identifier, number, kind, scoring)?,
-        Interaction::Order => order(identifier, number, kind, scoring)?,
-        Interaction::WrongWords => wrong_words(identifier, number, kind, scoring)?,
-        Interaction::Dictation => dictation(identifier, number, kind, scoring)?,
+        Interaction::DropDowns => drop_downs(identifier, kind, scoring)?,
+        Interaction::WordBank => word_bank(identifier, kind, scoring)?,
+        Interaction::TypedWords => typed_words(identifier, kind, scoring)?,
+        Interaction::Order => order(identifier, kind, scoring)?,
+        Interaction::WrongWords => wrong_words(identifier, kind, scoring)?,
+        Interaction::Dictation => dictation(identifier, kind, scoring)?,
     };
     let mut held = declarations(&question, section, kind);
     if estimated {
@@ -104,19 +103,29 @@ pub(super) fn item(
         .collect();
     body.extend(question.body);
     body.extend(marking_rule(scoring.traits()));
-    body.push(explanation(&name));
+    body.push(explanation());
     held.push(element("qti-item-body", body));
     if kind.directions.is_some() {
-        held.push(translated_directions(number..number + placed.questions));
+        held.push(translated_directions());
     }
     held.push(element("qti-response-processing", rules));
     let stated = match questions {
         1 => String::new(),
         _ => format!(r#" data-questions="{questions}""#),
     };
-    // The title names the question as its prompt does, which a candidate
-    // hears when its time limit ends.
-    Ok(assessment_item(identifier, &name, &stated, held))
+    let title = titled(number, questions);
+    Ok(assessment_item(identifier, &title, &stated, held))
+}
+
+/// The title of an item, by which staff find it: the numbers of its questions
+/// through the whole package, of which no candidate need be given every one,
+/// or what an answer is that is no question.
+fn titled(number: usize, questions: usize) -> String {
+    match questions {
+        0 => "Perkenalan diri".to_owned(),
+        1 => format!("Soal nomor {number}"),
+        _ => format!("Soal nomor {number} sampai {}", number + questions - 1),
+    }
 }
 
 /// The document of the item `identifier`, titled `title`, with `attributes`
@@ -356,12 +365,11 @@ fn recording_played(kind: &QuestionKind) -> Element {
     element(tag, [audio])
 }
 
-/// The feedback block of the explanation of the item `name`, shown once
-/// response processing sets [`FEEDBACK`] to `EXPLANATION`: after the test,
-/// in a test part that submits simultaneously and shows feedback.
-fn explanation(name: &str) -> Element {
-    let (first, rest) = name.split_at(1);
-    let text = line("p", format!("Pembahasan {}{rest}.", first.to_lowercase()));
+/// The feedback block of the explanation of an item, shown once response
+/// processing sets [`FEEDBACK`] to `EXPLANATION`: after the test, in a test
+/// part that submits simultaneously and shows feedback.
+fn explanation() -> Element {
+    let text = line("p", "Pembahasan soal ini.");
     let tag = format!(
         r#"qti-feedback-block outcome-identifier="{FEEDBACK}" identifier="EXPLANATION" show-hide="show""#
     );
@@ -397,7 +405,7 @@ mod tests {
         for held in [
             r#"identifier="reading1-01" title="Soal nomor 51" "#,
             r#"<qti-feedback-block outcome-identifier="FEEDBACK" identifier="EXPLANATION" show-hide="show">"#,
-            "<p>Pembahasan soal nomor 51.</p>",
+            "<p>Pembahasan soal ini.</p>",
             r#"    <qti-set-outcome-value identifier="FEEDBACK">
       <qti-base-value base-type="identifier">EXPLANATION</qti-base-value>
     </qti-set-outcome-value>

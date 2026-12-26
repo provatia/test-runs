@@ -50,7 +50,8 @@ impl TestSession {
     /// only, after a response to an item that may not be skipped, and once
     /// the minimum time of each timed unit it leaves has passed; it needs
     /// the current item restored, and every item where
-    /// [`TestSession::items_needed`] says so. In one navigated in nonlinear
+    /// [`TestSession::items_needed`] says so, though the minimum time of the
+    /// current item holds it without them. In one navigated in nonlinear
     /// mode, it is to an item of the part, and needs the items it leaves and
     /// reaches restored, or, to the next item, into an adaptive section that
     /// waits there for a stage, and needs every item, whose results the
@@ -85,21 +86,24 @@ impl TestSession {
         if !content.simultaneous(&self.test_part) {
             self.require_responded(content, self.position)?;
         }
-        self.require_minimum(content, at, &[Unit::Item(self.position)])?;
-        if self.forward_needs_every_item(content) {
-            self.require_all_restored(content)?;
-        }
+        let item = self.require_minimum(content, at, &[Unit::Item(self.position)]);
+        let restored = if self.forward_needs_every_item(content) {
+            self.require_all_restored(content)
+        } else {
+            Ok(())
+        };
         // Which of the sections, the part, and the test the move leaves
         // depends on where its branch rules and pre-conditions lead, so a
         // minimum time that holds one of them is checked by making the move
         // on a copy.
         let mut groups = vec![Unit::Test, Unit::Group(self.test_part.clone())];
         groups.extend(self.current_sections(content).into_iter().map(Unit::Group));
-        if self.require_minimum(content, at, &groups).is_err() {
+        if restored.is_ok() && self.require_minimum(content, at, &groups).is_err() {
             let mut moved = self.clone();
             moved.forward(content, at)?;
             self.require_minimums(content, at, &moved)?;
         }
+        item.and(restored)?;
         Ok(Destination::Forward)
     }
 

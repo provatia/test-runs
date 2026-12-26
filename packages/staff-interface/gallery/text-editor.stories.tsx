@@ -8,7 +8,7 @@ import {
   TextEditor,
   type TextEditorProps,
 } from "../src/screens/item-bank/question/text/text-editor.tsx";
-import { FocusFrame } from "./support.tsx";
+import { DrawingFrame, FocusFrame } from "./support.tsx";
 
 /** The editor in the strings of a screen in English, which holds its text. */
 function Editor(props: TextEditorProps) {
@@ -72,6 +72,18 @@ export const Markup: Story = {
   },
 };
 
+/** A picture drawn for a light page, and below the text what it shows. */
+export const Picture: Story = {
+  render: (args) => (
+    <DrawingFrame>
+      <Editor {...args} />
+    </DrawingFrame>
+  ),
+  args: {
+    value: '<p><img src="pendulum.svg" alt="A pendulum held aside"/></p>',
+  },
+};
+
 /** A text of one line, such as an option. */
 export const Line: Story = {
   args: { label: "Option A", value: "Mars", isLine: true },
@@ -80,4 +92,12 @@ export const Line: Story = {
 /** A text in a language written from right to left. */
 export const RightToLeft: Story = {
   args: { language: "ar", value: "<p>ما الكوكب المعروف بالكوكب الأحمر؟</p>" },
+};
+
+/** A paragraph, a word, and an item of a list in another language each. */
+export const OtherLanguages: Story = {
+  args: {
+    value:
+      '<p>Read this sentence.</p><p xml:lang="ar" dir="rtl">ذَهَبَ أَحْمَدُ إِلَى الْمَكْتَبَةِ.</p><p>What does <span xml:lang="ar" dir="rtl">الْمَكْتَبَةِ</span> mean, <span xml:lang="id" dir="ltr">perpustakaan</span> or something else?</p><ol><li>library</li><li xml:lang="ar" dir="rtl">مكتبة</li></ol>',
+  },
 };

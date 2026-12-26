@@ -39,6 +39,9 @@ export class ProvatiaSaveIndicator extends LocalizedElement {
       :host {
         color: var(--provatia-semantic-color-text-muted);
         font-size: var(--provatia-semantic-font-size-small);
+        /* Beside the time, whose names go on in the next line, its words stay
+           whole. */
+        overflow-wrap: normal;
       }
       :host([state="unsaved"]) {
         color: var(--provatia-semantic-color-status-error);

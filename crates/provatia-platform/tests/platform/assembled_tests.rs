@@ -158,6 +158,38 @@ fn a_pass_mark_is_declared_below_the_total_and_decided_after_every_score() {
     assert_eq!(last.identifier.as_str(), "PASS");
 }
 
+/// platform/test-assembly#Questions of equal worth drawn
+#[test]
+fn a_draw_of_items_of_equal_worth_has_the_maximum_that_every_candidate_can_reach() {
+    let mut assembly: Assembly =
+        serde_json::from_value(assembly(2, &json!({}))).expect("an assembly");
+    assembly.identify(HashSet::new());
+    let placed = ["items/q1.xml", "items/q2.xml", "items/q3.xml"].map(|path| PlacedItem {
+        item: ItemId::from(ITEM.to_owned()),
+        version: 1,
+        path: path.to_owned(),
+    });
+
+    let document = qti_document::document(
+        Identifier::from_static("drawn"),
+        &assembly,
+        (&placed, &[]),
+        &Maxima::of(&assembly, &[], &[Some(1.0); 3]),
+        None,
+    );
+
+    let test = AssessmentTest::read(&document).expect("a test");
+    assert_eq!(
+        maxima(&test),
+        [
+            ("SCORE", Some(2.0)),
+            ("P1", Some(2.0)),
+            ("S1", Some(1.0)),
+            ("S2", Some(1.0)),
+        ]
+    );
+}
+
 /// The identifier, the label, and the maximum of an outcome.
 type DeclaredScore = (String, Option<String>, Option<f64>);
 
@@ -443,6 +475,7 @@ fn identifiers_generated_beside_stated_ones_are_unique_within_the_test() {
     assert_eq!(references, ["I2", "I3", "I4"]);
 }
 
+/// platform/test-assembly#Questions of unequal worth drawn
 #[test]
 fn an_assembled_document_is_valid_and_names_each_item_by_its_path() {
     let mut assembly: Assembly =
@@ -481,7 +514,7 @@ fn an_assembled_document_is_valid_and_names_each_item_by_its_path() {
             ("S1", None),
             ("S2", Some(0.5))
         ],
-        "a section that selects has no maximum, nor what holds it"
+        "a section that draws one of two of unequal worth has no maximum, nor what holds it"
     );
     let references: Vec<(&str, &str)> = test
         .item_refs()
@@ -504,8 +537,6 @@ fn refused_pass_marks() -> Vec<(Value, &'static str)> {
     named_pass["qti_identifier"] = json!("PASS");
     let mut section_in_thousandths = one_item();
     section_in_thousandths["pass_score"] = json!(1.005);
-    let mut section_with_least = one_item();
-    section_with_least["pass_score"] = json!(1);
     let labelled = |parts: Value| assembly(1, &json!({ "pass_label": "Passed", "parts": parts }));
     vec![
         (
@@ -516,13 +547,8 @@ fn refused_pass_marks() -> Vec<(Value, &'static str)> {
             labelled(json!([part(&json!([section_in_thousandths]))])),
             "/parts/0/sections/0/pass_score",
         ),
-        (
-            assembly(1, &json!({ "parts": [part(&json!([section_with_least]))] })),
-            "/pass_label",
-        ),
         (labelled(json!([named_pass])), "/parts/0/qti_identifier"),
         (labelled(json!([part(&json!([one_item()]))])), "/pass_label"),
-        (assembly(1, &json!({ "pass_score": 1 })), "/pass_label"),
         (
             assembly(1, &json!({ "pass_score": 1, "pass_label": "" })),
             "/pass_label",
@@ -577,7 +603,10 @@ fn refused_rules() -> Vec<(Value, &'static str)> {
 
 /// The rules of a test part are taken by a section that states none, and
 /// what neither states is left to QTI's default, but that explanations and
-/// solutions may be shown.
+/// solutions may be shown. The first letter of instructions says in which
+/// direction they run.
+///
+/// platform/test-assembly#Instructions in Arabic
 #[test]
 fn what_an_assembly_states_is_stated_in_the_words_of_qti() {
     let mut stated = assembly(1, &json!({ "least_time_seconds": 60 }));
@@ -600,7 +629,7 @@ fn what_an_assembly_states_is_stated_in_the_words_of_qti() {
         r#"<qti-time-limits min-time="60" max-time="5400"/>"#,
         r#"<qti-item-session-control max-attempts="0" show-feedback="true" allow-review="false" show-solution="false" allow-comment="true" validate-responses="true"/>"#,
         r#"<qti-item-session-control allow-skipping="false"/>"#,
-        r#"<qti-rubric-block view="candidate" use="instructions"><qti-content-body><p>Work &amp; think.</p></qti-content-body></qti-rubric-block>"#,
+        r#"<qti-rubric-block view="candidate" use="instructions" dir="auto"><qti-content-body><p>Work &amp; think.</p></qti-content-body></qti-rubric-block>"#,
     ] {
         assert_eq!(
             document.matches(written).count(),
@@ -642,68 +671,6 @@ fn refused_question_sets() -> Vec<(Value, &'static str)> {
         (
             assembly(1, &json!({ "parts": [set_named_as_part] })),
             "/parts/0/sections/0/qti_identifier",
-        ),
-    ]
-}
-
-/// Each assembly with a member that a template's document alone can state, or
-/// that a part leaves to the test or its sections, and that member.
-fn members_stated_elsewhere() -> Vec<(Value, &'static str)> {
-    let table = json!([{ "points": 0, "score": 200 }]);
-    let converted = json!([{ "of": [{ "part": 0 }], "table": table }]);
-    let of_unit = |place: &str, member: &str| {
-        let mut assembly = assembly(1, &json!({ "parts": [part(&json!([one_item()]))] }));
-        let unit = assembly.pointer_mut(place).expect("a unit of the test");
-        unit[member] = json!(60);
-        assembly
-    };
-    let mut explained = assembly(1, &json!({}));
-    explained["parts"][0]["rules"] = json!({ "explanations_shown": "after_test" });
-    vec![
-        (
-            assembly(1, &json!({ "converted_scores": converted })),
-            "/converted_scores",
-        ),
-        (
-            assembly(1, &json!({ "score_table": table })),
-            "/score_table",
-        ),
-        (
-            of_unit("/parts/0", "least_time_seconds"),
-            "/parts/0/least_time_seconds",
-        ),
-        (
-            of_unit("/parts/0/sections/0", "least_time_seconds"),
-            "/parts/0/sections/0/least_time_seconds",
-        ),
-        (
-            of_unit("/parts/0/sections/0/items/0", "least_time_seconds"),
-            "/parts/0/sections/0/items/0/least_time_seconds",
-        ),
-        (
-            of_unit("/parts/0/sections/0/items/0", "time_limit_seconds"),
-            "/parts/0/sections/0/items/0/time_limit_seconds",
-        ),
-        (
-            of_unit("/parts/0", "navigation_mode"),
-            "/parts/0/navigation_mode",
-        ),
-        (explained, "/parts/0/rules/explanations_shown"),
-        (
-            of_unit("/parts/0", "time_limit_seconds"),
-            "/parts/0/time_limit_seconds",
-        ),
-        (of_unit("/parts/0", "instructions"), "/parts/0/instructions"),
-        (of_unit("/parts/0", "pass_score"), "/parts/0/pass_score"),
-        (of_unit("", "candidate_label"), "/candidate_label"),
-        (of_unit("", "scores_by_topic"), "/scores_by_topic"),
-        (
-            of_unit("/parts/0", "candidate_label"),
-            "/parts/0/candidate_label",
-        ),
-        (
-            of_unit("/parts/0/sections/0", "candidate_label"),
-            "/parts/0/sections/0/candidate_label",
         ),
     ]
 }
@@ -867,7 +834,6 @@ async fn an_assembly_out_of_its_bounds_is_refused_naming_the_member() {
     for (request, field) in [
         refused_assemblies(),
         refused_times(),
-        members_stated_elsewhere(),
         refused_question_sets(),
         refused_pass_marks(),
         refused_scores_shown(),

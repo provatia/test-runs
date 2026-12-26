@@ -6,9 +6,9 @@ use serde_json::{Value, json};
 
 use crate::support::{KERNEL, published_entries};
 
-/// `count` identifiers of the prefix `prefix`, each another.
-fn identifiers(prefix: &str, count: usize) -> Vec<String> {
-    (1..=count)
+/// A thousand and one identifiers of the prefix `prefix`, each another.
+fn identifiers(prefix: &str) -> Vec<String> {
+    (1..=1_001)
         .map(|number| format!("{prefix}_{number:026}"))
         .collect()
 }
@@ -21,42 +21,37 @@ async fn a_request_that_names_more_than_its_bound_is_refused_naming_the_member()
         .staff_session(organization, "rina@example.org", &[Role::Administrator])
         .await;
     let examination = format!("/v1/examinations/{examination}");
-    let items: Vec<Value> = identifiers("itm", 101)
+    let items: Vec<Value> = identifiers("itm")
         .into_iter()
         .map(|item| json!({ "item": item, "version": 1 }))
         .collect();
-    let (records, entries) = (identifiers("cnd", 1_001), identifiers("ent", 1_001));
-    let group = format!("/v1/groups/{}/members", identifiers("grp", 1)[0]);
-    for (path, member, body, bound) in [
+    let (records, entries) = (identifiers("cnd"), identifiers("ent"));
+    let group = format!("/v1/groups/{}/members", identifiers("grp")[0]);
+    for (path, member, body) in [
         (
             format!("{examination}/entries"),
             "/candidate_records",
             json!({ "candidate_records": records }),
-            "1000",
         ),
         (
             group,
             "/candidate_records",
             json!({ "candidate_records": records }),
-            "1000",
         ),
         (
             format!("{examination}/admission"),
             "/entries",
             json!({ "entries": entries }),
-            "1000",
         ),
         (
             format!("{examination}/release"),
             "/entries",
             json!({ "entries": entries }),
-            "1000",
         ),
         (
             "/v1/exports".to_owned(),
             "/items",
             json!({ "items": items }),
-            "100",
         ),
     ] {
         let refused = instance.post(&path, &session, &body).await;
@@ -64,6 +59,6 @@ async fn a_request_that_names_more_than_its_bound_is_refused_naming_the_member()
         let problem: Value = refused.json();
         assert_eq!(problem["errors"][0]["field"], member, "{problem}");
         let detail = problem["errors"][0]["detail"].as_str().expect("a detail");
-        assert!(detail.contains(&format!("1 to {bound} ")), "{detail}");
+        assert!(detail.contains("1 to 1000 "), "{detail}");
     }
 }

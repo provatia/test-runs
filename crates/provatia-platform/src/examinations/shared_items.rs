@@ -15,6 +15,9 @@ use crate::id::{ExaminationId, OrganizationId};
 /// How many of the items shared with another examination are named.
 const NAMED: usize = 3;
 
+/// How many of the examinations that share items are listed.
+const LISTED: usize = 20;
+
 /// Another examination that can present items of an examination.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct SharedItems {
@@ -62,9 +65,10 @@ pub(crate) async fn insert(
     Ok(())
 }
 
-/// Each other examination, published or closed, that can present an item of
-/// `described`, the description of the test version of `examination`, in order
-/// of identifier, with the titles of the first of those items where `named`.
+/// The other examinations, published or closed, that can present an item of
+/// `described`, the description of the test version of `examination`: the
+/// [`LISTED`] that open last, the last first, with the titles of the first of
+/// those items where `named`.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     examination: &Examination,
@@ -79,14 +83,17 @@ pub(crate) async fn list(
          FROM examination_items AS item
          JOIN examinations AS other USING (organization_id, examination_id)
          WHERE item.qti_identifier = ANY ($2) AND item.examination_id <> $1
-         GROUP BY item.examination_id, other.title, other.test_id, other.test_version
-         ORDER BY item.examination_id",
+         GROUP BY item.examination_id, other.title, other.test_id, other.test_version,
+                  other.opens_at
+         ORDER BY other.opens_at DESC, item.examination_id DESC
+         LIMIT $6",
     )
     .bind(examination.id)
     .bind(items_of(described))
     .bind(settings.test.to_string())
     .bind(settings.test_version)
     .bind(i32::try_from(NAMED).expect("few items are named"))
+    .bind(i64::try_from(LISTED).expect("few examinations are listed"))
     .fetch_all(transaction)
     .await?;
     let titles: HashMap<&str, &str> = described

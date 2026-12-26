@@ -19,7 +19,7 @@ stateDiagram-v2
 `GET /v1/attempts/<attempt>/result` returns the result as of its current revision:
 
 ```json
-{ "id": "res_01m92qmjeefkqam8aff9fwv862", "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "candidate": "candidate-7f3a", "preview": false, "status": "final", "revision": 1, "reason": "completion", "change": null, "revised_at": "2026-12-05T09:12:51.918Z", "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "outcome_processing_stopped": false, "items": [ { "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "delivered_version": 1, "scored_version": 1, "outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }, "template_values": {}, "comment": null, "num_attempts": 1, "duration": 42.5 } ], "sections_cut_short": [], "created_at": "2026-12-05T09:12:51.918Z" }
+{ "id": "res_01m92qmjeefkqam8aff9fwv862", "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "candidate": "candidate-7f3a", "preview": false, "status": "final", "revision": 1, "reason": "completion", "change": null, "revised_at": "2026-12-05T09:12:51.918Z", "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "outcome_processing_stopped": false, "items": [ { "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "delivered_version": 1, "scored_version": 1, "outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }, "template_values": {}, "comment": null, "num_attempts": 1, "duration": 42.5 } ], "unopened_items": { "I2": { "SCORE": { "base": { "float": 0.0 } } }, "I3": { "SCORE": { "base": { "float": 0.0 } } } }, "sections_cut_short": [], "annulled_items": [], "created_at": "2026-12-05T09:12:51.918Z" }
 ```
 
 | Member | Holds |
@@ -29,20 +29,22 @@ stateDiagram-v2
 | `status` | `pending_external_scoring` while an item, or the test, awaits the score of an outcome it declares as externally scored, or its [processing stopped](#processing-that-stopped), and `final` otherwise |
 | `revision` | The number of the current revision. The first is written at completion; each later change adds one, and none ever changes |
 | `reason`, `revised_at` | Why the revision was made, and when: `completion` for the first, `external_score` and `external_score_corrected` for a [score](#external-scores), and `rescored` for the versions a [rescoring](deliveries.md#rescoring-a-delivery) scored it with, an item it left out, or processing that stopped |
-| `change` | What the revision changed, null for the first, its `kind` naming what: `external_score`, with the `scorer`, the `explanation`, where they gave one, and the `scores`, each with the item's `key`, absent for an outcome of the test, the `outcome`, and the `value` as the outcome took it; or `rescoring`, with the `replacements` the item sessions were re-evaluated against, each an item and its version |
+| `change` | What the revision changed, null for the first, its `kind` naming what: `external_score`, with the `scorer`, the `explanation`, where they gave one, and the `scores`, each with the item's `key`, absent for an outcome of the test, the `outcome`, and the `value` as the outcome took it; or `rescoring`, with the `replacements` the item sessions were re-evaluated against, each an item and its version, and none for an item [annulled](deliveries.md#annulling-an-item) |
 | `scored_test_version` | The version of the test whose scoring gave the test's outcomes: the delivered one, until a [rescoring](deliveries.md#rescoring-a-delivery) puts that of another in place |
 | `test_outcomes` | The test's outcome variables, each in the JSON binding of QTI values |
 | `awaiting_scores` | The test's outcomes declared externally scored that await their [score](#external-scores), in the order declared |
 | `unsettled_outcomes` | The test's outcomes whose value rests on a score still awaited, of an item or of the test, in the order declared: those of `awaiting_scores`, and each that a rule of outcome processing reads from such a score, or from an item's outcome that counts one, or sets where one decides whether it does. An item's score is 0 until its scorer gives it, so a total that counts it is no result yet. An item whose [processing stopped](#processing-that-stopped) awaits its scores too, and where the test's outcome processing stopped, every outcome of the test does |
 | `outcome_processing_stopped` | Whether the test's [outcome processing stopped](#processing-that-stopped) |
-| `items` | Each item presented, in the order the test presents them: its `key`, as the [candidate endpoints](candidate.md) name it; the `item`; the `delivered_version`, which the candidate was shown, and the `scored_version`, whose processing gave the outcomes, which differ once a [rescoring](deliveries.md#rescoring-a-delivery) has replaced the item; `left_out`, only where the last rescoring of the item left it as it was, with the `version` it was rescored with and the [`reason`](deliveries.md#rescoring-a-delivery), `several_adaptive_attempts`, `other_values`, or `score_out_of_range`; `stopped_processing`, only where its `template` or `response` [processing stopped](#processing-that-stopped); its outcome variables; `awaiting_scores`, those of them declared externally scored that await their [score](#external-scores), which tells an essay nobody has marked from one given 0; the candidate's responses; the values its template processing gave the attempt, of which a rescoring changes none the candidate was shown; the candidate's comment or null; `num_attempts`, QTI's `numAttempts`; and the time spent on it, in seconds. An item never presented is not listed. A file response carries the `id` of the [candidate file](#candidate-files) |
+| `items` | Each item presented, in the order the test presents them: its `key`, as the [candidate endpoints](candidate.md) name it; the `item`; the `delivered_version`, which the candidate was shown, and the `scored_version`, whose processing gave the outcomes, which differ once a [rescoring](deliveries.md#rescoring-a-delivery) has replaced the item; `left_out`, only where the last rescoring of the item left it as it was, with the `version` it was rescored with and the [`reason`](deliveries.md#rescoring-a-delivery), `several_adaptive_attempts`, `other_values`, or `score_out_of_range`; `stopped_processing`, only where its `template` or `response` [processing stopped](#processing-that-stopped); its outcome variables; `awaiting_scores`, those of them declared externally scored that await their [score](#external-scores), which tells an essay nobody has marked from one given 0; `unsettled_outcomes`, those whose value rests on such a score or on processing that stopped, as a `SCORE` that adds up what a scorer gives for content and for language; the candidate's responses; the values its template processing gave the attempt, of which a rescoring changes none the candidate was shown; the candidate's comment or null; `num_attempts`, QTI's `numAttempts`; and the time spent on it, in seconds. A file response carries the `id` of the [candidate file](#candidate-files) |
+| `unopened_items` | The outcome variables of each item the attempt was given and its candidate never opened, by its `key`, as its processing leaves them without a response, so that a client can count every item given. An item that a pre-condition or a branch rule passed over is in neither, nor is one without a question that was never opened |
 | `sections_cut_short` | The QTI identifier of each adaptive section a CAT engine failure cut short, in the order cut: the engine failed for the whole retry period, and the section ended with the items it had presented |
+| `annulled_items` | The items [annulled](deliveries.md#annulling-an-item) whose highest score the candidate has, opened or not |
 
 An attempt that is not completed has no result, and the request is answered as not found.
 
 ## Processing that stopped
 
-One run of an item's template or response processing, or of the test's outcome processing, may do a [bounded amount of work](../../crates/provatia-qti-runtime/README.md#limits), over a thousand times the most measured on the reference simulations, the conformance fixtures, and the public examples of 1EdTech. A run that would do more stops and sets nothing, so the outcomes are no score of the responses, and the result stays `pending_external_scoring`:
+One run of an item's template or response processing, or of the test's outcome processing, may do a [bounded amount of work](../../crates/provatia-qti-runtime/README.md#limits), over a thousand times the most measured on the reference simulations, the conformance fixtures, and the public examples of 1EdTech. A run that would do more stops and sets nothing, so the outcomes are no score of the responses, and the result stays `pending_external_scoring`. [Annulling](deliveries.md#annulling-an-item) an item whose processing stopped scores it too:
 
 | Stopped | The outcomes hold | What scores the attempt |
 |---|---|---|
@@ -60,7 +62,7 @@ One run of an item's template or response processing, or of the test's outcome p
 | `attempts` | Only the results of these attempts, at most 100 identifiers separated by commas, so that a client reads those of a page of its own together, following `next_cursor` as in any list; an attempt of another delivery, or not completed, has none |
 | `status` | Only results with this status, as `pending_external_scoring` for those without all their scores |
 
-With `items=false`, each result comes without its `items`. They are nearly all of a result, so a client that needs only the test's outcomes reads its list far sooner without them.
+With `items=false`, each result comes without its `items` and `unopened_items`. They are nearly all of a result, so a client that needs only the test's outcomes reads its list far sooner without them.
 
 The results of the start page's candidate in the delivery of the planets test:
 
@@ -94,9 +96,9 @@ api "$PROVATIA_URL/v1/attempts/$answered/result/answers" \
 |---|---|
 | `number`, `last_number` | The number of the item's first question, and of its last where it holds several, as the item view states them; absent for an item without a question |
 | `version` | The number of the item version that scored it or, of one not opened, would have |
-| `opened` | Whether the candidate opened it. The result lists an item opened, and no other |
+| `opened` | Whether the candidate opened it: the result lists an item opened among its `items`, and any other among its `unopened_items` |
 | `maximum_score` | The greatest value that version declares its `SCORE` normally takes, where it does |
-| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none is declared, its responses match the correct ones; absent for an item without a correct response |
+| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none is declared, its responses match the correct ones; absent for an item without a correct response, for one annulled, and while its `SCORE` is awaited |
 | `chosen_labels`, `correct_labels` | The labels of the choices chosen and of the right ones, as the candidate saw them, of an item opened whose only interaction is a choice with labels |
 | `correct_responses` | The correct response of each response variable of an item opened, NULL where it has none |
 
@@ -249,7 +251,7 @@ api "$PROVATIA_URL/v1/attempts/$essay_attempt/result/revisions/2" \
   jq --exit-status '.items[0].outcomes.SCORE.base.float == 4' >/dev/null
 ```
 
-A [rescoring](deliveries.md#rescoring-a-delivery) of the delivery adds a revision with the reason `rescored` to each result that another version then scores or an item of which it leaves out, and none to the others.
+A [rescoring](deliveries.md#rescoring-a-delivery) of the delivery adds a revision with the reason `rescored` to each result that another version then scores, that has the points of an item annulled, or an item of which it leaves out, and none to the others.
 
 ## Candidate files
 

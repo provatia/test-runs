@@ -30,9 +30,9 @@ pub(super) async fn draw(
     draw.finish().ok_or_else(|| too_many_entries(examination))
 }
 
-/// A draw of numbers of which some may be taken. None is drawn twice, and
-/// each time some were taken twice as many are drawn, so the last ones left
-/// are found within a few times.
+/// A draw of numbers of which some may be taken. None is drawn twice. After
+/// each look that leaves too few, twice as many are drawn, so that the last
+/// ones left are found within a few looks.
 struct Draw {
     /// The numbers not drawn yet.
     undrawn: Vec<i32>,

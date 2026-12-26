@@ -12,12 +12,14 @@ import {
   open,
   option,
   publishExamination,
+  question,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { kindsOfPackage, take } from "../../steps/take.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
 import { admissionRuns } from "../steps/delivery.ts";
 import { detailsRun, expectOptions } from "../steps/question-screen.ts";
+import { resultLaterRun } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
 test.use({ timezoneId: TIME_ZONE });
@@ -49,25 +51,21 @@ async function answerFinally(page: Page, label: string): Promise<void> {
 
 /** Expects a press on `B` to leave the final answer `A` of the question shown. */
 async function expectFinal(page: Page): Promise<void> {
-  await option(page, "B")
-    .click({ timeout: 2_000 })
-    .catch(() => undefined);
+  await option(page, "B").click({ force: true });
   await expect(option(page, "A")).toBeChecked();
   await expect(option(page, "B")).not.toBeChecked();
 }
 
 /**
  * Expects the question shown in a part without a list of its questions to
- * be question `number`, by its prompt, within `timeout` milliseconds.
+ * be question `number`, within `timeout` milliseconds.
  */
 async function expectShown(
   page: Page,
   number: number,
   timeout = 5_000,
 ): Promise<void> {
-  await expect(
-    page.getByText(new RegExp(`^Soal nomor ${String(number)}: `)),
-  ).toBeVisible({ timeout });
+  await expect(question(page, number)).toBeVisible({ timeout });
 }
 
 /**
@@ -211,10 +209,7 @@ test("a candidate of EPS-TOPIK answers Reading, waits for each recording of List
   });
   await runs.run("listening answer final once chosen", () => expectFinal(ani));
   await runs.run("question held while it plays", async () => {
-    await ani
-      .locator('[part="next"]')
-      .click({ timeout: 2_000 })
-      .catch(() => undefined);
+    await ani.locator('[part="next"]').click({ force: true });
     await expect(
       ani.getByText(/^You can go on in \d+ seconds?, not before\.$/),
     ).toBeVisible();
@@ -231,9 +226,9 @@ test("a candidate of EPS-TOPIK answers Reading, waits for each recording of List
   await citraTakesIt;
 
   // Budi reads his result once released.
+  await closeExamination(second.administrator, second.id);
+  await resultLaterRun(runs, budi, second.codeOf(BUDI));
   await runs.run("result after release", async () => {
-    expect(await budi.locator(".score").count(), "scores at the end").toBe(0);
-    await closeExamination(second.administrator, second.id);
     // Budi's, Citra's, and Dodi's.
     await releaseOthers(second.administrator, second.id, 3);
     await expectResult(budi, second.codeOf(BUDI), "15 of 100");

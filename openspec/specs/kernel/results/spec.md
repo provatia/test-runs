@@ -21,6 +21,21 @@ When an attempt is completed, the kernel SHALL produce a result containing the t
 - **WHEN** an attempt containing a candidate file is completed
 - **THEN** the item's result references the file, and a client can retrieve it
 
+### Requirement: Items never opened
+Beside the items presented, the result SHALL hold, by its key, the outcome variables of each item the attempt was given ("Answers of an attempt") and its candidate never opened, as its processing leaves them without a response, so that a client counts every item given from one result. They SHALL be left out where a client lists results without their items.
+
+#### Scenario: Time that runs out at the first question
+- **WHEN** an attempt of three questions, whose third declares the outcome `DIFFICULTY` with the default value 1.5, and of a test part whose pre-condition does not hold ends while its candidate is at the first
+- **THEN** the result lists the first question as presented, holds the outcomes of the second and the third as never opened, the third's with `SCORE` 0 and `DIFFICULTY` 1.5, and names nothing of that test part
+
+#### Scenario: Question never opened that is rescored
+- **WHEN** the delivery is rescored with a version of that third question whose `DIFFICULTY` has the default value 0.5
+- **THEN** the result gains a revision in which its `DIFFICULTY` is 0.5
+
+#### Scenario: Question never opened that is annulled
+- **WHEN** an item worth 5 points, which the candidate of a completed attempt was given and never opened, is annulled
+- **THEN** its `SCORE` is 5 among the items never opened
+
 ### Requirement: Result status
 A result SHALL have the status `pending_external_scoring` while any externally scored outcome of any item, or of the test, awaits its external score, or processing of one has stopped ("Processing that stopped"), and the status `final` otherwise. Its status and revisions change as shown, with the event each change records:
 
@@ -54,7 +69,7 @@ A result SHALL name the test outcomes whose value rests on a score still awaited
 - **THEN** the result names the three as not settled, and none once both scores are accepted
 
 ### Requirement: Scores an item awaits
-A result SHALL name, of each item, the outcomes declared externally scored that await their score, so that a client tells an essay nobody has marked from one that was given 0.
+A result SHALL name, of each item, the outcomes declared externally scored that await their score, and those whose value rests on one (`specs/qti/item-processing` "Outcomes of an item that rest on an awaited score") or on processing that stopped, so that a client tells an essay nobody has marked from one that was given 0.
 
 #### Scenario: Essay not yet marked
 - **WHEN** an attempt of an essay and a choice question is completed
@@ -64,8 +79,12 @@ A result SHALL name, of each item, the outcomes declared externally scored that 
 - **WHEN** a scorer gives that essay the score 0
 - **THEN** the current revision names nothing as awaited by the essay, and the first still names `SCORE`
 
+#### Scenario: Essay scored by two criteria
+- **WHEN** the `SCORE` of an essay is the sum of `CONTENT` and `LANGUAGE`, which a person gives, and a scorer gives `CONTENT` and then `LANGUAGE`
+- **THEN** the result names `SCORE` as resting on an awaited score before the first and between the two, and not after them
+
 ### Requirement: Processing that stopped
-Where the template or response processing of an item presented, or the test's outcome processing, stopped at the bound on its work (`specs/qti/item-processing` "Stopped processing is said"), the result SHALL name which of the item's processing stopped, or say that the test's did, since its outcomes are then no score of the responses. Rescoring the delivery with a version of the item whose processing ends SHALL score it.
+Where the template or response processing of an item presented, or the test's outcome processing, stopped at the bound on its work (`specs/qti/item-processing` "Stopped processing is said"), the result SHALL name which of the item's processing stopped, or say that the test's did, since its outcomes are then no score of the responses. Rescoring the delivery with a version of the item whose processing ends, or annulling the item, SHALL score it.
 
 #### Scenario: Item whose processing stopped
 - **WHEN** a candidate answers right an item whose response processing scores the answer and then repeats a text past the bound on its work, and completes the attempt
@@ -74,6 +93,10 @@ Where the template or response processing of an item presented, or the test's ou
 #### Scenario: Item scored by a version whose processing ends
 - **WHEN** that delivery, in which another candidate answered wrong, is rescored with a version of the item that repeats the text once
 - **THEN** both results become `final` and name no processing, the first with `SCORE` 1 and the second with 0, and each records `result.finalized`
+
+#### Scenario: Annulled item whose processing stopped
+- **WHEN** a candidate answers wrong an item worth 5 points whose template processing stopped, completes the attempt, and the item is then annulled
+- **THEN** the result goes from `pending_external_scoring`, with the item's template processing named as stopped, to `final`, with a `SCORE` of 5 and no processing named
 
 #### Scenario: Test whose outcome processing stopped
 - **WHEN** an attempt is completed whose test sums the scores of its items and then repeats a text past the bound on its work
@@ -129,15 +152,30 @@ The kernel SHALL return to a client any item of a result in a requested QTI view
 - **THEN** the kernel returns the item with its choices in the order the candidate saw, and without its correct response
 
 ### Requirement: Answers of an attempt
-The kernel SHALL return to a client each item a completed attempt was given, in the order of their numbers, whether the candidate opened it, the greatest score it declares, and, of one opened with a declared correct response, that response, whether the answer was right, and the labels of the choices chosen and of the right ones as the candidate saw them. An answer is right when its score is the greatest declared or, where none is, when it matches. An item a rule passed over SHALL be left out.
+The kernel SHALL return to a client each item a completed attempt was given, in the order of their numbers, whether the candidate opened it, the greatest score it declares, and, of one opened with a declared correct response, that response, whether the answer was right, and the labels of the choices chosen and of the right ones as the candidate saw them. An item a rule passed over SHALL be left out.
 
 #### Scenario: Wrong choice and a question never opened
 - **WHEN** a candidate chooses the choice shown as A of the first of three questions, whose right choice is shown as B and which is worth 1 point, and the attempt ends before they open the others
 - **THEN** the first is opened and not right, with the label A chosen and B right, and the others are not opened, each with the greatest score it declares
 
+#### Scenario: Labels of a rescored question
+- **WHEN** a question whose choices the candidate saw as A, B, and C, and of which they chose B, is rescored with a version that calls them 1, 2, and 3 and makes the first the right one
+- **THEN** the answers name B as chosen and A as right
+
+### Requirement: Right answers
+An answer to an item with a declared correct response SHALL be right when its score is the greatest the item declares or, where it declares none, when it matches that response. While its score is awaited, or once the item is annulled, the kernel SHALL say neither that it is right nor that it is not.
+
 #### Scenario: Another spelling that earns every point
 - **WHEN** a candidate answers `mars` to a question whose correct response is `Mars` and whose scoring gives `mars` its greatest score
 - **THEN** the answer is right
+
+#### Scenario: Answer that a person marks
+- **WHEN** a candidate gives the correct response to a question that a person marks out of 5 points, and completes the attempt
+- **THEN** nothing says whether the answer is right until it has its score, and then it is right with 5 points and not with 3
+
+#### Scenario: Answer to an annulled question
+- **WHEN** a question that a candidate answered wrong is annulled
+- **THEN** its answer is given with the right one, and is said to be neither right nor wrong
 
 ### Requirement: External scoring
 The kernel SHALL accept from a client, in one request, the values one scorer, named by an opaque identifier, gives 1 to 100 outcomes of a result, each of an item or of the test, declared `human` or `externalMachine`, and named once. It SHALL refuse a value for any other outcome, one that does not match the outcome's base type, a float that is not finite (`NaN`, `INF`, `-INF`), and one outside its declared minimum and maximum.
@@ -282,6 +320,47 @@ The kernel SHALL refuse with 422 to rescore a delivery with a version of its tes
 - **WHEN** a delivery is rescored with a version of its test that no longer declares the outcome `LISTENING`
 - **THEN** the kernel refuses, naming `LISTENING`
 
+### Requirement: Annulling an item
+The kernel SHALL rescore a delivery by annulling an item of it, which names no version: each attempt that was given the item, opened or not, SHALL have the points of the version that scores the delivery (`specs/qti/test-processing` "Annulled item"), one open meanwhile or started later once it completes. No attempt SHALL be shown the item otherwise. The result of each SHALL name the item among those annulled, and call its answer neither right nor wrong.
+
+#### Scenario: Question without a right answer
+- **WHEN** an item worth 5 points is annulled in a delivery of four completed attempts, of which one answered it right, one wrong, one left it empty, and one ended before it
+- **THEN** each has its 5 points, and each result names the item as annulled in a revision, that of the first with the score it had
+
+#### Scenario: Question on another route
+- **WHEN** a completed attempt branched past the item that is annulled
+- **THEN** its result gains no revision
+
+#### Scenario: Attempts open and started as an item is annulled
+- **WHEN** an item is annulled while an attempt that answered it wrong is open, and another starts afterwards and answers it wrong
+- **THEN** both have its points once they complete, and their results name it as annulled
+
+#### Scenario: Item that an earlier rescoring left out
+- **WHEN** a version of a templated item prints another number than an attempt was shown, so that a rescoring leaves the item out of it, and the item is then annulled
+- **THEN** the attempt has the points of the item, and its result no longer names the version it was left out of
+
+### Requirement: Items that are not annulled
+The kernel SHALL refuse to annul an item that the test version does not pin, one annulled already, and one that cannot be (`specs/qti/test-processing` "Annulled item"), naming the outcome that keeps it from being annulled. Before, it SHALL tell a client with `deliveries:read` how many candidates were given the item, in attempts that are no previews, how many of them in an open one, and the greatest score it declares, or why it cannot be annulled.
+
+#### Scenario: Whom an annulment reaches
+- **WHEN** a client asks what annulling an item worth 5 points reaches, which two completed attempts of one candidate and an open one of another were given, a third candidate branched past, and a preview was given
+- **THEN** the kernel answers 2 candidates, one of them in an open attempt, and 5 points
+
+#### Scenario: Essay annulled
+- **WHEN** a client annuls an essay whose `SCORE` a person gives
+- **THEN** the kernel refuses, naming `SCORE`, and answers a client that asks first that it is scored externally
+
+#### Scenario: Item annulled twice
+- **WHEN** two clients annul the same item at once
+- **THEN** one is accepted, and the other refused
+
+### Requirement: Annulled item that is corrected
+A rescoring with a version of an annulled item, the one that scored it before included, SHALL take the place of the annulment in each attempt that it can score, and leave it in place in any other.
+
+#### Scenario: Version in the place of an annulment
+- **WHEN** an item is annulled, and its delivery is then rescored with the version that scored it before
+- **THEN** each attempt has the score it had before the annulment, and its result no longer names the item as annulled
+
 ### Requirement: Corrected content of a delivery
 The kernel SHALL list, for a delivery, each item whose latest version is later than the one that scores it there and has another document, and its test where the scoring of its latest version, or the points of an item it pins, differ from those in force, the latest stored first, each with that version, its title, when it was stored, and what a rescoring would be refused for. The test SHALL name each conversion table, pass mark, and weight that changed, and the items it replaces.
 
@@ -331,15 +410,11 @@ The kernel SHALL refuse to rescore a delivery with an item version that refers t
 - **THEN** the kernel refuses, naming the version, and no result changes
 
 ### Requirement: Rescoring progress and replacements
-A delivery SHALL report the progress of its rescoring until it ends, and SHALL list the item versions its rescorings put in the place of those its test version pins, the version of its test whose scoring one put in place, and each rescoring accepted, in the order they were accepted, so that a client whose request was not answered learns whether it took effect. An attempt whose stored state cannot be re-evaluated SHALL be skipped and counted in the progress, and the rescoring SHALL still end.
+A delivery SHALL report the progress of its rescoring until it ends, and SHALL list the item versions its rescorings put in the place of those its test version pins, the items annulled, the version of its test whose scoring one put in place, and each rescoring accepted, in their order, so that a client whose request was not answered learns whether it took effect.
 
 #### Scenario: Progress during rescoring
 - **WHEN** a client retrieves a delivery while it is being rescored
 - **THEN** the delivery reports how many attempts have been re-evaluated, how many were skipped, and how many remain
-
-#### Scenario: Attempt that cannot be re-evaluated
-- **WHEN** a delivery is rescored and the stored state of one of its completed attempts cannot be re-evaluated
-- **THEN** that attempt is skipped and counted as skipped, every other completed attempt is re-evaluated, and the end of the rescoring is recorded
 
 #### Scenario: Replacements listed
 - **WHEN** a client retrieves a delivery rescored with version 2 of one of its items
@@ -349,6 +424,10 @@ A delivery SHALL report the progress of its rescoring until it ends, and SHALL l
 - **WHEN** a client retrieves a delivery rescored with version 2 and then with version 3 of one of its items
 - **THEN** the delivery lists version 3 of that item among its replacements, and version 2 and then version 3 among the rescorings accepted
 
+#### Scenario: Annulment listed
+- **WHEN** a client retrieves a delivery rescored with version 2 of one of its items, which was then annulled
+- **THEN** the delivery lists version 2 among its replacements, the item among those annulled, and both among the rescorings accepted
+
 #### Scenario: Corrected scoring listed
 - **WHEN** a client retrieves a delivery of version 1 of a test, rescored with version 3 of the test
 - **THEN** the delivery names version 1 as the test it delivers and version 3 as the one that scores it, and lists that rescoring among those accepted
@@ -356,6 +435,13 @@ A delivery SHALL report the progress of its rescoring until it ends, and SHALL l
 #### Scenario: Answers lost of both kinds
 - **WHEN** the kernel accepts a rescoring with version 2 of the test and then one with version 2 of an item, and neither client receives the answer
 - **THEN** the delivery lists the rescoring with version 2 of the test and then that with version 2 of the item, so that each client finds its own
+
+### Requirement: Attempts that cannot be re-evaluated
+An attempt whose stored state cannot be re-evaluated SHALL be skipped by a rescoring and counted in its progress. The rescoring SHALL still end, and the event of its end SHALL name the attempts skipped, the first 1,000 of them.
+
+#### Scenario: Attempt that cannot be re-evaluated
+- **WHEN** a delivery is rescored and the stored state of one of its completed attempts cannot be re-evaluated
+- **THEN** that attempt is skipped and counted as skipped, every other completed attempt is re-evaluated, and the end of the rescoring is recorded with that attempt named
 
 ### Requirement: Rescoring does not alter what was presented
 Rescoring SHALL change outcomes only, and SHALL NOT change which items an attempt presented, their order, or the path taken through pre-conditions, branch rules, and adaptive sections. An item of a rescored attempt SHALL be shown in a role's view ("Content for scorers and other roles") and in the candidate's review (`specs/kernel/review`) as the candidate saw it, with the asset locations of the version the attempt was delivered, and the outcomes of its re-evaluation.

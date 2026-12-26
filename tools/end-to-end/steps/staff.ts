@@ -6,7 +6,6 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
 import { codeAt, stepAt } from "@provatia/platform-testing/authenticator";
 import { PASSWORD } from "@provatia/platform-testing/staff-members";
-import { clockTime } from "@provatia/platform-testing/staff-screens";
 import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as NEEDS } from "@provatia/staff-interface/strings/access-needs";
 import { ENGLISH as CANDIDATES } from "@provatia/staff-interface/strings/candidates";
@@ -28,9 +27,35 @@ export interface Candidate {
 /** What the essay of the assembled test, its second item, is called. */
 export const ESSAY = EXAMINATIONS.marking.question(2);
 
-/** Presses the button `name` of `page`. */
-async function press(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name, exact: true }).press("Enter");
+/**
+ * Presses the button `name` within `screen` once it is enabled: Playwright
+ * waits for that before a click, and before a key it does not.
+ */
+export async function press(
+  screen: Page | Locator,
+  name: string,
+): Promise<void> {
+  const button = screen.getByRole("button", { name, exact: true });
+  await expect(button).toBeEnabled();
+  await button.press("Enter");
+}
+
+/** Fills the field `name` of `page` with `value`. */
+async function fill(
+  page: Page,
+  name: string,
+  value: string | number,
+): Promise<void> {
+  await page.getByRole("textbox", { name, exact: true }).fill(String(value));
+}
+
+/** Marks the choice `name` of `page`. */
+async function check(
+  page: Page,
+  role: "checkbox" | "radio",
+  name: string,
+): Promise<void> {
+  await page.getByRole(role, { name, exact: true }).check();
 }
 
 /** Expects `page` to say `text` of what was done. */
@@ -38,12 +63,12 @@ async function expectSaid(page: Page, text: string): Promise<void> {
   await expect(page.locator(".staff-toast")).toContainText(text);
 }
 
-/** Confirms the action `name` in the dialog `page` asks about it in. */
-async function confirm(page: Page, name: string): Promise<void> {
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name, exact: true })
-    .press("Enter");
+/**
+ * Confirms the action `name` in the dialog `page` asks about it in, which
+ * ignores a click in its first half second, and no key.
+ */
+export async function confirm(page: Page, name: string): Promise<void> {
+  await press(page.getByRole("alertdialog"), name);
 }
 
 /**
@@ -286,30 +311,57 @@ export function blankOf(page: Page, blank: (typeof BLANKS)[number]): Locator {
 
 /**
  * Has the sentence on `page` open the examination from 10 minutes ago for 2
- * hours by a clock in `timeZone`, with the keyboard.
+ * hours, with the keyboard.
  */
-export async function openNow(page: Page, timeZone: string): Promise<void> {
-  const opens = clockTime(new Date(Date.now() - 10 * 60_000), timeZone);
-  const two = (part: number) => String(part).padStart(2, "0");
+export async function openNow(page: Page): Promise<void> {
+  // As ISO 8601 writes it, by the clock of the browser, which the screen shows.
+  const opens = await page.evaluate(() => {
+    const instant = new Date();
+    instant.setMinutes(instant.getMinutes() - 10 - instant.getTimezoneOffset());
+    return instant.toISOString();
+  });
   await blankOf(page, "day").press("Enter");
   await page
     .getByLabel(EXAMINATIONS.examinations.anotherDay)
-    .fill([opens.year, two(opens.month), two(opens.day)].join("-"));
+    .fill(opens.slice(0, 10));
   await page.keyboard.press("Escape");
   await blankOf(page, "time").press("Enter");
   await page
     .getByLabel(EXAMINATIONS.examinations.anotherTime)
-    .fill(`${two(opens.hour)}:${two(opens.minute)}`);
+    .fill(opens.slice(11, 16));
   await page.keyboard.press("Escape");
   await blankOf(page, "length").press("Enter");
   await press(page, "2 hours");
 }
 
+/** What an examination sets for its candidates, where not as a new one does. */
+export interface ExaminationSettings {
+  /** Whether a candidate is admitted as they enter their access code. */
+  readonly admitsByCode?: boolean;
+  /** Whether a candidate's end waits until every question is answered. */
+  readonly endWaits?: boolean;
+  /** The minutes left when a candidate is warned, where not 5. */
+  readonly warningMinutes?: number;
+  /** Whether every candidate may turn on contrast, larger text, and notes. */
+  readonly offersSupports?: boolean;
+  /** Whether the first option a candidate confirms is their final answer. */
+  readonly finalWhenChosen?: boolean;
+  /** The minutes the start code changes after, where it has one. */
+  readonly startCodeMinutes?: number;
+  /** Whether candidates check their sound and microphone before Start. */
+  readonly checksMicrophone?: boolean;
+  /** The minutes the breaks of a candidate may take, where limited. */
+  readonly breakMinutes?: number;
+  /** How many people mark each response. */
+  readonly markers?: 1 | 2;
+}
+
 /**
  * The invigilator completes the sentence that gives the test `test` to the
- * group `group`, open from 10 minutes ago for 2 hours by a clock in
- * `timeZone`, with `markers` markers of each essay, two within a tolerance
- * of 1 to the higher mark; returns the identifier of the examination, `title`.
+ * group `group`, open from 10 minutes ago for 2 hours, and chooses its
+ * settings: two markers of each essay unless they say one, whose marks may
+ * differ by 1, and the higher counts. Returns the identifier of the
+ * examination, `title`.
  */
 export async function createExamination(
   invigilator: Page,
@@ -317,8 +369,7 @@ export async function createExamination(
     title,
     test,
     group,
-    timeZone,
-    isAutomatic = false,
+    admitsByCode = false,
     endWaits = false,
     warningMinutes,
     offersSupports = false,
@@ -327,258 +378,164 @@ export async function createExamination(
     checksMicrophone = false,
     breakMinutes,
     markers = 2,
-  }: {
+  }: ExaminationSettings & {
     readonly title: string;
     readonly test: string;
     readonly group: string;
-    readonly timeZone: string;
-    /** Whether an entry is admitted as its code is entered. */
-    readonly isAutomatic?: boolean;
-    /** Whether a candidate's end waits until every question is answered. */
-    readonly endWaits?: boolean;
-    /** The minutes left when a candidate is warned, where not 5. */
-    readonly warningMinutes?: number;
-    /** Whether every candidate may turn on contrast, larger text, and notes. */
-    readonly offersSupports?: boolean;
-    /** Whether the first option a candidate confirms is their final answer. */
-    readonly finalWhenChosen?: boolean;
-    /** The minutes the start code changes after, where it has one. */
-    readonly startCodeMinutes?: number;
-    /** Whether candidates check their sound and microphone before Start. */
-    readonly checksMicrophone?: boolean;
-    /** The minutes the breaks of a candidate may take, where limited. */
-    readonly breakMinutes?: number;
-    /** How many people mark each response. */
-    readonly markers?: 1 | 2;
   },
 ): Promise<string> {
+  const { examinations: words } = EXAMINATIONS;
   await invigilator.goto("/examinations/new");
   await blankOf(invigilator, "test").click();
-  const search = invigilator.getByRole("searchbox", {
-    name: EXAMINATIONS.examinations.findTest,
-  });
+  const search = invigilator.getByRole("searchbox", { name: words.findTest });
   await search.fill(test);
-  // Enter asks for the list at once. Both lists show their options in the same
-  // elements, by place: a button found in the list before is pressed as what
-  // the new one has there.
+  // Enter asks for the list at once. An option of the one before becomes the
+  // option at its place in this one, so none is sought until this one is there,
+  // and a click on what has just come in another's place does nothing.
   await search.press("Enter");
+  await expect(invigilator.locator(".staff-options")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
   await invigilator
-    .locator('[aria-busy="false"]')
     .getByRole("button", { name: test, exact: true })
-    .click();
+    .press("Enter");
   await blankOf(invigilator, "takers").click();
-  await invigilator.getByRole("checkbox", { name: group, exact: true }).check();
+  await check(invigilator, "checkbox", group);
   await invigilator.keyboard.press("Escape");
-  await openNow(invigilator, timeZone);
+  await openNow(invigilator);
 
-  await invigilator
-    .locator("summary", { hasText: EXAMINATIONS.examinations.moreSettings })
-    .click();
-  await invigilator
-    .getByRole("textbox", { name: EXAMINATIONS.examinations.title })
-    .fill(title);
-  if (isAutomatic) {
-    await invigilator
-      .getByRole("radio", {
-        name: EXAMINATIONS.examinations.admissions.automatic,
-      })
-      // The control hides the input it draws a circle for.
-      .check({ force: true });
+  await invigilator.locator("summary", { hasText: words.moreSettings }).click();
+  await fill(invigilator, words.title, title);
+  if (admitsByCode) {
+    await check(invigilator, "radio", words.admissions.automatic);
   }
   if (startCodeMinutes !== undefined) {
-    await invigilator
-      .getByRole("textbox", {
-        name: EXAMINATIONS.examinations.startCodeMinutes,
-      })
-      .fill(String(startCodeMinutes));
+    await fill(invigilator, words.startCodeMinutes, startCodeMinutes);
   }
   if (breakMinutes !== undefined) {
-    await invigilator
-      .getByRole("textbox", { name: EXAMINATIONS.examinations.breakMinutes })
-      .fill(String(breakMinutes));
+    await fill(invigilator, words.breakMinutes, breakMinutes);
   }
   // A test that plays or records proposes a check of its own.
-  const { deviceChecks } = EXAMINATIONS.examinations;
-  await invigilator
-    .getByRole("radio", {
-      name: checksMicrophone
-        ? deviceChecks.sound_and_microphone
-        : deviceChecks.none,
-      exact: true,
-    })
-    // The control hides the input it draws a circle for.
-    .check({ force: true });
+  await check(
+    invigilator,
+    "radio",
+    words.deviceChecks[checksMicrophone ? "sound_and_microphone" : "none"],
+  );
   if (warningMinutes !== undefined) {
-    await invigilator
-      .getByRole("textbox", { name: EXAMINATIONS.examinations.warningMinutes })
-      .fill(String(warningMinutes));
+    await fill(invigilator, words.warningMinutes, warningMinutes);
   }
   if (finalWhenChosen) {
-    await invigilator
-      .getByRole("checkbox", {
-        name: EXAMINATIONS.examinations.finalWhenChosen,
-      })
-      // The control hides the input it draws a box for.
-      .check({ force: true });
+    await check(invigilator, "checkbox", words.finalWhenChosen);
   }
   if (offersSupports) {
     await invigilator
       .locator("summary", { hasText: NEEDS.more(0) })
       .press("Enter");
     for (const support of [
-      NEEDS.supports["high-contrast"].label,
-      NEEDS.supports["text-appearance"].label,
-      NEEDS.supports["note-taking-on-screen"].label,
-    ]) {
-      await invigilator
-        .getByRole("checkbox", { name: support })
-        // The control hides the input it draws a box for.
-        .check({ force: true });
+      "high-contrast",
+      "text-appearance",
+      "note-taking-on-screen",
+    ] as const) {
+      await check(invigilator, "checkbox", NEEDS.supports[support].label);
     }
   }
   if (endWaits) {
-    await invigilator
-      .getByRole("checkbox", {
-        name: EXAMINATIONS.examinations.endWaits,
-      })
-      // The control hides the input it draws a box for.
-      .check({ force: true });
+    await check(invigilator, "checkbox", words.endWaits);
   }
   if (markers === 2) {
+    await check(invigilator, "radio", words.twoMarkers);
+    await fill(invigilator, words.tolerance, 1);
     await invigilator
-      .getByRole("radio", {
-        name: EXAMINATIONS.examinations.twoMarkers,
-        exact: true,
-      })
-      // The control hides the input it draws a circle for.
-      .check({ force: true });
-    await invigilator
-      .getByRole("textbox", { name: EXAMINATIONS.examinations.tolerance })
-      .fill("1");
-    await invigilator
-      .getByRole("combobox", { name: EXAMINATIONS.examinations.resolution })
-      .selectOption({ label: EXAMINATIONS.examinations.resolutions.higher });
+      .getByRole("combobox", { name: words.resolution })
+      .selectOption({ label: words.resolutions.higher });
   }
-  await press(invigilator, EXAMINATIONS.examinations.submitCreate);
+  await press(invigilator, words.submitCreate);
   await expect(invigilator.getByRole("heading", { level: 1 })).toHaveText(
     title,
   );
   return new URL(invigilator.url()).pathname.split("/").at(-1) ?? "";
 }
 
-/**
- * Gives, on the settings of the draft `examination`, its candidates their
- * results as each attempt ends where `atCompletion`; with
- * `solutions`, their answers and the solutions, from the close or as their
- * result is released; where `mayCancel`, the choice to cancel a result;
- * with `rank`, a rank by its outcomes, which candidates see where
- * `isRead`; where `scoreBoard`, a score board; and, where `scoreReports`,
- * a score report of each final result.
- */
+/** What the candidates of an examination read of its results, and when. */
+export interface ResultSettings {
+  /** Whether each result is released as its attempt ends. */
+  readonly atCompletion?: boolean | undefined;
+  /** When candidates read their answers and the solutions, where they do. */
+  readonly solutions?: "at_close" | "at_completion" | undefined;
+  /** Whether a candidate may cancel their result. */
+  readonly mayCancel?: boolean | undefined;
+  /** How the entries are ranked, and whether candidates read their rank. */
+  readonly rank?:
+    | {
+        readonly outcomes: readonly string[];
+        readonly isRead: boolean;
+        readonly cut?: {
+          readonly places: number;
+          readonly multiple: number;
+          readonly label: string;
+          readonly eligible?: string;
+        };
+      }
+    | undefined;
+  /** Whether it has a score board. */
+  readonly scoreBoard?: boolean | undefined;
+  /** Whether a score report is issued of each final result. */
+  readonly scoreReports?: boolean | undefined;
+}
+
+/** Chooses, on the settings of the draft `examination`, those of its results. */
 export async function chooseResults(
   manager: Page,
   examination: string,
   {
-    atCompletion,
+    atCompletion = false,
     solutions,
     mayCancel = false,
     rank,
     scoreBoard = false,
     scoreReports = false,
-  }: {
-    readonly atCompletion: boolean;
-    readonly solutions?: "at_close" | "at_completion";
-    readonly mayCancel?: boolean;
-    readonly rank?: {
-      readonly outcomes: readonly string[];
-      readonly isRead: boolean;
-      readonly cut?: {
-        readonly places: number;
-        readonly multiple: number;
-        readonly label: string;
-        readonly eligible?: string;
-      };
-    };
-    readonly scoreBoard?: boolean;
-    readonly scoreReports?: boolean;
-  },
+  }: ResultSettings,
 ): Promise<void> {
+  const { examinations: words } = EXAMINATIONS;
+  const choose = (name: string, option: string | { readonly label: string }) =>
+    manager.getByRole("combobox", { name }).selectOption(option);
   await manager.goto(`/examinations/${examination}/settings`);
   if (atCompletion) {
-    await manager
-      .getByRole("radio", {
-        name: EXAMINATIONS.examinations.releasedWhen.at_completion,
-      })
-      // The control hides the input it draws a circle for.
-      .check({ force: true });
+    await check(manager, "radio", words.releasedWhen.at_completion);
   }
   if (solutions !== undefined) {
-    await manager
-      .getByRole("combobox", { name: EXAMINATIONS.examinations.candidatesRead })
-      .selectOption({
-        label: EXAMINATIONS.examinations.reads.score_responses_and_solutions,
-      });
-  }
-  if (solutions !== undefined && atCompletion) {
-    await manager
-      .getByRole("radio", {
-        name: EXAMINATIONS.examinations.solutionsWhen[solutions],
-      })
-      .check({ force: true });
+    const label = words.reads.score_responses_and_solutions;
+    await choose(words.candidatesRead, { label });
+    if (atCompletion) {
+      await check(manager, "radio", words.solutionsWhen[solutions]);
+    }
   }
   if (mayCancel) {
-    await manager
-      .getByRole("checkbox", { name: EXAMINATIONS.examinations.mayCancel })
-      .check();
+    await check(manager, "checkbox", words.mayCancel);
   }
   for (const outcome of rank?.outcomes ?? []) {
-    await manager
-      .getByRole("combobox", { name: EXAMINATIONS.examinations.rankOutcome })
-      .selectOption(outcome);
-    await press(manager, EXAMINATIONS.examinations.addToRank);
+    await choose(words.rankOutcome, outcome);
+    await press(manager, words.addToRank);
   }
   if (rank?.isRead === true) {
-    await manager
-      .getByRole("checkbox", {
-        name: EXAMINATIONS.examinations.rankShown,
-      })
-      .check();
+    await check(manager, "checkbox", words.rankShown);
   }
   if (rank?.cut !== undefined) {
     const { places, multiple, label, eligible } = rank.cut;
-    await manager
-      .getByRole("checkbox", {
-        name: EXAMINATIONS.examinations.cut,
-      })
-      .check();
-    await manager
-      .getByRole("textbox", { name: EXAMINATIONS.examinations.cutPlaces })
-      .fill(String(places));
-    await manager
-      .getByRole("textbox", { name: EXAMINATIONS.examinations.cutMultiple })
-      .fill(String(multiple));
-    await manager
-      .getByRole("textbox", { name: EXAMINATIONS.examinations.cutLabel })
-      .fill(label);
+    await check(manager, "checkbox", words.cut);
+    await fill(manager, words.cutPlaces, places);
+    await fill(manager, words.cutMultiple, multiple);
+    await fill(manager, words.cutLabel, label);
     if (eligible !== undefined) {
-      await manager
-        .getByRole("combobox", {
-          name: EXAMINATIONS.examinations.cutEligible,
-        })
-        .selectOption(eligible);
+      await choose(words.cutEligible, eligible);
     }
   }
   if (scoreBoard) {
-    await manager
-      .getByRole("checkbox", { name: EXAMINATIONS.examinations.boardShown })
-      .check();
+    await check(manager, "checkbox", words.boardShown);
   }
   if (scoreReports) {
-    await manager
-      .getByRole("checkbox", {
-        name: EXAMINATIONS.examinations.reportsIssued,
-      })
-      .check();
+    await check(manager, "checkbox", words.reportsIssued);
   }
   await press(manager, WORDS.save);
   await expectSaid(manager, WORDS.saved);
@@ -922,10 +879,7 @@ export async function releaseChosen(
   await press(administrator, WORDS.more);
   await press(administrator, EXAMINATIONS.results.releaseSome);
   for (const name of names) {
-    await administrator
-      .getByRole("checkbox", { name: EXAMINATIONS.results.choose(name) })
-      // The control hides the input it draws a box for.
-      .check({ force: true });
+    await check(administrator, "checkbox", EXAMINATIONS.results.choose(name));
   }
   await release(administrator, names.length);
 }

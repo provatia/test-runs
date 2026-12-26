@@ -60,6 +60,24 @@ function admitOf(host: HTMLElement, name: string): HTMLElement {
   return buttonOf(host, words.forCandidate(words.admit, name, name));
 }
 
+/** platform/staff-interface/invigilation#Candidate who comes again */
+test("one who was refused and enters the code again is announced again, though they stand there still", () => {
+  const { host, show } = showScreen(<List entries={[]} />);
+  const said = () => host.querySelector("[role=status]")?.firstChild;
+  show(<List entries={[waits("Ani", 1)]} />);
+  const first = said();
+  expect(first?.textContent).toBe(EXAMINATIONS.invigilation.came("Ani", "Ani"));
+
+  show(<List entries={[]} />);
+  expect(said()).toBe(first);
+  show(<List entries={[waits("Ani", 2)]} />);
+
+  // A screen reader says what is put there, and not what stays there.
+  expect(said()?.textContent).toBe(first?.textContent);
+  expect(said()).not.toBe(first);
+  expect(admitOf(host, "Ani").isConnected).toBe(true);
+});
+
 /** platform/staff-interface/actions#Notice that moves the rows */
 test("a press of a pointer on a row that has just moved is left out, whatever moved it, and a key is always meant", async () => {
   const requests = answerRequests(() => ({}));
@@ -127,6 +145,36 @@ test("the focus goes to the next one's name after an admission, and stays with w
   search?.focus();
   await expect.poll(() => next.isConnected).toBe(false);
   expect(document.activeElement).toBe(search);
+});
+
+test("the focus goes to the next one's name too as a colleague serves the one whose button has it", () => {
+  const [ani, budi, citra] = [
+    waits("Ani", 1),
+    waits("Budi", 2),
+    waits("Citra", 3),
+  ];
+  const { host, show } = showScreen(<List entries={[ani, budi, citra]} />);
+  admitOf(host, "Budi").focus();
+  show(<List entries={[ani, citra]} />);
+  expect(document.activeElement?.textContent).toBe("Citra");
+
+  // The last is followed by the first who still waits.
+  admitOf(host, "Citra").focus();
+  show(<List entries={[ani]} />);
+  expect(document.activeElement?.textContent).toBe("Ani");
+});
+
+/** platform/staff-interface/invigilation#Action whose answer is lost */
+test("an admission whose answer was lost is not said to have failed once the candidate is admitted", async () => {
+  answerRequests(() => Promise.reject(new TypeError("Failed to fetch")));
+  const { host, show } = showScreen(<List entries={[waits("Ani", 1)]} />);
+  const refusal = () => host.querySelector("[role=alert]");
+  press(admitOf(host, "Ani"));
+  await expect.poll(refusal).not.toBeNull();
+
+  show(<List entries={[]} />);
+  expect(host.textContent).toContain("Ani");
+  expect(refusal()).toBeNull();
 });
 
 /** platform/staff-interface/actions#Enter pressed once more as the focus moves on */

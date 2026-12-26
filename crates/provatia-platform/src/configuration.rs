@@ -185,9 +185,8 @@ impl Configured for LinkConfiguration {
     }
 }
 
-/// The configuration of `migrate`, `organization list`, and `organization
-/// remove`, which use the assessment platform's database alone, from the
-/// `PROVATIA_PLATFORM_*` variables.
+/// The configuration of the commands that use the assessment platform's
+/// database alone, from the `PROVATIA_PLATFORM_*` variables.
 #[derive(Debug)]
 pub struct DatabaseConfiguration {
     /// The PostgreSQL URL of the assessment platform's database.

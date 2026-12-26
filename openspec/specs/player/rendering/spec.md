@@ -29,6 +29,33 @@ The player SHALL render the QTI HTML subset, MathML, and composite items, honour
 - **WHEN** an item holds a choice interaction and a text entry interaction, and the candidate answers both
 - **THEN** both interactions are shown in the item and the responses sent hold the answer to each
 
+### Requirement: Direction of content that states none
+Where they state no direction, or `auto`, the body of an item or a stimulus SHALL run in that of its language, which it states or takes from its item or stimulus, and any other element of HTML or QTI that states a language SHALL run in that of the language (INT-139). A language not known to be written from right to left SHALL run from left to right. Content that states neither SHALL run in the direction of what holds it.
+
+#### Scenario: Arabic question that begins with a Latin word
+- **WHEN** an item whose `xml:lang` is `ar`, and whose body states no direction or `auto`, holds the paragraph "DNA هو الحمض النووي."
+- **THEN** the paragraph runs from right to left, with its full stop at its left end
+
+#### Scenario: Indonesian question that begins with an Arabic word
+- **WHEN** an item whose `xml:lang` is `id` holds the paragraph "كتاب artinya buku.", on a page that runs from right to left
+- **THEN** the paragraph runs from left to right, with its full stop at its right end
+
+#### Scenario: Passage in another language than its item
+- **WHEN** an Arabic item references a stimulus whose `xml:lang` is `id` and which reads "كتاب artinya buku.", and neither body states a direction
+- **THEN** the passage runs from left to right, and the question from right to left
+
+#### Scenario: Arabic words in an Indonesian sentence
+- **WHEN** a paragraph of an Indonesian item reads "Kata كتاب, قلم", each Arabic word in a `span` that states `xml:lang="ar"` alone
+- **THEN** "كتاب" stands to the left of "قلم", in the order of the sentence
+
+#### Scenario: Arabic items of an Indonesian list
+- **WHEN** an Indonesian item holds a numbered list whose items state `xml:lang="ar"` alone
+- **THEN** each number stands at the right end of its item, within the width of the question
+
+#### Scenario: Language that only a school knows
+- **WHEN** an item whose `xml:lang` is `x-school` is shown on a page that runs from right to left
+- **THEN** its body runs from left to right
+
 ### Requirement: Time that counts for the score
 Where the item's `time-dependent` attribute says that the time spent on the item is taken into account for its score, which a delivery engine "should provide a clue to the student" of (QTI 3 Best Practices and Implementation Guide, section 4.3), the item renderer SHALL say so in one sentence above the question, before anything else of it is read, for as long as the item takes an answer.
 
@@ -235,6 +262,10 @@ The player SHALL apply a stylesheet content declares to that item's content and 
 - **WHEN** an item declares a stylesheet whose rule `.slice-backdrop { background-color: rgb(10, 12, 32); }` matches an element of the item, and an element of the host page also has the class `slice-backdrop`
 - **THEN** the item's element has the background colour `rgb(10, 12, 32)` and the host page's element does not
 
+#### Scenario: Font of a content stylesheet in an Arabic item
+- **WHEN** an item in Arabic declares a stylesheet whose rule `.passage { font-family: Georgia; line-height: 3; }` matches a box that holds a paragraph
+- **THEN** the box and the paragraph have that font and that line height, as in an item in Indonesian
+
 #### Scenario: Content stylesheet and the player's controls
 - **WHEN** an item that holds modal feedback declares a stylesheet whose rule is `button { display: none !important; }`, and read-aloud, the glossary, and braille are turned on for a term whose cards hold a definition and a braille file
 - **THEN** the player shows its read-aloud control, the button that closes the modal feedback, the control that shows the definition, and the one that downloads the file
@@ -300,7 +331,7 @@ The player SHALL render the choice, order, associate, match, and gap match inter
 - **THEN** the response sent holds the directed pair `G1 GAP2`
 
 ### Requirement: Text-based interactions
-The player SHALL render the inline choice, text entry, extended text, and hottext interactions, each honouring its declared constraints and producing the response its response declaration defines. A text entry SHALL give the text without the white space around it, which a candidate does not see and the keyboard of a phone adds after a word it suggests.
+The player SHALL render the inline choice, text entry, extended text, and hottext interactions, each honouring its declared constraints and producing the response its response declaration defines. A text entry SHALL give the text without the white space around it, which a candidate does not see and the keyboard of a phone adds after a word it suggests, and with one space for the spaces, tabs, and no-break spaces between two words. An ideographic space SHALL stay as typed.
 
 #### Scenario: Inline choice
 - **WHEN** a candidate picks the option `Y` of an inline choice interaction
@@ -314,6 +345,10 @@ The player SHALL render the inline choice, text entry, extended text, and hottex
 - **WHEN** a candidate types " Olympus Mons " into a text entry
 - **THEN** the response sent is "Olympus Mons", and the field shows the text as typed
 
+#### Scenario: White space between the words of a text entry
+- **WHEN** a candidate types "Olympus Mons" into a text entry with two spaces between the words, or with a no-break space
+- **THEN** the response sent has one plain space there, and the field shows the text as typed
+
 #### Scenario: Extended text
 - **WHEN** a candidate types several paragraphs into an extended text interaction
 - **THEN** the response sent is the text with its line breaks
@@ -323,11 +358,23 @@ The player SHALL render the inline choice, text entry, extended text, and hottex
 - **THEN** the response sent holds `W2`
 
 ### Requirement: Options that text alone shows
-An option of an inline choice, which a browser shows as text alone, SHALL show an image by its alternative text and a formula as people type it on one line, a fraction as `1/2` and a power as `x^2`.
+An option of an inline choice, which a browser shows as text alone, SHALL show an image by its alternative text, and a formula on one line, a fraction as `1/2` and a cube root as `∛8`. It SHALL write a superscript and a subscript, of a formula or of HTML, in the characters that Unicode names so, as in `10²` and `H₂O`, and one that they cannot write after `^` or `_`, as in `2^x` and `x^(n/2)`. The raised end of an ordinal or an abbreviation, as of 1st, SHALL keep its letters.
 
 #### Scenario: Options that are a picture and a formula
 - **WHEN** the options of an inline choice are a picture with the alternative text "a full cup" and the formula 12½ before "ml"
 - **THEN** the list offers "a full cup" and "12 1/2 ml"
+
+#### Scenario: Options that are powers
+- **WHEN** the options of an inline choice are 10<sup>2</sup>, 10<sup>−4</sup>, 2<sup>x</sup>, and 1<sup>st</sup>
+- **THEN** the list offers "10²", "10⁻⁴", "2^x", and "1st"
+
+#### Scenario: Options that are roots
+- **WHEN** the options of an inline choice are the square root, the cube root, and the fifth root of 8 in MathML
+- **THEN** the list offers "√8", "∛8", and "8^(1/5)"
+
+#### Scenario: Option that is a sum in columns
+- **WHEN** an option of an inline choice is an `mstack` of 424 and an `msrow` of + and 33
+- **THEN** the list offers "424; +33"
 
 ### Requirement: Dashes in a text entry
 In the field of a text entry interaction whose `data-length-hint` is `dashes` and whose `expected-length` is from 1 to 20, the player SHALL show a dash for each of those characters that is not typed yet, a space or a punctuation mark included, and SHALL give their number as the field's description for assistive technology. White space that the response leaves out counts for no character. The field SHALL take a text of any length.
@@ -365,6 +412,10 @@ The player SHALL render the hotspot, select point, graphic order, graphic associ
 #### Scenario: Select point
 - **WHEN** a candidate marks the point 120 pixels from the left and 80 pixels from the top of a 400 by 300 image shown at 800 by 600 CSS pixels
 - **THEN** the response sent holds the point `60 40` in the image's coordinate space
+
+#### Scenario: Image that a stylesheet sets apart
+- **WHEN** a stylesheet of the content gives an image of 400 by 300 units a margin of 8 CSS pixels, and a candidate presses it at its point 80, 290
+- **THEN** the response sent holds the point `80 290`, and the mark stands where the candidate pressed, as also in an item in Arabic, whose lines are higher
 
 #### Scenario: Point marked by a double click
 - **WHEN** a candidate double-clicks one place of the image of a select point interaction whose `max-choices` is 3
@@ -482,6 +533,10 @@ A slider SHALL name the two ends of its range, each step where `step-label` asks
 #### Scenario: Negative number in a right-to-left question
 - **WHEN** a question laid out right to left has a slider from -10 to 10, the interface is in English, and the candidate chooses -5
 - **THEN** the slider shows "-5", its sign left of the number, and names the lower end "-10"
+
+#### Scenario: Pointer released over a slider
+- **WHEN** a candidate selects words of a question with the pointer, and releases it over the range of a slider that has no answer
+- **THEN** the slider has none still
 
 #### Scenario: Slider
 - **WHEN** a candidate moves a slider whose step is 2 to the value 6
@@ -624,12 +679,16 @@ The player SHALL open the modal feedback of an item after each submission that t
 - **THEN** the dialog shows its start, with the focus on its title, in sight, and Tab leads to the button that closes it
 - **AND** a screen reader is told no description of the dialog, and reads the table as a table
 
-### Requirement: Images on a poor network
-Once the connection was lost and is back, the player SHALL ask again for the images of the item on screen that failed to load.
+### Requirement: Files on a poor network
+Once the connection was lost and is back, the player SHALL ask again for the images, the recordings, the videos, and the captions that failed to load of the item on screen, its passages, its rubric blocks, its feedback, the test feedback, the review, and their catalog cards, and for those of a passage that had left as the candidate comes back to it.
 
-#### Scenario: Image asked for again
-- **WHEN** an image of an item fails to load without a connection, and the connection returns
-- **THEN** the player asks for the image again, and for no other
+#### Scenario: Files asked for again
+- **WHEN** an image, a recording, and a video with its captions fail to load without a connection in a question, in its passage, and in its rubric block, and the connection returns
+- **THEN** the player asks again for each of them, and for no file that had loaded
+
+#### Scenario: Feedback and review asked for again
+- **WHEN** an image of modal feedback, of test feedback, and of a reviewed item fails to load without a connection, and the connection returns
+- **THEN** the player shows each of them
 
 ### Requirement: Question that does not load
 Where the code of an interaction, or another part of an item, does not load, the player SHALL say so in the question's place, with a control that asks for it again, and SHALL ask for it again itself once the connection is back. What comes then SHALL take its place in the item, and SHALL leave the rest as it is: what the candidate has typed, what has the focus, and a recording that plays.
@@ -694,6 +753,10 @@ The player SHALL draw a formula with a font that has mathematics tables: the dev
 - **WHEN** an item shows a root over a fraction on a device without a font for mathematics
 - **THEN** the sign of the root is at least as tall as the fraction
 
+#### Scenario: Formula in a Japanese item
+- **WHEN** an item in Japanese shows a root over a fraction
+- **THEN** the sign of the root is at least as tall as the fraction
+
 #### Scenario: Formula on a slow network
 - **WHEN** the font that the player brings is still loading as the item is shown
 - **THEN** the candidate reads the rest of the item, sees in the formula's place that it is loading, and answers
@@ -702,12 +765,36 @@ The player SHALL draw a formula with a font that has mathematics tables: the dev
 - **WHEN** the connection is lost before the font that the player brings has loaded
 - **THEN** the player says that part of the question did not load, and shows the formula once its font has loaded
 
-### Requirement: Fences of mathematics
-The player SHALL show the fences and the separators of an `mfenced` as MathML 3, section 3.3.8, expands it, since browsers no longer draw them.
+### Requirement: Mathematics that browsers do not draw
+The player SHALL draw what MathML 3 has and browsers leave out, or draw each otherwise: the fences and the separators of an `mfenced`, the lines and strikes of a `menclose`, the lines and alignments of an `mtable`, the label of an `mlabeledtr` after its row, the rows of an `mstack` under one another, what follows the `linebreak` `newline` of an `mspace` on a line of its own, and the letters and digits of a `mathvariant`.
 
 #### Scenario: Fences of an expression
-- **WHEN** content holds `<mfenced open="[" close=")"><mi>a</mi><mi>b</mi></mfenced>`
-- **THEN** the player shows "[a,b)"
+- **WHEN** content holds `<mfenced open="[" close=")"><mi>a</mi><mi>b</mi></mfenced>`, and so does an option of an inline choice
+- **THEN** the player shows "[a,b)", in the content and in the list
+
+#### Scenario: Number struck out or in a box
+- **WHEN** content holds the number 12 in a `menclose` of the notation `updiagonalstrike`, in one of `box`, and in one of `longdiv`
+- **THEN** a line runs through the first, a box stands around the second, and the third stands after a bracket and under a line
+
+#### Scenario: Sum in columns
+- **WHEN** content holds an `mstack` of 424, an `msrow` of + and 33.5, an `msline`, and 457.5
+- **THEN** the three numbers stand under one another, their units aligned, with a line above 457.5
+
+#### Scenario: Long multiplication
+- **WHEN** an `mstack` holds the partial products 369, 246, and 123 in an `msgroup` whose `shift` is 1
+- **THEN** each stands one digit further to the left than the one above it
+
+#### Scenario: Equations on lines of their own
+- **WHEN** a formula holds x = 2, an `mspace` whose `linebreak` is `newline`, and y = 30
+- **THEN** the second equation stands under the first, and "2y" is nowhere to be read
+
+#### Scenario: Vector and set in letters of their own
+- **WHEN** content holds the letter v and the letter R in an `mi`, once plain, and once with the `mathvariant` `bold` and `double-struck`
+- **THEN** the player shows "v" and "R", and "𝐯" and "ℝ"
+
+#### Scenario: Augmented matrix and numbered equation
+- **WHEN** content holds an `mtable` of three columns with the `columnlines` "none solid", and one whose row is an `mlabeledtr` with the label "(1)"
+- **THEN** a line stands between the second and the third column of the first, and "(1)" after the equation of the second
 
 ### Requirement: What is typed is given before it can be lost
 The player SHALL give the attempt controller at once the text it has not given when the candidate leaves the field, when the page is hidden or about to be left, when the host removes the player, before a move, a submission, or the end of the attempt, and at each whole second of the last 5 seconds of a time limit or until the delivery's end. A suspension by a client SHALL keep nothing back that was typed before it.

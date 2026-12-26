@@ -15,7 +15,7 @@ Every visual value of the player (colour, typography, spacing, size, radius, ele
 
 #### Scenario: Component styles
 - **WHEN** the styles of any component are inspected
-- **THEN** every colour, font, spacing, size, radius, shadow, and duration in them is a reference to a design token, or the colour that the text around it takes from one, but for the font of formulas, the height of the viewport, which the frame of a portable custom interaction has, and the system's own colours where the system forces them
+- **THEN** every colour, font, spacing, size, radius, shadow, and duration in them is a reference to a design token, or the colour that the text around it takes from one, but for the font of formulas and the lines and room drawn in them, the height of the viewport, which the frame of a portable custom interaction has, what stays in place as a page of the staff interface scrolls, whose height is measured, and the system's own colours where the system forces them
 
 #### Scenario: Controls of one look
 - **WHEN** the button, field, list, dialog, and table elements of the player and of the interfaces of the assessment platform are inspected
@@ -93,7 +93,7 @@ Every component SHALL need no horizontal scrolling in a viewport 320 CSS pixels 
 - **THEN** the title stands whole above the moves
 
 #### Scenario: Word wider than the screen
-- **WHEN** the text of a question, its prompt, a choice, a pair made of two, or the button of a hint holds a word that at twice the text size is wider than a viewport of 320 CSS pixels
+- **WHEN** the text of a question, its prompt, a choice, a pair made of two, the button of a hint, a heading or another text of the player, or the title of a page, a test part, or a section beside its time left holds a word that at twice the text size is wider than a viewport of 320 CSS pixels
 - **THEN** the word goes on in the next line, and the page does not scroll horizontally
 
 #### Scenario: Time left at twice the text size
@@ -181,6 +181,14 @@ The design tokens SHALL hold a font family for text in Japanese, one for Korean,
 #### Scenario: Arabic inside an Indonesian item
 - **WHEN** a paragraph declaring `xml:lang="id"` holds the words "Bacalah ayat berikut:" and a span declaring `xml:lang="ar"` and `dir="rtl"` that holds "بِسْمِ اللَّهِ"
 - **THEN** the span's computed font family is that of the Arabic token, it runs right to left with its vowel marks over and under their letters, and the Indonesian words before it run left to right
+
+#### Scenario: Language that the page alone states
+- **WHEN** neither an item nor its body declares a language, and the page declares `lang="ja"`
+- **THEN** the item's text has the font family of the Japanese token
+
+#### Scenario: Passage in another language than its item
+- **WHEN** an item declares `xml:lang="id"` and the passage shown with it `xml:lang="ar"`
+- **THEN** the passage has the font family of the Arabic token, and the item's text that of the body token
 
 #### Scenario: Scripts in the gallery
 - **WHEN** a developer opens the gallery entry of the choice interaction

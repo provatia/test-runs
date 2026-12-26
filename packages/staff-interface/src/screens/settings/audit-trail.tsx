@@ -266,7 +266,7 @@ export function AuditTrail(): ReactNode {
         )}
       </Row>
     ),
-    [strings, language, names, resource],
+    [areaStrings, language, names, resource],
   );
   const words = areaStrings.auditTrail;
   if (nameOfResource === undefined) {

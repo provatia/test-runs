@@ -2,7 +2,7 @@
 
 use provatia_qti::{Identifier, NumberOrVariable, Single, VariableValue};
 
-use super::{Number, Scope, Variables};
+use super::{Number, Scope, Variables, counted};
 use crate::unsupported::ItemSupportError;
 
 /// A number an operator's attribute gives: as written, or as the value of a
@@ -43,6 +43,19 @@ impl<T: Copy> Parameter<T> {
     }
 }
 
+/// The variables whose values `parameters` are.
+pub(super) fn variables<'p, T: 'p>(
+    parameters: impl IntoIterator<Item = &'p Parameter<T>>,
+) -> Vec<&'p Identifier> {
+    let mut variables = vec![];
+    for parameter in parameters {
+        if let Parameter::Variable(identifier) = parameter {
+            variables.push(identifier);
+        }
+    }
+    variables
+}
+
 impl Parameter<i64> {
     /// The count `written`, its variable resolved against `scope`.
     pub(super) fn of_count(
@@ -61,10 +74,12 @@ impl Parameter<i64> {
     pub(super) fn value(&self, variables: &impl Variables) -> Option<i64> {
         match self {
             Parameter::Number(number) => Some(*number),
-            Parameter::Variable(identifier) => match variables.value(identifier) {
-                VariableValue::Single(Single::Integer(value)) => Some(value),
-                _ => None,
-            },
+            Parameter::Variable(identifier) => {
+                match counted(variables.value(identifier), variables) {
+                    VariableValue::Single(Single::Integer(value)) => Some(value),
+                    _ => None,
+                }
+            }
         }
     }
 }
@@ -75,7 +90,8 @@ impl Parameter<f64> {
         match self {
             Parameter::Number(number) => Some(*number),
             Parameter::Variable(identifier) => {
-                Number::of(&variables.value(identifier)).map(Number::as_float)
+                let value = counted(variables.value(identifier), variables);
+                Number::of(&value).map(Number::as_float)
             }
         }
     }
@@ -89,7 +105,7 @@ mod tests {
     use provatia_qti::{AssessmentItem, Location};
 
     use super::*;
-    use crate::expression::{Expression, ItemScope, Patterns};
+    use crate::expression::{Expression, ItemScope, Patterns, Tables};
 
     /// The test of interpretation INT-052 of the conformance suite.
     #[test]
@@ -116,6 +132,7 @@ mod tests {
                 item,
                 declarations: &crate::item_session::Declarations::of(item),
                 spaces: &spaces,
+                tables: &Tables::default(),
             };
             Expression::of(expression, &scope, &patterns)
         };

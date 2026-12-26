@@ -150,7 +150,7 @@ body,
 /*
  * On a phone the areas are a bar at the bottom, under the thumb, but not on
  * a screen so low, as one enlarged four times is, that a bar would hide what
- * is read.
+ * is read. `in-place.ts` measures its height without its edge.
  */
 @media (width < 40rem) and (height >= 24rem) {
   .staff-header nav {
@@ -181,16 +181,14 @@ body,
 
   .staff-shell:has(nav) {
     padding-block-end: calc(
-      var(--provatia-semantic-size-target) + 3 *
-        var(--provatia-semantic-space-gap-medium)
+      var(--staff-bar) + 2 * var(--provatia-semantic-space-gap-medium)
     );
   }
 
   /* What takes the focus is scrolled to above the bar. */
   :root:has(.staff-header nav) {
     scroll-padding-block-end: calc(
-      var(--provatia-semantic-size-target) + 3 *
-        var(--provatia-semantic-space-gap-medium)
+      var(--staff-bar) + 2 * var(--provatia-semantic-space-gap-medium)
     );
   }
 }
@@ -444,29 +442,29 @@ body,
   line-height: inherit;
 }
 
-.staff-setting > summary > span {
+.staff-setting > summary > span:last-child {
   display: flex;
   align-items: center;
   color: var(--provatia-semantic-color-text-muted);
   font-weight: normal;
 }
 
-.staff-setting > summary > [data-lacking] {
+.staff-setting > summary > span[data-lacking] {
   color: var(--provatia-semantic-color-status-error);
 }
 
 /* The arrow of a link of a row, which turns as the setting opens. */
-.staff-setting > summary > span::after {
+.staff-setting > summary > span:last-child::after {
   content: "\203a";
   margin-inline-start: var(--provatia-semantic-space-gap-small);
 }
 
-.staff-setting:dir(rtl) > summary > span::after {
+.staff-setting:dir(rtl) > summary > span:last-child::after {
   scale: -1 1;
 }
 
 /* A vertical line of text turns the arrow downwards. */
-.staff-setting[open] > summary > span::after {
+.staff-setting[open] > summary > span:last-child::after {
   scale: none;
   writing-mode: vertical-rl;
 }
@@ -514,11 +512,10 @@ body,
 }
 
 @media (width < 40rem) and (height >= 24rem) {
-  .staff-shell:not([data-bare]) ~ .staff-toast,
-  .staff-shell:not([data-bare]) .staff-fetching {
+  .staff-shell:has(nav) ~ .staff-toast,
+  .staff-shell:has(nav) .staff-fetching {
     inset-block-end: calc(
-      var(--provatia-semantic-size-target) +
-        var(--provatia-semantic-space-gap-section)
+      var(--staff-bar) + 3 * var(--provatia-semantic-space-gap-small)
     );
   }
 }
@@ -543,15 +540,22 @@ body,
   font-family: var(--provatia-semantic-font-family-code);
 }
 
+/* It leaves two thirds of the screen to the list, however long it is. */
 .staff-refusal-of-rows {
   position: sticky;
   z-index: 1;
-  inset-block-start: var(--provatia-semantic-space-gap-small);
+  inset-block-start: calc(
+    var(--staff-sum, 0%) +
+      min(var(--provatia-semantic-space-gap-small), 33% - var(--staff-refusal))
+  );
 }
 
-/* It covers no control that takes the focus. */
-:root:has(.staff-refusal-of-rows) {
-  scroll-padding-block-start: 25%;
+/* Neither it nor the sum of a new test covers what takes the focus. */
+:root:has(.staff-refusal-of-rows, .staff-sum) {
+  scroll-padding-block-start: calc(
+    var(--staff-sum, 0%) + min(var(--staff-refusal, 0%), 33%) + 2 *
+      var(--provatia-semantic-space-gap-small)
+  );
 }
 
 .staff-definitions {

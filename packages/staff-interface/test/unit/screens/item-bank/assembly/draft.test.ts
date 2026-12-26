@@ -7,6 +7,7 @@ import {
   hasOtherRules,
   newDraft,
   partsOf,
+  scoresShownBy,
   sectionOf,
 } from "../../../../../src/screens/item-bank/assembly/draft.ts";
 import {
@@ -67,7 +68,14 @@ type Whole<Stated> = Stated extends object
   : Stated;
 
 /** The labels a test is given that states none. */
-const PROPOSED = { total: "Total", passed: "Passed", withoutTopic: "Other" };
+const PROPOSED = { total: "Total", withoutTopic: "Other" };
+
+/** `assembly` as it is sent: a section that is not shuffled does not say so. */
+function withoutDefaults(assembly: object): unknown {
+  return JSON.parse(
+    JSON.stringify(assembly).replaceAll(',"shuffle":false', ""),
+  );
+}
 
 /** The items of each section of `draft`. */
 function items(draft: Draft): string[][] {
@@ -87,11 +95,7 @@ function keyOf(draft: Draft, item: string): string {
 
 test("an assembly is sent as it was returned, leaving out what it does not state", () => {
   const sent = assemblyOf(draftOf(ASSEMBLY, PROPOSED));
-  // A section that is not shuffled is sent without `shuffle`.
-  const unshuffled = JSON.parse(
-    JSON.stringify(ASSEMBLY).replaceAll(',"shuffle":false', ""),
-  ) as unknown;
-  expect(sent).toEqual(unshuffled);
+  expect(sent).toEqual(withoutDefaults(ASSEMBLY));
 });
 
 test("a test revised in its title alone keeps everything an assembly can state", () => {
@@ -155,6 +159,63 @@ test("a test revised in its title alone keeps everything an assembly can state",
     settings: { title: "Tryout 2" },
   });
   expect(assemblyOf(draft)).toEqual({ ...whole, title: "Tryout 2" });
+});
+
+/** platform/staff-interface/tests#Title of a test whose score is withheld */
+test("a changed title never changes what candidates are shown", () => {
+  const { scores_shown: ofSections, parts, ...others } = ASSEMBLY;
+  const [first, second] = parts;
+  const [section, ...rest] = first.sections;
+  const label = { pass_label: "Lulus" };
+  const ofSection = [
+    { ...first, sections: [{ ...section, pass_score: 1 }, ...rest] },
+    second,
+  ];
+  const passMarks = [
+    { parts },
+    { pass_score: 2.5, parts },
+    { ...label, pass_score: 2.5, parts },
+    { parts: ofSection },
+    { ...label, parts: ofSection },
+  ];
+  const scores = [
+    {},
+    { scores_shown: { total_label: "Jumlah" } },
+    { scores_shown: ofSections },
+    {
+      scores_shown: {
+        total_label: "Jumlah",
+        each: "topic" as const,
+        without_topic_label: "Umum",
+      },
+    },
+  ];
+  for (const passMark of passMarks) {
+    for (const shown of scores) {
+      const stated: Assembly = { ...others, ...passMark, ...shown };
+      const sent = assemblyOf(
+        changed(draftOf(stated, PROPOSED), {
+          kind: "settings",
+          settings: { title: "Tryout 2" },
+        }),
+      );
+      expect(withoutDefaults(sent)).toEqual(
+        withoutDefaults({ ...stated, title: "Tryout 2" }),
+      );
+    }
+  }
+});
+
+test("a test that states no scores keeps the total in view once it has a pass mark", () => {
+  const { scores_shown: ofSections, ...stated } = ASSEMBLY;
+  const draft = changed(draftOf(stated, PROPOSED), {
+    kind: "settings",
+    settings: { passScore: "2" },
+  });
+  expect(scoresShownBy(draft)).toBe("total");
+  expect(assemblyOf(draft)).toHaveProperty("scores_shown", {
+    total_label: ofSections.total_label,
+  });
 });
 
 test("a time limit is entered in minutes, or in minutes and seconds", () => {
@@ -256,19 +317,95 @@ test("the only section has the title of the test until it is given one", () => {
   });
 });
 
-test("the sections of a test part keep its title and identifier in any order", () => {
-  const draft = draftOf(ASSEMBLY, PROPOSED);
-  const after = changed(draft, { kind: "move section", from: 0, to: 1 });
-  expect(assemblyOf(after)).toMatchObject({
-    parts: [
-      {
-        title: "Penalaran",
-        qti_identifier: "PU",
-        sections: [{ qti_identifier: "S2" }, { qti_identifier: "S1" }],
-      },
-      { title: "Literasi", qti_identifier: "P1" },
-    ],
+/** The draft of a test of the parts P1, P2, and so on, its sections a letter each. */
+function draftOfParts(parts: string): Draft {
+  const [first] = ASSEMBLY.parts;
+  const [, section] = first.sections;
+  const stated = parts.split("|").map((titles, index) => ({
+    title: `Part ${String(index + 1)}`,
+    qti_identifier: `P${String(index + 1)}`,
+    sections: Array.from(titles, (title) => ({
+      ...section,
+      title,
+      qti_identifier: `S-${title}`,
+    })),
+  }));
+  return draftOf({ ...ASSEMBLY, parts: stated }, PROPOSED);
+}
+
+/** The test parts `draft` is sent with, such as `P1:AB|P2:C`. */
+function sentParts(draft: Draft): string {
+  const { parts } = assemblyOf(draft) as Assembly;
+  return parts
+    .map(({ qti_identifier: id = "new", sections }) => {
+      const titles = sections.map((each) =>
+        "title" in each ? each.title : "",
+      );
+      return `${id}:${titles.join("")}`;
+    })
+    .join("|");
+}
+
+/**
+ * platform/staff-interface/tests#First section of a test part removed
+ * platform/staff-interface/tests#Section that closed the one before removed
+ */
+test.for([
+  ["AB|C", "A", "P1:B|P2:C"],
+  ["A|BC", "A", "P2:BC"],
+  ["A|BC", "B", "P1:A|P2:C"],
+  ["AB|CD|E", "C", "P1:AB|P2:D|P3:E"],
+  ["AB|CD|E", "D", "P1:AB|P2:C|P3:E"],
+  ["A|B|C", "B", "P1:A|P3:C"],
+] as const)(
+  "the test parts %s without the section %s are %s, and are again as they were once it is returned",
+  ([parts, title, left]) => {
+    const draft = draftOfParts(parts);
+    const { sections: before } = draft;
+    const section = before.find((each) => each.title === title);
+    if (section === undefined) {
+      throw new Error(`no section is titled ${title}`);
+    }
+    const removed = changed(draft, {
+      kind: "remove section",
+      section: section.key,
+    });
+    expect(sentParts(removed)).toBe(left);
+    expect(
+      changed(removed, { kind: "return section", section, before }),
+    ).toEqual(draft);
+  },
+);
+
+/** platform/staff-interface/tests#Two sections of the second test part change places */
+test.for([
+  ["AB|C", 0, "P1:BA|P2:C"],
+  ["A|BC", 1, "P1:A|P2:CB"],
+  ["AB|CD", 2, "P1:AB|P2:DC"],
+  ["AB|CD", 1, "P1:AC|P2:BD"],
+  ["A|B|C", 0, "P2:B|P1:A|P3:C"],
+  ["A|BC", 0, "P2:B|P1:AC"],
+] as const)(
+  "of the test parts %s, the section %i and the next change places: %s, and back",
+  ([parts, from, after]) => {
+    const draft = draftOfParts(parts);
+    const to = from + 1;
+    const moved = changed(draft, { kind: "move section", from, to });
+    expect(sentParts(moved)).toBe(after);
+    const back = changed(moved, { kind: "move section", from: to, to: from });
+    expect(sentParts(back)).toBe(sentParts(draft));
+  },
+);
+
+test("a test part that is parted keeps its title and identifier, and the new one has neither", () => {
+  const draft = draftOfParts("AB");
+  const parted = changed(draft, {
+    kind: "section",
+    section: draft.sections[1]?.key ?? "",
+    settings: { closesBefore: true },
   });
+  expect(sentParts(parted)).toBe("P1:A|new:B");
+  expect(assemblyOf(parted)).toHaveProperty("parts.1.title", "B");
 });
 
 test("a number that is none is sent as entered, for the API to refuse", () => {
@@ -324,38 +461,37 @@ test("an item is moved within its section and to another, and past the end goes 
   expect(items(across)).toEqual([["itm_q2"], ["itm_q3"], ["itm_q4", "itm_q1"]]);
 });
 
-test("a section is added, moved, removed, and returned", () => {
+test("a section is added, and moved with its items", () => {
   const draft = draftOf(ASSEMBLY, PROPOSED);
   const added = changed(draft, { kind: "add section" });
   expect(items(added)).toEqual([...items(draft), []]);
   const moved = changed(draft, { kind: "move section", from: 2, to: 1 });
   expect(items(moved)).toEqual([["itm_q1", "itm_q2"], ["itm_q4"], ["itm_q3"]]);
-  const [, section] = draft.sections;
-  if (section === undefined) {
-    throw new Error("the draft has three sections");
-  }
-  const removed = changed(draft, {
-    kind: "remove section",
-    section: section.key,
-  });
-  expect(removed.sections[1]).toBe(draft.sections[2]);
-  expect(changed(removed, { kind: "return section", section, at: 1 })).toEqual(
-    draft,
-  );
 });
 
 test("a test without its only section has an empty one, whose place it is returned to", () => {
-  const draft = newDraft(PROPOSED, [sectionOf(["itm_1"])]);
-  const [section] = draft.sections;
-  if (section === undefined) {
-    throw new Error("a new test has a section");
-  }
+  const section = sectionOf(["itm_1"]);
+  const before = [section];
+  const draft = newDraft(PROPOSED, before);
   const removed = changed(draft, {
     kind: "remove section",
     section: section.key,
   });
   expect(items(removed)).toEqual([[]]);
-  expect(changed(removed, { kind: "return section", section, at: 0 })).toEqual(
+  expect(changed(removed, { kind: "return section", section, before })).toEqual(
+    draft,
+  );
+});
+
+test("a section that is returned leaves those that hold nothing yet where they are", () => {
+  const section = sectionOf(["itm_1"]);
+  const before = [section, { ...sectionOf([]), rules: { may_comment: true } }];
+  const draft = newDraft(PROPOSED, before);
+  const removed = changed(draft, {
+    kind: "remove section",
+    section: section.key,
+  });
+  expect(changed(removed, { kind: "return section", section, before })).toEqual(
     draft,
   );
 });
@@ -393,20 +529,30 @@ test("a new test has explanations after it", () => {
   expect(assemblyOf(draft)).toHaveProperty("explanations_shown", "after_test");
 });
 
-test("a pass mark is sent with its label and as a decimal, however it is written", () => {
+/** platform/staff-interface/tests#Word for a pass left to each candidate */
+test("a pass mark is sent as a decimal, however it is written, and with a word for a pass only where one is entered", () => {
   const draft = draftOf(ASSEMBLY, PROPOSED);
   const [first] = draft.sections;
-  expect(assemblyOf(draft)).not.toHaveProperty("pass_label");
   const passing = changed(draft, {
     kind: "section",
     section: first?.key ?? "",
     settings: { passScore: " 12,5 " },
   });
   expect(assemblyOf(passing)).toMatchObject({
-    pass_label: "Passed",
     parts: [{ sections: [{ pass_score: 12.5 }, {}] }, {}],
   });
   expect(assemblyOf(passing)).not.toHaveProperty("pass_score");
+  const worded = (passLabel: string) =>
+    [draft, passing].map((each) =>
+      assemblyOf(changed(each, { kind: "settings", settings: { passLabel } })),
+    );
+  for (const [unmarked, marked] of [worded(""), worded("  ")]) {
+    expect(unmarked).not.toHaveProperty("pass_label");
+    expect(marked).not.toHaveProperty("pass_label");
+  }
+  const [unmarked, marked] = worded(" Tuntas ");
+  expect(unmarked).not.toHaveProperty("pass_label");
+  expect(marked).toHaveProperty("pass_label", "Tuntas");
   // A pass mark of 1,200 would be one that everybody reaches as 1.2.
   const thousands = changed(draft, {
     kind: "settings",
@@ -439,7 +585,19 @@ test("a question set is sent back as it was read, and takes no item", () => {
   const draft = draftOf(
     { ...ASSEMBLY, parts },
     PROPOSED,
-    new Map([["sec_words", "Words of the week"]]),
+    new Map([
+      [
+        "sec_words",
+        {
+          id: "sec_words",
+          kind: "section",
+          title: "Words of the week",
+          qti_identifier: "words",
+          version: 2,
+          created_at: "2026-12-05T09:00:00Z",
+        },
+      ],
+    ]),
   );
   expect(draft.sections[0]?.title).toBe("Words of the week");
   const after = changed(draft, {
@@ -495,6 +653,39 @@ test("the question sets that candidates move through together have the same rule
       },
     ],
   });
+});
+
+/** platform/staff-interface/tests#Question set moved past others */
+test("a question set moved past others leaves them their rules, and keeps its own", () => {
+  const TRIES = { tries: 3 };
+  const draft = draftOf(
+    {
+      ...ASSEMBLY,
+      explanations_shown: "after_each_item",
+      parts: [["sec_1"], ["sec_2", "sec_3"], ["sec_4"]].map((sets, index) => ({
+        title: `Part ${String(index)}`,
+        ...(index === 0 ? { rules: TRIES } : {}),
+        sections: sets.map((question_set) => ({ question_set })),
+      })),
+    },
+    PROPOSED,
+  );
+  const moved = [0, 1, 2].reduce(
+    (before, from) =>
+      changed(before, { kind: "move section", from, to: from + 1 }),
+    draft,
+  );
+  const { parts } = assemblyOf(moved) as Assembly;
+  expect(
+    parts.map(({ rules, sections }) => [
+      rules,
+      sections.map((each) => "question_set" in each && each.question_set),
+    ]),
+  ).toEqual([
+    [undefined, ["sec_2"]],
+    [undefined, ["sec_3", "sec_4"]],
+    [TRIES, ["sec_1"]],
+  ]);
 });
 
 test("a question set is sent as it was returned", () => {

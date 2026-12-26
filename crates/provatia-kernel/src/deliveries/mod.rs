@@ -24,7 +24,7 @@ use rescorings::Replaced;
 
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::pagination;
+use crate::api::pagination::{self, ListOrder};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
 use crate::cat_engines;
 use crate::database::Transaction;
@@ -46,15 +46,23 @@ macro_rules! delivery_columns {
                          WHERE replacement.tenant_id = deliveries.tenant_id
                            AND replacement.delivery_id = deliveries.delivery_id
                            AND replacement.content_id <> deliveries.test_id
+                           AND NOT replacement.annulled
                          ORDER BY content_id, rescoring DESC) latest),
                   '[]') AS replacements,
+         ARRAY(SELECT latest.content_id
+               FROM (SELECT DISTINCT ON (content_id) content_id, annulled
+                     FROM delivery_replacements replacement
+                     WHERE replacement.tenant_id = deliveries.tenant_id
+                       AND replacement.delivery_id = deliveries.delivery_id
+                     ORDER BY content_id, rescoring DESC) latest
+               WHERE latest.annulled ORDER BY latest.content_id) AS annulled_items,
          (SELECT version FROM delivery_replacements scoring
           WHERE scoring.tenant_id = deliveries.tenant_id
             AND scoring.delivery_id = deliveries.delivery_id
             AND scoring.content_id = deliveries.test_id
           ORDER BY rescoring DESC LIMIT 1) AS scored_test_version,
          coalesce((SELECT jsonb_agg(jsonb_build_array(nullif(accepted.content_id, deliveries.test_id),
-                                                      accepted.version)
+                                                      accepted.version, accepted.annulled)
                                     ORDER BY accepted.rescoring)
                    FROM delivery_replacements accepted
                    WHERE accepted.tenant_id = deliveries.tenant_id
@@ -82,8 +90,8 @@ use delivery_columns;
 /// A query selecting deliveries, completed by the conditions and order
 /// given.
 macro_rules! select_deliveries {
-    ($rest:literal) => {
-        concat!("SELECT ", delivery_columns!(), " FROM deliveries ", $rest)
+    ($($rest:literal),+) => {
+        concat!("SELECT ", delivery_columns!(), " FROM deliveries ", $($rest),+)
     };
 }
 
@@ -184,6 +192,12 @@ pub(crate) struct Delivery {
     #[sqlx(try_from = "sqlx::types::Json<Vec<(Uuid, i32)>>")]
     #[schema(value_type = Vec<ItemVersion>)]
     replacements: ItemVersions,
+    /// The items its rescorings annulled, in order of item: every candidate
+    /// given one has its points, until a rescoring with a version of the
+    /// item takes the place of that.
+    #[sqlx(try_from = "Vec<Uuid>")]
+    #[schema(value_type = Vec<ItemId>)]
+    annulled_items: ItemIds,
     /// The version of its test whose scoring a rescoring put in the place of
     /// that of the version delivered: its outcome declarations, its outcome
     /// processing, and the weights, variable mappings, and categories of its
@@ -195,7 +209,7 @@ pub(crate) struct Delivery {
     /// they were accepted, those replaced again since included, so that a
     /// client whose request was not answered finds whether the kernel
     /// accepted it.
-    #[sqlx(try_from = "sqlx::types::Json<Vec<(Option<Uuid>, i32)>>")]
+    #[sqlx(try_from = "sqlx::types::Json<Vec<(Option<Uuid>, i32, bool)>>")]
     #[schema(value_type = Vec<Rescoring>)]
     accepted_rescorings: AcceptedRescorings,
     /// The progress of its rescoring while one runs.
@@ -308,12 +322,23 @@ impl ItemVersion {
 }
 
 /// What a rescoring puts in place: a version of an item the delivery's test
-/// version pins, or the scoring of a version of the test.
+/// version pins, the scoring of a version of the test, or the points of an item
+/// for every answer to it.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(untagged)]
 pub(crate) enum Rescoring {
     Item(ItemVersion),
     Test(ScoringVersion),
+    Annulment(AnnulledItem),
+}
+
+/// An item that a rescoring annuls: every candidate given it has its points,
+/// whatever they answered.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct AnnulledItem {
+    item: ItemId,
+    /// Always `true`.
+    annulled: bool,
 }
 
 /// The version of a delivery's test whose scoring a rescoring puts in place.
@@ -332,6 +357,10 @@ impl Rescoring {
             Replaced::Item(item) => Self::Item(ItemVersion::new(item, version)),
             Replaced::Scoring => Self::Test(ScoringVersion {
                 test_version: version,
+            }),
+            Replaced::Annulled(item) => Self::Annulment(AnnulledItem {
+                item,
+                annulled: true,
             }),
         }
     }
@@ -364,13 +393,20 @@ pub(crate) async fn get(
 ) -> Result<Tagged<Delivery>, ApiError> {
     credential.require(Scope::DeliveriesRead)?;
     let id: DeliveryId = provatia_api::from_path(&delivery?.0)?;
+    let delivery = retrieve(&credential, id).await?;
+    Ok(Tagged::of::<UpdateDelivery>(delivery))
+}
+
+/// The delivery `id` of the tenant of `credential`, once its end, if it has
+/// passed, is applied.
+async fn retrieve(credential: &Credential, id: DeliveryId) -> Result<Delivery, ApiError> {
     let (mut transaction, _) =
         ends::begin_request(&credential.database, credential.tenant, id).await?;
     let delivery = load(&mut transaction, id)
         .await?
         .ok_or_else(|| not_found(id))?;
     transaction.commit().await?;
-    Ok(Tagged::of::<UpdateDelivery>(delivery))
+    Ok(delivery)
 }
 
 /// The deliveries a list is limited to, as the query gives them.
@@ -383,6 +419,13 @@ pub(crate) struct DeliveryFilter {
     /// Only deliveries of a version of this test.
     #[param(value_type = Option<TestId>, nullable = false)]
     test: Option<String>,
+    /// Only deliveries whose title contains this text, compared without
+    /// regard to case.
+    #[param(nullable = false)]
+    title: Option<String>,
+    /// Which delivery leads; the one created first when omitted.
+    #[param(value_type = Option<ListOrder>, inline, nullable = false)]
+    order: Option<String>,
 }
 
 impl DeliveryFilter {
@@ -396,11 +439,42 @@ impl DeliveryFilter {
             test.parse::<TestId>()
                 .map_err(|error| InvalidField::new("test", error.to_string()))
         });
-        match (state.transpose(), test.transpose()) {
-            (Ok(state), Ok(test)) => Ok(CheckedFilter { state, test }),
-            (state, test) => Err([state.err(), test.err()].into_iter().flatten().collect()),
+        let order = self.order.map(|order| {
+            member::enumerated::<ListOrder>(&Value::from(order))
+                .map_err(|detail| InvalidField::new("order", detail))
+        });
+        match (state.transpose(), test.transpose(), order.transpose()) {
+            (Ok(state), Ok(test), Ok(order)) => Ok(CheckedFilter {
+                state,
+                test,
+                title: self.title,
+                order: order.unwrap_or_default(),
+            }),
+            (state, test, order) => Err([state.err(), test.err(), order.err()]
+                .into_iter()
+                .flatten()
+                .collect()),
         }
     }
+}
+
+/// The query of the list whose page holds the deliveries whose identifiers
+/// are `$after` the cursor's, in the order `$order` of their identifiers, in
+/// which they were created.
+macro_rules! select_page {
+    ($after:literal, $order:literal) => {
+        select_deliveries!(
+            "WHERE removal IS NULL AND ($1::uuid IS NULL OR delivery_id ",
+            $after,
+            " $1)
+               AND ($3::text IS NULL OR state = $3)
+               AND ($4::uuid IS NULL OR test_id = $4)
+               AND ($5::text IS NULL OR strpos(lower(normalize(title)), lower(normalize($5))) > 0)
+             ORDER BY delivery_id ",
+            $order,
+            " LIMIT $2"
+        )
+    };
 }
 
 #[utoipa::path(
@@ -409,12 +483,13 @@ impl DeliveryFilter {
     operation_id = "list_deliveries",
     tag = "deliveries",
     summary = "List deliveries",
-    description = "The tenant's deliveries, oldest first, a page at a time, limited to those the filters given match.",
+    description = "The tenant's deliveries, in the order asked for, a page at a time, limited to those every filter \
+                   given matches.",
     params(PageQuery, DeliveryFilter),
     responses(
         (status = 200, description = "A page of the tenant's deliveries", body = Page<Delivery>),
         (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit, cursor, state, or test is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The limit, cursor, state, test, or order is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:read"])),
@@ -427,17 +502,16 @@ pub(crate) async fn list(
     credential.require(Scope::DeliveriesRead)?;
     let (page, filter) = page?.0.validate_with(filter?.0.check())?;
     let mut transaction = ends::begin_list(&credential.database, credential.tenant).await?;
-    let deliveries: Vec<Delivery> =
-        pagination::planned_for_filters(sqlx::query_as(select_deliveries!(
-            "WHERE removal IS NULL AND ($1::uuid IS NULL OR delivery_id > $1)
-               AND ($3::text IS NULL OR state = $3)
-               AND ($4::uuid IS NULL OR test_id = $4)
-             ORDER BY delivery_id LIMIT $2"
-        )))
+    let query = match filter.order {
+        ListOrder::OldestFirst => select_page!(">", "ASC"),
+        ListOrder::NewestFirst => select_page!("<", "DESC"),
+    };
+    let deliveries: Vec<Delivery> = pagination::planned_for_filters(sqlx::query_as(query))
         .bind(page.after())
         .bind(page.rows_to_fetch())
         .bind(filter.state)
         .bind(filter.test.map(TestId::uuid))
+        .bind(filter.title)
         .fetch_all(&mut *transaction)
         .await?;
     transaction.commit().await?;
@@ -622,41 +696,43 @@ pub(crate) async fn list_by_tenant(
     Ok(deliveries.into_iter().map(DeliveryId::from).collect())
 }
 
-/// Reads a member that must be an RFC 3339 time later than the kernel's
-/// time, as the end of a delivery is when it is given.
-fn future_time(value: &Value) -> Result<OffsetDateTime, String> {
-    let time = member::rfc3339_time(value)?;
-    if time > OffsetDateTime::now_utc() {
-        Ok(time)
-    } else {
-        Err("must be a time in the future".to_owned())
-    }
-}
-
 /// The filters of a list, checked.
 #[derive(Debug)]
 struct CheckedFilter {
     state: Option<DeliveryState>,
     test: Option<TestId>,
+    title: Option<String>,
+    order: ListOrder,
 }
 
 /// The rescorings a delivery accepted, as a query reads them: each an item,
-/// or none for the scoring of the test, and the number of the version.
+/// or none for the scoring of the test, the number of the version, and
+/// whether the item is annulled.
 #[derive(Debug, Serialize)]
 #[serde(transparent)]
 struct AcceptedRescorings(Vec<Rescoring>);
 
-impl From<sqlx::types::Json<Vec<(Option<Uuid>, i32)>>> for AcceptedRescorings {
-    fn from(read: sqlx::types::Json<Vec<(Option<Uuid>, i32)>>) -> Self {
-        let replaced = |item: Option<Uuid>| {
-            item.map_or(Replaced::Scoring, |item| Replaced::Item(ItemId::from(item)))
-        };
+impl From<sqlx::types::Json<Vec<(Option<Uuid>, i32, bool)>>> for AcceptedRescorings {
+    fn from(read: sqlx::types::Json<Vec<(Option<Uuid>, i32, bool)>>) -> Self {
         Self(
             read.0
                 .into_iter()
-                .map(|(item, version)| Rescoring::new(replaced(item), version))
+                .map(|(item, version, annulled)| {
+                    Rescoring::new(Replaced::read(item, annulled), version)
+                })
                 .collect(),
         )
+    }
+}
+
+/// The identifiers of items, as a query reads them.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+struct ItemIds(Vec<ItemId>);
+
+impl From<Vec<Uuid>> for ItemIds {
+    fn from(read: Vec<Uuid>) -> Self {
+        Self(read.into_iter().map(ItemId::from).collect())
     }
 }
 

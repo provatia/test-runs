@@ -3,7 +3,6 @@
  * sections in their order, and its settings, sent as a new test or as the
  * next version of one.
  */
-import type { ListedContent } from "@provatia/platform-client";
 import {
   type ReactNode,
   useCallback,
@@ -35,20 +34,20 @@ import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { useNavigate } from "../../../navigation/routing.tsx";
 import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
+import type { Contents } from "../listed.ts";
 import { SetPicker } from "../picking/set-picker.tsx";
-import { itemsPath, useContents, useItemsOfSets } from "./contents.ts";
+import { useContents } from "./contents.ts";
 import {
   asChangeOf,
   type Change,
   changed,
   type Draft,
-  type DraftItem,
   type DraftSection,
-  type Place,
+  rulesIn,
   type SectionName,
   type StoredVersion,
 } from "./draft.ts";
-import type { Arrival } from "./items.tsx";
+import { useItemMoves } from "./items.tsx";
 import { paperPointsOf } from "./paper-points.ts";
 import { hasNoField, refusedMembers, refusedPointers } from "./refused.ts";
 import { assemblyOf } from "./request.ts";
@@ -79,7 +78,7 @@ export function AssemblyEditor({
   /** The assembly the author starts from. */
   readonly initial: Draft;
   /** The items of it, as the item bank lists them. */
-  readonly known: readonly ListedContent[];
+  readonly known: Contents;
   readonly submitLabel: string;
 }): ReactNode {
   const strings = useStrings();
@@ -96,9 +95,6 @@ export function AssemblyEditor({
     [setDraft],
   );
   const [sent, setSent] = useState<Draft>();
-  const [arrival, setArrival] = useState<
-    Arrival & { readonly section: string }
-  >();
   const navigate = useNavigate();
   const say = useToast();
   const fields = useRefusalFocus<HTMLDivElement>(sending.refusal);
@@ -106,6 +102,7 @@ export function AssemblyEditor({
   const { sections, changes } = draft;
   const isOfMany = sections.length > 1;
   const [isPickingSet, setIsPickingSet] = useState(false);
+  const adding = useRef<HTMLDivElement>(null);
   // The title of a section that was added takes the focus.
   const isAdded = useRef(false);
   useLayoutEffect(() => {
@@ -119,25 +116,40 @@ export function AssemblyEditor({
     }
   }, [fields, sections.length]);
 
-  const ids = useMemo(
-    () => sections.flatMap((section) => section.items.map((each) => each.item)),
+  const taken = useMemo(
+    () =>
+      new Set(
+        sections.flatMap(({ questionSet, items }) => [
+          ...(questionSet === undefined ? [] : [questionSet.id]),
+          ...items.map(({ item }) => item),
+        ]),
+      ),
     [sections],
   );
-  const sets = useMemo(
-    () => sections.flatMap(({ questionSet }) => questionSet ?? []),
-    [sections],
+  /** The items of the question set in each section that has read its set. */
+  const [itemsOfSets, setItemsOfSets] = useState<
+    ReadonlyMap<string, readonly string[]>
+  >(() => new Map());
+  const takeItemsOfSet = useCallback(
+    (section: string, items: readonly string[]) => {
+      setItemsOfSets((before) => new Map(before).set(section, items));
+    },
+    [],
   );
-  const named = useMemo(
-    () => [...ids, ...sets.map(({ id }) => id)],
-    [ids, sets],
+  const isCounted = sections.every(
+    ({ key, questionSet }) => questionSet === undefined || itemsOfSets.has(key),
   );
-  const taken = useMemo(() => new Set(named), [named]);
-  const { contents, add } = useContents(named, known);
-  const itemsOfSets = useItemsOfSets(sets, add);
-  const held = [
-    ...ids,
-    ...sets.flatMap((set) => itemsOfSets.get(itemsPath(set)) ?? []),
-  ];
+  const held = sections.flatMap(({ key, questionSet, items }) =>
+    questionSet === undefined
+      ? items.map(({ item }) => item)
+      : (itemsOfSets.get(key) ?? []),
+  );
+  const {
+    contents,
+    isOpening,
+    refusal: unread,
+    add,
+  } = useContents([...taken, ...held], known);
   // The names of the sections stand in every item's form, so they follow
   // what is typed once the browser has time for it.
   const typedNames = sections.map((section, index): SectionName => ({
@@ -177,32 +189,13 @@ export function AssemblyEditor({
   const faults = (refusal?.problem?.errors ?? []).flatMap((entry) =>
     "file" in entry ? [entry.detail] : [],
   );
-  const isListRefused = errorAt(refusal, rules, "/parts");
+  const { errorMessage: whyRefused } = errorAt(refusal, rules, "/parts");
 
-  const moveItem = useStableCallback(
-    (item: DraftItem, name: string, to: Place) => {
-      const target = sections[to.section];
-      if (target === undefined) {
-        return;
-      }
-      const others = target.items.filter(({ key }) => key !== item.key);
-      const place = Math.min(to.item, others.length);
-      change({ kind: "move item", item: item.key, to });
-      setArrival({
-        section: target.key,
-        place,
-        text: words.movedToSection(
-          name,
-          place + 1,
-          target.title.trim() || words.sectionNumber(to.section + 1),
-        ),
-      });
-    },
-  );
+  const { arrivalIn, moveItem } = useItemMoves(sections, sectionNames, change);
   const removeSection = useStableCallback(
     (section: DraftSection, at: number) => {
       say(words.removed(sectionNames[at]?.name ?? ""), () => {
-        change({ kind: "return section", section, at });
+        change({ kind: "return section", section, before: sections });
       });
       change({ kind: "remove section", section: section.key });
       // What was removed went with the button that removed it.
@@ -214,9 +207,11 @@ export function AssemblyEditor({
     { id, version }: StoredVersion,
     { changes: changed }: Draft,
   ) => {
-    if (changed !== undefined && version !== changed.version + 1) {
-      say(words.savedAfter(version));
-    }
+    say(
+      changed === undefined || version === changed.version + 1
+        ? words.saved
+        : words.savedAfter(version),
+    );
     navigate(`/item-bank/${id}/versions/${String(version)}`);
   };
 
@@ -226,11 +221,15 @@ export function AssemblyEditor({
   const unequal =
     draft.scale === "points" ? paperPointsOf(sections, contents) : undefined;
 
+  if (isOpening) {
+    return null;
+  }
   return (
     <div ref={fields} className="staff-section">
       {changes === undefined ? null : (
         <p className="staff-lead">{words.revisePurpose(changes.version)}</p>
       )}
+      <RefusalNotice refusal={unread} />
       <div className="staff-section" inert={isSaving}>
         <div className="staff-form">
           <TextField
@@ -255,8 +254,8 @@ export function AssemblyEditor({
         <h2 ref={heading} tabIndex={-1}>
           {isOfMany ? words.sections : words.questions}
         </h2>
-        {isListRefused.errorMessage === undefined ? null : (
-          <RefusedGroup>{isListRefused.errorMessage}</RefusedGroup>
+        {whyRefused === undefined ? null : (
+          <RefusedGroup>{whyRefused}</RefusedGroup>
         )}
         <OrderedList<DraftSection>
           label={words.sections}
@@ -276,6 +275,7 @@ export function AssemblyEditor({
           {(section, index) => (
             <SectionEditor
               section={section}
+              rules={rulesIn(sections, section)}
               index={index}
               isOfMany={isOfMany}
               explanations={draft.explanations}
@@ -284,45 +284,54 @@ export function AssemblyEditor({
               taken={taken}
               refused={refused}
               refusal={refusal}
-              arrival={arrival?.section === section.key ? arrival : undefined}
+              arrival={arrivalIn(section.key)}
               onChange={change}
               onFound={add}
+              onSetRead={takeItemsOfSet}
               onItemMoved={moveItem}
               onRemove={removeSection}
             />
           )}
         </OrderedList>
-        <div className="staff-actions">
-          <Button
-            onPress={() => {
-              isAdded.current = true;
-              change({ kind: "add section" });
-            }}
-          >
-            {words.addSection}
-          </Button>
-          <Button onPress={() => setIsPickingSet(!isPickingSet)}>
-            {isPickingSet ? words.stopAdding : questionSet.add}
-          </Button>
+        <div ref={adding} className="staff-section">
+          <div className="staff-actions">
+            <Button
+              onPress={() => {
+                isAdded.current = true;
+                change({ kind: "add section" });
+              }}
+            >
+              {words.addSection}
+            </Button>
+            <Button onPress={() => setIsPickingSet(!isPickingSet)}>
+              {isPickingSet ? words.stopAdding : questionSet.add}
+            </Button>
+          </div>
+          {isPickingSet ? (
+            <SetPicker
+              taken={taken}
+              onAdd={(set) => {
+                add([set]);
+                change({
+                  kind: "add question set",
+                  set: set.id,
+                  title: set.title,
+                });
+                // The button pressed goes with the search, which is done.
+                if (adding.current?.contains(document.activeElement) === true) {
+                  adding.current
+                    .querySelector<HTMLElement>("button:last-child")
+                    ?.focus();
+                }
+                setIsPickingSet(false);
+                say(words.added(set.title));
+              }}
+            />
+          ) : null}
         </div>
-        {isPickingSet ? (
-          <SetPicker
-            taken={taken}
-            onAdd={(set) => {
-              add([set]);
-              change({
-                kind: "add question set",
-                set: set.id,
-                title: set.title,
-              });
-              setIsPickingSet(false);
-              say(words.added(set.title));
-            }}
-          />
-        ) : null}
         <TestSettings
           draft={draft}
-          items={held}
+          items={isCounted ? held : undefined}
           contents={contents}
           refusal={refusal}
           rules={rules}
@@ -342,7 +351,7 @@ export function AssemblyEditor({
           </UnequalPapers>
         )}
       </div>
-      <p>{words.summary(sections.length, held.length)}</p>
+      {isCounted ? <p>{words.summary(sections.length, held.length)}</p> : null}
       <RefusalNotice refusal={refusal} rules={rules} />
       {faults.length === 0 ? null : (
         <ul lang="en">

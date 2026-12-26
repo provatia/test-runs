@@ -1,0 +1,49 @@
+{
+  "title": "An item holds the fragment it includes by XInclude in the place of the inclusion: its text is presented, and its interaction is answered and scored",
+  "features": ["I-12"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-12 Item Include",
+      "quote": "This allows assessment content that would usually be included in the same file as the AssessmentItem to be provided as a separate (possibly shared by more than one item) file which is included in the referencing file using the XML Inclusions standard"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.12 Items and Test Fragments",
+      "quote": "The instance of include is treated as if it was actually an instance of the root element of the fragment referred to by the 'href' chracteristic of the 'Include' class."
+    }
+  ],
+  "scenarios": ["qti/content-packages#Item body fragment"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "presented": {
+            "MOONS": {
+              "element": "div",
+              "text": "Mars has two moons. Which moon is larger? Phobos Deimos"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "P" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 1 } } } }
+      }
+    }
+  ]
+}

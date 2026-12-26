@@ -4,6 +4,7 @@
  */
 import "./question.css";
 import type { Passage, Sound, StoredPassage } from "@provatia/platform-client";
+import { directionOf } from "@provatia/player-components/direction";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
@@ -19,7 +20,7 @@ import { useToast } from "../../../toast.tsx";
 import { aidFaults, aidMembers, type Aids, aidsOf, NO_AIDS } from "./aids.ts";
 import { AidsOf } from "./aids-fields.tsx";
 import { type Fault, isTooLong, placeOf } from "./answers/asked.ts";
-import { soundsOf, textFaults } from "./answers/texts.ts";
+import { soundsOf, statedSounds, textFaults } from "./answers/texts.ts";
 import { changeKey } from "./draft.ts";
 import { faultsIn } from "./faults.ts";
 import { FilesOf } from "./files.tsx";
@@ -30,7 +31,6 @@ import {
   useFirstLanguage,
 } from "./language-field.tsx";
 import { NotChangedHere } from "./not-changed.tsx";
-import { directionOf } from "./text/direction.ts";
 import type { PlacesHandle } from "./text/text-editor.tsx";
 import { TextFields } from "./text-fields.tsx";
 
@@ -75,7 +75,7 @@ function requestOf({
   root,
   changes,
 }: Draft): object {
-  const played = soundsOf(text, sounds);
+  const played = statedSounds(text, sounds);
   return {
     title: title.trim(),
     language,

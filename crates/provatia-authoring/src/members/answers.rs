@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use provatia_api::{Members, RequestError, member};
-use provatia_qti::Identifier;
+use provatia_qti::{Identifier, case_folded};
 use serde_json::Value;
 
 use super::scope::Scope;
@@ -19,7 +19,7 @@ use crate::questions::several_answers::SeveralAnswers;
 use crate::questions::spoken::Spoken;
 use crate::questions::statements::{Column, Statement, Statements};
 use crate::questions::texts::{Line, Text};
-use crate::questions::typed::{Accepted, Number, Typed};
+use crate::questions::typed::{Accepted, Number, Typed, evenly_spaced};
 
 /// The options of a question at most, and its statements, and the answers
 /// that a typed one accepts.
@@ -207,8 +207,10 @@ pub(super) fn typed_answer<E: From<RequestError>>(members: &mut Members<E>) -> O
         .map(Accepted::Number),
         Some(TypedAnswer::Text) => {
             // Without the white space around it, as a response is saved.
-            let text = |value: &Value| member::line(value, MAX_ACCEPTED_CHARACTERS);
-            let texts = accepted(members, text, |text| text.to_lowercase());
+            let text = |value: &Value| {
+                member::line(value, MAX_ACCEPTED_CHARACTERS).map(|text| evenly_spaced(&text))
+            };
+            let texts = accepted(members, text, |text| case_folded(text));
             texts.map(in_both_forms).map(Accepted::Text)
         }
         None => members.optional("accepted", |_| Ok(())).and(None),
@@ -224,7 +226,7 @@ fn in_both_forms(mut texts: Vec<String>) -> Vec<String> {
         let straight = texts[index].replace(CURLY, "'");
         let curly = straight.replace('\'', "’");
         let reads_same =
-            |text: &String| text.replace(CURLY, "'").to_lowercase() == straight.to_lowercase();
+            |text: &String| case_folded(&text.replace(CURLY, "'")) == case_folded(&straight);
         let mut same = texts.iter().filter(|text| reads_same(text));
         let has_curly = same.clone().any(|text| !text.contains('\''));
         let has_straight = same.any(|text| !text.contains(CURLY));

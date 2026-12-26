@@ -3,13 +3,12 @@ import { expect } from "@playwright/test";
 import { expectSpoken } from "@provatia/browser-testing/voice-over";
 
 import { ENGLISH } from "../../src/locales/english.ts";
+import { expectPage, PAGES } from "../page.ts";
 import {
-  admitEvery,
+  admit,
   CANDIDATE_NAME,
   close,
   enterCode,
-  expectPage,
-  PAGES,
   pressStart,
   publishedExamination,
 } from "../pages/support.ts";
@@ -24,7 +23,7 @@ test("VoiceOver says that the examination is over and every answer saved when an
   await page.goto(PAGES);
   await enterCode(page, examination.accessCode);
   await expectPage(page, waiting.heading(CANDIDATE_NAME));
-  await admitEvery(examination);
+  await admit(examination);
   await pressStart(page);
   await expect(page.locator("provatia-item [part=body]")).toBeVisible();
   await voiceOver.navigateToWebContent();

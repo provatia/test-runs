@@ -8,12 +8,12 @@
 -- the name or the reference, and the PNP document each attempt starts
 -- with, if any. name_searched and reference_searched hold the name and the
 -- reference in lower case, in the order of their code points, in which the
--- texts that start with one are a range. bound says that the record has
--- entries and every one is in an examination with rooms, so that an
--- invigilator or a coordinator who is not an administrator reads it only
--- within their assignments; the triggers on entries keep it. It is stored
--- so that an index gives a page of the records such a staff member reads:
--- worked out for each read, it could cost a look at every record.
+-- texts that start with one are a range, as those of staff members do. bound
+-- says that the record has entries and every one is in an examination with
+-- rooms, so that an invigilator or a coordinator who is not an administrator
+-- reads it only within their assignments; the triggers on entries keep it. It
+-- is stored so that an index gives a page of the records such a staff member
+-- reads: worked out for each read, it could cost a look at every record.
 CREATE TABLE candidate_records (
     organization_id     uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     candidate_record_id uuid        NOT NULL,
@@ -23,8 +23,10 @@ CREATE TABLE candidate_records (
     pnp_document        text        CHECK (octet_length(pnp_document) <= 65536),
     bound               boolean     NOT NULL DEFAULT false,
     created_at          timestamptz NOT NULL DEFAULT now(),
-    name_searched       text COLLATE "C" NOT NULL GENERATED ALWAYS AS (lower(name)) STORED,
-    reference_searched  text COLLATE "C" NOT NULL GENERATED ALWAYS AS (lower(reference)) STORED,
+    name_searched       text COLLATE pg_c_utf8 NOT NULL
+        GENERATED ALWAYS AS (lower(name COLLATE pg_c_utf8)) STORED,
+    reference_searched  text COLLATE pg_c_utf8 NOT NULL
+        GENERATED ALWAYS AS (lower(reference COLLATE pg_c_utf8)) STORED,
     PRIMARY KEY (organization_id, candidate_record_id),
     CONSTRAINT candidate_records_reference UNIQUE (organization_id, reference)
 );

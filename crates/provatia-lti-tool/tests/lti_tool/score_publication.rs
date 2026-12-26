@@ -16,7 +16,8 @@ use provatia_kernel_client::{AttemptId, EventPosition, HttpClient};
 use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::score_publication;
 use provatia_lti_tool::score_publication::Unrecorded;
-use provatia_lti_tool::score_publication::queue::{self, ResultRevision};
+use provatia_lti_tool::score_publication::queue;
+use provatia_lti_tool::score_publication::results::ResultRevision;
 use provatia_lti_tool::state::ToolState;
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation, served_delivery};
 use provatia_service_testing::{LocalServer, LogCapture, StandIn, free_address};
@@ -136,22 +137,22 @@ async fn after_publication(
     failures
 }
 
-/// [`after_publication`], with the message of the first record of the level
-/// `level` about the learning platform of `tool`. The follower goes on until
-/// it is written, since it stores a failure before it logs it.
+/// [`after_publication`], with the message of the first warning about the
+/// learning platform of `tool`, whose record names no learner. The follower
+/// goes on until it is written, since it stores a failure before it logs it.
 async fn logged_publication(
     logs: &LogCapture,
     tool: &Installation,
     registration: RegistrationId,
     tried: i32,
-    level: &str,
 ) -> (Vec<i32>, String) {
     let follower = follow(tool, registration).await;
     let failures = failures_after(tool, tried).await;
     let record = logs
-        .record(|record| record["issuer"] == tool.platform.issuer() && record["level"] == level)
+        .record(|record| record["issuer"] == tool.platform.issuer() && record["level"] == "warning")
         .await;
     stop(follower).await;
+    assert!(!record.to_string().contains("learner-1"), "{record}");
     let message = record["message"].as_str().expect("a message").to_owned();
     (failures, message)
 }
@@ -396,7 +397,7 @@ async fn a_score_of_an_attempt_the_kernel_has_no_result_of_is_deleted_with_a_war
     let logs = LogCapture::start();
     let kernel = kernel(StatusCode::NOT_FOUND, 2.0, 3.0).await;
     let (tool, registration) = pending(kernel.url().as_str(), None).await;
-    let (failures, message) = logged_publication(&logs, &tool, registration, 0, "warning").await;
+    let (failures, message) = logged_publication(&logs, &tool, registration, 0).await;
     assert_eq!(failures, Vec::<i32>::new());
     assert_eq!(tool.platform.scores("link-1"), Vec::<Value>::new());
     assert_eq!(message, "a score is refused and not published");
@@ -410,7 +411,7 @@ async fn a_score_the_score_service_refuses_is_deleted_with_a_warning() {
     let score_service = StandIn::start(StatusCode::BAD_REQUEST, "text/plain", "").await;
     let line_item = score_service.url().join("lineitems/link-1").expect("a URL");
     let (tool, registration) = pending(kernel.url().as_str(), Some(line_item.as_str())).await;
-    let (failures, message) = logged_publication(&logs, &tool, registration, 0, "warning").await;
+    let (failures, message) = logged_publication(&logs, &tool, registration, 0).await;
     assert_eq!(failures, Vec::<i32>::new());
     assert_eq!(score_service.bodies("/lineitems/link-1/scores").len(), 1);
     assert_eq!(message, "a score is refused and not published");
@@ -418,14 +419,14 @@ async fn a_score_the_score_service_refuses_is_deleted_with_a_warning() {
 
 /// lti/score-publication#Score service that takes no access token
 #[tokio::test]
-async fn a_score_whose_access_token_the_score_service_refuses_stays_pending_with_an_error() {
+async fn a_score_whose_access_token_the_score_service_refuses_stays_pending() {
     let logs = LogCapture::start();
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
     for refusal in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
         let score_service = StandIn::start(refusal, "text/plain", "").await;
         let line_item = score_service.url().join("lineitems/link-1").expect("a URL");
         let (tool, registration) = pending(kernel.url().as_str(), Some(line_item.as_str())).await;
-        let (failures, message) = logged_publication(&logs, &tool, registration, 0, "error").await;
+        let (failures, message) = logged_publication(&logs, &tool, registration, 0).await;
         assert_eq!(failures, [1], "{refusal}");
         assert_eq!(message, "a score cannot be published now; it is retried");
     }
@@ -433,7 +434,7 @@ async fn a_score_whose_access_token_the_score_service_refuses_stays_pending_with
 
 /// services/operations#Score service that redirects
 #[tokio::test]
-async fn a_score_the_score_service_redirects_stays_pending_with_an_error() {
+async fn a_score_the_score_service_redirects_stays_pending() {
     let logs = LogCapture::start();
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
     // As a learning platform that sends whoever has no session to its
@@ -446,22 +447,8 @@ async fn a_score_the_score_service_redirects_stays_pending_with_an_error() {
     .await;
     let line_item = score_service.url().join("lineitems/link-1").expect("a URL");
     let (tool, registration) = pending(kernel.url().as_str(), Some(line_item.as_str())).await;
-    let (failures, message) = logged_publication(&logs, &tool, registration, 0, "error").await;
+    let (failures, message) = logged_publication(&logs, &tool, registration, 0).await;
     assert_eq!(failures, [1]);
-    assert_eq!(message, "a score cannot be published now; it is retried");
-}
-
-/// lti/score-publication#Score service unavailable
-#[tokio::test]
-async fn a_score_the_score_service_cannot_take_now_stays_pending_with_a_warning() {
-    let logs = LogCapture::start();
-    let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
-    let score_service = StandIn::start(StatusCode::SERVICE_UNAVAILABLE, "text/plain", "").await;
-    let line_item = score_service.url().join("lineitems/link-1").expect("a URL");
-    let (tool, registration) = pending(kernel.url().as_str(), Some(line_item.as_str())).await;
-    let (failures, message) = logged_publication(&logs, &tool, registration, 0, "warning").await;
-    assert_eq!(failures, [1]);
-    assert_eq!(score_service.bodies("/lineitems/link-1/scores").len(), 1);
     assert_eq!(message, "a score cannot be published now; it is retried");
 }
 
@@ -497,8 +484,7 @@ async fn a_score_is_sent_again_when_its_wait_ends_though_no_event_comes() {
 
 /// lti/score-publication#Learning platform down for a week
 #[tokio::test]
-async fn a_score_whose_score_service_fails_for_a_week_is_deleted_with_an_error() {
-    let logs = LogCapture::start();
+async fn a_score_whose_score_service_fails_for_a_week_is_deleted_with_a_warning() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
     let score_service = StandIn::start(StatusCode::SERVICE_UNAVAILABLE, "text/plain", "").await;
     let line_item = score_service.url().join("lineitems/link-1").expect("a URL");
@@ -512,7 +498,8 @@ async fn a_score_whose_score_service_fails_for_a_week_is_deleted_with_an_error()
     .execute(&tool.database.pool)
     .await
     .expect("a week of failures passes");
-    let (failures, message) = logged_publication(&logs, &tool, registration, 1, "error").await;
+    let logs = LogCapture::start();
+    let (failures, message) = logged_publication(&logs, &tool, registration, 1).await;
     assert_eq!(failures, Vec::<i32>::new());
     assert_eq!(score_service.bodies("/lineitems/link-1/scores").len(), 2);
     assert_eq!(
@@ -753,14 +740,14 @@ async fn an_answer_of_the_learning_platform_ends_the_hold_on_its_scores() {
 
 /// lti/score-publication#Access token refused
 #[tokio::test]
-async fn a_score_whose_access_token_is_refused_stays_pending_with_an_error() {
+async fn a_score_whose_access_token_is_refused_stays_pending() {
     let logs = LogCapture::start();
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
     let token_endpoint = StandIn::start(StatusCode::UNAUTHORIZED, "text/plain", "").await;
     let (tool, registration) = pending(kernel.url().as_str(), None).await;
     let token_url = token_endpoint.url().join("token").expect("a URL");
     update_registration(&tool, "--token-url", token_url.as_str());
-    let (failures, message) = logged_publication(&logs, &tool, registration, 0, "error").await;
+    let (failures, message) = logged_publication(&logs, &tool, registration, 0).await;
     assert_eq!(failures, [1]);
     assert_eq!(token_endpoint.requests(), ["/token"]);
     assert_eq!(tool.platform.scores("link-1"), Vec::<Value>::new());
@@ -775,32 +762,13 @@ async fn a_score_whose_access_token_is_refused_stays_pending_with_an_error() {
     );
 }
 
-/// lti/score-publication#Token endpoint unavailable
-#[tokio::test]
-async fn a_score_whose_token_endpoint_is_unavailable_stays_pending_with_a_warning() {
-    let logs = LogCapture::start();
-    let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
-    let token_endpoint = StandIn::start(StatusCode::SERVICE_UNAVAILABLE, "text/plain", "").await;
-    let (tool, registration) = pending(kernel.url().as_str(), None).await;
-    let token_url = token_endpoint.url().join("token").expect("a URL");
-    update_registration(&tool, "--token-url", token_url.as_str());
-    let (failures, message) = logged_publication(&logs, &tool, registration, 0, "warning").await;
-    assert_eq!(failures, [1]);
-    assert_eq!(token_endpoint.requests(), ["/token"]);
-    assert_eq!(tool.platform.scores("link-1"), Vec::<Value>::new());
-    assert_eq!(
-        message,
-        "the scores of a learning platform cannot be published now; they are retried"
-    );
-}
-
 /// lti/score-publication#API credential revoked
 #[tokio::test]
-async fn a_score_whose_result_the_kernel_refuses_the_credential_for_stays_pending_with_an_error() {
+async fn a_score_whose_result_the_kernel_refuses_the_credential_for_stays_pending() {
     let logs = LogCapture::start();
     let kernel = kernel(StatusCode::UNAUTHORIZED, 2.0, 3.0).await;
     let (tool, registration) = pending(kernel.url().as_str(), None).await;
-    let (failures, message) = logged_publication(&logs, &tool, registration, 0, "error").await;
+    let (failures, message) = logged_publication(&logs, &tool, registration, 0).await;
     assert_eq!(failures, [1]);
     assert_eq!(tool.platform.scores("link-1"), Vec::<Value>::new());
     let held: bool = sqlx::query_scalar("SELECT held_until > now() FROM publication_holds")

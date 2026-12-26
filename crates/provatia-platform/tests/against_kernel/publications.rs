@@ -18,7 +18,7 @@ use crate::instance::{Answer, Instance, PUBLIC_URL, SECRET_KEY, SendChecked, Ser
 use crate::support::{
     EXECUTABLE, OTHER_KEY, Published, access_codes, adaptive_package, every_row,
     examination_with_entries, from_now, kernel, numbered_package, open_window, organization_of,
-    publish, signed_in,
+    publish, signed_in, with_document,
 };
 
 /// A draft examination of one entry, of the test of a package, and who
@@ -123,7 +123,7 @@ impl Draft {
     /// Makes each publication one asked for 26 hours ago, which no test may
     /// wait for.
     async fn pass_a_day(&self) {
-        sqlx::query("UPDATE publications SET asked_at = asked_at - interval '26 hours'")
+        sqlx::query("UPDATE publications SET due_at = due_at - interval '26 hours'")
             .execute(&self.instance.database.pool)
             .await
             .expect("the publications asked for earlier");
@@ -156,21 +156,14 @@ pub(crate) fn credentials(engine: &TestCatEngine, secret: &str) -> Value {
 /// platform/events#Refused publication
 #[tokio::test]
 async fn a_test_with_a_vendor_defined_interaction_is_refused_naming_its_item() {
-    let files: Vec<(String, Vec<u8>)> = numbered_package("vendor", 1..=2)
-        .into_iter()
-        .map(|(path, bytes)| {
-            if path != "items/q2.xml" {
-                return (path, bytes);
-            }
-            let item = String::from_utf8(bytes).expect("the item is UTF-8");
-            let (before, rest) = item.split_once("<qti-item-body>").expect("a body");
-            let (_, after) = rest.split_once("</qti-item-body>").expect("its end");
-            let vendor = format!(
-                r#"{before}<qti-item-body><qti-custom-interaction response-identifier="RESPONSE" xmlns:v="urn:example:vendor"><v:canvas width="400"/></qti-custom-interaction></qti-item-body>{after}"#
-            );
-            (path, vendor.into_bytes())
-        })
-        .collect();
+    let files = numbered_package("vendor", 1..=2);
+    let files = with_document(&files, "items/q2.xml", |item| {
+        let (before, rest) = item.split_once("<qti-item-body>").expect("a body");
+        let (_, after) = rest.split_once("</qti-item-body>").expect("its end");
+        format!(
+            r#"{before}<qti-item-body><qti-custom-interaction response-identifier="RESPONSE" xmlns:v="urn:example:vendor"><v:canvas width="400"/></qti-custom-interaction></qti-item-body>{after}"#
+        )
+    });
     let draft = Draft::of(&files).await;
 
     let refused = publish(&draft.instance, &draft.session, &draft.examination).await;
@@ -188,6 +181,31 @@ async fn a_test_with_a_vendor_defined_interaction_is_refused_naming_its_item() {
     );
     assert_eq!(draft.read().await["state"], "draft");
     assert_eq!(draft.recorded().await, (0, 0));
+    assert_eq!(draft.unsettled().await, 0);
+}
+
+/// platform/examinations#Outcome of text
+#[tokio::test]
+async fn a_test_with_an_outcome_no_mark_can_score_is_refused_naming_its_item() {
+    let files = numbered_package("text", 1..=2);
+    let files = with_document(&files, "items/q2.xml", |item| {
+        let remark = r#"<qti-outcome-declaration identifier="REMARK" cardinality="single" base-type="string" external-scored="human"/>"#;
+        item.replace("<qti-item-body>", &format!("{remark}<qti-item-body>"))
+    });
+    let draft = Draft::of(&files).await;
+
+    let refused = publish(&draft.instance, &draft.session, &draft.examination).await;
+
+    let problem = refused.json_with(StatusCode::UNPROCESSABLE_ENTITY);
+    let errors = problem["errors"].as_array().expect("the errors");
+    assert_eq!(errors.len(), 1, "{problem}");
+    assert_eq!(errors[0]["field"], "/test");
+    let detail = errors[0]["detail"].as_str().expect("a detail");
+    assert!(
+        detail.contains("q2") && detail.contains("REMARK"),
+        "{detail}"
+    );
+    assert_eq!(draft.read().await["state"], "draft");
     assert_eq!(draft.unsettled().await, 0);
 }
 

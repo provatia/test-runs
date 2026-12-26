@@ -104,7 +104,7 @@ export const SeveralNarrow: Story = {
     answered: [],
     flagged: ["I1", "I3"],
     questions: { I1: { count: 10, answered: 1 } },
-    moves: { titles: { I3: "Pertanggungjawaban" } },
+    moves: { titles: { I3: "Mempertanggungjawabkan pilihan" } },
   },
 };
 

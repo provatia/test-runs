@@ -154,6 +154,10 @@ pub(crate) async fn keep_collecting(directory: Arc<Directory>, storage: Storage)
     let main = directory.databases().directory();
     let work = LeasedWork::ObjectStoreCollection;
     leases::run_every(work, main, COLLECTION_INTERVAL, || async {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "`docs/installing.md#clocks` says how far it may be off"
+        )]
         let written_before = OffsetDateTime::now_utc() - COLLECTION_AGE;
         match unless_server_gone(collect(&directory, &storage, written_before)).await {
             Ok(collected) if collected != Collected::default() => log::info(

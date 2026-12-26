@@ -13,7 +13,7 @@
       "quote": "is taken from the last instance submitted if submission is simultaneous, otherwise it is undefined."
     }
   ],
-  "interpretations": ["INT-104", "INT-108"],
+  "interpretations": ["INT-104"],
   "scenarios": ["qti/test-processing#Last instance of two"],
   "subject": {
     "test": "test.xml"

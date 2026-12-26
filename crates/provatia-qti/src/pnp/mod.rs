@@ -311,10 +311,7 @@ fn unordered<'e, T>(
     }
     for local in required {
         if !seen.contains(local) {
-            reporter.report(
-                parent.position,
-                format!("{} lacks the required element {local}", parent.qualified),
-            );
+            reporter.add(parent.missing_child(local));
         }
     }
     read::all(entries)

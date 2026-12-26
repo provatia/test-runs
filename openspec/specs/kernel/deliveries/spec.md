@@ -62,6 +62,13 @@ The kernel SHALL return a delivery with its title, pinned test version, state (o
 - **WHEN** a client retrieves a delivery created with the `ends_at` 2027-01-11T12:30:00Z
 - **THEN** the delivery carries that `ends_at`
 
+### Requirement: Title and order of listed deliveries
+The list of deliveries SHALL be filterable by title as that of content is (`specs/kernel/content-repository` "Listing content"), and SHALL give the deliveries created last first when the request asks for them so.
+
+#### Scenario: Open deliveries of a title, the newest first
+- **WHEN** a client lists the open deliveries whose title contains `épreuve`, the newest first, in pages of 2, where "Épreuve 1", "Essay", "ÉPREUVE 2" with its accent a combining character, and "Épreuve 3" were created in this order and are open, and "Épreuve 0" is closed; and another client creates "Épreuve 4" between the two pages
+- **THEN** the first page holds "Épreuve 3" and "ÉPREUVE 2", and the second "Épreuve 1"
+
 ### Requirement: Updating a delivery
 The kernel SHALL let a client change a delivery's title, review policy, `ends_at`, `part_schedule` ("Schedule changed before the first start"), and keys of Safe Exam Browser (`specs/kernel/safe-exam-browser` "Keys of a delivery"), and nothing else of it, each change made on the delivery as it was read (`specs/services/api-conventions` "Changes made on what was read").
 
@@ -134,7 +141,7 @@ A delivery MAY state `ends_at`, given when it is created or by an update. At `en
 - **THEN** the attempt continues until it is completed or its time limit elapses
 
 ### Requirement: Requests after the end of a delivery
-A request that arrives after a delivery's `ends_at` SHALL find the end applied: the delivery closed and the attempt it concerns completed. A list of the delivery's attempts MAY show an attempt as it was until the kernel has completed it, within the time `specs/kernel/performance` "Simultaneous end" bounds.
+A request that arrives after a delivery's `ends_at` SHALL find the end applied: the delivery closed and the attempt it concerns completed. A list of the delivery's attempts MAY show an attempt as it was until the kernel has completed it, within the time `specs/kernel/performance` "Simultaneous end" bounds. Reading the delivery once its end is applied SHALL wait for no attempt that is being completed.
 
 #### Scenario: Response after the end
 - **WHEN** a delivery's `ends_at` is 12:30:00 and a candidate whose test has 20 minutes remaining saves a response at 12:30:01
@@ -151,6 +158,14 @@ A request that arrives after a delivery's `ends_at` SHALL find the end applied: 
 #### Scenario: Attempt read after the end
 - **WHEN** a client retrieves at 12:30:01 an attempt, its trail, or its result, or a candidate follows the attempt's state, and the attempt was in progress at its delivery's `ends_at`, 12:30:00
 - **THEN** the response holds the attempt as completed
+
+#### Scenario: Delivery read while its attempts are completed
+- **WHEN** a client retrieves at 12:30:05 a delivery whose `ends_at` is 12:30:00, which the kernel has closed, while an attempt of it is being completed
+- **THEN** the kernel returns the delivery without waiting for the attempt
+
+#### Scenario: Creation repeated after the end
+- **WHEN** a client creates a delivery whose `ends_at` is 12:30:00 with an idempotency key, and repeats the request at 12:30:01
+- **THEN** the kernel returns the same delivery, closed
 
 #### Scenario: Closing after the end
 - **WHEN** a client closes at 12:30:01 a delivery whose `ends_at` is 12:30:00
@@ -170,6 +185,10 @@ The kernel SHALL refuse, when a delivery is created and when it is changed, an `
 #### Scenario: End in the past
 - **WHEN** a client changes a delivery's `ends_at` to a time 1 minute before the request
 - **THEN** the kernel refuses with 422, naming `ends_at`
+
+#### Scenario: End given to an instance whose computer's clock is wrong
+- **WHEN** a client changes a delivery's `ends_at` to a time 30 minutes past by the database's clock, at an instance whose computer's clock is an hour behind it, and to a time 30 minutes ahead by it, at an instance whose computer's clock is an hour ahead of it
+- **THEN** the kernel refuses the first with 422, naming `ends_at`, and changes the end to the second
 
 #### Scenario: End in the year 9999
 - **WHEN** a client creates a delivery with the `ends_at` 9999-12-31T23:59:59Z, and then one with the `ends_at` 9998-12-31T23:59:59Z, in which a candidate waits 1 second for a change
@@ -232,7 +251,7 @@ A delivery SHALL carry `answers_final_when_chosen`, whether the first option a c
 - **THEN** the delivery carries `answers_final_when_chosen` false
 
 ### Requirement: Schedule of test parts
-A delivery MAY carry a `part_schedule` that gives each test part of its test, in the test's order, an `opens_at` and a `closes_at` (`specs/kernel/candidate-session` "Test part awaiting its opening" and those after it). The kernel SHALL refuse with 422, naming the member, and create no delivery, a schedule that leaves out a test part of the test or names one it does not hold, a `closes_at` that is not after its `opens_at`, or an `opens_at` before the `closes_at` of the part before it.
+A delivery MAY carry a `part_schedule` that gives each test part of its test, in the test's order, an `opens_at` and a `closes_at` (`specs/kernel/candidate-session` "Test part awaiting its opening" and those after it). The kernel SHALL refuse with 422, naming the member, a schedule of more than 100 test parts, one that does not name every test part of the test in the test's order, a `closes_at` that is not after its `opens_at`, or an `opens_at` before the `closes_at` of the part before it.
 
 #### Scenario: Subtests on the clock
 - **WHEN** a client creates a delivery of a test of the parts `math` and `english` with the schedule `math` from 2027-03-14T01:30:00Z to 02:25:00Z and `english` from 02:25:00Z to 02:55:00Z, and retrieves it
@@ -247,7 +266,7 @@ A delivery MAY carry a `part_schedule` that gives each test part of its test, in
 - **THEN** the kernel refuses with 422, naming `/part_schedule/1/opens_at`, and creates no delivery
 
 ### Requirement: Schedule changed before the first start
-A request with `deliveries:write` SHALL change a delivery's `part_schedule` by an update while no attempt of the delivery has started, under the checks of "Schedule of test parts", and SHALL refuse a change after with 409 and the code `attempt_started`.
+The kernel SHALL change a delivery's `part_schedule` by an update while no attempt of the delivery has started, under the checks of "Schedule of test parts", and SHALL refuse a change after the first start with 409 and the code `attempt_started`.
 
 #### Scenario: Examination moved to the next day
 - **WHEN** a client updates the schedule of a delivery no attempt of which has started, moving each part by 24 hours

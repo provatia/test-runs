@@ -108,13 +108,14 @@ fn image(width: u32, shapes: impl IntoIterator<Item = String>) -> Vec<u8> {
     image.to_string().into_bytes()
 }
 
-/// How long the recording sounds.
+/// How long the recording sounds: long enough to go to another question while
+/// it plays, and short, since every run of a question that plays one waits.
 const RECORDING_SECONDS: u32 = 10;
 
 /// The recording: after `silent` seconds, 10 seconds of a tone of 400 Hz that
 /// sounds for half a second and rests for half a second, as WAVE of 8,000
-/// samples a second of 8 bits, mono. Its samples are whole numbers, which
-/// every machine writes alike.
+/// samples a second of 8 bits, mono, which keeps it at 80 kB. Its samples are
+/// whole numbers, which every machine writes alike.
 fn recording(silent: u32) -> Vec<u8> {
     const RATE: u32 = 8_000;
     // A period of 20 samples is 400 Hz; its triangle rises and falls by 8

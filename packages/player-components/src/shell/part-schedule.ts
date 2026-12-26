@@ -14,6 +14,7 @@ import { NOTICE } from "@provatia/tokens/parts/notice";
 import { css, html, nothing } from "lit";
 
 import { LoadedWords } from "../locales/loaded-words.js";
+import { PAGE_HEADING_STYLES } from "./page-heading-styles.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import { clock } from "./time-left.js";
 import { WordedElement } from "./worded-element.js";
@@ -72,6 +73,7 @@ export class ProvatiaPartSchedule extends WordedElement<"partSchedule"> {
 
   static override styles = [
     TEXT_STYLES,
+    PAGE_HEADING_STYLES,
     FOCUS,
     NOTICE,
     css`
@@ -85,13 +87,6 @@ export class ProvatiaPartSchedule extends WordedElement<"partSchedule"> {
       }
       div:has(> :not(:empty)) {
         margin-block-end: var(--provatia-semantic-space-gap-section);
-      }
-      h2 {
-        margin: 0;
-        font-size: var(--provatia-semantic-font-size-heading);
-        font-weight: var(--provatia-semantic-font-weight-heading);
-        letter-spacing: var(--provatia-semantic-font-tracking-heading);
-        line-height: var(--provatia-semantic-font-line-height-heading);
       }
       .left {
         font-variant-numeric: tabular-nums;

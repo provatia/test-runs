@@ -30,7 +30,7 @@ pub(crate) struct ScheduledPart {
     pub(crate) opens_at: OffsetDateTime,
     /// When the part closes, an RFC 3339 time after `opens_at`: later for
     /// an attempt by its additional time, and by the time it was suspended
-    /// or granted in the part or stayed in earlier parts past their close.
+    /// or granted in the part or stayed in the one before after `opens_at`.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) closes_at: OffsetDateTime,
 }

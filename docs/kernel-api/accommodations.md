@@ -53,7 +53,7 @@ The AccessForAll PNP 3.0 information model gives the support as "additional time
 jq --exit-status '.attempt.remaining_times == []' <<<"$accommodated" >/dev/null
 ```
 
-A start may give some timed units time of their own, as a programme sets other allowances for a long part than for a short one: `additional_seconds` names each unit by its identifier, the test's or that of a test part, section, or item reference, those of its section documents included, with the whole seconds added to its maximum time in place of what the document's `additional-testing-time` gives it; every other unit takes the document's. A unit the test does not hold is refused with `invalid_request`, naming it as `/additional_seconds/P3`, and a number of seconds below 0 naming its unit, as `/additional_seconds/P1`:
+A start may give some timed units time of their own, as a programme sets other allowances for a long part than for a short one: `additional_seconds` names each unit by its identifier, the test's or that of a test part, section, or item reference, those of its section documents included, and both where the test shares its identifier with one of these, with the whole seconds added to its maximum time in place of what the document's `additional-testing-time` gives it; every other unit takes the document's. A unit the test does not hold is refused with `invalid_request`, naming it as `/additional_seconds/P3`, and a number of seconds below 0 naming its unit, as `/additional_seconds/P1`:
 
 ```json
 { "candidate": "candidate-7f3a", "additional_seconds": { "P1": 1800, "P2": 300 } }

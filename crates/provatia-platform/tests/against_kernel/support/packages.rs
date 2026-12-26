@@ -44,11 +44,20 @@ pub(crate) fn with_test(
     files: &[(String, Vec<u8>)],
     edit: impl Fn(&str) -> String,
 ) -> Vec<(String, Vec<u8>)> {
+    with_document(files, "test.xml", edit)
+}
+
+/// `files` with the document `edited`, as `edit` writes it from theirs.
+pub(crate) fn with_document(
+    files: &[(String, Vec<u8>)],
+    edited: &str,
+    edit: impl Fn(&str) -> String,
+) -> Vec<(String, Vec<u8>)> {
     files
         .iter()
         .map(|(path, bytes)| {
-            let bytes = if path == "test.xml" {
-                edit(std::str::from_utf8(bytes).expect("the test is UTF-8")).into_bytes()
+            let bytes = if path == edited {
+                edit(std::str::from_utf8(bytes).expect("a document is UTF-8")).into_bytes()
             } else {
                 bytes.clone()
             };

@@ -27,7 +27,7 @@ flowchart LR
 | Needs | Because |
 |---|---|
 | Linux with Docker and Compose, pnpm, curl, OpenSSL, and a checkout of the release | The images are built from it |
-| 1,830 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
+| 1,894 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
 | Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, and for the last 2 GB of each service's | A full disk stops PostgreSQL, and with it every save |
 | The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine, and a certificate for them | Browsers reach it over HTTPS alone |
 
@@ -204,8 +204,9 @@ A key is 32 random bytes in base64, as `openssl rand -base64 32` prints them. It
 
 ## Databases
 
-Each service has a database of its own, of PostgreSQL 17 or later:
+Each service has a database of its own, of PostgreSQL 17 or later, and of the encoding `UTF8`, whatever its locale:
 
+- A server gives its databases the encoding of the locale it was set up with. Where that is another, the encoding is named: `CREATE DATABASE provatia OWNER provatia TEMPLATE template0 ENCODING 'UTF8'`. `migrate` refuses any other, since a database keeps the one it was created with.
 - The user of its URL owns it, and has `CREATEROLE`, since the migrations create the roles that keep one customer's rows from another's requests.
 - One server for all three lets a [backup](operating.md#backup), and a [standby](#on-several-machines), hold them as of one moment, which an entry that names an attempt needs.
 - A database on another machine is given with `?sslmode=verify-full`, or with `?sslmode=disable` for plain text inside a private network. A service refuses to start on a URL that states neither, since the connection would go on unencrypted when the server offers no TLS, or trust any certificate. Where a provider's certificate is of an authority of its own, `&sslrootcert=` after the first gives the path of its file in the container; where it does not name the host, as Cloud SQL's does not by default, choose an authority there whose certificates do, or run the provider's proxy beside the service and give its address with the second.
@@ -242,19 +243,15 @@ The API behaves the same on both, and the kernel's tests run on each ([Testing](
 
 ## Clocks
 
-PostgreSQL's clock gives the time of an attempt, of an expiry, and of the kernel's queues, so instances on computers whose clocks differ agree on when an attempt ends, and delete nothing that is still valid. The clock of an instance's own computer still decides:
+PostgreSQL's clock gives the kernel and the assessment platform their time, and the LTI tool that of an expiry, so instances on computers whose clocks differ agree on when an examination opens and an attempt ends, and delete nothing that is still valid. The clock of an instance's own computer still decides:
 
 | Service | What | Off by more than | Then |
 |---|---|---|---|
-| Kernel | Whether an `ends_at` given for a delivery is in the future | Any time | An end as near as the difference is refused, or one just passed is taken, which ends the delivery at once |
-| | Whether an asset URL is [valid](kernel-api/assets.md#validity-and-caching) | 1 hour | A URL just given is refused with `grant_expired` |
+| Kernel | Whether an asset URL is [valid](kernel-api/assets.md#validity-and-caching) | 1 hour | A URL just given is refused with `grant_expired` |
 | | Whether an object that no row names is old enough to remove | About 30 minutes from the object store's | An object just stored is removed before a row names it |
-| Assessment platform | When admission opens and ends | Any time | Candidates enter as much early or late |
-| | The period of a [start code](platform-api/admission.md#start-codes), and of the code of a staff member's authenticator | Any time | A right code is refused until the instance's clock reaches its period, and is then taken |
-| | How long a row of [queued work](platform.md#queued-work) stays claimed | 10 seconds | Two instances process one row at once, which each kind is written to bear |
 | LTI tool | The times in the messages it signs and checks | 60 seconds | Launches are refused, and a learning platform may refuse the tool's scores |
 
-So keep the computers of the instances on one time, as NTP does. 10 seconds is the smallest difference that has two instances do one another's work.
+So keep the computers of the instances on one time, as NTP does, and the computer of PostgreSQL with them, since a staff member's authenticator counts the periods of its codes by the time of day.
 
 A list that joins what two servers of PostgreSQL recorded, the kernel's and the assessment platform's, may show it in another order where their clocks differ: the [record of an entry](platform-api/invigilation.md#record-of-an-entry) and the [report of an examination](platform-api/invigilation.md#report-of-an-examination). After a read that returned events, `provatia.platform.event_log.lag` counts from the time the kernel gave the first of them, by the clock of the assessment platform's computer, and is off by the difference until the next read ends, up to 55 seconds later: a clock 65 seconds ahead can raise its [alarm](operating.md#what-to-watch).
 

@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::State;
@@ -31,15 +32,17 @@ use uuid::Uuid;
 
 use super::cat_engines::EngineCredentials;
 use super::endpoints::version;
+use super::placing::NamedItem;
 use super::questions::endpoints as questions;
+use super::questions::passages;
 use super::questions::requests::{self, ChangedQuestion, PreviewedQuestion};
 use super::questions::storing::store_module;
-use super::questions::{passages, places};
 use super::readings;
+use super::storing;
 use super::test_assembly::qti_document::{self, Maxima};
 use super::test_assembly::{
-    Assembly, AssemblyItem, AssemblyPart, AssemblySection, ExplanationsShown, NavigationMode,
-    PartSection, Rules, ScoreScale,
+    Assembly, AssemblyPart, AssemblySection, ExplanationsShown, NavigationMode, PartSection, Rules,
+    ScoreScale,
 };
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -71,6 +74,8 @@ pub struct Preview {
     pub(crate) test: Option<TestId>,
     /// When it began.
     pub(crate) started_at: OffsetDateTime,
+    /// When it was read, by the same clock.
+    read_at: OffsetDateTime,
 }
 
 /// The start of a preview's name, before its identifier.
@@ -85,24 +90,27 @@ impl Preview {
     }
 }
 
+/// The preview whose name `name` is, if it is one's.
+pub(super) fn named(name: &str) -> Option<PreviewId> {
+    name.strip_prefix(NAME_PREFIX)?.parse().ok()
+}
+
 /// Whether `qti_identifier` is the name of a preview, and what bears it its
 /// test of one item or its item, which the item bank does not hold.
 pub(crate) fn is_name(qti_identifier: &str) -> bool {
-    qti_identifier
-        .strip_prefix(NAME_PREFIX)
-        .is_some_and(|id| id.parse::<PreviewId>().is_ok())
+    named(qti_identifier).is_some()
 }
 
 /// The columns of a [`Preview`].
 macro_rules! preview_columns {
     () => {
-        "preview_id, test_id, started_at"
+        "preview_id, test_id, started_at, now() AS read_at"
     };
 }
 
-/// Records a preview, beginning now, of a version of `test`, or of an item
-/// or a question when `None`, in the organisation `organization`, which `transaction`
-/// acts for, before the kernel holds anything for it.
+/// Records a preview, beginning now, of a version of `test`, or of an item or
+/// a question when `None`, in the organisation `organization`, which
+/// `transaction` acts for, before the kernel holds anything for it.
 ///
 /// # Errors
 ///
@@ -112,20 +120,15 @@ pub async fn insert(
     organization: OrganizationId,
     test: Option<TestId>,
 ) -> Result<Preview, sqlx::Error> {
-    let preview = Preview {
-        id: PreviewId::generate(),
-        test,
-        started_at: OffsetDateTime::now_utc(),
-    };
-    sqlx::query(
+    let preview: Preview = sqlx::query_as(concat!(
         "INSERT INTO previews (organization_id, preview_id, test_id, started_at)
-         VALUES ($1, $2, $3, $4)",
-    )
+         VALUES ($1, $2, $3, now()) RETURNING ",
+        preview_columns!()
+    ))
     .bind(organization)
-    .bind(preview.id)
-    .bind(preview.test.as_ref().map(TestId::as_str))
-    .bind(preview.started_at)
-    .execute(&mut *transaction)
+    .bind(PreviewId::generate())
+    .bind(test.as_ref().map(TestId::as_str))
+    .fetch_one(&mut *transaction)
     .await?;
     queue::insert(transaction, Kind::Previews, preview.started_at + LIFETIME).await?;
     Ok(preview)
@@ -148,17 +151,16 @@ pub(crate) async fn load(
 }
 
 /// The previews of the organisation `transaction` acts for that are to be
-/// removed: those ended, and those that began at or before `began_by`.
-pub(crate) async fn list(
-    transaction: &mut PgConnection,
-    began_by: OffsetDateTime,
-) -> Result<Vec<Preview>, sqlx::Error> {
+/// removed: those ended, and those that began [`LIFETIME`] ago or earlier.
+pub(crate) async fn list(transaction: &mut PgConnection) -> Result<Vec<Preview>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         preview_columns!(),
-        " FROM previews WHERE ended_at IS NOT NULL OR started_at <= $1 ORDER BY started_at"
+        " FROM previews
+         WHERE ended_at IS NOT NULL OR started_at <= now() - make_interval(secs => $1)
+         ORDER BY started_at"
     ))
-    .bind(began_by)
+    .bind(LIFETIME.as_seconds_f64())
     .fetch_all(transaction)
     .await
 }
@@ -168,14 +170,13 @@ async fn update_ended(
     transaction: &mut PgConnection,
     preview: PreviewId,
 ) -> Result<bool, sqlx::Error> {
-    let now = OffsetDateTime::now_utc();
-    let ended =
-        sqlx::query("UPDATE previews SET ended_at = $2 WHERE preview_id = $1 AND ended_at IS NULL")
-            .bind(preview)
-            .bind(now)
-            .execute(&mut *transaction)
-            .await?;
-    queue::insert(transaction, Kind::Previews, now).await?;
+    let ended = sqlx::query(
+        "UPDATE previews SET ended_at = now() WHERE preview_id = $1 AND ended_at IS NULL",
+    )
+    .bind(preview)
+    .execute(&mut *transaction)
+    .await?;
+    queue::insert_after(transaction, Kind::Previews, Duration::ZERO).await?;
     Ok(ended.rows_affected() == 1)
 }
 
@@ -211,10 +212,7 @@ pub(crate) async fn delete(
 ///
 /// As [`Tenant::each`].
 pub(crate) async fn remove_due(tenant: &Tenant) -> Result<(), TenantError> {
-    let ended_by = OffsetDateTime::now_utc() - LIFETIME;
-    let due = tenant
-        .read(async |transaction| list(transaction, ended_by).await)
-        .await?;
+    let due = tenant.read(list).await?;
     let named = |preview: &Preview| preview.id.to_string();
     tenant.each(Kind::Previews, due, named, remove).await
 }
@@ -258,7 +256,7 @@ pub(crate) async fn remove(tenant: &Tenant, preview: &Preview) -> Result<(), Ten
     {
         return Ok(());
     }
-    if preview.started_at + SETTLING_TIME <= OffsetDateTime::now_utc() {
+    if preview.started_at + SETTLING_TIME <= preview.read_at {
         let mut transaction = tenant.begin().await?;
         delete(&mut transaction, preview.id).await?;
         transaction.commit().await?;
@@ -491,7 +489,10 @@ pub(crate) async fn start(
     .await?;
     let started = take(&state, &client, &preview, &request, subject).await;
     if started.is_err() {
-        end_at_once(&state.tenant(organization), preview.id).await;
+        // What it created is left to the queue, since the kernel may be gone.
+        let mut transaction = state.tenant(organization).begin().await?;
+        update_ended(&mut transaction, preview.id).await?;
+        transaction.commit().await?;
     }
     Ok((StatusCode::CREATED, Json(started?)))
 }
@@ -644,7 +645,7 @@ async fn take(
             root,
             directory,
         } => {
-            let is_stated = root.is_some();
+            let root_named_by = root.is_some().then_some("/question/root");
             let root = match root {
                 Some(root) => root,
                 None => {
@@ -656,13 +657,7 @@ async fn take(
                 }
             };
             let path = format!("{directory}{name}.xml");
-            let refusal = |error: &RequestError| {
-                if is_stated && error.is_refused_with(&ProblemCode::InvalidRequest) {
-                    places::no_root("/question/root")
-                } else {
-                    kernel::document_refusal(error, &path)
-                }
-            };
+            let refusal = |error: &RequestError| storing::refusal(error, root_named_by, &path);
             store_module(client, &root, &question, &key("module"))
                 .await
                 .map_err(|error| refusal(&error))?;
@@ -687,10 +682,11 @@ async fn take(
         &Maxima::of(&assembly, &[], &[]),
         None,
     );
+    let path = format!("{name}-test.xml");
     let created = client
-        .create_content((&root, &format!("{name}-test.xml")), document, &key("test"))
+        .create_content((&root, &path), document, &key("test"))
         .await
-        .map_err(|error| kernel::failure(&error))?;
+        .map_err(|error| kernel::document_refusal(&error, &path))?;
     let version = (&created.id, created.version);
     attempt(state, client, preview, request, version).await
 }
@@ -747,7 +743,7 @@ async fn attempt(
 
 /// Ends `preview`, of `tenant`, and removes what the kernel holds for it; what
 /// is left, or a failure, which is logged, leaves the rest to the queue.
-async fn end_at_once(tenant: &Tenant, preview: PreviewId) {
+pub(super) async fn end_at_once(tenant: &Tenant, preview: PreviewId) {
     let removed = async {
         let mut transaction = tenant.begin().await?;
         update_ended(&mut transaction, preview).await?;
@@ -797,7 +793,7 @@ fn one_item(placed: &PlacedItem) -> Assembly {
                 pass_score: None,
                 shuffle: false,
                 select: None,
-                items: vec![AssemblyItem {
+                items: vec![NamedItem {
                     item: placed.item.as_str().parse().expect("an item of the kernel"),
                     version: Some(placed.version),
                 }],

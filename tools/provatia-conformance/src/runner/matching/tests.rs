@@ -518,13 +518,6 @@ fn permutation_keeps_fixed_identifiers_in_place() {
                 .to_owned()
         )
     );
-    assert_eq!(
-        run(
-            &matcher,
-            &json!({ "list": { "identifier": ["B", "A", "C", "D"] } })
-        ),
-        Ok(())
-    );
 }
 
 #[test]
@@ -545,9 +538,16 @@ fn a_matcher_that_cannot_hold_or_be_read_fails() {
 }
 
 #[test]
-fn subset_has_its_size_and_required_members() {
+fn subset_has_its_size_its_required_members_and_the_order_of_the_list() {
     let matcher = json!({ "$subsetOf": ["I1", "I2", "I3", "I4"], "$size": 2, "$includes": ["I4"] });
-    assert_eq!(run(&matcher, &json!(["I4", "I2"])), Ok(()));
+    assert_eq!(run(&matcher, &json!(["I2", "I4"])), Ok(()));
+    assert_eq!(
+        run(&matcher, &json!(["I4", "I2"])),
+        Err(
+            r#"report: expected the order of ["I1", "I2", "I3", "I4"], reported ["I4", "I2"]"#
+                .to_owned()
+        )
+    );
     assert_eq!(
         run(&matcher, &json!(["I1", "I2"])),
         Err(r#"report: expected I4 among ["I1", "I2"]"#.to_owned())

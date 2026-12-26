@@ -65,7 +65,12 @@ Before the first release there is no installed base to upgrade, so every surface
 
 ## Making a release
 
-Before a release, make a dry run: steps 3 and 4 on the current version, without committing or tagging. No job of CI runs `pnpm build-release`, so what broke it since the last release shows only there.
+Two things that no job of CI does come before a release, on the current version, since what broke them since the last one shows only there:
+
+- Measure the budgets, on a computer set up as [Measuring](../performance/README.md#measuring) says. `node performance/measure.ts --short` shows in 15 minutes that every check works, and `node performance/measure.ts` then takes about two hours. Commit the rows it writes to [`baseline.md`](../performance/baseline.md): each names its processor, and a budget met there says nothing of a slower one. Release nothing that misses a budget.
+- Make a dry run: steps 3 and 4, without committing or tagging.
+
+Then make the release:
 
 1. Set the new version where [One version](#one-version) says, then run `cargo build --workspace` to update `Cargo.lock`.
 2. Commit the change as `Release <version>`.

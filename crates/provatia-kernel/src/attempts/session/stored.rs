@@ -241,6 +241,22 @@ impl StoredAttempt {
                 .any(|due| due <= record.now)
     }
 
+    /// Locks the attempt's delivery until the transaction ends, against a
+    /// change of its end and against applying it, and takes the end that
+    /// stands then: one moved while the lock was waited for is not the one
+    /// read with the record.
+    pub(super) async fn lock_delivery(
+        &mut self,
+        transaction: &mut Transaction,
+    ) -> Result<(), sqlx::Error> {
+        self.record.ends_at =
+            sqlx::query_scalar("SELECT ends_at FROM deliveries WHERE delivery_id = $1 FOR SHARE")
+                .bind(self.record.delivery_id)
+                .fetch_one(&mut **transaction)
+                .await?;
+        Ok(())
+    }
+
     /// The plan index of the candidate's position.
     fn position(&self) -> Result<Option<usize>, ApiError> {
         self.record

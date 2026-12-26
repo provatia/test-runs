@@ -160,9 +160,9 @@
       "table": [
         [200, "A2.2 (A2)"],
         [175, "A2.1"],
-        [145, "A1"]
+        [145, "A1"],
+        [{ "$ref": "#/scores/0/scale/minimum" }, "＊"]
       ],
-      "below": "＊",
       "cites": [
         {
           "document": "JFA",

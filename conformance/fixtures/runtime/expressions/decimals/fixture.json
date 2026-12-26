@@ -1,6 +1,5 @@
 {
   "title": "The operators give decimals as they are written where adding, multiplying, or dividing binary floats misses them by a last digit: 0.2, 0.7, and 0.1 reach 1 in that order, 1 less 0.9 reaches 0.1, 0.3 by 0.1 is 3, and three times a third is 1",
-  "features": ["I-9a"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

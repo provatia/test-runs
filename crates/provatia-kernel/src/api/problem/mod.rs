@@ -27,13 +27,14 @@ pub(crate) use self::responses::{
     ApiCredentialProblems, BreakProblems, CandidateSessionTokenProblems, ContentTurnProblems,
     InternalErrorProblem, OperatorCredentialProblems,
 };
-use crate::id::{DeliveryId, TestId};
+use crate::id::{ContentId, DeliveryId, TestId};
 use crate::storage::NamingLate;
 
 /// How often the kernel could not use data it stored, by the kind of data.
 static UNUSABLE_STORED: LazyLock<Counter<u64>> = LazyLock::new(|| {
     global::meter(SCOPE)
         .u64_counter("provatia.stored_data.unusable")
+        .with_unit("{failure}")
         .with_description("Stored data found not to be usable")
         .build()
 });
@@ -146,13 +147,14 @@ impl ApiError {
 
     /// The problem listing the resources that reference content to delete:
     /// the first [`MAX_ERRORS_LISTED`](provatia_api::MAX_ERRORS_LISTED) of
-    /// `deliveries` and of `test_versions`, each a test and the number of its
-    /// version, and the rest counted.
+    /// `deliveries`, of `test_versions`, and of `content`, each a test or a
+    /// content object and the number of its version, and the rest counted.
     #[must_use]
     pub(crate) fn with_referenced_by(
         mut self,
         deliveries: Vec<DeliveryId>,
         test_versions: Vec<(TestId, i32)>,
+        content: Vec<(ContentId, i32)>,
     ) -> Self {
         let (deliveries, omitted_deliveries) = capped(deliveries);
         let (test_versions, omitted_test_versions) = capped(
@@ -160,11 +162,17 @@ impl ApiError {
                 .into_iter()
                 .map(|(test, version)| TestVersion { test, version }),
         );
+        let (content, omitted_content) = capped(
+            content
+                .into_iter()
+                .map(|(content, version)| ContentVersion { content, version }),
+        );
         self.problem.referenced_by = Some(ReferencedBy {
             deliveries,
             test_versions,
+            content,
         });
-        let omitted = omitted_deliveries + omitted_test_versions;
+        let omitted = omitted_deliveries + omitted_test_versions + omitted_content;
         if omitted > 0 {
             // Writing to a string does not fail.
             let _ = write!(self.problem.detail, "; {omitted} more are not listed");
@@ -448,7 +456,7 @@ pub(crate) enum Code {
     /// passed; the problem reports the seconds until it has.
     MinimumTimeNotElapsed,
     /// The end waits for every answer, and questions the candidate can still
-    /// answer are not answered; the problem names them.
+    /// answer are not answered; the problem names those within their reach.
     ItemsUnanswered,
     /// The test part submits its items together when it ends, so an item
     /// is not submitted on its own.
@@ -779,8 +787,8 @@ pub(crate) struct Problem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0.001)]
     seconds_until_allowed: Option<f64>,
-    /// With `items_unanswered`: the number of each question of the items that
-    /// the candidate can still answer and has not, in order.
+    /// With `items_unanswered`: the number of each question within the
+    /// candidate's reach that they can still answer and have not, in order.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     unanswered_items: Option<Vec<usize>>,
@@ -805,12 +813,25 @@ pub(crate) struct ReferencedBy {
     deliveries: Vec<DeliveryId>,
     /// The test versions that pin a version of the content.
     test_versions: Vec<TestVersion>,
+    /// The other content whose latest version refers to the content: the
+    /// items that present a stimulus, and the section documents that hold an
+    /// item or a section.
+    content: Vec<ContentVersion>,
 }
 
 /// A version of a test.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct TestVersion {
     test: TestId,
+    /// The number of the version.
+    #[schema(minimum = 1)]
+    version: i32,
+}
+
+/// A version of a content object.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ContentVersion {
+    content: ContentId,
     /// The number of the version.
     #[schema(minimum = 1)]
     version: i32,

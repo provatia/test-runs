@@ -294,7 +294,7 @@ fn reject_source_after_track(reporter: &mut Reporter, media: &Element) {
         .skip_while(|child| !child.name.is(Some(QTI), "track"))
         .filter(|child| child.name.is(Some(QTI), "source"));
     for source in sources {
-        read::report_not_allowed(reporter, source, media);
+        reporter.add(source.not_allowed_in(media));
     }
 }
 

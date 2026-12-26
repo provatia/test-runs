@@ -114,11 +114,15 @@ A change to a candidate record's PNP document SHALL apply to the attempts starte
 - **THEN** that attempt continues without magnification, and the candidate's next attempt starts with it
 
 ### Requirement: Groups
-An organisation SHALL be able to hold groups, each with a name of 1 to 200 characters unique within the organisation, and a candidate record SHALL be able to belong to any number of them.
+An organisation SHALL be able to hold groups, each with a name of 1 to 200 characters unique within the organisation, and a candidate record SHALL be able to belong to any number of them. The assessment platform SHALL refuse a name that holds `;`, which stands between two groups of a candidate in an imported and in an exported file.
 
 #### Scenario: Candidate in two groups
 - **WHEN** an invigilator adds a candidate record to the groups "Year 12" and "Resit"
 - **THEN** listing the candidate records of either group returns it
+
+#### Scenario: Semicolon in the name of a group
+- **WHEN** an invigilator creates a group named `Year 12; morning`
+- **THEN** the assessment platform refuses with 422, naming `/name`
 
 ### Requirement: Renaming and deleting a group
 The assessment platform SHALL rename a group on request, its members staying, and SHALL delete one on request, leaving the candidate records that were its members, their other groups, and every entry made from it as they are.
@@ -164,11 +168,15 @@ The assessment platform SHALL answer a request for the preview of an import as i
 - **THEN** the answer is that of the import sent after it, and until then no candidate record, group, score report, or audit record differs
 
 ### Requirement: Import is atomic and bounded
-An import SHALL change nothing when any row is invalid, naming each invalid row by its number, and the assessment platform SHALL refuse a file of more than 10,000 rows or 2 MiB. A row against the syntax of comma-separated values, such as one with an opening double quote and no closing one, SHALL be the last one named, since where the next row starts is unknown.
+An import SHALL change nothing when any row is invalid, naming each invalid row by its number, one that gives the reference of an earlier row included, as references are held, without the spaces around them. The assessment platform SHALL refuse a file of more than 10,000 rows or 2 MiB. A row against the syntax of comma-separated values, such as one with an opening double quote and no closing one, SHALL be the last one named, since where the next row starts is unknown.
 
 #### Scenario: One invalid row
 - **WHEN** an invigilator imports 200 rows of which row 57 has an empty name
 - **THEN** the assessment platform refuses with 422, naming row 57 and `name`, and no candidate record is created or changed
+
+#### Scenario: Reference given twice in two spellings
+- **WHEN** an invigilator imports a file whose row 1 gives "Budi Santoso" the reference `2027-0042`, and whose row 2 gives "Siti Aminah" the same reference with a space after it
+- **THEN** the assessment platform refuses with 422, naming row 2 and `reference`, and no candidate record is created or changed
 
 #### Scenario: Unclosed quote after an invalid row
 - **WHEN** an invigilator imports a file whose row 2 has an empty name and whose row 4 opens a double quote that nothing closes
@@ -203,27 +211,39 @@ The assessment platform SHALL erase a candidate record at a request with `record
 - **WHEN** an administrator erases a candidate record whose attempt is in progress
 - **THEN** the candidate's next request to the kernel is refused and the attempt is no longer listed
 
+#### Scenario: Requests at the moment of an erasure
+- **WHEN** an invigilator suspends the attempt of an entry, and its candidate takes the attempt in another tab, as the candidate record is erased
+- **THEN** the first is refused with 404 and the code `not_found`, and the second with 401, as every request after them is
+
 #### Scenario: Photo erased with the record
 - **WHEN** an administrator erases a candidate record that holds a photo, during the window of an examination it has an entry in
 - **THEN** the photo is no longer returned, also to an invigilator of that examination
 
 ### Requirement: Copy of what is held about a candidate
-At a request with the scopes that read each part of it, the assessment platform SHALL return, as one file, what the organisation holds about a candidate: the candidate record, its groups, and its audit records; each entry, with what happened to it, its rank, its score reports, and the result of each completed attempt with the responses, the comments, the scores, and the marks; and each file the candidate uploaded. It SHALL say of the photo alone whether one is held.
+At a request with the scopes that read each part of it, the assessment platform SHALL return, as one file, what the organisation holds about a candidate: the candidate record, its groups, and its audit records; each entry, with what happened to it, its rank and the one before the last rescoring, its score reports, and the result of each completed attempt with its responses, comments, scores, and marks; and each file the candidate uploaded. It SHALL say of the photo alone whether one is held.
 
 #### Scenario: Candidate who asks for their data
 - **WHEN** an administrator exports a candidate record of the group "Year 12" that has an attempt with an essay and the drawing `orbits.png` in a closed examination, and an entry in a draft
 - **THEN** the archive holds the drawing and a document, which holds the name, the group, both entries, and of the first the attempt with the essay and its comment
+
+#### Scenario: Candidate whose rank a rescoring changed
+- **WHEN** a rescoring took a candidate from rank 1 to rank 2, and an administrator exports their candidate record once the results are released
+- **THEN** the document holds the rank 2, and 1 as the rank before the rescoring
 
 #### Scenario: Scope for a part alone
 - **WHEN** a platform credential with every scope but `marks:read` exports a candidate record
 - **THEN** the assessment platform refuses with 403, naming `marks:read`
 
 ### Requirement: Results left out of a copy
-The copy SHALL leave out the rank, the score reports, and the attempts of an entry until its results are released, or, where none will be, since the candidates of the examination read nothing or the entry is withdrawn, until the close; and SHALL say so of each entry it leaves them out of. It SHALL hold the right answer to no question, which others may still be asked.
+The copy SHALL leave out the rank, the score reports, and the attempts of an entry until its results are released, or, where none will be, since the candidates of the examination read nothing, the entry is withdrawn, or it has no attempt whose result was not cancelled, until the close; and SHALL say so of each entry it leaves them out of. It SHALL hold the right answer to no question, which others may still be asked.
 
 #### Scenario: Results that wait for their release
 - **WHEN** an administrator exports a candidate record whose completed attempt was not released, and again after the release
 - **THEN** the first copy says that the results await their release and holds no attempt, and the second holds the attempt
+
+#### Scenario: Candidates whom no release reaches
+- **WHEN** an administrator exports, after the close, the candidate record of a candidate who was absent, and that of one who cancelled the result of their only attempt
+- **THEN** neither copy says that results await their release, and the second holds the attempt
 
 #### Scenario: Questions with a right answer
 - **WHEN** an administrator exports a candidate record whose released attempt holds a choice, which has a right answer

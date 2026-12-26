@@ -3,11 +3,10 @@ import { expectSpoken } from "@provatia/browser-testing/voice-over";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import { CHOICE_LABELS } from "../../src/locales/languages.ts";
+import { expectPage, PAGES } from "../page.ts";
 import {
-  admitEvery,
+  admit,
   CANDIDATE_NAME,
-  expectPage,
-  PAGES,
   publishedExamination,
 } from "../pages/support.ts";
 
@@ -30,7 +29,7 @@ test("VoiceOver says the name of a candidate who enters their access code with t
   await voiceOver.type(examination.accessCode, { capture: false });
   await expectSpoken(waiting.heading(CANDIDATE_NAME));
 
-  await admitEvery(examination);
+  await admit(examination);
   await expectSpoken(start.heading(CANDIDATE_NAME));
   await voiceOver.press("Tab", { capture: false });
   await expectSpoken(start.start);

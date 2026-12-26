@@ -7,11 +7,15 @@ Executes one item session: template processing, response validation, response pr
 ## Requirements
 
 ### Requirement: Item session lifecycle
-The library SHALL maintain an item session through the QTI states `initial`, `interacting`, `suspended`, and `closed`, and SHALL maintain the built-in variables `numAttempts`, `duration`, and `completionStatus` as QTI 3.0.1 defines them.
+The library SHALL maintain an item session through the QTI states `initial`, `interacting`, `suspended`, and `closed`, and SHALL maintain the built-in variables `numAttempts`, `duration`, and `completionStatus` as QTI 3.0.1 defines them. Where an item allows a further attempt, the next SHALL begin when its caller begins it, or by itself with the first response, play, or submission after the last ended.
 
 #### Scenario: First attempt begins
 - **WHEN** an attempt at the item begins on an item session in the `initial` state
 - **THEN** the session is `interacting`, `numAttempts` is 1, and `completionStatus` changes from `not_attempted` to `unknown`
+
+#### Scenario: Next attempt without a beginning
+- **WHEN** an attempt at an item that allows a further one has ended, and the candidate answers, plays a medium, or submits again
+- **THEN** `numAttempts` is 2
 
 #### Scenario: Closed session
 - **WHEN** responses are submitted to a `closed` item session
@@ -83,6 +87,17 @@ The library SHALL reject a response whose value does not match the cardinality a
 #### Scenario: Portable custom interaction
 - **WHEN** a response to a portable custom interaction does not match the base type of its response declaration
 - **THEN** the library rejects the response
+
+### Requirement: Inputs that name what the item lacks
+The library SHALL reject, leaving the session unchanged, an input given with another item than the session's, and one that names a variable the item does not declare for it: a play, the end of an attempt, an external score, a template default, or a context value. It SHALL reject a play or an end of an attempt through an interaction that is hidden, and an external score that is NULL or of another type than its outcome.
+
+#### Scenario: Input with another item
+- **WHEN** a session is given a response, a play, or a submission with an item that has the same variables and another identifier
+- **THEN** the library rejects each and the session is unchanged
+
+#### Scenario: Attempt ended through a hidden interaction
+- **WHEN** an attempt is ended through an end-attempt interaction inside a feedback block that the outcomes hide
+- **THEN** the library rejects it, and the attempt stays open
 
 ### Requirement: Constraint validation on request
 When the effective item session control has `validate-responses` enabled, the library SHALL reject a request to end an attempt at the item whose responses violate an interaction's declared constraints, such as minimum choices, minimum associations, minimum strings, minimum plays, or a pattern mask.
@@ -205,7 +220,7 @@ The library SHALL stop a run of template, response, or outcome processing that w
 - **THEN** processing stops, and the test's outcomes hold the values they had before the run
 
 ### Requirement: Stopped processing is said
-The library SHALL say of an item session which of its processing, template or response, stopped at the bound of "Work of one run of processing" or of one pattern match, as entry INT-053 of the interpretation record gives it, and of a test session whether its last run of outcome processing did, so that no caller takes outcomes that no run set for a score. A submission before the last SHALL count only for an adaptive item, whose outcomes build on it.
+The library SHALL say of an item session which of its processing, template or response, stopped at the bound of "Work of one run of processing" or of one pattern match, as entry INT-053 of the interpretation record gives it, and of a test session whether its last run of outcome processing did, so that no caller takes outcomes that no run set for a score. A submission before the last SHALL count only for an adaptive item, whose outcomes build on it. Of an annulled item it SHALL say neither.
 
 #### Scenario: Match past its bound
 - **WHEN** response processing matches 2,001 letters against a pattern of 1,000 positions that matches strings of any length, which takes more than the 2,000,000 one match may
@@ -383,11 +398,15 @@ Response processing SHALL NOT set an outcome variable declared with `external-sc
 - **THEN** the item's `SCORE` is 1 before them, 5 after them, and 5 after the re-evaluation
 
 ### Requirement: Outcomes of an item that rest on an awaited score
-Once an attempt is processed, whether or not the item allows a further one, the library SHALL name the outcomes of the item session whose value rests on an external score not yet given: each scored externally, each that a rule reads from such an outcome, by itself or through another, and each that a rule sets where one decides whether the rule runs. Of an adaptive item, whose rules do not run again with a score, it SHALL name the first alone.
+Once an attempt is processed, whether or not the item allows a further one, the library SHALL name the outcomes of the item session whose value rests on an external score not yet given: each scored externally, each that a rule reads from such an outcome, named in an operand or an attribute, by itself or through another, and each that a rule sets where one decides whether the rule runs. Of an adaptive item, whose rules do not run again with a score, it SHALL name the first alone.
 
 #### Scenario: Outcome that adds to a mark
 - **WHEN** response processing sets `A` to the value of `ESSAY`, declared `external-scored="human"` and not yet scored, and `B` to 1 more than `A`
 - **THEN** `A` and `B` rest on an awaited score, and neither does where the item sets `A` to 1 or is adaptive
+
+#### Scenario: Mark that an attribute names
+- **WHEN** a rule compares two numbers by `qti-equal`, whose `tolerance` names `ESSAY`, declared `external-scored="human"` and not yet scored, and sets `A` by what that gives
+- **THEN** `A` rests on an awaited score, and does not where the `tolerance` is a number
 
 ### Requirement: Re-evaluation against another version
 The library SHALL re-evaluate the recorded responses of a closed item session against another version of the item whose response variables have the same identifiers, cardinalities, and base types, producing the outcomes that version's response processing yields and keeping the values of externally scored outcomes, which the rules of a version that is not adaptive read, and SHALL reject a version whose response variables differ.

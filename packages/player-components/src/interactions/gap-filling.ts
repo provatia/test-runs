@@ -135,7 +135,11 @@ export class GapFilling {
               id=${`choice-${String(index)}`}
               class="provatia-pick"
               data-choice-identifier=${choice.identifier}
-              aria-label=${choice.element.getAttribute("object-label") ?? nothing}
+              aria-label=${
+                choice.element.getAttribute("object-label") ??
+                this.#host.nameOf?.(choice.element) ??
+                nothing
+              }
               aria-pressed=${String(this.picked === choice)}
               aria-disabled=${
                 readOnly || filling.isUsedUp(choice) ? "true" : nothing

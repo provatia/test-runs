@@ -13,9 +13,12 @@ import {
   LIMIT_TEST_MILLISECONDS,
   LIMIT_WAIT_MILLISECONDS,
 } from "@provatia/kernel-testing/waits";
-import { type ProvatiaItem } from "@provatia/player-components";
+import {
+  loadLaterComponents,
+  type ProvatiaItem,
+} from "@provatia/player-components";
 import { ENGLISH, ENGLISH_LATER } from "@provatia/player-components/locales";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { commands, userEvent } from "vitest/browser";
 
 import { AttemptCompletedEvent, type ProvatiaPlayer } from "../../src/index.ts";
@@ -140,6 +143,18 @@ test("under the review policy responses_and_solutions, the player shows each ite
     ...(review.shadowRoot?.querySelectorAll('[part="score"]') ?? []),
   ].map((score) => score.textContent.replace(/\s+/g, " ").trim());
   expect(scores.at(-1)).toBe(ENGLISH_LATER.review.score(0));
+});
+
+/** player/rendering#Feedback and review asked for again */
+test("the review asks again for what of it did not load once the network is back", async () => {
+  const { ProvatiaReview } = await loadLaterComponents(ENGLISH);
+  const review = await reviewOf({ review_policy: "responses" }, "ChoiceA");
+  if (!(review instanceof ProvatiaReview)) {
+    throw new Error("the player shows no review of its own");
+  }
+  const asking = vi.spyOn(review, "loadAgain");
+  window.dispatchEvent(new Event("online"));
+  expect(asking).toHaveBeenCalledTimes(1);
 });
 
 /** player/shell#Drawing in review */

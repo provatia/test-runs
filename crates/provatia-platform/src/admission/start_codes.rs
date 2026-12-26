@@ -252,20 +252,19 @@ pub(crate) async fn release(
         examination.to_string(),
         async |transaction| {
             let held = held_for(transaction, actor, examination).await?;
-            let now = OffsetDateTime::now_utc();
-            let minutes = releasable(&held, now)?;
+            let minutes = releasable(&held)?;
             // Two releases at once draw one secret.
             examinations::lock(transaction, examination).await?;
             let of = (organization, examination);
             if let Some(released) = load(transaction, key, of, minutes).await? {
-                return Ok(Changed::unchanged(Json(released.at(now))));
+                return Ok(Changed::unchanged(Json(released.at(held.read_at))));
             }
-            insert(transaction, key, of, now).await?;
+            insert(transaction, key, of, held.read_at).await?;
             let released = load(transaction, key, of, minutes)
                 .await?
                 .expect("the secret just sealed opens");
             let record = AuditRecord::new("examination.release_start_code", &examination);
-            Ok(Changed::recorded(Json(released.at(now)), record))
+            Ok(Changed::recorded(Json(released.at(held.read_at)), record))
         },
         // A repeat answers with the code as it stands.
         async |transaction| {
@@ -277,7 +276,7 @@ pub(crate) async fn release(
             let released = load(transaction, key, (organization, examination), minutes)
                 .await?
                 .ok_or_else(|| not_released(examination))?;
-            Ok(Json(released.at(OffsetDateTime::now_utc())))
+            Ok(Json(released.at(held.read_at)))
         },
     )
     .await
@@ -325,7 +324,7 @@ pub(crate) async fn get(
     };
     transaction.commit().await?;
     let released = released.ok_or_else(|| not_released(examination))?;
-    Ok(Json(released.at(OffsetDateTime::now_utc())))
+    Ok(Json(released.at(held.read_at)))
 }
 
 /// The examination `examination`, of the organisation `transaction` acts for,
@@ -342,14 +341,14 @@ async fn held_for(
     Ok(held)
 }
 
-/// The minutes of the start code of `examination` once it may be released
-/// at `now`.
-fn releasable(examination: &Examination, now: OffsetDateTime) -> Result<i32, ApiError> {
+/// The minutes of the start code of `examination` once it may be released.
+fn releasable(examination: &Examination) -> Result<i32, ApiError> {
     let window = examination.settings.window.opens_at() - RELEASED_BEFORE_OPENING
         ..examination.settings.window.closes_at();
     match examination.settings.start_code_minutes {
         Some(minutes)
-            if examination.state == ExaminationState::Published && window.contains(&now) =>
+            if examination.state == ExaminationState::Published
+                && window.contains(&examination.read_at) =>
         {
             Ok(minutes)
         }

@@ -6,7 +6,6 @@ import { SUITE_CONFIGURATION } from "@provatia/browser-testing/suite-configurati
  * and the test learning platform that `setup.ts` starts.
  */
 export default defineConfig(SUITE_CONFIGURATION, {
-  timeout: 60_000,
   globalSetup: "./setup.ts",
   use: { browserName: "chromium" },
 });

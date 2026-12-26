@@ -128,7 +128,8 @@ pub(crate) struct Total {
     pub(crate) divide: Option<Positive>,
     /// The step it is rounded to, the half up.
     pub(crate) round_to: Option<Positive>,
-    pub(crate) maximum: f64,
+    /// None where it adds every section and candidates choose among them.
+    pub(crate) maximum: Option<f64>,
     pub(crate) threshold: Option<Cited<Threshold>>,
 }
 
@@ -284,7 +285,8 @@ pub(crate) struct ComponentScore<'a> {
 
 /// The final score across stages, the outcome `identifier`: the scores of
 /// earlier stages and the test's total, each as its percent of its share of
-/// its maximum, on the scale; NULL where an earlier score is given as NULL.
+/// its maximum, on the scale; NULL where an earlier score is none that its
+/// stage gives.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Stages {
@@ -323,8 +325,6 @@ pub(crate) struct Levels {
     /// The least score of each level, falling from row to row, and its name.
     #[serde(deserialize_with = "listed")]
     pub(crate) table: Vec<(f64, String)>,
-    /// The name below the least of all, where the owner gives one.
-    pub(crate) below: Option<String>,
 }
 
 /// A test part.
@@ -389,9 +389,16 @@ pub(crate) enum NavigationMode {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Routing {
-    pub(crate) at_least: f64,
+    pub(crate) at_least: Positive,
     pub(crate) upper: String,
     pub(crate) lower: Option<String>,
+}
+
+impl Routing {
+    /// Whether some candidates go on to the part `part`.
+    pub(crate) fn leads_to(&self, part: &str) -> bool {
+        self.upper == part || self.lower.as_deref() == Some(part)
+    }
 }
 
 /// A section of a test part.
@@ -499,8 +506,8 @@ pub(crate) struct Sharing {
     pub(crate) questions: Vec<NonZeroUsize>,
     /// What each group shares.
     pub(crate) shares: Option<Shared>,
-    /// The length of a passage: in words, or in characters in Japanese and
-    /// Korean.
+    /// The length of a passage, which each states: in words, or in characters
+    /// in Japanese and Korean.
     pub(crate) length: Option<NonZeroUsize>,
     /// The paragraphs of a passage, which are then lettered.
     pub(crate) paragraphs: Option<NonZeroUsize>,
@@ -976,12 +983,8 @@ impl FormatSheet {
 
     /// The parts that route to the part `part`.
     pub(crate) fn routers_to(&self, part: &str) -> Vec<&Part> {
-        let leads =
-            |routing: &Routing| routing.upper == part || routing.lower.as_deref() == Some(part);
-        let parts = self.parts.iter();
-        parts
-            .filter(|router| router.routing.as_deref().is_some_and(leads))
-            .collect()
+        let leads = |router: &&Part| router.routing.as_ref().is_some_and(|to| to.leads_to(part));
+        self.parts.iter().filter(leads).collect()
     }
 
     /// Whether a candidate who answers every question correctly reaches

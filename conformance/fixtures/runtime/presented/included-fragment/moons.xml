@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<div xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" id="MOONS">
+  <p>Mars has two moons.</p>
+  <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+    <qti-prompt>Which moon is larger?</qti-prompt>
+    <qti-simple-choice identifier="P">Phobos</qti-simple-choice>
+    <qti-simple-choice identifier="D">Deimos</qti-simple-choice>
+  </qti-choice-interaction>
+</div>

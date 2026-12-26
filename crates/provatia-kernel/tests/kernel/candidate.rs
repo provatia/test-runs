@@ -467,8 +467,14 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
     let attempt = CandidateAttempt::start_of_test(tenant, async |tenant: &Tenant| {
         let client = &tenant.client;
         root = client.create_root().await;
+        let uploaded = client
+            .upload(&root, "images/mars.png", "image/png", b"mars", None)
+            .await;
+        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+        let image = r#"<p><img src="../images/mars.png" alt="Mars"/></p><p>Mars has"#;
+        let passage = stimulus("passage", "The red planet").replace("<p>Mars has", image);
         let documents = [
-            ("stimuli/passage.xml", stimulus("passage", "The red planet")),
+            ("stimuli/passage.xml", passage),
             (
                 "items/q1.xml",
                 item("q1", "Red planet", Some("../stimuli/passage.xml")),
@@ -535,6 +541,10 @@ async fn an_item_of_a_section_document_carries_the_rubric_blocks_of_the_test_and
     let attempt = CandidateAttempt::start_of_test(tenant, async |tenant: &Tenant| {
         let client = &tenant.client;
         root = client.create_root().await;
+        let uploaded = client
+            .upload(&root, "images/mars.png", "image/png", b"mars", None)
+            .await;
+        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
         let documents = [
             ("items/q1.xml", item("q1", "Red planet", None)),
             (

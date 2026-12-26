@@ -18,7 +18,7 @@ mod template;
 mod variables;
 mod visibility;
 
-pub use content::ItemContent;
+pub use content::{AnnulmentError, ItemContent};
 pub use error::{BrokenConstraint, ItemInput, ItemInputError, RefusedResponse};
 pub use graphic::image_files;
 pub use interaction::{InvalidResponse, Violation};
@@ -512,39 +512,45 @@ impl ItemSession {
 
     /// The labels of the choices the candidate chose, in the order the
     /// session presents its choices, where the only interaction of
-    /// `content`, the session's content, is a choice interaction of the
-    /// class `qti-labels-decimal`, `qti-labels-lower-alpha`, or
-    /// `qti-labels-upper-alpha`: each the numeral of its place among the
-    /// choices the session's variables show, without the suffix the
-    /// vocabulary adds; `None` for any other item.
+    /// `presented`, the version of the item the candidate was given, is a
+    /// choice interaction of the class `qti-labels-decimal`,
+    /// `qti-labels-lower-alpha`, or `qti-labels-upper-alpha`: each the
+    /// numeral of its place among the choices the session's variables show,
+    /// without the suffix the vocabulary adds; `None` for any other item.
     #[must_use]
-    pub fn chosen_labels(&self, content: &ItemContent) -> Option<Vec<String>> {
-        let labelled = content.labelled_choice()?;
-        self.labels(content, labelled, self.responses.get(&labelled.response))
+    pub fn chosen_labels(&self, presented: &ItemContent) -> Option<Vec<String>> {
+        let labelled = presented.labelled_choice()?;
+        self.labels(presented, labelled, self.responses.get(&labelled.response))
     }
 
-    /// The labels of the choices of the correct response, as
-    /// [`ItemSession::chosen_labels`] gives those chosen; `None` also for an
-    /// item without a correct response, and before the session is closed.
+    /// The labels of the choices of the correct response to `content`, the
+    /// session's content, as [`ItemSession::chosen_labels`] gives those chosen
+    /// of `presented`, which is another version once the session was
+    /// re-evaluated; `None` also for an item without a correct response, and
+    /// before the session is closed.
     #[must_use]
-    pub fn correct_labels(&self, content: &ItemContent) -> Option<Vec<String>> {
-        let labelled = content.labelled_choice()?;
+    pub fn correct_labels(
+        &self,
+        content: &ItemContent,
+        presented: &ItemContent,
+    ) -> Option<Vec<String>> {
+        let labelled = presented.labelled_choice()?;
         let correct = self.solution(content)?.remove(&labelled.response)?;
         (!correct.is_null())
-            .then(|| self.labels(content, labelled, Some(&correct)))
+            .then(|| self.labels(presented, labelled, Some(&correct)))
             .flatten()
     }
 
     /// The labels of the choices `value` holds, of the choice interaction
-    /// `labelled` of `content`, in the order the session presents them.
+    /// `labelled` of `presented`, in the order the session presents them.
     fn labels(
         &self,
-        content: &ItemContent,
+        presented: &ItemContent,
         labelled: &LabelledChoice,
         value: Option<&VariableValue>,
     ) -> Option<Vec<String>> {
         let order = self.choice_orders.get(&labelled.response)?;
-        let hidden = self.hidden(content);
+        let hidden = self.hidden(presented);
         let hidden = hidden.choices.get(&labelled.response);
         let held: BTreeSet<&Identifier> = value
             .into_iter()

@@ -1,21 +1,24 @@
 //! The coverage check: each element and attribute the QTI 3.0.1 XSD admits in
-//! a document stands in a document of a fixture, or in the coverage
-//! exclusions, the list of those no fixture shows and why.
+//! a document stands in a document of a fixture, and a fixture lists each
+//! feature the certification guide leaves elective, or the coverage
+//! exclusions say why no fixture shows it.
 
 use std::collections::BTreeSet;
 
 use provatia_qti::xml::{self, Element};
 
 use crate::Result;
-use crate::fixtures::Fixture;
+use crate::certification::Requirement;
+use crate::fixtures::{Fixture, features};
 use crate::xsd::{Entry, Schema};
 
 /// The header row of the coverage exclusions.
 const HEADER: &str = "entries\treason";
 
-/// A problem for each entry of `schema` that no document of `fixtures` holds
-/// and `exclusions`, the text of the coverage exclusions, does not name, and
-/// for each name there that matches none of the entries left.
+/// A problem for each entry of `schema` that no document of `fixtures` holds,
+/// and each elective feature that none of them lists, where `exclusions`, the
+/// text of the coverage exclusions, does not name it; and for each name there
+/// that matches nothing left.
 pub(crate) fn problems(
     schema: &Schema<'_>,
     fixtures: &[Fixture],
@@ -31,6 +34,8 @@ pub(crate) fn problems(
             }
         }
     }
+    let mut unlisted: BTreeSet<String> =
+        features::uncarried(fixtures, |requirement| requirement == Requirement::Elective).collect();
     let mut lines = exclusions.lines();
     if lines.next() != Some(HEADER) {
         return Err(format!("the coverage exclusions start with the header {HEADER:?}").into());
@@ -44,17 +49,16 @@ pub(crate) fn problems(
         for name in names.split(' ') {
             let before = lacking.len();
             lacking.retain(|entry| !matches(name, entry));
-            if lacking.len() == before {
+            if lacking.len() == before && !unlisted.remove(name) {
                 problems.push(format!(
                     "the coverage exclusions name {name}, which nothing without a fixture matches"
                 ));
             }
         }
     }
-    problems.extend(lacking.iter().map(|entry| {
-        format!(
-            "no document of a fixture holds {entry}, and the coverage exclusions do not say why"
-        )
+    let missing = lacking.iter().map(ToString::to_string).chain(unlisted);
+    problems.extend(missing.map(|missing| {
+        format!("no fixture shows {missing}, and the coverage exclusions do not say why")
     }));
     Ok(problems)
 }
@@ -93,6 +97,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::certification::Identifier;
     use crate::fixtures::FixtureId;
     use crate::test_material::Scratch;
 
@@ -113,8 +118,18 @@ mod tests {
         </xs:schema>"#;
 
     /// The problems of a suite whose one fixture holds `document`, beside a
-    /// file that is no XML, with `exclusions` below the header.
+    /// file that is no XML, and lists every feature, with `exclusions` below
+    /// the header.
     fn found(document: &str, exclusions: &str) -> Vec<String> {
+        found_listing(document, exclusions, |_| true)
+    }
+
+    /// The same of a fixture that lists the features `lists` holds for.
+    fn found_listing(
+        document: &str,
+        exclusions: &str,
+        lists: impl Fn(&String) -> bool,
+    ) -> Vec<String> {
         let root = xml::parse(SCHEMA).expect("the schema is well-formed XML");
         let schema = Schema::new(&root).expect("the schema is read");
         let directory = Scratch::new();
@@ -123,7 +138,12 @@ mod tests {
         let fixture = Fixture {
             id: FixtureId::new("rendering/orbits"),
             directory: directory.path().to_path_buf(),
-            document: json!({}),
+            document: json!({
+                "features": Identifier::all()
+                    .map(|feature| feature.to_string())
+                    .filter(lists)
+                    .collect::<Vec<String>>(),
+            }),
         };
         problems(&schema, &[fixture], &format!("{HEADER}\n{exclusions}"))
             .expect("the documents are read")
@@ -136,7 +156,7 @@ mod tests {
             r#"<b:body xmlns:b="urn:body" class="orbits"><b:p id="a" xml:lang="id"/></b:body>"#;
         assert_eq!(
             found(document, "*/@label\tRead by no one.\n"),
-            ["no document of a fixture holds m:math, and the coverage exclusions do not say why"]
+            ["no fixture shows m:math, and the coverage exclusions do not say why"]
         );
         assert_eq!(
             found(
@@ -144,8 +164,8 @@ mod tests {
                 "p/@*\tNone.\n"
             ),
             [
-                "no document of a fixture holds body/@class, and the coverage exclusions do not say why",
-                "no document of a fixture holds p, and the coverage exclusions do not say why",
+                "no fixture shows body/@class, and the coverage exclusions do not say why",
+                "no fixture shows p, and the coverage exclusions do not say why",
             ]
         );
         assert_eq!(
@@ -154,6 +174,21 @@ mod tests {
                 "p p/@*\tNone.\n"
             ),
             Vec::<String>::new()
+        );
+    }
+
+    /// qti/conformance-suite#Elective feature without a fixture
+    #[test]
+    fn an_elective_feature_that_no_fixture_lists_needs_a_reason() {
+        let document = r#"<body xmlns="urn:body" class="orbits"><p id="a" label="b" xml:lang="id"/><math xmlns="urn:math"/></body>"#;
+        let without = |exclusions| found_listing(document, exclusions, |token| token != "A-25");
+        assert_eq!(
+            without(""),
+            ["no fixture shows A-25, and the coverage exclusions do not say why"]
+        );
+        assert_eq!(
+            without("A-25 A-46\tApplied by the player.\n"),
+            ["the coverage exclusions name A-46, which nothing without a fixture matches"]
         );
     }
 

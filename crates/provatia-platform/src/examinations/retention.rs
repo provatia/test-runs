@@ -54,12 +54,11 @@ pub async fn update(
     let changed = sqlx::query(
         "UPDATE organizations
          SET examination_retention_days = $1,
-             examination_retention_set_at = CASE WHEN $1 IS NOT NULL THEN $2 END,
-             examination_retention_set_by = CASE WHEN $1 IS NOT NULL THEN $3 END
+             examination_retention_set_at = CASE WHEN $1 IS NOT NULL THEN now() END,
+             examination_retention_set_by = CASE WHEN $1 IS NOT NULL THEN $2 END
          WHERE examination_retention_days IS DISTINCT FROM $1",
     )
     .bind(days)
-    .bind(OffsetDateTime::now_utc())
     .bind(set_by)
     .execute(&mut *transaction)
     .await?
@@ -128,15 +127,14 @@ pub(crate) async fn load_passing(
 }
 
 /// The first `limit` closed examinations of the organisation `transaction`
-/// acts for whose retention has passed at `now` and whose deletion is not
-/// under way, each with the administrator who set it.
+/// acts for whose retention has passed and whose deletion is not under way,
+/// each with the administrator who set it.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
 pub async fn list_passed(
     transaction: &mut PgConnection,
-    now: OffsetDateTime,
     limit: i64,
 ) -> Result<Vec<(ExaminationId, StaffMemberId)>, sqlx::Error> {
     sqlx::query_as(concat!(
@@ -148,14 +146,13 @@ pub async fn list_passed(
                        SELECT FROM kernel_requests AS asked
                        WHERE asked.examination_id = examinations.examination_id
                            AND asked.asked = 'expiry')
-               ORDER BY closed_at, examination_id LIMIT $3) AS first
+               ORDER BY closed_at, examination_id LIMIT $2) AS first
          WHERE examination_retention_days IS NOT NULL AND ",
         passes_at!(),
-        " <= $2
+        " <= now()
          ORDER BY closed_at, examination_id"
     ))
     .bind(NOTICE.as_seconds_f64())
-    .bind(now)
     .bind(limit)
     .fetch_all(transaction)
     .await

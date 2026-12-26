@@ -88,7 +88,7 @@ pub(crate) struct Picker<'a> {
     pub(crate) action: &'a Url,
     pub(crate) deliveries: &'a Page<Delivery>,
     pub(crate) tests: &'a Page<TestSummary>,
-    /// The text the tests' titles were searched for.
+    /// The text the titles of both were searched for.
     pub(crate) title: Option<&'a str>,
 }
 
@@ -180,8 +180,14 @@ impl<'a> Pages<'a> {
         context: &str,
         error: &(dyn std::error::Error + 'static),
     ) -> Response {
-        log::error(context, [("error", json!(log::chain(&error)))]);
-        self.refusal(step, failure_status(error), Text::Failed)
+        let status = failure_status(error);
+        let fields = [("error", json!(log::chain(&error)))];
+        if status == StatusCode::SERVICE_UNAVAILABLE {
+            log::warning(context, fields);
+        } else {
+            log::error(context, fields);
+        }
+        self.refusal(step, status, Text::Failed)
     }
 
     /// The page of `step` for `error`, by which the kernel refused a request
@@ -205,7 +211,7 @@ impl<'a> Pages<'a> {
         };
         // Whoever reads the log suspended the tenant themselves.
         if status == StatusCode::BAD_GATEWAY && !error.is_suspension() {
-            log::error(
+            log::warning(
                 "the kernel refused a request, or failed",
                 [("error", json!(log::chain(error)))],
             );
@@ -351,9 +357,18 @@ impl<'a> Pages<'a> {
         let mut body = String::new();
         write!(
             body,
-            "<main>\n<h1>{}</h1>\n<form method=\"post\" action=\"{action}\">\n<fieldset>\n\
+            "<main>\n<h1>{}</h1>\n\
+             <form method=\"get\" action=\"{action}\">\n<div class=\"provatia-field\">\n\
+             <label class=\"provatia-field-label\" for=\"title\">{}</label>\n\
+             <input class=\"provatia-field-control\" id=\"title\" name=\"title\" type=\"search\" \
+             value=\"{}\">\n</div>\n\
+             <button class=\"provatia-button\">{}</button>\n</form>\n\
+             <form method=\"post\" action=\"{action}\">\n<fieldset>\n\
              <legend class=\"provatia-field-label\">{}</legend>\n",
             self.text(Text::ChooseAssessment),
+            self.text(Text::FindByTitle),
+            escape(picker.title.unwrap_or_default()),
+            self.text(Text::Find),
             self.text(Text::OpenDelivery)
         )
         .expect("writing to a string succeeds");
@@ -367,8 +382,11 @@ impl<'a> Pages<'a> {
                 (Some(&description), true),
             );
         }
+        // What a list without an entry says: that nothing has the title, or
+        // that there is `nothing` to choose.
+        let empty = |nothing| picker.title.map_or(nothing, |_| Text::NoTitleMatches);
         if picker.deliveries.data.is_empty() {
-            self.paragraph(&mut body, Text::NoOpenDelivery);
+            self.paragraph(&mut body, empty(Text::NoOpenDelivery));
         }
         body.push_str("</fieldset>\n");
         self.more(
@@ -381,17 +399,9 @@ impl<'a> Pages<'a> {
         write!(
             body,
             "<button class=\"provatia-button\" data-variant=\"primary\">{}</button>\n</form>\n\
-             <form method=\"get\" action=\"{action}\">\n<div class=\"provatia-field\">\n\
-             <label class=\"provatia-field-label\" for=\"title\">{}</label>\n\
-             <input class=\"provatia-field-control\" id=\"title\" name=\"title\" type=\"search\" \
-             value=\"{}\">\n</div>\n\
-             <button class=\"provatia-button\">{}</button>\n</form>\n\
              <form method=\"post\" action=\"{action}\">\n<fieldset>\n\
              <legend class=\"provatia-field-label\">{}</legend>\n",
             self.text(Text::LinkDelivery),
-            self.text(Text::FindTests),
-            escape(picker.title.unwrap_or_default()),
-            self.text(Text::Find),
             self.text(Text::NewDelivery)
         )
         .expect("writing to a string succeeds");
@@ -402,8 +412,7 @@ impl<'a> Pages<'a> {
             choice(&mut body, value, &test.title, (reason, !needs_marker));
         }
         if picker.tests.data.is_empty() {
-            let none = picker.title.map_or(Text::NoTest, |_| Text::NoTestMatches);
-            self.paragraph(&mut body, none);
+            self.paragraph(&mut body, empty(Text::NoTest));
         }
         body.push_str("</fieldset>\n");
         self.more(
@@ -718,6 +727,7 @@ fn escape(text: &str) -> String {
 mod tests {
     use axum::body::to_bytes;
     use provatia_lti_tool_testing::served_delivery;
+    use provatia_service_testing::LogCapture;
     use serde_json::json;
 
     use super::*;
@@ -774,6 +784,21 @@ mod tests {
     fn a_page_is_not_stored() {
         let page = served(String::new(), STATIC_POLICY);
         assert_eq!(page.headers()[header::CACHE_CONTROL], "no-store");
+    }
+
+    /// lti/operations#Database without a free connection
+    #[test]
+    fn a_failure_is_a_warning_where_the_database_is_unavailable_and_an_error_elsewhere() {
+        let logs = LogCapture::start();
+        let urls = PublicUrls::under(&Url::parse("https://lti.example/").expect("a URL"));
+        let pages = Pages::new(&urls, &HeaderMap::new());
+        let context = "a failure of this test";
+        for error in [sqlx::Error::PoolTimedOut, sqlx::Error::RowNotFound] {
+            pages.failure(Step::Launch, context, &error);
+        }
+        let told = logs.records(|record| record["message"] == context);
+        let levels: Vec<_> = told.iter().map(|record| &record["level"]).collect();
+        assert_eq!(levels, ["warning", "error"], "{told:?}");
     }
 
     fn owned(texts: &[&str]) -> Vec<String> {

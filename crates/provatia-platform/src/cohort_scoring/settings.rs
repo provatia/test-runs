@@ -17,7 +17,8 @@ use provatia_qti::{AssessmentSection, AssessmentTest, Identifier, SectionMember,
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::decimals::of_hundredths;
-use crate::examinations::{held, needs};
+use crate::examinations::offered_test::read_description;
+use crate::examinations::{ExaminationSettings, needs};
 use crate::id::OrganizationId;
 use crate::state::ApiState;
 
@@ -61,6 +62,9 @@ fn read_one(entry: &mut Members<ApiError>) -> Option<CohortScore> {
     let discrimination = entry.optional("discrimination", member::parsed::<Identifier>);
     let difficulty = entry.optional("difficulty", member::parsed::<Identifier>);
     let items_of = entry.optional("items_of", member::parsed::<Identifier>);
+    if entry.has_faults() {
+        return None;
+    }
     let method = method?;
     let (wanted, unwanted): (&[Given], &[Given]) = match method {
         Method::Standardised => (
@@ -78,22 +82,19 @@ fn read_one(entry: &mut Members<ApiError>) -> Option<CohortScore> {
             &[("source", source.is_some())],
         ),
     };
-    let mut fits = true;
     for (name, _) in wanted.iter().filter(|(_, given)| !given) {
         entry.fault(
             name,
             &format!("is required of a {} cohort score", method.name()),
         );
-        fits = false;
     }
     for (name, _) in unwanted.iter().filter(|(_, given)| *given) {
         entry.fault(
             name,
             &format!("is not a member of a {} cohort score", method.name()),
         );
-        fits = false;
     }
-    if !fits {
+    if entry.has_faults() {
         return None;
     }
     Some(CohortScore {
@@ -184,14 +185,15 @@ pub(crate) async fn structure_of(
     Ok(document.and_then(|document| Structure::of(&String::from_utf8_lossy(&document))))
 }
 
-/// Checks `scores` against the version `version` of `test`, of the tenant
-/// of `organization`: each target a test outcome declared `externalMachine`,
-/// of single cardinality and base type `float`, and, when `every` holds, as
-/// for a change of the scores, every test outcome the test declares `human`
-/// or `externalMachine` some score's target, as [`untargeted`] states, which a
-/// publication checks otherwise; each source a test outcome of single cardinality and base
-/// type `integer` or `float`; and each `items_of` a test part or section
-/// whose items the test's document names.
+/// Checks the cohort scores of `settings`, of an examination of
+/// `organization`, against its test: each target a test outcome declared
+/// `externalMachine`, of single cardinality and base type `float`, and, when
+/// `every` holds, as for a change of the scores, every test outcome the test
+/// declares `human` or `externalMachine` some score's target, as
+/// [`untargeted`] states, which a publication checks otherwise; each source a
+/// test outcome of single cardinality and base type `integer` or `float`; and
+/// each `items_of` a test part or section whose items the test's document
+/// names.
 ///
 /// # Errors
 ///
@@ -201,14 +203,16 @@ pub(crate) async fn structure_of(
 pub(crate) async fn check(
     state: &ApiState,
     organization: OrganizationId,
-    (test, version): (&TestId, u32),
-    (scores, every): (&[CohortScore], bool),
+    settings: &ExaminationSettings,
+    every: bool,
 ) -> Result<(), ApiError> {
-    let described = held::described(state, organization, (test, version)).await?;
+    let scores = &settings.cohort_scores;
+    let (test, version) = settings.tested();
+    let described = read_description(state, organization, settings).await?;
     let structure = if scores.iter().any(|score| score.items_of.is_some()) {
         let client = kernel::client(state, organization).await?;
         let failed = |error: KernelError| kernel::failure(&error);
-        structure_of(&client, (test, version))
+        structure_of(&client, (&test, version))
             .await
             .map_err(failed)?
             .unwrap_or_default()
@@ -402,6 +406,18 @@ mod tests {
         assert_eq!(
             read_of(&shared).await.map(|scores| scores.len()),
             Err(serde_json::json!(["/cohort_scores/1/target"]))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_source_that_is_no_identifier_is_named_once() {
+        let body = serde_json::json!({ "cohort_scores": [{
+            "method": "standardised", "source": 5, "target": "PU_STD",
+            "mean": 500, "standard_deviation": 100,
+        }] });
+        assert_eq!(
+            read_of(&body).await.map(|scores| scores.len()),
+            Err(serde_json::json!(["/cohort_scores/0/source"]))
         );
     }
 

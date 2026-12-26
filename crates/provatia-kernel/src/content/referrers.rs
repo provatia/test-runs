@@ -9,6 +9,7 @@ use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query};
 use provatia_api::{Page, PageQuery};
+use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json as Jsonb;
 use utoipa::ToSchema;
@@ -30,7 +31,8 @@ pub(crate) struct ReferringContent {
     /// The kind of content.
     kind: ContentKind,
     /// The `identifier` of its documents.
-    qti_identifier: String,
+    #[schema(value_type = String)]
+    qti_identifier: Identifier,
     /// The title of its latest version.
     title: String,
     /// The number of its latest version.
@@ -203,7 +205,8 @@ pub(super) async fn delete_by_object(
 struct Referrer {
     id: Uuid,
     kind: ContentKind,
-    qti_identifier: String,
+    #[sqlx(try_from = "String")]
+    qti_identifier: Identifier,
     title: String,
     version: i32,
     referenced_versions: Vec<i32>,

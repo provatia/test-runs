@@ -301,6 +301,34 @@ test("an interaction moved in the page is constructed again with the state it la
   expect(JSON.parse(String(state))).toMatchObject({ text: "Phobos" });
 });
 
+/** player/portable-custom-interactions#Fonts of the languages in an interaction */
+test("a portable custom interaction is set in the font of its item's language, and a paragraph in it in that of its own", async () => {
+  const item = placePortableItem(
+    itemMarkup("api", "", '<p xml:lang="ja">火星</p>').replace(
+      " title=",
+      ' xml:lang="ar" title=',
+    ),
+    portableInteraction("api"),
+  );
+  await item.updateComplete;
+  const probe = document.createElement("p");
+  document.body.append(probe);
+  onTestFinished(() => probe.remove());
+  const computed = (font: string, height: string) => {
+    probe.style.fontFamily = `var(--provatia-semantic-font-family-${font})`;
+    probe.style.lineHeight = `var(--provatia-semantic-font-line-height-${height})`;
+    const { fontFamily, lineHeight } = getComputedStyle(probe);
+    return { "font-family": fontFamily, "line-height": lineHeight };
+  };
+  const names = ["font-family", "line-height"];
+  await expect
+    .poll(() => commands.frameStyles(names))
+    .toEqual(computed("arabic", "arabic"));
+  expect(await commands.frameStyles(names, "p")).toEqual(
+    computed("japanese", "arabic"),
+  );
+});
+
 /** player/portable-custom-interactions#Stylesheet of the interaction */
 test("a stylesheet a portable custom interaction declares styles its document, and nothing of the item around it", async () => {
   const path = `${ASSETS_PATH}styles/chart.css`;

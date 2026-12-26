@@ -6,6 +6,7 @@
 import { focusHeading } from "../../../../heading.ts";
 import "../question.css";
 import type { Question, StoredQuestion } from "@provatia/platform-client";
+import { directionOf } from "@provatia/player-components/direction";
 import {
   type ReactNode,
   type SyntheticEvent,
@@ -46,7 +47,6 @@ import {
 import { isPoints, pointsOf } from "../answers/asked.ts";
 import { FilesOf, useStoring } from "../files.tsx";
 import { useNamedPassage } from "../named-passage.ts";
-import { directionOf } from "../text/direction.ts";
 import { pastedFrom } from "./clipboard.ts";
 import {
   type Entered,
@@ -60,10 +60,10 @@ import {
 } from "./found.tsx";
 import {
   isEssay,
+  numbersOfPictures,
+  type PastedPicture,
+  type PastedPictures,
   PICTURE,
-  type Picture,
-  type Pictures,
-  picturesOf,
   questionOf,
 } from "./plain-question.ts";
 import { blocksOf, type LeftOut, MAX_BLOCKS } from "./reading.ts";
@@ -221,7 +221,7 @@ function Saved({
 }
 
 /** The greatest number of a picture in `text` or of `pictures`, or 0. */
-function lastNumber(text: string, pictures: Pictures): number {
+function lastNumber(text: string, pictures: PastedPictures): number {
   return Math.max(
     0,
     ...Array.from(text.matchAll(PICTURE), ([, number]) => Number(number)),
@@ -259,13 +259,13 @@ function PastedText({
 }: {
   readonly text: string;
   readonly language: string;
-  readonly pictures: Pictures;
+  readonly pictures: PastedPictures;
   readonly isStoring: boolean;
   /** What the author has to correct in the text. */
   readonly fault: string | undefined;
   readonly onChange: (text: string) => void;
   /** Takes what is known of the picture `number`. */
-  readonly onPicture: (number: number, known: Partial<Picture>) => void;
+  readonly onPicture: (number: number, known: Partial<PastedPicture>) => void;
 }): ReactNode {
   const { paste: words } = questionStrings.useStrings();
   const { storing, fileRule } = textEditorStrings.useStrings();
@@ -427,7 +427,7 @@ function PasteForm({
           ? { version: earlier.version }
           : passage !== undefined
             ? { passage }
-            : picturesOf(each.question).length > 0 && { root }),
+            : numbersOfPictures(each.question).length > 0 && { root }),
       };
       const stored = await saving.send<StoredQuestion>(
         "POST",

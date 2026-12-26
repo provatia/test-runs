@@ -84,12 +84,10 @@ pub(crate) async fn read(
     let trail = interventions::trail(tenant.client().await?, attempt).await?;
     let list = async |transaction: &mut _| interventions::list(transaction, entry).await;
     let asked = tenant.read(list).await?;
-    let asked_by = interventions::asked_by(attempt, &trail, &asked);
+    let made = interventions::carried_out(attempt, &trail, &asked);
     Ok(taken(&trail, |entry| {
-        asked_by
-            .get(&entry.sequence)
-            .copied()
-            .unwrap_or(Actor::AssessmentPlatform)
+        made.get(&entry.sequence)
+            .map_or(Actor::AssessmentPlatform, |made| made.actor)
     }))
 }
 

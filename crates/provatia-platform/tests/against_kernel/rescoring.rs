@@ -5,20 +5,20 @@
 use std::time::Duration;
 
 use provatia_kernel_client::RoleView;
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 use provatia_platform::results::rescorings;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::instance::{Answer, SendChecked, wait_for_locks};
 use crate::release_at_completion::answer;
 use crate::score_board::{board_once, started, with_board};
 use crate::support::{
-    LateFollower, Published, end, essay_package, import_package, marked_by_one, open_window,
-    package_of, respond, taken_attempt, the_attempt, within,
+    LateFollower, Published, Unserved, end, essay_package, hold_next_page, import_package,
+    marked_by_one, open_window, package_of, respond, taken_attempt, the_attempt, within,
 };
 
 /// The planets package's item, whose right answer is `ChoiceB`.
@@ -34,7 +34,11 @@ pub(crate) struct Rescored {
 
 impl Rescored {
     pub(crate) async fn new() -> Self {
-        let published = Published::with_entries(2).await;
+        Self::of(Published::with_entries(2).await).await
+    }
+
+    /// The examination `published`, of the planets test with two entries.
+    async fn of(published: Published) -> Self {
         let changed = published
             .change(&json!({ "candidates_read": "score" }))
             .await;
@@ -95,7 +99,11 @@ impl Rescored {
 
     /// The version of the item with the QTI identifier `identifier` that an
     /// import of the package of `files` stores, as the item and its number.
-    async fn version_in(&self, files: &[(String, Vec<u8>)], identifier: &str) -> (String, i64) {
+    pub(crate) async fn version_in(
+        &self,
+        files: &[(String, Vec<u8>)],
+        identifier: &str,
+    ) -> (String, i64) {
         let imported =
             import_package(&self.published.instance, &self.published.session, files).await;
         assert_eq!(imported.status(), StatusCode::CREATED);
@@ -134,7 +142,7 @@ impl Rescored {
 
     /// The answer to the rescoring with `replacement`, as a request states
     /// it, under the idempotency key `key`.
-    async fn rescore_by(&self, replacement: &Value, key: &str) -> Answer {
+    pub(crate) async fn rescore_by(&self, replacement: &Value, key: &str) -> Answer {
         self.published
             .instance
             .with_session(
@@ -160,7 +168,7 @@ impl Rescored {
     }
 
     /// The examination, as an administrator reads it.
-    async fn examination(&self) -> Value {
+    pub(crate) async fn examination(&self) -> Value {
         self.published
             .instance
             .read(
@@ -170,9 +178,8 @@ impl Rescored {
             .await
     }
 
-    /// The `SCORE` of each attempt, in order of entry, with the number of
-    /// its result's revisions.
-    async fn scores(&self) -> Vec<(f64, usize)> {
+    /// The result of each attempt, in order of entry.
+    pub(crate) async fn results(&self) -> Vec<Value> {
         let listed = self
             .published
             .instance
@@ -181,27 +188,42 @@ impl Rescored {
                 &self.administrator,
             )
             .await;
-        let mut scores = Vec::new();
+        let mut results = Vec::new();
         for entry in listed["data"].as_array().expect("the results") {
             let attempt = entry["attempts"][0]["attempt"]
                 .as_str()
                 .expect("an attempt");
-            let result = self
-                .published
-                .instance
-                .read(
-                    &format!("/v1/attempts/{attempt}/result"),
-                    &self.administrator,
-                )
-                .await;
-            scores.push((
-                result["outcomes"][0]["value"]["base"]["float"]
-                    .as_f64()
-                    .expect("a SCORE"),
-                result["revisions"].as_array().map_or(0, Vec::len),
-            ));
+            let path = format!("/v1/attempts/{attempt}/result");
+            let instance = &self.published.instance;
+            results.push(instance.read(&path, &self.administrator).await);
         }
-        scores
+        results
+    }
+
+    /// The rank of each entry, in order.
+    pub(crate) async fn ranks(&self) -> Vec<Value> {
+        let path = format!("/v1/examinations/{}/results", self.published.examination);
+        let listed = self.published.instance.read(&path, &self.administrator);
+        let listed = listed.await;
+        let entries = listed["data"].as_array().expect("the results");
+        entries
+            .iter()
+            .map(|entry| entry["rank"]["rank"].clone())
+            .collect()
+    }
+
+    /// The `SCORE` of each attempt, in order of entry, with the number of
+    /// its result's revisions.
+    pub(crate) async fn scores(&self) -> Vec<(f64, usize)> {
+        let results = self.results().await;
+        let scores = results.iter().map(|result| {
+            let score = &result["outcomes"][0]["value"]["base"]["float"];
+            (
+                score.as_f64().expect("a SCORE"),
+                result["revisions"].as_array().map_or(0, Vec::len),
+            )
+        });
+        scores.collect()
     }
 
     /// The audit records of rescorings, and the rescorings not settled.
@@ -838,33 +860,42 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_for_who_asked_when_the_ker
 /// an earlier one that is recorded.
 ///
 /// platform/rescoring#Rescoring the kernel never received
+/// platform/ranks#Ranks after a rescoring the kernel never received
 #[tokio::test]
-async fn a_rescoring_the_kernel_never_received_is_not_recorded() {
+async fn a_rescoring_the_kernel_never_received_is_not_recorded_and_gives_the_ranks_back() {
     let rescored = Rescored::new().await;
+    let rank = json!({ "rank": { "outcomes": ["SCORE"], "shown_to_candidates": false } });
+    let ranked = rescored.published.change(&rank).await;
+    assert_eq!(ranked.status(), StatusCode::OK, "{}", ranked.text());
     let corrected = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
         .await;
     let accepted = rescored.rescore(&corrected, "red-planet").await;
     assert_eq!(accepted.status(), StatusCode::ACCEPTED);
+    within(Duration::from_secs(30), async || {
+        rescored.ranks().await == [1, 2]
+    })
+    .await;
     // A request lost on its way to the kernel, which no request can stage.
     sqlx::query(
         "INSERT INTO rescorings
            (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
             kernel_key, asked_at)
          SELECT organization_id, gen_random_uuid(), examination_id, $1, $2, 'staff_member',
-                gen_random_uuid(), 'never received', $3
+                gen_random_uuid(), 'never received', now()
          FROM examinations",
     )
     .bind(&corrected.0)
     .bind(i32::try_from(corrected.1).expect("a version"))
-    .bind(OffsetDateTime::now_utc())
     .execute(&rescored.published.instance.database.pool)
     .await
     .expect("a rescoring the kernel was not asked for");
+    assert_eq!(rescored.ranks().await, [Value::Null, Value::Null]);
 
     rescored.settle().await;
 
     assert_eq!(rescored.recorded().await, (1, 0));
+    assert_eq!(rescored.ranks().await, [1, 2]);
 }
 
 /// The kernel lists another version in the place of the one whose answer
@@ -901,6 +932,73 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_once_another_has_replaced_
     .await
     .expect("the records' actors");
     assert_eq!(administrators, 2);
+}
+
+/// The follower reads the end of the first, with which `ChoiceA` was right and
+/// gave its candidate a point, only once the second, with which `ChoiceC` is,
+/// has been asked for.
+///
+/// platform/rescoring#Second rescoring before the first has ended
+#[tokio::test]
+async fn two_rescorings_that_end_as_one_are_named_with_who_asked_for_each() {
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let content = (&provatia_service_testing::content::files()[..], 2);
+    let published = Published::on(instance, content, &open_window()).await;
+    // Whose erasure ends the read that waits.
+    let of_none = crate::following::attempt_of_no_entry(&published).await;
+    let mut rescored = Rescored::of(published).await;
+    let first = rescored
+        .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
+        .await;
+    let second = rescored
+        .version_with("ChoiceB</qti-value>", "ChoiceC</qti-value>")
+        .await;
+    let kernel = &rescored.published.kernel;
+    let of_none = kernel.get_attempt(&of_none).await.expect("the attempt");
+    let page = hold_next_page(&proxy).await;
+    kernel
+        .erase_candidate(&of_none.candidate, "of-no-entry")
+        .await
+        .expect("the candidate is erased");
+    page.arrived().await;
+
+    let one = rescored.rescore(&first, "red-planet").await;
+    assert_eq!(one.status(), StatusCode::ACCEPTED, "{}", one.text());
+    rescored.administrator = rescored
+        .published
+        .staff_session("citra@example.org", &[Role::Administrator])
+        .await;
+    sqlx::query(
+        "UPDATE staff_members SET display_name = 'Citra Dewi'
+         WHERE email_address = 'citra@example.org'",
+    )
+    .execute(&rescored.published.instance.database.pool)
+    .await
+    .expect("the name of the second");
+    let other = rescored.rescore(&second, "red-planet-again").await;
+    assert_eq!(other.status(), StatusCode::ACCEPTED, "{}", other.text());
+    page.release();
+
+    within(Duration::from_secs(30), async || {
+        let examination = rescored.examination().await;
+        examination.get("rescoring").is_none()
+    })
+    .await;
+    let last = &rescored.examination().await["last_rescoring"];
+    let with = &last["rescored_with"];
+    assert_eq!(
+        json!([with[0]["version"], with[1]["version"], with[2]]),
+        json!([first.1, second.1, null])
+    );
+    assert_eq!(
+        json!([with[0]["asked_by"], with[1]["asked_by"]]),
+        json!(["Rina Halim", "Citra Dewi"])
+    );
+    assert_eq!(
+        last["scores_changed"], 0,
+        "the point that the first gave is gone again with the second"
+    );
 }
 
 /// The greatest score of an essay is corrected from 5 to 10 while a marker
@@ -993,8 +1091,7 @@ async fn a_rescoring_recorded_while_the_queue_settles_it_is_recorded_once() {
     let mut repeat = pool.begin().await.expect("a transaction");
     // A repeat recording it while the queue settles, which no request can be
     // timed to.
-    sqlx::query("UPDATE rescorings SET recorded_at = $1")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE rescorings SET recorded_at = now()")
         .execute(&mut *repeat)
         .await
         .expect("the rescoring recorded by the repeat");

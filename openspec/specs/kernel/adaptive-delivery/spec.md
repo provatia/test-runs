@@ -33,11 +33,15 @@ The kernel SHALL store CAT engine credentials only encrypted, under the key of `
 - **THEN** the kernel refuses, saying that it holds no key, and creates no section on the engine
 
 ### Requirement: CAT engines of a delivery
-The kernel SHALL take the CAT engine credentials of at most 16 CAT engines with a delivery, one entry for each, and SHALL refuse with the code `content_not_deliverable` a test whose CAT engine reference is no URL or whose adaptive section's metadata file is no JSON object, which CAT 1.0 sends to the engine as one.
+The kernel SHALL take the CAT engine credentials of at most 16 CAT engines with a delivery, one entry for each, with an engine reference and a token endpoint of at most 2,048 bytes in UTF-8 and a secret of at most 1,024 characters, and SHALL refuse with the code `content_not_deliverable` a test whose CAT engine reference is no URL or whose adaptive section's metadata file is no JSON object, which CAT 1.0 sends to the engine as one.
 
 #### Scenario: Credentials for 17 CAT engines
 - **WHEN** a client creates a delivery with CAT engine credentials for 17 engines
 - **THEN** the kernel refuses with 422, naming `/cat_engine_credentials`
+
+#### Scenario: Engine reference of more than 2,048 bytes
+- **WHEN** a client creates a delivery whose test and CAT engine credentials name an engine by a reference of 2,000 characters of 3 bytes each
+- **THEN** the kernel refuses with 422, naming the `engine` of the entry, and creates no section on the engine
 
 #### Scenario: Adaptive section a CAT engine cannot be sent
 - **WHEN** a client creates a delivery of a test whose CAT engine reference is `engine-a`, and one of a test whose adaptive section names a metadata file that holds `[]`
@@ -81,7 +85,7 @@ On creating a delivery, the kernel SHALL compare the item pool the engine report
 - **THEN** the kernel refuses the delivery and identifies the item
 
 ### Requirement: CAT engine targets are restricted
-Unless the operator has configured the kernel to allow insecure and internal engine addresses, the kernel SHALL refuse an engine or token endpoint URL that does not use HTTPS or that resolves to an address the IANA IPv4 and IPv6 Special-Purpose Address Registries mark not globally reachable, or a multicast address. It SHALL resolve and check both URLs' hosts before sending any request of a call, the token request included.
+Unless the operator has configured the kernel to allow insecure and internal engine addresses, the kernel SHALL refuse an engine or token endpoint URL that does not use HTTPS or that resolves to an address the IANA IPv4 and IPv6 Special-Purpose Address Registries mark not globally reachable, or a multicast address. It SHALL resolve and check both URLs' hosts before sending any request of a call, the token request included, and SHALL follow no redirect, which could lead to an address it refuses.
 
 #### Scenario: Engine on an internal address
 - **WHEN** a test's engine reference resolves to the private network address `10.0.0.5`
@@ -95,6 +99,10 @@ Unless the operator has configured the kernel to allow insecure and internal eng
 - **WHEN** a test's engine reference resolves to `198.18.0.10`, of the benchmarking block the IPv4 registry marks not globally reachable
 - **THEN** the kernel refuses the delivery without sending a request
 
+#### Scenario: Token endpoint that redirects
+- **WHEN** the token endpoint of a test's engine answers the token request with a redirect
+- **THEN** the kernel refuses the delivery and sends no request to where the redirect leads
+
 #### Scenario: Engine without HTTPS
 - **WHEN** a test's engine reference uses the `http` scheme and the operator has not allowed it
 - **THEN** the kernel refuses the delivery
@@ -107,7 +115,11 @@ In every configuration the kernel SHALL refuse an engine or token endpoint URL w
 - **THEN** the kernel refuses the delivery with `invalid_request` and sends no request
 
 ### Requirement: Bounded engine calls
-Every request the kernel makes to a CAT engine or its token endpoint SHALL fail when no connection is made within 10 seconds, time for a connection request retransmitted at 1, 3, and 7 seconds (RFC 6298, sections 2.1 and 5.5), or when its answer is not read within 30 seconds of the connection. A failed call is retried as "Engine failures" or "Failed ending calls" states; during delivery creation it refuses the delivery.
+The kernel SHALL look up the host of a CAT engine or token endpoint for at most 10 seconds, and a request to it SHALL fail when no connection is made within 10 seconds, time for a connection request retransmitted at 1, 3, and 7 seconds (RFC 6298, sections 2.1 and 5.5), or when its answer is not read within 30 seconds of the connection. A failed call is retried as "Engine failures" or "Failed ending calls" states; during delivery creation it refuses the delivery.
+
+#### Scenario: Name server that does not answer
+- **WHEN** no name server answers the lookup of the host of an engine
+- **THEN** the kernel gives the lookup up after 10 seconds, and the call fails as one to a host that cannot be reached
 
 #### Scenario: Engine that never answers
 - **WHEN** the engine accepts the connection for a Submit Results call and never answers
@@ -136,11 +148,15 @@ The kernel SHALL send at most 8 calls of one database at once to a CAT engine fr
 - **THEN** the silent engine has received 8 calls, and the other attempt is presented its first item
 
 ### Requirement: Results reported to a CAT engine
-Submit Results SHALL report the items presented since the last stage was asked for, and SHALL carry no item of an earlier stage, no item the candidate has not been presented, no variable of the test, and no `context`, whether the candidate's identifier or the attempt's (`conformance/interpretations.md` INT-115).
+Submit Results SHALL report the items presented since the last stage was asked for, or in a test part navigated in nonlinear mode every item the section has presented, as `specs/qti/test-processing` "Item results for a CAT engine" states. It SHALL carry no item the candidate has not been presented, no variable of the test, and no `context`, whether the candidate's identifier or the attempt's (`conformance/interpretations.md` INT-115).
 
 #### Scenario: Second stage reported
-- **WHEN** a candidate has answered the only item of the second stage of an adaptive section of 5 items
+- **WHEN** a candidate has answered the only item of the second stage of an adaptive section of 5 items in a linear test part
 - **THEN** the engine receives a report of that item alone, with neither `testResult` nor `context`
+
+#### Scenario: Answer reported before its submission
+- **WHEN** a candidate in a nonlinear test part with individual submission answers the only item of a stage correctly and moves on without submitting it
+- **THEN** the engine receives the item's result with the status `final` and a `SCORE` of 1, and the candidate can go back to the item and change the answer
 
 ### Requirement: Engine sessions during an attempt
 When an attempt enters an adaptive section, the kernel SHALL create a session on the CAT engine, sending the attempt's PNP document when it has one. When a stage is exhausted, the kernel SHALL submit the stage's item results in the JSON form CAT 1.0 prescribes, with the session state the engine last returned, and SHALL present the stage the engine returns. It SHALL send either call as soon as the attempt awaits the stage.
@@ -219,6 +235,10 @@ The kernel SHALL call the CAT engine's End Section endpoint once for each adapti
 - **WHEN** a delivery with an adaptive section is closed and its last open attempt completes
 - **THEN** the kernel calls End Section for that section
 
+#### Scenario: Last attempts completed at once
+- **WHEN** a delivery with an adaptive section is closed, and its last two open attempts complete at the same moment
+- **THEN** the kernel calls End Section for that section once
+
 #### Scenario: Delivery deleted without being closed
 - **WHEN** a delivery with an adaptive section and no open attempts is deleted
 - **THEN** the kernel calls End Section for that section
@@ -239,8 +259,12 @@ When an End Session or End Section call fails, the kernel SHALL send it again wi
 - **THEN** the kernel sends End Session again 1 second after the failure, the attempt is completed, and nothing is logged as an `error`
 
 ### Requirement: Section of a delivery never stored
-The kernel SHALL end on its engine a section it created for a delivery that a stop of the instance kept it from storing, within 2 minutes of the stop while another instance serves. A section whose identifier had not reached the kernel is not known to it, and stays on the engine.
+The kernel SHALL end on its engine a section it created for a delivery that a stop of the instance kept it from storing, within 2 minutes of the stop while another instance serves, and one it created for a request that repeats another still at work. A section whose identifier had not reached the kernel is not known to it, and stays on the engine.
 
 #### Scenario: Stop between Create Section and the delivery
 - **WHEN** a kernel instance is killed while it reads the item pool of a section that an engine has created for a delivery being created
 - **THEN** no delivery is stored, and another instance sends End Section for the section
+
+#### Scenario: Creation repeated while the first is at work
+- **WHEN** a client creates a delivery with an adaptive section, and repeats the request with the same idempotency key before the engine has reported the section of the first
+- **THEN** both requests return the one delivery created, and the kernel calls End Section for the section that it does not use

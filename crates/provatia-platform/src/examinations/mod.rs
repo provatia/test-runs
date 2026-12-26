@@ -52,11 +52,11 @@ pub use self::storage::list_by_delivery;
 pub use self::storage::load;
 pub use self::storage::update_delivery;
 pub(crate) use self::storage::{
-    ContentReferences, Delivered, ExaminationOrder, ExaminationQuery, list, list_closing_by,
-    list_kept_at_close, list_published, list_published_deliveries, list_rescored_deliveries,
-    load_any_closing_by, load_any_kept_at_close, load_safe_exam_browser_configuration, lock,
+    Delivered, ExaminationOrder, ExaminationQuery, list, list_awaiting_release, list_closing_by,
+    list_published, list_published_deliveries, list_rescored_deliveries, load_any_awaiting_release,
+    load_any_keeping_results, load_any_past_admission, load_safe_exam_browser_configuration, lock,
     lock_by_delivery, lock_each, lock_shared, update, update_end_changes, update_rescored,
-    update_state, update_suspended,
+    update_suspended,
 };
 
 provatia_api::named_values! {
@@ -105,6 +105,9 @@ pub struct Examination {
     pub(crate) config_key: Option<String>,
     /// When it was created.
     pub(crate) created_at: OffsetDateTime,
+    /// The time of the database, whose clock every instance compares its
+    /// settings with, as the transaction that read it began.
+    pub(crate) read_at: OffsetDateTime,
 }
 
 impl Examination {

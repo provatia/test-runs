@@ -1,13 +1,14 @@
 import ts from "typescript";
 
+import { compactCss } from "./compact-css.ts";
+
 /**
- * What stands for the text `text` of a template of each tag: a stylesheet
- * without its comments, and both with a space for the layout of the source.
- * A space, since one between two inline elements is shown.
+ * What stands for the text `text` of a template of each tag. Markup keeps a
+ * space for the layout of its source, since one between two inline elements is
+ * shown.
  */
 const COMPACTED: Readonly<Record<string, (text: string) => string>> = {
-  css: (text) =>
-    text.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/\s+/g, " "),
+  css: compactCss,
   html: (text) => text.replaceAll(/\s*\n\s*/g, " "),
 };
 
@@ -27,15 +28,18 @@ export function compactTemplates(code: string): string {
         ? [template.head, ...spans.map(({ literal }) => literal)]
         : [template];
       for (const [index, text] of texts.entries()) {
-        const start = text.getStart(source);
+        const span = spans[index];
         if (compacted !== undefined) {
+          // Without the backtick, or the bracket of an expression, that stands
+          // before it, and what stands after it.
+          const start = text.getStart(source) + "`".length;
+          const after = text.end - (span === undefined ? "`" : "${").length;
           parts.push(
             code.slice(end, start),
-            compacted(code.slice(start, text.end)),
+            compacted(code.slice(start, after)),
           );
-          end = text.end;
+          end = after;
         }
-        const span = spans[index];
         if (span !== undefined) {
           visit(span.expression);
         }

@@ -3,6 +3,8 @@ import { onTestFinished, vi } from "vitest";
 /** What speech synthesis was given to speak. */
 export interface Spoken {
   readonly text: string;
+  /** The tag of the language that a voice was asked for. */
+  readonly language: string;
   readonly rate: number;
   readonly pitch: number;
   readonly volume: number;
@@ -19,6 +21,7 @@ export function recordSpeech(): Spoken[] {
     .mockImplementation((utterance) => {
       spoken.push({
         text: utterance.text,
+        language: utterance.lang,
         rate: utterance.rate,
         pitch: utterance.pitch,
         volume: utterance.volume,

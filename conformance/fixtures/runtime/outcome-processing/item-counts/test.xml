@@ -20,11 +20,11 @@
   <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
     <qti-assessment-section identifier="S1" title="First" visible="true">
       <qti-assessment-item-ref identifier="I1" href="item.xml" category="hard"/>
-      <qti-assessment-item-ref identifier="I2" href="item.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="item-of-two-questions.xml"/>
       <qti-assessment-item-ref identifier="I3" href="item.xml"/>
     </qti-assessment-section>
     <qti-assessment-section identifier="S2" title="Second" visible="true">
-      <qti-assessment-item-ref identifier="I4" href="item.xml" category="hard"/>
+      <qti-assessment-item-ref identifier="I4" href="item-of-two-questions.xml" category="hard"/>
       <qti-assessment-item-ref identifier="I5" href="item.xml"/>
       <qti-assessment-item-ref identifier="I6" href="item.xml" category="easy"/>
     </qti-assessment-section>

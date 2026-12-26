@@ -38,7 +38,7 @@ use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at
 pub(crate) use packages::{
     SUBJECTS_TAKEN, adaptive_package, chosen_subjects, essay_package, examination_package,
     numbered_package, package_of, second_stage_package, section_scores, sectioned, timed_package,
-    with_test, with_test_parts,
+    with_document, with_test, with_test_parts,
 };
 pub(crate) use preview_attempt::{PreviewAttempt, respond, respond_to_each, title};
 pub(crate) use published::Published;
@@ -192,13 +192,12 @@ pub(crate) async fn pass(instance: &Instance, time: time::Duration) {
 pub(crate) async fn work_due(instance: &Instance, kind: &str) {
     sqlx::query(
         "WITH queued AS (
-             UPDATE queued_work SET due_at = $2 WHERE kind = $1 AND due_at > $2)
+             UPDATE queued_work SET due_at = now() WHERE kind = $1 AND due_at > now())
          INSERT INTO queued_work (organization_id, kind, due_at)
-         SELECT organization_id, $1, $2 FROM organizations
+         SELECT organization_id, $1, now() FROM organizations
          ON CONFLICT (organization_id, kind) DO NOTHING",
     )
     .bind(kind)
-    .bind(OffsetDateTime::now_utc())
     .execute(&instance.database.pool)
     .await
     .expect("the work is due");
@@ -215,15 +214,14 @@ pub(crate) async fn work_done(instance: &Instance, kind: &str) {
         let due = sqlx::query_scalar(
             "WITH made AS (
                  INSERT INTO queued_work (organization_id, kind, due_at)
-                 SELECT organization_id, $1, $2 FROM organizations
-                 ON CONFLICT (organization_id, kind) DO UPDATE SET due_at = $2
-                 WHERE queued_work.claimed_until IS NULL OR queued_work.claimed_until <= $2
+                 SELECT organization_id, $1, now() FROM organizations
+                 ON CONFLICT (organization_id, kind) DO UPDATE SET due_at = now()
+                 WHERE queued_work.claimed_until IS NULL OR queued_work.claimed_until <= now()
                  RETURNING organization_id)
-             SELECT $2
+             SELECT now()
              WHERE (SELECT count(*) FROM made) = (SELECT count(*) FROM organizations)",
         )
         .bind(kind)
-        .bind(OffsetDateTime::now_utc())
         .fetch_optional(pool)
         .await
         .expect("the work is due");
@@ -559,8 +557,8 @@ async fn write_essay_upload_drawing_and_end(published: &Published, entry_token: 
     end(&token, &attempt).await;
 }
 
-/// The bytes of the drawing a candidate uploads, the planets
-/// package's picture of Mars.
+/// The bytes of the drawing a candidate uploads, the planets package's picture
+/// of Mars.
 pub(crate) fn drawing_bytes() -> Vec<u8> {
     provatia_service_testing::content::file("images/mars.png")
 }
@@ -687,8 +685,7 @@ const ERASURE_DEADLINE: Duration = Duration::from_secs(180);
 /// after a failure: times no test may wait for.
 pub(crate) async fn erasure_completed(instance: &Instance) {
     let pool = &instance.database.pool;
-    sqlx::query("UPDATE erasures SET accepted_at = $1 - interval '3 minutes'")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE erasures SET accepted_at = now() - interval '3 minutes'")
         .execute(pool)
         .await
         .expect("the erasure was accepted before");

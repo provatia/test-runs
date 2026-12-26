@@ -105,7 +105,7 @@
       },
       "minimumTime": {
         "seconds": 60,
-        "placeholder": "LPDP says that each subtest has a least time, and of none how long it is. In a picture of 2024 in its guide, p. 16, the instructions of its try-out give 5 minutes; the reference simulation takes one, so that a run of it stays short.",
+        "placeholder": "LPDP says that each subtest has a least time, and not how long those of its three are. In the pictures of its guide the try-out has 5 minutes, p. 16, and a test of 40 questions has more than 18 left, p. 19; the reference simulation takes one, so that a run of it stays short.",
         "demands": ["minimum-time-of-a-part"]
       },
       "sections": [
@@ -125,8 +125,8 @@
           "questionKinds": [
             {
               "interaction": "choice",
-              "choices": 5,
-              "placeholder": "LPDP does not publish the number of options of a question. The question in the picture of its present screens, p. 17 of the guide, has five, and the instructions of its try-out, p. 16, say that its questions do not show the real ones.",
+              "choices": 4,
+              "placeholder": "LPDP does not publish the number of options of a question. The one of its own test that its guide pictures, pp. 18 and 19, has four; the one with five, p. 17, is of a training.",
               "demands": ["kinds-of-question"]
             }
           ],

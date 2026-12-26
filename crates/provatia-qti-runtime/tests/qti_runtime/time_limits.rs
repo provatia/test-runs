@@ -16,7 +16,7 @@ use serde_json::json;
 
 use crate::support::{
     adaptive_section, at, choice, constant, individual_with, item_ref, key, points, rule, section,
-    test, test_part, test_with,
+    standing, test, test_part, test_with,
 };
 
 /// A session of `content` created at the fixtures' start with the seed 5 and
@@ -180,6 +180,39 @@ fn seconds_added_to_a_unit_take_the_place_of_the_additional_time_there_alone() {
             Some(&Some(Duration::from_mins(12)))
         );
     }
+}
+
+/// qti/test-processing#Time for a test and a section of one identifier
+#[test]
+fn time_added_or_granted_to_the_test_and_a_section_of_one_identifier_goes_to_both() {
+    let content = test_with("time-limits/section-maximum", |test| {
+        test.replace(
+            r#"identifier="time-limits-section-maximum""#,
+            r#"identifier="S1""#,
+        )
+        .replace(
+            "<qti-test-part",
+            r#"<qti-time-limits max-time="600"/><qti-test-part"#,
+        )
+    });
+    let shared = Identifier::from_static("S1");
+    let added = BTreeMap::from([(shared.clone(), Duration::from_secs(30))]);
+    let setup = TestSetup {
+        unit_additional_time: added,
+        ..TestSetup::new(5)
+    };
+    let mut session =
+        TestSession::with_setup(&content, at(0), setup).expect("the setup gives no context");
+    session
+        .grant_time(&content, at(0), &shared, Duration::from_secs(10))
+        .expect("the test and its section have a maximum");
+    let left: Vec<Option<Duration>> = session
+        .timed_units(&content, at(0))
+        .into_iter()
+        .filter(|unit| unit.identifier == shared)
+        .map(|unit| unit.remaining)
+        .collect();
+    assert_eq!(left, [640, 100].map(|left| Some(Duration::from_secs(left))));
 }
 
 #[test]
@@ -541,20 +574,47 @@ fn a_minimum_time_holds_the_move_that_leaves_its_unit_and_no_other() {
     }
 }
 
+/// `P1`, its section, and `I1` have a minimum time each. A view, which
+/// restores the current item alone, offers no move that the item holds.
+///
+/// qti/test-processing#Several minimum times hold a move
 #[test]
-fn of_two_minimum_times_the_longer_wait_is_told() {
-    let minimum = |seconds| format!(r#"<qti-time-limits min-time="{seconds}"/>"#);
-    let held = section("S1", &(minimum(30) + &item_ref("I1", "")));
-    let content = points(&[test_part(
-        "P1",
-        ["linear", "individual"],
-        &(minimum(60) + &held),
-    )]);
-    let mut session = TestSession::new(&content, at(0), 1);
-    assert_eq!(
-        session.navigate(&content, at(10_000), Move::Next),
-        Err(TestInputError::MinimumTime(Duration::from_secs(50)))
-    );
+fn a_move_is_told_the_longest_wait_of_the_units_it_leaves() {
+    let minimum = |seconds: u64| format!(r#"<qti-time-limits min-time="{seconds}"/>"#);
+    for (seconds, second, wait) in [
+        ([60, 30, 0], None, 50),
+        ([0, 60, 20], None, 50),
+        ([0, 20, 60], None, 50),
+        ([60, 60, 20], Some("I2"), 10),
+    ] {
+        let [of_part, of_section, of_item] = seconds.map(minimum);
+        let second = second.map_or_else(String::new, |item| item_ref(item, ""));
+        let held = section("S1", &(of_section + &item_ref("I1", &of_item) + &second));
+        let linear = ["linear", "individual"];
+        let content = points(&[
+            test_part("P1", linear, &(of_part + &held)),
+            test_part("P2", linear, &section("S2", &item_ref("I3", ""))),
+        ]);
+        let mut session = TestSession::new(&content, at(0), 1);
+        session.begin(&content, at(0)).expect("I1 begins");
+        let ten = at(10_000);
+        assert_eq!(
+            session.clone().navigate(&content, ten, Move::Next),
+            Err(TestInputError::MinimumTime(Duration::from_secs(wait))),
+            "{seconds:?}"
+        );
+        if seconds[2] > 0 {
+            let keys: Vec<ItemKey> = session
+                .presented_items(&content)
+                .map(|(key, _)| key.clone())
+                .collect();
+            let mut saved = session.save();
+            saved.items.retain(|position, _| *position == 0);
+            let viewed = TestSession::restore(&content, &saved, Restored::Held(&keys))
+                .expect("the session restores with the current item alone");
+            assert!(!viewed.moves(&content, ten).next, "{seconds:?} in a view");
+        }
+    }
 }
 
 /// The section ends with its part, and the part's next section, which ends
@@ -821,30 +881,53 @@ fn the_end_of_a_section_closes_the_items_of_the_sections_in_it() {
     }
 }
 
-/// The submission ends the section and, with its last item, the part, whose
-/// own maximum has elapsed too.
+/// `S1`, for 30 seconds, and `P1`, which holds it, for 60, both allow late
+/// submission, and have both run out when the candidate leaves the only item
+/// of `S1` after 90. What stands behind `S1` in `P1` is passed by, and the 35
+/// seconds of `S3`, in the next part, run from then on.
+///
+/// qti/test-processing#Late submission after a section and its part have run out
 #[test]
-fn a_part_that_a_late_section_ends_ends_once() {
-    let late = r#"<qti-time-limits max-time="10" allow-late-submission="true"/>"#;
-    let held = section("S1", &format!("{late}{}", item_ref("I1", "")));
-    let content = points(&[
-        test_part("P1", ["linear", "individual"], &format!("{late}{held}")),
-        test_part(
-            "P2",
-            ["linear", "individual"],
-            &section("S2", &item_ref("I2", "")),
-        ),
-    ]);
-    let mut session = TestSession::new(&content, at(0), 5);
-    session.begin(&content, at(0)).expect("I1 begins");
-    session
-        .submit(&content, at(20_000), &key("I1"))
-        .expect("late submission is allowed");
-    let state = &session.save_test()["state"];
-    assert_eq!(
-        (&state["ended"], &state["partsEnded"], &state["position"]),
-        (&json!(["S1"]), &json!(["P1"]), &json!(1))
-    );
+fn a_late_submission_ends_the_section_and_its_part_and_the_time_of_the_next_part_runs() {
+    let limited = |seconds: u32, late: bool, held: &str| {
+        format!(r#"<qti-time-limits max-time="{seconds}" allow-late-submission="{late}"/>{held}"#)
+    };
+    let linear = ["linear", "individual"];
+    let first = section("S1", &limited(30, true, &item_ref("I1", "")));
+    let last = section("S3", &limited(35, false, &item_ref("I3", "")));
+    let second = item_ref("I2", "");
+    for behind in [
+        String::new(),
+        section("S2", &second),
+        adaptive_section("A", "", &second),
+    ] {
+        let content = points(&[
+            test_part(
+                "P1",
+                linear,
+                &limited(60, true, &format!("{first}{behind}")),
+            ),
+            test_part("P2", linear, &last),
+        ]);
+        for submits in [true, false] {
+            let mut session = TestSession::new(&content, at(0), 5);
+            session.begin(&content, at(0)).expect("I1 begins");
+            let left = if submits {
+                session.submit(&content, at(90_000), &key("I1"))
+            } else {
+                session.navigate(&content, at(90_000), Move::Next)
+            };
+            left.expect("late submission is allowed");
+            assert_eq!(
+                (
+                    standing(&session, &content).as_deref(),
+                    session.next_expiry(&content)
+                ),
+                (Some("I3"), Some(at(125_000))),
+                "submitted: {submits}, behind S1: {behind}"
+            );
+        }
+    }
 }
 
 #[test]

@@ -29,6 +29,10 @@ pub enum EventType {
     /// A delivery was closed, on request or at its end.
     #[serde(rename = "delivery.closed")]
     DeliveryClosed,
+    /// A client deleted a delivery, with its attempts, none of which was
+    /// open.
+    #[serde(rename = "delivery.deleted")]
+    DeliveryDeleted,
     /// The rescoring of a delivery ended.
     #[serde(rename = "delivery.rescored")]
     DeliveryRescored,
@@ -93,6 +97,10 @@ pub struct EventState {
     pub attempts: Vec<AttemptId>,
     /// The erasure of an erasure's event.
     pub erasure: Option<ErasureId>,
+    /// The attempts that a rescoring skipped, the first 1,000, of the event
+    /// of its end; empty for an event of any other type.
+    #[serde(default)]
+    pub skipped: Vec<AttemptId>,
 }
 
 /// An event of the log.

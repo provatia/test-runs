@@ -1,5 +1,5 @@
 {
-  "title": "A match interaction with max-associations of 2 records the directed pairs M R1 and L R2, and a third association cannot be made",
+  "title": "A match interaction with max-associations of 2 records the directed pairs M R1 and L R2; L cannot be associated with R3, which its match-group leaves out, nor V with R3 as a third",
   "features": ["Q-13"],
   "sources": [
     {
@@ -15,6 +15,11 @@
       "document": "QTI 3.0.1 information model",
       "section": "5.89.2 \"max-associations\" Characteristic Description",
       "quote": "The maximum number of associations that the candidate is allowed to make."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.5 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this choice."
     }
   ],
   "scenarios": [
@@ -25,6 +30,11 @@
     "item": "item.xml"
   },
   "actions": [
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["L", "R3"]
+    },
     {
       "type": "associate",
       "interaction": "RESPONSE",

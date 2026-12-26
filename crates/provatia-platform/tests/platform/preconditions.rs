@@ -89,7 +89,7 @@ async fn an_entry_read_before_its_candidate_entered_takes_a_room() {
     let (instance, organization, examination, entries) = published_entries(KERNEL, 1).await;
     let (entry, access_code) = entries[0].clone();
     let session = instance
-        .staff_session(organization, "rina@example.org", &[Role::Invigilator])
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
         .await;
     let path = format!("/v1/examinations/{examination}/entries/{entry}");
     let read = instance.tag_of(&path, &session).await;

@@ -20,6 +20,7 @@ import { HIGHLIGHT } from "@provatia/tokens/parts/highlight";
 import { moveFocus } from "@provatia/tokens/presses";
 import { css, type CSSResult, html, nothing, render } from "lit";
 
+import { localeOf } from "../accessibility/languages.js";
 import type { ProvatiaItem } from "../item/item.js";
 import type { ItemRendering } from "../item/item-rendering.js";
 import type { HighlightStrings, Locale } from "../locales/locale.js";
@@ -603,7 +604,7 @@ export class Highlights {
     if (view === undefined || !(layout instanceof HTMLElement)) {
       return;
     }
-    const segmenter = new Intl.Segmenter(view.language, {
+    const segmenter = new Intl.Segmenter(localeOf(view.language), {
       granularity: "word",
     });
     const range = document.createRange();

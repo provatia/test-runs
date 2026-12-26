@@ -10,7 +10,8 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
 use provatia_kernel_client::{
-    BaseType, Cardinality, Client, ContentDescription, OutcomeDescription, QtiValue, ScoredItem,
+    BaseType, Cardinality, Client, ContentDescription, ItemVersion, OutcomeDescription, QtiValue,
+    ScoredItem,
 };
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -18,7 +19,7 @@ use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::{Mark, NewMark, OutcomeValues};
+use super::{Mark, OutcomeValues};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change_once};
@@ -26,17 +27,13 @@ use crate::api::idempotency::{IdempotencyKey, Once, recorded};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
-use crate::cohort_scoring;
-use crate::database::organization_transaction;
+use crate::database::{organization_transaction, read_time};
 use crate::examinations;
 use crate::id::{ExaminationId, MarkId, OrganizationId, ResponseToMarkId};
-use crate::kernel::SETTLING_TIME;
 use crate::marking::corrections::{self, CorrectionView};
-use crate::marking::settings::MarkingSettings;
-use crate::marking::settlements::{self, MarkEffect, SupplyError};
+use crate::marking::settlements;
 use crate::marking::{self, HeldResponse, MAX_COMMENT_CHARACTERS, ResponseState};
-use crate::records::event_type::EventType;
-use crate::records::{Actor, AuditRecord, StaffActor};
+use crate::records::AuditRecord;
 use crate::state::ApiState;
 
 /// A request to record a mark.
@@ -67,34 +64,29 @@ impl RecordMark {
         });
         members.finish(values.map(|values| Self { values, comment }))
     }
+}
 
-    /// Whether the request gives what `mark` holds.
-    fn repeats(&self, mark: &Mark) -> bool {
-        self.comment == mark.comment
-            && self.values.len() == mark.values.len()
-            && mark.values.iter().all(|(outcome, value)| {
-                self.values.get(outcome).and_then(Value::as_f64) == value.number()
-            })
-    }
+/// Whether a marker can give `outcome` a value: a single `float` or
+/// `integer`.
+pub(crate) fn is_markable(outcome: &OutcomeDescription) -> bool {
+    outcome.cardinality == Cardinality::Single
+        && matches!(outcome.base_type, Some(BaseType::Float | BaseType::Integer))
 }
 
 /// The outcome `identifier` of `described`, when a marker can give it a
-/// value: a single `float` or `integer`.
+/// value.
 pub(crate) fn markable<'d>(
     described: &'d ContentDescription,
     identifier: &str,
 ) -> Option<&'d OutcomeDescription> {
-    described.outcome(identifier).filter(|outcome| {
-        outcome.cardinality == Cardinality::Single
-            && matches!(outcome.base_type, Some(BaseType::Float | BaseType::Integer))
-    })
+    let outcome = described.outcome(identifier);
+    outcome.filter(|outcome| is_markable(outcome))
 }
 
 /// The item of `held`, of `organization`, as the kernel's result holds it now,
-/// and the description of the version whose declarations the kernel checks its
-/// scores against: the one a rescoring of the delivery put in its place, or
-/// else the one that gave its outcomes. The result names the replacement only
-/// once the rescoring has reached the attempt, so the delivery is asked.
+/// and the description of the version whose range its scores keep to
+/// ([`version_of_scores`]). The result names the version of a rescoring only
+/// once that has reached the attempt, so the delivery is asked.
 pub(crate) async fn described_item(
     state: &ApiState,
     client: &Client,
@@ -104,17 +96,26 @@ pub(crate) async fn described_item(
     let failed = |error| kernel::failure(&error);
     let (delivery, item) = marking::scored_item(client, held).await.map_err(failed)?;
     let delivery = client.get_delivery(&delivery).await.map_err(failed)?;
-    let version = delivery
-        .replacements
-        .iter()
-        .find(|replacement| replacement.item == item.item)
-        .map_or(item.scored_version, |replacement| replacement.version);
+    let version = version_of_scores(&item, &delivery.replacements);
     let described = state
         .descriptions
         .of_item(client, organization, (&item.item, version))
         .await
         .map_err(failed)?;
     Ok((item, described))
+}
+
+/// The version of `item`, of a delivery whose rescorings put `replacements` in
+/// place, that scores of it keep to the range of: the replacement, since a
+/// score outside its range would have the rescoring leave the item out, or
+/// the version that scores the item, where there is none or it was left out.
+fn version_of_scores(item: &ScoredItem, replacements: &[ItemVersion]) -> u32 {
+    replacements
+        .iter()
+        .find(|replacement| replacement.item == item.item)
+        .map(|replacement| replacement.version)
+        .filter(|version| item.left_out.is_none_or(|by| by.version != *version))
+        .unwrap_or(item.scored_version)
 }
 
 /// The value given for each outcome of `held`, as a QTI value of the type
@@ -139,7 +140,7 @@ fn checked_values(
             invalid.push(InvalidField::new(field(identifier), "is required"));
             continue;
         };
-        match outcome_value(outcome, given) {
+        match outcome_value(outcome, outcome.minimum, given) {
             Ok(value) => {
                 checked.insert(identifier.clone(), value);
             }
@@ -158,10 +159,11 @@ fn checked_values(
     }
 }
 
-/// `given` as a value of `outcome`, a single float or integer, within its
-/// range.
+/// `given` as a value of `outcome`, a single float or integer, from `minimum`
+/// to its greatest, each where there is one.
 pub(crate) fn outcome_value(
     outcome: &OutcomeDescription,
+    minimum: Option<f64>,
     given: &Value,
 ) -> Result<QtiValue, String> {
     let (value, number) = if outcome.base_type == Some(BaseType::Integer) {
@@ -176,16 +178,30 @@ pub(crate) fn outcome_value(
             .ok_or_else(|| "must be a number".to_owned())?;
         (json!({ "base": { "float": number } }), number)
     };
-    let within = outcome.minimum.is_none_or(|minimum| number >= minimum)
-        && outcome.maximum.is_none_or(|maximum| number <= maximum);
-    if within {
+    if is_within(number, minimum, outcome.maximum) {
         return Ok(QtiValue(value));
     }
-    Err(match (outcome.minimum, outcome.maximum) {
+    Err(match (minimum, outcome.maximum) {
         (Some(minimum), Some(maximum)) => format!("must be from {minimum} to {maximum}"),
         (Some(minimum), None) => format!("must be at least {minimum}"),
         (None, Some(maximum)) => format!("must be at most {maximum}"),
         (None, None) => unreachable!("a value with no bound is within its range"),
+    })
+}
+
+/// Whether `number` lies from `minimum` to `maximum`, each where there is one.
+fn is_within(number: f64, minimum: Option<f64>, maximum: Option<f64>) -> bool {
+    minimum.is_none_or(|minimum| number >= minimum)
+        && maximum.is_none_or(|maximum| number <= maximum)
+}
+
+/// Whether each of `scores` lies within the range that `described` declares of
+/// its outcome.
+fn within_ranges(described: &ContentDescription, scores: &OutcomeValues) -> bool {
+    scores.iter().all(|(outcome, score)| {
+        let declared = markable(described, outcome).zip(score.number());
+        declared
+            .is_some_and(|(outcome, number)| is_within(number, outcome.minimum, outcome.maximum))
     })
 }
 
@@ -214,8 +230,8 @@ pub(crate) struct RecordedMark {
     id: MarkId,
     /// The response it marks.
     response: ResponseToMarkId,
-    /// Whether the response is settled; one that is not awaits another
-    /// marker.
+    /// Whether the response's marks give it its scores; one whose marks do not
+    /// awaits another marker.
     settled: bool,
 }
 
@@ -227,20 +243,6 @@ pub(crate) fn not_reserved(response: ResponseToMarkId) -> ApiError {
     )
 }
 
-/// The response `response` when it is reserved to `marker`.
-fn reserved_to(
-    held: Option<HeldResponse>,
-    response: ResponseToMarkId,
-    marker: StaffActor,
-) -> Result<HeldResponse, ApiError> {
-    let held = held.ok_or_else(|| ApiError::not_found(format!("no response is {response}")))?;
-    if held.is_reserved_to(marker) {
-        Ok(held)
-    } else {
-        Err(not_reserved(response))
-    }
-}
-
 #[utoipa::path(
     post,
     path = "/responses/{response}/marks",
@@ -250,14 +252,13 @@ fn reserved_to(
     description = "Records the marker's value for each outcome of a response reserved to them. The mark settles the \
                    response with one marker, and, as the second of two, when the examination's resolution gives each \
                    outcome a score; the kernel then receives each score, with the response's identifier as its \
-                   scorer identifier. The first of two marks, and two marks no resolution settles, leave the \
-                   response to another marker. A mark repeated is answered as it was recorded, and supplies no \
-                   score twice.",
+                   scorer identifier, at once or, where it does not answer, as soon as it does. The first of two \
+                   marks, and two marks no resolution settles, leave the response to another marker.",
     params(("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker"), IdempotencyKey),
     request_body(content = RecordMark, content_type = "application/json"),
     responses(
         (status = 201, description = "The mark", body = RecordedMark),
-        (status = 409, description = "The response is not reserved to the marker: `response_not_reserved`; or the kernel holds other scores for it, from an earlier mark: `response_scored`"),
+        (status = 409, description = "The response is not reserved to the marker: `response_not_reserved`"),
         (status = 422, description = "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`"),
         KernelProblems,
     ),
@@ -271,43 +272,35 @@ pub(crate) async fn record(
     members: Members<ApiError>,
 ) -> Result<(StatusCode, Json<RecordedMark>), ApiError> {
     let PathId(response) = named?;
-    let once = key.of(members.fingerprint("record a mark", &[response.uuid().as_bytes()]));
+    let marker = authenticated.staff_actor();
+    // The same values from another marker are another mark, though its key is
+    // the same.
+    let once = key.of(members.fingerprint(
+        "record a mark",
+        &[response.uuid().as_bytes(), marker.uuid().as_bytes()],
+    ));
     let request = RecordMark::read(members)?;
     let organization = authenticated.organization();
-    let marker = authenticated.staff_actor();
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::MarksWrite).await?;
-    if let Some(mark) = once.earlier(state.pool(), organization).await? {
-        let mut transaction = organization_transaction(state.pool(), organization).await?;
-        let recorded = recorded_mark(&mut transaction, recorded(&mark)?, response).await?;
-        transaction.commit().await?;
-        return Ok((StatusCode::CREATED, Json(recorded)));
-    }
-    let given = give(
-        &state,
-        &client,
-        organization,
-        (actor, &once),
-        (response, marker, &request),
-    );
-    let refused = match given.await {
-        Err(error) if error.code() == Code::ResponseNotReserved => error,
-        given => return given.map(|recorded| (StatusCode::CREATED, Json(recorded))),
+    let mark = match once.earlier(state.pool(), organization).await? {
+        Some(earlier) => recorded(&earlier)?,
+        None => give(&state, &client, &authenticated, &once, (response, &request)).await?,
     };
-    // The mark of an earlier request, or of one at the same time, may have
-    // ended the reservation, which this one repeats.
+    settlements::send_at_once(&state, organization, response).await;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let marks = super::list(&mut transaction, &[response]).await?;
-    let repeated = marks
-        .iter()
-        .find(|mark| mark.marker == marker && request.repeats(mark))
-        .ok_or(refused)?;
-    let recorded = recorded_mark(&mut transaction, repeated.id, response).await?;
+    let held = marking::load(&mut transaction, response).await?;
+    transaction.commit().await?;
+    let recorded = RecordedMark {
+        id: mark,
+        response,
+        settled: held.is_none_or(|held| !held.awaits_mark()),
+    };
     Ok((StatusCode::CREATED, Json(recorded)))
 }
 
-/// Records what `request` gives `response`, reserved to `marker`, as a mark
-/// by `actor`, for the request `once` identifies.
+/// Records what `request` gives `response`, reserved to the marker, once for
+/// the request `once` identifies, and returns the mark.
 ///
 /// # Errors
 ///
@@ -316,234 +309,64 @@ pub(crate) async fn record(
 async fn give(
     state: &ApiState,
     client: &Client,
-    organization: OrganizationId,
-    (actor, once): (Actor, &Once),
-    (response, marker, request): (ResponseToMarkId, StaffActor, &RecordMark),
-) -> Result<RecordedMark, ApiError> {
-    let Reserved {
-        held,
-        settings,
-        marks,
-        pending,
-    } = reserved(state, organization, response, marker).await?;
+    authenticated: &Authenticated,
+    once: &Once,
+    (response, request): (ResponseToMarkId, &RecordMark),
+) -> Result<MarkId, ApiError> {
+    let organization = authenticated.organization();
+    let marker = authenticated.staff_actor();
+    let mut transaction = organization_transaction(state.pool(), organization).await?;
+    let held = marking::load(&mut transaction, response)
+        .await?
+        .ok_or_else(|| ApiError::not_found(format!("no response is {response}")))?;
+    if !held.is_reserved_to(marker) {
+        return Err(not_reserved(response));
+    }
+    let examination = examinations::load(&mut transaction, held.examination)
+        .await?
+        .ok_or_else(|| not_reserved(response))?;
+    transaction.commit().await?;
     let (_, described) = described_item(state, client, organization, &held).await?;
     let values = checked_values(&held, &described, &request.values)?;
-    let effect = settlements::effect_of(settings, &held, &marks, &values);
-    let mark = NewMark {
-        response,
-        marker,
-        values: &values,
-        comment: request.comment.as_deref(),
-        comment_shown: held.comment_shown,
-        pending: matches!(effect, MarkEffect::Settled(_)),
-    };
-    let settling = if let MarkEffect::Settled(scores) = &effect {
-        Some(score(state, client, organization, &held, (&mark, scores)).await?)
-    } else {
-        refuse_taken(client, &held, &pending).await?;
-        None
-    };
     change_once(
         &state.database,
         organization,
-        actor,
+        authenticated.actor(),
         Access::Scope(Scope::MarksWrite),
         once,
         async |transaction| {
-            if settling.is_some() {
-                cohort_scoring::lock_scored(transaction, held.examination).await?;
+            let locked = marking::lock(transaction, response).await?;
+            if locked
+                .is_none_or(|locked| !locked.is_reserved_to(marker) || locked.state != held.state)
+            {
+                return Err(not_reserved(response));
             }
-            let held = lock_as_read(transaction, &held, marker).await?;
-            let (mark, events) = if let Some(mark) = settling {
-                let settled = settlements::record(transaction, &held, mark).await?;
-                (mark, vec![settled])
-            } else {
-                // One given since asks the kernel now, and is left to it.
-                let now_pending = super::list_pending(transaction, Some(response)).await?;
-                if now_pending.iter().any(|mark| !pending.contains(mark)) {
-                    return Err(unanswered());
-                }
-                super::delete_pending_of(transaction, response).await?;
-                let mark = super::insert(transaction, organization, &mark).await?;
-                let events = if effect == MarkEffect::AwaitsSecond {
-                    let state = ResponseState::AwaitingSecond;
-                    marking::update_state(transaction, response, state).await?;
-                    Vec::new()
-                } else {
-                    let state = ResponseState::AwaitingAdjudication;
-                    marking::update_state(transaction, response, state).await?;
-                    vec![held.event(EventType::ResponseAwaitingAdjudication, state)]
-                };
-                (mark, events)
-            };
-            let recorded = RecordedMark {
-                id: mark,
+            let mark = Mark {
+                id: MarkId::generate(),
                 response,
-                settled: settling.is_some(),
+                marker,
+                values,
+                comment: request.comment.clone(),
+                comment_shown: held.comment_shown,
+                recorded_at: read_time(&mut *transaction).await?,
+                refusal: None,
             };
-            Ok((
-                mark.to_string(),
-                Changed::new(recorded, AuditRecord::new("mark.record", &response), events),
-            ))
+            super::insert(transaction, organization, &mark).await?;
+            let marks = super::list_counted(transaction, response).await?;
+            let state = match settlements::scores(examination.settings.marking, &marks) {
+                // A mark given before a rescoring may lie outside the range
+                // since.
+                Some(scores) if within_ranges(&described, &scores) => ResponseState::Settling,
+                _ => ResponseState::awaiting(marks.len()),
+            };
+            marking::update_state(transaction, response, state).await?;
+            let events = held.sent_to_adjudication(state).into_iter().collect();
+            let record = AuditRecord::new("mark.record", &response);
+            Ok((mark.id.to_string(), Changed::new(mark.id, record, events)))
         },
-        async |transaction, mark| recorded_mark(transaction, recorded(&mark)?, response).await,
+        async |_, mark| recorded(&mark),
     )
     .await
-}
-
-/// The mark `mark` of `response` as it now stands, the answer to a repeat
-/// of its recording.
-async fn recorded_mark(
-    transaction: &mut PgConnection,
-    mark: MarkId,
-    response: ResponseToMarkId,
-) -> Result<RecordedMark, ApiError> {
-    let held = marking::load(transaction, response)
-        .await?
-        .ok_or_else(|| ApiError::not_found(format!("no response is {response}")))?;
-    Ok(RecordedMark {
-        id: mark,
-        response,
-        settled: held.state == ResponseState::Settled,
-    })
-}
-
-/// A response reserved to the marker of a request, with what a mark of it
-/// depends on.
-struct Reserved {
-    /// The response.
-    held: HeldResponse,
-    /// The marking settings of its examination.
-    settings: MarkingSettings,
-    /// Its recorded marks.
-    marks: Vec<Mark>,
-    /// Its pending marks, of requests that failed or are at work.
-    pending: Vec<Mark>,
-}
-
-/// The response `response` when it is reserved to `marker`, with what a mark
-/// of it depends on.
-async fn reserved(
-    state: &ApiState,
-    organization: OrganizationId,
-    response: ResponseToMarkId,
-    marker: StaffActor,
-) -> Result<Reserved, ApiError> {
-    let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let held = marking::load(&mut transaction, response).await?;
-    let held = reserved_to(held, response, marker)?;
-    let marks = super::list(&mut transaction, &[response]).await?;
-    let examination = examinations::load(&mut transaction, held.examination)
-        .await?
-        .expect("a response's examination is held");
-    let pending = super::list_pending(&mut transaction, Some(response)).await?;
-    transaction.commit().await?;
-    Ok(Reserved {
-        held,
-        settings: examination.settings.marking,
-        marks,
-        pending,
-    })
-}
-
-/// The response `read`, locked, when it is still reserved to `marker` and
-/// awaits the mark it awaited when it was read: one returned, marked by
-/// another marker, and taken again since awaits its next.
-async fn lock_as_read(
-    transaction: &mut PgConnection,
-    read: &HeldResponse,
-    marker: StaffActor,
-) -> Result<HeldResponse, ApiError> {
-    let locked = marking::lock(transaction, read.id).await?;
-    let locked = reserved_to(locked, read.id, marker)?;
-    if locked.state == read.state {
-        Ok(locked)
-    } else {
-        Err(not_reserved(read.id))
-    }
-}
-
-/// Has the kernel take the scores `scores`, which settle `held`, for
-/// `mark`, which is pending from before, and returns the mark. The
-/// reservation is renewed from then, so that no other marker takes the
-/// response while the kernel is asked.
-///
-/// # Errors
-///
-/// Returns 409 and `response_scored` when the kernel holds another score
-/// for an outcome, which an earlier mark gave; the mark is deleted. When
-/// the kernel does not answer, the mark stays pending, for the queue to
-/// record when the kernel has taken its scores.
-async fn score(
-    state: &ApiState,
-    client: &Client,
-    organization: OrganizationId,
-    held: &HeldResponse,
-    (mark, scores): (&NewMark<'_>, &OutcomeValues),
-) -> Result<MarkId, ApiError> {
-    let pool = state.pool();
-    let mut transaction = organization_transaction(pool, organization).await?;
-    lock_as_read(&mut transaction, held, mark.marker).await?;
-    marking::update_reserved_at(&mut transaction, held.id, mark.marker).await?;
-    let pending = super::insert(&mut transaction, organization, mark).await?;
-    transaction.commit().await?;
-    let Err(error) = settlements::supply(client, held, scores).await else {
-        return Ok(pending);
-    };
-    match error {
-        SupplyError::ScoredOtherwise => {
-            let mut transaction = organization_transaction(pool, organization).await?;
-            super::delete_pending(&mut transaction, &[pending]).await?;
-            transaction.commit().await?;
-            Err(scored_otherwise(held.id))
-        }
-        SupplyError::Kernel(error) => Err(kernel::failure(&error)),
-    }
-}
-
-/// Refuses a mark that leaves `held` to another marker while the kernel may
-/// hold scores one of `pending` gave.
-async fn refuse_taken(
-    client: &Client,
-    held: &HeldResponse,
-    pending: &[Mark],
-) -> Result<(), ApiError> {
-    if pending.is_empty() {
-        return Ok(());
-    }
-    if settlements::is_scored(client, held)
-        .await
-        .map_err(|error| kernel::failure(&error))?
-    {
-        return Err(scored_otherwise(held.id));
-    }
-    let given_by = OffsetDateTime::now_utc() - SETTLING_TIME;
-    if pending.iter().any(|mark| mark.recorded_at > given_by) {
-        return Err(unanswered());
-    }
-    Ok(())
-}
-
-/// The refusal of a mark while the kernel may still take the scores of an
-/// earlier one of its response.
-fn unanswered() -> ApiError {
-    ApiError::new(
-        Code::KernelUnavailable,
-        format!(
-            "the kernel has not answered for an earlier mark of the response; the request may \
-             be repeated in {} minutes",
-            SETTLING_TIME.whole_minutes()
-        ),
-    )
-}
-
-/// The refusal of a mark for the response `response`, whose scores the
-/// kernel holds from an earlier one.
-fn scored_otherwise(response: ResponseToMarkId) -> ApiError {
-    ApiError::new(
-        Code::ResponseScored,
-        format!("the kernel holds other scores for the response {response}, from an earlier mark"),
-    )
 }
 
 /// A mark, as the API writes it.
@@ -565,6 +388,12 @@ struct MarkView {
     /// When.
     #[serde(with = "time::serde::rfc3339")]
     recorded_at: OffsetDateTime,
+    /// Why the mark counts no more, and the response awaited another, where
+    /// its scores lie outside the range that a rescoring has given an outcome
+    /// meanwhile.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    refused: Option<String>,
 }
 
 impl From<Mark> for MarkView {
@@ -575,6 +404,7 @@ impl From<Mark> for MarkView {
             values: numbers(&mark.values),
             comment: mark.comment,
             recorded_at: mark.recorded_at,
+            refused: mark.refusal,
         }
     }
 }

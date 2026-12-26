@@ -10,7 +10,7 @@ import {
 } from "../../../components/index.ts";
 import { useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
-import { type FieldsProps, Fixed } from "./group.tsx";
+import { type FieldsProps, Fixed, useLast } from "./group.tsx";
 import type { EnteredPart } from "./settings.ts";
 
 /** When the examination opens, and closes to new attempts. */
@@ -86,19 +86,14 @@ export function BreaksField({
   rules,
   refusal,
   onChange,
-  isFixed,
-}: FieldsProps & { readonly isFixed: boolean }): ReactNode {
+}: FieldsProps): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const { breakMinutes } = settings;
   const consequence =
     breakMinutes.trim() === ""
       ? words.breaksUnlimited
       : words.breaksLimited(breakMinutes.trim());
-  return isFixed ? (
-    <Fixed label={words.breakMinutes} reason={words.publishedFixed}>
-      <p>{consequence}</p>
-    </Fixed>
-  ) : (
+  return (
     <TextField
       label={words.breakMinutes}
       description={`${words.breaksOfWhom} ${consequence}`}
@@ -118,9 +113,9 @@ export type OutlinedPart = Test["parts"][number];
 /**
  * When each test part of the test opens and closes, if each has its own
  * times: one row of the part's title, its opening, and its closing, for
- * each part of the schedule, or of `parts` once it is turned on. A
- * schedule changes until the first candidate starts, which the API
- * refuses after.
+ * each part of the schedule, or of `parts` once it is turned on, which one
+ * that `isKept` stays. A schedule changes until the first candidate starts,
+ * which the API refuses after.
  */
 export function ScheduleField({
   settings,
@@ -128,10 +123,15 @@ export function ScheduleField({
   refusal,
   onChange,
   parts,
-}: FieldsProps & { readonly parts: readonly OutlinedPart[] }): ReactNode {
+  isKept,
+}: FieldsProps & {
+  readonly parts: readonly OutlinedPart[];
+  readonly isKept: boolean;
+}): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const { schedule } = settings;
+  const last = useLast(schedule.length === 0 ? undefined : schedule) ?? [];
   const titleOf = (testPart: string) =>
     parts.find(({ identifier }) => identifier === testPart)?.title ?? testPart;
   const change = (index: number, given: Partial<EnteredPart>) => {
@@ -144,25 +144,34 @@ export function ScheduleField({
   };
   return (
     <>
-      <Checkbox
-        label={words.scheduled}
-        description={words.scheduledDescription}
-        isSelected={schedule.length > 0}
-        isDisabled={schedule.length === 0 && parts.length === 0}
-        onChange={(isScheduled) => {
-          onChange({
-            ...settings,
-            schedule: isScheduled
-              ? parts.map(({ identifier }) => ({
-                  testPart: identifier,
-                  opensAt: "",
-                  closesAt: "",
-                }))
-              : [],
-          });
-        }}
-        {...errorAt(refusal, rules, "/part_schedule")}
-      />
+      {isKept ? (
+        <Fixed reason={words.scheduledDescription}>
+          <p>{words.scheduled}.</p>
+        </Fixed>
+      ) : (
+        <Checkbox
+          label={words.scheduled}
+          description={words.scheduledDescription}
+          isSelected={schedule.length > 0}
+          isDisabled={schedule.length === 0 && parts.length === 0}
+          onChange={(isScheduled) => {
+            onChange({
+              ...settings,
+              schedule: isScheduled
+                ? parts.map(
+                    ({ identifier }) =>
+                      last.find(({ testPart }) => testPart === identifier) ?? {
+                        testPart: identifier,
+                        opensAt: "",
+                        closesAt: "",
+                      },
+                  )
+                : [],
+            });
+          }}
+          {...errorAt(refusal, rules, "/part_schedule")}
+        />
+      )}
       {schedule.map(({ testPart, opensAt, closesAt }, index) => {
         const at = `/part_schedule/${String(index)}`;
         const { errorMessage } = errorAt(refusal, rules, `${at}/test_part`);

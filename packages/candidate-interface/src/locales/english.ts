@@ -4,6 +4,33 @@ import { SCORE_STRINGS } from "./score.ts";
 /** The English strings, with those of the first load. */
 export const ENGLISH = {
   ...FIRST,
+  toEntry: "Enter a code again",
+  refused: {
+    title: "You were not let in",
+    explanation: "If you do not know why, ask whoever gave you the code.",
+  },
+  waitingElsewhere: {
+    title: "You are no longer waiting here",
+    explanation:
+      "Your code was replaced, or entered again in another tab or on another device. If that was not you, tell whoever gave you the code.",
+  },
+  admissionOver: {
+    title: "This examination is no longer open",
+    explanation:
+      "If you took it, your answers are saved. If you did not, speak to whoever gave you the code.",
+  },
+  elsewhere: {
+    title: "Your examination goes on elsewhere",
+    explanation:
+      "Your code was replaced, or entered again in another tab or on another device, so this page no longer shows your examination. If that was not you, tell whoever gave you the code now.",
+  },
+  closed: {
+    title: "This examination is closed",
+    notReleased:
+      "The results are not released yet. Enter the same code again later.",
+    notShown:
+      "Its results are not shown here. Whoever gave you the code will tell you yours.",
+  },
   attempt: {
     title: "Your examination",
     /** The player's button that ends the examination. */
@@ -22,8 +49,6 @@ export const ENGLISH = {
       `${name}, ${reference}. Not you? Press nothing, and tell your invigilator.`,
     offline:
       "This page gets no answer. You keep your place, and the page goes on by itself. If this lasts, check your network.",
-    /** Heads the result of an earlier attempt, completed at `time`. */
-    earlier: (time: string) => `Your result of ${time}`,
   },
   /** On a page of its own and on the pages that stay: whom to ask, and not why. */
   serviceSuspended: {
@@ -128,6 +153,8 @@ export const ENGLISH = {
     ...SCORE_STRINGS.en,
     /** The title of the browser's tab. */
     title: "Your result",
+    /** Heads one of several results, that of the attempt completed at `time`. */
+    heading: (time: string) => `Your result of ${time}`,
     completedAt: (time: string) => `Completed on ${time}`,
     /** In the place of a value that rests on a score still awaited. */
     awaitsMark: "Awaiting a mark",
@@ -136,6 +163,11 @@ export const ENGLISH = {
     rank: (rank: string, ranked: string) => `Rank ${rank} of ${ranked}`,
     rankSoFar: (rank: string, ranked: string) =>
       `Rank ${rank} of ${ranked} so far`,
+    /** Beside a rank, where each may make several attempts. */
+    rankedBy: {
+      first: "By each person's first attempt.",
+      last: "By each person's last attempt.",
+    },
     rankOpenUntil: (time: string) =>
       `It may change until the examination closes, ${time}.`,
     rankToCome: "Your rank is still to come. The same code shows it later.",
@@ -147,6 +179,10 @@ export const ENGLISH = {
     review: "See my answers",
     /** The same, where it shows the solutions too. */
     reviewWithSolutions: "See the answers and explanations",
+    attemptsLeft: (left: number) =>
+      left === 1
+        ? "You can take it once more, with the same code."
+        : `You can take it ${String(left)} more times, with the same code.`,
     unavailable:
       "Your answers could not be opened. Try again in a moment. If this lasts, check your network.",
     report: "Open the score report",

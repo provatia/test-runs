@@ -8,7 +8,14 @@ import {
 
 import { onlyPresenting } from "../formula/mathml.ts";
 import { NAMED_BY, type PlaceKind } from "../words.ts";
-import { HELD, pictures, PLACES, WHOLES } from "./markup.ts";
+import {
+  HELD,
+  LANGUAGES,
+  LINE_SCHEMA,
+  pictures,
+  PLACES,
+  WHOLES,
+} from "./markup.ts";
 
 /** What of a pasted text has no place in the text it is pasted into. */
 export type LeftOut = "picture" | "table" | "media" | "kept";
@@ -57,10 +64,16 @@ export class PastedParser extends MarkupParser {
     onLeftOut: (leftOut: readonly LeftOut[]) => void,
     known: Known,
   ) {
-    super(schema, MarkupParser.fromSchema(schema).rules);
+    // The paragraphs pasted into a line go into its own.
+    super(
+      schema,
+      MarkupParser.fromSchema(schema).rules.filter(
+        ({ tag }) => schema !== LINE_SCHEMA || tag !== "p",
+      ),
+    );
     this.#onLeftOut = onLeftOut;
     this.#known = known;
-    this.#isLine = schema.nodes["paragraph"] === undefined;
+    this.#isLine = schema === LINE_SCHEMA;
   }
 
   override parseSlice(pasted: HTMLElement, options?: ParseOptions): Slice {
@@ -145,6 +158,7 @@ export class PastedParser extends MarkupParser {
         }),
       ),
       pictures(held),
+      ...LANGUAGES.filter(({ tag }) => !this.#isLine || tag !== "p"),
       ...this.rules,
     ]);
   }

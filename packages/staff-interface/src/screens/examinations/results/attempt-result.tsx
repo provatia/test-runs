@@ -23,6 +23,7 @@ import { AwaitedScores } from "./engine-outcomes.tsx";
 import { History } from "./history.tsx";
 import { Questions } from "./questions.tsx";
 import { Scores } from "./scores.tsx";
+import { ScoresAtWork } from "./scores-at-work.tsx";
 import { standingWithdrawal, WithdrawnNotice } from "./withdrawal.tsx";
 
 /** The screen of the result of the attempt `id` of `examination`. */
@@ -46,12 +47,13 @@ export function AttemptResult({
   } = useLoaded<ResultOfOneAttempt>(`/v1/attempts/${id}/result`);
   // It says what candidates read, what the test needs of them, and whether it
   // is closed: until then, a candidate is withdrawn on their own screen.
-  const { value: held } = useLoaded<ExaminationInFull>(
+  const reading = useLoaded<ExaminationInFull>(
     scopes.includes("examinations:read")
       ? `/v1/examinations/${examination}`
       : undefined,
     { isAside: true },
   );
+  const { value: held } = reading;
   const parent = {
     to: `/examinations/${examination}/results`,
     title: result?.examination_title ?? words.title,
@@ -96,6 +98,7 @@ export function AttemptResult({
         scopes={scopes}
         onGiven={reload}
       />
+      <ScoresAtWork examination={reading} onEnded={reload} />
       <Scores areRead {...scores} />
       <History result={result} scopes={scopes} names={names} />
       <Questions result={result} scopes={scopes} names={names} />

@@ -65,14 +65,16 @@ pub(crate) fn problems(
     let path = programme.path(VERDICTS);
     let verdicts = &programme.verdicts;
     let named = programme.demands();
-    let is_judged = |id: &str, demand: Option<&Demand>| {
-        named.contains(id)
-            || (programme.name == PRACTICE_PROGRAMME && demand.is_some_and(Demand::is_practice))
+    let is_judged = |id: &str| {
+        let demand = demands.get(id);
+        demand.is_none_or(|demand| demand.outside.is_none())
+            && (named.contains(id)
+                || (programme.name == PRACTICE_PROGRAMME
+                    && demand.is_some_and(Demand::is_practice)))
     };
     let mut problems = Vec::new();
-    for (id, demand) in demands {
-        let is_judged = demand.outside.is_none() && is_judged(id, Some(demand));
-        if is_judged && !verdicts.contains_key(id) {
+    for id in demands.keys() {
+        if is_judged(id) && !verdicts.contains_key(id) {
             problems.push(format!(
                 "{path}: /{id}: no verdict, and no run, judges the demand"
             ));
@@ -80,14 +82,9 @@ pub(crate) fn problems(
     }
     for (id, verdict) in verdicts {
         let place = format!("{path}: /{id}");
-        let demand = demands.get(id);
-        if demand.is_some_and(|demand| demand.outside.is_some()) {
+        if !is_judged(id) {
             problems.push(format!(
-                "{place}: a verdict on a demand outside a simulation"
-            ));
-        } else if !is_judged(id, demand) {
-            problems.push(format!(
-                "{place}: a verdict on a demand that no sheet of the programme names"
+                "{place}: a verdict on a demand that no sheet of the programme names, or that is outside a simulation"
             ));
         }
         let runs = verdict.runs().iter();
@@ -366,6 +363,9 @@ mod tests {
             "volume-control".to_owned(),
             demand(json!({ "statement": "The candidate sets the volume." })),
         );
+        let judged = "recording-plays-once-by-itself";
+        demands.get_mut(judged).expect("the demand").outside = Some("Left out.".to_owned());
+        let spare = "a verdict on a demand that no sheet of the programme names, or that is outside a simulation";
         assert_eq!(
             problems(
                 &programme.read(),
@@ -373,9 +373,8 @@ mod tests {
                 &[scripts(), vec!["spare.json".to_owned()]].concat()
             ),
             [
-                format!(
-                    "{PATH}: /volume-control: a verdict on a demand that no sheet of the programme names"
-                ),
+                format!("{PATH}: /{judged}: {spare}"),
+                format!("{PATH}: /volume-control: {spare}"),
                 format!(
                     "{PATH}: /volume-control: names the run volume.json, which runs/ does not hold"
                 ),

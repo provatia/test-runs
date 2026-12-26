@@ -30,6 +30,7 @@ import {
   INVIGILATOR,
   ITEM,
   ITEM_DESCRIPTION,
+  KEYS_TO_CHECK,
   MARKER,
   MEMBERS,
   NOT_EXCHANGEABLE,
@@ -537,6 +538,7 @@ export function screens(
             absent: 0,
             refused: 0,
             withdrawn: 0,
+            examination_suspended: false,
             timed_units: [],
           } satisfies ObservationCounts,
         },
@@ -603,8 +605,13 @@ export function screens(
             released: 0,
             results: 0,
             not_rescored: 0,
+            least_right: [],
           },
         },
+      },
+      "results, keys to check": {
+        at: `${AT.closed}/results`,
+        answers: { [`GET /v1${AT.closed}/release`]: KEYS_TO_CHECK },
       },
       "results, an old score left": {
         at: `${AT.closed}/results`,
@@ -669,6 +676,32 @@ export function screens(
         answers: { [`GET /v1${AT.closed}/corrected-content`]: EMPTY },
       },
     },
+    "/examinations/:examination/results/rescoring/changes": {
+      "rescoring, what it changed": {
+        at: `${AT.closed}/results/rescoring/changes`,
+        answers: {
+          [`GET /v1${AT.closed}`]: {
+            ...CLOSED,
+            rank: { outcomes: ["SCORE"], shown_to_candidates: true },
+            last_rescoring: {
+              rescored_with: [
+                {
+                  id: ITEM.id,
+                  kind: "item",
+                  title: ITEM.title,
+                  version: 2,
+                  asked_at: "2027-01-11T01:10:00Z",
+                  asked_by: ADMINISTRATOR.display_name,
+                },
+              ],
+              ended_at: "2027-01-11T01:10:04Z",
+              scores_changed: 1,
+              ranks_changed: 3,
+            },
+          },
+        },
+      },
+    },
     "/examinations/:examination/results/:attempt": {
       result: { at: AT.result },
       "result, a question": {
@@ -719,6 +752,7 @@ export function screens(
                     after: { base: { float: 70 } },
                   },
                 ],
+                annulled: [],
               },
             ],
           } satisfies ResultOfOneAttempt,
@@ -1189,20 +1223,6 @@ export function screens(
             ],
           }),
         },
-      },
-      "item, a rule that gives no value": {
-        at: AT.item,
-        answers: describedWith({
-          misfit_rules: [
-            {
-              variable: "SCORE",
-              declared: "single float",
-              given: "single integer",
-              line: 22,
-              column: 28,
-            },
-          ],
-        }),
       },
       "item, of another system": {
         at: AT.item,

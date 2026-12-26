@@ -69,7 +69,19 @@ impl TestDatabase {
     /// Panics if `PROVATIA_TEST_DATABASE_URL` is not set to a URL, or the
     /// database cannot be created within the timeouts.
     pub async fn create() -> Self {
-        Self::create_owned(false).await
+        Self::create_owned(false, "").await
+    }
+
+    /// Creates an empty database of `encoding`, PostgreSQL's name of it, and
+    /// of the locale `C`, whose `lower()` leaves every letter outside ASCII as
+    /// it is, whichever the server gives its databases.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`create`](Self::create) does.
+    pub async fn create_with_encoding(encoding: &str) -> Self {
+        let options = format!(" TEMPLATE template0 ENCODING '{encoding}' LOCALE 'C'");
+        Self::create_owned(false, &options).await
     }
 
     /// Creates an empty database as `docs/installing.md#on-one-machine` has
@@ -85,7 +97,7 @@ impl TestDatabase {
     ///
     /// Panics as [`create`](Self::create) does.
     pub async fn create_as_installed() -> Self {
-        Self::create_owned(true).await
+        Self::create_owned(true, "").await
     }
 
     /// Creates an empty database whose clock is `shift`, an interval of
@@ -113,8 +125,9 @@ impl TestDatabase {
         database
     }
 
-    /// Creates an empty database, of an owner of its own if `has_owner`.
-    async fn create_owned(has_owner: bool) -> Self {
+    /// Creates an empty database with `options` of `CREATE DATABASE`, of an
+    /// owner of its own if `has_owner`.
+    async fn create_owned(has_owner: bool, options: &str) -> Self {
         let server = server_url();
         let name = TestRun::of(&server).new_name();
         let mut url = Url::parse(&server).unwrap_or_else(|_| panic!("{SERVER} is a URL"));
@@ -129,7 +142,7 @@ impl TestDatabase {
         };
         // The name is fixed text, hexadecimal digits, and a number.
         let name = &database.name;
-        let mut statements = vec![format!("CREATE DATABASE {name}")];
+        let mut statements = vec![format!("CREATE DATABASE {name}{options}")];
         if has_owner {
             url.set_username(name).expect("the URL has a host");
             url.set_password(Some(name)).expect("the URL has a host");
@@ -147,7 +160,7 @@ impl TestDatabase {
                          END LOOP;
                      END $$"
                 ),
-                format!("CREATE DATABASE {name} OWNER {name}"),
+                format!("CREATE DATABASE {name} OWNER {name}{options}"),
             ];
         }
         for statement in statements {

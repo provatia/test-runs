@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 
 use super::endpoints::unknown;
 use super::kernel_requests::{self, Asked, KernelRequest};
-use super::{ExaminationState, closing, entries, retention};
+use super::{ExaminationState, closing, retention};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
@@ -25,9 +25,9 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::candidates::{self, erasures};
-use crate::database::organization_transaction;
+use crate::database::{organization_transaction, read_time};
 use crate::id::{ExaminationId, OrganizationId};
-use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
+use crate::kernel::{Tenant, TenantError};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord, Event};
@@ -41,6 +41,9 @@ const DELETED: &str = "examination.delete";
 /// worker begins to delete at most, so that it ends before it is cut off,
 /// and other work of its organisation follows. Chosen, not measured.
 const EXPIRED_AT_ONCE: i64 = 10;
+
+/// What the kernel is asked for that deletes an examination.
+const ASKED: [Asked; 2] = [Asked::Deletion, Asked::Expiry];
 
 /// Has the kernel delete `delivery`, the delivery of the closed examination
 /// `examination`, with its attempts and their results, once none is open: an
@@ -82,19 +85,15 @@ async fn record(
 }
 
 /// Deletes the closed examinations of `tenant` whose retention has passed, a
-/// bounded number at once, and settles each deletion asked for: one a request
-/// asked for [`SETTLING_TIME`] ago or earlier, whose request is no longer at
-/// work, and one the retention began before a failure.
+/// bounded number at once, and settles each deletion asked for: one whose
+/// request is no longer at work, and one the retention began before a failure.
 ///
 /// # Errors
 ///
 /// As [`Tenant::each`].
 pub async fn delete_due(tenant: &Tenant) -> Result<(), TenantError> {
-    let now = OffsetDateTime::now_utc();
     let mut transaction = tenant.begin().await?;
-    for (examination, set_by) in
-        retention::list_passed(&mut transaction, now, EXPIRED_AT_ONCE).await?
-    {
+    for (examination, set_by) in retention::list_passed(&mut transaction, EXPIRED_AT_ONCE).await? {
         let actor = Actor::StaffMember(set_by);
         kernel_requests::insert(
             &mut transaction,
@@ -105,16 +104,10 @@ pub async fn delete_due(tenant: &Tenant) -> Result<(), TenantError> {
         )
         .await?;
     }
-    let mut requested = kernel_requests::list(&mut transaction, Asked::Deletion).await?;
-    let expired = kernel_requests::list(&mut transaction, Asked::Expiry).await?;
+    let requests = kernel_requests::list_due(&mut transaction, &ASKED).await?;
     transaction.commit().await?;
-    requested.retain(|request| request.asked_at + SETTLING_TIME <= now);
-    let asked = requested
-        .into_iter()
-        .map(|request| (request, Asked::Deletion))
-        .chain(expired.into_iter().map(|request| (request, Asked::Expiry)));
-    let named = |(request, _): &(KernelRequest, Asked)| request.examination.to_string();
-    tenant.each(Kind::Deletions, asked, named, settle).await
+    let named = |request: &KernelRequest| request.examination.to_string();
+    tenant.each(Kind::Deletions, requests, named, settle).await
 }
 
 /// When the first deletion of an examination of the organisation
@@ -123,8 +116,7 @@ pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     Ok([
-        kernel_requests::load_due(transaction, Asked::Deletion).await?,
-        kernel_requests::load_due(transaction, Asked::Expiry).await?,
+        kernel_requests::load_due(transaction, &ASKED).await?,
         retention::load_due(transaction).await?,
     ]
     .into_iter()
@@ -132,27 +124,25 @@ pub(crate) async fn load_due(
     .min())
 }
 
-/// Settles `request`, which asked for `asked`. The delivery of an
-/// examination whose retention has passed still is deleted; of any other the
-/// examination is deleted when the kernel holds its delivery no more, and
-/// the request is dropped when it does: one a staff member or a client made
-/// was answered with a failure and changed nothing, and the retention of an
-/// expired one was changed before the kernel carried it out.
-async fn settle(
-    tenant: &Tenant,
-    (request, asked): &(KernelRequest, Asked),
-) -> Result<(), TenantError> {
+/// Settles `request`. The delivery of an examination whose retention has
+/// passed still is deleted; of any other the examination is deleted when the
+/// kernel holds its delivery no more, and the request is dropped when it
+/// does: one a staff member or a client made was answered with a failure and
+/// changed nothing, and the retention of an expired one was changed before the
+/// kernel carried it out.
+async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantError> {
     let examination = request.examination;
     let mut transaction = tenant.begin().await?;
     let found = super::load(&mut transaction, examination).await?;
     let passes_at = retention::load_passing(&mut transaction, examination).await?;
+    let now = read_time(&mut *transaction).await?;
     transaction.commit().await?;
     let Some(delivery) = found.and_then(|found| found.delivery) else {
         return Ok(());
     };
-    let has_passed = passes_at.is_some_and(|passes_at| passes_at <= OffsetDateTime::now_utc());
+    let has_passed = passes_at.is_some_and(|passes_at| passes_at <= now);
     let client = tenant.client().await?;
-    if *asked == Asked::Expiry && has_passed {
+    if request.asked == Asked::Expiry && has_passed {
         ask(client, examination, &delivery).await?;
     } else if is_held(client, &delivery).await? {
         let mut transaction = tenant.begin().await?;
@@ -160,7 +150,7 @@ async fn settle(
         return Ok(transaction.commit().await?);
     }
     let mut transaction = tenant.begin().await?;
-    let (records, events) = if *asked == Asked::Expiry {
+    let (records, events) = if request.asked == Asked::Expiry {
         record_expiry(&mut transaction, tenant.organization, examination).await?
     } else {
         let deleted = record(&mut transaction, examination, DELETED).await?;
@@ -191,13 +181,17 @@ async fn is_held(client: &Client, delivery: &DeliveryId) -> Result<bool, Request
 /// does, and erases each candidate record it leaves without an entry and in
 /// no group, and returns the records of both; none when another deletion was
 /// first.
-async fn record_expiry(
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn record_expiry(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     examination: ExaminationId,
 ) -> Result<(Vec<AuditRecord>, Vec<Event>), sqlx::Error> {
     super::lock(transaction, examination).await?;
-    let entered = entries::list_candidate_records(transaction, examination).await?;
+    let entered = candidates::lock_entered(transaction, examination).await?;
     let Some((expired, event)) = record(transaction, examination, "examination.expire").await?
     else {
         return Ok((Vec::new(), Vec::new()));

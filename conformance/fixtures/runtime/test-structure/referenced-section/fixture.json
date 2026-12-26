@@ -1,0 +1,45 @@
+{
+  "title": "The items of a section document that a test part refers to stand in the session in the place of the reference, in the document's order",
+  "features": ["S-9", "S-0"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-9 Section References",
+      "quote": "Using a reference to an AssessmentSection via qti-assessment-section-ref"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-0 Section Root",
+      "quote": "Support for root class AssessmentSection.Type"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.5 AssessmentSectionRef Class Description",
+      "quote": "That means that, at runtime, the document that contains the reference, with the refered-to section merged in, should behave exactly the same as a document that has all the same sections aggregated in one document."
+    }
+  ],
+  "subject": { "test": "test.xml" },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "presented": ["I1", "I2", "I3", "I4"],
+        "position": { "testPart": "P1", "item": "I1" },
+        "moves": { "items": ["I1", "I2", "I3", "I4"] }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": { "test": { "position": { "testPart": "P1", "item": "I2" } } }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "navigate", "target": { "item": "I4" } },
+      "expect": { "test": { "position": { "testPart": "P1", "item": "I4" } } }
+    }
+  ]
+}

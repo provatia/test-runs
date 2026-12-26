@@ -20,6 +20,10 @@ pub(super) const INTERACTION: &str = "qti-text-entry-interaction";
 /// The characters of an accepted number at most.
 const MAX_NUMBER_CHARACTERS: usize = 30;
 
+/// The digits of an accepted whole number at most. A player reads what is
+/// typed as a number of JavaScript, which holds each one of so many exactly.
+const MAX_WHOLE_DIGITS: usize = 15;
+
 /// The answers of a question that is answered by typing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Typed {
@@ -44,20 +48,27 @@ pub enum Accepted {
     Text(Vec<String>),
 }
 
-/// A number, without zeros that say nothing.
+/// A number of at most 30 characters, a whole one of at most 15 digits,
+/// without zeros that say nothing.
 #[derive(Debug, Clone, PartialEq, Eq, ToSchema)]
 #[schema(as = AcceptedNumber, value_type = String, example = "3.5")]
 pub struct Number(String);
 
-/// Why a text is no number.
+/// Why a text is no accepted number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
-#[error("must be a number of at most 30 characters, such as 42 or -3.5")]
-pub struct NumberError;
+pub enum NumberError {
+    /// It is no number, or one of too many characters.
+    #[error("must be a number of at most 30 characters, such as 42 or -3.5")]
+    NoNumber,
+    /// It is a whole number of too many digits.
+    #[error("must have at most 15 digits where it is whole; accept a longer one as a text")]
+    LongWhole,
+}
 
 impl Number {
-    /// The number as an integer of QTI, if it is one.
-    fn whole(&self) -> Option<i32> {
-        self.0.parse().ok()
+    /// Whether it has no decimals, so that an item takes it as an integer.
+    fn is_whole(&self) -> bool {
+        !self.0.contains('.')
     }
 
     /// The pattern of the ways to type the number: with a decimal point or
@@ -124,7 +135,7 @@ impl FromStr for Number {
         let is_digits =
             |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
         if text.len() > MAX_NUMBER_CHARACTERS || !is_digits(whole) || !is_digits(decimals) {
-            return Err(NumberError);
+            return Err(NumberError::NoNumber);
         }
         let whole = match whole.trim_start_matches('0') {
             "" => "0",
@@ -132,6 +143,7 @@ impl FromStr for Number {
         };
         Ok(Self(match (whole, decimals.trim_end_matches('0')) {
             ("0", "") => "0".to_owned(),
+            (whole, "") if whole.len() > MAX_WHOLE_DIGITS => return Err(NumberError::LongWhole),
             (whole, "") => format!("{sign}{whole}"),
             (whole, decimals) => format!("{sign}{whole}.{decimals}"),
         }))
@@ -182,7 +194,7 @@ impl Accepted {
             (response.child(scoring::mapping(entries, cost)), scoring)
         };
         match self {
-            Self::Number(numbers) if numbers.iter().all(|number| number.whole().is_some()) => {
+            Self::Number(numbers) if numbers.iter().all(Number::is_whole) => {
                 let response = response("integer");
                 if accepted.len() == 1 && cost.is_zero() {
                     (response, right(Test::Correct(identifier.to_owned())))
@@ -247,7 +259,11 @@ impl Accepted {
             )
         };
         if accepted.is_none() {
-            reading.lacks("the points of an accepted answer in qti-mapping");
+            reading.lacks(if is_whole {
+                "a right answer of at most 15 digits"
+            } else {
+                "the points of an accepted answer in qti-mapping"
+            });
         }
         Some((accepted?, points, cost))
     }
@@ -277,6 +293,15 @@ impl Typed {
         };
         Some((answers, points))
     }
+}
+
+/// `text` with one plain space between its words, as the player gives what is
+/// typed. The ideographic space of Japanese and Chinese is a character of a
+/// word.
+pub(crate) fn evenly_spaced(text: &str) -> String {
+    let words = text.split(|character: char| character.is_whitespace() && character != '\u{3000}');
+    let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
+    words.join(" ")
 }
 
 /// The digits `whole`, parted by `mark` in threes from the last.
@@ -361,9 +386,8 @@ mod tests {
         let hundreds: Number = "384.5".parse().expect("a number");
         assert_eq!(hundreds.pattern(), "\\s*\\+?0*384[.,]50*\\s*");
         assert_eq!(Number::of_pattern("[a-z]*"), None);
-        let long = "1".repeat(31);
-        for text in ["", "-", "3,5", "1.", ".5", "+1", "1e3", "−1", long.as_str()] {
-            assert_eq!(text.parse::<Number>(), Err(NumberError), "{text}");
+        for text in ["", "-", "3,5", "1.", ".5", "+1", "1e3", "−1"] {
+            assert_eq!(text.parse::<Number>(), Err(NumberError::NoNumber), "{text}");
         }
     }
 }

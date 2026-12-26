@@ -1,23 +1,118 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { contrastOf } from "@provatia/browser-testing/contrast";
 
 import { showStory } from "./stories.ts";
 
+/** The choices of a choice interaction that are selected, and the others. */
+const CHOICES = {
+  selected: ".choice:has(input:checked)",
+  unselected: ".choice:not(:has(input:checked))",
+};
+
+/** The choices that wait for the other of a pair, or a gap, and the others. */
+const PICKED = {
+  selected: '.provatia-pick[aria-pressed="true"]',
+  unselected: '.provatia-pick[aria-pressed="false"]',
+};
+
 /**
- * A story for each way of showing that something is selected, and the
- * elements of it that are and that are not.
+ * A story for each interaction that marks the text of what is selected, and
+ * the elements of it that are and that are not. Where the story shows none
+ * selected, the first is pressed.
  */
 const SELECTIONS = [
-  {
-    id: "interactions-choice-interaction--selected",
-    selected: ".choice:has(input:checked)",
-    unselected: ".choice:not(:has(input:checked))",
-  },
+  { id: "interactions-choice-interaction--selected", ...CHOICES },
+  { id: "interactions-choice-interaction--without-controls", ...CHOICES },
   {
     id: "interactions-match-interaction--selected",
     selected: '.provatia-pick[aria-checked="true"]',
     unselected: '.provatia-pick[aria-checked="false"]',
   },
+  { id: "interactions-associate-interaction--default", ...PICKED },
+  { id: "interactions-gap-match-interaction--default", ...PICKED },
+  {
+    id: "interactions-hottext-interaction--selected",
+    selected: '.qti-hottext[aria-checked="true"]',
+    unselected: '.qti-hottext[aria-checked="false"]',
+  },
 ] as const;
+
+/** The lines around and in `control`, and its background. */
+function markOf(control: Locator): Promise<string> {
+  return control.evaluate((element) =>
+    [undefined, "::after"]
+      .map((part) => getComputedStyle(element, part))
+      .flatMap(({ backgroundColor, borderBlockEnd, content }) => [
+        content,
+        borderBlockEnd,
+        backgroundColor,
+      ])
+      .join(", "),
+  );
+}
+
+/**
+ * The contrast of the first text that `control` shows, in the `color` that the
+ * content gives it, if any, with what the browser paints behind it, as the
+ * pixels of a picture of the text have it.
+ */
+async function textContrastOf(
+  page: Page,
+  control: Locator,
+  color: string,
+): Promise<number> {
+  const { x, y, width, height } = await control.evaluate((element, color) => {
+    const textIn = (node: Node): Text | undefined => {
+      if (node instanceof Text) {
+        return node.data.trim() === "" ? undefined : node;
+      }
+      const shown =
+        node instanceof HTMLSlotElement
+          ? node.assignedNodes({ flatten: true })
+          : [...node.childNodes];
+      return shown.map(textIn).find((text) => text !== undefined);
+    };
+    const text = textIn(element);
+    if (!text?.parentElement) {
+      throw new Error("the control shows no text");
+    }
+    text.parentElement.style.color = color;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    return range.getBoundingClientRect();
+  }, color);
+  // Within the background of the text, which may end where its box does.
+  const picture = await page.screenshot({
+    clip: { x: x + 1, y: y + 1, width: width - 2, height: height - 2 },
+  });
+  // The colours of its pixels, the most frequent, the background's, first.
+  const [background = "", ...others] = await page.evaluate(
+    async (source) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d");
+      if (context === null) {
+        throw new Error("the browser draws on no canvas");
+      }
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      const counts = new Map<string, number>();
+      for (let at = 0; at < data.length; at += 4) {
+        const color = `rgb(${data.slice(at, at + 3).join(", ")})`;
+        counts.set(color, (counts.get(color) ?? 0) + 1);
+      }
+      return [...counts]
+        .sort(([, one], [, other]) => other - one)
+        .map(([color]) => color);
+    },
+    `data:image/png;base64,${picture.toString("base64")}`,
+  );
+  return Math.max(1, ...others.map((color) => contrastOf(background, color)));
+}
 
 /** player/accessibility#Unavailable hottext in forced colours */
 test("a hottext that cannot be selected stands apart in the system's forced colours", async ({
@@ -37,21 +132,31 @@ test("a hottext that cannot be selected stands apart in the system's forced colo
 
 /** player/accessibility#Selection in forced colours */
 for (const { id, selected, unselected } of SELECTIONS) {
-  test(`${id} shows what is selected in the system's forced colours`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({
-      forcedColors: "active",
-      reducedMotion: "reduce",
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`${id} shows what is selected, and its text, in the forced colours of a ${colorScheme} system`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({
+        colorScheme,
+        forcedColors: "active",
+        reducedMotion: "reduce",
+      });
+      await showStory(page, id, "light");
+      const control = page.locator(selected).first();
+      const other = page.locator(unselected).first();
+      if ((await control.count()) === 0) {
+        await other.click();
+        await page.mouse.move(0, 0);
+      }
+      await expect(control).toBeVisible();
+      expect(await markOf(control)).not.toBe(await markOf(other));
+      for (const color of ["", "rgb(255, 220, 120)"]) {
+        expect(
+          await textContrastOf(page, control, color),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
     });
-    await showStory(page, id, "light");
-    const background = (selector: string) =>
-      page
-        .locator(selector)
-        .first()
-        .evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(await background(selected)).not.toBe(await background(unselected));
-  });
+  }
 }
 
 /** player/design-system#Picture in forced colours */

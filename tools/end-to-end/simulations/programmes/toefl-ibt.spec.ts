@@ -11,6 +11,7 @@ import {
   newPage,
   open,
   publishExamination,
+  question,
   through,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
@@ -18,6 +19,8 @@ import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import {
   playsOnceRun,
   timeLeftRun,
+  volumeRun,
+  wordCountRun,
   writingBoxRun,
 } from "../steps/question-screen.ts";
 import {
@@ -87,24 +90,17 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
 
   // Listening's first module, whose recording of 10 seconds starts by
   // itself and offers no second play once it has ended.
-  await runs.run("volume", async () => {
-    await expect(ani.getByRole("slider", { name: /^Volume/ })).toBeVisible();
-  });
+  await volumeRun(runs, ani);
   await playsOnceRun(runs, ani);
   await endPart(ani);
   await expectPlace(ani, 56, 70);
   await endPart(ani);
 
   // Writing: ten sentences built of words, an email, and the discussion.
-  // The prompts number them through the package, the upper modules included.
   await expectPlace(ani, 71, 82);
-  await expect(ani.getByText(/^Soal nomor 101:/)).toBeVisible();
-  await through(ani, ani.getByRole("textbox", { name: /^Soal nomor 112:/ }));
+  await through(ani, question(ani, 82));
   await expectPlace(ani, 82, 82);
-  await runs.run("word count", async () => {
-    await ani.getByRole("textbox").fill("Mars has  two moons");
-    await expect(ani.getByText(/\b4 words\b/).first()).toBeVisible();
-  });
+  await wordCountRun(runs, ani);
   await writingBoxRun(runs, ani);
   await endPart(ani);
 
@@ -150,7 +146,9 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
     ).toBeVisible();
   });
   await ani.getByRole("button", { name: "Keep the result" }).click();
-  await expect(ani.getByText("You kept this result.")).toBeVisible();
+  await expect(
+    ani.getByText("You kept this result.", { exact: true }),
+  ).toBeVisible();
 
   // The two markers give band 4 to the email, the post, and the sentence
   // repeated: Writing's 8 points of 20 are band 3, Speaking's 4 of 55 are
@@ -195,7 +193,9 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
       .getByRole("button", { name: "Cancel the result for good" })
       .click();
     await expect(
-      budi.getByText("You cancelled this result. It will never be released."),
+      budi.getByText("You cancelled this result. It will never be released.", {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(budi.locator(".total")).toHaveCount(0);
   });

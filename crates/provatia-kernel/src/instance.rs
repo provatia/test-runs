@@ -137,13 +137,17 @@ impl Instance {
             .collect();
         let directory = Arc::new(Directory::new(databases));
         background.extend([
-            Background::start(metrics::keep_reading(Arc::clone(&directory))),
             Background::start(collection::keep_collecting(
                 Arc::clone(&directory),
                 storage.clone(),
             )),
             Background::start(expiry::keep_expiring(Arc::clone(&directory))),
         ]);
+        if configuration.otlp_endpoint.is_some() {
+            background.push(Background::start(metrics::keep_reading(Arc::clone(
+                &directory,
+            ))));
+        }
         Ok(Self {
             _background: background.into(),
             directory,

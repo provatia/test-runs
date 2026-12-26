@@ -25,6 +25,19 @@ async function connections(service: Service): Promise<number> {
   return Number(count);
 }
 
+/** The most connections that `service` holds, read until `signal` aborts. */
+async function mostConnections(
+  service: Service,
+  signal: AbortSignal,
+): Promise<number> {
+  let most = 0;
+  while (!signal.aborted) {
+    most = Math.max(most, await connections(service));
+    await sleep(1000);
+  }
+  return most;
+}
+
 /**
  * Holds `requests` open on `service`, and measures whether each lasts its
  * wait and the service holds no more connections to its database meanwhile
@@ -37,28 +50,39 @@ export async function holdWaiting(
 ): Promise<Measurement> {
   const waits: Waits = { service, seconds: WAIT_SECONDS, requests };
   const before = await connections(service);
-  let most = 0;
   const held = new AbortController();
-  const counting = (async () => {
-    while (!held.signal.aborted) {
-      most = Math.max(most, await connections(service));
-      await sleep(1000);
-    }
-  })();
-  const metrics = await runK6(
-    "waiting-requests.ts",
-    waits,
-    WAIT_SECONDS + 60,
-  ).finally(() => {
-    held.abort();
-  });
-  await counting;
+  const [metrics, most] = await Promise.all([
+    runK6("waiting-requests.ts", waits, WAIT_SECONDS + 60).finally(() => {
+      held.abort();
+    }),
+    mostConnections(service, held.signal),
+  ]);
   const { mebibytes } = await usage(service);
   return {
     of,
     measured: `${counted(requests.length, "requests")} ${met(metrics) ? "held" : "sent, of which one failed or returned early"}; ${String(before)} connections before and at most ${String(most)} with them; the instance had held at most ${mebibytes.toFixed(0)} MiB since it started`,
     met: met(metrics) && most <= before,
   };
+}
+
+/** How long a request waits before the change, so that it is open by then. */
+const OPEN_MILLISECONDS = 500;
+
+/**
+ * The milliseconds from the answer to `change` to that to `wait`, a waiting
+ * request that is open when the change is made; negative if it came first.
+ */
+export async function delay(
+  wait: () => Promise<unknown>,
+  change: () => Promise<unknown>,
+): Promise<number> {
+  const [answeredAt, changedAt] = await Promise.all([
+    wait().then(() => performance.now()),
+    sleep(OPEN_MILLISECONDS)
+      .then(change)
+      .then(() => performance.now()),
+  ]);
+  return answeredAt - changedAt;
 }
 
 /** The middle of `times`, the later of two; NaN of none. */

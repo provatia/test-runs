@@ -856,7 +856,7 @@ mod tests {
                 Some("RAW"),
             ),
             ("identifier=\"SCALED\" cardinality=\"single\" base-type=\"integer\"", "identifier=\"SCALED\" cardinality=\"single\" base-type=\"float\"", OutcomeKind, Some("Score")),
-            ("identifier=\"SCALED\" cardinality=\"single\"", "identifier=\"SCALED\" cardinality=\"multiple\"", OutcomeKind, Some("Score")),
+            ("identifier=\"FEEDBACK\" cardinality=\"single\"", "identifier=\"FEEDBACK\" cardinality=\"multiple\"", OutcomeKind, Some("FEEDBACK")),
             ("external-scored=\"human\"", "external-scored=\"externalMachine\"", OutcomeKind, Some("ESSAY")),
             ("normal-maximum=\"9\"", "normal-maximum=\"5\"", OutcomeKind, Some("ESSAY")),
             (

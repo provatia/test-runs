@@ -9,7 +9,6 @@ use crate::item::AssessmentItem;
 use crate::simple_types::Identifier;
 use crate::validate::expressions::{Resolution, Scope};
 use crate::validate::{DeclarationRules, Report, Unique, Variable, VariableKind};
-use crate::variables::ValueType;
 use crate::variables::{BaseType, Cardinality};
 
 /// The built-in variables of an item: `QTI_CONTEXT` (QTI 3.0.1 information
@@ -165,12 +164,6 @@ impl DeclaredVariables {
         })
     }
 
-    /// The type of the variable `identifier`, or `None` for none of the
-    /// item's.
-    pub(crate) fn value_type(&self, identifier: &Identifier) -> Option<ValueType> {
-        self.get(identifier.as_str()).map(Variable::value_type)
-    }
-
     /// What `name` names among the item's variables.
     pub(in crate::validate) fn resolve(&self, name: &str) -> Resolution<'_> {
         resolution(name, self.get(name), self.time_dependent)
@@ -209,36 +202,23 @@ fn declarations(item: &AssessmentItem) -> impl Iterator<Item = (&Identifier, Var
         .chain(template.map(|declared| (&declared.identifier, Variable::template(declared))))
 }
 
-/// The response variables of `item` bound to an interaction whose image
-/// anchors the percentages of their areas: a hotspot, select point,
-/// graphic order, graphic associate, or graphic gap match interaction, or a
-/// position object interaction of a stage.
+/// The response variables of `item` whose points a candidate gives on an
+/// image, which anchors the percentages of their areas: that of a select point
+/// interaction, or of the stage of a position object interaction.
 fn anchored_responses(item: &AssessmentItem) -> HashSet<&str> {
     let mut anchored = HashSet::new();
     if let Some(body) = &item.item_body {
-        body.visit(|part| {
-            let response = match part {
-                BodyPart::HotspotInteraction(interaction) => &interaction.response_identifier,
-                BodyPart::SelectPointInteraction(interaction) => &interaction.response_identifier,
-                BodyPart::GraphicOrderInteraction(interaction) => &interaction.response_identifier,
-                BodyPart::GraphicAssociateInteraction(interaction) => {
-                    &interaction.response_identifier
-                }
-                BodyPart::GraphicGapMatchInteraction(interaction) => {
-                    &interaction.response_identifier
-                }
-                BodyPart::PositionObjectStage(stage) => {
-                    anchored.extend(
-                        stage
-                            .interactions
-                            .iter()
-                            .map(|interaction| interaction.response_identifier.as_str()),
-                    );
-                    return;
-                }
-                _ => return,
-            };
-            anchored.insert(response.as_str());
+        body.visit(|part| match part {
+            BodyPart::SelectPointInteraction(interaction) => {
+                anchored.insert(interaction.response_identifier.as_str());
+            }
+            BodyPart::PositionObjectStage(stage) => {
+                let interactions = stage.interactions.iter();
+                anchored.extend(
+                    interactions.map(|interaction| interaction.response_identifier.as_str()),
+                );
+            }
+            _ => {}
         });
     }
     anchored

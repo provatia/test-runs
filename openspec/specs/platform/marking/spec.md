@@ -7,11 +7,15 @@ Defines how the responses of an examination that no machine scores receive their
 ## Requirements
 
 ### Requirement: Marking settings
-An examination SHALL state the number of markers, 1 or 2, and, with 2 markers, a tolerance of 0 or more and a resolution, `higher`, `lower`, or `mean`. It SHALL have 1 marker unless the request states another number.
+An examination SHALL state the number of markers, 1 or 2, and, with 2 markers alone, a tolerance of 0 or more and a resolution, `higher` or `mean`. It SHALL have 1 marker unless the request states another number.
 
 #### Scenario: Two markers without a resolution
 - **WHEN** an invigilator creates an examination with 2 markers and no resolution
 - **THEN** the assessment platform refuses with 422, naming `/marking/resolution`
+
+#### Scenario: One marker with a tolerance
+- **WHEN** an invigilator creates an examination with 1 marker and a tolerance of 1
+- **THEN** the assessment platform refuses with 422, naming `/marking/tolerance`
 
 ### Requirement: Responses to mark
 A response to mark SHALL be one item of the result of one attempt of an examination, other than a preview attempt, that has an externally scored outcome awaiting its score. It SHALL exist from the completion of its attempt.
@@ -32,7 +36,7 @@ The assessment platform SHALL list to a request with `marks:write` the examinati
 - **THEN** the examination is not returned to the first, and is returned to the second with 4 awaiting a second mark
 
 ### Requirement: Marking progress
-The assessment platform SHALL return to a request with `marks:write`, for an examination, each item that has responses to mark, with its title and its number in the test, and with how many responses its marker can give a first mark, can give a second mark, and can adjudicate, how many await another since that marker has marked them, and how many are settled, each response counted once.
+The assessment platform SHALL return to a request with `marks:write`, for an examination, each item that has responses to mark, with its title and its number in the test, and with how many responses its marker can give a first mark, can give a second mark, and can adjudicate, how many await another since that marker has marked them, and how many have the scores that their marks give, whether or not the kernel holds them yet, each response counted once.
 
 #### Scenario: Marking half done
 - **WHEN** 12 of the 30 responses of an essay item in an examination with 1 marker have been marked
@@ -121,11 +125,15 @@ A taken response SHALL say, as `comment_shown`, whether the candidate may read t
 - **THEN** the other marker is told that the candidate may read the comment with their result
 
 ### Requirement: Returning a response
-A marker SHALL be able to return a response they have taken without marking it, which ends its reservation.
+A marker SHALL be able to return a response they have taken without marking it, which ends its reservation. It SHALL be given to them again only when no other response of the item awaits them.
 
 #### Scenario: Marker knows the candidate's handwriting
 - **WHEN** a marker returns a taken response
 - **THEN** the response awaits a mark again and another marker can take it
+
+#### Scenario: Program that cannot tell
+- **WHEN** a program takes the responses of an item one after another, marks 1 of the 3 and returns the others, and stops at the first that it is given a second time
+- **THEN** it has been given each of the 3 before that one, and a marker can take both that it returned
 
 ### Requirement: One marker
 In an examination with 1 marker, a recorded mark SHALL settle its response, and the assessment platform SHALL supply its values to the kernel as the external scores of the outcomes, up to 100 of them in one request.
@@ -146,7 +154,7 @@ In an examination with 2 markers, a response SHALL be marked by two different ma
 - **THEN** the response awaits a second mark and the kernel's result is still `pending_external_scoring`
 
 ### Requirement: Resolution of two marks
-For each outcome of a response with two marks, the score SHALL be the common value when they are equal and, when they differ by no more than the tolerance, the higher, the lower, or the mean, as the examination's resolution states; their difference and the tolerance SHALL be compared to 8 decimals. A response whose every outcome has a score by this rule SHALL be settled and its scores supplied to the kernel.
+For each outcome of a response with two marks, the score SHALL be the common value when they are equal and, when they differ by no more than the tolerance, the higher or the mean, as the examination's resolution states; their difference and the tolerance SHALL be compared to 8 decimals. A response whose every outcome has a score by this rule SHALL be settled and its scores supplied to the kernel.
 
 #### Scenario: Equal marks
 - **WHEN** both markers record 4, with a tolerance of 0
@@ -165,7 +173,7 @@ For each outcome of a response with two marks, the score SHALL be the common val
 - **THEN** the response is settled with the score 10
 
 ### Requirement: Responses sent to adjudication
-A response SHALL await adjudication when the two marks of any of its outcomes differ by more than the tolerance, or when the resolution is `mean` and the mean of two marks of an outcome of base type `integer` is not a whole number.
+A response SHALL await adjudication when the two marks of any of its outcomes differ by more than the tolerance, when the resolution is `mean` and the mean of two marks of an outcome of base type `integer` is not a whole number, or when the score that they give an outcome lies outside its range, as a rescoring between them may have narrowed it.
 
 #### Scenario: Beyond the tolerance
 - **WHEN** the markers record 2 and 5, with a tolerance of 1
@@ -178,6 +186,10 @@ A response SHALL await adjudication when the two marks of any of its outcomes di
 #### Scenario: Whole mean of an integer outcome
 - **WHEN** the markers record 3 and 5 for an outcome of base type `integer`, with a tolerance of 2 and the resolution `mean`
 - **THEN** the response is settled with the score 4
+
+#### Scenario: Maximum lowered between two marks
+- **WHEN** the first marker records 5, a rescoring lowers the maximum of the outcome to 4, and the second marker records 4, with a tolerance of 1 and the resolution `higher`
+- **THEN** the response awaits adjudication, and the 3 that a third marker records settles it
 
 ### Requirement: Adjudication
 A response awaiting adjudication SHALL be taken by a request for the next adjudication of an item, apart from the request for the next response to mark, and only by a marker who gave neither of its marks, who SHALL be shown both marks with their comments and without their markers, and whose values SHALL settle the response and be supplied to the kernel.
@@ -203,6 +215,35 @@ A request with `results:write` SHALL replace the score of an outcome of a settle
 #### Scenario: Appeal upheld
 - **WHEN** an administrator replaces the score 3 of a settled response with 4, with the reason "Appeal 2027-014 upheld"
 - **THEN** the kernel's result gains a revision with the score 4, the response's two marks still read 3 and 3, and the correction is returned with its reason and the administrator's identifier
+
+### Requirement: Range of a score
+A mark, the score that marks give, and a correction SHALL each lie in the range that the version of the item which scores the response declares, or, from the acceptance of a rescoring, the version it puts in place. The range of a response that the rescoring left out (`specs/kernel/results` "Items a rescoring leaves out") SHALL stay that of the version which scores it.
+
+#### Scenario: Correction of an essay that a rescoring left out
+- **WHEN** an essay out of 5 that holds the score 5 is left out of a rescoring with a version out of 4, and an administrator corrects its score to 4.5
+- **THEN** the correction is taken, and the kernel's result holds 4.5
+
+### Requirement: Scores that wait for the kernel
+The assessment platform SHALL keep a mark and a correction that a request gave whether or not the kernel then answers, and SHALL supply the scores they give at once and, while the kernel does not take them, again until it does. Until then the response SHALL take no other mark and no correction, a release SHALL leave its entry out, and its examination's cohort scores SHALL NOT be computed; a rank and an export SHALL count its result as the kernel holds it, which is not final while a mark waits.
+
+#### Scenario: Kernel gone once an adjudication is recorded
+- **WHEN** the kernel stops answering as a third marker's mark is recorded, and an administrator releases the results of the closed examination before it answers again, and once more after it has
+- **THEN** the marker is told that the mark settles the response, the first release leaves the entry out with `result_not_final`, and the second releases it with the score of that mark
+
+#### Scenario: Kernel gone once a correction is recorded
+- **WHEN** the kernel stops answering as an administrator's correction is recorded, and another correction of the response is asked for before it answers again
+- **THEN** the first is returned as recorded, the second is refused with 409 and the code `response_not_settled`, and once the kernel answers its result gains one revision, with the score of the first
+
+### Requirement: Scores that the kernel refuses
+A mark whose scores the kernel refuses, as when a rescoring has narrowed the range of an outcome since they were given, SHALL be returned among the marks of its response with the reason, as `refused`, and SHALL count as none, so that the response awaits a mark again. A correction so refused SHALL be returned with the reason too, and the outcome SHALL keep the score it had.
+
+#### Scenario: Mark that a rescoring has put outside the range
+- **WHEN** the kernel stops answering as a marker's mark of 5 is recorded, the only one its response awaits, and answers again once a rescoring has lowered the maximum of the outcome to 4
+- **THEN** the mark is returned with the reason `5 exceeds the declared maximum 4`, the response awaits a first mark, and a mark of 4 settles it
+
+#### Scenario: Correction that a rescoring has put outside the range
+- **WHEN** the kernel stops answering as a correction of the score 3 to 5 is recorded, and answers again once a rescoring has lowered the maximum of the outcome to 4
+- **THEN** the correction is returned with the reason `5 exceeds the declared maximum 4`, and the outcome still has the score 3
 
 ### Requirement: Recorded spoken answer heard by the marker
 A taken response whose file is a recorded spoken answer (`specs/player/rendering` "Recorded spoken answer") SHALL give the file with its media type, and the staff interface SHALL show its length as the browser reads it from the file, parsing nothing on the server, and SHALL play it to the marker beside the outcomes to mark, with controls that play, pause, and move within it, which the keyboard and a screen reader operate, in each browser `docs/player.md` supports, whichever of them recorded it.

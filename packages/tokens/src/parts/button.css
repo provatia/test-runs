@@ -101,9 +101,21 @@
     margin-inline: 0;
   }
 
-  .provatia-button:where([aria-pressed="true"]:not([data-variant="text"])) {
+  /*
+   * Without forced colours of its own, since Chromium lays a plate in the
+   * colour of the page behind words it forces the colour of, which that of a
+   * selected item is not made to be read on.
+   */
+  .provatia-button[aria-pressed="true"]:not(
+      [data-variant="text"],
+      :disabled,
+      [aria-disabled="true"]
+    ) {
+    forced-color-adjust: none;
+    border-color: ButtonBorder;
     background: SelectedItem;
     color: SelectedItemText;
+    outline-color: CanvasText;
   }
 
   .provatia-button:is(:disabled, [aria-disabled="true"]) {

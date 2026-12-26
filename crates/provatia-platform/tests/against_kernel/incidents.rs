@@ -52,7 +52,12 @@ fn texts(page: &Value) -> Vec<&str> {
 
 /// The time `minutes` before now, as the API writes it.
 fn minutes_ago(minutes: i64) -> String {
-    (OffsetDateTime::now_utc() - time::Duration::minutes(minutes))
+    before_now(time::Duration::minutes(minutes))
+}
+
+/// The time `earlier` before now, as the API writes it.
+fn before_now(earlier: time::Duration) -> String {
+    (OffsetDateTime::now_utc() - earlier)
         .format(&Rfc3339)
         .expect("a time")
 }
@@ -145,16 +150,19 @@ async fn an_incident_names_its_recorder_and_the_attempt_open_when_it_occurred() 
 
 /// platform/invigilation#Incident flagged by a proctoring service
 /// platform/invigilation#Incident named by its candidate
+/// platform/invigilation#Clock of a proctoring service ahead
 #[tokio::test]
 async fn a_proctoring_services_incident_holds_its_severity_and_its_code() {
     let published = Published::with_entries(1).await;
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
+    let scopes = ["invigilation:read", "invigilation:write"];
     let issued: Value = published
         .instance
-        .platform_credential(&administrator, &["invigilation:write"])
+        .platform_credential(&administrator, &scopes)
         .await;
+    let secret = issued["secret"].as_str().expect("a secret");
     let request = async |incident: &Value| {
         published
             .instance
@@ -166,7 +174,7 @@ async fn a_proctoring_services_incident_holds_its_severity_and_its_code() {
                     published.entry()
                 ),
             )
-            .bearer_auth(issued["secret"].as_str().expect("a secret"))
+            .bearer_auth(secret)
             .header("Idempotency-Key", "flag-1")
             .json(incident)
             .send_checked()
@@ -176,6 +184,7 @@ async fn a_proctoring_services_incident_holds_its_severity_and_its_code() {
         "text": "A second person in view",
         "severity": 0.8,
         "code": "second_person",
+        "occurred_at": before_now(time::Duration::seconds(-30)),
     });
 
     let flagged = request(&flag).await;
@@ -186,11 +195,21 @@ async fn a_proctoring_services_incident_holds_its_severity_and_its_code() {
     assert_eq!(flagged["recorder"], issued["platform_credential"]["id"]);
     assert_eq!(flagged["severity"], 0.8);
     assert_eq!(flagged["code"], "second_person");
+    assert_eq!(flagged["occurred_at"], flagged["recorded_at"]);
     assert_eq!(repeated.json::<Value>(), flagged);
     let mut named = flagged.clone();
     named["name"] = json!("Candidate 1");
     named["reference"] = json!("2027-0001");
     assert_eq!(listed(&published, "").await["data"], json!([named]));
+    let incidents = format!("/v1/examinations/{}/incidents", published.examination);
+    let by_the_service = published
+        .instance
+        .request(Method::GET, &incidents)
+        .bearer_auth(secret)
+        .send_checked()
+        .await
+        .json_with(StatusCode::OK);
+    assert_eq!(by_the_service["data"], json!([flagged]));
 }
 
 #[tokio::test]

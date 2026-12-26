@@ -109,6 +109,19 @@ async fn a_repeated_save_is_acknowledged_without_being_applied_again() {
     );
 }
 
+#[tokio::test]
+async fn saves_of_two_items_under_one_identifier_are_both_applied() {
+    let attempt = CandidateAttempt::start().await;
+    attempt.item().await;
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    attempt.move_from("I1", "next").await;
+    // The trail is asked only of an item changed before.
+    attempt.save("I2", "save-2", 0, "ChoiceA").await;
+    let second = attempt.save("I2", "save-1", 1, "ChoiceC").await;
+    assert_eq!(second.status, StatusCode::OK, "{}", second.text());
+    assert_eq!(second.json()["responses"], choice("ChoiceC"));
+}
+
 /// kernel/candidate-session#Save sent again after a newer answer
 #[tokio::test]
 async fn a_save_sent_again_after_a_newer_answer_leaves_the_newer_one() {

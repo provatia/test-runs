@@ -4,6 +4,7 @@
 
 use provatia_platform::access::Role;
 use provatia_platform::id::{ExaminationId, OrganizationId};
+use provatia_service_testing::database_now;
 use reqwest::{Method, StatusCode};
 use serde_json::Value;
 use time::OffsetDateTime;
@@ -127,7 +128,7 @@ async fn a_coordinator_releases_a_code_of_6_symbols_that_an_invigilator_reads_as
             .all(|symbol| b"0123456789ABCDEFGHJKMNPQRSTVWXYZ".contains(&symbol))
     );
     let changes_at = time_of(&first["changes_at"]);
-    let now = OffsetDateTime::now_utc();
+    let now = database_now(&released.instance.database.pool).await;
     assert!(
         changes_at > now + time::Duration::minutes(14)
             && changes_at <= now + time::Duration::minutes(15)

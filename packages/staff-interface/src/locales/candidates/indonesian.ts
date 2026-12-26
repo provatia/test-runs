@@ -15,6 +15,10 @@ export const INDONESIAN: typeof ENGLISH = {
     "/reference":
       "Isi nomor dengan 1 sampai 100 karakter, yang tidak diawali =, +, -, atau @.",
   },
+  groupRules: {
+    "/name":
+      "Isi nama dengan 1 sampai 200 karakter, yang tidak diawali =, +, -, atau @. Jangan pakai titik koma (;), karena tanda itu memisahkan dua grup di daftar peserta.",
+  },
   registered: (name) => `${name} ditambahkan.`,
   groups: "Grup",
   startsWith: "Cari awal nama atau nomor",

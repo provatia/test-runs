@@ -6,6 +6,8 @@
 //! resource that existed when iteration began is skipped or returned twice.
 
 use serde::{Deserialize, Serialize};
+use utoipa::openapi::Ref;
+use utoipa::openapi::schema::{Array, ArrayBuilder};
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
@@ -148,6 +150,7 @@ impl PageRequest {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Page<T> {
     /// The resources of the page.
+    #[schema(schema_with = resources::<T>)]
     pub data: Vec<T>,
     /// The cursor of the next page, present when another page follows.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -155,8 +158,21 @@ pub struct Page<T> {
     pub next_cursor: Option<String>,
 }
 
+/// The schema of [`Page::data`], which refers to that of its elements, where
+/// utoipa would write it out in the page of each list.
+fn resources<T: ToSchema>() -> Array {
+    ArrayBuilder::new()
+        .description(Some("The resources of the page."))
+        .items(Ref::from_schema_name(T::name()))
+        .build()
+}
+
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+    use utoipa_axum::router::OpenApiRouter;
+    use utoipa_axum::routes;
+
     use super::*;
 
     /// The page query with `limit` and `cursor`.
@@ -182,6 +198,34 @@ mod tests {
         assert_eq!(next.after_sequence(), Some(20));
         let last = next.page(vec![30_u128], |row| *row);
         assert_eq!(last.next_cursor, None);
+    }
+
+    #[derive(ToSchema)]
+    #[expect(dead_code, reason = "the schema alone is read")]
+    struct Moon {
+        title: String,
+    }
+
+    #[utoipa::path(
+        get,
+        path = "/moons",
+        responses((status = 200, description = "A page of moons", body = Page<Moon>))
+    )]
+    async fn list() {}
+
+    #[test]
+    fn a_page_refers_to_the_schema_of_its_elements() {
+        let endpoints: OpenApiRouter = OpenApiRouter::new().routes(routes!(list));
+        let (_, description) = crate::router_and_description(endpoints);
+        let description = serde_json::to_value(description).expect("a description");
+        let schemas = &description["components"]["schemas"];
+        let resources = json!({
+            "type": "array",
+            "description": "The resources of the page.",
+            "items": { "$ref": "#/components/schemas/Moon" },
+        });
+        assert_eq!(schemas["Page_Moon"]["properties"]["data"], resources);
+        assert_eq!(schemas["Moon"]["required"], json!(["title"]));
     }
 
     #[test]

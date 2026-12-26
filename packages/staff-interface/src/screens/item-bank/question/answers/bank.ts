@@ -13,7 +13,7 @@ import {
   withTimes,
   written,
 } from "./asked.ts";
-import { drawnName } from "./names.ts";
+import { drawnIdentifier } from "./identifiers.ts";
 
 /** The most words of a bank that the platform takes. */
 export const MAX_WORDS = 40;
@@ -30,7 +30,7 @@ export function withWord(
   { words, shown }: DraftBank,
   others: readonly (string | undefined)[],
 ): DraftBank {
-  const id = drawnName([...words.map((word) => word.id), ...others]);
+  const id = drawnIdentifier([...words.map((word) => word.id), ...others]);
   return {
     words: [...words, { id, text: "", takes: 1 }],
     shown: withDrawn(shown, id),

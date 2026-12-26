@@ -7,17 +7,21 @@ use reqwest::Url;
 use serde_json::{Value, json};
 
 /// A kernel that answers for the results of a delivery with `results`, and to
-/// everything else with the description of a test of no items.
+/// everything else with [`description`].
 pub(crate) fn kernel_with_results(results: MethodRouter) -> Router {
-    let description = json!({
-        "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
-        "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
-        "adaptive_sections": [], "features": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
-        "items": [],
-    });
     Router::new()
         .route("/v1/deliveries/{delivery}/results", results)
-        .fallback(async move || Json(description))
+        .fallback(async || Json(description()))
+}
+
+/// The description of a test of no items.
+pub(crate) fn description() -> Value {
+    json!({
+        "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
+        "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
+        "adaptive_sections": [], "features": [], "vendor_extensions": [], "plays_sound": false,
+        "items": [],
+    })
 }
 
 /// A page of the final results of the attempts that the request names, each

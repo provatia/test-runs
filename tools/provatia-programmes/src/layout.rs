@@ -15,6 +15,10 @@ pub(crate) struct Item<'a> {
     pub(crate) first: usize,
     /// How many questions it holds.
     pub(crate) questions: usize,
+    /// How many questions the kinds of its section have in one round, where
+    /// they go in turn, and so to the next item of its kind; 1 where they do
+    /// not.
+    pub(crate) round: usize,
     pub(crate) kind: &'a QuestionKind,
     /// The group whose passage, recording, or schedule it shows.
     pub(crate) group: Option<Group<'a>>,
@@ -60,6 +64,7 @@ impl Section {
         {
             return Err(refused("its kinds count not as many questions as it").into());
         }
+        let round = self.question_kinds.iter().map(|kind| kind.together()).sum();
         let mut items = Vec::new();
         let mut first = 0;
         let mut kinds = self.question_kinds.iter().cycle();
@@ -79,6 +84,7 @@ impl Section {
                 items.push(Item {
                     first,
                     questions,
+                    round: if in_turn { round } else { 1 },
                     kind,
                     group: group.copied(),
                 });
@@ -194,7 +200,7 @@ mod tests {
         // programmes/coverage#Groups that leave a question out
         for (kinds, sharing) in [
             (
-                cited(json!([{ "interaction": "choice", "count": 5 }])),
+                cited(json!([{ "interaction": "choice", "count": 3 }])),
                 json!([]),
             ),
             (

@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::json;
 use utoipa::ToSchema;
 
-use super::{QuestionSet, QuestionSetItem, StoredSet};
+use super::{QuestionSet, StoredSet};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::authorize;
@@ -18,15 +18,16 @@ use crate::api::idempotency::{IdempotencyKey, Once};
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, kernel};
-use crate::content::ContentKind;
-use crate::content::endpoints::{Content, latest_of, missing, version};
+use crate::content::endpoints::missing;
+use crate::content::placing::{NamedItem, ToPlace, score_maxima};
 use crate::content::questions::endpoints::VersionQuery;
 use crate::content::questions::places::Place;
 use crate::content::questions::storing::{self, Target, Written};
+use crate::content::storing::earlier;
 use crate::content::test_assembly::endpoints::{instructions, title};
-use crate::content::test_storing::{ItemVersion, ToPlace, score_maxima};
 use crate::database::organization_transaction;
-use crate::id::{ItemId, OrganizationId, SectionId};
+use crate::id::{OrganizationId, SectionId};
+use crate::kernel::descriptions::ItemVersion;
 use crate::state::ApiState;
 
 /// The items of a question set at most.
@@ -42,8 +43,8 @@ pub(crate) struct QuestionSetVersion {
     /// The number of the version, a set's versions being numbered from 1.
     #[schema(minimum = 1)]
     version: u32,
-    /// The points its items give together, where it presents all of them and
-    /// each declares its maximum; absent otherwise.
+    /// The most points to reach in it, where each of its items declares its
+    /// maximum and the most is the same for every candidate; absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     points: Option<f64>,
@@ -61,13 +62,6 @@ impl From<(SectionId, StoredSet)> for QuestionSetVersion {
             question_set: stored.question_set,
         }
     }
-}
-
-/// The items of a question set, as the item bank lists them.
-#[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct ItemsOfQuestionSet {
-    /// Each item, once, in the order of the set, as of its latest version.
-    items: Vec<Content>,
 }
 
 #[utoipa::path(
@@ -181,44 +175,6 @@ pub(crate) async fn get(
     Ok(Json((section, stored).into()))
 }
 
-#[utoipa::path(
-    get,
-    path = "/question-sets/{section}/items",
-    operation_id = "list_question_set_items",
-    tag = "content",
-    summary = "List the items of a question set",
-    description = "Each item of a version of a question set, with its title, its QTI identifier, and the number of \
-                   its latest version, whichever version the set takes: at most the 200 a set holds.",
-    params(
-        ("section" = SectionId, Path, description = "The question set's identifier in the kernel"),
-        VersionQuery,
-    ),
-    responses(
-        (status = 200, description = "The items", body = ItemsOfQuestionSet),
-        (status = 404, description = "No section of the item bank has the identifier, or the question set has no such version: `not_found`"),
-        (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
-        KernelProblems,
-    ),
-    security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
-)]
-pub(crate) async fn list_items(
-    State(state): State<ApiState>,
-    authenticated: Authenticated,
-    PathId(section): PathId<SectionId>,
-    version: Result<Query<VersionQuery>, QueryRejection>,
-) -> Result<Json<ItemsOfQuestionSet>, ApiError> {
-    let version = version?.0.check()?;
-    let organization = authenticated.organization();
-    let actor = authenticated.actor();
-    let client = kernel::authorized(&state, organization, actor, Scope::ContentRead).await?;
-    let stored = held(&state, organization, section, version).await?;
-    let items = stored.question_set.items.iter();
-    let items = items.map(|item| item.item.to_string());
-    let items = latest_of(&client, ContentKind::Item, items).await?;
-    Ok(Json(ItemsOfQuestionSet { items }))
-}
-
 /// Version `version` of the question set `section` of `organization`, or its
 /// latest without one.
 ///
@@ -275,7 +231,7 @@ async fn store(
     (section, set): (Option<SectionId>, QuestionSet),
 ) -> Result<QuestionSetVersion, ApiError> {
     let organization = authenticated.organization();
-    if let Some((section, version)) = storing::earlier(state, organization, once).await? {
+    if let Some((section, version)) = earlier(state, organization, once).await? {
         let mut transaction = organization_transaction(state.pool(), organization).await?;
         let stored = super::load(&mut transaction, section, Some(version)).await?;
         transaction.commit().await?;
@@ -294,7 +250,7 @@ async fn store(
     let root = to_place.place(client, &key).await?;
     let versions = root.items.iter();
     let versions: Vec<ItemVersion> = versions
-        .map(|item| (item.item.to_string(), item.version))
+        .map(|item| (item.item.clone(), item.version))
         .collect();
     let points = set.points(&score_maxima(state, client, organization, &versions).await?);
     let target = match identifier {
@@ -325,11 +281,7 @@ async fn store(
 fn question_set(members: &mut Members<ApiError>) -> Option<QuestionSet> {
     let title = members.required("title", title);
     let instructions = members.optional("instructions", instructions);
-    let items = members.required_each("items", 1..=MAX_ITEMS, |entry| {
-        let item = entry.required("item", member::identifier::<ItemId>);
-        let version = entry.optional("version", version);
-        item.map(|item| QuestionSetItem { item, version })
-    });
+    let items = members.required_each("items", 1..=MAX_ITEMS, NamedItem::read);
     let shuffle = members.optional("shuffle", member::boolean);
     let named = items.as_ref().map_or(MAX_ITEMS, Vec::len);
     let select = members.optional("select", |value| {

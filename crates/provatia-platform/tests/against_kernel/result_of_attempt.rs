@@ -17,7 +17,7 @@ use crate::support::{
 
 /// Supplies `score` for the item `key` of `attempt` to the kernel, as a
 /// settled mark and a correction do.
-async fn score(published: &Published, attempt: &AttemptId, key: &str, score: f64) {
+pub(crate) async fn score(published: &Published, attempt: &AttemptId, key: &str, score: f64) {
     published
         .kernel
         .supply_external_scores(

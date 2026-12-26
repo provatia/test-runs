@@ -22,10 +22,12 @@ import {
   type Candidate,
   chooseResults,
   createExamination,
+  type ExaminationSettings,
   importCandidates,
   importPackage,
   joinStaff,
   publish,
+  type ResultSettings,
   stateCohortScores,
 } from "./staff.ts";
 import { writeSimulation } from "./written-simulations.ts";
@@ -57,21 +59,9 @@ export async function newPage(
 /**
  * Has an administrator import the reference simulation of the programme
  * `programme`, whose test is `test`, and the `candidates`, and publish an
- * examination of it to them, which admits each as their code is entered, as
- * a simulation is taken unless `admitsByCode` is false, whose end waits
- * for every answer where `endWaits` holds, which warns at `warningMinutes`
- * where given, offers contrast, larger text, and notes to every candidate
- * where `offersSupports` holds, whose first option confirmed is a final
- * answer where `finalWhenChosen` holds, and whose names `mark` sets apart
- * from those of another run. Its candidates read their results released as
- * each attempt ends where `atCompletion`, which they may cancel where
- * `mayCancel`, with their answers and the solutions from the time
- * `solutions` gives, and the entries are ranked by the outcomes of `rank`,
- * which candidates see where its `isRead`, within its `cut` where it states
- * one; where `scoreBoard`, its score board is on; where `scoreReports`,
- * each final result is issued as a score report; where `checksMicrophone`,
- * its candidates check their sound and microphone before Start; and
- * `markers` staff members or programs mark each response.
+ * examination of it to them, whose names `mark` sets apart from those of
+ * another run. It has the settings given, and admits each candidate as
+ * their code is entered, unless they say otherwise.
  */
 export async function publishExamination(
   browser: Browser,
@@ -80,40 +70,20 @@ export async function publishExamination(
     test,
     candidates,
     mark,
-    admitsByCode = true,
-    endWaits = false,
-    warningMinutes,
-    offersSupports = false,
-    finalWhenChosen = false,
-    startCodeMinutes,
-    atCompletion = false,
+    atCompletion,
     solutions,
-    mayCancel = false,
+    mayCancel,
     rank,
-    scoreBoard = false,
-    scoreReports = false,
-    checksMicrophone = false,
-    markers,
-  }: {
-    readonly programme: string;
-    readonly test: string;
-    readonly candidates: readonly Candidate[];
-    readonly mark: string;
-    readonly admitsByCode?: boolean;
-    readonly endWaits?: boolean;
-    readonly warningMinutes?: number;
-    readonly offersSupports?: boolean;
-    readonly finalWhenChosen?: boolean;
-    readonly startCodeMinutes?: number;
-    readonly atCompletion?: boolean;
-    readonly solutions?: "at_close" | "at_completion";
-    readonly mayCancel?: boolean;
-    readonly rank?: Parameters<typeof chooseResults>[2]["rank"];
-    readonly scoreBoard?: boolean;
-    readonly scoreReports?: boolean;
-    readonly checksMicrophone?: boolean;
-    readonly markers?: 1 | 2;
-  },
+    scoreBoard,
+    scoreReports,
+    ...settings
+  }: ExaminationSettings &
+    ResultSettings & {
+      readonly programme: string;
+      readonly test: string;
+      readonly candidates: readonly Candidate[];
+      readonly mark: string;
+    },
 ): Promise<Examination> {
   const administrator = await newPage(browser);
   await joinStaff(
@@ -128,36 +98,23 @@ export async function publishExamination(
     title: `${test}, ${mark}`,
     test,
     group,
-    timeZone: TIME_ZONE,
-    isAutomatic: admitsByCode,
-    endWaits,
-    ...(warningMinutes === undefined ? {} : { warningMinutes }),
-    offersSupports,
-    finalWhenChosen,
-    ...(startCodeMinutes === undefined ? {} : { startCodeMinutes }),
-    checksMicrophone,
-    ...(markers === undefined ? {} : { markers }),
+    admitsByCode: true,
+    ...settings,
   });
   const cohort = new URL("cohort-scores.json", simulation);
   if (existsSync(cohort)) {
     await stateCohortScores(administrator, id, fileURLToPath(cohort));
   }
-  if (
-    atCompletion ||
-    solutions !== undefined ||
-    mayCancel ||
-    rank !== undefined ||
-    scoreBoard ||
-    scoreReports
-  ) {
-    await chooseResults(administrator, id, {
-      atCompletion,
-      ...(solutions === undefined ? {} : { solutions }),
-      mayCancel,
-      scoreBoard,
-      scoreReports,
-      ...(rank === undefined ? {} : { rank }),
-    });
+  const results = {
+    atCompletion,
+    solutions,
+    mayCancel,
+    rank,
+    scoreBoard,
+    scoreReports,
+  };
+  if (Object.values(results).some(Boolean)) {
+    await chooseResults(administrator, id, results);
   }
   // Stating cohort scores, or choosing the results, leaves another screen.
   await administrator.goto(`/examinations/${id}`);
@@ -229,6 +186,17 @@ export async function answer(page: Page, label: string): Promise<void> {
 }
 
 /**
+ * The question shown, by its identifier in the package, which is that of its
+ * section and its number there, such as `FIS-01`, or `undefined` until one is
+ * shown. A candidate reads its place among those they are given.
+ */
+export async function questionShown(page: Page): Promise<string | undefined> {
+  return page
+    .locator("provatia-item")
+    .evaluate((item: HTMLElement & { itemKey?: string }) => item.itemKey);
+}
+
+/**
  * Goes on from each question of a part whose questions do not open again,
  * past the check of each one not answered, until `until` is shown. After
  * each press it waits for what the press brings, the check or another
@@ -239,21 +207,13 @@ export async function answer(page: Page, label: string): Promise<void> {
 export async function through(page: Page, until: Locator): Promise<void> {
   const navigation = page.locator("provatia-navigation");
   const goOn = page.locator('provatia-answer-check [part="go-on"]');
-  // The number of the first question shown: its prompt may state it in two
-  // languages at once, and an item may hold several questions.
-  const number = async () => {
-    const prompts = await page
-      .getByText(/^(Soal nomor|Questions?) \d+( (sampai|to) \d+)?:/)
-      .filter({ visible: true })
-      .allTextContents();
-    return /\d+/.exec(prompts[0] ?? "")?.[0];
-  };
   const settled = () => expect(navigation).not.toHaveAttribute("busy");
   await settled();
   while (!(await until.isVisible())) {
-    await expect.poll(number).toBeDefined();
-    const left = await number();
-    const hasMoved = async () => ![undefined, left].includes(await number());
+    await expect.poll(() => questionShown(page)).toBeDefined();
+    const left = await questionShown(page);
+    const hasMoved = async () =>
+      ![undefined, left].includes(await questionShown(page));
     await navigation.locator('[part="next"]').click();
     await expect
       .poll(async () => (await goOn.isVisible()) || (await hasMoved()))
@@ -314,6 +274,13 @@ function named(number: QuestionNumber): string {
   return typeof number === "number"
     ? `Question ${String(number)}`
     : `Questions ${number.join(" to ")}`;
+}
+
+/** The question shown, while it is question `number`. */
+export function question(page: Page, number: QuestionNumber): Locator {
+  return page.getByRole("region", {
+    name: new RegExp(`^${named(number)}( of \\d+)?$`),
+  });
 }
 
 /**

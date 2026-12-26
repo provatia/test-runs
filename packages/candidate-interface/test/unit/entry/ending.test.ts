@@ -15,6 +15,7 @@ import {
   ok,
   refused,
   REFUSED,
+  RELEASED,
   RESULT,
   RESULTS,
   settle,
@@ -26,7 +27,11 @@ import {
 
 useFlowTimers();
 
-test("each way an attempt ends has its page, with what the player says of the answers and what the candidate will read, and the tab forgets the entry", async () => {
+/**
+ * platform/candidate-interface#Attempt ended at the examination's end
+ * platform/candidate-interface#Time up while the page slept
+ */
+test("each way an attempt ends has its page, with what the player says of the answers, what the candidate will read, and the time only where the candidate ended it, and the tab forgets the entry", async () => {
   const ends = [
     ["ended", "ended"],
     ["time_limit_elapsed", "timeElapsed"],
@@ -43,7 +48,7 @@ test("each way an attempt ends has its page, with what the player says of the an
         end,
         allSaved,
         entry: TAKING,
-        endedAt: expect.any(String) as string,
+        endedAt: change === "ended" ? new Date().toISOString() : undefined,
       });
       expect(held.token()).toBeUndefined();
     }
@@ -99,9 +104,9 @@ test("a page asks on until an answer says how its attempt ended, also past a clo
 /** platform/candidate-interface#Attempt terminated shortly before the close */
 test("an attempt that staff terminated shortly before the close stays ended for its candidate", async () => {
   const held = await taking();
-  held.endpoints.follow
-    .mockResolvedValueOnce(ok({ ...COMPLETED, attempt_end: "terminated" }))
-    .mockResolvedValue(ok({ ...CLOSED, attempt_end: "terminated" }));
+  held.endpoints.follow.mockResolvedValueOnce(
+    ok({ ...CLOSED, attempt_end: "terminated" }),
+  );
   await held.flow.complete("terminated", true);
   expect(endOf(held)).toEqual(["terminated", true]);
 });
@@ -144,33 +149,10 @@ test("a page that slept says how the attempt ended meanwhile, and promises nothi
       );
       held.endpoints.follow.mockResolvedValueOnce(ok(read));
       void held.flow.retake();
-      await settle();
+      await vi.advanceTimersByTimeAsync(1000);
       expect(endOf(held)).toEqual([end, false]);
       expect(held.token()).toBeUndefined();
     }
-  }
-});
-
-test("a request for the end that is not answered, or answered at once with the attempt still open, is sent again after pauses that double", async () => {
-  vi.spyOn(Math, "random").mockReturnValue(0);
-  for (const answer of [refused(503), ok(AT_COMPLETION)]) {
-    const held = tab("ent_secret");
-    const { follow, attemptAccess } = held.endpoints;
-    follow.mockResolvedValueOnce(ok(AT_COMPLETION));
-    attemptAccess.mockResolvedValueOnce(ok(ACCESS));
-    await held.flow.start();
-    const began = Date.now();
-    const times: number[] = [];
-    follow.mockImplementation(() => {
-      times.push(Date.now() - began);
-      return times.length < 10
-        ? Promise.resolve(answer)
-        : later<CandidateEntry>().answer;
-    });
-    void held.flow.complete("ended", true);
-    await vi.advanceTimersByTimeAsync(7000);
-    held.flow.stop();
-    expect(times).toEqual([0, 1000, 3000, 7000]);
   }
 });
 
@@ -198,10 +180,7 @@ test("an attempt whose result is released as it ends shows the result on the end
 
   expect(held.views.slice(-2)).toEqual([
     { ...ENDED, result: "awaited" },
-    {
-      ...ENDED,
-      result: { result: RESULTS.results[0], read: RESULTS },
-    },
+    { ...ENDED, endedAt: RESULT.completed_at, result: RELEASED },
   ]);
   expect(held.endpoints.follow).toHaveBeenLastCalledWith(
     "ent_secret",
@@ -273,6 +252,46 @@ async function offered(released: CandidateEntry["results_released"]) {
   return held;
 }
 
+/** platform/candidate-interface#Result that is not answered for */
+test("a result to choose, or released, that is not answered for keeps the entry token and says so, and is there once asked for again", async () => {
+  const completed = { state: "completed", attempt_open: false } as const;
+  const cases = [
+    [{ ...CANCELLING, ...completed, result_choice: "open" }, "choice", "end"],
+    [
+      { ...AT_COMPLETION, ...completed, results_readable: true },
+      "results",
+      "result",
+    ],
+  ] as const;
+  const answers = [
+    [refused(503), "unanswered"],
+    [refused(0), "unanswered"],
+    [refused(403, "organization_suspended"), "serviceSuspended"],
+  ] as const;
+  for (const [entry, endpoint, shown] of cases) {
+    for (const [answer, told] of answers) {
+      const held = tab("ent_secret");
+      const { attemptAccess, choice, follow, results } = held.endpoints;
+      follow
+        .mockResolvedValueOnce(
+          ok({ ...entry, state: "admitted", attempt_open: true }),
+        )
+        .mockResolvedValue(ok(entry));
+      attemptAccess.mockResolvedValueOnce(ok(ACCESS));
+      await held.flow.start();
+      held.endpoints[endpoint].mockResolvedValueOnce(answer);
+      await held.flow.complete("ended", true);
+      expect(held.page()).toBe(told);
+      expect(held.token()).toBe("ent_secret");
+
+      choice.mockResolvedValueOnce(ok(RESULT));
+      results.mockResolvedValueOnce(ok(RESULTS));
+      await held.flow.retry();
+      expect(held.page()).toBe(shown);
+    }
+  }
+});
+
 /** platform/candidate-interface#Result cancelled */
 test("a result cancelled at the end leaves the page with its outcomes, and the tab forgets the entry", async () => {
   const held = await offered("at_completion");
@@ -308,7 +327,7 @@ test("a result kept at the end is shown released where results are released at c
   expect(released.views.at(-1)).toEqual({
     ...ENDED,
     chosen: "kept",
-    result: { result: RESULTS.results[0], read: RESULTS },
+    result: RELEASED,
   });
 
   const later = await offered("by_staff");
@@ -324,7 +343,10 @@ test("a choice that is not answered says so and keeps the entry token, so that t
   const held = await offered("by_staff");
   held.endpoints.choose.mockResolvedValueOnce(refused(0));
   await held.flow.choose("kept");
-  expect(held.views.slice(-2)).toEqual([OFFERED, { page: "unanswered" }]);
+  expect(held.views.slice(-2)).toEqual([
+    { ...ENDED, result: "awaited" },
+    { page: "unanswered" },
+  ]);
   expect(held.token()).toBe("ent_secret");
 });
 

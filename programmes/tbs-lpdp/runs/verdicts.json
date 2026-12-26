@@ -40,7 +40,7 @@
   },
   "kinds-of-question": {
     "verdict": "met",
-    "runs": ["scores.json", "browser: five options"]
+    "runs": ["scores.json", "browser: four options"]
   },
   "minimum-time-of-a-part": {
     "verdict": "met",

@@ -4,7 +4,7 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::deliveries::{deliveries, imported, package_of_items};
+use crate::deliveries::{create, deliveries, imported, package_of_items};
 use crate::support::documents::{
     ITEM_TYPE, SECTION_TYPE, TEST_TYPE, item, item_of, item_ref, package, processed_item_of,
     processed_item_package, section, section_ref, test,
@@ -56,11 +56,7 @@ fn custom_operator_item(identifier: &str) -> String {
 /// returns the test and the problem.
 async fn refused(package: &[(String, Vec<u8>)]) -> (String, Value) {
     let (tenant, test) = imported(package).await;
-    let request = json!({ "test": test, "test_version": 1 });
-    let response = tenant
-        .client
-        .post_json("/v1/deliveries", &request, None)
-        .await;
+    let response = create(&tenant, &test, &json!({})).await;
     let answered = (response.status, response.code());
     let expected = (
         StatusCode::UNPROCESSABLE_ENTITY,
@@ -119,46 +115,54 @@ async fn a_test_whose_item_has_a_pattern_longer_than_the_runtime_compiles_is_ref
     );
 }
 
-/// An area mapping in percentages of an image whose item declares no size
-/// is resolved in the size of the image's file, which its import records:
-/// a circle at 50% across and down, its radius 10% of the 160 pixels of
-/// `mars.png`, holds the points within 16 pixels of (80, 80).
-#[tokio::test]
-async fn an_area_mapping_in_percentages_of_an_image_scores_in_the_size_of_its_file() {
-    for (point, score) in [([90, 90], 1.0), ([80, 97], 0.0)] {
-        let attempt = CandidateAttempt::start_of_package(&processed_item_package(
-            r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
-                 <qti-area-mapping default-value="0">
-                   <qti-area-map-entry shape="circle" coords="50%,50%,10%" mapped-value="1"/>
-                 </qti-area-mapping>
-               </qti-response-declaration>
-               <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#,
+/// The declarations, the body, and the response processing of an item that
+/// maps a circle at 50% across and down the image `source`, its radius 10%,
+/// to 1. The item declares no size of the image: in the 160 pixels of
+/// `mars.png`, the circle holds the points within 16 pixels of (80, 80).
+fn centre_of(source: &str) -> [String; 3] {
+    [
+        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
+             <qti-area-mapping default-value="0">
+               <qti-area-map-entry shape="circle" coords="50%,50%,10%" mapped-value="1"/>
+             </qti-area-mapping>
+           </qti-response-declaration>
+           <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#
+            .to_owned(),
+        format!(
             r#"<qti-select-point-interaction response-identifier="RESPONSE" max-choices="1">
                  <qti-prompt>Mark the centre of the planet.</qti-prompt>
-                 <img src="../images/mars.png" alt="A rust-coloured planet"/>
-               </qti-select-point-interaction>"#,
-            r#"<qti-set-outcome-value identifier="SCORE">
-                 <qti-map-response-point identifier="RESPONSE"/>
-               </qti-set-outcome-value>"#,
-        ))
-        .await;
-        attempt.item().await;
-        let answer = json!({ "RESPONSE": { "base": { "point": point } } });
-        let saved = attempt.save_responses("I1", "save-1", 0, &answer).await;
-        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
-        attempt.submit("I1", 1).await;
-        attempt.end().await;
-        let result = attempt
-            .tenant
-            .client
-            .get(&format!("/v1/attempts/{}/result", attempt.id))
-            .await
-            .json();
-        assert_eq!(
-            result["items"][0]["outcomes"],
-            json!({ "SCORE": { "base": { "float": score } } }),
-            "{point:?}"
-        );
+                 <img src="{source}" alt="A rust-coloured planet"/>
+               </qti-select-point-interaction>"#
+        ),
+        r#"<qti-set-outcome-value identifier="SCORE">
+             <qti-map-response-point identifier="RESPONSE"/>
+           </qti-set-outcome-value>"#
+            .to_owned(),
+    ]
+}
+
+/// The score of `attempt`, of the item [`centre_of`] an image, for `point`.
+async fn score_of(attempt: &CandidateAttempt, point: [i32; 2]) -> Value {
+    attempt.item().await;
+    let answer = json!({ "RESPONSE": { "base": { "point": point } } });
+    let saved = attempt.save_responses("I1", "save-1", 0, &answer).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    attempt.submit("I1", 1).await;
+    attempt.end().await;
+    let path = format!("/v1/attempts/{}/result", attempt.id);
+    let result = attempt.tenant.client.get(&path).await.json();
+    result["items"][0]["outcomes"]["SCORE"]["base"]["float"].clone()
+}
+
+/// The percentages of an area mapping are resolved in the size of the
+/// image's file, which its import records.
+#[tokio::test]
+async fn an_area_mapping_in_percentages_of_an_image_scores_in_the_size_of_its_file() {
+    let [declarations, body, processing] = centre_of("../images/mars.png");
+    let package = processed_item_package(&declarations, &body, &processing);
+    for (point, score) in [([90, 90], 1.0), ([80, 97], 0.0)] {
+        let attempt = CandidateAttempt::start_of_package(&package).await;
+        assert_eq!(score_of(&attempt, point).await, json!(score), "{point:?}");
     }
 }
 
@@ -174,197 +178,99 @@ async fn an_uploaded_image_gives_its_size_to_an_area_mapping_in_percentages() {
         let root = client.create_root().await;
         let image = provatia_service_testing::content::file("images/mars.png");
         let uploaded = client
-            .upload(&root, "images/planet", "application/octet-stream", &image, None)
-            .await;
-        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
-        let item = processed_item_of(
-            "centre",
-            r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
-                 <qti-area-mapping default-value="0">
-                   <qti-area-map-entry shape="circle" coords="50%,50%,10%" mapped-value="1"/>
-                 </qti-area-mapping>
-               </qti-response-declaration>
-               <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#,
-            r#"<qti-select-point-interaction response-identifier="RESPONSE" max-choices="1">
-                 <img src="../images/planet" alt="A rust-coloured planet"/>
-               </qti-select-point-interaction>"#,
-            r#"<qti-set-outcome-value identifier="SCORE">
-                 <qti-map-response-point identifier="RESPONSE"/>
-               </qti-set-outcome-value>"#,
-        );
-        let created = client
-            .create_content(&root, "items/centre.xml", &item, None)
-            .await;
-        assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-        let test = client
-            .create_content(&root,
-                "test.xml",
-                &test("centre", &item_ref("I1", "items/centre.xml")),
+            .upload(
+                &root,
+                "images/planet",
+                "application/octet-stream",
+                &image,
                 None,
             )
             .await;
-        assert_eq!(test.status, StatusCode::CREATED, "{}", test.text());
-        test.json()["id"]
-            .as_str()
-            .expect("the test has an identifier")
-            .to_owned()
+        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+        let [declarations, body, processing] = centre_of("../images/planet");
+        let item = processed_item_of("centre", &declarations, &body, &processing);
+        client
+            .create_content(&root, "items/centre.xml", &item, None)
+            .await
+            .created_id();
+        let test = test("centre", &item_ref("I1", "items/centre.xml"));
+        client
+            .create_content(&root, "test.xml", &test, None)
+            .await
+            .created_id()
     })
     .await;
-    attempt.item().await;
-    let answer = json!({ "RESPONSE": { "base": { "point": [90, 90] } } });
-    let saved = attempt.save_responses("I1", "save-1", 0, &answer).await;
-    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
-    attempt.submit("I1", 1).await;
-    attempt.end().await;
-    let result = attempt
-        .tenant
-        .client
-        .get(&format!("/v1/attempts/{}/result", attempt.id))
-        .await
-        .json();
-    assert_eq!(
-        result["items"][0]["outcomes"],
-        json!({ "SCORE": { "base": { "float": 1.0 } } })
-    );
+    assert_eq!(score_of(&attempt, [90, 90]).await, json!(1.0));
 }
 
 /// kernel/deliveries#Vendor-defined interaction
-#[tokio::test]
-async fn a_test_whose_items_use_custom_interactions_is_refused_naming_each_use() {
-    let (_, problem) = refused(&package_of_items(&[
-        item("q1", "Red planet", None),
-        custom_interaction_item("q2"),
-        custom_interaction_item("q7"),
-    ]))
-    .await;
-    assert_eq!(
-        problem["errors"],
-        json!([
-            {
-                "file": "items/item-2.xml",
-                "line": 6,
-                "column": 5,
-                "detail": "the item q2 uses a qti-custom-interaction whose behaviour a vendor defines"
-            },
-            {
-                "file": "items/item-3.xml",
-                "line": 6,
-                "column": 5,
-                "detail": "the item q7 uses a qti-custom-interaction whose behaviour a vendor defines"
-            }
-        ])
-    );
-}
-
 /// kernel/deliveries#Vendor-defined operator
+/// kernel/deliveries#Selection by a vendor's algorithm
 #[tokio::test]
-async fn a_test_whose_item_scores_by_a_custom_operator_is_refused_naming_the_use() {
-    let (_, problem) = refused(&package_of_items(&[
-        item("q1", "Red planet", None),
-        custom_operator_item("q4"),
-    ]))
-    .await;
-    assert_eq!(
-        problem["errors"],
-        json!([{
-            "file": "items/item-2.xml",
-            "line": 12,
-            "column": 7,
-            "detail": "the item q4 uses a qti-custom-operator whose behaviour a vendor defines"
-        }])
-    );
-}
-
-#[tokio::test]
-async fn a_test_whose_section_document_uses_a_custom_operator_is_refused_naming_the_document() {
-    let members = r#"<qti-pre-condition><qti-custom-operator class="org.example.Orbit"/></qti-pre-condition>
-  <qti-assessment-item-ref identifier="q2" href="../items/q2.xml"/>"#;
-    let references = format!(
-        "{}{}",
-        item_ref("q1", "items/q1.xml"),
-        section_ref("M", "sections/moons.xml")
-    );
-    let (_, problem) = refused(&package(&[
-        (
-            TEST_TYPE,
-            "test.xml".to_owned(),
-            test("planets", &references),
-        ),
+async fn a_test_is_refused_naming_each_use_of_what_a_vendor_defines_in_each_document() {
+    let items = [
+        ("q1", item("q1", "Red planet", None)),
+        ("q2", custom_interaction_item("q2")),
+        ("q4", custom_operator_item("q4")),
+        ("q7", custom_interaction_item("q7")),
+    ];
+    let mut members =
+        r#"<qti-selection select="1" xmlns:v="urn:example:vendor" v:strategy="balanced"/>"#
+            .to_owned();
+    for (identifier, _) in &items {
+        members += &item_ref(identifier, &format!("items/{identifier}.xml"));
+    }
+    members += &section_ref("M", "sections/moons.xml");
+    let moons = r#"<qti-pre-condition><qti-custom-operator class="org.example.Orbit"/></qti-pre-condition>
+  <qti-assessment-item-ref identifier="q8" href="../items/q1.xml"/>"#;
+    let mut resources = vec![
+        (TEST_TYPE, "test.xml".to_owned(), test("planets", &members)),
         (
             SECTION_TYPE,
             "sections/moons.xml".to_owned(),
-            section("M", "Moons", members),
+            section("M", "Moons", moons),
         ),
-        (
-            ITEM_TYPE,
-            "items/q1.xml".to_owned(),
-            item("q1", "Red planet", None),
-        ),
-        (
-            ITEM_TYPE,
-            "items/q2.xml".to_owned(),
-            item("q2", "Moons", None),
-        ),
-    ]))
-    .await;
-    assert_eq!(
-        problem["errors"],
-        json!([{
-            "file": "sections/moons.xml",
-            "line": 2,
-            "column": 22,
-            "detail": "the section M uses a qti-custom-operator whose behaviour a vendor defines"
-        }])
-    );
-}
+    ];
+    for (identifier, text) in items {
+        resources.push((ITEM_TYPE, format!("items/{identifier}.xml"), text));
+    }
 
-/// kernel/deliveries#Selection by a vendor's algorithm
-#[tokio::test]
-async fn a_test_that_selects_by_a_vendors_algorithm_is_refused_naming_the_selection() {
-    let members = format!(
-        r#"<qti-selection select="1" xmlns:v="urn:example:vendor" v:strategy="balanced"/>
-      {}{}"#,
-        item_ref("q1", "items/q1.xml"),
-        item_ref("q2", "items/q2.xml")
-    );
-    let (tenant, test) = imported(&package(&[
-        (TEST_TYPE, "test.xml".to_owned(), test("planets", &members)),
+    let (_, problem) = refused(&package(&resources)).await;
+
+    let uses = [
+        ("test.xml", 4, 7, "the test planets", "qti-selection"),
         (
-            ITEM_TYPE,
-            "items/q1.xml".to_owned(),
-            item("q1", "Red planet", None),
+            "items/q2.xml",
+            6,
+            5,
+            "the item q2",
+            "qti-custom-interaction",
+        ),
+        ("items/q4.xml", 12, 7, "the item q4", "qti-custom-operator"),
+        (
+            "items/q7.xml",
+            6,
+            5,
+            "the item q7",
+            "qti-custom-interaction",
         ),
         (
-            ITEM_TYPE,
-            "items/q2.xml".to_owned(),
-            item("q2", "Moons", None),
+            "sections/moons.xml",
+            2,
+            22,
+            "the section M",
+            "qti-custom-operator",
         ),
-    ]))
-    .await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
-    assert_eq!(
-        (response.status, response.code()),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            json!("content_not_deliverable")
-        )
-    );
-    assert_eq!(
-        response.json()["errors"],
-        json!([{
-            "file": "test.xml",
-            "line": 4,
-            "column": 7,
-            "detail": "the test planets uses a qti-selection whose behaviour a vendor defines"
-        }])
-    );
+    ]
+    .map(|(file, line, column, holder, element)| {
+        json!({
+            "file": file,
+            "line": line,
+            "column": column,
+            "detail": format!("{holder} uses a {element} whose behaviour a vendor defines"),
+        })
+    });
+    assert_eq!(problem["errors"], json!(uses));
 }
 
 /// kernel/deliveries#Test using elective features
@@ -426,15 +332,8 @@ async fn a_test_with_a_portable_custom_interaction_a_templated_item_and_branch_r
         ),
     ]))
     .await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
-    assert_eq!(response.status, StatusCode::CREATED, "{}", response.json());
+    let created = create(&tenant, &test, &json!({})).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
 }
 
 #[tokio::test]
@@ -445,13 +344,6 @@ async fn a_test_whose_two_references_share_one_item_file_is_delivered() {
         r#"identifier="I2" href="items/item-1.xml""#,
     ))
     .await;
-    let response = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1 }),
-            None,
-        )
-        .await;
-    assert_eq!(response.status, StatusCode::CREATED, "{}", response.text());
+    let created = create(&tenant, &test, &json!({})).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
 }

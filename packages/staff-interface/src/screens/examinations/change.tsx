@@ -12,9 +12,10 @@ import type {
 } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { request } from "../../api/api.ts";
 import { useLoaded } from "../../api/loading.ts";
+import { disputed, rebased } from "../../api/merge-patch.ts";
 import { type Read, useOperation } from "../../api/operation.ts";
+import { changedAt } from "../../api/refusal.tsx";
 import { Button, Popover } from "../../components/index.ts";
 import { needRules } from "../../forms/access-needs/needs.ts";
 import { Restorable, useSentDraft } from "../../forms/drafts.tsx";
@@ -30,19 +31,18 @@ import { type Offered, useOffered } from "./offered.ts";
 import { SavedForm } from "./saved-form.tsx";
 import { TestChoice } from "./sentence.tsx";
 import { SettingsFields } from "./settings/fields.tsx";
-import type { FieldsProps } from "./settings/group.tsx";
-import {
-  LostCohortScores,
-  OfferFields,
-  TitleField,
-} from "./settings/offer.tsx";
+import { FixedSettings } from "./settings/fixed.tsx";
+import { type FieldsProps, usePermitted } from "./settings/group.tsx";
+import { LostWithTest, OfferFields, TitleField } from "./settings/offer.tsx";
 import { OFFERED_NEEDS } from "./settings/question-screen.tsx";
 import { settingsRules } from "./settings/rules.ts";
 import {
-  asPermitted,
   changeOf,
+  membersOf,
   type Settings,
   settingsOf,
+  withFixed,
+  withTest,
 } from "./settings/settings.ts";
 import { WindowFields } from "./settings/times.tsx";
 
@@ -59,7 +59,7 @@ function DraftOffer({
   readonly onChoose: (test: Test) => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
-  const { test, test_title: title = "", cohort_scores: scores } = examination;
+  const { test_title: title = "" } = examination;
   const { settings } = fields;
   return (
     <>
@@ -71,9 +71,7 @@ function DraftOffer({
           </Popover>
         </div>
       </div>
-      <LostCohortScores
-        count={settings.test === test ? 0 : (scores?.length ?? 0)}
-      />
+      <LostWithTest before={settingsOf(examination)} test={settings.test} />
       <OfferFields
         key={settings.test}
         {...fields}
@@ -92,25 +90,11 @@ interface ChangedExamination {
   readonly tag: string | undefined;
   /** The test chosen in place of the one it offers. */
   readonly chosen: Test | undefined;
-}
-
-/**
- * `settings`, changed from those of `before`, as the same changes of those
- * of `now`.
- */
-function rebased(
-  settings: Settings,
-  before: Settings,
-  now: Settings,
-): Settings {
-  const isChanged = (name: keyof Settings) =>
-    JSON.stringify(settings[name]) !== JSON.stringify(before[name]);
-  return Object.fromEntries(
-    (Object.keys(now) as (keyof Settings)[]).map((name) => [
-      name,
-      isChanged(name) ? settings[name] : now[name],
-    ]),
-  ) as unknown as Settings;
+  /**
+   * The JSON pointers of what somebody else changed too, before `held` was
+   * read.
+   */
+  readonly changed?: readonly string[];
 }
 
 /** The form that changes the settings of `examination`. */
@@ -145,29 +129,48 @@ function ChangeForm({
       chosen: undefined,
     },
   );
-  // Refused for a colleague's change, the settings are changed over the
-  // examination as it is read again.
+  // Refused for a colleague's change, or entered before a publication, a close,
+  // or a release, the settings are changed over the examination as it is now.
   if (
-    saving.refusal?.status === 412 &&
-    read.tag !== undefined &&
-    read.tag !== draft.tag
+    examination.state !== draft.held.state ||
+    examination.first_released_at !== draft.held.first_released_at ||
+    (saving.refusal?.status === 412 &&
+      read.tag !== undefined &&
+      read.tag !== draft.tag)
   ) {
+    const now = settingsOf(examination);
     setDraft({
       ...draft,
-      settings: rebased(
-        draft.settings,
-        settingsOf(draft.held),
-        settingsOf(examination),
+      settings: withFixed(
+        rebased(draft.settings, settingsOf(draft.held), now),
+        examination,
       ),
       held: examination,
       tag: read.tag,
+      changed: disputed(
+        membersOf(draft.settings),
+        membersOf(settingsOf(draft.held)),
+        membersOf(now),
+      ),
     });
   }
-  const { settings, held, chosen } = draft;
+  const { settings, held, chosen, changed = [] } = draft;
+  const permitted = usePermitted(settings, scopes);
   const { offered, isDrawn } = useOffered(settings, chosen);
+  const body = changeOf(settings, held);
   const rules = {
     ...settingsRules(settings, areaStrings, held.room_hours),
     ...needRules(saving.refusal, OFFERED_NEEDS, needs),
+    ...Object.fromEntries(
+      changed
+        .filter((pointer) => (pointer.split("/")[1] ?? "") in body)
+        .map((pointer) => [
+          changedAt(pointer),
+          strings.changedMeanwhile(
+            pointer === "/title" ? held.title : undefined,
+          ),
+        ]),
+    ),
   };
   const fields = {
     settings,
@@ -176,40 +179,21 @@ function ChangeForm({
     onChange: (changed: Settings) => {
       setDraft({
         ...draft,
-        settings:
-          examination.state === "draft"
-            ? asPermitted(changed, settings, scopes)
-            : changed,
+        settings: examination.state === "draft" ? permitted(changed) : changed,
       });
     },
   };
   const { state } = examination;
 
   const send = async () => {
-    const body = changeOf(settings, held);
     const path = `/v1/examinations/${examination.id}`;
-    // Refused for a change, which may be this one, whose answer was lost.
-    let isAsEntered = false;
-    const renew = async () => {
-      const now = await request<ExaminationInFull>("GET", path);
-      if (now.ok) {
-        const found = settingsOf(now.value);
-        isAsEntered =
-          JSON.stringify(rebased(settings, settingsOf(held), found)) ===
-          JSON.stringify(found);
-      }
-      if (!isAsEntered) {
-        await read.renew();
-      }
-    };
     const isSaved =
       Object.keys(body).length === 0 ||
       (await saving.send<Examination>("PATCH", path, {
         body,
         mediaType: "application/merge-patch+json",
-        changes: { tag: draft.tag, renew },
-      })) !== undefined ||
-      isAsEntered;
+        changes: { ...read, tag: draft.tag },
+      })) !== undefined;
     if (isSaved) {
       say(strings.saved);
       navigate(`/examinations/${examination.id}`);
@@ -221,41 +205,47 @@ function ChangeForm({
     return null;
   }
   return (
-    <SavedForm
-      operation={saving}
-      rules={rules}
-      layout="column"
-      isSaving={isSaving}
-      buttons={
-        <Button variant="primary" type="submit">
-          {strings.save}
-        </Button>
-      }
-      onSubmit={() => save(send)}
-    >
-      <TitleField {...fields} />
-      {state === "draft" ? (
-        <DraftOffer
+    <>
+      <SavedForm
+        operation={saving}
+        rules={rules}
+        layout="column"
+        isSaving={isSaving}
+        buttons={
+          <Button variant="primary" type="submit">
+            {strings.save}
+          </Button>
+        }
+        onSubmit={() => save(send)}
+      >
+        <TitleField {...fields} />
+        {state === "draft" ? (
+          <DraftOffer
+            {...fields}
+            examination={examination}
+            offered={offered}
+            onChoose={(test) => {
+              setDraft({
+                ...draft,
+                chosen: test,
+                settings: withTest(settings, settingsOf(held), test),
+              });
+            }}
+          />
+        ) : null}
+        {state === "closed" ? null : <WindowFields {...fields} />}
+        <SettingsFields
           {...fields}
           examination={examination}
           offered={offered}
-          onChoose={(test) => {
-            setDraft({
-              ...draft,
-              chosen: test,
-              settings: { ...settings, test: test.id, version: test.version },
-            });
-          }}
+          scopes={scopes}
         />
-      ) : null}
-      {state === "closed" ? null : <WindowFields {...fields} />}
-      <SettingsFields
-        {...fields}
+      </SavedForm>
+      <FixedSettings
         examination={examination}
-        offered={offered}
-        scopes={scopes}
+        parts={offered.test?.parts ?? []}
       />
-    </SavedForm>
+    </>
   );
 }
 
@@ -300,7 +290,7 @@ export function ChangeExamination({
               offered
             )}
           </p>
-          {state === "draft" ? null : <p>{words.changePurpose[state]}</p>}
+          {state === "closed" ? <p>{words.changePurpose}</p> : null}
         </>
       }
     >

@@ -16,7 +16,7 @@ use super::event_type::EventType;
 use super::{LogReadError, RecordedEvent};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::authorized;
+use crate::api::change::authorized_transaction;
 use crate::api::problem::ApiError;
 use crate::organizations;
 
@@ -128,7 +128,7 @@ pub(crate) async fn list(
 ) -> Result<Json<EventPage>, ApiError> {
     let Query(query) = query?;
     let organization = authenticated.organization();
-    let (mut transaction, _) = authorized(
+    let (mut transaction, _) = authorized_transaction(
         &pool,
         organization,
         authenticated.actor(),

@@ -13,12 +13,14 @@ use provatia_qti::{ExternalScored, Identifier, OutcomeDeclaration};
 use serde::Deserialize;
 use uuid::Uuid;
 
+use super::documents::Measure;
 use super::item_summary::ItemSummary;
+#[cfg(doc)]
+use super::objects::Hold;
 use super::roots::{self, PathHolder};
 use super::{Location, modules, referrers, topics};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
-use crate::database::locks::{self, LockKey, LockMode};
-use crate::database::{Transaction, tenant_transaction, violated_unique_constraint};
+use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TenantId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -80,7 +82,7 @@ pub(super) fn version_number(name: &str, value: Option<String>) -> Result<Option
 }
 
 /// A content version as stored, without its document.
-#[derive(Debug, sqlx::FromRow)]
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub(super) struct StoredVersion {
     /// The content object.
     pub(super) id: Uuid,
@@ -89,8 +91,16 @@ pub(super) struct StoredVersion {
     /// Where it is.
     #[sqlx(flatten)]
     pub(super) location: Location,
-    /// The size of its document, in bytes.
-    pub(super) bytes: i64,
+    /// What its document takes.
+    #[sqlx(flatten)]
+    pub(super) measure: Measure,
+}
+
+impl StoredVersion {
+    /// The content object, and the number of the version.
+    pub(super) fn key(&self) -> (Uuid, i32) {
+        (self.id, self.version)
+    }
 }
 
 /// What a path of a root holds: the latest version of a content object
@@ -143,17 +153,13 @@ pub(super) struct ExportedVersion {
 /// and where it was stored.
 #[derive(Debug, sqlx::FromRow)]
 pub(super) struct VersionSize {
-    /// The content object.
-    pub(super) id: Uuid,
-    /// The number of the version, counted from 1.
-    pub(super) version: i32,
+    /// The version, with where it was stored.
+    #[sqlx(flatten)]
+    pub(super) stored: StoredVersion,
     /// The kind of the content object.
     pub(super) kind: ContentKind,
     /// The QTI identifier of the content object.
     pub(super) qti_identifier: String,
-    /// Where it was stored.
-    #[sqlx(flatten)]
-    pub(super) location: Location,
     /// The size of the document, in bytes.
     pub(super) bytes: i64,
 }
@@ -193,6 +199,8 @@ pub(super) struct NewVersion<'d> {
     pub(super) scorers: Vec<&'static str>,
     /// The document as submitted.
     pub(super) document: &'d str,
+    /// What the document takes.
+    pub(super) measure: Measure,
     /// The paths within its root that it refers to other content by, unless
     /// it is a test, whose versions pin what they refer to.
     pub(super) references: BTreeSet<String>,
@@ -230,48 +238,52 @@ pub(super) fn scorers(outcomes: &[OutcomeDeclaration]) -> Vec<&'static str> {
         .collect()
 }
 
-/// Stores `new` as version 1 of a new content object at `location`.
+/// Stores `new` as the next version of its content object at `location`,
+/// the first of an object the tenant lacks, returning the version's number.
+///
+/// # Errors
+///
+/// Refuses a QTI identifier that another content object of the kind has.
 pub(super) async fn insert(
     transaction: &mut Transaction,
     tenant: TenantId,
     location: &Location,
     new: NewDocument<'_>,
-) -> Result<(), ApiError> {
-    locks::lock(
-        transaction,
-        &[LockKey::QtiIdentifier(
-            tenant,
-            new.id.kind.noun(),
-            new.qti_identifier,
-        )],
-        LockMode::Exclusive,
-    )
-    .await?;
+) -> Result<i32, ApiError> {
+    let id = new.id.uuid;
     let object = NewObject {
         id: new.id,
         qti_identifier: new.qti_identifier,
         title: new.version.title,
         item: new.version.item.as_ref(),
     };
-    insert_objects(transaction, tenant, &[object])
-        .await
-        .map_err(|error| match violated_unique_constraint(&error) {
-            Some("content_objects_qti_identifier") => {
-                identifier_in_use(new.id.kind, new.qti_identifier.as_str())
-            }
-            _ => error.into(),
-        })?;
-    let first = (new.id.uuid, 1);
-    insert_version(transaction, tenant, first, location, new.version).await
+    let stored = store_objects(transaction, tenant, &[object]).await?;
+    let version = stored
+        .into_iter()
+        .find_map(|(held, version)| (held == id).then_some(version))
+        .ok_or_else(|| identifier_in_use(new.id.kind, new.qti_identifier.as_str()))?;
+    roots::insert_path(transaction, tenant, location, PathHolder::Content(id)).await?;
+    let numbered = NumberedVersion {
+        id,
+        version,
+        path: &location.path,
+        new: new.version,
+    };
+    insert_versions(transaction, tenant, location.root, &[numbered]).await?;
+    Ok(version)
 }
 
-/// Stores each of `objects`, new content objects without a version, whose
-/// QTI identifiers the transaction holds locked.
-pub(super) async fn insert_objects(
+/// Stores each of `objects` that the tenant lacks, by kind and QTI
+/// identifier, and gives one that it has what the new version says of it,
+/// returning the identifier of each and the number of its next version, in
+/// their order. The transaction holds each as [`Hold::Changed`] states, taken
+/// in that order, so that two that give theirs in one order cannot each wait
+/// for the other.
+pub(super) async fn store_objects(
     transaction: &mut Transaction,
     tenant: TenantId,
     objects: &[NewObject<'_>],
-) -> Result<(), sqlx::Error> {
+) -> Result<Vec<(Uuid, i32)>, sqlx::Error> {
     let mut ids = Vec::with_capacity(objects.len());
     let mut kinds = Vec::with_capacity(objects.len());
     let mut identifiers = Vec::with_capacity(objects.len());
@@ -288,13 +300,19 @@ pub(super) async fn insert_objects(
     }
     // Who scores a test is known once its pins are stored.
     sqlx::query(
-        "INSERT INTO content_objects
+        "INSERT INTO content_objects AS held
              (tenant_id, content_id, kind, qti_identifier, title, interactions, maximum_score, external_scored)
          SELECT $1, object.content_id, object.kind, object.qti_identifier, object.title,
                 string_to_array(object.interactions, E'\\x1f'), object.maximum_score,
                 CASE object.kind WHEN 'test' THEN '{}'::text[] END
-         FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::float8[])
-              AS object (content_id, kind, qti_identifier, title, interactions, maximum_score)",
+         FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::float8[]) WITH ORDINALITY
+              AS object (content_id, kind, qti_identifier, title, interactions, maximum_score, place)
+         ORDER BY object.place
+         ON CONFLICT (tenant_id, qti_identifier, kind) DO UPDATE
+             SET title = excluded.title, interactions = excluded.interactions,
+                 maximum_score = excluded.maximum_score
+             WHERE (held.title, held.interactions, held.maximum_score)
+                   IS DISTINCT FROM (excluded.title, excluded.interactions, excluded.maximum_score)",
     )
     .bind(tenant.uuid())
     .bind(&ids)
@@ -305,7 +323,18 @@ pub(super) async fn insert_objects(
     .bind(&maxima)
     .execute(&mut **transaction)
     .await?;
-    Ok(())
+    // By a statement of its own, which sees what a request that held an object
+    // before this one stored.
+    sqlx::query_as(
+        "SELECT o.content_id, (SELECT coalesce(max(v.version), 0) + 1 FROM content_versions v
+                               WHERE v.content_id = o.content_id)
+         FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS stored (kind, qti_identifier, place)
+         JOIN content_objects o USING (kind, qti_identifier) ORDER BY stored.place",
+    )
+    .bind(&kinds)
+    .bind(&identifiers)
+    .fetch_all(&mut **transaction)
+    .await
 }
 
 /// `names` with a unit separator between them, which no text of XML holds,
@@ -314,69 +343,8 @@ fn joined(names: &[impl Borrow<str>]) -> String {
     names.join("\u{1f}")
 }
 
-/// Stores `new` as the next version of the content object `id` at
-/// `location`, returning the version's number. Versions of one object are
-/// numbered one at a time, so two requests cannot take the same number.
-pub(super) async fn insert_next(
-    transaction: &mut Transaction,
-    tenant: TenantId,
-    id: Uuid,
-    location: &Location,
-    new: NewVersion<'_>,
-) -> Result<i32, ApiError> {
-    let version = take_numbers(transaction, &[id])
-        .await?
-        .remove(&id)
-        .ok_or_else(|| ApiError::unusable_stored("content", "a content object has no version"))?;
-    insert_version(transaction, tenant, (id, version), location, new).await?;
-    Ok(version)
-}
-
-/// The number of the next version of each of `ids`, content objects the
-/// tenant has, which no other request takes before the transaction ends.
-pub(super) async fn take_numbers(
-    transaction: &mut Transaction,
-    ids: &[Uuid],
-) -> Result<BTreeMap<Uuid, i32>, sqlx::Error> {
-    let keys: Vec<LockKey<'_>> = ids.iter().copied().map(LockKey::VersionNumbers).collect();
-    locks::lock(transaction, &keys, LockMode::Exclusive).await?;
-    let next: Vec<(Uuid, i32)> = sqlx::query_as(
-        "SELECT content_id, max(version) + 1 FROM content_versions
-         WHERE content_id = ANY($1) GROUP BY content_id",
-    )
-    .bind(ids)
-    .fetch_all(&mut **transaction)
-    .await?;
-    Ok(next.into_iter().collect())
-}
-
-/// The content object of each of `declared`, a kind and a QTI identifier,
-/// that the tenant has, by the kind's noun and the QTI identifier.
-pub(super) async fn list_by_qti_identifiers(
-    transaction: &mut Transaction,
-    declared: &[(ContentKind, &Identifier)],
-) -> Result<BTreeMap<(&'static str, String), Uuid>, sqlx::Error> {
-    let (kinds, identifiers): (Vec<ContentKind>, Vec<&str>) = declared
-        .iter()
-        .map(|(kind, identifier)| (*kind, identifier.as_str()))
-        .unzip();
-    let held: Vec<(ContentKind, String, Uuid)> = sqlx::query_as(
-        "SELECT o.kind, o.qti_identifier, o.content_id FROM content_objects o
-         JOIN unnest($1::text[], $2::text[]) AS declared (kind, qti_identifier) USING (kind, qti_identifier)",
-    )
-    .bind(&kinds)
-    .bind(&identifiers)
-    .fetch_all(&mut **transaction)
-    .await?;
-    Ok(held
-        .into_iter()
-        .map(|(kind, identifier, id)| ((kind.noun(), identifier), id))
-        .collect())
-}
-
 /// Stores each of `versions`, the latest of its content object, in `root`,
-/// whose paths [`roots`] places, and gives each object its version's title,
-/// references, and what a list says of an item.
+/// whose paths [`roots`] places, and gives each object its references.
 pub(super) async fn insert_versions(
     transaction: &mut Transaction,
     tenant: TenantId,
@@ -387,9 +355,9 @@ pub(super) async fn insert_versions(
     let mut numbers = Vec::with_capacity(versions.len());
     let mut paths = Vec::with_capacity(versions.len());
     let mut titles = Vec::with_capacity(versions.len());
-    let mut interactions = Vec::with_capacity(versions.len());
-    let mut maxima = Vec::with_capacity(versions.len());
     let mut documents = Vec::with_capacity(versions.len());
+    let mut memory = Vec::with_capacity(versions.len());
+    let mut text_bytes = Vec::with_capacity(versions.len());
     let mut scorers = Vec::with_capacity(versions.len());
     let mut key_faults = Vec::with_capacity(versions.len());
     let mut materials = Vec::with_capacity(versions.len());
@@ -400,9 +368,10 @@ pub(super) async fn insert_versions(
         paths.push(version.path);
         titles.push(version.new.title);
         let item = version.new.item.as_ref();
-        interactions.push(item.map(|item| joined(&item.interactions)));
-        maxima.push(item.and_then(|item| item.maximum_score));
         documents.push(version.new.document);
+        let measure = version.new.measure;
+        memory.push(i64::try_from(measure.memory).unwrap_or(i64::MAX));
+        text_bytes.push(i64::try_from(measure.text_bytes).unwrap_or(i64::MAX));
         scorers.push(joined(&version.new.scorers));
         key_faults.push(item.and_then(|item| item.key_fault));
         materials.push(item.map_or_default(|item| joined(&item.companion_materials)));
@@ -410,14 +379,15 @@ pub(super) async fn insert_versions(
     }
     sqlx::query(
         "INSERT INTO content_versions
-             (tenant_id, root_id, content_id, version, path, title, document, external_scored, key_fault,
-              companion_materials, imported)
+             (tenant_id, root_id, content_id, version, path, title, document, memory, external_scored,
+              key_fault, companion_materials, imported, text_bytes)
          SELECT $1, $2, version.content_id, version.version, version.path, version.title, version.document,
-                string_to_array(version.scorers, E'\\x1f'), version.key_fault,
-                string_to_array(version.materials, E'\\x1f'), version.imported
-         FROM unnest($3::uuid[], $4::integer[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[],
-                     $10::text[], $11::boolean[])
-              AS version (content_id, version, path, title, document, scorers, key_fault, materials, imported)",
+                version.memory, string_to_array(version.scorers, E'\\x1f'), version.key_fault,
+                string_to_array(version.materials, E'\\x1f'), version.imported, version.text_bytes
+         FROM unnest($3::uuid[], $4::integer[], $5::text[], $6::text[], $7::text[], $8::bigint[], $9::text[],
+                     $10::text[], $11::text[], $12::boolean[], $13::bigint[])
+              AS version (content_id, version, path, title, document, memory, scorers, key_fault, materials,
+                          imported, text_bytes)",
     )
     .bind(tenant.uuid())
     .bind(root.uuid())
@@ -426,27 +396,12 @@ pub(super) async fn insert_versions(
     .bind(&paths)
     .bind(&titles)
     .bind(&documents)
+    .bind(&memory)
     .bind(&scorers)
     .bind(&key_faults)
     .bind(&materials)
     .bind(&imported)
-    .execute(&mut **transaction)
-    .await?;
-    sqlx::query(
-        "UPDATE content_objects AS held SET title = version.title,
-                interactions = string_to_array(version.interactions, E'\\x1f'),
-                maximum_score = version.maximum_score
-         FROM unnest($1::uuid[], $2::text[], $3::text[], $4::float8[])
-              AS version (content_id, title, interactions, maximum_score)
-         WHERE held.content_id = version.content_id
-           AND (held.title, held.interactions, held.maximum_score)
-               IS DISTINCT FROM
-               (version.title, string_to_array(version.interactions, E'\\x1f'), version.maximum_score)",
-    )
-    .bind(&ids)
-    .bind(&titles)
-    .bind(&interactions)
-    .bind(&maxima)
+    .bind(&text_bytes)
     .execute(&mut **transaction)
     .await?;
     referrers::replace(transaction, tenant, root, versions).await
@@ -467,19 +422,6 @@ pub(super) async fn load_qti_identifier(
     .await
 }
 
-/// Those of `ids`, content objects, that the tenant has.
-pub(super) async fn list_held(
-    transaction: &mut Transaction,
-    ids: &[Uuid],
-) -> Result<BTreeSet<Uuid>, sqlx::Error> {
-    let held: Vec<Uuid> =
-        sqlx::query_scalar("SELECT content_id FROM content_objects WHERE content_id = ANY($1)")
-            .bind(ids)
-            .fetch_all(&mut **transaction)
-            .await?;
-    Ok(held.into_iter().collect())
-}
-
 /// The size of each of `versions`, a content object and the number of its
 /// version, that the tenant has.
 pub(super) async fn list_sizes(
@@ -488,8 +430,8 @@ pub(super) async fn list_sizes(
 ) -> Result<Vec<VersionSize>, sqlx::Error> {
     let (ids, numbers): (Vec<Uuid>, Vec<i32>) = versions.iter().copied().unzip();
     sqlx::query_as(
-        "SELECT v.content_id AS id, v.version, o.kind, o.qti_identifier, v.root_id, v.path,
-                octet_length(v.document)::bigint AS bytes
+        "SELECT v.content_id AS id, v.version, o.kind, o.qti_identifier, v.root_id, v.path, v.memory,
+                v.text_bytes, octet_length(v.document)::bigint AS bytes
          FROM content_versions v
          JOIN unnest($1::uuid[], $2::integer[]) AS listed (content_id, version) USING (content_id, version)
          JOIN content_objects o ON o.tenant_id = v.tenant_id AND o.content_id = v.content_id",
@@ -590,8 +532,7 @@ pub(super) async fn list_by_paths(
         .unzip();
     sqlx::query_as(
         "SELECT p.root_id AS held_root, p.path AS held_path, o.kind,
-                v.content_id AS id, v.version, v.root_id, v.path,
-                octet_length(v.document)::bigint AS bytes
+                v.content_id AS id, v.version, v.root_id, v.path, v.memory, v.text_bytes
          FROM unnest($1::uuid[], $2::text[]) AS named (root_id, path)
          JOIN root_paths p USING (root_id, path)
          JOIN content_objects o ON o.tenant_id = p.tenant_id AND o.content_id = p.content_id
@@ -707,27 +648,6 @@ pub(super) async fn load(
 /// The response with a stored document.
 pub(super) fn xml_response(document: String) -> Response {
     ([(header::CONTENT_TYPE, "application/xml")], document).into_response()
-}
-
-/// Stores `new` as version `version` of the content object `id` at
-/// `location`, which the object may hold already.
-async fn insert_version(
-    transaction: &mut Transaction,
-    tenant: TenantId,
-    (id, version): (Uuid, i32),
-    location: &Location,
-    new: NewVersion<'_>,
-) -> Result<(), ApiError> {
-    roots::insert_path(transaction, tenant, location, PathHolder::Content(id)).await?;
-    let path = &location.path;
-    let numbered = NumberedVersion {
-        id,
-        version,
-        path,
-        new,
-    };
-    insert_versions(transaction, tenant, location.root, &[numbered]).await?;
-    Ok(())
 }
 
 /// A row [`list_exported`] reads.

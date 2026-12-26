@@ -20,6 +20,7 @@ import {
   buttonOf,
   drawn,
   press,
+  refused,
   settle,
   shownButton,
   showScreen,
@@ -337,50 +338,32 @@ test("an item moves to a section that is no question set, and giving up its move
   expect(document.activeElement).toBe(buttonOf(host, opener));
 });
 
-test("a preview started again and refused gives the focus to the heading", async () => {
+test("a preview started again with its options and refused gives the focus to the heading", async () => {
   const words = ITEM_BANK.itemBank;
   let isRefused = false;
-  const fetching = vi.spyOn(window, "fetch").mockImplementation((input) =>
-    Promise.resolve(
-      (input instanceof Request ? input.url : String(input)).includes(
-        "/description",
-      )
-        ? Response.json({ title: "Mars" })
-        : isRefused
-          ? Response.json(
-              {
-                type: "about:blank",
-                title: "Unprocessable Content",
-                status: 422,
-                code: "invalid_request",
-                detail: "a context variable has no value",
-                errors: [
-                  { field: "/context_variables", detail: "has no value" },
-                ],
-              },
-              {
-                status: 422,
-                headers: { "content-type": "application/problem+json" },
-              },
-            )
-          : Response.json({
-              id: "prv_1",
-              kernel_url: window.location.origin,
-              attempt: "att_1",
-              token: "token",
-            }),
-    ),
+  answerRequests((path) =>
+    path.endsWith("/description")
+      ? { title: "Mars", declares_context: true }
+      : isRefused
+        ? refused(422, "content_not_deliverable")
+        : { id: "prv_1", kernel_url: window.location.origin },
   );
-  try {
-    const host = showMain(<PreviewScreen id="itm_1" version={1} />);
-    await expect.poll(() => host.querySelector(".staff-player")).not.toBeNull();
-    isRefused = true;
-    await pressFocused(host, words.previewAgain);
-    await shownButton(host, words.previewStart);
-    await expect.poll(focused).toBe(`H1 ${words.previewTitle("Mars")}`);
-  } finally {
-    fetching.mockRestore();
+  const host = showMain(<PreviewScreen id="tst_1" version={1} />);
+  const player = () => host.querySelector(".staff-player");
+  await expect.poll(player).not.toBeNull();
+  press(buttonOf(host, words.previewOptions));
+  await shownButton(host, words.previewStart);
+  const environment = host.querySelector("[name=environment_identifier]");
+  if (environment === null) {
+    throw new Error("no field takes an environment identifier");
   }
+  await userEvent.fill(environment, "room");
+  press(buttonOf(host, words.previewStart));
+  await expect.poll(player).not.toBeNull();
+  isRefused = true;
+  await pressFocused(host, words.previewAgain);
+  await shownButton(host, words.previewStart);
+  await expect.poll(focused).toBe(`H1 ${words.previewTitle("Mars")}`);
 });
 
 /** platform/staff-interface/candidates#Removal of needs that is not taken back */

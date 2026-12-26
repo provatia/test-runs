@@ -28,21 +28,23 @@ use provatia_service_testing::{LocalServer, StandIn, free_address};
 use reqwest::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, RETRY_AFTER};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use sqlx::PgPool;
 use time::OffsetDateTime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::{Notify, Semaphore};
 use uuid::Uuid;
 
+use crate::following::Followed;
 use crate::instance::results::{final_results, kernel_with_results};
-use crate::instance::{Answer, Instance, SendChecked};
+use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked};
 use crate::support::{published_entries, published_on, rank_by_scores, staff_member_id};
 
 /// The attempt the tests' entry is admitted to.
-const ATTEMPT: &str = "att_01m92pkxq2ebc9va3d6mefk9v4";
+pub(crate) const ATTEMPT: &str = "att_01m92pkxq2ebc9va3d6mefk9v4";
 
 /// The delivery of the tests' examination.
-const DELIVERY: &str = "dlv_01m92pkxq2ebc9va3d6mefk9v4";
+pub(crate) const DELIVERY: &str = "dlv_01m92pkxq2ebc9va3d6mefk9v4";
 
 /// An item of its test.
 const ITEM: &str = "itm_01m92px12tetsrnqd61a3davm3";
@@ -61,7 +63,7 @@ pub(crate) fn refusal(status: StatusCode, code: &str) -> Response {
 }
 
 /// Enters with `access_code` on `instance`, and returns the entry token.
-async fn enter(instance: &Instance, access_code: &str) -> String {
+pub(crate) async fn enter(instance: &Instance, access_code: &str) -> String {
     let entered = instance.enter(&access_code).await;
     assert_eq!(entered.status(), StatusCode::CREATED, "{}", entered.text());
     let entered: Value = entered.json();
@@ -71,7 +73,7 @@ async fn enter(instance: &Instance, access_code: &str) -> String {
 /// Admits `entry` of `organization`, which waits, and records [`ATTEMPT`] as
 /// started at `started_at`, or as its open attempt, started before, when
 /// that is `None`.
-async fn admit(
+pub(crate) async fn admit(
     instance: &Instance,
     organization: OrganizationId,
     entry: EntryId,
@@ -246,71 +248,6 @@ async fn an_admission_while_the_kernel_accepts_no_connection_is_made_and_its_sta
     assert_eq!(listed["data"][0]["attempt_count"], 0);
 }
 
-/// An instance whose one entry is admitted to [`ATTEMPT`], which the kernel
-/// `app`, whose event log says that it is completed, is then asked about,
-/// once the entry is completed.
-async fn completed(app: Router) -> (LocalServer, Instance) {
-    let completed = Arc::new(AtomicBool::new(false));
-    let shown = Arc::clone(&completed);
-    let events = async move |RawQuery(query): RawQuery| {
-        tokio::time::sleep(Duration::from_millis(20)).await;
-        let read = query.unwrap_or_default().contains("after=2");
-        let data = if shown.load(Ordering::Relaxed) && !read {
-            json!([{
-                "position": "2",
-                "type": "attempt.completed",
-                "occurred_at": "2027-01-11T09:00:00Z",
-                "resource": { "id": ATTEMPT },
-                "state": { "delivery": DELIVERY },
-            }])
-        } else {
-            json!([])
-        };
-        let position = if read || data != json!([]) { "2" } else { "1" };
-        Json(json!({ "data": data, "position": position }))
-    };
-    let app = app
-        .route("/v1/events", get(events))
-        .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
-    let kernel = LocalServer::start(std::future::ready(app)).await;
-    let (instance, organization, _, entries) = published_entries(kernel.url().as_str(), 1).await;
-    let (entry, access_code) = &entries[0];
-    enter(&instance, access_code).await;
-    admit(
-        &instance,
-        organization,
-        *entry,
-        Some(OffsetDateTime::now_utc()),
-    )
-    .await;
-
-    completed.store(true, Ordering::Relaxed);
-
-    // An instance looks for new organisations every 10 seconds.
-    tokio::time::timeout(Duration::from_secs(60), async {
-        loop {
-            let state: String = sqlx::query_scalar("SELECT state FROM entries")
-                .fetch_one(&instance.database.pool)
-                .await
-                .expect("the entry");
-            if state == "completed" {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-    })
-    .await
-    .expect("the entry is completed");
-    (kernel, instance)
-}
-
-/// The event of an attempt that another client of the kernel erased names
-/// nothing the kernel can be asked about any more.
-#[tokio::test]
-async fn the_completion_of_an_attempt_the_kernel_no_longer_holds_completes_its_entry() {
-    completed(Router::new()).await;
-}
-
 /// The results of a completed attempt as staff read them, of the
 /// examination and of the attempt, and their export, from a kernel that says
 /// it cut short `sections`.
@@ -327,7 +264,7 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
         "title": "Adaptive", "qti_identifier": "adaptive", "path": "test.xml",
         "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [],
         "adaptive_sections": [{ "identifier": "S1" }],
-        "features": [], "items": [], "vendor_extensions": [], "outcomes": [], "misfit_rules": [], "plays_sound": false,
+        "features": [], "items": [], "vendor_extensions": [], "outcomes": [], "plays_sound": false,
     });
     let answered = |body: Value| get(async move || Json(body));
     let app = Router::new()
@@ -352,20 +289,17 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
             "/v1/content/{content}/versions/{version}",
             get(async || String::new()),
         );
-    let (_kernel, instance) = completed(app).await;
-    let (organization, examination): (Uuid, Uuid) =
+    let followed = Followed::new(app, &[("attempt.completed", ATTEMPT)]).await;
+    followed.complete(1).await;
+    let instance = followed.instance;
+    let (organization, examination): (OrganizationId, ExaminationId) =
         sqlx::query_as("SELECT organization_id, examination_id FROM examinations")
             .fetch_one(&instance.database.pool)
             .await
             .expect("the examination");
     let session = instance
-        .staff_session(
-            OrganizationId::from(organization),
-            "ani@example.org",
-            &[Role::Administrator],
-        )
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
         .await;
-    let examination = ExaminationId::from(examination);
     let read = async |path: String| {
         let answer = instance.get(&path, &session).await;
         assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
@@ -483,7 +417,7 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
                     'staff_member', gen_random_uuid(), attempt_id, now(), now()
              FROM entry_attempts",
             "UPDATE entries SET state = 'withdrawn'",
-            "UPDATE entry_attempts SET chosen = 'cancelled', chosen_at = now()",
+            "UPDATE entry_attempts SET chosen = 'cancelled'",
         ] {
             let changed = sqlx::query(statement)
                 .execute(pool)
@@ -621,6 +555,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
                 "scored_version": 1,
                 "outcomes": {},
                 "awaiting_scores": ["SCORE"],
+                "unsettled_outcomes": ["SCORE"],
                 "responses": { "RESPONSE": { "base": { "string": "x".repeat(4 * 1024 * 1024) } } },
                 "comment": null,
                 "duration": 42.5,
@@ -637,7 +572,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
         Json(json!({
             "title": "Red planet, essay", "qti_identifier": "essay", "path": "essay.xml",
             "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [], "adaptive_sections": [],
-            "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
+            "features": [], "items": [], "vendor_extensions": [], "plays_sound": false,
             "outcomes": outcomes,
         }))
     };
@@ -655,7 +590,9 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             "/v1/content/{content}/versions/1/description",
             get(description),
         );
-    let (_kernel, instance) = completed(app).await;
+    let followed = Followed::new(app, &[("attempt.completed", ATTEMPT)]).await;
+    followed.complete(1).await;
+    let instance = followed.instance;
     let held: (String, Option<i32>) =
         sqlx::query_as("SELECT item_title, item_number FROM responses")
             .fetch_one(&instance.database.pool)
@@ -664,44 +601,73 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
     assert_eq!(held, ("Red planet, essay".to_owned(), None));
 }
 
-#[tokio::test]
-async fn a_deletion_of_content_the_kernel_refuses_to_show_keeps_back_no_other() {
+/// A kernel that has done two deletions of content, and answers what it is
+/// asked of the first with `status`; and an organisation of `database`, whose
+/// deletions they are, neither of them recorded.
+pub(crate) async fn with_two_deletions(
+    database: &PlatformDatabase,
+    status: StatusCode,
+) -> (LocalServer, OrganizationId) {
     let app = Router::new()
         .route(
             "/v1/content/itm_00000000000000000000000001",
-            any(async || refusal(StatusCode::FORBIDDEN, "missing_scope")),
+            any(async move || refusal(status, "not_served")),
         )
         .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
     let kernel = LocalServer::start(std::future::ready(app)).await;
-    let instance = Instance::start(crate::support::KERNEL).await;
-    let organization = instance.database.store_organization("Northfield").await;
-    let pool = &instance.database.pool;
+    let organization = database.store_organization("Northfield").await;
     for item in [1, 2] {
         // A lost deletion, older than the settling time, which a test cannot wait for.
         sqlx::query(
             "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-             VALUES ($1, $2, 'staff_member', gen_random_uuid(), $3 - interval '1 hour')",
+             VALUES ($1, $2, 'staff_member', gen_random_uuid(), now() - interval '1 hour')",
         )
         .bind(organization.uuid())
         .bind(format!("itm_{item:026}"))
-        .bind(OffsetDateTime::now_utc())
-        .execute(pool)
+        .execute(&database.pool)
         .await
         .expect("the deletion is stored");
     }
-    let tenant = instance
-        .database
-        .tenant(organization, kernel.url().as_str());
+    (kernel, organization)
+}
 
-    deletion::settle_each(&tenant.await)
-        .await
-        .expect("the deletions are settled");
-
-    let left: Vec<String> = sqlx::query_scalar("SELECT content_id FROM content_deletions")
+/// The deletions of content in `pool` that are not recorded.
+pub(crate) async fn deletions_left(pool: &PgPool) -> Vec<String> {
+    sqlx::query_scalar("SELECT content_id FROM content_deletions ORDER BY content_id")
         .fetch_all(pool)
         .await
-        .expect("the deletions");
-    assert_eq!(left, [format!("itm_{:026}", 1)]);
+        .expect("the deletions")
+}
+
+/// What one run leaves of the deletions of [`with_two_deletions`], and whether
+/// it fails.
+async fn left_of_two_deletions(status: StatusCode) -> (Vec<String>, bool) {
+    let database = PlatformDatabase::create().await;
+    let (kernel, organization) = with_two_deletions(&database, status).await;
+    let tenant = database.tenant(organization, kernel.url().as_str());
+
+    let settled = deletion::settle_each(&tenant.await).await;
+
+    (deletions_left(&database.pool).await, settled.is_err())
+}
+
+#[tokio::test]
+async fn work_due_on_one_resource_the_kernel_refuses_or_fails_on_keeps_back_no_other() {
+    let first = format!("itm_{:026}", 1);
+    for status in [StatusCode::FORBIDDEN, StatusCode::INTERNAL_SERVER_ERROR] {
+        let (left, has_failed) = left_of_two_deletions(status).await;
+
+        assert_eq!((left, has_failed), (vec![first.clone()], false), "{status}");
+    }
+}
+
+/// Whoever asks a kernel that is out of reach for each of many resources in
+/// turn waits for each.
+#[tokio::test]
+async fn work_due_ends_with_the_first_resource_once_the_kernel_is_out_of_reach() {
+    let (left, has_failed) = left_of_two_deletions(StatusCode::GATEWAY_TIMEOUT).await;
+
+    assert_eq!((left.len(), has_failed), (2, true));
 }
 
 /// A deletion the kernel refuses is asked for no more: one of another

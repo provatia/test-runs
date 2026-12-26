@@ -1,5 +1,5 @@
 {
-  "title": "The outcomes a CAT engine reports for an item join those of the item, but for one the item declares without external-scored, and hold through a later attempt, whose response processing reads them",
+  "title": "The outcomes a CAT engine reports for an item, with a stage or with the end of the section, join those of the item, but for one the item declares without external-scored, and hold through a later attempt, whose response processing reads them",
   "sources": [
     {
       "document": "CAT 1.0 implementation guide",
@@ -216,6 +216,31 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:40Z",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    {
+      "at": "2026-01-05T09:01:50Z",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": { "test": { "state": "awaitingStage" } }
+    },
+    {
+      "at": "2026-01-05T09:02:00Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": [],
+        "itemOutcomes": { "Q1": { "EXPOSURE": { "base": { "float": 0.3 } } } }
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "Q1": { "variables": { "EXPOSURE": { "base": { "float": 0.3 } } } }
           }
         }
       }

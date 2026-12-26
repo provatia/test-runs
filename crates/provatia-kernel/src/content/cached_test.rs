@@ -105,6 +105,19 @@ impl CachedTest {
             })
     }
 
+    /// The content of the item in the place of the item reference
+    /// `reference`, annulled where the item is.
+    ///
+    /// # Errors
+    ///
+    /// Answers 500 when the test has no such reference, as
+    /// [`CachedTest::item_version`] does.
+    pub(crate) fn item_at(&self, reference: &Identifier) -> Result<&Arc<ItemContent>, ApiError> {
+        self.content.shared_item(reference).ok_or_else(|| {
+            ApiError::unusable_stored("content", "an item reference is not one its test holds")
+        })
+    }
+
     /// The rubric blocks shown to candidates that apply at the item
     /// reference `reference`, those of the section documents the test pins
     /// included, in the order of

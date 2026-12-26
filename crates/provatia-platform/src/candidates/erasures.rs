@@ -6,6 +6,7 @@
 //! owns the table `erasures`.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -22,6 +23,7 @@ use crate::api::path_id::PathId;
 use crate::api::problem::ApiError;
 use crate::candidates;
 use crate::cohort_scoring;
+use crate::examinations;
 use crate::examinations::entries::{self, EntryQuery};
 use crate::id::{CandidateRecordId, EntryId, ErasureId, ExaminationId, OrganizationId};
 use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
@@ -29,7 +31,7 @@ use crate::marking;
 use crate::notifications::Subject;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
-use crate::results::ranks;
+use crate::results::{ranks, rescoring_changes};
 use crate::state::ApiState;
 
 /// How long after a candidate record is deleted the queue first asks the
@@ -37,7 +39,7 @@ use crate::state::ApiState;
 /// request waits as long as has passed since the deletion, so that the
 /// erasures of many candidates, each of which the kernel takes some time to
 /// carry out, are asked for a few times. Chosen, not measured.
-const FIRST_ASKED_AGAIN: time::Duration = time::Duration::minutes(1);
+const FIRST_ASKED_AGAIN: Duration = Duration::from_mins(1);
 
 /// The erasures one run of the queue's worker asks the kernel for at most,
 /// so that those of the many candidates of an examination whose retention has
@@ -62,8 +64,9 @@ pub struct Erasure {
     pub(crate) id: ErasureId,
     /// The candidate identifier to erase.
     pub(crate) candidate: CandidateId,
-    /// When the candidate record was deleted.
-    pub(crate) accepted_at: OffsetDateTime,
+    /// Whether [`SETTLING_TIME`] has passed since the candidate record was
+    /// deleted, so that no request that had read it can start an attempt.
+    settled: bool,
 }
 
 /// Records the erasure of `candidate`, the candidate identifier of the
@@ -86,7 +89,7 @@ pub async fn insert(
         .ok_or(sqlx::Error::RowNotFound)?;
     // The candidate's open attempts went with the record, one of which may
     // have been the last an ended examination waited for.
-    queue::insert(transaction, Kind::Closes, erasure.accepted_at).await?;
+    queue::insert_after(transaction, Kind::Closes, Duration::ZERO).await?;
     Ok(erasure)
 }
 
@@ -101,13 +104,12 @@ pub(crate) async fn insert_each(
     if erased.is_empty() {
         return Ok(Vec::new());
     }
-    let accepted_at = OffsetDateTime::now_utc();
     let erasures: Vec<Erasure> = erased
         .iter()
         .map(|(_, candidate)| Erasure {
             id: ErasureId::generate(),
             candidate: candidate.clone(),
-            accepted_at,
+            settled: false,
         })
         .collect();
     let ids: Vec<ErasureId> = erasures.iter().map(|erasure| erasure.id).collect();
@@ -118,47 +120,43 @@ pub(crate) async fn insert_each(
         .collect();
     sqlx::query(
         "INSERT INTO erasures (organization_id, erasure_id, candidate_record_id, candidate, accepted_at)
-         SELECT $1, erasure, record, candidate, $5
+         SELECT $1, erasure, record, candidate, now()
          FROM unnest($2::uuid[], $3::uuid[], $4::text[]) AS erased (erasure, record, candidate)",
     )
     .bind(organization)
     .bind(&ids)
     .bind(&records)
     .bind(&candidates)
-    .bind(accepted_at)
     .execute(&mut *transaction)
     .await?;
-    queue::insert(transaction, Kind::Erasures, accepted_at + FIRST_ASKED_AGAIN).await?;
+    queue::insert_after(transaction, Kind::Erasures, FIRST_ASKED_AGAIN).await?;
     Ok(erasures)
 }
 
 /// The erasures of the organisation `transaction` acts for that are to be
-/// asked of the kernel at `now`, in order of identifier, a bounded
-/// number at once.
+/// asked of the kernel now, in order of identifier, a bounded number at once.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn list(
-    transaction: &mut PgConnection,
-    now: OffsetDateTime,
-) -> Result<Vec<Erasure>, sqlx::Error> {
-    let rows: Vec<(ErasureId, String, OffsetDateTime)> = sqlx::query_as(concat!(
-        "SELECT erasure_id, candidate, accepted_at FROM erasures WHERE ",
+pub async fn list(transaction: &mut PgConnection) -> Result<Vec<Erasure>, sqlx::Error> {
+    let rows: Vec<(ErasureId, String, bool)> = sqlx::query_as(concat!(
+        "SELECT erasure_id, candidate, accepted_at + make_interval(secs => $2) <= now()
+         FROM erasures WHERE ",
         asked_again!(),
-        " <= $2 ORDER BY erasure_id LIMIT $3"
+        " <= now() ORDER BY erasure_id LIMIT $3"
     ))
-    .bind(FIRST_ASKED_AGAIN.as_seconds_f64())
-    .bind(now)
+    .bind(FIRST_ASKED_AGAIN.as_secs_f64())
+    .bind(SETTLING_TIME.as_seconds_f64())
     .bind(ASKED_AT_ONCE)
     .fetch_all(transaction)
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(id, candidate, accepted_at)| Erasure {
+        .map(|(id, candidate, settled)| Erasure {
             id,
             candidate: CandidateId::from(candidate),
-            accepted_at,
+            settled,
         })
         .collect())
 }
@@ -169,7 +167,7 @@ pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(concat!("SELECT min(", asked_again!(), ") FROM erasures"))
-        .bind(FIRST_ASKED_AGAIN.as_seconds_f64())
+        .bind(FIRST_ASKED_AGAIN.as_secs_f64())
         .fetch_one(transaction)
         .await
 }
@@ -185,7 +183,7 @@ pub async fn queue_again(transaction: &mut PgConnection) -> Result<(), sqlx::Err
         .execute(&mut *transaction)
         .await?;
     if erasures.rows_affected() > 0 {
-        queue::insert(transaction, Kind::Erasures, OffsetDateTime::now_utc()).await?;
+        queue::insert_after(transaction, Kind::Erasures, Duration::ZERO).await?;
     }
     Ok(())
 }
@@ -199,13 +197,12 @@ async fn update_kernel_erasure(
     settled: bool,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "UPDATE erasures SET kernel_erasure_id = $2, settled = $3, asked_at = $4
+        "UPDATE erasures SET kernel_erasure_id = $2, settled = $3, asked_at = now()
          WHERE erasure_id = $1",
     )
     .bind(erasure)
     .bind(kernel_erasure.as_str())
     .bind(settled)
-    .bind(OffsetDateTime::now_utc())
     .execute(transaction)
     .await?;
     Ok(())
@@ -241,10 +238,7 @@ pub(crate) async fn delete_by_kernel_erasure(
 ///
 /// As [`Tenant::each`].
 pub async fn ask_each(tenant: &Tenant) -> Result<(), TenantError> {
-    let now = OffsetDateTime::now_utc();
-    let due = tenant
-        .read(async |transaction| list(transaction, now).await)
-        .await?;
+    let due = tenant.read(list).await?;
     let named = |erasure: &Erasure| erasure.id.to_string();
     tenant.each(Kind::Erasures, due, named, ask).await
 }
@@ -262,8 +256,7 @@ pub async fn ask_each(tenant: &Tenant) -> Result<(), TenantError> {
 ///
 /// Returns the failure of the database or of the kernel.
 pub(crate) async fn ask(tenant: &Tenant, erasure: &Erasure) -> Result<(), TenantError> {
-    let settled = erasure.accepted_at + SETTLING_TIME <= OffsetDateTime::now_utc();
-    let key = if settled {
+    let key = if erasure.settled {
         format!("{}-settled", erasure.id)
     } else {
         erasure.id.to_string()
@@ -271,7 +264,7 @@ pub(crate) async fn ask(tenant: &Tenant, erasure: &Erasure) -> Result<(), Tenant
     let client = tenant.client().await?;
     let accepted = client.erase_candidate(&erasure.candidate, &key).await?;
     let mut transaction = tenant.begin().await?;
-    update_kernel_erasure(&mut transaction, erasure.id, &accepted.id, settled).await?;
+    update_kernel_erasure(&mut transaction, erasure.id, &accepted.id, erasure.settled).await?;
     transaction.commit().await?;
     Ok(())
 }
@@ -307,24 +300,23 @@ pub(crate) async fn erase(
         async |transaction| {
             let entries = entries::list(transaction, &EntryQuery::of_record(&record)).await?;
             let ids: Vec<EntryId> = entries.iter().map(|entry| entry.id).collect();
-            let awaiting = marking::list_examinations_awaiting(transaction, &ids).await?;
+            let entered: Vec<ExaminationId> =
+                entries.iter().map(|entry| entry.examination).collect();
             // In the order of docs/platform.md, "Locks", which the deletion of
             // the record alone would not keep.
-            for examination in &awaiting {
-                cohort_scoring::lock_scored(transaction, *examination).await?;
-            }
+            examinations::lock_each(transaction, &entered, &[]).await?;
             entries::lock_each(transaction, &ids).await?;
+            let awaiting = marking::list_examinations_awaiting(transaction, &ids).await?;
             let candidate = candidates::delete(transaction, record)
                 .await?
                 .ok_or_else(|| ApiError::not_found(format!("no candidate record is {record}")))?;
             let erasure = insert(transaction, organization, record, candidate).await?;
-            let examinations: Vec<ExaminationId> =
-                entries.iter().map(|entry| entry.examination).collect();
             // The responses erased may have been the last to mark.
             for examination in awaiting {
                 cohort_scoring::make_due_after_settlement(transaction, examination).await?;
             }
-            ranks::make_due(transaction, &examinations).await?;
+            ranks::make_due(transaction, &entered).await?;
+            rescoring_changes::delete_by_entry(transaction, &ids).await?;
             Ok(
                 Changed::recorded(erasure, AuditRecord::new("candidate.erase", &record))
                     .notifying(ids.into_iter().map(Subject::Entry)),

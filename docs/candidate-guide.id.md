@@ -13,7 +13,7 @@ flowchart LR
   finish -. "setelah dirilis" .-> result["Hasil Anda<br/>dengan kode yang sama"]
 ```
 
-Nama yang dicetak tebal adalah tombol, isian, atau judul, persis seperti di layar Anda. "…" adalah bagian yang diisi layar, misalnya nama Anda atau angka. Halamannya memakai bahasa yang diminta kebutuhan khusus Anda, atau bahasa browser Anda, yaitu bahasa Indonesia atau Inggris. Gantilah lewat **Bahasa** di atas tiap halaman.
+Nama yang dicetak tebal adalah tombol, isian, atau judul, persis seperti di layar Anda. "…" adalah bagian yang diisi layar, misalnya nama Anda atau angka. Halamannya memakai bahasa yang diminta kebutuhan khusus Anda, atau bahasa browser Anda, yaitu bahasa Indonesia atau Inggris. Gantilah lewat **Bahasa** di atas tiap halaman selain halaman soal.
 
 | Tugas | Bagian |
 |---|---|
@@ -81,7 +81,7 @@ flowchart TB
 | Melihat semua soal | Tekan nomor soal. **Daftar soal** menampilkan tiap soal sudah dijawab, belum dijawab, atau ditandai. Pilih satu untuk membukanya |
 | Menandai soal untuk dilihat lagi | Tekan **Tandai**. Tandanya tersimpan di perangkat ini |
 | Menyembunyikan waktu | Tekan **Sembunyikan waktu**. Waktu tampil lagi sendiri saat tinggal beberapa menit |
-| Menyorot kata | Tekan **Sorot**, lalu pilih katanya dengan penunjuk, atau dengan tombol panah dan Enter. Tekan sorotan untuk menambah **Catatan**, bila catatan disediakan, atau untuk **Hapus sorotan**. Sorotan dan catatan tersimpan di perangkat ini |
+| Menyorot kata | Blok kata-katanya, lalu tekan **Sorot**. Dengan papan ketik, tekan itu dulu, lalu pilih kata-katanya dengan tombol panah dan Enter. Tekan sorotan untuk menambah **Catatan**, bila catatan disediakan, atau untuk **Hapus sorotan**. Sorotan dan catatan tersimpan di perangkat ini |
 | Beristirahat, bila Anda boleh | Tekan **Istirahat**. Soalnya ditutup, waktu Anda berhenti, dan halamannya menampilkan sisa waktu istirahat. Tekan **Lanjutkan tes** saat Anda kembali. Setelah waktu istirahat habis, waktu tes berjalan lagi sendiri. Istirahat mengakhiri rekaman yang sedang berjalan |
 | Memakai teks lebih besar atau warna lain, bila disediakan | Tekan **Tampilan**, lalu pilih **Ukuran** dan **Warna**. Soalnya langsung berubah. **Standar** dan ukuran 100% mengembalikannya seperti semula. Pilihan Anda tersimpan di perangkat ini |
 
@@ -153,11 +153,13 @@ Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 | "Ujian ini dikerjakan di Safe Exam Browser." | Tekan **Buka Safe Exam Browser**, lalu masukkan kode Anda di sana |
 | "Sudah lebih dari 12 jam sejak kode Anda dimasukkan di sini. Masukkan lagi untuk melanjutkan." | Masukkan kodenya lagi. Ujian yang Anda tinggalkan berlanjut dari tempat terakhir, dan waktunya terus berjalan |
 | **Anda tidak diterima masuk** | Tanya pemberi kode. **Masukkan kode lagi** mencoba sekali lagi |
-| **Anda menunggu di halaman lain** | Kode Anda dimasukkan di tempat lain. Bila itu bukan Anda, beri tahu pemberi kode |
-| **Ujian Anda berlanjut di tempat lain** | Ujian dibuka di perangkat lain. Bila itu bukan Anda, segera beri tahu pemberi kode |
+| **Anda tidak lagi menunggu di sini** | Kode Anda sudah diganti, atau dimasukkan di tempat lain. Bila Anda punya kode baru, tekan **Masukkan kode lagi**. Bila bukan Anda yang memasukkannya, beri tahu pemberi kode |
+| **Ujian Anda berlanjut di tempat lain** | Kode Anda sudah diganti, atau dimasukkan di tempat lain. Bila Anda punya kode baru, tekan **Masukkan kode lagi**. Bila bukan Anda yang memasukkannya, segera beri tahu pemberi kode |
 | "Token belum dirilis. Tunggu sampai pengawas mengumumkannya." | Tunggu pengumumannya |
 | "Token ini bukan yang diumumkan. Periksa lagi, atau tanya pengawas." | Ketik tokennya lagi: mungkin sudah berganti |
 | "Ujian sedang dijeda. Tekan Mulai ujian setelah ujian dilanjutkan." | Tunggu, lalu tekan **Mulai ujian** |
+| "Ujian belum bisa dimulai. …" | Beri tahu pengawas, atau pemberi kode, lalu tekan **Mulai ujian** lagi |
+| **Layanan dihentikan sementara** | Tanyakan kepada pemberi kode apa yang harus dilakukan. Semua jawaban yang sudah tersimpan tetap ada |
 | **Ujian ini sudah tidak dibuka** | Bila Anda sudah mengerjakannya, jawaban Anda tersimpan. Bila belum, hubungi pemberi kode |
 | **Ujian Anda dihentikan.** | Tanyakan alasannya kepada pemberi kode |
 | "Jika halaman ini tidak terbuka, muat ulang. …" | Muat ulang halamannya. Bila pesannya muncul lagi, perbarui browser Anda, atau pakai perangkat lain |

@@ -2,7 +2,7 @@
 //! R package `catR`, and standardised scores computed with exact fractions.
 //! Each file of `computed_scores/` states what computed it.
 
-use provatia_platform::cohort_scoring::computation::{Completed, compute};
+use provatia_platform::cohort_scoring::computation::{self, Completed};
 use provatia_platform::cohort_scoring::estimates::Scale;
 use provatia_platform::id::EntryId;
 use serde::Deserialize;
@@ -45,7 +45,7 @@ fn float(value: f64) -> Value {
 /// result awaits `TARGET`.
 fn completed(number: usize, test_outcomes: &Value, items: &[Value]) -> Completed {
     let result = json!({
-        "attempt": format!("att_{number}"),
+        "attempt": format!("att_{number:06}"),
         "delivery": "dlv_1",
         "status": "pending_external_scoring",
         "scored_test_version": 1,
@@ -65,9 +65,14 @@ fn completed(number: usize, test_outcomes: &Value, items: &[Value]) -> Completed
 }
 
 /// The values of the cohort score `score` for `attempts`, in their order.
-fn values(score: &Value, attempts: &[Completed]) -> Vec<f64> {
-    let score = serde_json::from_value(score.clone()).expect("a cohort score");
-    compute(&[score], attempts, None, &[(None, None)])
+fn values(score: &Value, attempts: Vec<Completed>) -> Vec<f64> {
+    let scores = [serde_json::from_value(score.clone()).expect("a cohort score")];
+    let mut cohort = computation::Cohort::new(&scores, None);
+    for completed in attempts {
+        cohort.add(completed);
+    }
+    cohort
+        .compute(&[(None, None)])
         .expect("the scores are computed")
         .into_iter()
         .map(|written| written.value.expect("every attempt is covered"))
@@ -78,7 +83,6 @@ fn values(score: &Value, attempts: &[Completed]) -> Vec<f64> {
 /// and `SCORE` stays NULL. The search of `catR` ends up to 0.000022 from the
 /// mode, as 40 digits give it, and the platform rounds to 4 decimals.
 ///
-/// platform/cohort-scoring#Every item correct
 /// platform/cohort-scoring#Item presented and not answered
 #[test]
 fn abilities_agree_with_the_estimates_of_catr() {
@@ -97,13 +101,14 @@ fn abilities_agree_with_the_estimates_of_catr() {
                     float(f64::from(correct))
                 };
                 json!({ "key": format!("I{index}"), "item": format!("itm_{index}"),
-                    "delivered_version": 1, "scored_version": 1, "outcomes": outcomes, "awaiting_scores": [] })
+                    "delivered_version": 1, "scored_version": 1, "outcomes": outcomes,
+                    "awaiting_scores": [], "unsettled_outcomes": [] })
             })
             .collect();
         // A deviation of 10,000 keeps the 4 decimals of the ability.
         let score = json!({ "method": "irt_2pl", "discrimination": "IRT_A", "difficulty": "IRT_B",
             "mean": 0, "standard_deviation": 10_000, "target": "TARGET" });
-        let ability = values(&score, &[completed(1, &json!({}), &items)])[0] / 10_000.0;
+        let ability = values(&score, vec![completed(1, &json!({}), &items)])[0] / 10_000.0;
         assert!(
             (ability - case.theta).abs() < 0.000_073,
             "{}: {ability} is not {}",
@@ -133,19 +138,21 @@ fn standardised_scores_agree_with_exact_fractions() {
             .collect();
         let score = json!({ "method": "standardised", "source": "RAW", "mean": case.mean,
             "standard_deviation": case.standard_deviation, "target": "TARGET" });
-        assert_eq!(values(&score, &attempts), expected, "{}", case.name);
+        assert_eq!(values(&score, attempts), expected, "{}", case.name);
     }
 }
 
 /// Every ability of 4 decimals on scales of up to 2 decimals, beside the
 /// same sum in whole numbers.
+///
+/// platform/cohort-scoring#Half of a hundredth
 #[test]
 fn a_score_on_a_scale_is_rounded_with_its_halves_away_from_zero() {
     for (mean, deviation) in [
         (0, 1_000),
         (50_000, 10_000),
         (100_000, 15_000),
-        (300_000, 50_000),
+        (500_000, 50_000),
         (500_000, 100_000),
         (525_500, 68_620),
     ] {

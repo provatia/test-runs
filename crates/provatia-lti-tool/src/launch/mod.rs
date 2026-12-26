@@ -47,7 +47,7 @@ use crate::pages::strings::Text;
 use crate::pages::{Pages, PlatformStorage, Step};
 use crate::published_score;
 use crate::registrations::{self, IssuerRegistration, Registration};
-use crate::score_publication::queue::ResultRevision;
+use crate::score_publication::results::ResultRevision;
 use crate::state::ToolState;
 
 /// What the name of the cookie that binds a login's state to the browser that
@@ -365,7 +365,7 @@ fn reject(
         ("error", json!(log::chain(&error))),
     ];
     if let LaunchError::Token(VerificationError::KeySet(_)) = &error {
-        log::error("a learning platform's key set cannot be obtained", fields);
+        log::warning("a learning platform's key set cannot be obtained", fields);
         pages.refusal(
             Step::Launch,
             StatusCode::BAD_GATEWAY,
@@ -581,16 +581,16 @@ async fn what_another_does(
     attempt: &AttemptId,
     delivery: &Delivery,
 ) -> Result<Option<Text>, RequestError> {
-    let (result, description) = tokio::try_join!(
+    let (result, maximum) = tokio::try_join!(
         kernel.get_result_scores(attempt),
-        kernel.describe_content_version(&delivery.test, delivery.test_version),
+        published_score::load_maximum_of(kernel, delivery),
     )?;
     let text = if result.status == ResultStatus::Final {
         Text::ScoreReplaced
     } else {
         Text::ScoreAwaited
     };
-    Ok(published_score::maximum(&description).map(|_| text))
+    Ok(maximum.map(|_| text))
 }
 
 /// Why a learner's launch has no attempt to show.

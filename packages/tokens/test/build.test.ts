@@ -1,12 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 
-import {
-  buildCss,
-  compact,
-  resolvedTokens,
-  TOKEN_DIRECTORY,
-} from "../scripts/build.ts";
+import { compactCss } from "../../../scripts/bundles/compact-css.ts";
+import { buildCss, resolvedTokens, TOKEN_DIRECTORY } from "../scripts/build.ts";
 import {
   SEMANTIC_TOKENS,
   STYLESHEET,
@@ -267,7 +263,7 @@ test.each(VARIANTS)(
 );
 
 test("the package exports the stylesheet the token files build", async () => {
-  expect(STYLESHEET).toBe(compact(await buildCss()));
+  expect(STYLESHEET).toBe(compactCss(await buildCss()).trim());
 });
 
 test("the package exports the name of each semantic token the stylesheet declares, once", () => {

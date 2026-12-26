@@ -45,8 +45,16 @@ test("a digit that leads out of the range starts the mark anew", () => {
   expect(typed(outcome(0, 5), "0", "4")).toBe("4");
 });
 
+/** platform/staff-interface/results#Mark of several digits */
+test("a mark is typed whole where the least one has several digits, or lies below zero", () => {
+  expect(typed(outcome(100, 200), "1", "5", "0")).toBe("150");
+  expect(typed(outcome(-20, 0), "-", "1", "5")).toBe("-15");
+  expect(typed(outcome(-20, 20), "-", "0", "5")).toBe("-5");
+  expect(typed(outcome(-0.5, 0.5), "-", ".", "5")).toBe("-0.5");
+});
+
 test("a point or a comma begins decimals where the outcome takes them, and a hyphen a mark below zero", () => {
-  expect(typed(outcome(0, 5), "3", ",", "5")).toBe("3.5");
+  expect(typed(outcome(0, 5), "3", ",", "5")).toBe("3,5");
   expect(typed(outcome(0, 5), ".", "5")).toBe("0.5");
   expect(typed(outcome(0, 5, "integer"), "3", ".", "5")).toBe("5");
   expect(typed(outcome(-2, 2), "-", "1")).toBe("-1");

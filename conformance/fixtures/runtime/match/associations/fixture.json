@@ -28,7 +28,7 @@
       "quote": "must be bound to a response variable with base-type 'directedPair' and either single or multiple cardinality"
     }
   ],
-  "interpretations": ["INT-030"],
+  "interpretations": ["INT-030", "INT-152"],
   "subject": { "item": "item.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [

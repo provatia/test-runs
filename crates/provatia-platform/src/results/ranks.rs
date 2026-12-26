@@ -295,15 +295,14 @@ pub async fn make_due(
     // One due already is queued.
     let made: Vec<OffsetDateTime> = sqlx::query_scalar(
         "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
-         SELECT organization_id, examination_id, 0, $2 FROM examinations
+         SELECT organization_id, examination_id, 0, now() FROM examinations
          WHERE examination_id = ANY($1) AND rank IS NOT NULL ORDER BY examination_id
          ON CONFLICT (organization_id, examination_id) DO UPDATE
-         SET due_at = greatest(excluded.due_at, rankings.computed_at + make_interval(secs => $3))
+         SET due_at = greatest(excluded.due_at, rankings.computed_at + make_interval(secs => $2))
          WHERE rankings.due_at IS NULL
          RETURNING due_at",
     )
     .bind(&ids)
-    .bind(OffsetDateTime::now_utc())
     .bind(COMPUTATION_INTERVAL.as_secs_f64())
     .fetch_all(&mut *transaction)
     .await?;
@@ -367,26 +366,33 @@ pub(crate) async fn update_due(
     Ok(())
 }
 
-/// Computes and writes the ranks of `examination`, or deletes them when it
-/// states no rank, from what the organisation `transaction` acts for holds
-/// now. It locks them against every other computation, and against every
-/// change of what they depend on, before it reads that, so that of two at
-/// once the later sees the earlier; it is called after every other lock the
-/// transaction takes.
-pub(crate) async fn update(
+/// Locks the ranks of `examination`, of the organisation `transaction` acts
+/// for, against every computation of them, and against every change of what
+/// they depend on. It is called after every other lock the transaction takes.
+pub(super) async fn lock(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('ranks ' || $1::uuid, 0))")
         .bind(examination)
-        .execute(&mut *transaction)
+        .execute(transaction)
         .await?;
-    // From its start, since a change that waited for this computation is held
-    // by the one after, which may take as long.
-    let computed_at = OffsetDateTime::now_utc();
-    // What it ranks by, when its solutions are shown, and whether its
-    // candidates may still choose.
-    let stated: Option<(Json<Rank>, Option<SolutionsShown>, bool)> = sqlx::query_as(
+    Ok(())
+}
+
+/// Computes and writes the ranks of `examination`, or deletes them when it
+/// states no rank, from what the organisation `transaction` acts for holds
+/// now. It locks them, as [`lock`] does, before it reads that, so that of two
+/// at once the later sees the earlier.
+pub(crate) async fn update(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), sqlx::Error> {
+    lock(transaction, examination).await?;
+    // What it ranks by, when its solutions are shown, whether its candidates
+    // may still choose, and when it begins: a change that waited for this
+    // computation is held by the one after, which may take as long.
+    let stated = sqlx::query_as::<_, (Json<Rank>, Option<SolutionsShown>, bool, OffsetDateTime)>(
         "WITH stated AS (
              SELECT rank, solutions_shown,
                     candidates_may_cancel AND state <> 'closed' AS choosing
@@ -394,12 +400,13 @@ pub(crate) async fn update(
          unranked AS (
              DELETE FROM rankings
              WHERE examination_id = $1 AND EXISTS (SELECT FROM stated WHERE rank IS NULL))
-         SELECT rank, solutions_shown, choosing FROM stated WHERE rank IS NOT NULL",
+         SELECT rank, solutions_shown, choosing, clock_timestamp()
+         FROM stated WHERE rank IS NOT NULL",
     )
     .bind(examination)
     .fetch_optional(&mut *transaction)
     .await?;
-    if let Some((Json(rank), shown, choosing)) = stated {
+    if let Some((Json(rank), shown, choosing, computed_at)) = stated {
         let by = (DecidingAttempt::of(shown), choosing);
         update_stated(transaction, examination, (&rank, by), computed_at).await?;
     }
@@ -578,7 +585,8 @@ fn compared(rank: &Rank, numeric: &HashMap<String, f64>) -> (Compared, bool) {
 /// The rank of each of `entries` that is ranked, given with the attempts of
 /// each in the order they started, of the organisation `transaction` acts
 /// for. An entry that has none any more is left out, though the computation
-/// that leaves it out is still due.
+/// that leaves it out is still due, and so is every entry of an examination
+/// while a rescoring of it goes on, from before the kernel is asked for it.
 pub(crate) async fn list<'a>(
     transaction: &mut PgConnection,
     entries: impl IntoIterator<Item = (EntryId, &'a [AdmittedAttempt])>,
@@ -600,7 +608,11 @@ pub(crate) async fn list<'a>(
          JOIN rankings USING (organization_id, examination_id)
          JOIN examinations USING (organization_id, examination_id)
          JOIN entries USING (organization_id, entry_id)
-         WHERE entries.state <> 'withdrawn'",
+         WHERE entries.state <> 'withdrawn'
+         AND coalesce(examinations.rescorings_ended, 0) >=
+             (SELECT count(*) FROM rescorings
+              WHERE rescorings.organization_id = examinations.organization_id
+              AND rescorings.examination_id = examinations.examination_id)",
     )
     .bind(&ids)
     .fetch_all(transaction)

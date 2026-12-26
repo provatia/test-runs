@@ -34,32 +34,6 @@ export const INDONESIAN: FirstStrings = {
     withoutSafeExamBrowser:
       "Jika tidak ada yang terbuka, Safe Exam Browser belum terpasang di komputer ini: beri tahu pemberi kode Anda.",
   },
-  toEntry: "Masukkan kode lagi",
-  refused: {
-    title: "Anda tidak diterima masuk",
-    explanation: "Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
-  },
-  waitingElsewhere: {
-    title: "Anda menunggu di halaman lain",
-    explanation:
-      "Kode Anda dimasukkan lagi, di tab lain atau di perangkat lain, dan Anda menunggu di sana. Jika itu bukan Anda, beri tahu pemberi kode Anda.",
-  },
-  admissionOver: {
-    title: "Ujian ini sudah tidak dibuka",
-    explanation:
-      "Jika Anda sudah mengerjakannya, jawaban Anda tersimpan. Jika belum, hubungi pemberi kode Anda.",
-  },
-  elsewhere: {
-    title: "Ujian Anda berlanjut di tempat lain",
-    explanation:
-      "Ujian ini dibuka di perangkat atau browser lain, jadi halaman ini tidak menampilkannya lagi. Jika itu bukan Anda, segera beri tahu pemberi kode Anda.",
-  },
-  closed: {
-    title: "Ujian ini sudah ditutup",
-    notReleased: "Hasilnya belum dirilis. Masukkan kode yang sama lagi nanti.",
-    notShown:
-      "Hasilnya tidak ditampilkan di sini. Pemberi kode Anda akan memberitahukannya.",
-  },
   unanswered: {
     title: "Halaman ini tidak bisa dimuat",
     explanation:

@@ -7,16 +7,13 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
 import { editedPackage } from "@provatia/platform-testing/packages";
 import type {
-  Admission,
+  AdmittedEvery,
   CandidateRecord,
   CandidatesRead,
-  DeviceCheck,
+  CreateExamination,
   DisclosedAccessCode,
   Entry,
   Examination,
-  Rank,
-  ResultsReleased,
-  SolutionsShown,
 } from "@provatia/platform-client";
 import {
   type ApiRequest,
@@ -33,18 +30,11 @@ import {
   waysOutOf,
 } from "@provatia/player-testing/ways-out";
 
-import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
-import { INDONESIAN } from "../../src/locales/indonesian.ts";
-import { CHOICE_LABELS, LANGUAGE_NAMES } from "../../src/locales/languages.ts";
-import type { Language, Strings } from "../../src/locales/locale.ts";
-import { PRODUCT } from "../../src/page/title.ts";
+import { PAGES } from "../page.ts";
 
 /** The organisation of the suite, as `@provatia/platform-testing` makes it. */
 export const ORGANIZATION = "Northfield Examinations Board";
-
-/** The path the assessment platform serves the candidate pages under. */
-export const PAGES = "/candidate/";
 
 /**
  * The addresses within the candidate pages served at `baseURL`: theirs, the
@@ -99,25 +89,15 @@ export async function enterCode(page: Page, accessCode: string): Promise<void> {
   await page.getByLabel(ENGLISH.entry.accessCode).fill(accessCode);
 }
 
-/**
- * Presses Start on the start page `page` shows in the language of `strings`,
- * once the page has come.
- */
-export async function pressStart(
-  page: Page,
-  strings: Strings = ENGLISH,
-): Promise<void> {
-  await page.getByRole("button", { name: strings.start.start }).click();
+/** Presses Start on the start page of `page`, once it has come. */
+export async function pressStart(page: Page): Promise<void> {
+  await page.getByRole("button", { name: ENGLISH.start.start }).click();
 }
 
-/** Expects `page` to show the page titled `title`. */
-export async function expectPage(page: Page, title: string): Promise<void> {
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-}
-
-/** `symbols` in the groups of four a code or a number is printed in. */
-export function grouped(symbols: string): string {
-  return symbols.replace(/.{4}(?=.)/g, "$& ");
+/** Answers the first item of the examination package rightly, on `page`. */
+export async function answerFirst(page: Page): Promise<void> {
+  await page.getByRole("radio", { name: "Two" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 }
 
 /** The examination package. */
@@ -129,20 +109,6 @@ const EXAMINATION_PACKAGE = new URL(
 /** The name of the candidate of every examination of the tests. */
 export const CANDIDATE_NAME = "Ani Wulandari";
 
-/** The strings of a candidate's pages that stand apart, in `language`. */
-const ofLanguage = (language: Language) => ({
-  attempt: ATTEMPT_STRINGS[language],
-  choice: CHOICE_LABELS[language],
-  languages: LANGUAGE_NAMES,
-  product: PRODUCT,
-});
-
-/** The strings of a candidate's pages, by language. */
-export const PAGE_STRINGS = {
-  en: { ...ofLanguage("en"), pages: ENGLISH },
-  id: { ...ofLanguage("id"), pages: INDONESIAN },
-};
-
 /** An examination published with one entry. */
 export interface PublishedExamination {
   readonly id: string;
@@ -153,63 +119,14 @@ export interface PublishedExamination {
   readonly accessCode: string;
 }
 
-/**
- * What the pages show of `examination` and of its candidate besides their
- * strings, in either language: names, how long an attempt is, numbers, such
- * as that of its questions or a score, and times.
- */
-export function dataOf({
-  reference,
-  title,
-}: PublishedExamination): (string | RegExp)[] {
-  return [
-    CANDIDATE_NAME,
-    reference,
-    title,
-    ORGANIZATION,
-    /^\d+( minutes| menit)?$/,
-    /^(\w+ \d{1,2}, 2\d{3}, )?\d{2}:\d{2}$/,
-    /^(\d{1,2} \w+ 2\d{3}, )?\d{2}\.\d{2}$/,
-  ];
-}
-
 /** How an examination of the tests differs from the others. */
-interface Differences {
-  /** When it opens; 10 minutes ago unless given. */
-  readonly opensAt?: Date;
-  /** When it ends and admits no one; without an end unless given. */
-  readonly endsAt?: Date;
+interface Differences extends Partial<CreateExamination> {
   /** The archive of its package; the examination package unless given. */
   readonly archive?: Uint8Array<ArrayBuffer>;
   /** The QTI identifier of its test; the first of its package unless given. */
-  readonly test?: string;
+  readonly qti_identifier?: string;
   /** The PNP document of its candidate record, which has none unless given. */
-  readonly pnpDocument?: string;
-  /** Who admits its entries; an invigilator unless given. */
-  readonly admittedBy?: Admission;
-  /** The attempts an entry may make; one unless given. */
-  readonly attemptLimit?: number;
-  /** What its candidates check before Start; nothing unless given. */
-  readonly deviceCheck?: DeviceCheck;
-  /** When its results are released; by staff unless given. */
-  readonly resultsReleased?: ResultsReleased;
-  /** When its candidates see the solutions; from the close unless given. */
-  readonly solutionsShown?: SolutionsShown;
-  /** How it ranks its entries; it ranks none unless given. */
-  readonly rank?: Rank;
-  /** Whether its score board is on; off unless given. */
-  readonly scoreBoard?: boolean;
-  /** Whether its candidates may cancel a result; they may not unless given. */
-  readonly candidatesMayCancel?: boolean;
-  /** The minutes its start code changes after; it has none unless given. */
-  readonly startCodeMinutes?: number;
-  /**
-   * The Browser Exam Keys of the versions of Safe Exam Browser in which it
-   * is taken; taken in any browser unless given.
-   */
-  readonly browserExamKeys?: readonly string[];
-  /** Whether its results are issued as score reports; not unless given. */
-  readonly scoreReports?: boolean;
+  readonly pnp_document?: string;
 }
 
 /**
@@ -220,27 +137,13 @@ interface Differences {
 export async function publishedExamination(
   candidatesRead: CandidatesRead,
   {
-    opensAt,
-    endsAt,
-    archive,
-    test: named,
-    pnpDocument,
-    admittedBy,
-    attemptLimit = 1,
-    deviceCheck,
-    resultsReleased,
-    solutionsShown,
-    rank,
-    scoreBoard,
-    candidatesMayCancel,
-    startCodeMinutes,
-    browserExamKeys,
-    scoreReports,
+    archive = packageArchive(EXAMINATION_PACKAGE),
+    qti_identifier: named,
+    pnp_document: pnp,
+    ...settings
   }: Differences = {},
 ): Promise<PublishedExamination> {
-  const imported = await importPackage(
-    archive ?? packageArchive(EXAMINATION_PACKAGE),
-  );
+  const imported = await importPackage(archive);
   const test = imported.content.find(
     (content) =>
       content.kind === "test" &&
@@ -256,7 +159,7 @@ export async function publishedExamination(
     {
       name: CANDIDATE_NAME,
       reference,
-      ...(pnpDocument === undefined ? {} : { pnp_document: pnpDocument }),
+      ...(pnp === undefined ? {} : { pnp_document: pnp }),
     },
   );
   const title = `Mars, ${crypto.randomUUID()}`;
@@ -265,32 +168,12 @@ export async function publishedExamination(
     title,
     test: test.id,
     test_version: test.version,
-    opens_at: (opensAt ?? new Date(now - 600_000)).toISOString(),
-    closes_at: (endsAt ?? new Date(now + 7_200_000)).toISOString(),
-    ...(endsAt === undefined ? {} : { ends_at: endsAt.toISOString() }),
-    attempt_limit: attemptLimit,
+    opens_at: new Date(now - 600_000).toISOString(),
+    closes_at: new Date(now + 7_200_000).toISOString(),
+    attempt_limit: 1,
     candidates_read: candidatesRead,
-    ...(admittedBy === undefined ? {} : { admitted_by: admittedBy }),
-    ...(deviceCheck === undefined ? {} : { device_check: deviceCheck }),
-    ...(resultsReleased === undefined
-      ? {}
-      : { results_released: resultsReleased }),
-    ...(solutionsShown === undefined
-      ? {}
-      : { solutions_shown: solutionsShown }),
-    ...(rank === undefined ? {} : { rank }),
-    ...(scoreBoard === undefined ? {} : { score_board: scoreBoard }),
-    ...(candidatesMayCancel === undefined
-      ? {}
-      : { candidates_may_cancel: candidatesMayCancel }),
-    ...(startCodeMinutes === undefined
-      ? {}
-      : { start_code_minutes: startCodeMinutes }),
-    ...(browserExamKeys === undefined
-      ? {}
-      : { safe_exam_browser: true, browser_exam_keys: browserExamKeys }),
-    ...(scoreReports === undefined ? {} : { score_reports: scoreReports }),
-  });
+    ...settings,
+  } satisfies CreateExamination);
   await asStaff("POST", `/v1/examinations/${examination.id}/entries`, {
     candidate_records: [record.id],
   });
@@ -305,11 +188,16 @@ export async function publishedExamination(
   return { id: examination.id, title, reference, accessCode: code.access_code };
 }
 
-/** Admits every waiting entry of `examination`. */
-export async function admitEvery(
-  examination: PublishedExamination,
-): Promise<void> {
-  await asStaff("POST", `/v1/examinations/${examination.id}/admission`);
+/** Admits the entry of `examination`, once its candidate waits. */
+export async function admit(examination: PublishedExamination): Promise<void> {
+  const admitted = async () =>
+    (
+      await asStaff<AdmittedEvery>(
+        "POST",
+        `/v1/examinations/${examination.id}/admission`,
+      )
+    ).admitted;
+  await expect.poll(admitted).toBe(1);
 }
 
 /**
@@ -321,8 +209,7 @@ export async function startAttempt(
   examination: PublishedExamination,
 ): Promise<void> {
   await enterCode(page, examination.accessCode);
-  await expectPage(page, ENGLISH.waiting.heading(CANDIDATE_NAME));
-  await admitEvery(examination);
+  await admit(examination);
   await pressStart(page);
   await expect(page.locator("provatia-item [part=body]")).toBeVisible();
 }
@@ -344,7 +231,7 @@ export async function entryOf(
 
 /**
  * Admits the entry of `examination`, which waits while its attempt is open
- * in another browser, so that an admission of every entry leaves it out.
+ * in another browser, so that {@link admit} leaves it out.
  */
 export async function readmit(
   examination: PublishedExamination,
@@ -354,60 +241,6 @@ export async function readmit(
     "POST",
     `/v1/examinations/${examination.id}/entries/${id}/admission`,
   );
-}
-
-/** Refuses the waiting entry of `examination`. */
-export async function refuse(examination: PublishedExamination): Promise<void> {
-  const { id } = await entryOf(examination);
-  await asStaff(
-    "POST",
-    `/v1/examinations/${examination.id}/entries/${id}/refusal`,
-  );
-}
-
-/** Withdraws the entry of `examination`. */
-export async function withdraw(
-  examination: PublishedExamination,
-): Promise<void> {
-  const { id } = await entryOf(examination);
-  await asStaff(
-    "POST",
-    `/v1/examinations/${examination.id}/entries/${id}/withdrawal`,
-  );
-}
-
-/** Moves the entry of `examination` to `makeUp`, for an illness. */
-export async function move(
-  examination: PublishedExamination,
-  makeUp: PublishedExamination,
-): Promise<void> {
-  const { id } = await entryOf(examination);
-  await asStaff(
-    "POST",
-    `/v1/examinations/${examination.id}/entries/${id}/move`,
-    { examination: makeUp.id, reason: "Taken ill, 09:20" },
-  );
-}
-
-/** Ends the admission to `examination`, whose `closes_at` is then past. */
-export async function endAdmission(
-  examination: PublishedExamination,
-): Promise<void> {
-  await asStaff("PATCH", `/v1/examinations/${examination.id}`, {
-    closes_at: new Date(Date.now() - 60_000).toISOString(),
-  });
-}
-
-/** Sets the end of `examination`, and of its admission, `seconds` from now. */
-export async function endIn(
-  examination: PublishedExamination,
-  seconds: number,
-): Promise<void> {
-  const end = new Date(Date.now() + seconds * 1_000).toISOString();
-  await asStaff("PATCH", `/v1/examinations/${examination.id}`, {
-    closes_at: end,
-    ends_at: end,
-  });
 }
 
 /** Terminates the attempt of `examination`, as an invigilator does. */
@@ -434,7 +267,7 @@ export async function completion(
   examination: PublishedExamination,
 ): Promise<void> {
   await expect
-    .poll(async () => (await entryOf(examination)).state, { timeout: 30_000 })
+    .poll(async () => (await entryOf(examination)).state)
     .toBe("completed");
 }
 
@@ -445,35 +278,6 @@ export async function closeAndRelease(
   await completion(examination);
   await close(examination);
   await asStaff("POST", `/v1/examinations/${examination.id}/release`);
-}
-
-/**
- * The start page of `examination`, whose code the candidate entered in the
- * language of `strings` and an invigilator admitted, unless it admits by
- * code.
- */
-export async function startPage(
-  page: Page,
-  examination: PublishedExamination,
-  strings: Strings = ENGLISH,
-): Promise<void> {
-  await page.goto(PAGES);
-  await page.getByLabel(strings.entry.accessCode).fill(examination.accessCode);
-  await expectPage(page, strings.waiting.heading(CANDIDATE_NAME));
-  await admitEvery(examination);
-  await expectPage(page, strings.start.heading(CANDIDATE_NAME));
-}
-
-/** The device check on `page`, and Start. */
-export function deviceCheckOf(page: Page) {
-  const check = page.locator("provatia-device-check");
-  return {
-    step: check.locator("#step"),
-    status: check.getByRole("status"),
-    timer: check.getByRole("timer"),
-    button: (name: string) => check.getByRole("button", { name, exact: true }),
-    start: page.getByRole("button", { name: ENGLISH.start.start }),
-  };
 }
 
 /** The outcomes candidates read of {@link sectionScores}, by their labels. */

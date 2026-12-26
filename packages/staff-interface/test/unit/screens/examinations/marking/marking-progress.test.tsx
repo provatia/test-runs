@@ -57,3 +57,13 @@ test("a marker who has marked every response reads that they await another, and 
   expect(host.textContent).not.toContain(WORDS.allMarked(0));
   expect(host.querySelectorAll("button")).toHaveLength(0);
 });
+
+test("a response to decide between two marks is offered, though every other is marked", async () => {
+  answerRequests(() => ({
+    title: "Mars",
+    items: [essay({ awaiting_adjudication: 1, settled: 2 })],
+  }));
+  const { host } = showScreen(<Progress id="exm_1" readsExaminations />);
+  await expect.poll(() => host.textContent).toContain(WORDS.toDecide(1));
+  expect(host.querySelectorAll("button")).toHaveLength(1);
+});

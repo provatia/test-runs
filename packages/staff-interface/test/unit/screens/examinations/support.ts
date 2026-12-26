@@ -70,6 +70,17 @@ export const COORDINATOR = {
 } satisfies Partial<Me> as unknown as Me;
 
 /**
+ * An invigilator who is assigned to "Lab 2" of {@link DRAFT} alone, and who
+ * enters candidates.
+ */
+export const INVIGILATOR_OF_LAB_2: Me = {
+  ...COORDINATOR,
+  assignments: [{ examination: DRAFT.id, room: "Lab 2" }],
+  roles: ["invigilator"],
+  scopes: ["candidates:write", "examinations:write"],
+};
+
+/**
  * A listed examination of the title `title`, open on the morning of `day`
  * January 2027 wherever the test runs.
  */

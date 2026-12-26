@@ -1,25 +1,24 @@
 //! What the settings of an examination and of its entries name in its test:
-//! the timed units an entry gives additional seconds, and the context
-//! variables whose values the examination or an entry states. They are checked
-//! against the test version's description when staff save them and when the
-//! examination is published, as the kernel checks them when an attempt starts
+//! the timed units an entry gives additional seconds, the context variables
+//! whose values the examination or an entry states, the test parts that are
+//! scheduled, and the test outcomes that rank. They are checked against the
+//! test version's description when staff save them and when the examination is
+//! published, as the kernel checks the first three when an attempt starts
 //! (`specs/kernel/accommodations` "Additional time for each timed unit",
 //! `specs/kernel/attempts` "Context for the attempt"), so that a candidate's
 //! start never meets them (`specs/platform/entries` "Additional time of an
 //! entry" and `specs/platform/attempt-settings` "Context the kernel refuses").
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use provatia_api::{InvalidField, RequestError, json_pointer};
-use provatia_kernel_client::{
-    ContentDescription, ContextVariableDescription, QtiIdentifier, TestId,
-};
+use provatia_kernel_client::{ContentDescription, ContextVariableDescription, QtiIdentifier};
 use provatia_qti::binding;
 use serde::Serialize;
 
 use super::context::ContextValues;
-use crate::api::kernel;
+use super::offered_test::read_description;
+use super::{ExaminationSettings, part_schedule, rank};
 use crate::api::problem::ApiError;
 use crate::content::outlines;
 use crate::id::OrganizationId;
@@ -28,55 +27,50 @@ use crate::state::ApiState;
 /// The context variable whose value the kernel sets itself.
 pub(crate) const QTI_CONTEXT: &str = "QTI_CONTEXT";
 
-/// The description of the version `version` of `test`, of the tenant of
-/// `organization`, which the instance asks of the kernel once and keeps;
-/// one kept is read without the credential.
+/// Refuses `settings`, of an examination of `organization`, while they name
+/// what its test does not hold, as [`unfit`] says.
 ///
 /// # Errors
 ///
-/// Answers as [`kernel::failure`] when the kernel does not describe it.
-pub(crate) async fn described(
+/// Refuses each fault with `invalid_request`; answers as [`read_description`].
+pub(crate) async fn check(
     state: &ApiState,
     organization: OrganizationId,
-    (test, version): (&TestId, u32),
-) -> Result<Arc<ContentDescription>, ApiError> {
-    let kept = state
-        .descriptions
-        .kept_of_test(organization, (test, version));
-    if let Some(kept) = kept {
-        return Ok(kept);
-    }
-    let client = kernel::client(state, organization).await?;
-    state
-        .descriptions
-        .of_test(&client, organization, (test, version))
-        .await
-        .map_err(|error| kernel::failure(&error))
-}
-
-/// Refuses `values`, an examination's context values, when the version
-/// `version` of `test` does not declare them, naming each as
-/// `/context_values/COHORT`.
-///
-/// # Errors
-///
-/// Refuses each fault with `invalid_request`; answers as [`described`].
-pub(crate) async fn check_context(
-    state: &ApiState,
-    organization: OrganizationId,
-    (test, version): (&TestId, u32),
-    values: &ContextValues,
+    settings: &ExaminationSettings,
 ) -> Result<(), ApiError> {
-    if values.is_empty() {
+    if settings.context_values.is_empty()
+        && settings.part_schedule.is_empty()
+        && settings.rank.is_none()
+    {
         return Ok(());
     }
-    let described = described(state, organization, (test, version)).await?;
-    let faults = undeclared(&described, values, &[]);
+    let described = read_description(state, organization, settings).await?;
+    let faults = unfit(&described, settings);
     if faults.is_empty() {
         Ok(())
     } else {
         Err(RequestError::Invalid(faults).into())
     }
+}
+
+/// The faults of the context values, the schedule of test parts, and the rank
+/// of `settings` that name what the test `described` does not hold.
+pub(crate) fn unfit(
+    described: &ContentDescription,
+    settings: &ExaminationSettings,
+) -> Vec<InvalidField> {
+    let mut faults = undeclared(described, &settings.context_values, &[]);
+    faults.extend(part_schedule::unscheduled(
+        described,
+        &settings.part_schedule,
+    ));
+    faults.extend(
+        settings
+            .rank
+            .iter()
+            .flat_map(|rank| rank::unranked(described, rank)),
+    );
+    faults
 }
 
 /// The fault of each unit of `seconds` whose time the test `described` does
@@ -115,8 +109,8 @@ pub(crate) fn untimed(
 /// The fault of each of `values` that the test `described` does not take,
 /// named as `/context_values/COHORT` below the members `at`: a value of
 /// `QTI_CONTEXT`, which the kernel sets; of a variable neither the test nor
-/// an item of it declares; or that is not the binding of a value of each
-/// declaration of its variable.
+/// an item of it declares; that is not the binding of a value of each
+/// declaration of its variable; or that names a part the test lacks.
 pub(crate) fn undeclared(
     described: &ContentDescription,
     values: &ContextValues,
@@ -138,7 +132,7 @@ pub(crate) fn undeclared(
             } else if declared.is_empty() {
                 "neither the test nor an item of it declares this context variable".to_owned()
             } else {
-                fault(&value.0, &declared)?
+                fault(&value.0, &declared).or_else(|| misnamed(described, variable, &value.0))?
             };
             Some(InvalidField::new(field, detail))
         })
@@ -167,6 +161,37 @@ fn fault(value: &serde_json::Value, declared: &[&ContextVariableDescription]) ->
     })
 }
 
+/// Which names `value`, of the context variable `variable`, holds that are none
+/// of the test parts the variable chooses in the test `described`; `None` when
+/// it holds none, or when the variable chooses no part. The kernel takes such a
+/// name, for which it presents nothing.
+fn misnamed(
+    described: &ContentDescription,
+    variable: &str,
+    value: &serde_json::Value,
+) -> Option<String> {
+    let parts: Vec<&str> = described
+        .structure
+        .iter()
+        .flat_map(|test| &test.parts)
+        .filter(|part| (part.chosen_by.as_ref()).is_some_and(|by| by.as_str() == variable))
+        .map(|part| part.identifier.as_str())
+        .collect();
+    let names = value["list"]["identifier"].as_array()?;
+    let misnamed: Vec<&str> = names
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .filter(|name| !parts.contains(name))
+        .collect();
+    (!parts.is_empty() && !misnamed.is_empty()).then(|| {
+        format!(
+            "names {}, and takes the identifiers of these test parts alone: {}",
+            misnamed.join(", "),
+            parts.join(", ")
+        )
+    })
+}
+
 /// The cardinality and base type of `declared`, as `provatia_qti` names
 /// them, from the QTI tokens the kernel's client reads.
 fn typed(
@@ -191,7 +216,7 @@ fn token(value: impl Serialize) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Value, json};
+    use serde_json::{Map, Value, json};
 
     use super::*;
 
@@ -208,7 +233,7 @@ mod tests {
             "context_variables": variables,
             "adaptive_sections": [],
             "features": [],
-            "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
+            "items": [], "vendor_extensions": [], "plays_sound": false,
             "structure": {
                 "time_limits": { "maximum_seconds": 3_600.0 },
                 "parts": [{
@@ -253,6 +278,38 @@ mod tests {
             fields,
             ["P1", "P3", "S1"].map(|unit| format!("/entries/ent_1/additional_seconds/{unit}"))
         );
+    }
+
+    /// platform/attempt-settings#Subject misspelt
+    /// platform/attempt-settings#Variable that chooses no part
+    #[test]
+    fn a_value_names_only_the_parts_that_its_variable_chooses() {
+        let mut test = planets(&json!([
+            { "identifier": "SUBJECTS", "cardinality": "multiple", "base_type": "identifier" },
+            { "identifier": "INTERESTS", "cardinality": "multiple", "base_type": "identifier" },
+        ]));
+        let parts = &mut test.structure.as_mut().expect("the structure").parts;
+        parts[0].chosen_by = Some("SUBJECTS".to_owned().into());
+        let faults = |variable: &str, value: Value| -> Vec<(String, String)> {
+            let values = Map::from_iter([(variable.to_owned(), value)]);
+            let values = ContextValues::read(values).expect("values of the binding");
+            let faults = undeclared(&test, &values, &[]).into_iter();
+            faults.map(|fault| (fault.field, fault.detail)).collect()
+        };
+        let named = |names: &[&str]| json!({ "list": { "identifier": names } });
+
+        let misspelt = faults("SUBJECTS", named(&["P1", "biologi"]));
+        assert_eq!(
+            misspelt,
+            [(
+                "/context_values/SUBJECTS".to_owned(),
+                "names biologi, and takes the identifiers of these test parts alone: P1".to_owned()
+            )]
+        );
+        for taken in [named(&["P1"]), named(&[]), json!({ "list": null })] {
+            assert_eq!(faults("SUBJECTS", taken), []);
+        }
+        assert_eq!(faults("INTERESTS", named(&["biologi"])), []);
     }
 
     #[test]

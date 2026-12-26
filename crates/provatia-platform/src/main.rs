@@ -8,7 +8,7 @@ use std::error::Error;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use provatia_kernel_client::ApiCredential;
+use provatia_kernel_client::{ApiCredential, TenantId};
 use provatia_platform::access::Role;
 use provatia_platform::configuration::{
     Configuration, DatabaseConfiguration, KernelConfiguration, KeyConfiguration, LinkConfiguration,
@@ -30,6 +30,7 @@ use provatia_service::{
     Process, RefusalError, log, read_secret_line, refused_if, run_command, secret_key,
 };
 use serde_json::json;
+use sqlx::PgPool;
 
 /// The executable's name, which its messages begin with.
 const PROGRAM: &str = "provatia-platform";
@@ -316,9 +317,7 @@ async fn replace_credential(
     let pool = DATABASE
         .open_sealed(&configuration.database_url, &configuration.secret_keys)
         .await?;
-    let bound = organizations::load_tenant(&pool, organization)
-        .await?
-        .ok_or_else(|| unknown_organization(organization))?;
+    let bound = tenant_of(&pool, organization).await?;
     let credential = read_secret_line(
         "give the new API credential of the organisation's tenant on standard input",
         ApiCredential::new,
@@ -349,9 +348,7 @@ async fn rotate_report_key(
     let pool = DATABASE
         .open_sealed(&configuration.database_url, &configuration.secret_keys)
         .await?;
-    organizations::load_tenant(&pool, organization)
-        .await?
-        .ok_or_else(|| unknown_organization(organization))?;
+    tenant_of(&pool, organization).await?;
     let key = keys::rotate(&pool, &configuration.secret_keys, organization).await?;
     println!("{key}");
     Ok(())
@@ -425,13 +422,8 @@ async fn create_administrator(
     configuration: LinkConfiguration,
 ) -> Result<(), Box<dyn Error>> {
     let pool = DATABASE.open(&configuration.database_url).await?;
+    tenant_of(&pool, organization).await?;
     let mut transaction = organization_transaction(&pool, organization).await?;
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM organizations)")
-        .fetch_one(&mut *transaction)
-        .await?;
-    if !exists {
-        return Err(unknown_organization(organization).into());
-    }
     let (staff_member, secret) = staff::invite(&mut transaction, organization, member)
         .await
         .map_err(|error| {
@@ -486,8 +478,14 @@ async fn reset_staff_member(
     Ok(())
 }
 
-/// The refusal of a command given `organization`, which no organisation has
-/// as its identifier.
-fn unknown_organization(organization: OrganizationId) -> RefusalError {
-    RefusalError::new(format!("no organisation has the identifier {organization}"))
+/// The tenant of `organization`, or the refusal of a command given an
+/// identifier that no organisation has.
+async fn tenant_of(
+    pool: &PgPool,
+    organization: OrganizationId,
+) -> Result<TenantId, Box<dyn Error>> {
+    let tenant = organizations::load_tenant(pool, organization).await?;
+    tenant.ok_or_else(|| {
+        RefusalError::new(format!("no organisation has the identifier {organization}")).into()
+    })
 }

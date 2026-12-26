@@ -11,7 +11,10 @@ const RIGHT_TO_LEFT_SCRIPTS: [&str; 9] = [
 
 /// The languages of which CLDR 48 has a locale and whose likely script, by
 /// its `likelySubtags.xml`, is one of those, and Western Punjabi, `pnb`. The
-/// tag of any other names its script, as `khw-Arab` does.
+/// tag of any other names its script, as `khw-Arab` does; without one, a
+/// document states no direction, and a player infers what it can. The test
+/// `content/direction.test.ts` of `packages/player-components` holds these
+/// tables to what the player infers.
 const RIGHT_TO_LEFT_LANGUAGES: [&str; 24] = [
     "apc", "ar", "bal", "bgn", "bqi", "ckb", "dv", "fa", "he", "ks", "lrc", "mzn", "nqo", "pnb",
     "ps", "rhg", "sd", "sdh", "skr", "syr", "trw", "ug", "ur", "yi",

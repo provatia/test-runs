@@ -11,12 +11,14 @@ use std::collections::HashMap;
 use provatia_authoring::questions::texts::Text;
 use provatia_authoring::references::item_ref;
 use provatia_kernel_client::{PlacedItem, ResourceId};
-use provatia_qti::{Identifier, decimal};
+use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use utoipa::ToSchema;
 
+use super::placing::NamedItem;
+use super::test_assembly::paper_points::maximum;
 use super::test_assembly::{AssemblySection, Rules, qti_document};
 use crate::id::{ItemId, OrganizationId, SectionId};
 
@@ -43,30 +45,15 @@ pub(crate) struct QuestionSet {
     pub(crate) select: Option<i32>,
     /// Its items, in order.
     #[schema(min_items = 1, max_items = 200)]
-    pub(crate) items: Vec<QuestionSetItem>,
-}
-
-/// An item of a question set, or of a section of a template.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub(crate) struct QuestionSetItem {
-    /// The item's identifier in the kernel.
-    pub(crate) item: ItemId,
-    /// The number of its version; its latest when the set or the test is
-    /// stored, when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false, minimum = 1)]
-    pub(crate) version: Option<u32>,
+    pub(crate) items: Vec<NamedItem>,
 }
 
 impl QuestionSet {
-    /// The points its items give together, whose `SCORE`s declare `maxima`, in
-    /// its order; `None` where it presents only some of them, or where one
-    /// declares no maximum.
+    /// The most points to reach in it, whose items' `SCORE`s declare `maxima`,
+    /// in its order; `None` where one declares no maximum, and where these are
+    /// not the same for every candidate, since it presents some of its items.
     pub(crate) fn points(&self, maxima: &[Option<f64>]) -> Option<f64> {
-        let maxima: Option<Vec<f64>> = maxima.iter().copied().collect();
-        maxima
-            .filter(|_| self.presented() == self.items.len())
-            .map(|maxima| decimal::sum(&maxima))
+        maximum(maxima.iter().copied(), Some(self.presented()))
     }
 
     /// How many of its items each attempt presents.
@@ -77,7 +64,7 @@ impl QuestionSet {
 
     /// Its document, the section `identifier`, in a root that holds its items
     /// as `placed`, in its order. Each item reference has the identifier and
-    /// the category [`reference`] gives it.
+    /// the category [`reference()`] gives it.
     pub(crate) fn document(&self, identifier: &Identifier, placed: &[PlacedItem]) -> String {
         let stated = AssemblySection {
             title: self.title.clone(),
@@ -123,7 +110,7 @@ pub(crate) struct StoredSet {
     /// The version of each of its items that it presents, in order.
     #[sqlx(json)]
     pub(crate) item_versions: Vec<u32>,
-    /// The points they give together, as [`QuestionSet::points`] says.
+    /// The most points to reach in it, as [`QuestionSet::points`] says.
     pub(crate) points: Option<f64>,
 }
 
@@ -254,9 +241,11 @@ pub(crate) async fn delete(
 mod tests {
     use super::*;
 
+    use serde_json::json;
+
     /// A set of ten items that presents `select` of them, or all.
     fn set(select: Option<i32>) -> QuestionSet {
-        let item = QuestionSetItem {
+        let item = NamedItem {
             item: ItemId::generate(),
             version: None,
         };
@@ -270,12 +259,33 @@ mod tests {
     }
 
     #[test]
-    fn a_set_has_points_where_every_candidate_is_given_all_of_them() {
+    fn a_set_has_points_where_every_candidate_can_reach_the_same() {
         let tenths = [Some(0.1); 10];
         assert_eq!(set(None).points(&tenths), Some(1.0));
         assert_eq!(set(Some(10)).points(&tenths), Some(1.0));
-        assert_eq!(set(Some(9)).points(&tenths), None);
+        assert_eq!(set(Some(9)).points(&tenths), Some(0.9));
+        let one_of_more = [&tenths[1..], &[Some(0.2)]].concat();
+        assert_eq!(set(None).points(&one_of_more), Some(1.1));
+        assert_eq!(set(Some(9)).points(&one_of_more), None);
         let one_unknown = [&tenths[1..], &[None]].concat();
         assert_eq!(set(None).points(&one_unknown), None);
+    }
+
+    /// The stored form of a question set, which a later release reads.
+    #[test]
+    fn the_stored_form_of_a_question_set_is_pinned() {
+        let item = ItemId::generate();
+        let written = json!({
+            "title": "Ratios",
+            "instructions": "<p>Round nothing.</p>",
+            "shuffle": true,
+            "select": 1,
+            "items": [{ "item": item }, { "item": item, "version": 2 }],
+        });
+        let set: QuestionSet = serde_json::from_value(written.clone()).expect("a question set");
+        assert_eq!(
+            serde_json::to_value(&set).expect("the set is written"),
+            written
+        );
     }
 }

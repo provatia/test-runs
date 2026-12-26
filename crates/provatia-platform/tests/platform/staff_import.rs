@@ -246,6 +246,23 @@ async fn an_import_with_a_row_that_is_refused_changes_nothing() {
     assert_ne!(staff(&instance, &session).await["Eka Putra"].0, removed);
 }
 
+/// platform/api-conventions#Staff member's name in a file of another system
+#[tokio::test]
+async fn a_name_in_another_spelling_is_the_staff_member_s_own() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    for name in ["Ren\u{e9}e", "Rene\u{301}e"] {
+        let row = format!("{name},renee@example.org,marker,,");
+        let imported = import(&instance, &session, "", &[&row]).await;
+        assert_eq!(imported.status(), StatusCode::OK, "{}", imported.text());
+    }
+
+    for spelled in ["Ren%C3%A9", "Rene%CC%81"] {
+        let path = format!("/v1/staff-members?starts_with={spelled}");
+        let listed: Value = instance.get(&path, &session).await.json();
+        assert_eq!(listed["data"][0]["display_name"], "Ren\u{e9}e", "{listed}");
+    }
+}
+
 /// platform/staff#Two examinations of one title
 /// platform/staff#Closed examination in a file
 #[tokio::test]

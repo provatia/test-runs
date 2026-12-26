@@ -2,6 +2,9 @@
 import type { QtiValue, ResponseConstraint } from "@provatia/kernel-client";
 
 import { itemMarkup } from "../samples/items.ts";
+import { ENGLISH } from "../src/locales/english.ts";
+import type { Locale } from "../src/locales/locale.ts";
+import { LocalizedElement } from "../src/localized-element.ts";
 
 /**
  * The path under which the gallery serves its modules of portable custom
@@ -18,6 +21,21 @@ export const GALLERY_ASSETS =
  */
 export const NO_CONSTRAINT =
   "The interaction declares no constraint whose message a refusal of the kernel could show, so its response is never invalid.";
+
+/**
+ * Gives `shown`, and each component within it, the English locale where it has
+ * none, as a host gives the components it places, which show nothing before.
+ */
+export function inEnglish(shown: Element): void {
+  for (const element of [shown, ...shown.querySelectorAll("*")]) {
+    if (
+      element instanceof LocalizedElement &&
+      (element.locale as Locale | undefined) === undefined
+    ) {
+      element.locale = ENGLISH;
+    }
+  }
+}
 
 /**
  * The shadow root of the body the item renderer `item` shows, which holds

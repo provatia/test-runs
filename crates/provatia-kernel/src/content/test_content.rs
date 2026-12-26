@@ -29,18 +29,30 @@ use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::Transaction;
 use crate::id::{ItemId, RootId, StimulusId, TenantId, TestId};
 
+/// What scores an item in the place of the version its test version pins, as
+/// rescorings recorded it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub(crate) struct ItemReplacement {
+    /// The number of the version, or `None` for the one pinned.
+    pub(crate) version: Option<i32>,
+    /// Where the item is annulled, the number of the version whose points
+    /// every candidate given it has: another than the one that scores it
+    /// where that one could not score the attempt.
+    pub(crate) annulled: Option<i32>,
+}
+
 /// What replaces, in the content an attempt runs, the item versions its
-/// delivery's test version pins and its scoring: the versions rescorings
-/// recorded. Each list holds one version of an item at most, in order of
-/// item, so that equal replacements are equal keys of the content cache.
+/// delivery's test version pins and its scoring: what rescorings recorded.
+/// Each list holds an item once at most, in order of item, so that equal
+/// replacements are equal keys of the content cache.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub(crate) struct Replacements {
     /// The versions pinned in the place of those of the test version, which
     /// the attempt is presented and scored with.
-    pinned: Vec<(ItemId, i32)>,
+    pinned: Vec<(ItemId, ItemReplacement)>,
     /// The versions the attempt's item sessions were re-evaluated against,
     /// which [`TestContent::with_item_version`] places in the content.
-    reevaluated: Vec<(ItemId, i32)>,
+    reevaluated: Vec<(ItemId, ItemReplacement)>,
     /// The version of the test whose scoring stands in the place of that of
     /// the version delivered.
     scoring: Option<i32>,
@@ -48,13 +60,13 @@ pub(crate) struct Replacements {
 
 impl Replacements {
     /// The replacements `pinned` and `reevaluated`, each given in any order,
-    /// the last version given of an item kept, with the scoring of the test
-    /// version delivered.
+    /// the last given of an item kept, with the scoring of the test version
+    /// delivered.
     pub(crate) fn new(
-        pinned: impl IntoIterator<Item = (ItemId, i32)>,
-        reevaluated: impl IntoIterator<Item = (ItemId, i32)>,
+        pinned: impl IntoIterator<Item = (ItemId, ItemReplacement)>,
+        reevaluated: impl IntoIterator<Item = (ItemId, ItemReplacement)>,
     ) -> Self {
-        let in_order = |versions: BTreeMap<ItemId, i32>| versions.into_iter().collect();
+        let in_order = |items: BTreeMap<ItemId, ItemReplacement>| items.into_iter().collect();
         Self {
             pinned: in_order(pinned.into_iter().collect()),
             reevaluated: in_order(reevaluated.into_iter().collect()),
@@ -72,13 +84,21 @@ impl Replacements {
     }
 
     /// The versions pinned in the place of those of the test version.
-    pub(crate) fn pinned(&self) -> &[(ItemId, i32)] {
+    pub(crate) fn pinned(&self) -> &[(ItemId, ItemReplacement)] {
         &self.pinned
     }
 
     /// The versions the attempt's item sessions were re-evaluated against.
-    pub(crate) fn reevaluated(&self) -> &[(ItemId, i32)] {
+    pub(crate) fn reevaluated(&self) -> &[(ItemId, ItemReplacement)] {
         &self.reevaluated
+    }
+
+    /// What scores `item`: what its sessions were re-evaluated against, or
+    /// else what the attempt pins.
+    pub(crate) fn of(&self, item: ItemId) -> ItemReplacement {
+        let mut items = self.reevaluated.iter().chain(&self.pinned);
+        let replaced = items.find(|(replaced, _)| *replaced == item);
+        replaced.map_or_else(ItemReplacement::default, |(_, replacement)| *replacement)
     }
 
     /// The version of the test whose scoring stands in the place of that of
@@ -504,28 +524,22 @@ impl StoredTest {
     }
 }
 
-/// Whether `replacements` holds a version of `item`.
-fn replaces(replacements: &[(ItemId, i32)], item: ItemId) -> bool {
-    replacements.iter().any(|(replaced, _)| *replaced == item)
-}
-
 /// The test version `tested` whose content carries, for each item reference
-/// of an item of `reevaluated`, the version `carried`, the same test
-/// version, pins of it.
+/// of an item of `reevaluated`, what the content of `carried`, the same test
+/// version, has there.
 fn carrying(
     tested: &CachedTest,
     carried: &CachedTest,
-    reevaluated: &[(ItemId, i32)],
+    reevaluated: &[(ItemId, ItemReplacement)],
 ) -> Result<CachedTest, ApiError> {
     let mut content = tested.content.clone();
-    for pinned in carried
-        .pins
-        .values()
-        .filter(|pinned| replaces(reevaluated, pinned.item))
-    {
-        let version = carried.item_version(pinned.item, pinned.version)?;
+    for pinned in carried.pins.values() {
+        if !reevaluated.iter().any(|(item, _)| *item == pinned.item) {
+            continue;
+        }
+        let version = carried.item_at(&pinned.reference)?;
         content = content
-            .with_item_version(&pinned.reference, Arc::clone(&version.content))
+            .with_item_version(&pinned.reference, Arc::clone(version))
             .map_err(|error| ApiError::unusable_stored("content", &log::chain(&error)))?;
     }
     let mut items = tested.items.clone();
@@ -566,11 +580,11 @@ async fn load(
     let mut delivered = StoredTest::read(transaction, (test, test_version))
         .await?
         .ok_or_else(missing)?;
+    let mut annulled = BTreeMap::new();
     for pinned in &mut delivered.pins {
-        let mut replaced = replacements.pinned.iter();
-        if let Some((_, version)) = replaced.find(|(item, _)| *item == pinned.item) {
-            pinned.version = *version;
-        }
+        let replacement = replacements.of(pinned.item);
+        pinned.version = replacement.version.unwrap_or(pinned.version);
+        annulled.extend(replacement.annulled.map(|version| (pinned.item, version)));
     }
     let scoring = match replacements.scoring {
         Some(version) => {
@@ -581,9 +595,10 @@ async fn load(
     };
     let mut shared = BTreeMap::new();
     let mut unread = BTreeSet::new();
-    for pinned in &delivered.pins {
-        let version = (pinned.item, pinned.version);
-        match cache.shared_item(tenant, pinned.item, pinned.version) {
+    let scored = delivered.pins.iter().map(|it| (it.item, it.version));
+    let points = annulled.iter().map(|(item, version)| (*item, *version));
+    for version in scored.chain(points) {
+        match cache.shared_item(tenant, version.0, version.1) {
             Some(item) => {
                 shared.insert(version, item);
             }
@@ -602,6 +617,7 @@ async fn load(
     let read = ReadTest {
         test: (test, replacements.scoring.unwrap_or(test_version)),
         delivered,
+        annulled,
         scoring,
         shared,
         read,
@@ -624,6 +640,8 @@ struct ReadTest {
     /// rest was delivered before.
     test: (TestId, i32),
     delivered: StoredTest,
+    /// The version whose points every answer to an item annulled has.
+    annulled: BTreeMap<ItemId, i32>,
     /// The version that scores in the place of the delivered one, from which it
     /// differs in its scoring alone.
     scoring: Option<StoredTest>,
@@ -641,6 +659,7 @@ impl ReadTest {
         let Self {
             test,
             delivered,
+            annulled,
             scoring,
             shared: mut items,
             read,
@@ -658,14 +677,14 @@ impl ReadTest {
             let reason = "it uses elements whose behaviour a vendor defines, which errors lists";
             return Err(not_delivered(test, reason).with_errors(uses));
         }
-        let references: BTreeMap<(ItemId, i32), &Identifier> = pins
+        let references: BTreeMap<ItemId, &Identifier> = pins
             .iter()
-            .map(|pinned| ((pinned.item, pinned.version), &pinned.reference))
+            .map(|pinned| (pinned.item, &pinned.reference))
             .collect();
         for item in read {
             let version = item.version;
             let reference = references
-                .get(&version)
+                .get(&version.0)
                 .copied()
                 .cloned()
                 .ok_or_else(|| ApiError::internal("an item read is not pinned", []))?;
@@ -681,13 +700,22 @@ impl ReadTest {
             .chain([held_by(&document.to_xml())])
             .chain(items.values().map(|item| item.weight))
             .sum();
-        let delivered = pins
-            .iter()
-            .filter_map(|pinned| {
-                let item = items.get(&(pinned.item, pinned.version))?;
-                Some((pinned.reference.clone(), Arc::clone(&item.content)))
-            })
-            .collect();
+        let mut delivered = BTreeMap::new();
+        for pinned in &pins {
+            let version = |version| Some(&items.get(&(pinned.item, version))?.content);
+            let Some(item) = version(pinned.version) else {
+                continue;
+            };
+            let points = annulled.get(&pinned.item).copied().and_then(version);
+            let content =
+                match points {
+                    Some(points) => Arc::new(item.annulled(points).map_err(|error| {
+                        ApiError::unusable_stored("content", &log::chain(&error))
+                    })?),
+                    None => Arc::clone(item),
+                };
+            delivered.insert(pinned.reference.clone(), content);
+        }
         let content =
             TestContent::with_items(document, &by_reference, delivered).map_err(|error| {
                 match &error {
@@ -775,11 +803,10 @@ async fn pinned_stimuli(
 /// not run for another reason, such as a vendor's interaction, has none.
 pub(super) fn image_problem(
     path: &str,
-    item: AssessmentItem,
+    item: &AssessmentItem,
     images: &ItemImages,
 ) -> Option<Invalid> {
-    let error = ItemContent::with_images(item, images).err()?;
-    let detail = match error {
+    let detail = match ItemContent::image_error(item, images)? {
         ItemSupportError::Coordinates(coords) => format!(
             "the area {coords} is in percentages of an image whose width and height the item \
              does not declare and whose file gives none, as an AVIF image, an icon, an SVG \

@@ -1,10 +1,15 @@
 {
-  "title": "An adaptive section asks for a stage when entered, presents the two items of the stage in the order given, ignoring their pre-condition and branch rule, merges the outcome the engine returns, reports the results of both items when the stage is exhausted, and ends when the engine returns no further items",
+  "title": "An adaptive section asks for a stage when entered, presents the two items of the stage in the order given, ignoring their pre-condition and branch rule, merges the outcome the engine returns, also one that comes with the end of the section, reports the results of both items when the stage is exhausted, waits there for the next, and ends when the engine returns no further items",
   "sources": [
     {
       "document": "CAT 1.0 implementation guide",
       "section": "3.4 Submit Results",
       "quote": "It also returns the next item stage to be presented to the candidate. Instead of the next item stage, it may also return an indication that the adaptive section has ended"
+    },
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.2 Item Stage",
+      "quote": "with the response returning the CAT engine results and a session-end indication in the response body"
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -29,6 +34,7 @@
     "qti/test-processing#Branch rule on an adaptive item",
     "qti/test-processing#Pre-condition on an adaptive item",
     "qti/test-processing#Results of a two-item stage",
+    "qti/test-processing#Move while a stage is awaited",
     "qti/test-processing#No further items"
   ],
   "subject": {
@@ -172,11 +178,25 @@
       }
     },
     {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "awaitingStage"
+        }
+      }
+    },
+    {
       "at": "2026-01-05T09:01:00Z",
       "input": {
         "type": "stage",
         "section": "S1",
-        "items": []
+        "items": [],
+        "outcomes": { "THETA": { "base": { "float": 0.7 } } }
       },
       "expect": {
         "test": {
@@ -208,7 +228,7 @@
           "variables": {
             "THETA": {
               "base": {
-                "float": 0.4
+                "float": 0.7
               }
             }
           }

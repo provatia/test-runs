@@ -1,9 +1,11 @@
+import "../../../../src/screens/examinations/examinations.css";
+
 import type {
   DisclosedAccessCode,
   ExaminationInFull,
   Me,
 } from "@provatia/platform-client";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
@@ -11,6 +13,7 @@ import { INDONESIAN } from "../../../../src/locales/indonesian.ts";
 import { LocaleContext } from "../../../../src/locales/localization.tsx";
 import { qrCodeImage } from "../../../../src/qr-code.ts";
 import { AccessCodeScreen } from "../../../../src/screens/examinations/access-codes.tsx";
+import { Slips } from "../../../../src/screens/examinations/slips.tsx";
 import { readWorkbook } from "../../../../src/spreadsheets/workbook.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
@@ -20,6 +23,8 @@ import {
   showScreen,
 } from "../../../support.tsx";
 import { DRAFT } from "./support.ts";
+
+vi.mock(import("../../../../src/qr-code.ts"), { spy: true });
 
 const WORDS = EXAMINATIONS.examinations;
 const STRINGS = { en: ENGLISH, id: INDONESIAN };
@@ -39,11 +44,13 @@ const BUDI: DisclosedAccessCode = {
 
 /**
  * The screen of the codes of a published examination in `language`: that of
- * Budi alone, with what else `code` gives it and `settings` the examination.
+ * Budi alone, with what else `code` gives it, `settings` the examination, and
+ * `reach` the invigilator who looks at it.
  */
 function showCodes(
   code: Partial<DisclosedAccessCode> = {},
   settings: Partial<ExaminationInFull> = {},
+  reach: Partial<Me> = {},
   language: "en" | "id" = "en",
 ): HTMLElement {
   const examination: ExaminationInFull = {
@@ -62,6 +69,7 @@ function showCodes(
     photos_held: false,
     roles: ["invigilator"],
     scopes: ["examinations:write"],
+    ...reach,
   };
   return showScreen(
     <LocaleContext value={{ language, strings: STRINGS[language] }}>
@@ -97,7 +105,7 @@ test("the link copied beside a code is the one of the slip's QR code", async () 
 /** platform/staff-interface/candidates#Codes to be sent one by one */
 test("the codes are saved as a workbook, each with whose it is", async () => {
   const saved = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:codes");
-  const host = showCodes({ reference: "0042", room: "Lab 1" }, {}, "id");
+  const host = showCodes({ reference: "0042", room: "Lab 1" }, {}, {}, "id");
   await expect.poll(() => host.textContent).toContain("Budi Santoso");
 
   press(buttonOf(host, "Unduh"));
@@ -122,6 +130,83 @@ test("a link the browser does not copy is said to be in the file", async () => {
   await expect
     .poll(() => document.body.textContent)
     .toContain(WORDS.linkNotCopied);
+});
+
+/** platform/staff-interface/examinations#Session moved to the afternoon */
+test.each([
+  { room: "Bandung 1", slips: 1 },
+  { room: "Bandung 2", slips: 0 },
+])(
+  "an address that names $room prints $slips slips of a candidate in Bandung 1",
+  async ({ room, slips }) => {
+    window.history.replaceState(
+      null,
+      "",
+      `?${new URLSearchParams({ room }).toString()}`,
+    );
+    onTestFinished(() => window.history.replaceState(null, "", "/"));
+    const host = showCodes({ room: "Bandung 1" });
+    await expect.poll(() => host.textContent).toContain(WORDS.slipRoom(room));
+    expect(host.querySelectorAll(".staff-slips img")).toHaveLength(slips);
+  },
+);
+
+/** platform/staff-interface/examinations#Code looked up on the day */
+test("a photo is read once the slips are printed, and not as the codes are shown", async () => {
+  vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const print = vi.spyOn(window, "print").mockReturnValue();
+  const host = showCodes(
+    {},
+    {
+      opens_at: new Date(Date.now() - 60_000).toISOString(),
+      closes_at: new Date(Date.now() + 60_000).toISOString(),
+    },
+    { photos_held: true, scopes: ["admission:write", "examinations:write"] },
+  );
+  await expect
+    .poll(() => host.querySelectorAll(".staff-slips img"))
+    .toHaveLength(2);
+  const reads = () =>
+    performance
+      .getEntriesByType("resource")
+      .filter(({ name }) => name.endsWith("/entries/ent_1/photo")).length;
+  press(buttonOf(host, WORDS.copyLinkOf("Budi Santoso")));
+  await expect
+    .poll(() => document.body.textContent)
+    .toContain(WORDS.linkCopied("Budi Santoso"));
+  expect(reads()).toBe(0);
+
+  press(buttonOf(host, WORDS.print));
+  // The server of the tests has no photo, whose slip is printed without one.
+  await expect.poll(() => print.mock.calls.length).toBe(1);
+  expect(reads()).toBe(1);
+});
+
+test("a slip is not drawn again as the photos of others come", async () => {
+  const codes = ["ent_1", "ent_2", "ent_3"].map((entry) => ({
+    ...BUDI,
+    entry,
+  }));
+  const photo = document.createElement("canvas").toDataURL();
+  const onPhotosRead = vi.fn();
+  const slips = (areShown: boolean) => (
+    <Slips
+      codes={codes}
+      title="UTBK"
+      hoursIn={() => DRAFT}
+      photo={areShown ? { is: "printed", path: () => photo } : { is: "none" }}
+      isAwaitingPrint
+      othersElsewhere={undefined}
+      onPhotosRead={onPhotosRead}
+    />
+  );
+  const drawing = vi.mocked(qrCodeImage).mock;
+  const { host, show } = showScreen(slips(false));
+  await expect.poll(() => host.querySelectorAll("img")).toHaveLength(3);
+  const before = drawing.calls.length;
+  show(slips(true));
+  await expect.poll(() => onPhotosRead.mock.calls.length).toBe(1);
+  expect(drawing.calls.length - before).toBe(codes.length);
 });
 
 /** platform/staff-interface/examinations#Slip of a room with hours of its own */

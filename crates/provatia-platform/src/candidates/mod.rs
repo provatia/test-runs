@@ -22,7 +22,8 @@ use sqlx::{PgConnection, Postgres, QueryBuilder};
 use thiserror::Error;
 use time::OffsetDateTime;
 
-use crate::id::{CandidateRecordId, GroupId, OrganizationId, StaffMemberId};
+use crate::api;
+use crate::id::{CandidateRecordId, ExaminationId, GroupId, OrganizationId, StaffMemberId};
 use crate::text::{CellError, cell};
 
 /// The characters a candidate's name holds at most.
@@ -405,14 +406,15 @@ pub(crate) async fn update_pnp_document(
 }
 
 /// Those of `records` that the organisation `transaction` acts for holds,
-/// each locked against its erasure until the transaction ends.
+/// each locked against its erasure until the transaction ends, in the order of
+/// their identifiers.
 pub(crate) async fn lock_held(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
 ) -> Result<HashSet<CandidateRecordId>, sqlx::Error> {
     let held: Vec<_> = sqlx::query_scalar(
         "SELECT candidate_record_id FROM candidate_records
-         WHERE candidate_record_id = ANY($1) FOR KEY SHARE",
+         WHERE candidate_record_id = ANY($1) ORDER BY candidate_record_id FOR KEY SHARE",
     )
     .bind(records)
     .fetch_all(transaction)
@@ -436,27 +438,32 @@ pub(crate) async fn delete(
     Ok(candidate.map(CandidateId::from))
 }
 
-/// Deletes, as [`delete`] does, those of `records`, of the organisation
-/// `transaction` acts for, that have no entry and belong to no group, and
-/// returns each with its candidate identifier.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_left(
+/// The candidate records entered in the examination `examination`, of the
+/// organisation `transaction` acts for, each locked until the transaction
+/// ends: an entry or a membership that another transaction adds is stored
+/// before, and seen by [`delete_left`], or refused once its record is gone.
+pub(crate) async fn lock_entered(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<Vec<CandidateRecordId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT candidate_record_id FROM candidate_records
+         WHERE candidate_record_id IN (SELECT candidate_record_id FROM entries
+                                       WHERE examination_id = $1)
+         ORDER BY candidate_record_id FOR UPDATE",
+    )
+    .bind(examination)
+    .fetch_all(transaction)
+    .await
+}
+
+/// Deletes, as [`delete`] does, those of `records`, which `transaction` has
+/// locked, that have no entry and belong to no group, and returns each with
+/// its candidate identifier.
+pub(crate) async fn delete_left(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
 ) -> Result<Vec<(CandidateRecordId, CandidateId)>, sqlx::Error> {
-    // Locked before they are looked at: an entry or a membership another
-    // transaction adds is then stored, and seen by the deletion, or refused
-    // once its record is gone.
-    sqlx::query(
-        "SELECT FROM candidate_records WHERE candidate_record_id = ANY($1)
-         ORDER BY candidate_record_id FOR UPDATE",
-    )
-    .bind(records)
-    .execute(&mut *transaction)
-    .await?;
     let deleted: Vec<(CandidateRecordId, String)> = sqlx::query_as(
         "DELETE FROM candidate_records AS record
          WHERE candidate_record_id = ANY($1)
@@ -654,24 +661,8 @@ fn push_conditions(
 /// candidate record of the table named `record` starts with `starting`,
 /// compared without regard to case, through the index of each.
 pub(crate) fn push_starting(statement: &mut QueryBuilder<Postgres>, starting: &str) {
-    // No text holds the last code point, a noncharacter, so a text that
-    // starts with another comes before the other followed by it.
-    for (before, column) in [
-        (" AND ((", "record.name_searched"),
-        (" OR (", "record.reference_searched"),
-    ] {
-        statement
-            .push(before)
-            .push(column)
-            .push(" >= lower(")
-            .push_bind(starting.to_owned())
-            .push(") AND ")
-            .push(column)
-            .push(" < lower(")
-            .push_bind(starting.to_owned())
-            .push(") || chr(1114111))");
-    }
-    statement.push(")");
+    let columns = ["record.name_searched", "record.reference_searched"];
+    api::push_starting(statement, columns, starting);
 }
 
 /// The limit of a page of `query`, if it asks for one.

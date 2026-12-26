@@ -71,18 +71,35 @@ pub(crate) fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
     let mut held: HashMap<String, usize> = HashMap::new();
     let mut named = NamedGroups::default();
     imports::read(text, COLUMNS, |number, [reference, name, groups], fault| {
+        let reference = reference
+            .parse::<CandidateReference>()
+            .map_err(|error| fault(REFERENCE, error.to_string()));
+        // Compared as it is held, so that a space at its end makes no other.
+        if let Ok(reference) = &reference
+            && let Some(earlier) = held.insert(reference.as_str().to_owned(), number)
+        {
+            fault(REFERENCE, format!("is the reference of row {earlier} too"));
+        }
+        let name = name
+            .parse::<CandidateName>()
+            .map_err(|error| fault(NAME, error.to_string()));
         let within = named.add(&groups);
-        let read = row(&reference, &name, &groups, within == Ok(true), fault);
         if let Err((bound, of)) = within {
             fault(
                 GROUPS,
                 format!("passes the {bound} {of} that a file may give"),
             );
         }
-        if let Some(earlier) = held.insert(reference, number) {
-            fault(REFERENCE, format!("is the reference of row {earlier} too"));
-        }
-        read
+        let groups = imports::names(&groups)
+            .filter(|_| within == Ok(true))
+            .map(str::parse::<GroupName>)
+            .collect::<Result<BTreeSet<_>, _>>()
+            .map_err(|error| fault(GROUPS, format!("names a group that {error}")));
+        Some(ImportRow {
+            reference: reference.ok()?,
+            name: name.ok()?,
+            groups: groups.ok()?,
+        })
     })
 }
 
@@ -121,33 +138,6 @@ impl NamedGroups {
         }
         Ok(true)
     }
-}
-
-/// The row of these fields, unless `fault` takes a fault of it; its groups
-/// are none unless `with_groups`.
-fn row(
-    reference: &str,
-    name: &str,
-    groups: &str,
-    with_groups: bool,
-    fault: &mut dyn FnMut(&'static str, String),
-) -> Option<ImportRow> {
-    let reference = reference
-        .parse::<CandidateReference>()
-        .map_err(|error| fault(REFERENCE, error.to_string()));
-    let name = name
-        .parse::<CandidateName>()
-        .map_err(|error| fault(NAME, error.to_string()));
-    let groups = imports::names(groups)
-        .filter(|_| with_groups)
-        .map(str::parse::<GroupName>)
-        .collect::<Result<BTreeSet<_>, _>>()
-        .map_err(|error| fault(GROUPS, format!("names a group that {error}")));
-    Some(ImportRow {
-        reference: reference.ok()?,
-        name: name.ok()?,
-        groups: groups.ok()?,
-    })
 }
 
 /// How an import is asked for.
@@ -457,6 +447,17 @@ mod tests {
                 (3, None),
                 (4, Some("reference")),
             ]
+        );
+    }
+
+    /// platform/candidates#Reference given twice in two spellings
+    #[test]
+    fn a_reference_is_compared_with_those_before_it_as_it_is_held() {
+        assert_eq!(
+            faults(
+                "reference,name,groups\n2027-42,Ani,\n2027-42 ,Budi,\nRen\u{e9},Citra,\nRene\u{301},Dewi,\n"
+            ),
+            [(2, Some("reference")), (4, Some("reference"))]
         );
     }
 

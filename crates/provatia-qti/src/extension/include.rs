@@ -32,9 +32,8 @@ qti_enumeration! {
 /// An `xi:include` of XInclude 1.0: the place of the content of another
 /// file, which whoever resolves the inclusion, such as a content package,
 /// puts there. The model keeps the inclusion as written and does not
-/// resolve it. `T` is what the place of the inclusion holds, such as
-/// [`Flow`](crate::content::Flow) in content: the QTI elements of its
-/// fallback are read as that.
+/// resolve it. `T` is what the place of the inclusion holds, such as [`Flow`]
+/// in content: the QTI elements of its fallback are read as that.
 ///
 /// Reading rejects an `xpointer`, which would include part of a file: no
 /// public QTI document says which XPointer schemes content uses. Without

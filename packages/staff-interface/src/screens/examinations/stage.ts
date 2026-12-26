@@ -96,6 +96,6 @@ export function shownOpening(
   language: Language,
 ): string {
   return Date.parse(closes) > Date.now()
-    ? words.until(shownEnd(closes, language))
+    ? words.openUntil(shownEnd(closes, language))
     : words.startsNobody;
 }

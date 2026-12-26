@@ -31,7 +31,7 @@ use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, RECORD_NOT_ASSIGNED};
 use crate::content::packages::room_for;
 use crate::content::questions::files::Format;
-use crate::database::{Database, organization_transaction};
+use crate::database::{Database, organization_transaction, read_time};
 use crate::examinations::ExaminationState;
 use crate::examinations::endpoints::found as found_examination;
 use crate::examinations::entries;
@@ -138,7 +138,7 @@ pub async fn upsert(
     photo: &[u8],
     days: i32,
 ) -> Result<(), sqlx::Error> {
-    let now = OffsetDateTime::now_utc();
+    let now = read_time(&mut *transaction).await?;
     let due = now + time::Duration::days(days.into());
     sqlx::query(
         "INSERT INTO candidate_photos
@@ -410,6 +410,7 @@ pub(crate) async fn store(
         Access::Scope(Scope::CandidatesWrite),
         async |transaction| {
             assignments::require_record(transaction, actor, record).await?;
+            super::lock(transaction, record).await?;
             let view = found(transaction, record).await?;
             let Some(days) = lock_retention_shared(transaction).await? else {
                 return Err(ApiError::new(
@@ -515,9 +516,7 @@ pub(crate) async fn get_photo(
             assignments::require_entry(transaction, actor, &held).await?;
             let examination = found_examination(transaction, examination).await?;
             let shown_from = examination.settings.window.opens_at() - SHOWN_BEFORE_OPENING;
-            if examination.state == ExaminationState::Closed
-                || OffsetDateTime::now_utc() < shown_from
-            {
+            if examination.state == ExaminationState::Closed || examination.read_at < shown_from {
                 return Err(ApiError::new(
                     Code::PhotoNotShown,
                     "the photo of an entry's candidate is shown from 24 hours before its \

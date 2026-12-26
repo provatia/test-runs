@@ -648,6 +648,29 @@ async fn check_undecodable_query(setup: &Setup, endpoint: &Endpoint<'_>) {
     );
 }
 
+/// Parameter an endpoint does not take: it is refused, naming it, but by the
+/// endpoint of an asset, to which a stylesheet may refer with a query.
+async fn check_unknown_parameter(setup: &Setup, endpoint: &Endpoint<'_>) {
+    if endpoint.name == "get_asset" {
+        return;
+    }
+    let path = format!("{}?titel=Mars", endpoint.path);
+    let request = setup.request(endpoint.operation, &path, endpoint.secret);
+    let response = setup.api.send(request).await;
+    assert_problem(
+        &response,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "invalid_request",
+        endpoint.name,
+    );
+    assert_eq!(
+        response.json()["errors"],
+        json!([{ "field": "titel", "detail": "is not a parameter of this endpoint" }]),
+        "{}",
+        endpoint.name
+    );
+}
+
 /// The path `endpoint` is sent `body` at: a document is placed at a path of
 /// a root, which its query names.
 fn target(setup: &Setup, endpoint: &Endpoint<'_>, body: Body) -> String {
@@ -841,8 +864,9 @@ async fn check_pages(setup: &Setup, endpoint: &Endpoint<'_>) {
 
 /// Calls every endpoint the description of the kernel at `url` lists,
 /// asserting that each follows the conventions: its kind of credential, its
-/// versioned path, its typed identifiers, the limits of its body, its refusal
-/// of U+0000, and the pages of its list.
+/// versioned path, its typed identifiers, its refusal of a parameter it does
+/// not take, the limits of its body, its refusal of U+0000, and the pages of
+/// its list.
 pub(crate) async fn call_every_endpoint(url: &Url) {
     let setup = set_up(url).await;
     fill_lists(&setup).await;
@@ -876,6 +900,7 @@ pub(crate) async fn call_every_endpoint(url: &Url) {
         check_typed_identifiers(&setup, &endpoint).await;
         check_undecodable_path(&setup, &endpoint).await;
         check_undecodable_query(&setup, &endpoint).await;
+        check_unknown_parameter(&setup, &endpoint).await;
         check_media_type(&setup, &endpoint, entry.body).await;
         check_body_limits(
             &setup,

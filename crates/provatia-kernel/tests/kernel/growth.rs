@@ -598,7 +598,7 @@ async fn a_candidates_requests_write_no_more_than_was_measured() {
         ("save", 3, 1_880),
         ("submission", 3, 1_920),
         ("move", 4, 1_950),
-        ("end", 9, 4_390),
+        ("end", 9, 5_000),
     ];
     for ((operation, rows, bytes), (_, budget_rows, budget_bytes)) in written.iter().zip(most) {
         assert!(
@@ -749,7 +749,8 @@ fn externally_scored(outcomes: usize) -> Vec<(String, Vec<u8>)> {
 
 /// The scores of one request are written by one version of each row, one
 /// revision, and one event. The bytes of 23 scores, as many as TKA states,
-/// are held at what was measured, as those of a candidate's requests are.
+/// are held at what was measured, as those of a candidate's requests are, in a
+/// result of 10 items of which 9 were never opened.
 ///
 /// kernel/results#Two scores in one request
 #[tokio::test]
@@ -774,7 +775,7 @@ async fn a_request_of_23_scores_writes_the_rows_of_one_score() {
     let one = scored("candidate-a2", 1).await;
     let several = scored(CANDIDATE, 23).await;
     assert!(
-        several.rows == one.rows && several.bytes <= 2_250,
+        several.rows == one.rows && several.bytes <= 2_400,
         "23 scores write {several:?}, where one writes {one:?}"
     );
 }

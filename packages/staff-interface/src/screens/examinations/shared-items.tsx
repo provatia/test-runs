@@ -10,6 +10,9 @@ import type { ReactNode } from "react";
 import { Notice } from "../../components/index.ts";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 
+/** How many examinations the platform names, where more share questions. */
+const NAMED = 20;
+
 /** The examinations that share questions with a draft. */
 export type Shared = NonNullable<ExaminationInFull["shared_items"]>;
 
@@ -40,6 +43,7 @@ export function SharedItems({
           </li>
         ))}
       </ul>
+      {shared.length < NAMED ? null : <p>{words.sharedLatest(NAMED)}</p>}
     </div>
   );
 }

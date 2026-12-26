@@ -386,6 +386,9 @@ mod tests {
             "A-5, elective: passed: 0; pending: 0; failed: 1"
         ));
         assert!(!report.passes());
+        let report = Report::of_rendering(&fixtures[..1], "rendering/orbit/one: passed\n")
+            .expect("each rendering fixture has one verdict");
+        assert!(report.passes());
     }
 
     #[test]

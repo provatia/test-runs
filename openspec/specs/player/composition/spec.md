@@ -54,7 +54,7 @@ The complete player SHALL be assembled only from public, documented components (
 - **THEN** each is a public component documented in the player guide
 
 ### Requirement: Standalone item renderer
-The item renderer SHALL present a single item view and report the candidate's responses without the rest of the player. At the host's word it SHALL report what the candidate has typed and it has not reported, as before the host leaves the item, and ask again for the images and the code that did not load.
+The item renderer SHALL present a single item view and report the candidate's responses without the rest of the player. At the host's word it SHALL report what the candidate has typed and it has not reported, as before the host leaves the item, and ask again for the files and the code that did not load.
 
 #### Scenario: One item inside a lesson page
 - **WHEN** a host places only the item renderer with an item view

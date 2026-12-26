@@ -53,14 +53,14 @@
       <img src="planets.png" width="400" height="200" alt="Earth and Saturn side by side"/>
       <qti-gap-img identifier="Moon" match-max="1"><img src="moon.png" width="20" height="20" alt="A moon"/></qti-gap-img>
       <qti-gap-img identifier="Ring" match-max="1" template-identifier="HIDDEN" show-hide="hide"><img src="ring.png" width="40" height="20" alt="A ring"/></qti-gap-img>
-      <qti-associable-hotspot identifier="Earth" match-max="1" shape="circle" coords="100,100,60"/>
-      <qti-associable-hotspot identifier="Saturn" match-max="1" shape="circle" coords="300,100,80" template-identifier="HIDDEN" show-hide="hide"/>
+      <qti-associable-hotspot identifier="Earth" match-max="1" shape="circle" coords="100,100,60" hotspot-label="Earth"/>
+      <qti-associable-hotspot identifier="Saturn" match-max="1" shape="circle" coords="300,100,80" hotspot-label="Saturn" template-identifier="HIDDEN" show-hide="hide"/>
     </qti-graphic-gap-match-interaction>
     <qti-hotspot-interaction response-identifier="HOTSPOT" max-choices="1">
       <qti-prompt>Select the crater.</qti-prompt>
       <img src="moon-surface.png" width="200" height="200" alt="The surface of the Moon"/>
-      <qti-hotspot-choice identifier="Crater" shape="circle" coords="50,50,20"/>
-      <qti-hotspot-choice identifier="Summit" shape="circle" coords="150,150,20" template-identifier="HIDDEN" show-hide="hide"/>
+      <qti-hotspot-choice identifier="Crater" shape="circle" coords="50,50,20" hotspot-label="The crater"/>
+      <qti-hotspot-choice identifier="Summit" shape="circle" coords="150,150,20" hotspot-label="The summit" template-identifier="HIDDEN" show-hide="hide"/>
     </qti-hotspot-interaction>
     <qti-associate-interaction response-identifier="ASSOCIATE" max-associations="1">
       <qti-prompt>Pair the inventor with the invention.</qti-prompt>

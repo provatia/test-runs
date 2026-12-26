@@ -133,17 +133,22 @@ pub(super) async fn record(
 ) -> Result<(SavedResponses, bool), ApiError> {
     let restored =
         AttemptSession::begin_item(opening, cache, (candidate.tenant, id), &item).await?;
-    record_in(candidate, restored, item, change, input).await
+    record_in(candidate, restored, item, change, |attempt, item, at| {
+        input(attempt, item, at).map(|()| false)
+    })
+    .await
 }
 
 /// Records the change `change` to the item of the key `item` of the `attempt`
-/// restored in `transaction`, as [`record`] does.
+/// restored in `transaction`, as [`record`] does, where `input` returns
+/// whether it submitted the item too, which the trail then records after the
+/// change.
 pub(super) async fn record_in<P: Following>(
     candidate: &Candidate,
     (mut transaction, mut attempt): (Transaction, AttemptSession<P>),
     item: ItemKey,
     change: Change<'_>,
-    input: impl FnOnce(&mut AttemptSession<P>, &ItemKey, OffsetDateTime) -> Result<(), ApiError>,
+    input: impl FnOnce(&mut AttemptSession<P>, &ItemKey, OffsetDateTime) -> Result<bool, ApiError>,
 ) -> Result<(SavedResponses, bool), ApiError> {
     let (id, now) = (attempt.record.id, attempt.record.now);
     let (index, applied) = applies(
@@ -156,7 +161,7 @@ pub(super) async fn record_in<P: Following>(
     if applied {
         let named = files::named(&attempt, &item);
         let before = response_bytes(&attempt, &item)?;
-        input(&mut attempt, &item, now)?;
+        let submitted = input(&mut attempt, &item, now)?;
         count_response_bytes(&mut attempt, &item, before)?;
         let replaced = named
             .difference(&files::named(&attempt, &item))
@@ -177,6 +182,13 @@ pub(super) async fn record_in<P: Following>(
                 Action::saved(change.save, &item, revision, now),
             )
             .await?;
+        if submitted {
+            let submission =
+                Action::candidate(TrailKind::ItemSubmitted, Some(&item), Some(revision), now);
+            attempt
+                .append_to_trail(&mut transaction, submission)
+                .await?;
+        }
     }
     // A change applied, now or before, gave the item session its row.
     let revision = attempt.revision(index).ok_or_else(|| {

@@ -1,14 +1,14 @@
+import { counted } from "./english.js";
+
 /** The words of the components that no first question needs, in English. */
 export const ENGLISH_LATER = {
   check: {
     /** One of the two numbers may be none; a question may count in both. */
     open: (unanswered: number, flagged: number) => {
-      const questions = (count: number) =>
-        `${String(count)} question${count === 1 ? "" : "s"}`;
       if (unanswered === 0) {
-        return `${questions(flagged)} flagged`;
+        return `${counted(flagged, "question")} flagged`;
       }
-      const open = `${questions(unanswered)} not answered`;
+      const open = `${counted(unanswered, "question")} not answered`;
       return flagged === 0 ? open : `${open}, ${String(flagged)} flagged`;
     },
     complete: "Every question is answered",

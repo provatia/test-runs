@@ -9,9 +9,13 @@
 //! holds before its result is released ([`following`](crate::following)). A
 //! score that changes afterwards makes its entry due, at `outcomes_due_at`:
 //! the request that gave it sends it at once, and the queue's worker what
-//! such a request left, as when the kernel was gone.
+//! such a request left, as when the kernel was gone. The kernel may take an
+//! earlier score after a later one, whose sender was the faster: the entry is
+//! due anew once the follower reads a result that holds another score than
+//! the entry ([`update_outcomes`](super::update_outcomes)).
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -37,8 +41,8 @@ use crate::api::change::{Access, Changed, authorized, change};
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::cohort_scoring;
 use crate::examinations::endpoints::unknown;
-use crate::examinations::offered_test::tested;
-use crate::examinations::{self, held, needs};
+use crate::examinations::offered_test::read_description;
+use crate::examinations::{self, needs};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError};
 use crate::marking::corrections;
@@ -46,10 +50,10 @@ use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
 use crate::state::ApiState;
 
-/// How long the queue leaves a score that changed to the request that gave
-/// it, which sends it at once. Both may send it, since the kernel takes it
-/// once. Chosen, not measured.
-const LEFT_TO_THE_REQUEST: time::Duration = time::Duration::seconds(30);
+/// How long the queue leaves a score that changed, or that a marker gave, to
+/// the request that gave it, which sends it at once. Both may send it, since
+/// the kernel takes it once. Chosen, not measured.
+pub(crate) const LEFT_TO_THE_REQUEST: Duration = Duration::from_secs(30);
 
 /// The scores from elsewhere that an entry holds, by the test outcome's
 /// identifier.
@@ -94,7 +98,7 @@ pub(crate) fn changed(held: &GivenScores, given: &GivenScores) -> GivenScores {
 
 /// Gives each entry of `given` the scores beside it, in the place of those of
 /// the same outcomes, and returns the entries whose completed attempts the
-/// kernel is to be sent them for, by the queue from `due_at`.
+/// kernel is to be sent them for, by the queue once `left` has passed.
 ///
 /// # Errors
 ///
@@ -102,60 +106,37 @@ pub(crate) fn changed(held: &GivenScores, given: &GivenScores) -> GivenScores {
 pub async fn update_given_scores(
     transaction: &mut PgConnection,
     given: &[(EntryId, GivenScores)],
-    due_at: OffsetDateTime,
+    left: Duration,
 ) -> Result<Vec<EntryId>, sqlx::Error> {
+    if given.is_empty() {
+        return Ok(Vec::new());
+    }
     let entries: Vec<EntryId> = given.iter().map(|(entry, _)| *entry).collect();
     let scores: Vec<Stored<&GivenScores>> =
         given.iter().map(|(_, scores)| Stored(scores)).collect();
-    let due: Vec<EntryId> = sqlx::query_scalar(
+    let due: Vec<(EntryId, OffsetDateTime)> = sqlx::query_as(
         "WITH given AS (
              UPDATE entries AS entry
              SET outcomes = entry.outcomes || given.outcomes,
                  outcomes_due_at = CASE WHEN EXISTS (
                      SELECT FROM entry_attempts AS attempt
                      WHERE attempt.entry_id = entry.entry_id AND attempt.completed_at IS NOT NULL
-                 ) THEN $3 END
+                 ) THEN clock_timestamp() + make_interval(secs => $3) END
              FROM unnest($1::uuid[], $2::jsonb[]) AS given (entry_id, outcomes)
              WHERE entry.entry_id = given.entry_id
              RETURNING entry.entry_id, entry.outcomes_due_at
          )
-         SELECT entry_id FROM given WHERE outcomes_due_at IS NOT NULL",
+         SELECT entry_id, outcomes_due_at FROM given WHERE outcomes_due_at IS NOT NULL",
     )
     .bind(&entries)
     .bind(&scores)
-    .bind(due_at)
+    .bind(left.as_secs_f64())
     .fetch_all(&mut *transaction)
     .await?;
-    if !due.is_empty() {
-        queue::insert(transaction, Kind::GivenScores, due_at).await?;
+    if let Some((_, due_at)) = due.first() {
+        queue::insert(transaction, Kind::GivenScores, *due_at).await?;
     }
-    Ok(due)
-}
-
-/// Makes each entry of `sent` due whose scores are no more those beside it,
-/// which the kernel was sent as an attempt of the entry was completed.
-pub(crate) async fn make_changed_due(
-    transaction: &mut PgConnection,
-    sent: &[(EntryId, &GivenScores)],
-) -> Result<(), sqlx::Error> {
-    let due_at = OffsetDateTime::now_utc();
-    let entries: Vec<EntryId> = sent.iter().map(|(entry, _)| *entry).collect();
-    let scores: Vec<Stored<&GivenScores>> =
-        sent.iter().map(|(_, scores)| Stored(*scores)).collect();
-    let changed = sqlx::query(
-        "UPDATE entries AS entry SET outcomes_due_at = $3
-         FROM unnest($1::uuid[], $2::jsonb[]) AS sent (entry_id, outcomes)
-         WHERE entry.entry_id = sent.entry_id AND entry.outcomes <> sent.outcomes",
-    )
-    .bind(&entries)
-    .bind(&scores)
-    .bind(due_at)
-    .execute(&mut *transaction)
-    .await?;
-    if changed.rows_affected() > 0 {
-        queue::insert(transaction, Kind::GivenScores, due_at).await?;
-    }
-    Ok(())
+    Ok(due.into_iter().map(|(entry, _)| entry).collect())
 }
 
 /// When the first entry of the organisation `transaction` acts for is due, or
@@ -177,10 +158,9 @@ pub(crate) async fn send_due(tenant: &Tenant) -> Result<(), TenantError> {
     let due: Vec<EntryId> = tenant
         .read(async |transaction| {
             sqlx::query_scalar(
-                "SELECT entry_id FROM entries WHERE outcomes_due_at <= $1
+                "SELECT entry_id FROM entries WHERE outcomes_due_at <= now()
                  ORDER BY outcomes_due_at, entry_id",
             )
-            .bind(OffsetDateTime::now_utc())
             .fetch_all(transaction)
             .await
         })
@@ -216,12 +196,21 @@ pub(crate) async fn send_at_once(
 }
 
 /// Sends the kernel the scores that `entry` holds for each of its completed
-/// attempts, and makes it due no more unless they changed meanwhile.
+/// attempts, and makes it due no more, unless it is due anew: its scores
+/// changed meanwhile, or a result holds others, as of an earlier send that
+/// the kernel took last.
 async fn send(tenant: &Tenant, entry: &EntryId) -> Result<(), TenantError> {
     let client = tenant.client().await?;
     let mut transaction = tenant.begin().await?;
-    let Some(held) = super::load(&mut transaction, *entry).await? else {
-        // Erased since.
+    let held: Option<(ExaminationId, Stored<GivenScores>, OffsetDateTime)> = sqlx::query_as(
+        "SELECT examination_id, outcomes, outcomes_due_at FROM entries
+         WHERE entry_id = $1 AND outcomes_due_at IS NOT NULL",
+    )
+    .bind(entry)
+    .fetch_optional(&mut *transaction)
+    .await?;
+    let Some((examination, Stored(scores), due_at)) = held else {
+        // Sent or erased since.
         return Ok(());
     };
     let attempts: Vec<String> = sqlx::query_scalar(
@@ -233,23 +222,23 @@ async fn send(tenant: &Tenant, entry: &EntryId) -> Result<(), TenantError> {
     transaction.commit().await?;
     let attempts: Vec<AttemptId> = attempts.into_iter().map(AttemptId::from).collect();
     for attempt in &attempts {
-        supply(client, attempt, &held.outcomes).await?;
+        supply(client, attempt, &scores).await?;
     }
     let mut transaction = tenant.begin().await?;
     let sent = sqlx::query(
-        "UPDATE entries SET outcomes_due_at = NULL WHERE entry_id = $1 AND outcomes = $2",
+        "UPDATE entries SET outcomes_due_at = NULL WHERE entry_id = $1 AND outcomes_due_at = $2",
     )
     .bind(entry)
-    .bind(Stored(&held.outcomes))
+    .bind(due_at)
     .execute(&mut *transaction)
     .await?;
     if sent.rows_affected() == 1 {
         for attempt in &attempts {
-            for outcome in held.outcomes.keys() {
+            for outcome in scores.keys() {
                 super::remove_awaiting_outcome(&mut transaction, attempt, outcome).await?;
             }
         }
-        cohort_scoring::make_due(&mut transaction, &[held.examination]).await?;
+        cohort_scoring::make_due(&mut transaction, &[examination]).await?;
     }
     transaction.commit().await?;
     Ok(())
@@ -379,8 +368,7 @@ pub(crate) async fn give(
         .await?
         .ok_or_else(|| unknown(examination))?;
     transaction.commit().await?;
-    let (test, version) = tested(&read);
-    let described = held::described(&state, organization, (&test, version)).await?;
+    let described = read_description(&state, organization, &read.settings).await?;
     let declared = described
         .outcome(&outcome)
         .filter(|outcome| needs::is_needed(&described, outcome, &read.settings.cohort_scores))
@@ -389,7 +377,7 @@ pub(crate) async fn give(
                 "the test of the examination {examination} needs no score {outcome} from elsewhere"
             ))
         })?;
-    let value = needs::value_of(declared, &value).map_err(|detail| {
+    let value = needs::value_of(declared, needs::least(declared), &value).map_err(|detail| {
         RequestError::Invalid(vec![InvalidField::new(json_pointer(&["value"]), detail)])
     })?;
     let is_reasoned = reason.is_some();
@@ -414,8 +402,8 @@ pub(crate) async fn give(
             if locked.needs_reason(&scores) && !is_reasoned {
                 return Err(RequestError::Invalid(vec![no_reason()]).into());
             }
-            let due_at = OffsetDateTime::now_utc() + LEFT_TO_THE_REQUEST;
-            let due = update_given_scores(transaction, &[(entry, scores)], due_at).await?;
+            let given = [(entry, scores)];
+            let due = update_given_scores(transaction, &given, LEFT_TO_THE_REQUEST).await?;
             Ok(Changed::new(
                 (read_entry(transaction, examination, entry).await?, due),
                 AuditRecord::new("outcome.supply", &entry),

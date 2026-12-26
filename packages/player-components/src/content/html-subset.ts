@@ -1,4 +1,5 @@
 import { QTI_NAMESPACE } from "./content-document.js";
+import { directionOf } from "./direction.js";
 
 /** The names `text` holds, separated by white space. */
 function names(text: string): string[] {
@@ -68,13 +69,14 @@ const ALLOWED_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The global attributes of the subset that a browser acts on. The XSD's
+ * The global attributes of the subset that a browser acts on, but for the
+ * language and the direction, which {@link copyLanguage} copies. The XSD's
  * other global attributes are not copied here: `label`, to which HTML gives a
  * meaning on a track alone, `xml:base`, and the `data-` attributes that carry
  * speech and catalog references, of which the registry gives an element those
  * that concern the supports with {@link copySupportAttributes}.
  */
-const GLOBAL_ATTRIBUTES = new Set(["class", "dir", "id", "lang", "role"]);
+const GLOBAL_ATTRIBUTES = new Set(["class", "id", "role"]);
 
 /**
  * The boolean attributes of the subset. The XSD gives each the values
@@ -208,10 +210,29 @@ function booleanValue(value: string): string | undefined {
 }
 
 /**
+ * Gives `element` the language that the QTI element `source` states, in
+ * `xml:lang` or, without one, in `lang`, and its direction: the `dir` it
+ * states, or else, and for `auto`, that of the language, where it is not
+ * empty (INT-139).
+ */
+export function copyLanguage(source: Element, element: Element): void {
+  const language =
+    source.getAttribute("xml:lang") ?? source.getAttribute("lang");
+  const stated = source.getAttribute("dir");
+  const direction =
+    language && (stated ?? "auto") === "auto" ? directionOf(language) : stated;
+  if (language !== null) {
+    element.setAttribute("lang", language);
+  }
+  if (direction !== null) {
+    element.setAttribute("dir", direction);
+  }
+}
+
+/**
  * Copies to `element` the attributes of `source` that the subset lets it
  * carry: the global ones, those named `aria-`, and `allowed`, with URLs
- * resolved against `base`. Its `xml:lang` is copied as `lang`, in place of
- * a `lang` it also declares, as HTML reads an element carrying both.
+ * resolved against `base`.
  */
 function copyAttributes(
   source: Element,
@@ -219,47 +240,28 @@ function copyAttributes(
   allowed: readonly string[],
   base: URL,
 ): void {
-  for (const attribute of source.attributes) {
-    const attributeName =
-      attribute.name === "xml:lang" ? "lang" : attribute.name;
+  for (const { name, value: stated } of source.attributes) {
     if (
-      (attribute.name === "lang" && source.hasAttribute("xml:lang")) ||
-      (!GLOBAL_ATTRIBUTES.has(attributeName) &&
-        !attributeName.startsWith("aria-") &&
-        !allowed.includes(attributeName))
+      !GLOBAL_ATTRIBUTES.has(name) &&
+      !name.startsWith("aria-") &&
+      !allowed.includes(name)
     ) {
       continue;
     }
-    const value = BOOLEAN_ATTRIBUTES.has(attributeName)
-      ? booleanValue(attribute.value)
-      : attributeName === "srcset"
-        ? resolveSrcset(attribute.value, base)
-        : LOADED_ATTRIBUTES.has(attributeName)
-          ? loadedUrl(attribute.value, base)
-          : LINK_ATTRIBUTES.has(attributeName)
-            ? resolveUrl(attribute.value, base)
-            : attribute.value;
+    const value = BOOLEAN_ATTRIBUTES.has(name)
+      ? booleanValue(stated)
+      : name === "srcset"
+        ? resolveSrcset(stated, base)
+        : LOADED_ATTRIBUTES.has(name)
+          ? loadedUrl(stated, base)
+          : LINK_ATTRIBUTES.has(name)
+            ? resolveUrl(stated, base)
+            : stated;
     if (value !== undefined) {
-      element.setAttribute(attributeName, value);
+      element.setAttribute(name, value);
     }
   }
-}
-
-/**
- * Copies to `element` the attributes of the QTI element `source` that
- * state the language and the direction of its text: `xml:lang` or, when
- * it declares none, `lang`, as `lang`, and `dir`.
- */
-export function copyLanguage(source: Element, element: Element): void {
-  const language =
-    source.getAttribute("xml:lang") ?? source.getAttribute("lang");
-  const direction = source.getAttribute("dir");
-  if (language !== null) {
-    element.setAttribute("lang", language);
-  }
-  if (direction !== null) {
-    element.setAttribute("dir", direction);
-  }
+  copyLanguage(source, element);
 }
 
 /** Whether the QTI element `name` names is an interaction or a choice. */

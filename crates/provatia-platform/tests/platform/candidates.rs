@@ -348,6 +348,10 @@ async fn access_needs_are_written_into_the_document_and_told_in_no_record() {
     let changed = instance
         .patch(&path, &session, &json!({ "access_needs": more }))
         .await;
+    more["active"] = json!([]);
+    let without_size = instance
+        .patch(&path, &session, &json!({ "access_needs": more }))
+        .await;
     let removed = instance
         .patch(&path, &session, &json!({ "pnp_document": null }))
         .await;
@@ -377,17 +381,25 @@ async fn access_needs_are_written_into_the_document_and_told_in_no_record() {
             .is_some_and(|text| text.contains("insulin pump") && text.contains("#FFFF00")),
         "{changed}"
     );
+    let without_size: Value = without_size.json();
+    assert_eq!(without_size["access_needs"]["active"], json!([]));
+    assert!(
+        without_size["pnp_document"]
+            .as_str()
+            .is_some_and(|text| text.contains("#FFFF00") && !text.contains("font-size")),
+        "{without_size}"
+    );
     assert_eq!(removed.json::<Value>()["access_needs"], needs(json!({})));
     assert_ne!(given.json::<Value>()["pnp_document"], Value::Null);
     assert_eq!(none.json::<Value>()["pnp_document"], Value::Null);
 
-    // The document, its change, its removal, a new one, and its end.
+    // The document, its two changes, its removal, a new one, and its end.
     let records = audit_trail(&instance)
         .await
         .into_iter()
         .filter(|(_, action, _)| action == "candidate.update")
         .count();
-    assert_eq!(records, 5);
+    assert_eq!(records, 6);
     for rows in [
         "SELECT row_to_json(audit_records)::text FROM audit_records",
         "SELECT row_to_json(events)::text FROM events",

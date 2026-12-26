@@ -4,7 +4,7 @@
 use provatia_qti::xml::{Element, Writer, WrittenAttributes};
 use provatia_qti::{CappedList, Diagnostic, enumeration, parse_boolean};
 
-use super::{no_other_attribute, not_allowed, report_text, text, token};
+use super::{no_other_attribute, report_text, text, token};
 
 /// The namespace of QTI metadata, that of `imsqti_metadatav3p0_v1p0.xsd`.
 pub(crate) const QTI_METADATA_NAMESPACE: &str = "http://www.imsglobal.org/xsd/imsqti_metadata_v3p0";
@@ -66,7 +66,7 @@ impl QtiMetadata {
                     None => true,
                 });
             let Some(place) = place else {
-                problems.push(not_allowed(child, element));
+                problems.push(child.not_allowed_in(element));
                 valid = false;
                 continue;
             };
@@ -192,7 +192,7 @@ impl PortableCustomInteractionContext {
             }
         }
         if let Some(child) = children.next() {
-            problems.push(not_allowed(child, element));
+            problems.push(child.not_allowed_in(element));
             return None;
         }
         Some(context)

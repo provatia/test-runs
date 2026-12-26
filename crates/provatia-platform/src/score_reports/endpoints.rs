@@ -25,7 +25,7 @@ use super::keys::{self, KeySet};
 use super::{Held, NUMBER_SYMBOLS};
 use crate::admission::bearer::{Bearer, Presented};
 use crate::api::problem::ApiError;
-use crate::database::{directory_transaction, organization_transaction};
+use crate::database::{directory_transaction, organization_transaction, read_time};
 use crate::examinations::access_codes;
 use crate::id::{EntryId, OrganizationId};
 use crate::results::candidate::CandidateOutcome;
@@ -326,7 +326,8 @@ pub(crate) async fn read_keys(
     if !exists {
         return Err(unknown());
     }
-    let keys = keys::list(&mut transaction, OffsetDateTime::now_utc()).await?;
+    let now = read_time(&mut *transaction).await?;
+    let keys = keys::list(&mut transaction, now).await?;
     transaction.commit().await?;
     Ok(Json(keys))
 }

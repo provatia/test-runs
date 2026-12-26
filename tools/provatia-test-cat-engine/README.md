@@ -22,7 +22,7 @@
 
 ## In a Rust test
 
-A Rust test runs the engine inside the test's process with `TestCatEngine::start`, names its base URL, `TestCatEngine::url`, as the `href` of a test's `qti-adaptive-engine-ref`, and supplies the client `CLIENT_ID`, the secret `CLIENT_SECRET`, and `TestCatEngine::token_url` as the delivery's CAT engine credentials. `TestCatEngine::received` lists every request the engine received, with its body, when it arrived, and the status of its answer, `TestCatEngine::received_until` those of an operation once a count of them has arrived, waiting 30 s at most, `TestCatEngine::running_sessions` the sessions created and not ended, `TestCatEngine::set_client_secret` replaces the secret it accepts, `TestCatEngine::forget_access_tokens` makes it refuse the access tokens it issued, and `TestCatEngine::set_token_lifetime` sets how long the access tokens it issues from then on are valid, 3600 s unless set.
+A Rust test runs the engine inside the test's process with `TestCatEngine::start`, names its base URL, `TestCatEngine::url`, as the `href` of a test's `qti-adaptive-engine-ref`, and supplies the client `CLIENT_ID`, the secret `CLIENT_SECRET`, and `TestCatEngine::token_url` as the delivery's CAT engine credentials. `TestCatEngine::received` lists every request the engine received, with its body, when it arrived, and the status of its answer, `TestCatEngine::received_until` those of an operation once a count of them has arrived, waiting 30 s at most, `TestCatEngine::running_sessions` the sessions created and not ended, `TestCatEngine::set_client_secret` replaces the secret it accepts, and `TestCatEngine::forget_access_tokens` makes it refuse the access tokens it issued.
 
 ## As a process
 

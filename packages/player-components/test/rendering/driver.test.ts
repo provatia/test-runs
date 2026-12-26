@@ -9,14 +9,18 @@
  */
 import { findThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
 import type { QtiValue } from "@provatia/kernel-client";
+import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
 import { perform } from "@provatia/player-testing/actions";
-import type { BreakAction } from "@provatia/player-testing/fixture-actions";
+import type {
+  BreakAction,
+  DisplayAction,
+} from "@provatia/player-testing/fixture-actions";
 import {
   activate,
   modalitiesOf,
   type Modality,
 } from "@provatia/player-testing/modalities";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 
 import {
@@ -36,8 +40,8 @@ import {
   responsesOf,
 } from "./fixtures.ts";
 import {
-  defaultDimensions,
-  type Dimensions,
+  type Appearance,
+  defaultAppearances,
   expectHidden,
   expectShown,
   isRelative,
@@ -110,6 +114,17 @@ function comparable(
   };
 }
 
+/** The file that `value`, of single cardinality, holds. */
+function fileOf(
+  value: QtiValue | undefined,
+): Readonly<Record<string, unknown>> | undefined {
+  const file =
+    value !== undefined && "base" in value ? value.base?.["file"] : undefined;
+  return typeof file === "object" && file !== null
+    ? (file as Record<string, unknown>)
+    : undefined;
+}
+
 /**
  * Of `recorded`, the members `expected` checks: a file states the members
  * that are checked, so a recorded file keeps only those an expected file
@@ -119,39 +134,80 @@ function checked(
   recorded: QtiValue | undefined,
   expected: QtiValue,
 ): QtiValue | undefined {
-  const file = "base" in expected ? expected.base?.["file"] : undefined;
-  const given =
-    recorded !== undefined && "base" in recorded
-      ? recorded.base?.["file"]
-      : undefined;
-  if (
-    typeof file !== "object" ||
-    file === null ||
-    typeof given !== "object" ||
-    given === null
-  ) {
+  const file = fileOf(expected);
+  const given = fileOf(recorded);
+  if (file === undefined || given === undefined) {
     return recorded;
   }
   return {
     base: {
       file: Object.fromEntries(
-        Object.keys(file).map((member) => [
-          member,
-          (given as Record<string, unknown>)[member],
-        ]),
+        Object.keys(file).map((member) => [member, given[member]]),
       ),
     },
   };
 }
 
+/** The colours of the picture at `url` at `points`, in its coordinates. */
+async function colorsAt(
+  url: string,
+  points: readonly (readonly [number, number])[],
+): Promise<string[]> {
+  const picture = new Image();
+  picture.src = url;
+  await picture.decode();
+  const { naturalWidth: width, naturalHeight: height } = picture;
+  const context = new OffscreenCanvas(width, height).getContext("2d");
+  context?.drawImage(picture, 0, 0);
+  return points.map(
+    ([x, y]) => context?.getImageData(x, y, 1, 1).data.join(" ") ?? "",
+  );
+}
+
 /**
- * The dimensions at which the player shows the element of each relative
- * observation of `fixture` without the fixture's PNP document.
+ * Expects that `response`, of the drawing interaction bound to `identifier`,
+ * is a file that shows every line `fixture` draws there: at each of its
+ * points, another colour than the image drawn on has.
+ */
+async function expectDrawn(
+  identifier: string,
+  response: QtiValue | undefined,
+  { actions = [] }: RenderingFixture,
+  { markup = "", base }: Presentation,
+): Promise<void> {
+  const points = actions.flatMap((action) =>
+    action.type === "draw" && action.interaction === identifier
+      ? action.points
+      : [],
+  );
+  const image = new DOMParser()
+    .parseFromString(markup, "application/xml")
+    .querySelector(`[response-identifier="${identifier}"] img`);
+  const blank = await colorsAt(
+    new URL(image?.getAttribute("src") ?? "", base).href,
+    points,
+  );
+  const { mime, data } = fileOf(response) ?? {};
+  const drawn = await colorsAt(
+    `data:${String(mime)};base64,${String(data)}`,
+    points,
+  );
+  for (const [index, point] of points.entries()) {
+    expect(
+      drawn[index],
+      `the colour of the file of ${identifier} at ${point.join(" ")}`,
+    ).not.toBe(blank[index]);
+  }
+}
+
+/**
+ * How the player shows the element of each relative observation of `fixture`
+ * without the fixture's PNP document.
  */
 async function shownByDefault(
   fixture: RenderingFixture,
   shown: Presentation,
-): Promise<Map<Observation, Dimensions>> {
+): Promise<Map<Observation, Appearance>> {
   const observations = fixture.expect.shown ?? [];
   if (!observations.some(isRelative)) {
     return new Map();
@@ -159,7 +215,7 @@ async function shownByDefault(
   const { page } = await show(fixture, shown, responsesOf(fixture), false);
   try {
     await mediaSettled();
-    return defaultDimensions(observations);
+    return defaultAppearances(observations);
   } finally {
     page.remove();
   }
@@ -184,6 +240,42 @@ async function pressOfBreak(
   await (
     type === "pause" ? player.page.querySelector("provatia-break") : player.item
   )?.updateComplete;
+}
+
+/**
+ * Performs `action` in `modality` in "Display", the control beside the item: it
+ * opens it, chooses the size, or other colours of the text and its background,
+ * and closes it.
+ */
+async function chooseInDisplay(
+  { page, item }: Shown,
+  action: DisplayAction,
+  modality: Modality,
+): Promise<void> {
+  const sample =
+    action.type === "magnify"
+      ? `[data-size="${action.size}"]`
+      : '[data-colors="yellow-on-blue"]';
+  for (const selector of [
+    '[part="open"]',
+    `label:has(${sample}) input`,
+    '[part="close"]',
+  ]) {
+    const control = await vi.waitFor(
+      () => {
+        const found = page
+          .querySelector("provatia-display")
+          ?.shadowRoot?.querySelector(selector);
+        if (found?.checkVisibility() !== true) {
+          throw new Error(`"Display" shows no ${selector}`);
+        }
+        return found;
+      },
+      { timeout: MAX_WAIT_MILLISECONDS },
+    );
+    await activate(control, modality);
+  }
+  await item.updateComplete;
 }
 
 /**
@@ -246,6 +338,10 @@ async function run(
         await pressOfBreak(player, action, modality);
         continue;
       }
+      if (action.type === "magnify" || action.type === "recolor") {
+        await chooseInDisplay(player, action, modality);
+        continue;
+      }
       await perform(player.item, action, modality);
       if (action.type === "listen") {
         await readToTheEnd(player.item, spoken);
@@ -266,20 +362,27 @@ async function run(
         `the response ${identifier}`,
       ).toEqual(comparable(expected, cardinality));
     }
+    for (const identifier of fixture.expect.drawn ?? []) {
+      await expectDrawn(identifier, recorded.get(identifier), fixture, shown);
+    }
     if (fixture.expect.submitted !== undefined) {
       expect(isSubmitted, "whether the item is submitted").toBe(
         fixture.expect.submitted,
       );
     }
-    const read = spoken.map(({ text }) => text).join("\n");
+    const read = () => spoken.map(({ text }) => text).join("\n");
     let from = 0;
     for (const text of fixture.expect.spoken ?? []) {
-      const at = read.indexOf(text, from);
-      expect(at, `"${text}", read aloud in its place of ${read}`).not.toBe(-1);
-      from = at + text.length;
+      // The code of speech loads with the first echo of the typing.
+      await expect
+        .poll(() => read().slice(from), {
+          message: "what is read aloud from there on",
+        })
+        .toContain(text);
+      from = read().indexOf(text, from) + text.length;
     }
     for (const text of fixture.expect.unspoken ?? []) {
-      expect(read, "what is read aloud").not.toContain(text);
+      expect(read(), "what is read aloud").not.toContain(text);
     }
     await mediaSettled();
     for (const observation of fixture.expect.shown ?? []) {

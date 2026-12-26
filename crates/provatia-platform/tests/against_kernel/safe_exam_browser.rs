@@ -5,7 +5,6 @@
 //! developer page "Config Key" defines them.
 
 use std::io::Read;
-use std::time::Duration;
 
 use flate2::read::GzDecoder;
 use provatia_kernel_client::{AttemptId, AttemptState};
@@ -15,7 +14,6 @@ use provatia_service_testing::http_client;
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use time::OffsetDateTime;
 
 use crate::support::{
     Published, Unserved, access_codes, examination_with_entries, from_now, open_window, pass,
@@ -380,7 +378,8 @@ async fn the_configuration_is_served_at_the_address_a_refusal_gives() {
         (served.status(), served.content_type()),
         (StatusCode::OK, "application/seb")
     );
-    let guessed = path.replace(&path[path.len() - 4..], "0000");
+    let (signed, last) = path.split_at(path.len() - 1);
+    let guessed = format!("{signed}{}", if last == "0" { "1" } else { "0" });
     let refused = published
         .instance
         .request(Method::GET, &guessed)
@@ -408,9 +407,10 @@ async fn a_draft_listing_no_key_is_downloaded_keyed_and_published_with_the_confi
     )
     .await;
     let path = format!("/v1/examinations/{examination}/safe-exam-browser-configuration");
-    let password = quit_password(&instance, &session, &examination).await;
     let downloaded = instance.get(&path, &session).await;
     assert_eq!(downloaded.status(), StatusCode::OK, "{}", downloaded.text());
+    // Drawn for the download, which nobody read it before.
+    let password = quit_password(&instance, &session, &examination).await;
     let xml = settings(&downloaded);
     for setting in [
         "<key>allowQuit</key><true/>".to_owned(),
@@ -588,7 +588,7 @@ async fn keys_the_delivery_took_whose_commit_was_lost_are_listed_with_who_gave_t
     assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
     // Once the request can no longer be at work, which no test may wait for.
-    sqlx::query("UPDATE kernel_requests SET asked_at = asked_at - interval '5 minutes'")
+    sqlx::query("UPDATE kernel_requests SET due_at = due_at - interval '5 minutes'")
         .execute(&database.pool)
         .await
         .expect("the request made earlier");
@@ -743,13 +743,10 @@ async fn a_suspension_the_kernel_could_not_make_is_asked_for_again() {
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
     proxy.restart();
     assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
-    sqlx::query("UPDATE interventions SET asked_at = $1 - interval '117 seconds'")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE interventions SET asked_at = now() - interval '121 seconds'")
         .execute(&published.instance.database.pool)
         .await
         .expect("the suspension asked for earlier");
-    // The settling time of the queue is a time the test cannot move.
-    tokio::time::sleep(Duration::from_secs(4)).await;
     run_queue(&published).await;
     let attempt = published
         .kernel

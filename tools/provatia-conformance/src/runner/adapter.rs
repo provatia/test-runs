@@ -251,19 +251,19 @@ mod tests {
 
     #[test]
     fn an_adapter_that_does_not_answer_in_time_ends_the_run() {
-        let mut adapter = shell("read -r line; exec sleep 60", Duration::from_millis(200));
+        let mut adapter = shell("read -r line; exec sleep 60", Duration::ZERO);
         assert_eq!(
             adapter
                 .exchange(&json!({}))
                 .expect_err("the exchange fails")
                 .to_string(),
-            "the adapter did not answer within 200 ms"
+            "the adapter did not answer within 0 ms"
         );
     }
 
     #[test]
     fn an_adapter_that_does_not_exit_at_the_end_of_its_input_is_killed() {
-        let adapter = shell("while :; do sleep 1; done", Duration::from_millis(200));
+        let adapter = shell("while :; do sleep 1; done", Duration::ZERO);
         let (sender, stopped) = mpsc::channel();
         thread::spawn(move || {
             drop(adapter);

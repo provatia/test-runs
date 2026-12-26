@@ -25,10 +25,6 @@ An examination MAY state as `cohort_scores` cohort scores, as many as its test d
 - **WHEN** an administrator states a cohort score written to the test outcome `SCORE`, which outcome processing sets
 - **THEN** the assessment platform refuses with 422, naming `/cohort_scores/0/target`
 
-#### Scenario: Twenty-one cohort scores
-- **WHEN** an administrator states 21 cohort scores
-- **THEN** the assessment platform refuses with 422, naming `/cohort_scores`
-
 ### Requirement: Cohort scores that a request leaves out
 An examination created without `cohort_scores` SHALL hold those that the template of its test states (`specs/platform/test-templates` "Cohort scores of a template"), and none where its test was not made from a template.
 
@@ -67,15 +63,19 @@ The assessment platform SHALL refuse to publish an examination whose test declar
 - **THEN** the assessment platform refuses with 422, naming `INTERVIEW`
 
 ### Requirement: Attempts a cohort score covers
-A cohort score SHALL be computed over, and written to, every completed attempt of the examination that is not cancelled (`specs/platform/results-release` "Cancelling a result"), whose entry is not withdrawn, and, where the score names `items_of`, that entered that test part or section; it SHALL write NULL to each other such attempt that did not enter it, so that its result does not await the score. A terminated attempt is covered as any other, since its result awaits the score too.
+A cohort score SHALL be computed over, and written to, every completed attempt of the examination that is not cancelled (`specs/platform/results-release` "Cancelling a result"), whose entry is not withdrawn, and, where the score names `items_of`, that was given a question of it, opened or not; it SHALL write NULL to each other such attempt, so that its result does not await the score. A terminated attempt is covered as any other, since its result awaits the score too.
 
 #### Scenario: Subject not taken
-- **WHEN** a cohort score written to the test outcome `PHYS_STD` names `items_of` the test part `physics`, and 40 of 100 completed attempts entered that test part
+- **WHEN** a cohort score written to the test outcome `PHYS_STD` names `items_of` the test part `physics`, and 40 of 100 completed attempts were given that test part, whose pre-condition did not hold for the others
 - **THEN** the score is computed over the 40 attempts and written to them, and the other 60 are written NULL and are final
 
 #### Scenario: Subject nobody chose
-- **WHEN** a cohort score names `items_of` the test part `physics`, which none of 100 completed attempts entered
+- **WHEN** a cohort score names `items_of` the test part `physics`, which none of 100 completed attempts was given
 - **THEN** the computation is not refused, and the score is written NULL to all 100, which are final
+
+#### Scenario: Subject chosen and never opened
+- **WHEN** an attempt was given the test part `physics` and ended in the part before it
+- **THEN** a cohort score of `physics` covers the attempt, and an ability counts each question of `physics` as not correct
 
 #### Scenario: Cancelled attempt left out
 - **WHEN** an examination of 30 completed attempts has one whose candidate cancelled the result
@@ -141,22 +141,45 @@ Cohort scoring SHALL take a source outcome, an item's `SCORE`, and the value it 
 - **THEN** the item counts as correct
 
 ### Requirement: Items of an ability
-An ability SHALL be estimated from the items of the test, or of its `items_of`, that the attempt presented, each with the default values of its outcome variables that the settings name as its discrimination a and its difficulty b; an item that declares neither variable, such as one of instructions, SHALL not be one of them. An item SHALL count as correct when its `SCORE` is 1 or more, and as not correct otherwise, unanswered included.
+An ability SHALL be estimated from the items of the test, or of its `items_of`, that the attempt was given, each with the default values of the outcome variables that the settings name as its discrimination a and its difficulty b. An item that declares neither, such as one of instructions, SHALL be none of them, nor one that a rule passed over, a selection left out, or an adaptive section never chose. An item SHALL count as correct when its `SCORE` is 1 or more, and as not correct otherwise.
 
 #### Scenario: Items of one test part
-- **WHEN** an `irt_2pl` cohort score names the test part `math`, and an attempt presented 25 items of `math` and 30 of `reading`
+- **WHEN** an `irt_2pl` cohort score names the test part `math`, and an attempt was given 25 items of `math` and 30 of `reading`
 - **THEN** its ability is estimated from the 25 items of `math` alone
+
+#### Scenario: Question passed over
+- **WHEN** an `irt_2pl` cohort score with the mean 500 and the standard deviation 100 uses three items whose discrimination and difficulty are 1.0 and −1, 1.5 and 0, and 0.8 and 1, and an attempt answers the first correctly, is led past the second by a branch rule, and answers the third wrongly
+- **THEN** the attempt is written 501.57, from the first and the third
+
+#### Scenario: Annulled question
+- **WHEN** a question of an ability is annulled (`specs/kernel/results` "Annulling an item"), which one candidate answered wrongly and another never opened
+- **THEN** it counts as correct for both
+
+#### Scenario: Question drawn twice
+- **WHEN** an `irt_2pl` cohort score with the mean 500 and the standard deviation 100 names a section that drew the same question twice, whose discrimination is 1 and whose difficulty is 0, and an attempt answers it correctly the first time and wrongly the second
+- **THEN** the attempt is written 500, from both answers
+
+### Requirement: Questions left without an answer
+A question given (`specs/kernel/results` "Items never opened") and not answered SHALL count as not correct in an ability, opened or not. QTI holds both alike, the response NULL "either because they have not attempted the item at all or because they have attempted it and chosen not to provide a response" (information model, section 2.2.2.2). The owner of TKA estimates an ability from "keseluruhan jawaban", all the answers, and says nothing of a question without one.
 
 #### Scenario: Item presented and not answered
 - **WHEN** an attempt presented the item `q4` of an `irt_2pl` score and left it unanswered
 - **THEN** `q4` counts as not correct in the attempt's ability
 
+#### Scenario: One right answer, and the others never opened
+- **WHEN** an `irt_2pl` cohort score with the mean 500 and the standard deviation 100 uses three items whose discrimination and difficulty are 1.0 and −1, 1.5 and 0, and 0.8 and 1, and two attempts answer the first correctly, one of which opens the others and answers neither, and the other ends without opening them
+- **THEN** both are written 461.40
+
 ### Requirement: When cohort scores are computed
-The assessment platform SHALL compute every cohort score of an examination within 60 seconds after the later of its close and the moment no attempt the scores cover awaits a mark, and again within 60 seconds after the end of its rescoring, or after staff correct a score or give an outcome (`specs/platform/results`) of its attempts. A computation due while no instance ran SHALL be made within 60 seconds of a start, and those of one examination SHALL run one at a time.
+The assessment platform SHALL compute every cohort score of an examination within 60 seconds after the latest of its close, the moment it knows the end of every attempt the close ended, and the moment none that the scores cover awaits a mark, and again within 60 seconds after its rescoring ends, staff correct a score or give an outcome, or it learns of another attempt that ended. One due while no instance ran SHALL be made within 60 seconds of a start, and those of one examination one at a time.
 
 #### Scenario: Examination closed with every result machine scored
 - **WHEN** an examination with one `standardised` cohort score and 200 completed attempts, all machine scored, closes at 12:00:00
 - **THEN** by 12:01:00 each of the 200 results has its cohort score and the status `final`, and its entries can be released
+
+#### Scenario: End known after the close
+- **WHEN** an examination with a cohort score closes at 12:00:00 while one of its 3 attempts is in progress, and the assessment platform learns at 12:02:00 that the close ended it
+- **THEN** until 12:02:00 no cohort score is written and no entry can be released, and by 12:03:00 each of the 3 results has its score, computed over all of them
 
 #### Scenario: Essays marked after the close
 - **WHEN** an examination with a cohort score closes at 12:00 while 3 essays await a mark, and the last is marked at 15:00
@@ -204,11 +227,15 @@ The assessment platform SHALL write each cohort score to the kernel as the exter
 - **THEN** its result holds `TOTAL` 1153.69
 
 ### Requirement: Computing again on request
-A request with `results:write` SHALL compute the cohort scores of a closed examination again, and SHALL be refused with 409 and the code `result_not_final`, naming the attempts, while an attempt the scores cover awaits a mark, and with 409 and the code `cohort_scoring_in_progress` while a computation of the examination runs.
+A request with `results:write` SHALL compute the cohort scores of a closed examination again. It SHALL be refused with 409 and the code `examination_not_closed` before the close, `no_cohort_scores` where the examination states none, `cohort_scoring_in_progress` while a computation of the examination runs, and `result_not_final`, naming the attempts, while an attempt the scores cover awaits a mark.
 
 #### Scenario: Computed again after a correction of the settings
 - **WHEN** an administrator changes the mean of a closed examination's cohort score from 500 to 50, before its first release, and asks for the cohort scores to be computed again
 - **THEN** every attempt's score is written on the new scale
+
+#### Scenario: Nothing to compute
+- **WHEN** an administrator asks for the cohort scores of an open examination to be computed, and for those of a closed one that states none
+- **THEN** the assessment platform refuses both with 409, the first with `examination_not_closed` and the second with `no_cohort_scores`
 
 #### Scenario: Results awaiting marks
 - **WHEN** an administrator asks for the cohort scores of a closed examination to be computed while 2 essays await a mark

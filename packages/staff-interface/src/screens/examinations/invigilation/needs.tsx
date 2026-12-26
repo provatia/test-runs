@@ -10,8 +10,10 @@ import { moveFocus } from "@provatia/tokens/presses";
 import {
   memo,
   type ReactNode,
+  type SyntheticEvent,
   useCallback,
   useLayoutEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -31,7 +33,7 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import { minutesSince, shownMinutes } from "../../../time/shown.ts";
 import { nameOf, referenceOf } from "./observation.ts";
-import { isNeeding, isStarting, useQueue } from "./queue.ts";
+import { useQueue } from "./queue.ts";
 
 /** What an invigilator's roles let them do. */
 export interface Abilities {
@@ -71,6 +73,7 @@ export function Reason({
 const Need = memo(function Need({
   id,
   entry,
+  minutes,
   isServed,
   reason,
   isAdmitting,
@@ -81,12 +84,14 @@ const Need = memo(function Need({
   /** The examination. */
   readonly id: string;
   readonly entry: ObservedEntry;
+  /** How long it has waited, which goes on while nothing else of it does. */
+  readonly minutes: number;
   /** Whether it needs nobody any more, and so is read no more. */
   readonly isServed: boolean;
   /** Why an admission of everyone left the entry waiting, if it did. */
   readonly reason: EntryRefusal | undefined;
-  /** Is given the entry served, and what was done, in words. */
-  readonly onServed: (entry: string, done: string) => void;
+  /** Is given what was done, in words. */
+  readonly onServed: (done: string) => void;
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
   const words = areaStrings.invigilation;
@@ -99,12 +104,8 @@ const Need = memo(function Need({
   }>();
   const name = nameOf(entry);
   const reference = referenceOf(entry);
-  const isOpen = !isServed && isNeeding(entry) && served?.entry !== entry;
+  const isOpen = !isServed && served?.entry !== entry;
   const isWaiting = entry.state === "waiting";
-  const minutes =
-    entry.waiting_began_at === undefined
-      ? 0
-      : minutesSince(entry.waiting_began_at);
 
   const serve = async (service: Service) => {
     const done = await serving.send(
@@ -115,7 +116,6 @@ const Need = memo(function Need({
     if (done !== undefined) {
       setServed({ entry, service });
       onServed(
-        entry.id,
         words.forCandidate(words.served[SERVICES[service]], name, reference),
       );
     }
@@ -187,10 +187,29 @@ const Need = memo(function Need({
       ) : reason === undefined ? null : (
         <Reason refusal={reason} />
       )}
-      <RefusalNotice refusal={serving.refusal} />
+      {/* Who is served needs no other press, though its answer was lost. */}
+      {isOpen ? <RefusalNotice refusal={serving.refusal} /> : null}
     </Row>
   );
 });
+
+/**
+ * What a screen reader says of the list as it comes, `children`, and says
+ * again where the same comes again, as another `number`.
+ */
+function Announced({
+  number,
+  children,
+}: {
+  readonly number: number;
+  readonly children: string;
+}): ReactNode {
+  return (
+    <p role="status" className="provatia-visually-hidden">
+      <span key={number}>{children}</span>
+    </p>
+  );
+}
 
 /**
  * Those of `entries`, of the examination `id`, that need the invigilator:
@@ -217,44 +236,59 @@ export function Needs({
   const { looked, starting, served: gone, came, onTouch } = useQueue(entries);
   const { isAdmitting, isIntervening, isShowingPhotos } = abilities;
   const [list, leaveOut] = useSteady<HTMLDivElement>();
-  const [servedLast, setServedLast] = useState<{
-    readonly entry: string;
-    readonly done: string;
-  }>();
+  const [servedLast, setServedLast] = useState({ number: 0, done: "" });
+  const served = useCallback(
+    (done: string) => {
+      setServedLast(({ number }) => ({ number: number + 1, done }));
+      onServed();
+    },
+    [onServed],
+  );
 
-  // The button pressed goes with what it did, and the focus goes on to the
-  // next who needs the invigilator, but not for who has gone on meanwhile, as
-  // to the search: to their name, since the invigilator looks at a candidate
-  // before admitting them.
+  /** The control of the list used last, while the focus is not elsewhere. */
+  const used = useRef<{ readonly control: Element; readonly row: Element }>(
+    null,
+  );
+  const use = ({ target }: SyntheticEvent) => {
+    const control =
+      target instanceof Element ? target.closest("a, button") : null;
+    const row = control?.closest("li") ?? null;
+    used.current = control === null || row === null ? null : { control, row };
+  };
+  // A button goes as its candidate is served, by whoever, and the focus goes
+  // on to the next who needs the invigilator, but not for who has gone on
+  // meanwhile, as to the search: to their name, since the invigilator looks
+  // at a candidate before admitting them.
   useLayoutEffect(() => {
-    if (servedLast === undefined || document.activeElement !== document.body) {
+    if (used.current === null || used.current.control.isConnected) {
       return;
     }
-    const items = [...(list.current?.querySelectorAll("li") ?? [])];
-    const place = items.findIndex((item) =>
-      item.querySelector("a")?.href.endsWith(servedLast.entry),
-    );
-    const next = [...items.slice(place + 1), ...items.slice(0, place)]
-      .filter((item) => item.querySelector('[data-variant="primary"]') !== null)
-      .flatMap((item) => item.querySelector<HTMLElement>("a") ?? [])[0];
+    const { row } = used.current;
+    used.current = null;
+    if (document.activeElement !== document.body) {
+      return;
+    }
+    const rows = [...(list.current?.querySelectorAll("li") ?? [])];
+    const place = rows.findIndex((each) => each === row);
+    const next = [...rows.slice(place + 1), ...rows.slice(0, place + 1)]
+      .filter((each) => each.querySelector('[data-variant="primary"]') !== null)
+      .flatMap((each) => each.querySelector<HTMLElement>("a") ?? [])[0];
     if (next === undefined) {
       focusHeading();
     } else {
       moveFocus(() => next.focus({ preventScroll: true }));
     }
-  }, [servedLast, list]);
-  const served = useCallback(
-    (entry: string, done: string) => {
-      setServedLast({ entry, done });
-      onServed();
-    },
-    [onServed],
-  );
+  });
   const row = useCallback(
     (entry: ObservedEntry) => (
       <Need
         id={id}
         entry={entry}
+        minutes={
+          entry.waiting_began_at === undefined
+            ? 0
+            : minutesSince(entry.waiting_began_at)
+        }
         isServed={gone.has(entry.id)}
         reason={left.find((refusal) => refusal.entry === entry.id)}
         isAdmitting={isAdmitting}
@@ -275,20 +309,16 @@ export function Needs({
         </Rows>
       </>
     );
-  const admissible = starting.filter(
-    (entry) => !gone.has(entry.id) && isStarting(entry),
-  );
+  const admissible = starting.filter((entry) => !gone.has(entry.id));
   return (
     <>
-      <p role="status" className="provatia-visually-hidden">
-        {came
+      <Announced number={came.number}>
+        {came.entries
           .map((entry) => words.came(nameOf(entry), referenceOf(entry)))
           .join(" ")}
-      </p>
+      </Announced>
       {/* The focus goes on to the next, so what was done is said. */}
-      <p role="status" className="provatia-visually-hidden">
-        {servedLast?.done}
-      </p>
+      <Announced number={servedLast.number}>{servedLast.done}</Announced>
       {looked.length + starting.length === 0 ? null : (
         <div
           ref={list}
@@ -296,7 +326,15 @@ export function Needs({
           onPointerMove={onTouch}
           onPointerDown={onTouch}
           onKeyDown={onTouch}
-          onClickCapture={leaveOut}
+          onFocus={use}
+          onBlur={() => {
+            used.current = null;
+          }}
+          onClickCapture={(event) => {
+            // Safari gives the focus to no button that a pointer presses.
+            use(event);
+            leaveOut(event);
+          }}
         >
           {group(words.lookAtEach, looked)}
           {group(words.waitingToStart, starting)}

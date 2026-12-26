@@ -9,7 +9,7 @@ use super::binding::{
 };
 use super::expressions::{Resolution, Scope};
 use super::item::ItemVariables;
-use crate::content::interaction::InteractionKind;
+use crate::content::interaction::{InteractionKind, Pairs, unlimited};
 use crate::content::{AssociableAttributes, BodyPart, ExtendedTextInteraction, Interaction};
 use crate::diagnostics::{Location, excerpt};
 use crate::simple_types::{Lexical, Shape};
@@ -27,6 +27,7 @@ pub(super) fn interaction<'m>(
     binding(report, variables, bound, found);
     if let Some(bounds) = bounds(part) {
         bounds.check(report, &found.location);
+        pairs_asked_for(report, part, found, &bounds);
     }
     default_hotspot(report, part);
     least_and_available(report, part, &found.location);
@@ -43,6 +44,17 @@ pub(super) fn interaction<'m>(
             let rule = "RULE INTERACTION 1Ba: Assertion 1";
             string_identifier(report, variables, bound, found, string, rule);
             pattern_mask(report, found, interaction.pattern_mask.as_deref());
+        }
+        BodyPart::InlineChoiceInteraction(interaction) => {
+            if let Some(min) = &interaction.min_choices
+                && *min.value() > 1
+            {
+                let min = excerpt(min.text());
+                report.at(
+                    &found.location,
+                    format!("min-choices is {min}, and a candidate selects one of its choices"),
+                );
+            }
         }
         BodyPart::SliderInteraction(interaction) => {
             let (upper, lower) = (&interaction.upper_bound, &interaction.lower_bound);
@@ -143,6 +155,50 @@ fn least_and_available(report: &mut Report<'_>, part: BodyPart<'_>, location: &L
     }
 }
 
+/// Reports the interaction `part`, `found`, that asks for more pairs than any
+/// answer holds, and each choice of it that must be in more than a candidate
+/// can put it in. The interaction asks for the minimum of its `bounds`, and
+/// for as many as the `match-min` of its choices and its required gaps need;
+/// it allows the maximum of its `bounds`, and as many as its choices can
+/// make.
+fn pairs_asked_for(
+    report: &mut Report<'_>,
+    part: BodyPart<'_>,
+    found: Interaction<'_>,
+    bounds: &Bounds<'_>,
+) {
+    let Some(pairs) = Pairs::of(part).filter(|_| bounds.hold()) else {
+        return;
+    };
+    let mut within_reach = true;
+    for (end, asked, most) in pairs.out_of_reach() {
+        within_reach = false;
+        report.at(
+            &end.location,
+            format!(
+                "{} must be in {asked} or more pairs, and can be in {most} at most",
+                end.name()
+            ),
+        );
+    }
+    let by_choices = match part {
+        BodyPart::GapMatchInteraction(_) => "the match-min of its choices and its required gaps",
+        _ => "the match-min of its choices",
+    };
+    let (asked, asking) = (bounds.least(), bounds.min.0).max((pairs.least(), by_choices));
+    let choices_make = format!("its choices can make {} at most", pairs.most());
+    let (most, limit) = (bounds.most(), bounds.maximum()).min((pairs.most(), choices_make));
+    if within_reach && asked > most {
+        report.at(
+            &found.location,
+            format!(
+                "{} asks for {asked} or more pairs, by {asking}, and {limit}",
+                found.kind
+            ),
+        );
+    }
+}
+
 /// Checks the numbers of strings the extended text `interaction`, `found`,
 /// accepts and requires. "The max-strings characteristic is required when
 /// the interaction is bound to a response variable that is a container",
@@ -156,12 +212,18 @@ fn strings(
     interaction: &ExtendedTextInteraction,
 ) {
     let (max, min) = (&interaction.max_strings, &interaction.min_strings);
-    Bounds {
+    let bounds = Bounds {
         max: ("max-strings", max.as_ref()),
         min: ("min-strings", min.as_ref()),
+        absent: 0,
         assertion: "QTI 3.0.1 information model, Table 5.48.7",
+    };
+    if max
+        .as_ref()
+        .is_some_and(|max| *max.value() < bounds.least())
+    {
+        bounds.report(report, &found.location);
     }
-    .compare(report, &found.location);
     let Resolution::Declared(variable) = variables.resolve(found.response) else {
         return;
     };
@@ -197,16 +259,18 @@ fn pattern_mask(report: &mut Report<'_>, found: Interaction<'_>, mask: Option<&s
 }
 
 /// Two attributes of an element that a Schematron assertion, or the
-/// information model, compares: the first must not be less than the second,
-/// where both are written.
+/// information model, compares: the first must not be less than the second.
 pub(super) struct Bounds<'m> {
     max: (&'static str, Option<&'m Lexical<u64>>),
     min: (&'static str, Option<&'m Lexical<u64>>),
+    /// The maximum where none is written.
+    absent: u64,
     assertion: &'static str,
 }
 
 impl<'m> Bounds<'m> {
-    /// The bounds `max-choices` and `min-choices`.
+    /// The bounds `max-choices`, which the QTI 3.0.1 XSD sets to 1 where it
+    /// is absent, and `min-choices`.
     const fn choices(
         max: Option<&'m Lexical<u64>>,
         min: Option<&'m Lexical<u64>>,
@@ -215,11 +279,13 @@ impl<'m> Bounds<'m> {
         Self {
             max: ("max-choices", max),
             min: ("min-choices", min),
+            absent: 1,
             assertion,
         }
     }
 
-    /// The bounds `max-associations` and `min-associations`.
+    /// The bounds `max-associations`, which the XSD sets to 1 where it is
+    /// absent, and `min-associations`.
     const fn associations(
         max: Option<&'m Lexical<u64>>,
         min: Option<&'m Lexical<u64>>,
@@ -228,6 +294,7 @@ impl<'m> Bounds<'m> {
         Self {
             max: ("max-associations", max),
             min: ("min-associations", min),
+            absent: 1,
             assertion,
         }
     }
@@ -240,34 +307,55 @@ impl<'m> Bounds<'m> {
         Self {
             max: ("match-max", Some(&associable.match_max)),
             min: ("match-min", associable.match_min.as_ref()),
+            absent: 0,
             assertion,
         }
     }
 
+    /// The bounds, of which an absent maximum sets no limit.
+    const fn unlimited_by_default(self) -> Self {
+        Self { absent: 0, ..self }
+    }
+
+    /// The most that the maximum allows, of which 0 sets no limit.
+    fn most(&self) -> u64 {
+        unlimited(self.max.1.map_or(self.absent, |max| *max.value()))
+    }
+
+    fn least(&self) -> u64 {
+        self.min.1.map_or(0, |min| *min.value())
+    }
+
+    fn hold(&self) -> bool {
+        self.least() <= self.most()
+    }
+
     /// Reports the element at `location` when its bounds break the
-    /// assertion, which a maximum of 0, no limit, does not.
+    /// assertion.
     pub(super) fn check(&self, report: &mut Report<'_>, location: &Location) {
-        if self.max.1.is_some_and(|max| *max.value() != 0) {
-            self.compare(report, location);
+        if !self.hold() {
+            self.report(report, location);
         }
     }
 
-    /// Reports the element at `location` when its maximum is less than its
-    /// minimum.
-    fn compare(&self, report: &mut Report<'_>, location: &Location) {
-        let ((max_name, Some(max)), (min_name, Some(min))) = (self.max, self.min) else {
-            return;
-        };
-        if max.value() < min.value() {
-            report.at(
-                location,
-                format!(
-                    "{max_name} is {}, less than {min_name}, {} ({})",
-                    excerpt(max.text()),
-                    excerpt(min.text()),
-                    self.assertion
-                ),
-            );
+    fn report(&self, report: &mut Report<'_>, location: &Location) {
+        let (name, min) = self.min;
+        let min = min.map_or_else(String::new, |min| excerpt(min.text()));
+        report.at(
+            location,
+            format!(
+                "{}, less than {name}, {min} ({})",
+                self.maximum(),
+                self.assertion
+            ),
+        );
+    }
+
+    /// What the maximum is, as a clause of a diagnostic.
+    fn maximum(&self) -> String {
+        match self.max {
+            (name, Some(max)) => format!("{name} is {}", excerpt(max.text())),
+            (name, None) => format!("{name} is {} by default", self.absent),
         }
     }
 }
@@ -296,11 +384,17 @@ fn bounds(part: BodyPart<'_>) -> Option<Bounds<'_>> {
             interaction.min_associations.as_ref(),
             "RULE INTERACTION 10Ba: Assertion 1",
         ),
+        BodyPart::GraphicGapMatchInteraction(interaction) => Bounds::associations(
+            interaction.max_associations.as_ref(),
+            interaction.min_associations.as_ref(),
+            "QTI 3.0.1 information model, Table 5.60.1",
+        ),
         BodyPart::GraphicOrderInteraction(interaction) => Bounds::choices(
             interaction.max_choices.as_ref(),
             interaction.min_choices.as_ref(),
             "RULE INTERACTION 5Ba: Assertion 1",
-        ),
+        )
+        .unlimited_by_default(),
         BodyPart::HotspotInteraction(interaction) => Bounds::choices(
             interaction.max_choices.as_ref(),
             interaction.min_choices.as_ref(),
@@ -320,13 +414,15 @@ fn bounds(part: BodyPart<'_>) -> Option<Bounds<'_>> {
         BodyPart::MediaInteraction(interaction) => Bounds {
             max: ("max-plays", interaction.max_plays.as_ref()),
             min: ("min-plays", interaction.min_plays.as_ref()),
+            absent: 0,
             assertion: "RULE INTERACTION 13Ba: Assertion 1",
         },
         BodyPart::OrderInteraction(interaction) => Bounds::choices(
             interaction.max_choices.as_ref(),
             interaction.min_choices.as_ref(),
             "RULE INTERACTION 8Ba: Assertion 1",
-        ),
+        )
+        .unlimited_by_default(),
         BodyPart::PositionObjectInteraction(interaction) => Bounds::choices(
             interaction.max_choices.as_ref(),
             interaction.min_choices.as_ref(),
@@ -336,13 +432,16 @@ fn bounds(part: BodyPart<'_>) -> Option<Bounds<'_>> {
             interaction.max_choices.as_ref(),
             interaction.min_choices.as_ref(),
             "RULE INTERACTION 7Ba: Assertion 1",
-        ),
+        )
+        .unlimited_by_default(),
         _ => return None,
     })
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use crate::AssessmentItem;
     use crate::test_support::diagnostics;
     use crate::validate::tests::{RESPONSE, body_diagnostics, item_document};
@@ -376,74 +475,82 @@ mod tests {
     /// compares, with the cardinality and the base type of its response
     /// variable `R` and the name of the assertion. `BOUNDS` stands for the
     /// element's bounds, `AREA` for the place of a hotspot.
-    const BOUNDED: [(&str, &str, &str); 13] = [
+    const BOUNDED: [(&str, &str, &str); 14] = [
         (
             "multiple pair associations",
-            "<qti-associate-interaction response-identifier=\"R\" BOUNDS><qti-simple-associable-choice identifier=\"A\" match-max=\"1\">a</qti-simple-associable-choice></qti-associate-interaction>",
-            "INTERACTION 12Ba: Assertion 1",
+            "<qti-associate-interaction response-identifier=\"R\" BOUNDS><qti-simple-associable-choice identifier=\"A\" match-max=\"1\">a</qti-simple-associable-choice><qti-simple-associable-choice identifier=\"B\" match-max=\"1\">b</qti-simple-associable-choice></qti-associate-interaction>",
+            "RULE INTERACTION 12Ba: Assertion 1",
         ),
         (
             "multiple directedPair associations",
             "<qti-gap-match-interaction response-identifier=\"R\" BOUNDS><qti-gap-text identifier=\"A\" match-max=\"1\">a</qti-gap-text><p><qti-gap identifier=\"G\"/></p></qti-gap-match-interaction>",
-            "INTERACTION 18Ba: Assertion 2",
+            "RULE INTERACTION 18Ba: Assertion 2",
         ),
         (
             "multiple pair associations",
-            "<qti-graphic-associate-interaction response-identifier=\"R\" BOUNDS><img src=\"m.png\" alt=\"m\"/><qti-associable-hotspot identifier=\"H\" AREA match-max=\"1\"/></qti-graphic-associate-interaction>",
-            "INTERACTION 10Ba: Assertion 1",
+            "<qti-graphic-associate-interaction response-identifier=\"R\" BOUNDS><img src=\"m.png\" alt=\"m\"/><qti-associable-hotspot identifier=\"H\" AREA match-max=\"1\"/><qti-associable-hotspot identifier=\"I\" AREA match-max=\"1\"/></qti-graphic-associate-interaction>",
+            "RULE INTERACTION 10Ba: Assertion 1",
         ),
         (
             "ordered identifier choices",
             "<qti-graphic-order-interaction response-identifier=\"R\" BOUNDS><img src=\"m.png\" alt=\"m\"/><qti-hotspot-choice identifier=\"H\" AREA/><qti-hotspot-choice identifier=\"I\" AREA/></qti-graphic-order-interaction>",
-            "INTERACTION 5Ba: Assertion 1",
+            "RULE INTERACTION 5Ba: Assertion 1",
         ),
         (
             "multiple identifier choices",
             "<qti-hotspot-interaction response-identifier=\"R\" BOUNDS><img src=\"m.png\" alt=\"m\"/><qti-hotspot-choice identifier=\"H\" AREA/></qti-hotspot-interaction>",
-            "INTERACTION 4Ba: Assertion 1",
+            "RULE INTERACTION 4Ba: Assertion 1",
         ),
         (
             "multiple identifier choices",
             "<qti-hottext-interaction response-identifier=\"R\" BOUNDS><p><qti-hottext identifier=\"A\">a</qti-hottext></p></qti-hottext-interaction>",
-            "INTERACTION 9Ba: Assertion 1",
+            "RULE INTERACTION 9Ba: Assertion 1",
         ),
         (
             "multiple directedPair associations",
-            "<qti-match-interaction response-identifier=\"R\" BOUNDS><qti-simple-match-set/><qti-simple-match-set/></qti-match-interaction>",
-            "INTERACTION 11Ba: Assertion 1",
+            "<qti-match-interaction response-identifier=\"R\" BOUNDS><qti-simple-match-set><qti-simple-associable-choice identifier=\"A\" match-max=\"1\">a</qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier=\"X\" match-max=\"1\">x</qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction>",
+            "RULE INTERACTION 11Ba: Assertion 1",
         ),
         (
             "ordered identifier choices",
             "<qti-order-interaction response-identifier=\"R\" BOUNDS><qti-simple-choice identifier=\"A\">a</qti-simple-choice><qti-simple-choice identifier=\"B\">b</qti-simple-choice></qti-order-interaction>",
-            "INTERACTION 8Ba: Assertion 1",
+            "RULE INTERACTION 8Ba: Assertion 1",
         ),
         (
             "multiple point choices",
             "<qti-position-object-stage><img src=\"m.png\" alt=\"m\"/><qti-position-object-interaction response-identifier=\"R\" BOUNDS><img src=\"o.png\" alt=\"o\"/></qti-position-object-interaction></qti-position-object-stage>",
-            "INTERACTION 6Ba: Assertion 1",
+            "RULE INTERACTION 6Ba: Assertion 1",
         ),
         (
             "multiple point choices",
             "<qti-select-point-interaction response-identifier=\"R\" BOUNDS><img src=\"m.png\" alt=\"m\"/></qti-select-point-interaction>",
-            "INTERACTION 7Ba: Assertion 1",
+            "RULE INTERACTION 7Ba: Assertion 1",
         ),
         (
             "multiple directedPair match",
             "<qti-graphic-gap-match-interaction response-identifier=\"R\"><img src=\"m.png\" alt=\"m\"/><qti-gap-text identifier=\"A\" BOUNDS>a</qti-gap-text><qti-associable-hotspot identifier=\"H\" AREA match-max=\"1\"/></qti-graphic-gap-match-interaction>",
-            "INTERACTION-RELATED 1a: Assertion 1",
+            "RULE INTERACTION-RELATED 1a: Assertion 1",
         ),
         (
             "multiple directedPair match",
             "<qti-graphic-gap-match-interaction response-identifier=\"R\"><img src=\"m.png\" alt=\"m\"/><qti-gap-img identifier=\"A\" BOUNDS><img src=\"o.png\" alt=\"o\"/></qti-gap-img><qti-associable-hotspot identifier=\"H\" AREA match-max=\"1\"/></qti-graphic-gap-match-interaction>",
-            "INTERACTION-RELATED 2a: Assertion 1",
+            "RULE INTERACTION-RELATED 2a: Assertion 1",
         ),
         (
             "multiple directedPair match",
             "<qti-graphic-gap-match-interaction response-identifier=\"R\"><img src=\"m.png\" alt=\"m\"/><qti-gap-text identifier=\"A\" match-max=\"1\">a</qti-gap-text><qti-associable-hotspot identifier=\"H\" AREA BOUNDS/></qti-graphic-gap-match-interaction>",
-            "INTERACTION-RELATED 3a: Assertion 1",
+            "RULE INTERACTION-RELATED 3a: Assertion 1",
+        ),
+        (
+            "multiple directedPair associations",
+            "<qti-graphic-gap-match-interaction response-identifier=\"R\" BOUNDS><img src=\"m.png\" alt=\"m\"/><qti-gap-text identifier=\"A\" match-max=\"1\">a</qti-gap-text><qti-associable-hotspot identifier=\"H\" AREA match-max=\"1\"/></qti-graphic-gap-match-interaction>",
+            "QTI 3.0.1 information model, Table 5.60.1",
         ),
     ];
 
+    /// A maximum that is absent is the one the XSD gives, 1 or no limit.
+    ///
+    /// qti/content-model#Several choices required without a maximum
     #[test]
     fn each_pair_of_bounds_names_its_assertion() {
         for (variable, body, assertion) in BOUNDED {
@@ -459,25 +566,209 @@ mod tests {
             } else {
                 (format!("max-{bound}"), format!("min-{bound}"))
             };
-            let body = body
-                .replace("BOUNDS", &format!("{max}=\"1\" {min}=\"2\""))
-                .replace("AREA", "shape=\"circle\" coords=\"1,1,1\"");
-            let rejections = body_diagnostics(&declaration, &body);
-            let rejection = format!(": {max} is 1, less than {min}, 2 (RULE {assertion})");
-            assert!(
-                matches!(&rejections[..], [only] if only.ends_with(&rejection)),
-                "{assertion}: {rejections:?}"
-            );
+            let bounded = |bounds: &str| {
+                body.replace("BOUNDS", bounds)
+                    .replace("AREA", "shape=\"circle\" coords=\"1,1,1\"")
+            };
+            let refuses = |bounds: &str, most: &str| {
+                let rejections = body_diagnostics(&declaration, &bounded(bounds));
+                let rejection = format!(": {max} is {most}, less than {min}, 2 ({assertion})");
+                assert!(
+                    matches!(&rejections[..], [only] if only.ends_with(&rejection)),
+                    "{assertion}: {rejections:?}"
+                );
+            };
+            let reads = |bounds: &str| {
+                let declarations = format!("{RESPONSE}\n{declaration}");
+                let document = item_document(&declarations, &bounded(bounds), "");
+                AssessmentItem::read(&document)
+                    .unwrap_or_else(|error| panic!("{assertion}: {error}"));
+            };
+            refuses(&format!("{max}=\"1\" {min}=\"2\""), "1");
+            if bound == "match" {
+                continue;
+            }
+            reads(&format!("{min}=\"1\""));
+            if cardinality == "ordered" || body.contains("select-point") {
+                reads(&format!("{min}=\"2\""));
+            } else {
+                refuses(&format!("{min}=\"2\""), "1 by default");
+            }
         }
     }
 
     /// The test of interpretation INT-017 of the conformance suite.
     #[test]
-    fn a_maximum_of_zero_sets_no_limit_and_an_absent_bound_is_not_compared() {
+    fn a_maximum_of_zero_sets_no_limit() {
         let declarations = "  <qti-response-declaration identifier=\"R\" cardinality=\"multiple\" base-type=\"identifier\"/>\n  <qti-response-declaration identifier=\"PLAYS\" cardinality=\"single\" base-type=\"integer\"/>\n  <qti-response-declaration identifier=\"LEVEL\" cardinality=\"single\" base-type=\"integer\"/>";
-        let body = "    <qti-choice-interaction response-identifier=\"R\" max-choices=\"0\" min-choices=\"2\"><qti-simple-choice identifier=\"A\">a</qti-simple-choice></qti-choice-interaction>\n    <qti-media-interaction response-identifier=\"PLAYS\" autostart=\"false\" min-plays=\"2\" max-plays=\"0\"><audio src=\"a.mp3\"/></qti-media-interaction>\n    <qti-hotspot-interaction response-identifier=\"RESPONSE\" min-choices=\"3\"><img src=\"m.png\" alt=\"m\"/><qti-hotspot-choice identifier=\"H\" shape=\"circle\" coords=\"1,1,1\"/></qti-hotspot-interaction>\n    <qti-slider-interaction response-identifier=\"LEVEL\" lower-bound=\"5\" upper-bound=\"5\"/>";
+        let body = "    <qti-choice-interaction response-identifier=\"R\" max-choices=\"0\" min-choices=\"2\"><qti-simple-choice identifier=\"A\">a</qti-simple-choice></qti-choice-interaction>\n    <qti-media-interaction response-identifier=\"PLAYS\" autostart=\"false\" min-plays=\"2\" max-plays=\"0\"><audio src=\"a.mp3\"/></qti-media-interaction>\n    <qti-slider-interaction response-identifier=\"LEVEL\" lower-bound=\"5\" upper-bound=\"5\"/>";
         let text = item_document(&format!("{RESPONSE}\n{declarations}"), body, "");
-        AssessmentItem::read(&text).expect("no bound is compared");
+        AssessmentItem::read(&text).expect("no maximum is exceeded");
+    }
+
+    /// Choices of the names `identifiers`, each with `attributes`.
+    fn associable(identifiers: &str, attributes: &str) -> String {
+        let choice = |identifier| {
+            format!(
+                "<qti-simple-associable-choice identifier=\"{identifier}\" {attributes}>x</qti-simple-associable-choice>"
+            )
+        };
+        identifiers.split(' ').map(choice).collect()
+    }
+
+    fn match_sets(first: &str, second: &str) -> String {
+        let set = |choices| format!("<qti-simple-match-set>{choices}</qti-simple-match-set>");
+        set(first) + &set(second)
+    }
+
+    /// Asserts that the interaction `kind` with `bounds` and `content` is
+    /// read, and is rejected with `rejection` once it holds `unmet` in the
+    /// place of `met`.
+    fn assert_out_of_reach(
+        (kind, bounds): (&str, &str),
+        content: &str,
+        (met, unmet): (&str, &str),
+        rejection: &str,
+    ) {
+        let base_type = if kind.contains("associate") {
+            "pair"
+        } else {
+            "directedPair"
+        };
+        let declarations = format!(
+            "  <qti-response-declaration identifier=\"PAIRS\" cardinality=\"multiple\" base-type=\"{base_type}\"/>\n  <qti-template-declaration identifier=\"SHOWN\" cardinality=\"single\" base-type=\"identifier\"/>"
+        );
+        let body = format!(
+            "<qti-{kind}-interaction response-identifier=\"PAIRS\" {bounds}>{content}</qti-{kind}-interaction>"
+        );
+        assert!(body.contains(met), "{rejection}");
+        AssessmentItem::read(&item_document(&declarations, &body, ""))
+            .unwrap_or_else(|error| panic!("{rejection}: {error}"));
+        let unmet = item_document(&declarations, &body.replace(met, unmet), "");
+        assert_eq!(diagnostics(AssessmentItem::read, &unmet), [rejection]);
+    }
+
+    /// The test of interpretation INT-085 of the conformance suite.
+    /// qti/content-model#More pairs required than the choices make
+    #[test]
+    fn a_minimum_of_associations_is_one_that_the_choices_can_make() {
+        let once = "match-max=\"1\"";
+        assert_out_of_reach(
+            ("associate", "min-associations=\"2\" max-associations=\"0\""),
+            &associable("A B C D", once),
+            (" identifier=\"D\"", " identifier=\"D\" match-group=\"D\""),
+            "6:1: qti-associate-interaction asks for 2 or more pairs, by min-associations, and its choices can make 1 at most",
+        );
+        assert_out_of_reach(
+            ("match", "min-associations=\"3\" max-associations=\"0\""),
+            &match_sets(&associable("A B C", once), &associable("X Y Z", once)),
+            (
+                " identifier=\"Z\"",
+                " identifier=\"Z\" match-group=\"NONE\"",
+            ),
+            "6:1: qti-match-interaction asks for 3 or more pairs, by min-associations, and its choices can make 2 at most",
+        );
+        // A pair may be made again there, and the hotspot holds any number.
+        assert_out_of_reach(
+            (
+                "graphic-gap-match",
+                "min-associations=\"3\" max-associations=\"0\"",
+            ),
+            "<img src=\"m.png\" alt=\"m\"/><qti-gap-text identifier=\"A\" match-max=\"3\">a</qti-gap-text><qti-associable-hotspot identifier=\"H\" shape=\"circle\" coords=\"1,1,1\" match-max=\"0\"/>",
+            ("match-max=\"3\"", "match-max=\"2\""),
+            "6:1: qti-graphic-gap-match-interaction asks for 3 or more pairs, by min-associations, and its choices can make 2 at most",
+        );
+    }
+
+    /// The test of interpretation INT-085 of the conformance suite.
+    /// qti/content-model#Required gaps beyond the maximum
+    #[test]
+    fn choices_and_gaps_ask_for_no_more_pairs_than_an_answer_holds() {
+        assert_out_of_reach(
+            ("associate", "max-associations=\"2\""),
+            &associable("A B C D", "match-max=\"3\" match-min=\"1\""),
+            ("max-associations=\"2\"", ""),
+            "6:1: qti-associate-interaction asks for 2 or more pairs, by the match-min of its choices, and max-associations is 1 by default",
+        );
+        assert_out_of_reach(
+            ("match", "max-associations=\"0\""),
+            &match_sets(
+                &associable("A B", "match-max=\"0\" match-min=\"2\""),
+                &associable("X Y", "match-max=\"2\""),
+            ),
+            (
+                "\"X\" match-max=\"2\"",
+                "\"X\" match-max=\"2\" match-group=\"A\"",
+            ),
+            "6:200: B must be in 2 or more pairs, and can be in 1 at most",
+        );
+        let gaps = "<qti-gap-text identifier=\"A\" match-max=\"1\">a</qti-gap-text><qti-gap-text identifier=\"B\" match-max=\"1\">b</qti-gap-text><p><qti-gap identifier=\"G\" required=\"true\" match-group=\"A\"/><qti-gap identifier=\"H\" required=\"true\" match-group=\"A B\"/></p>";
+        let two = ("gap-match", "max-associations=\"2\"");
+        assert_out_of_reach(
+            two,
+            gaps,
+            (two.1, "max-associations=\"1\""),
+            "6:1: qti-gap-match-interaction asks for 2 or more pairs, by the match-min of its choices and its required gaps, and max-associations is 1",
+        );
+        assert_out_of_reach(
+            two,
+            gaps,
+            ("match-group=\"A\"", "match-group=\"C\""),
+            "6:198: G must be in 1 or more pairs, and can be in 0 at most",
+        );
+        // A choice that template content may hide asks for nothing where it
+        // is hidden.
+        let hideable = "match-max=\"1\" match-min=\"1\" template-identifier=\"SHOWN\"";
+        assert_out_of_reach(
+            ("match", ""),
+            &match_sets(
+                &associable("A B", hideable),
+                &associable("X Y", "match-max=\"1\""),
+            ),
+            (" template-identifier=\"SHOWN\"", ""),
+            "6:1: qti-match-interaction asks for 2 or more pairs, by the match-min of its choices, and max-associations is 1 by default",
+        );
+    }
+
+    /// Of as many choices as a document may hold, and of choices whose match
+    /// groups name all of them: to compare each choice with each takes
+    /// minutes.
+    #[test]
+    fn the_pairs_of_a_large_interaction_are_counted_in_time_that_grows_with_its_size() {
+        let every_name = (0..1_000).map(|index| format!("C{index} "));
+        let grouped = format!("match-group=\"{}\"", every_name.collect::<String>());
+        for (count, group) in [(33_000, ""), (1_000, &grouped)] {
+            let choice = |index| {
+                format!(
+                    "<qti-simple-associable-choice identifier=\"C{index}\" match-max=\"1\" {group}/>"
+                )
+            };
+            let choices: String = (0..count).map(choice).collect();
+            let body = format!(
+                "<qti-associate-interaction response-identifier=\"PAIRS\">{choices}</qti-associate-interaction>"
+            );
+            let declaration = "  <qti-response-declaration identifier=\"PAIRS\" cardinality=\"multiple\" base-type=\"pair\"/>";
+            let document = item_document(declaration, &body, "");
+            let began = Instant::now();
+            AssessmentItem::read(&document).expect("an answer of one pair meets it");
+            let taken = began.elapsed();
+            assert!(taken < Duration::from_secs(20), "{count}: {taken:?}");
+        }
+    }
+
+    /// qti/content-model#Two inline choices required
+    #[test]
+    fn an_inline_choice_interaction_asks_for_one_choice_at_most() {
+        let body = |min: u8| {
+            format!(
+                "<p><qti-inline-choice-interaction response-identifier=\"RESPONSE\" min-choices=\"{min}\"><qti-inline-choice identifier=\"A\">a</qti-inline-choice><qti-inline-choice identifier=\"B\">b</qti-inline-choice></qti-inline-choice-interaction></p>"
+            )
+        };
+        AssessmentItem::read(&item_document(RESPONSE, &body(1), "")).expect("one is required");
+        assert_eq!(
+            body_diagnostics("", &body(2)),
+            ["6:4: min-choices is 2, and a candidate selects one of its choices"]
+        );
     }
 
     #[test]

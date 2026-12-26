@@ -50,11 +50,11 @@ function AddMembers({
     }
   };
   return (
-    <section className="staff-section">
+    <SteadySection>
       <h2>{words.addMembers}</h2>
       <RefusalNotice refusal={adding.refusal} isOfRows />
       <CandidateSearch onAdd={add} />
-    </section>
+    </SteadySection>
   );
 }
 
@@ -71,10 +71,10 @@ function RenameForm({
 }): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();
-  const rules = { ...words.rules, ...strings.problems };
+  const rules = { ...words.groupRules, ...strings.problems };
   const say = useToast();
   const saving = useOperation();
-  const [name, setName] = useEntered(group.name);
+  const [name, setName, changed] = useEntered(group.name);
   const save = async () => {
     const saved = await saving.send<Group>("PATCH", `/v1/groups/${group.id}`, {
       body: { name },
@@ -98,7 +98,7 @@ function RenameForm({
           isRequired
           value={name}
           onChange={setName}
-          {...errorAt(saving.refusal, rules, "/name")}
+          {...errorAt(saving.refusal, rules, "/name", changed)}
         />
         <Button type="submit">{strings.save}</Button>
       </Form>

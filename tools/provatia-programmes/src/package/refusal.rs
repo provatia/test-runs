@@ -1,20 +1,21 @@
 //! The format sheets the writer cannot write.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
+use provatia_qti::decimal;
+
 use super::cohort_scores::scale_refusal;
-use super::scores::outcomes;
+use super::scores::{outcomes, thresholds};
 use crate::Result;
-use crate::format_sheet::{ComponentScore, FormatSheet, Scale, TotalRule};
+use crate::format_sheet::{ComponentScore, FormatSheet, Positive, Routing, Scale, TotalRule};
+use crate::templates::total_of_choices;
 
 /// Refuses what the writer cannot write: a score of several sections that
 /// names one that does not count, a maximum of a section that does not
 /// count, a threshold, a conversion, or a decisive trait of a section without
-/// a maximum, a conversion that [`conversion_refusal`] refuses, a total that
-/// [`total_refusal`] refuses, levels that [`levels_refusal`] refuses, a cohort
-/// score that can leave its scale, and a router that [`routing_refusal`]
-/// refuses.
+/// a maximum, a cohort score that can leave its scale, and what the other
+/// functions here refuse.
 pub(super) fn refusal(sheet: &FormatSheet) -> Result<()> {
     for score in &sheet.scores {
         let counts = |named: &&String| {
@@ -46,7 +47,9 @@ pub(super) fn refusal(sheet: &FormatSheet) -> Result<()> {
         conversion_refusal(&score)?;
     }
     total_refusal(sheet)?;
-    levels_refusal(sheet)?;
+    least_score_refusal(sheet)?;
+    time_refusal(sheet)?;
+    stages_refusal(sheet)?;
     scale_refusal(sheet)?;
     routing_refusal(sheet)
 }
@@ -81,12 +84,22 @@ fn conversion_refusal(score: &ComponentScore<'_>) -> Result<()> {
 }
 
 /// Refuses a mean of no scores named, a total of a score the test does not
-/// declare or of one score twice, and two forms of it that one candidate can
-/// take.
+/// declare or of one score twice, two forms of it that one candidate can
+/// take, and one without a maximum, unless each choice of parts has another.
 fn total_refusal(sheet: &FormatSheet) -> Result<()> {
     let Some(total) = &sheet.total else {
         return Ok(());
     };
+    match total.maximum {
+        None if !total_of_choices(sheet) => return Err("total: no maximum".into()),
+        Some(maximum) if total_of_choices(sheet) => {
+            return Err(format!(
+                "total: a maximum of {maximum}, where each choice of parts has another"
+            )
+            .into());
+        }
+        _ => {}
+    }
     let Some(forms) = &total.of else {
         return match total.rule {
             TotalRule::Sum => Ok(()),
@@ -114,16 +127,18 @@ fn total_refusal(sheet: &FormatSheet) -> Result<()> {
     Ok(())
 }
 
-/// Refuses levels of what is no number that the test declares, and levels
-/// whose least scores do not fall.
-fn levels_refusal(sheet: &FormatSheet) -> Result<()> {
+/// Refuses levels of what is no number that the test declares, levels whose
+/// least scores do not fall, and a least score, of a pass or of a level, that
+/// nobody reaches.
+fn least_score_refusal(sheet: &FormatSheet) -> Result<()> {
     let outcomes = outcomes(sheet)?;
-    let numbers = outcomes
-        .iter()
-        .filter(|outcome| outcome.base_type == "float");
-    let numbers: BTreeSet<&str> = numbers.map(|outcome| outcome.identifier.as_str()).collect();
+    let numbers = outcomes.iter().filter(|of| of.base_type == "float");
+    let numbers = numbers.map(|of| (of.identifier.as_str(), of.most.unwrap_or(f64::INFINITY)));
+    let numbers: BTreeMap<&str, f64> = numbers.collect();
+    let mut least_scores = thresholds(sheet);
     for levels in &sheet.levels {
-        if let Some(unknown) = levels.of.iter().find(|of| !numbers.contains(of.as_str())) {
+        let mut of = levels.of.iter();
+        if let Some(unknown) = of.find(|of| !numbers.contains_key(of.as_str())) {
             return Err(format!("levels: {unknown} is no score the test declares").into());
         }
         if levels.table.windows(2).any(|rows| rows[0].0 <= rows[1].0) {
@@ -133,13 +148,65 @@ fn levels_refusal(sheet: &FormatSheet) -> Result<()> {
             )
             .into());
         }
+        least_scores.extend(levels.of.iter().map(|of| (of.clone(), levels.table[0].0)));
+    }
+    for (score, least) in least_scores {
+        let most = numbers[score.as_str()];
+        if least > most {
+            return Err(
+                format!("{score}: a least score of {least}, where {most} is the greatest").into(),
+            );
+        }
     }
     Ok(())
 }
 
-/// Refuses a router whose sections have no score, or that routes to a part
-/// that does not follow it.
+/// Refuses a least time that ends after the limit beside it.
+fn time_refusal(sheet: &FormatSheet) -> Result<()> {
+    let parts = sheet.parts.iter();
+    let parts = parts.map(|of| (&of.identifier, &of.minimum_time, &of.time_limit));
+    let questions = sheet.sections().map(|of| {
+        let (least, limit) = (&of.question_minimum_time, &of.question_time_limit);
+        (&of.identifier, least, limit)
+    });
+    for (identifier, least, limit) in parts.chain(questions) {
+        if let (Some(least), Some(limit)) = (least, limit)
+            && least.seconds > limit.seconds
+        {
+            return Err(format!(
+                "{identifier}: a least time of {} seconds, where {} is the limit",
+                least.seconds, limit.seconds
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+/// Refuses a final score across stages without a total that has a maximum,
+/// and one whose percents do not add up to 100.
+fn stages_refusal(sheet: &FormatSheet) -> Result<()> {
+    let Some(stages) = &sheet.stages else {
+        return Ok(());
+    };
+    let most = sheet.total.as_ref().and_then(|total| total.maximum);
+    if most.is_none() {
+        return Err("stages: only beside a total with a maximum".into());
+    }
+    let earlier = stages.earlier.iter().map(|stage| stage.percent);
+    let percents = earlier.chain([stages.percent]).map(Positive::get);
+    let percents = decimal::sum(&percents.collect::<Vec<_>>());
+    if decimal::difference(percents, 100.0) != 0.0 {
+        return Err(format!("stages: their percents come to {percents} and not to 100").into());
+    }
+    Ok(())
+}
+
+/// Refuses a router whose sections have no score, that routes from more
+/// points than they give, or that routes to a part that does not follow it.
 fn routing_refusal(sheet: &FormatSheet) -> Result<()> {
+    // The most points with which a candidate leaves each router so far.
+    let mut left: Vec<(&Routing, f64)> = Vec::new();
     for (place, router) in sheet.parts.iter().enumerate() {
         let Some(routing) = &router.routing else {
             continue;
@@ -156,6 +223,20 @@ fn routing_refusal(sheet: &FormatSheet) -> Result<()> {
                 return refused(format!("routes to {named}, which does not follow it"));
             }
         }
+        let sections = router.sections.iter();
+        let own = sections.filter_map(|of| Some(of.maximum.as_ref()?.points));
+        let before = left
+            .iter()
+            .filter(|(to, _)| to.leads_to(&router.identifier));
+        let before = before.map(|(_, most)| *most).fold(0.0, f64::max);
+        let most = decimal::sum(&own.chain([before]).collect::<Vec<_>>());
+        let least = routing.at_least.get();
+        if least > most {
+            return refused(format!(
+                "routes from {least} points on, and {most} are the most until then"
+            ));
+        }
+        left.push((routing, most));
     }
     Ok(())
 }
@@ -177,17 +258,29 @@ mod tests {
         cited(json!({ "identifier": identifier, "sections": sections, "maximum": 100 }))
     }
 
+    /// A routing to `upper` from `points` on.
+    fn leads(upper: &str, points: u32) -> Value {
+        cited(json!({ "atLeast": points, "upper": upper }))
+    }
+
+    /// Asserts that the format sheet with each of the changes is refused in
+    /// these words.
+    fn refused(sheets: impl IntoIterator<Item = (Value, &'static str)>) {
+        for (changes, refused) in sheets {
+            assert_eq!(files_error(&changed(changes)), refused);
+        }
+    }
+
     #[test]
     fn scores_that_the_test_cannot_give_are_refused() {
         let both = ["listening1", "reading1"];
         let decisive = json!([{ "outcome": "CONTENT", "maximum": 4, "decisive": true }]);
-        let leads = |to: &str, points: u32| cited(json!({ "atLeast": points, "upper": to }));
         let leading = |identifier: &str, points: u32| {
             let mut part = part(identifier, 3300);
             part["routing"] = leads("third", points);
             part
         };
-        for (changes, refused) in [
+        refused([
             (
                 json!({ "/scores": [score("BOTH", ["listening1", "writing1"])] }),
                 "score BOTH: no section writing1 that counts",
@@ -250,9 +343,68 @@ mod tests {
                 }),
                 "BOTH: the ability of a score of several sections is estimated from the whole test, and is its only one",
             ),
-        ] {
-            assert_eq!(files_error(&changed(changes)), refused);
-        }
+        ]);
+    }
+
+    #[test]
+    fn a_value_that_no_candidate_can_reach_is_refused() {
+        // programmes/coverage#Pass mark that nobody reaches
+        let stages = |percent: u32| {
+            let first =
+                json!({ "identifier": "FIRST", "title": "First", "maximum": 550, "percent": 40 });
+            cited(json!({
+                "identifier": "FINAL",
+                "earlier": [first],
+                "percent": percent,
+                "scale": cited(json!({ "maximum": 100 })),
+            }))
+        };
+        refused([
+            (
+                json!({ "/total/threshold": cited(json!({ "minimum": 101 })) }),
+                "SCORE: a least score of 101, where 100 is the greatest",
+            ),
+            (
+                json!({ LEVELS: cited(json!([{ "of": ["listening1"], "table": [[51, "A"], [0, "B"]] }])) }),
+                "listening1: a least score of 51, where 50 is the greatest",
+            ),
+            (
+                json!({ ROUTING: leads("reading", 51) }),
+                "part listening: routes from 51 points on, and 50 are the most until then",
+            ),
+            (
+                json!({ "/parts/1/minimumTime": cited(json!({ "seconds": 3301 })) }),
+                "reading: a least time of 3301 seconds, where 3300 is the limit",
+            ),
+            (
+                json!({ "/stages": stages(50) }),
+                "stages: their percents come to 90 and not to 100",
+            ),
+            (
+                json!({ "/stages": stages(60), "/total/maximum": null, "/parts/1/chosen": cited(json!({})) }),
+                "stages: only beside a total with a maximum",
+            ),
+            // programmes/coverage#Total of chosen subjects
+            (
+                json!({ "/parts/1/chosen": cited(json!({})) }),
+                "total: a maximum of 100, where each choice of parts has another",
+            ),
+            (json!({ "/total/maximum": null }), "total: no maximum"),
+        ]);
+    }
+
+    /// Asserts that a section of `kinds`, scored by `scoring`, is refused with
+    /// `refused`, naming its first item.
+    fn assert_kinds_refused(kinds: &Value, scoring: Value, refused: &str) {
+        let maximum =
+            (scoring != json!({ "counted": false })).then(|| cited(json!({ "points": 50 })));
+        let changes =
+            json!({ KINDS: cited(kinds.clone()), SCORING: cited(scoring), MAXIMUM: maximum });
+        assert_eq!(
+            files_error(&changed(changes)),
+            format!("listening1-01: {refused}"),
+            "{kinds}"
+        );
     }
 
     #[test]
@@ -270,39 +422,9 @@ mod tests {
                 "a marker scores a written text or a spoken answer, and nothing else",
             ),
             (
-                json!([{ "interaction": "match", "choices": 3 }]),
-                points(0),
-                "the writer writes a table of 2 columns",
-            ),
-            (
                 json!([{ "interaction": "headings", "together": 5, "choices": 5 }]),
                 points(0),
                 "no more headings than paragraphs",
-            ),
-            (
-                json!([{ "interaction": "choice", "choices": 1 }]),
-                points(0),
-                "`choices` are 2 to 10",
-            ),
-            (
-                json!([{ "interaction": "choice", "choices": 11 }]),
-                points(0),
-                "`choices` are 2 to 10",
-            ),
-            (
-                json!([{ "interaction": "choice", "options": ["True"] }]),
-                points(0),
-                "`choices` are 2 to 10",
-            ),
-            (
-                json!([{ "interaction": "choice", "options": "figures", "choices": 5 }]),
-                points(0),
-                "`choices` are 2 to 4",
-            ),
-            (
-                json!([{ "interaction": "matching", "together": 2 }]),
-                points(0),
-                "`choices` are 2 to 10",
             ),
             (
                 json!([{ "interaction": "wrongPart", "together": 2 }]),
@@ -346,16 +468,77 @@ mod tests {
             ),
             (json!([introduction, choice]), uncounted, no_question),
         ] {
-            let maximum =
-                (scoring != json!({ "counted": false })).then(|| cited(json!({ "points": 50 })));
-            let changes =
-                json!({ KINDS: cited(kinds.clone()), SCORING: cited(scoring), MAXIMUM: maximum });
-            assert_eq!(
-                files_error(&changed(changes)),
-                format!("listening1-01: {refused}"),
-                "{kinds}"
-            );
+            assert_kinds_refused(&kinds, scoring, refused);
         }
+    }
+
+    #[test]
+    fn a_number_that_a_kind_lacks_or_cannot_have_is_refused() {
+        let points = json!({ "correct": 1, "incorrect": 0, "unanswered": 0 });
+        let marked = json!({ "markedOutOf": 9 });
+        for (kind, scoring, refused) in [
+            // programmes/coverage#Task without its number
+            (
+                json!({ "interaction": "multipleChoice" }),
+                &points,
+                "`choices` are 2 to 10",
+            ),
+            (
+                json!({ "interaction": "matching", "together": 2 }),
+                &points,
+                "`choices` are 2 to 10",
+            ),
+            (
+                json!({ "interaction": "completeText" }),
+                &points,
+                "no limit of words",
+            ),
+            (
+                json!({ "interaction": "spokenAnswer" }),
+                &marked,
+                "no seconds of its answer",
+            ),
+            (
+                json!({ "interaction": "choice", "choices": 1 }),
+                &points,
+                "`choices` are 2 to 10",
+            ),
+            (
+                json!({ "interaction": "choice", "choices": 11 }),
+                &points,
+                "`choices` are 2 to 10",
+            ),
+            (
+                json!({ "interaction": "choice", "options": ["True"] }),
+                &points,
+                "`choices` are 2 to 10",
+            ),
+            (
+                json!({ "interaction": "choice", "options": "figures", "choices": 5 }),
+                &points,
+                "`choices` are 2 to 4",
+            ),
+            (
+                json!({ "interaction": "multipleChoice", "choices": 4, "answers": 4 }),
+                &points,
+                "4 right answers of 4",
+            ),
+            (
+                json!({ "interaction": "match", "choices": 3 }),
+                &points,
+                "the writer writes a table of 2 columns",
+            ),
+        ] {
+            assert_kinds_refused(&json!([kind]), scoring.clone(), refused);
+        }
+    }
+
+    #[test]
+    fn a_shared_passage_without_its_length_is_refused() {
+        refused([(
+            json!({ "/parts/0/sections/0/sharing": cited(json!([{ "questions": [50], "shares": "passage" }])) }),
+            "listening1-01-passage: no length",
+        )]);
     }
 
     #[test]

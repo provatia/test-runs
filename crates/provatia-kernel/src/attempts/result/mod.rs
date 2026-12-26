@@ -109,6 +109,12 @@ struct ItemResult {
     /// score, in the order declared.
     #[schema(value_type = Vec<String>)]
     awaiting_scores: Vec<Identifier>,
+    /// The item's outcomes whose value rests on a score still awaited, in the
+    /// order declared: those of `awaiting_scores`, and each that a rule of the
+    /// item sets from one, or sets where one decides whether it does. Where
+    /// processing stopped, each that it sets is among them.
+    #[schema(value_type = Vec<String>)]
+    unsettled_outcomes: Vec<Identifier>,
     /// The candidate's responses, by response identifier, each in the JSON
     /// binding of QTI values; a file also carries the `id` of the candidate
     /// file, which `GET /v1/files/{file}` downloads.
@@ -182,7 +188,8 @@ enum RevisionChange {
         scores: Vec<OutcomeScore>,
     },
     /// The item versions the item sessions were re-evaluated against, and the
-    /// version of the test whose scoring the test was.
+    /// version of the test whose scoring the test was: neither, where a
+    /// rescoring annulled an item, which `annulled_items` says.
     Rescoring {
         /// Each item and the version it was re-evaluated against.
         replacements: Vec<ItemVersion>,
@@ -264,11 +271,23 @@ pub(crate) struct AttemptResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     items: Option<Vec<ItemResult>>,
+    /// The outcome variables of each item the attempt was given and its
+    /// candidate never opened, by the item's key, each in the JSON binding of
+    /// QTI values, as its processing leaves them without a response. An item
+    /// that a pre-condition or a branch rule passed over is in neither, and
+    /// they are left out where `items` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, value_type = Option<BTreeMap<String, BTreeMap<String, QtiValue>>>)]
+    unopened_items: Option<BTreeMap<String, BTreeMap<Identifier, Value>>>,
     /// The QTI identifiers of the adaptive sections a CAT engine failure
     /// cut short, in the order cut: the engine failed for the whole retry
     /// period, and the section ended with the items it had presented.
     #[schema(value_type = Vec<String>)]
     sections_cut_short: Vec<Identifier>,
+    /// The items annulled as of the revision that the candidate was given, in
+    /// order of item: they have the points of each, whatever they answered,
+    /// and of one they never opened, which `items` leaves out, too.
+    annulled_items: Vec<ItemId>,
     /// When the attempt completed.
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -347,7 +366,8 @@ impl Change {
     summary = "Retrieve an attempt's result",
     description = "The result of a completed attempt, as of its current revision: the test's outcomes and, for each \
                    item presented, its outcomes, the candidate's responses and comment, its template values, the \
-                   number of attempts, and the duration; and the PNP document the attempt was started with.",
+                   number of attempts, and the duration; the outcomes of each item given and never opened; and the \
+                   PNP document the attempt was started with.",
     params(("attempt" = AttemptId, Path, description = "The attempt")),
     responses(
         (status = 200, description = "The result", body = AttemptResult),

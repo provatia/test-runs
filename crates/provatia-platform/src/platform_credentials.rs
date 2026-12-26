@@ -12,7 +12,6 @@ use std::str::FromStr;
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
 use provatia_api::text::{TextError, bounded};
 use provatia_api::{
     InvalidField, Members, Page, PageQuery, PageRequest, RequestError, fingerprint, member,
@@ -30,7 +29,7 @@ use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR};
 use crate::api::{Created, created};
-use crate::database::{Database, organization_transaction};
+use crate::database::{Database, organization_transaction, read_time};
 use crate::id::{OrganizationId, PlatformCredentialId, resource};
 use crate::records::AuditRecord;
 
@@ -90,17 +89,6 @@ macro_rules! credential_columns {
     };
 }
 
-/// A platform credential to issue.
-#[derive(Debug)]
-pub(crate) struct NewCredential<'a> {
-    /// Its name.
-    pub(crate) name: &'a CredentialName,
-    /// Its scopes, one or more.
-    pub(crate) scopes: &'a [Scope],
-    /// When it expires, if it does: a time to come.
-    pub(crate) expires_at: Option<OffsetDateTime>,
-}
-
 /// The platform credential of `secret` and its organisation, while it is
 /// neither revoked nor expired, or `None`.
 pub(crate) async fn authenticate(
@@ -126,12 +114,12 @@ pub(crate) async fn authenticate(
     Ok(credential.map(|credential| (organization, credential)))
 }
 
-/// Issues `credential` in the organisation `organization`, which
-/// `transaction` acts for, and returns it with its secret.
-pub(crate) async fn insert(
+/// Issues the credential `asked` for in the organisation `organization`,
+/// which `transaction` acts for, and returns it with its secret.
+async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
-    credential: &NewCredential<'_>,
+    asked: &IssueCredential,
 ) -> Result<(PlatformCredential, String), sqlx::Error> {
     let secret = format!("{SECRET_PREFIX}{}", new_secret(organization));
     let issued: PlatformCredential = sqlx::query_as(concat!(
@@ -143,10 +131,10 @@ pub(crate) async fn insert(
     ))
     .bind(organization)
     .bind(PlatformCredentialId::generate())
-    .bind(credential.name.as_str())
-    .bind(credential.scopes)
+    .bind(asked.name.as_str())
+    .bind(&asked.scopes)
     .bind(secret_digest(&secret))
-    .bind(credential.expires_at)
+    .bind(asked.expires_at)
     .fetch_one(transaction)
     .await?;
     Ok((issued, secret))
@@ -303,9 +291,10 @@ pub(crate) async fn issue(
         &once,
         async |transaction| {
             authenticated.require_confirmation(transaction).await?;
+            let now = read_time(&mut *transaction).await?;
             if request
                 .expires_at
-                .is_some_and(|expires_at| expires_at <= OffsetDateTime::now_utc())
+                .is_some_and(|expires_at| expires_at <= now)
             {
                 return Err(RequestError::Invalid(vec![InvalidField::new(
                     "/expires_at",
@@ -313,27 +302,15 @@ pub(crate) async fn issue(
                 )])
                 .into());
             }
-            let (credential, secret) = insert(
-                transaction,
-                organization,
-                &NewCredential {
-                    name: &request.name,
-                    scopes: &request.scopes,
-                    expires_at: request.expires_at,
-                },
-            )
-            .await?;
+            let (credential, secret) = insert(transaction, organization, &request).await?;
             let id = credential.id;
             Ok((
                 id.to_string(),
                 Changed::recorded(
-                    (
-                        StatusCode::CREATED,
-                        Json(IssuedCredential {
-                            platform_credential: credential,
-                            secret: Some(secret),
-                        }),
-                    ),
+                    IssuedCredential {
+                        platform_credential: credential,
+                        secret: Some(secret),
+                    },
                     AuditRecord::new("platform_credential.issue", &id),
                 ),
             ))
@@ -343,20 +320,17 @@ pub(crate) async fn issue(
             let issued = load(transaction, credential).await?.ok_or_else(|| {
                 ApiError::not_found(format!("no platform credential is {credential}"))
             })?;
-            Ok((
-                StatusCode::CREATED,
-                Json(IssuedCredential {
-                    platform_credential: issued,
-                    secret: None,
-                }),
-            ))
+            Ok(IssuedCredential {
+                platform_credential: issued,
+                secret: None,
+            })
         },
     )
     .await
-    .map(|(_, Json(value))| {
+    .map(|issued| {
         created(
-            format!("/v1/platform-credentials/{}", value.platform_credential.id),
-            value,
+            format!("/v1/platform-credentials/{}", issued.platform_credential.id),
+            issued,
         )
     })
 }
@@ -397,6 +371,8 @@ pub(crate) async fn list_platform_credentials(
     operation_id = "get_platform_credential",
     tag = "platform-credentials",
     summary = "Retrieve a platform credential",
+    description = "A platform credential of the organisation, revoked or not, without its secret, which only its \
+                   issue discloses.",
     params(("credential" = PlatformCredentialId, Path, description = "The platform credential")),
     responses(
         (status = 200, description = "The platform credential", body = PlatformCredential),

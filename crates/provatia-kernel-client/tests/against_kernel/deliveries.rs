@@ -48,9 +48,9 @@ async fn a_created_delivery_is_listed_among_the_open_ones_and_created_once_for_i
     loop {
         let page = client
             .list_deliveries(&DeliveryQuery {
-                test: None,
                 state: Some(DeliveryState::Open),
                 cursor: cursor.as_ref(),
+                ..DeliveryQuery::default()
             })
             .await
             .expect("a page of deliveries");

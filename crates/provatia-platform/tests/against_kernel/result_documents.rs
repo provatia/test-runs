@@ -15,8 +15,9 @@ use zip::ZipArchive;
 
 use crate::instance::{Answer, PUBLIC_URL, SendChecked};
 use crate::support::{
-    Published, drawing_bytes, end, open_window, package_of, respond_to_each, section_scores,
-    taken_attempt, the_attempt, with_test_parts, written_and_drawn,
+    Published, drawing_bytes, end, essay_package, essays_written, open_window, package_of,
+    respond_to_each, section_scores, taken_attempt, the_attempt, with_document, with_test_parts,
+    written_and_drawn,
 };
 
 /// The answer to a GET of `path` with `session`.
@@ -355,6 +356,79 @@ async fn a_document_names_a_file_by_its_path_and_an_essay_as_waiting_until_it_is
         [state("final", "0"), state("final", "4"), state(waiting, "")]
     );
     assert!(second > first, "{second} is later than {first}");
+}
+
+/// The essay package whose essay has as `SCORE` the sum of what a person gives
+/// for `CONTENT` and for `LANGUAGE`.
+fn essay_of_two_criteria() -> Vec<(String, Vec<u8>)> {
+    let given = |outcome: &str, maximum: u8| {
+        format!(
+            r#"<qti-outcome-declaration identifier="{outcome}" cardinality="single" base-type="float" external-scored="human" normal-minimum="0" normal-maximum="{maximum}"/>"#
+        )
+    };
+    let sum = r#"<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-sum>
+      <qti-variable identifier="CONTENT"/><qti-variable identifier="LANGUAGE"/>
+    </qti-sum></qti-set-outcome-value></qti-response-processing>"#;
+    with_document(&essay_package(), "items/essay.xml", |essay| {
+        essay
+            .replace(r#" external-scored="human""#, "")
+            .replace(
+                "<qti-item-body>",
+                &format!(
+                    "{}{}<qti-item-body>",
+                    given("CONTENT", 3),
+                    given("LANGUAGE", 2)
+                ),
+            )
+            .replace("</qti-item-body>", &format!("</qti-item-body>{sum}"))
+    })
+}
+
+/// platform/results#Essay of two criteria
+#[tokio::test]
+async fn an_essay_of_two_criteria_has_no_score_until_both_are_given() {
+    let files = essay_of_two_criteria();
+    let published = essays_written(1, &files, &json!({ "markers": 1 })).await;
+    let attempt = the_attempt(&published).await;
+    let session = administrator(&published).await;
+    // Its score in the result, read alone, and in the document.
+    let scores = async || {
+        let path = format!("/v1/attempts/{attempt}/result");
+        let result = published.instance.read(&path, &session).await;
+        let items = result["items"].as_array().expect("the items");
+        let listed = items.iter().find(|item| item["key"] == "ESSAY");
+        let alone = published
+            .instance
+            .read(&format!("{path}/items/ESSAY"), &session)
+            .await;
+        let alone = alone["outcomes"].as_array().expect("the outcomes");
+        let alone = alone.iter().find(|held| held["identifier"] == "SCORE");
+        let text = document(&published, &session, &attempt).await;
+        let root = xml::parse(&text).expect("a document");
+        let written = named(&root, "itemResult")
+            .into_iter()
+            .find(|result| attribute(result, "identifier") == Some("ESSAY"))
+            .map(|result| variable(result, "SCORE").1.concat());
+        json!([
+            listed.expect("the essay")["outcomes"].get("SCORE"),
+            alone.expect("its score").get("value"),
+            written,
+        ])
+    };
+
+    assert_eq!(scores().await, json!([null, null, ""]));
+
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    let taken: Value = published.take_item(&marker, "ESSAY").await.json();
+    let response = taken["id"].as_str().expect("an identifier");
+    let given = json!({ "CONTENT": 2, "LANGUAGE": 1 });
+    let answer = published.mark(&marker, response, &given).await;
+    assert_eq!(answer.status(), StatusCode::CREATED, "{}", answer.text());
+
+    let score = json!({ "base": { "float": 3.0 } });
+    assert_eq!(scores().await, json!([score, score, "3"]));
 }
 
 /// platform/results-documents#What a receiver learns

@@ -200,13 +200,15 @@ fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
     ))
     .expect("the template reads");
     let fragment = Bytes::from(format!("<p {QTI}>Mars has two moons.</p>"));
-    let declaration = OutcomeDeclaration::read_tree(
-        &xml::parse(&format!(
-            r#"<qti-outcome-declaration {QTI} identifier="SCORE" cardinality="single" base-type="float"/>"#
-        ))
-        .expect("the declaration parses"),
-    )
-    .expect("the declaration reads");
+    let default = format!("<qti-default-value {QTI}><qti-value>1</qti-value></qti-default-value>");
+    let declaration = |content: &str| {
+        format!(
+            r#"<qti-outcome-declaration {QTI} identifier="SCORE" cardinality="single" base-type="float">{content}</qti-outcome-declaration>"#
+        )
+    };
+    let including = declaration(
+        r#"<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="../fragments/default.xml"/>"#,
+    );
     let mut builder = PackageBuilder::new(Identifier::from_static("planets"));
     builder
         .typed_file(
@@ -225,9 +227,14 @@ fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
             fragment.clone(),
         )
         .typed_file(
+            path("fragments/default.xml"),
+            ResourceType::Fragment,
+            default.clone().into(),
+        )
+        .typed_file(
             path("outcomes/score.xml"),
             ResourceType::OutcomeDeclaration,
-            declaration.to_xml().into(),
+            including.into(),
         );
     let package = written_and_read(&builder);
 
@@ -255,19 +262,15 @@ fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
     let [score] = package.outcome_declarations() else {
         panic!("the package holds one outcome declaration")
     };
-    assert_eq!(score.declaration, declaration);
+    let whole = xml::parse(&declaration(&default)).expect("the declaration parses");
+    assert_eq!(
+        score.declaration,
+        OutcomeDeclaration::read_tree(&whole).expect("the declaration reads")
+    );
     let declared = |file: &str| {
-        package
-            .manifest()
-            .resources
-            .iter()
-            .find(|resource| {
-                resource
-                    .main_file()
-                    .is_some_and(|main| main.as_str() == file)
-            })
-            .expect("the file is declared")
-            .clone()
+        let mut resources = package.manifest().resources.iter();
+        let found = resources.find(|resource| resource.main_file() == Some(&path(file)));
+        found.expect("the file is declared").clone()
     };
     assert_eq!(
         declared("items/mars.xml").dependencies,
@@ -276,6 +279,10 @@ fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
             declared("fragments/moons.xml").identifier
         ],
         "the item depends on its template and the fragment it includes"
+    );
+    assert_eq!(
+        declared("outcomes/score.xml").dependencies,
+        [declared("fragments/default.xml").identifier]
     );
 }
 
@@ -348,6 +355,50 @@ fn resources_added_whole_keep_their_type_files_metadata_and_identifier() {
         [half_credit.identifier.clone(), images.identifier.clone()],
         "the item depends on the resource that holds its image among others"
     );
+}
+
+/// qti/content-packages#File that two resources declare
+///
+/// One of the two items is then given anew, without the stylesheet, which
+/// stays with the other.
+#[test]
+fn a_stylesheet_two_resources_declare_stays_with_each() {
+    let manifest = Manifest::read(&support::manifest(
+        r#"<resource identifier="mars" type="imsqti_item_xmlv3p0" href="mars.xml"><file href="mars.xml"/><file href="styles/planets.css"/></resource>
+<resource identifier="venus" type="imsqti_item_xmlv3p0" href="venus.xml"><file href="venus.xml"/><file href="styles/planets.css"/></resource>"#,
+    ))
+    .expect("the manifest reads");
+    let item =
+        |identifier: &str| Bytes::from(support::item(identifier, "", "    <p>Planet</p>", ""));
+    let declared = |package: &Package| -> Vec<(String, usize)> {
+        let resources = package.manifest().resources.iter();
+        resources
+            .map(|resource| {
+                (
+                    resource.identifier.as_str().to_owned(),
+                    resource.files.len(),
+                )
+            })
+            .collect()
+    };
+    let mut builder = PackageBuilder::new(Identifier::from_static("planets"));
+    for resource in &manifest.resources {
+        let name = resource.identifier.as_str();
+        let files = [
+            (path(&format!("{name}.xml")), item(name)),
+            (
+                path("styles/planets.css"),
+                Bytes::from_static(b"p { color: red }"),
+            ),
+        ];
+        builder.resource(resource.clone(), files);
+    }
+    let both = declared(&written_and_read(&builder));
+    assert_eq!(both, [("mars".to_owned(), 2), ("venus".to_owned(), 2)]);
+
+    builder.typed_file(path("venus.xml"), ResourceType::Item, item("venus"));
+    let one = declared(&written_and_read(&builder));
+    assert_eq!(one, [("mars".to_owned(), 2), ("item-1".to_owned(), 1)]);
 }
 
 /// qti/content-packages#Two resources of one identifier
@@ -686,6 +737,7 @@ fn the_metadata_of_an_item_states_what_its_document_does() {
     };
     let set_correct = r#"<qti-template-processing><qti-set-correct-response identifier="R2"><qti-base-value base-type="identifier">A</qti-base-value></qti-set-correct-response></qti-template-processing>"#;
     let feedback = r#"<qti-feedback-block outcome-identifier="ANSWER" identifier="A" show-hide="show"><qti-content-body><p>Mars.</p></qti-content-body></qti-feedback-block>"#;
+    let inline = r#"<p><qti-feedback-inline outcome-identifier="ANSWER" identifier="A" show-hide="show">Mars.</qti-feedback-inline></p>"#;
     let long = "x".repeat(257);
     let metadata = |attributes: &str, content: &str| {
         let item = format!(
@@ -754,7 +806,7 @@ fn the_metadata_of_an_item_states_what_its_document_does() {
             r#"<qti-outcome-declaration identifier="ANSWER" cardinality="single" base-type="identifier"/>"#,
             "<qti-item-body>",
             &choice("R1"),
-            feedback,
+            inline,
             "</qti-item-body>",
         ]
         .concat(),
@@ -896,6 +948,33 @@ fn a_resource_replaced_leaves_none_of_its_files() {
         error.to_string(),
         "imsmanifest.xml: resource venus declares images/venus.svg, which the package does not hold"
     );
+}
+
+/// A reader may take one of these characters for white space, for the end of
+/// a line, or for a part of the character before it.
+#[test]
+fn a_file_is_read_by_the_name_it_was_written_with() {
+    let mut builder = PackageBuilder::new(Identifier::from_static("planets"));
+    let mut names = Vec::new();
+    for character in " \u{85}\u{a0}\u{301}\u{2028}\u{3000}\u{feff}\u{10ffff}".chars() {
+        let name = path(&format!("{character}mars{character}/{character}"));
+        let item = path(&format!("items/{}.xml", names.len()));
+        let shown = item_with_image("mars", &format!("../{name}").replace(' ', "%20"));
+        builder
+            .typed_file(item, ResourceType::Item, shown)
+            .typed_file(name.clone(), ResourceType::WebContent, image());
+        names.push(name);
+    }
+    let package = written_and_read(&builder);
+    let read: Vec<&PackagePath> = package
+        .manifest()
+        .resources
+        .iter()
+        .filter(|resource| resource.resource_type == ResourceType::WebContent)
+        .flat_map(|resource| &resource.files)
+        .map(|file| &file.path)
+        .collect();
+    assert_eq!(read, names.iter().collect::<Vec<_>>());
 }
 
 #[test]

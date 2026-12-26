@@ -8,6 +8,7 @@
  *   `docs/glossary.md` rules out;
  * - a sentence of 15 words or more stands in two places;
  * - a guide for people names in bold a control that no screen has;
+ * - a table of log records lists one that no service writes;
  * - a guide in Indonesian lacks a section, a row, a step, or a paragraph of the
  *   English one, or has one more;
  * - no page of `docs/platform-api/` names an operation of its description.
@@ -203,6 +204,26 @@ export function unknownControls(
     }));
 }
 
+/**
+ * The records that the tables of `document` headed "Record" list and that
+ * `sources`, the code of the services, does not write.
+ */
+export function unwrittenRecords(
+  document: RepositoryFile,
+  sources: string,
+): Finding[] {
+  return Array.from(
+    document.text.matchAll(/^\| Record \|.*\n\|[-|]+\n(?:\|.*\n)*/gm),
+  ).flatMap((table) =>
+    Array.from(table[0].matchAll(/^\| `([^`]+)`/gm))
+      .filter(([, record = ""]) => !sources.includes(`"${record}"`))
+      .map(({ index, 1: record = "" }) => ({
+        place: placeOf(document, table.index + index),
+        message: `no service writes \`${record}\``,
+      })),
+  );
+}
+
 /** Whether `line` of a document is a heading, a row, a step, a point, or prose. */
 function kindOf(line: string): string {
   const [mark = "prose"] = /^(?:#+|\||\s*(?:\d+\.|-)) */.exec(line) ?? [];
@@ -259,6 +280,9 @@ if (import.meta.main) {
   )
     .map(({ text }) => text)
     .join("\n");
+  const services = repositoryFiles(/^crates\/[^/]+\/src\/.*\.rs$/)
+    .map(({ text }) => text)
+    .join("\n");
   report([
     ...repositoryFiles(/\.id\.md$/).flatMap((translation) => {
       const path = translation.path.replace(".id.md", ".md");
@@ -271,6 +295,7 @@ if (import.meta.main) {
     }),
     ...documents.flatMap((document) => [
       ...brokenReferences(document, known),
+      ...unwrittenRecords(document, services),
       ...(document.path === "docs/glossary.md"
         ? []
         : termFindings(document, terms, defined)),

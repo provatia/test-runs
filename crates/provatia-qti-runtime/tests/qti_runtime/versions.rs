@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use provatia_qti::{AssessmentTest, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
-    ItemKey, ItemVersionError, Move, RestoreError, Restored, TestContent, TestInputError,
-    TestSession,
+    AnnulmentError, ItemKey, ItemVersionError, Move, RestoreError, Restored, StoppedProcessing,
+    TestContent, TestInputError, TestSession,
 };
 
 use crate::support::{
@@ -110,6 +110,191 @@ fn outcome_processing_after_a_re_evaluation_reads_what_the_version_declares() {
             .reevaluate(&content, at(0), &first, &item_from(&version))
             .expect("the version declares the same variables");
         assert_eq!(session.outcome(&outcome).cloned(), points(after), "{total}");
+    }
+}
+
+/// The item `I1`, worth 5 points for `B`, is annulled once the attempt has
+/// ended, and before one starts.
+///
+/// qti/test-processing#Item annulled for each candidate it was given to
+/// qti/test-processing#Annulled item that declares its difficulty
+/// qti/test-processing#Annulled item on another route
+#[test]
+fn an_annulled_item_has_its_points_for_each_candidate_it_was_given_to() {
+    let mapped = r#"</qti-correct-response><qti-mapping><qti-map-entry map-key="B" mapped-value="5"/></qti-mapping>"#;
+    let difficulty = r#"<qti-outcome-declaration identifier="DIFFICULTY" cardinality="single" base-type="float" normal-maximum="3"><qti-default-value><qti-value>0.5</qti-value></qti-default-value></qti-outcome-declaration>"#;
+    let item = ITEM
+        .replace(
+            r#"base-type="float"/>"#,
+            &format!(r#"base-type="float" normal-maximum="5"/>{difficulty}"#),
+        )
+        .replace("</qti-correct-response>", mapped)
+        .replace("match_correct", "map_response");
+    let worth_5 = Arc::new(item_from(&item));
+    let annulled = worth_5.annulled(&worth_5);
+    let annulled = Arc::new(annulled.expect("its score has a greatest value"));
+    let first = key("I1");
+    let never = rule(
+        "qti-pre-condition",
+        "",
+        &format!(
+            "<qti-match>{}{}</qti-match>",
+            constant("integer", "1"),
+            constant("integer", "2")
+        ),
+    );
+    let outcome = Identifier::from_static("TOTAL");
+    let sum = r#"<qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum>"#;
+    let declared = r#"<qti-variable identifier="I1.DIFFICULTY"/>"#;
+    let right = r#"<qti-sum><qti-number-correct/><qti-base-value base-type="float">0</qti-base-value></qti-sum>"#;
+    let wrong = r#"<qti-sum><qti-number-incorrect/><qti-base-value base-type="float">0</qti-base-value></qti-sum>"#;
+    for (condition, answer, [before, points], is_right) in [
+        ("", Some("B"), [5.0, 5.0], [1.0, 0.0]),
+        ("", Some("A"), [0.0, 5.0], [1.0, 0.0]),
+        ("", None, [0.0, 5.0], [1.0, 0.0]),
+        (&*never, None, [0.0, 0.0], [0.0, 0.0]),
+    ] {
+        for (total, scored) in [
+            (sum, points),
+            (declared, 0.5),
+            (right, is_right[0]),
+            (wrong, is_right[1]),
+        ] {
+            let content = content_of(&item, [condition, "", total]);
+            let ended = |content: &TestContent| {
+                let mut session = TestSession::new(content, at(0), 7);
+                if let Some(answer) = answer {
+                    session.begin(content, at(0)).expect("I1 begins");
+                    session
+                        .respond(content, at(0), &first, choice(answer))
+                        .expect("I1 is open");
+                }
+                session.end_test(content, at(0)).expect("the test ends");
+                session
+            };
+            let read = |session: &TestSession| match session.outcome(&outcome) {
+                Some(VariableValue::Single(Single::Float(total))) => *total,
+                other => panic!("TOTAL is {other:?}"),
+            };
+            let mut session = ended(&content);
+            if total == sum {
+                assert_eq!(read(&session), before, "{answer:?}");
+            }
+            session
+                .reevaluate(&content, at(0), &first, &annulled)
+                .expect("the item is annulled");
+            assert_eq!(read(&session), scored, "{condition:?}, {answer:?}, {total}");
+            let carrying = content
+                .with_item_version(&first.reference, Arc::clone(&annulled))
+                .expect("the test runs with the item");
+            let restored = TestSession::restore(&carrying, &session.save(), Restored::All);
+            assert_eq!(restored.expect("the session restores"), session);
+            let items = [
+                (first.reference.clone(), Arc::clone(&annulled)),
+                (Identifier::from_static("I2"), Arc::new(item_from(ITEM))),
+            ];
+            let started_after =
+                TestContent::with_items(content.test().clone(), &BTreeMap::new(), items.into())
+                    .expect("the runtime runs the test");
+            assert_eq!(
+                read(&ended(&started_after)),
+                scored,
+                "{condition:?}, {answer:?}, {total}, annulled before the start"
+            );
+        }
+    }
+}
+
+/// The points of an annulled item rest on none of its processing, and those
+/// of a version that takes its place do again.
+///
+/// qti/test-processing#Annulled item whose processing stopped
+#[test]
+fn an_annulled_item_whose_template_processing_stopped_has_its_points_and_awaits_none() {
+    let text = "a".repeat(1_600);
+    let item = ITEM.replace(
+        r#"base-type="float"/>"#,
+        &format!(
+            r#"base-type="float" normal-maximum="5"/>
+               <qti-template-declaration identifier="COPIES" cardinality="ordered" base-type="string"/>
+               <qti-template-processing>
+                 <qti-set-template-value identifier="COPIES"><qti-repeat number-repeats="65536"><qti-base-value base-type="string">{text}</qti-base-value></qti-repeat></qti-set-template-value>
+               </qti-template-processing>"#
+        ),
+    );
+    let stopping = Arc::new(item_from(&item));
+    let annulled = stopping.annulled(&stopping);
+    let annulled = Arc::new(annulled.expect("its score has a greatest value"));
+    let sum = r#"<qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum>"#;
+    let content = content_of(&item, ["", "", sum]);
+    let first = key("I1");
+    let total = Identifier::from_static("TOTAL");
+    let scored = |session: &TestSession, content: &TestContent| {
+        let item = session.item_session(content, &first);
+        (
+            session.outcome(&total).cloned(),
+            item.expect("I1 was given").stopped_processing(),
+            session.unsettled_outcomes(content).len(),
+        )
+    };
+    let points = |points| Some(VariableValue::Single(Single::Float(points)));
+    let awaited = (points(0.0), Some(StoppedProcessing::Template), 1);
+
+    let mut session = TestSession::new(&content, at(0), 7);
+    session.begin(&content, at(0)).expect("I1 begins");
+    session
+        .respond(&content, at(0), &first, choice("A"))
+        .expect("I1 is open");
+    session.end_test(&content, at(0)).expect("the test ends");
+    assert_eq!(scored(&session, &content), awaited);
+
+    session
+        .reevaluate(&content, at(0), &first, &annulled)
+        .expect("the item is annulled");
+    let carrying = content
+        .with_item_version(&first.reference, annulled)
+        .expect("the test runs with the item");
+    assert_eq!(scored(&session, &carrying), (points(5.0), None, 0));
+
+    session
+        .reevaluate(&carrying, at(0), &first, &stopping)
+        .expect("the version declares the same variables");
+    let carrying = content
+        .with_item_version(&first.reference, stopping)
+        .expect("the test runs with the item");
+    assert_eq!(scored(&session, &carrying), awaited);
+}
+
+/// qti/test-processing#Item that names no greatest score
+#[test]
+fn an_item_without_a_greatest_score_or_scored_by_a_person_is_not_annulled() {
+    let score = Identifier::from_static("SCORE");
+    let bounded = |more: &str| {
+        let declared = format!(r#"base-type="float" normal-maximum="5"{more}/>"#);
+        ITEM.replace(r#"base-type="float"/>"#, &declared)
+    };
+    let unscored = ITEM
+        .replace(
+            r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#,
+            r#"<qti-outcome-declaration identifier="DIFFICULTY" cardinality="single" base-type="float" normal-maximum="3"/>"#,
+        )
+        .replace(
+            r#"<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>"#,
+            "",
+        );
+    for (item, refused) in [
+        (
+            ITEM.to_owned(),
+            AnnulmentError::NoHighestScore(score.clone()),
+        ),
+        (
+            bounded(r#" external-scored="human""#),
+            AnnulmentError::ScoredExternally(score),
+        ),
+        (unscored, AnnulmentError::NoScore),
+    ] {
+        let item = Arc::new(item_from(&item));
+        assert_eq!(item.annulled(&item).map(drop), Err(refused));
     }
 }
 

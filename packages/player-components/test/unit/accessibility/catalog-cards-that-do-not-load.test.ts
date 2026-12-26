@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import type { ProvatiaItem } from "../../../src/index.ts";
-import { withoutModule } from "../../blocked-modules.ts";
+import { withoutFile } from "../../blocked-files.ts";
 import { placeItem } from "../../placed-item.ts";
 import { turnedOn } from "../../supports.ts";
 
@@ -43,14 +43,14 @@ function shownBy(item: ProvatiaItem): [string | undefined, boolean] {
 
 /** player/rendering#Catalog card that does not load */
 test("a card whose code, and then whose formula, does not load is told with each question that shows it, and shown once it is asked for again", async () => {
-  await withoutModule("/src/accessibility/catalog-cards");
+  await withoutFile("/src/accessibility/catalog-cards");
   const item = placeBesideCard(
     itemMarkup("<p>Question 1</p>"),
     'Days: <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>687</mn></math>',
   );
   await expect.poll(() => shownBy(item)).toEqual([undefined, true]);
 
-  const unblock = await withoutModule("/src/content/mathml");
+  const unblock = await withoutFile("/src/content/mathml");
   item.loadAgain();
   await expect.poll(() => shownBy(item)).toEqual(["Days:", true]);
   item.markup = itemMarkup("<p>Question 2</p>");
@@ -64,7 +64,7 @@ test("a card whose code, and then whose formula, does not load is told with each
 
 /** player/rendering#Catalog card of a stimulus after a question that did not load */
 test("the card of a stimulus shows with the next question, though part of the question before never loaded", async () => {
-  await withoutModule("/src/interactions/slider-interaction");
+  await withoutFile("/src/interactions/slider-interaction");
   const item = placeBesideCard(
     itemMarkup(
       '<qti-slider-interaction response-identifier="RESPONSE" lower-bound="0" upper-bound="9"/>',

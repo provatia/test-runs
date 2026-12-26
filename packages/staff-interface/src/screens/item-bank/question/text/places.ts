@@ -5,16 +5,25 @@
  */
 import { Fragment, type Mark, type Node } from "prosemirror-model";
 import {
+  AllSelection,
   type Command,
   type EditorState,
   NodeSelection,
   Plugin,
+  type Selection,
+  TextSelection,
 } from "prosemirror-state";
 
-import { drawnName } from "../answers/names.ts";
+import { drawnIdentifier } from "../answers/identifiers.ts";
 import type { PlaceKind } from "../words.ts";
-import { localeOf } from "./direction.ts";
-import { LINE_SCHEMA, readMarkup, TEXT_SCHEMA, writeMarkup } from "./markup.ts";
+import {
+  languageMark,
+  languageOn,
+  localeOf,
+  textOf,
+  trimmed,
+} from "./language.ts";
+import { readMarkup, TEXT_SCHEMA, writeMarkup } from "./markup.ts";
 
 /** A place that was made. */
 export interface MadePlace {
@@ -85,15 +94,23 @@ function freeId(
       ids.push(String(each["id"]));
     }
   });
-  return drawnName(ids, `${prefix}${kind.charAt(0)}`);
+  return drawnIdentifier(ids, `${prefix}${kind.charAt(0)}`);
+}
+
+/** What `state` has selected; of a whole text, from its first word to its last. */
+function selectedIn({ selection }: EditorState): Selection {
+  return selection instanceof AllSelection
+    ? TextSelection.between(selection.$from, selection.$to)
+    : selection;
 }
 
 /** The place of `kind` that `state` has selected or is written in. */
 export function placeAt(
-  { doc, selection: { from, to } }: EditorState,
+  state: EditorState,
   kind: PlaceKind,
 ): Standing | undefined {
-  return placesIn(doc, kind).find((place) =>
+  const { from, to } = selectedIn(state);
+  return placesIn(state.doc, kind).find((place) =>
     from === to
       ? kind !== "gap" && place.from <= from && to <= place.to
       : place.from <= from && to <= place.to,
@@ -102,21 +119,15 @@ export function placeAt(
 
 /** What is made a place in `state`: what is selected, or the word around. */
 function chosen(
-  { selection }: EditorState,
+  state: EditorState,
   language: string,
 ): { readonly from: number; readonly to: number } | undefined {
-  const { $from, $to, empty, from, to } = selection;
+  const { $from, $to, empty, from, to } = selectedIn(state);
   if (!$from.sameParent($to) || !$from.parent.isTextblock) {
     return undefined;
   }
   const start = $from.start();
-  // What is no text counts as one character, which no word has.
-  const text = $from.parent.textBetween(
-    0,
-    $from.parent.content.size,
-    undefined,
-    "\ufffc",
-  );
+  const text = textOf($from.parent);
   if (empty) {
     const at = from - start;
     const words = new Intl.Segmenter(localeOf(language), {
@@ -129,22 +140,19 @@ function chosen(
     }
     return { from, to };
   }
-  // A word selected by two presses has the space after it in some systems.
-  const picked = text.slice(from - start, to - start);
-  return {
-    from: from + picked.length - picked.trimStart().length,
-    to: to - (picked.length - picked.trimEnd().length),
-  };
+  const words = trimmed(text, { from: from - start, to: to - start });
+  return { from: start + words.from, to: start + words.to };
 }
 
 /** The markup of the words from `from` to `to`, without the places in them. */
 function wordsBetween(text: Node, from: number, to: number): string {
   const words: Node[] = [];
   const { word, help } = MARKS;
+  const { parent: holder } = text.resolve(from);
   text.slice(from, to).content.descendants((node) => {
     if (node.isInline && node.type !== GAP) {
-      const { marks } = node;
-      words.push(node.mark(word.removeFromSet(help.removeFromSet(marks))));
+      const marks = word.removeFromSet(help.removeFromSet(node.marks));
+      words.push(node.mark(languageOn(node, holder)?.addToSet(marks) ?? marks));
     }
   });
   const { paragraph, doc } = TEXT_SCHEMA.nodes;
@@ -174,7 +182,17 @@ export function makePlace(
     const id = freeId(state.doc, kind, naming);
     const { tr } = state;
     if (kind === "gap") {
-      tr.replaceWith(from, to, GAP.create({ id }));
+      // A sentence in another language runs on through its gap.
+      const language = languageMark(
+        from < to
+          ? state.doc.nodeAt(from)?.marks
+          : state.doc.resolve(from).marks(),
+      );
+      tr.replaceWith(
+        from,
+        to,
+        GAP.create({ id }, null, language && [language]),
+      );
       tr.setSelection(NodeSelection.create(tr.doc, from));
     } else {
       tr.removeMark(from, to, MARKS[kind]);
@@ -193,19 +211,13 @@ export function unmakePlace(
   words: string,
 ): Command {
   return ({ doc, tr }, dispatch) => {
-    const before = readMarkup(LINE_SCHEMA, words).toJSON() as {
-      readonly content?: object;
-    };
+    const before = readMarkup(TEXT_SCHEMA, `<p>${words}</p>`).firstChild;
     // From the last, since each changes where those after it stand.
     for (const { from, to } of placesIn(doc, kind)
       .filter((place) => place.id === id)
       .reverse()) {
       if (kind === "gap") {
-        tr.replaceWith(
-          from,
-          to,
-          Fragment.fromJSON(TEXT_SCHEMA, before.content),
-        );
+        tr.replaceWith(from, to, before?.content ?? Fragment.empty);
       } else {
         tr.removeMark(from, to, MARKS[kind]);
       }
@@ -217,12 +229,30 @@ export function unmakePlace(
 
 /**
  * Lets no two places that a question asks about share an `id`, as those of a
- * paragraph split within marked words would: the first keeps it.
+ * paragraph split within marked words would: the first keeps it. A place in
+ * two languages would be written as two, so its words have none of their own.
  */
 export const PLACES_APART = new Plugin({
   appendTransaction: (transactions, _before, { doc, tr }) => {
     if (!transactions.some(({ docChanged }) => docChanged)) {
       return null;
+    }
+    for (const { from, to } of [
+      ...placesIn(doc, "word"),
+      ...placesIn(doc, "help"),
+    ]) {
+      const languages: (Mark | undefined)[] = [];
+      doc.nodesBetween(from, to, ({ isInline, marks }) => {
+        if (isInline) {
+          languages.push(languageMark(marks));
+        }
+      });
+      const [first] = languages;
+      if (
+        !languages.every((each) => (first && each?.eq(first)) ?? each === first)
+      ) {
+        tr.removeMark(from, to, MARKS.language);
+      }
     }
     for (const kind of ["gap", "word"] as const) {
       const ids = new Set<string>();

@@ -6,8 +6,9 @@ use axum::Router;
 use axum::response::Redirect;
 use provatia_kernel_client::{
     AttemptId, AttemptQuery, AttemptState, CandidateId, Client, Cursor, DeliveryQuery,
-    DeliveryState, EventPosition, EventQuery, EventType, EventWait, ItemId, OutcomeScore,
-    ProblemCode, QtiValue, RequestError, ResultQuery, RoleView, SupplyScores, TestId, TestQuery,
+    DeliveryState, EventPosition, EventQuery, EventType, EventWait, ItemId, ListOrder,
+    OutcomeScore, ProblemCode, QtiValue, RequestError, ResultQuery, RoleView, SupplyScores, TestId,
+    TestQuery,
 };
 use provatia_service_testing::{LocalServer, StandIn, free_address};
 use reqwest::{StatusCode, Url};
@@ -105,7 +106,7 @@ async fn a_result_over_a_mebibyte_and_the_item_that_makes_it_so_are_read() {
 }
 
 /// What an item of a result says of the scores it awaits.
-const AWAITING: &str = r#""awaiting_scores": ["SCORE"],"#;
+const AWAITING: &str = r#""awaiting_scores": ["SCORE"], "unsettled_outcomes": ["SCORE"],"#;
 
 /// A result whose one item holds an essay of `mebibytes`, and `awaiting`
 /// beside it.
@@ -202,6 +203,29 @@ async fn results_read_without_their_responses_may_be_of_any_length() {
     );
 }
 
+/// A count of what candidates chose holds no essay beside it.
+#[tokio::test]
+async fn a_result_read_for_its_choices_keeps_a_single_identifier_alone() {
+    let responses = r#"{ "ONE": { "base": { "identifier": "B" } }, "NONE": { "base": null },
+        "SEVERAL": { "list": { "identifier": ["A", "B"] } },
+        "ESSAY": { "base": { "string": "x" } }, "PARTS": { "record": [] } }"#;
+    let result = result_of_essay(0, AWAITING)
+        .replace(r#"{ "RESPONSE": { "base": { "string": "" } } }"#, responses);
+    let page = format!(r#"{{ "data": [{result}], "next_cursor": null }}"#);
+    let kernel = StandIn::start(StatusCode::OK, "application/json", page).await;
+    let listed = client_of(&kernel, "")
+        .list_result_choices(&delivery(), &ResultQuery::default())
+        .await
+        .expect("a page");
+    let chosen: Vec<_> = listed.data[0].items[0]
+        .responses
+        .iter()
+        .filter_map(|(response, choice)| Some((response.as_str(), choice.0.as_deref()?)))
+        .collect();
+    assert_eq!(chosen, [("ONE", "B")]);
+    assert_eq!(listed.data[0].items[0].responses.len(), 5);
+}
+
 /// As the kernel answers the import of 2,500 items with a picture each, and
 /// describes a test version of 10,000 outcomes.
 #[tokio::test]
@@ -231,7 +255,7 @@ async fn an_import_and_a_description_over_a_mebibyte_are_read() {
     let description = format!(
         r#"{{ "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
               "path": "items/mars.xml", "outcomes": [{}], "interactions": [],
-              "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false }}"#,
+              "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "plays_sound": false }}"#,
         vec![outcome; 10_000].join(",")
     );
     assert!(description.len() > 1024 * 1024);
@@ -285,6 +309,8 @@ async fn each_list_names_the_filters_and_the_place_given() {
     let deliveries = DeliveryQuery {
         test: Some(&test),
         state: Some(DeliveryState::Open),
+        title: Some("red planet"),
+        order: ListOrder::NewestFirst,
         cursor: Some(&cursor),
     };
     client.list_deliveries(&deliveries).await.expect("a page");
@@ -308,7 +334,7 @@ async fn each_list_names_the_filters_and_the_place_given() {
         kernel.requests(),
         [
             "/v1/content?kind=test&order=newest_first&ids=tst_1%2Ctst_2&title=red+planet&cursor=c2",
-            "/v1/deliveries?test=tst_01m92px12yf8qvgv88322cfnjs&state=open&cursor=c2",
+            "/v1/deliveries?test=tst_01m92px12yf8qvgv88322cfnjs&state=open&title=red+planet&order=newest_first&cursor=c2",
             "/v1/deliveries/dlv_01m92q79rwft48nwwxbdjt2j29/attempts?candidate=candidate-7f3a&state=completed&cursor=c2",
             "/v1/events?after=5k2m9q7v1h3x8c0t4w6r2n8p1d&types=result.finalized&wait=55",
         ]

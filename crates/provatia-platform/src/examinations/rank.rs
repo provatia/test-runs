@@ -4,17 +4,14 @@
 //! read from a request, checked against the test the examination offers, and
 //! kept with the examination as the API writes it.
 
-use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
-use provatia_kernel_client::{BaseType, Cardinality, ContentDescription, TestId};
+use provatia_api::{InvalidField, Members, json_pointer, member};
+use provatia_kernel_client::{BaseType, Cardinality, ContentDescription};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use super::held;
 use crate::api::problem::ApiError;
-use crate::id::OrganizationId;
-use crate::state::ApiState;
 
 /// The member that holds an examination's rank.
 const RANK: &str = "rank";
@@ -40,8 +37,8 @@ pub(crate) struct Rank {
     /// are compared, each later one breaking the ties of those before.
     #[schema(value_type = Vec<String>, min_items = 1, max_items = 5, min_length = 1, max_length = 1024)]
     pub(crate) outcomes: Vec<Identifier>,
-    /// Whether its candidates read their rank, from the close; false where
-    /// they read `nothing`.
+    /// Whether its candidates read their rank with their result, before the
+    /// close as the rank so far; false where they read `nothing`.
     pub(crate) shown_to_candidates: bool,
     /// The cut that passes a multiple of the places to the next stage, if
     /// the rank states one.
@@ -97,8 +94,11 @@ impl Multiple {
         ((scaled - hundredths).abs() < 1e-6
             && (100.0..=f64::from(MAX_CUT_MULTIPLE_HUNDREDTHS)).contains(&hundredths))
         .then_some(Self {
-            // Within 100 and 10,000, so whole and positive.
-            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "it is whole, from 100 to 10,000"
+            )]
             hundredths: hundredths as u32,
         })
     }
@@ -118,24 +118,11 @@ impl<'de> Deserialize<'de> for Multiple {
 }
 
 /// The rank the member `rank` of `members` states, when it is present;
-/// each fault is recorded at the member that holds it, as `/rank/outcomes`.
+/// each fault is recorded at the member that holds it, as `/rank/outcomes/0`.
 pub(crate) fn read(members: &mut Members<ApiError>) -> Option<Rank> {
     members.optional_object(RANK, |rank| {
-        let outcomes = rank.required("outcomes", |value| {
-            value
-                .as_array()
-                .filter(|outcomes| (1..=MAX_RANK_OUTCOMES).contains(&outcomes.len()))
-                .ok_or_else(|| {
-                    format!("must be an array of 1 to {MAX_RANK_OUTCOMES} outcome identifiers")
-                })?
-                .iter()
-                .enumerate()
-                .map(|(position, outcome)| {
-                    member::parsed::<Identifier>(outcome)
-                        .map_err(|detail| format!("[{position}] {detail}"))
-                })
-                .collect::<Result<Vec<_>, _>>()
-        });
+        let count = 1..=MAX_RANK_OUTCOMES;
+        let outcomes = rank.required_list("outcomes", count, member::parsed::<Identifier>);
         let shown_to_candidates = rank.required("shown_to_candidates", member::boolean);
         let cut = rank.optional_object("cut", |cut| {
             let places = cut.required("places", |value| {
@@ -183,30 +170,12 @@ pub(crate) fn read_change(members: &mut Members<ApiError>) -> Option<member::Cha
     read(members).map(member::Change::To)
 }
 
-/// Checks `rank` against the version `version` of `test`, of the tenant of
-/// `organization`, as [`not_numeric`] and [`not_boolean`] do.
-///
-/// # Errors
-///
-/// Refuses each fault with `invalid_request`, naming the member; answers as
-/// [`held::described`].
-pub(crate) async fn check(
-    state: &ApiState,
-    organization: OrganizationId,
-    (test, version): (&TestId, u32),
-    rank: Option<&Rank>,
-) -> Result<(), ApiError> {
-    let Some(rank) = rank else {
-        return Ok(());
-    };
-    let described = held::described(state, organization, (test, version)).await?;
-    let mut faults = not_numeric(&described, rank);
-    faults.extend(not_boolean(&described, rank));
-    if faults.is_empty() {
-        Ok(())
-    } else {
-        Err(RequestError::Invalid(faults).into())
-    }
+/// The faults of what `rank` names that the test `described` does not declare
+/// so: an outcome to rank by, and the one its cut asks for.
+pub(crate) fn unranked(described: &ContentDescription, rank: &Rank) -> Vec<InvalidField> {
+    let mut faults = not_numeric(described, rank);
+    faults.extend(not_boolean(described, rank));
+    faults
 }
 
 /// The fault of each outcome of `rank` that the test `described` does not

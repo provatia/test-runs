@@ -10,7 +10,7 @@ use crate::content::{self, HtmlInline, Kind, Recognized};
 use crate::content_inspection::carries_reference;
 use crate::diagnostics::excerpt;
 use crate::element::read::{self, Reporter};
-use crate::xml::{self, Attribute, Element, Name, Node, XSI};
+use crate::xml::{self, Attribute, Element, Name, XSI};
 
 /// The number of elements a diagnostic names as expected before it gives
 /// their count instead.
@@ -69,13 +69,7 @@ fn attributes(reporter: &mut Reporter, element: &Element, declaration: &'static 
             });
         match wildcard {
             Some(process) => other_attribute(reporter, element, attribute, process),
-            None => reporter.report(
-                attribute.position,
-                format!(
-                    "{} does not allow the attribute {}",
-                    element.qualified, attribute.qualified
-                ),
-            ),
+            None => reporter.add(element.undeclared(attribute)),
         }
     }
     for declared in declaration.attributes() {
@@ -147,36 +141,27 @@ fn attribute_value(
 /// Checks the content of `parent` against `model`, which admits text
 /// other than whitespace where `mixed`.
 fn children(reporter: &mut Reporter, parent: &Element, model: &'static Particle, mixed: bool) {
+    if !mixed {
+        reporter.add_all(parent.stray_text());
+    }
     let mut rest = vec![model];
-    for node in &parent.content {
-        match node {
-            Node::Text { text, position } => {
-                if !mixed && !text.chars().all(xml::is_whitespace) {
-                    reporter.report(
-                        *position,
-                        format!("{} does not allow text content", parent.qualified),
-                    );
-                }
-            }
-            Node::Element(child) => {
-                let mut admitted = Vec::new();
-                grammar::next(rest.clone(), &mut admitted);
-                let Some((admitted, after)) = admitted.into_iter().find_map(|(particle, after)| {
-                    Some((
-                        admits(particle, parent.name.namespace.as_deref(), &child.name)?,
-                        after,
-                    ))
-                }) else {
-                    read::report_not_allowed(reporter, child, parent);
-                    continue;
-                };
-                match admitted {
-                    Admitted::Declared(declaration) => element(reporter, child, declaration),
-                    Admitted::Wildcard => lax(reporter, parent, child),
-                }
-                rest = after;
-            }
+    for child in parent.elements() {
+        let mut admitted = Vec::new();
+        grammar::next(rest.clone(), &mut admitted);
+        let Some((admitted, after)) = admitted.into_iter().find_map(|(particle, after)| {
+            Some((
+                admits(particle, parent.name.namespace.as_deref(), &child.name)?,
+                after,
+            ))
+        }) else {
+            reporter.add(child.not_allowed_in(parent));
+            continue;
+        };
+        match admitted {
+            Admitted::Declared(declaration) => element(reporter, child, declaration),
+            Admitted::Wildcard => lax(reporter, parent, child),
         }
+        rest = after;
     }
     let mut admitted = Vec::new();
     if !grammar::next(rest, &mut admitted) {

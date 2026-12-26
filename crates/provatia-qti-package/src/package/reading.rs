@@ -13,7 +13,7 @@ use provatia_qti::{
 };
 
 use super::inclusion::Fragments;
-use super::memory::{self, Counted, DOCUMENT_NODE, MANIFEST_NODE, Memory};
+use super::memory::{self, Counted, Memory, Weights};
 use super::modules::ResolutionFiles;
 use super::references::References;
 use super::stylesheet;
@@ -92,7 +92,7 @@ pub(super) fn manifest(
 /// Counts `text`, a manifest, in `memory`, rejecting it when it passes the
 /// limit.
 pub(super) fn count_manifest(text: &str, memory: &mut Memory) -> Result<(), Rejections> {
-    let counted = memory.read(text, MANIFEST_NODE);
+    let counted = memory.read(text, Weights::MANIFEST);
     match counted.and_then(|()| memory.hold_model()) {
         Err(Some(limit_bytes)) => {
             let failure = PackageFailure::TooMuchMemory { limit_bytes };
@@ -306,9 +306,9 @@ impl<'p> Reading<'p> {
         }
     }
 
-    /// Rejects each URL of another host by which a stylesheet of the package,
-    /// a file named `.css` in any case, names a file, whether a document or a
-    /// module applies it.
+    /// Rejects each URL by which a stylesheet of the package, a file named
+    /// `.css` in any case, may load from another host, whether a document or
+    /// a module applies it.
     fn check_stylesheets(&mut self) {
         for (path, file) in self.files {
             if !has_extension(path, "css") {
@@ -323,10 +323,7 @@ impl<'p> Reading<'p> {
                 );
                 continue;
             }
-            stylesheet::urls_of_other_hosts(&bytes, |url| {
-                let url = excerpt(url);
-                self.reject(path.as_str(), PackageFailure::ExternalAsset { url });
-            });
+            stylesheet::check_urls(&bytes, |failure| self.reject(path.as_str(), failure));
         }
     }
 
@@ -489,7 +486,11 @@ impl<'p> Reading<'p> {
             for stimulus_ref in &item.stimulus_refs {
                 match target(path, &stimulus_ref.href, &declared.stimuli) {
                     Some(resolved) => {
-                        stimulus_paths.insert(stimulus_ref.identifier.clone(), resolved);
+                        let identifier = stimulus_ref.identifier.clone();
+                        if !self.hold(path, [identifier.as_str(), resolved.as_str()]) {
+                            break;
+                        }
+                        stimulus_paths.insert(identifier, resolved);
                     }
                     None => self.reject(
                         path.as_str(),
@@ -577,7 +578,11 @@ impl<'p> Reading<'p> {
             let included = RefCell::new(BTreeMap::new());
             let read = |path: &PackagePath, root: &Element| {
                 let resolve = |referrer: Option<&str>, href: &str| {
-                    path::resolve_href(referrer.unwrap_or(path.as_str()), href)
+                    let document = match referrer {
+                        Some(name) => sections.get_key_value(name)?.0,
+                        None => path,
+                    };
+                    document.resolve(href)
                 };
                 AssessmentTest::read_tree_with_documents(
                     root,
@@ -702,7 +707,7 @@ impl<'p> Reading<'p> {
                 return None;
             }
         };
-        let counted = self.fragments.memory.read(text, DOCUMENT_NODE);
+        let counted = self.fragments.memory.read(text, Weights::DOCUMENT);
         if !self.count_memory(path, counted) {
             return None;
         }
@@ -738,6 +743,15 @@ impl<'p> Reading<'p> {
     fn drop_model(&mut self, path: &PackagePath, bytes: u64) {
         let counted = self.fragments.memory.drop_model(bytes);
         self.count_memory(path, counted);
+    }
+
+    /// Counts the memory of `members`, of a reference of the document at
+    /// `path` that resolved, before the package holds them: a reference of
+    /// one character may name a file by a path of 1,024. Returns whether it is
+    /// within the limit, past which no more are to be resolved.
+    fn hold<'t>(&mut self, path: &PackagePath, members: impl IntoIterator<Item = &'t str>) -> bool {
+        let counted = self.fragments.memory.count(memory::listed(members));
+        self.count_memory(path, counted)
     }
 
     /// Rejects the document at `path` when counting its memory, `counted`,
@@ -790,13 +804,17 @@ impl<'p> Reading<'p> {
                 self.reject(path.as_str(), PackageFailure::ExternalAsset { url });
                 continue;
             }
-            let resolved = path::resolve_href(path.as_str(), href)
+            let resolved = path
+                .resolve(href)
                 .filter(|resolved| self.files.contains_key(resolved));
             let Some(resolved) = resolved else {
                 let href = excerpt(href);
                 self.reject(path.as_str(), PackageFailure::UnresolvedAsset { href });
                 continue;
             };
+            if !self.hold(path, [href, resolved.as_str()]) {
+                break;
+            }
             assets.push(AssetReference {
                 href: href.to_owned(),
                 path: resolved,
@@ -848,25 +866,35 @@ impl<'p> Reading<'p> {
         let mut linked_item_paths = BTreeMap::new();
         for item_ref in &references.items {
             let identifier = item_ref.identifier.clone();
-            if let Some(resolved) = target(path, &item_ref.href, &declared.items) {
-                item_paths.insert(identifier, resolved);
-            } else if let Some(resolved) = target(path, &item_ref.href, &declared.lti_links) {
-                linked_item_paths.insert(identifier, resolved);
+            let href = &item_ref.href;
+            let (resolved, paths) = if let Some(item) = target(path, href, &declared.items) {
+                (item, &mut item_paths)
+            } else if let Some(link) = target(path, href, &declared.lti_links) {
+                (link, &mut linked_item_paths)
             } else {
                 self.reject(
                     path.as_str(),
                     PackageFailure::UnresolvedItem {
                         reference: identifier,
-                        href: excerpt(&item_ref.href),
+                        href: excerpt(href),
                     },
                 );
+                continue;
+            };
+            if !self.hold(path, [identifier.as_str(), resolved.as_str()]) {
+                break;
             }
+            paths.insert(identifier, resolved);
         }
         let mut section_paths = BTreeMap::new();
         for section_ref in &references.sections {
             match target(path, &section_ref.href, &declared.sections) {
                 Some(resolved) => {
-                    section_paths.insert(section_ref.identifier.clone(), resolved);
+                    let identifier = section_ref.identifier.clone();
+                    if !self.hold(path, [identifier.as_str(), resolved.as_str()]) {
+                        break;
+                    }
+                    section_paths.insert(identifier, resolved);
                 }
                 None => self.reject(
                     path.as_str(),
@@ -901,5 +929,6 @@ struct Targets {
 /// The package path `href`, written in the document at `base`, resolves to,
 /// if it is one of `targets`.
 fn target(base: &PackagePath, href: &str, targets: &BTreeSet<&PackagePath>) -> Option<PackagePath> {
-    path::resolve_href(base.as_str(), href).filter(|resolved| targets.contains(resolved))
+    base.resolve(href)
+        .filter(|resolved| targets.contains(resolved))
 }

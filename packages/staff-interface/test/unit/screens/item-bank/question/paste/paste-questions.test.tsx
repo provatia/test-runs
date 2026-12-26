@@ -241,6 +241,7 @@ test("three questions are shown as they were read, and saved once the right opti
   await drawn();
   const choice = host.querySelector<HTMLElement>("select[aria-invalid]");
   expect(document.activeElement).toBe(choice);
+  expect(host.textContent).toContain(words.chooseRule);
   expect(count()).toBe(0);
   await userEvent.selectOptions(choice ?? host, "A");
   press(buttonOf(host, words.save(3)));
@@ -364,10 +365,13 @@ test("a question that stands twice is said to be saved once", async () => {
 test("an answer that names two letters is said beside its question, which is saved once one is chosen", async () => {
   const { stored } = bank();
   const { host, field } = open();
-  paste(field, "1. Which is red?\nA. Venus\nB. Mars\nAnswer: A and B");
+  // One without a number is called by its place.
+  paste(field, "Which is red?\nA. Venus\nB. Mars\nAnswer: A and B");
   await expect
     .poll(() => rowsOf(host)[0]?.[1])
     .toContain(words.unclearAnswer("A and B"));
+  expect(rowsOf(host)[0]?.[0]).toBe(words.numbered(1));
+  expect(host.textContent).not.toContain(words.chooseRule);
   await userEvent.selectOptions(
     host.querySelector("section select") ?? host,
     "B",
@@ -718,10 +722,12 @@ test("a mark an author typed is named as left out, and any other word in bracket
   const { host, field } = open();
   paste(
     field,
-    "1. Look at the [Picture] and the [map]. Where is it?\nA. Here\nB. There\nAnswer: A",
+    "1. Look at the [Picture] and the [map]. Where is it?\nA. Here [rumus]\nB. There\nAnswer: A",
   );
   await expect.poll(() => rowsOf(host).length).toBe(1);
-  expect(rowsOf(host)[0]?.[1]).toContain(words.leftOut.picture);
+  expect(rowsOf(host)[0]?.[1]).toContain(
+    `${words.leftOut.picture} \u00b7 ${words.leftOut.formula}`,
+  );
   press(buttonOf(host, words.save(1)));
   await expect.poll(() => host.textContent).toContain(words.losses);
   expect([...stored.values()]).toMatchObject([

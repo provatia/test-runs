@@ -16,6 +16,8 @@ import {
   drawn,
   notEditable,
   press,
+  refused,
+  shownButton,
   showScreen,
 } from "../../../support.tsx";
 
@@ -103,6 +105,14 @@ test("the item bank shows the kinds and the topic of each question, and narrows 
       ["Moons", "Typed answer, essay \u00b7 Planets"],
       ["Speed", "Multiple choice"],
     ]);
+  // Each of the four lists of the screen is read by one request.
+  expect(requests().toSorted()).toEqual([
+    "/v1/content?kind=item",
+    "/v1/content?kind=section",
+    "/v1/content?kind=stimulus",
+    "/v1/content?kind=test",
+    "/v1/topics",
+  ]);
   await userEvent.selectOptions(await fieldOf(host, words.topic), "Planets");
   await expect
     .poll(() => rowsOf(host).map(([title]) => title))
@@ -138,15 +148,11 @@ test("a question previewed from the picker leaves the test and the questions fou
   const requests = answerRequests((path, body) => {
     if (path === "/v1/previews") {
       previewed = JSON.parse(body ?? "");
-      return Response.json(
-        { status: 503, code: "kernel_unavailable", detail: "gone" },
-        {
-          status: 503,
-          headers: { "Content-Type": "application/problem+json" },
-        },
-      );
+      return refused(503, "kernel_unavailable");
     }
-    return listed(path);
+    return path.endsWith("/description")
+      ? { title: "Speed", declares_context: true }
+      : listed(path);
   });
   navigate("/item-bank/assembly");
   const { host } = showScreen(
@@ -179,13 +185,17 @@ test("a question previewed from the picker leaves the test and the questions fou
   expect(previewed).toEqual({ item: "itm_speed", version: 1 });
   const heading = document.querySelector("dialog h2");
   expect(heading?.textContent).toBe(itemBank.previewTitle("Speed"));
+  await shownButton(document.body, itemBank.previewOptions);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => document.querySelector("dialog")).toBeNull();
 
   expect(document.activeElement).toBe(opener);
   expect(held()).toEqual(["MarsMultiple choice \u00b7 Planets"]);
   expect(found()).toEqual(before);
-  expect(requests().slice(asked)).toEqual(["/v1/previews"]);
+  expect(requests().slice(asked).toSorted()).toEqual([
+    "/v1/content/itm_speed/versions/1/description",
+    "/v1/previews",
+  ]);
 });
 
 test("the topic of a question is changed on its page, and taken away", async () => {
@@ -209,7 +219,6 @@ test("the topic of a question is changed on its page, and taken away", async () 
           companion_materials: [],
           question_kinds: ["choice"],
           outcomes: [],
-          misfit_rules: [],
           vendor_extensions: [],
         }
       : listed(path);

@@ -70,14 +70,15 @@ fn has_text(attributes: &[KeyValue], key: &str, value: &str) -> bool {
     matches!(attribute(attributes, key), Some(Attribute::StringValue(text)) if text == value)
 }
 
-/// The values the gauge `name` was exported with by `kernel`, in the order
-/// exported, each with the attributes of its data point.
-fn gauge_values(kernel: &ObservedKernel, name: &str) -> Vec<(f64, Vec<KeyValue>)> {
+/// The values `kernel` exported of the gauge or the counter `name`, in the
+/// order exported, each with the attributes of its data point.
+fn exported_values(kernel: &ObservedKernel, name: &str) -> Vec<(f64, Vec<KeyValue>)> {
     kernel
         .metric_data(name)
         .into_iter()
         .filter_map(|data| match data {
             Data::Gauge(gauge) => Some(gauge.data_points),
+            Data::Sum(sum) => Some(sum.data_points),
             _ => None,
         })
         .flatten()
@@ -117,7 +118,7 @@ async fn gauge_within(
     poll_within(
         limit,
         async || {
-            gauge_values(kernel, name)
+            exported_values(kernel, name)
                 .into_iter()
                 .filter(|(_, attributes)| selected(attributes))
                 .map(|(value, _)| value)
@@ -406,7 +407,7 @@ async fn record_unread(kernel: &ObservedKernel) {
 async fn lag_once(kernel: &ObservedKernel, expected: impl Fn(f64) -> bool) -> Option<f64> {
     poll(
         async || {
-            gauge_values(kernel, "provatia.events.lag")
+            exported_values(kernel, "provatia.events.lag")
                 .into_iter()
                 .filter(|(_, attributes)| {
                     has_text(attributes, "provatia.tenant", kernel.client.tenant())
@@ -688,21 +689,46 @@ async fn stored_data_that_cannot_be_used_is_counted_by_its_kind() {
         StatusCode::INTERNAL_SERVER_ERROR
     );
     kernel.stop().await;
-    let counted: Vec<_> = kernel
-        .metric_data("provatia.stored_data.unusable")
-        .into_iter()
-        .filter_map(|data| match data {
-            Data::Sum(sum) => Some(sum.data_points),
-            _ => None,
-        })
-        .flatten()
-        .map(|point| {
-            assert!(
-                has_text(&point.attributes, "provatia.stored_data", "attempt"),
-                "{point:?}"
-            );
-            point.value
-        })
-        .collect();
-    assert_eq!(counted.last(), Some(&Some(Number::AsInt(1))));
+    let counted = exported_values(&kernel, "provatia.stored_data.unusable");
+    assert!(
+        counted.iter().all(|(_, attributes)| has_text(
+            attributes,
+            "provatia.stored_data",
+            "attempt"
+        )),
+        "{counted:?}"
+    );
+    assert_eq!(counted.last().map(|(count, _)| *count), Some(1.0));
+}
+
+/// kernel/operations#Queue whose rows cannot be claimed
+#[tokio::test(flavor = "multi_thread")]
+async fn a_row_and_a_claim_that_fail_are_counted_by_queue() {
+    let mut kernel = ObservedKernel::exporting_every_second(&SCOPES, &[]).await;
+    let short = timed_planets(r#"<qti-time-limits max-time="3"/>"#, "");
+    let (_, delivery) = kernel.client.deliver(&short).await;
+    presented(&kernel, &delivery, "candidate-7f3a").await;
+    for fault in [
+        // No kernel writes an item session of version 0.
+        "UPDATE item_sessions SET session = '{\"version\": 0}'",
+        "REVOKE EXECUTE ON FUNCTION provatia_claim_bulk_jobs FROM provatia_directory",
+    ] {
+        sqlx::query(fault)
+            .execute(&kernel.database())
+            .await
+            .expect("the work is made to fail");
+    }
+    for queue in ["attempt_deadlines", "bulk_jobs"] {
+        let counted = poll(
+            async || {
+                exported_values(&kernel, "provatia.queue.failures")
+                    .iter()
+                    .any(|(_, attributes)| has_text(attributes, "provatia.queue", queue))
+            },
+            |counted| *counted,
+        )
+        .await;
+        assert!(counted, "the failures of {queue}");
+    }
+    kernel.stop().await;
 }

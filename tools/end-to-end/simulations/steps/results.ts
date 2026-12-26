@@ -13,9 +13,12 @@ import { enterCode, expectPage } from "../../steps/candidate.ts";
 import { newPage, publishExamination } from "../../steps/simulation.ts";
 import {
   closeExamination,
+  confirm,
   giveNeeded,
+  press,
   releaseOnceScored,
 } from "../../steps/staff.ts";
+import { entriesOf } from "./delivery.ts";
 import type { Runs } from "./runs.ts";
 
 /** The score board as anyone opened it, and the rows it showed then. */
@@ -39,7 +42,8 @@ export async function openScoreBoard(
 ): Promise<OpenedBoard> {
   const board = await newPage(browser);
   await board.goto(`/candidate/board.html#${id}`);
-  // The title and the rows come in one answer.
+  // The title and the rows come in one answer. A board that does not open has
+  // no row, which fails the run that reads it.
   await board
     .getByRole("heading", { level: 1 })
     .waitFor()
@@ -191,14 +195,21 @@ export async function shownScores(page: Page): Promise<string[]> {
 }
 
 /**
- * The run "result comes later": the end page `page` shows says that the
- * candidate reads their result once it is released, as it does only where
- * it gives none.
+ * The run "result comes later": the examination has closed, and until its
+ * results are released, the access code `code` shows on `page` that they
+ * are not.
  */
-export async function resultLaterRun(runs: Runs, page: Page): Promise<void> {
-  await runs.run("result comes later", () =>
-    expect(page.getByText("here once released")).toBeVisible(),
-  );
+export async function resultLaterRun(
+  runs: Runs,
+  page: Page,
+  code: string,
+): Promise<void> {
+  await runs.run("result comes later", async () => {
+    await enterCode(page, code);
+    await expect(
+      page.getByText("The results are not released yet."),
+    ).toBeVisible();
+  });
 }
 
 /**
@@ -377,25 +388,12 @@ export async function terminatedRuns(
   await candidate.getByRole("button", { name: "Start" }).click();
   await expect(candidate.locator("provatia-item").first()).toBeVisible();
   await runs.run("no report when terminated", async () => {
-    const listed = await administrator.request.get(
-      `/v1/examinations/${id}/entries`,
-    );
-    const { data } = (await listed.json()) as {
-      readonly data: readonly { readonly id: string }[];
-    };
+    const [entry] = await entriesOf(administrator, id);
     await administrator.goto(
-      `/examinations/${id}/invigilation/${data[0]?.id ?? ""}`,
+      `/examinations/${id}/invigilation/${entry?.id ?? ""}`,
     );
-    // Pressed with Enter, as `steps/staff.ts` presses buttons: a
-    // click on the dialog's button as it opened ended nothing.
-    const end = EXAMINATIONS.invigilation.end;
-    await administrator
-      .getByRole("button", { name: end, exact: true })
-      .press("Enter");
-    await administrator
-      .getByRole("alertdialog")
-      .getByRole("button", { name: end, exact: true })
-      .press("Enter");
+    await press(administrator, EXAMINATIONS.invigilation.end);
+    await confirm(administrator, EXAMINATIONS.invigilation.end);
     await expect(
       administrator.getByText(EXAMINATIONS.invigilation.endedOne(dewi.name)),
     ).toBeVisible();

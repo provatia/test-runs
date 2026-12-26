@@ -7,6 +7,7 @@ use std::sync::Arc;
 use provatia_kernel_client::{
     AttemptId, CandidateId, EventQuery, EventType, EventWait, StartAttempt,
 };
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_kernel_testing::{IssuedCredential, candidate_status};
 use provatia_platform::access::Role;
 use provatia_platform::database::Database;
@@ -167,6 +168,16 @@ async fn an_erased_record_takes_its_entries_and_its_result_and_leaves_the_others
             .status(),
         StatusCode::NOT_FOUND
     );
+    let recorded: Vec<(String, String)> = sqlx::query_as(
+        "SELECT actor, resource FROM audit_records WHERE action = 'candidate.erase'",
+    )
+    .fetch_all(&instance.database.pool)
+    .await
+    .expect("the audit trail");
+    assert_eq!(
+        recorded,
+        [("staff_member".to_owned(), text(&budi, "id").to_owned())]
+    );
     let first_entries = format!("/v1/examinations/{}/entries", published.examination);
     let results = format!("/v1/examinations/{}/results", published.examination);
     for path in [first_entries, second_entries, results] {
@@ -219,6 +230,31 @@ async fn the_next_request_of_an_erased_candidate_is_refused() {
             .status(),
         StatusCode::UNAUTHORIZED
     );
+}
+
+/// platform/candidates#Requests at the moment of an erasure
+#[tokio::test]
+async fn a_candidate_erased_as_they_take_the_attempt_is_refused_as_after() {
+    let proxy = RecordingProxy::start().await;
+    let files = provatia_service_testing::content::files();
+    let published = Published::through(proxy.url().as_str(), &files, 1).await;
+    let record = record_of(&published, 0).await;
+    let entry_token = published.started(published.entry()).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let held = proxy.hold("/candidate-session-tokens");
+
+    let (taken, erased) = tokio::join!(published.start(&entry_token), async {
+        held.arrived().await;
+        let erased = erase(&published.instance, &administrator, text(&record, "id")).await;
+        held.release();
+        erased
+    });
+
+    assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
+    let refused = taken.json_with(StatusCode::UNAUTHORIZED);
+    assert_eq!(refused["code"], "unauthenticated");
 }
 
 /// platform/candidates#Erasure completed

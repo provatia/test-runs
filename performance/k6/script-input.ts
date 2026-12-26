@@ -1,14 +1,10 @@
 /** What a check in Node.js gives the script in k6 that it runs. */
+import type { ItemView } from "@provatia/kernel-client";
+
 import type { Operation } from "./budgets.ts";
 
 /** Where a script reads what its check gives it, as JSON. */
 export const INPUT = "/data/input.json";
-
-/** The line `load.ts` logs as its first operation starts. */
-export const STARTED = "the load has started";
-
-/** Timeout of the setup of `load.ts`, in seconds. */
-export const SETUP_TIMEOUT_SECONDS = 600;
 
 /** The services as k6 reaches them, inside the environment's network. */
 export const ADDRESSES = {
@@ -20,6 +16,13 @@ export const ADDRESSES = {
 
 /** A kernel instance, by its service's name. */
 export type Instance = "kernel-1" | "kernel-2";
+
+/** An attempt at an item, as its candidate's browser follows it. */
+export interface Attempt extends Pick<ItemView, "item" | "revision"> {
+  readonly id: string;
+  /** The candidate session token. */
+  readonly token: string;
+}
 
 /** What `load.ts` drives. */
 export interface Load {
@@ -33,6 +36,8 @@ export interface Load {
   /** A delivery of a generated test, whose items are `I1` to `I<items>`. */
   readonly delivery: string;
   readonly items: number;
+  /** One for each virtual user, or none where the operation starts its own. */
+  readonly attempts: readonly Attempt[];
 }
 
 /** The waiting requests `waiting-requests.ts` holds open. */

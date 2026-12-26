@@ -23,6 +23,9 @@ static COUNTING: Mutex<()> = Mutex::new(());
 
 /// qti/content-packages#Documents beyond the memory
 /// qti/content-packages#Items with long names
+/// qti/content-packages#Elements with attributes, and a long value
+/// qti/content-packages#References at a long path
+/// qti/content-packages#Patterns of many parts
 #[test]
 fn the_documents_of_a_package_take_no_more_memory_than_the_limit() {
     let _counting = COUNTING
@@ -32,12 +35,8 @@ fn the_documents_of_a_package_take_no_more_memory_than_the_limit() {
     let paragraphs = item(&"<p/>".repeat(900_000));
     let hostile = package(&vec![paragraphs; 10], "");
     assert!(hostile.len() < 200_000, "{} bytes", hostile.len());
-    let limits = Limits {
-        document_memory_bytes: LIMIT,
-        ..Limits::default()
-    };
-    let (read, peak) = read(&hostile, limits);
-    let error = read.expect_err("the documents take more than the limit");
+    let (package, peak) = read_within(&hostile, LIMIT);
+    let error = package.expect_err("the documents take more than the limit");
     assert_eq!(
         error.to_string(),
         "items/0.xml: reading the documents takes more than the limit of 268435456 bytes of \
@@ -48,21 +47,29 @@ fn the_documents_of_a_package_take_no_more_memory_than_the_limit() {
     // The count is at least what reading takes: each package is refused
     // within a limit of the memory it took. It is no more than the percentage
     // given, since a count too high refuses a package that has room.
-    for (name, percent, archive) in &constructs() {
-        let (package, peak) = self::read(archive, Limits::default());
+    let references = references();
+    for (name, percent, archive) in markup()
+        .iter()
+        .chain(&references)
+        .chain(&variables_and_modules())
+    {
+        let (package, peak) = read(archive, Limits::default());
         package.unwrap_or_else(|error| panic!("{name}: {error}"));
-        let reads_within = |document_memory_bytes| {
-            let limits = Limits {
-                document_memory_bytes,
-                ..Limits::default()
-            };
-            self::read(archive, limits).0.is_ok()
-        };
-        assert!(!reads_within(peak), "{name}: more than counted, {peak}");
+        let (package, _) = read_within(archive, peak);
+        assert!(package.is_err(), "{name}: more than counted, {peak}");
+        let (package, _) = read_within(archive, peak * percent / 100);
         assert!(
-            reads_within(peak * percent / 100),
+            package.is_ok(),
             "{name}: counted at more than {percent}% of {peak}"
         );
+    }
+
+    // Each reference counts before the next is resolved, so that a package
+    // refused within half of what it takes has taken no more than that half.
+    for (name, _, archive) in &references {
+        let (_, peak) = read(archive, Limits::default());
+        let (_, taken) = read_within(archive, peak / 2);
+        assert!(taken <= peak / 2, "{name}: {taken} taken of half {peak}");
     }
 }
 
@@ -124,11 +131,11 @@ fn building_a_package_takes_no_more_memory_than_the_limit() {
     let _counting = COUNTING
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let sections = vec![section_of_tables(); 4];
-    // The documents are counted at 18.5 MB, and the manifest at 12. A text
+    let sections = vec![section_of(&tables()); 4];
+    // The documents are counted at 24.5 MB, and the manifest at 24. A text
     // takes the most for what is counted of it once it is read.
     let metadata = lom(&format!("<a>{}</a>", "a".repeat(1_000_000)));
-    let limit = 19_500_000;
+    let limit = 25_000_000;
     build(&package(&sections, ""), limit)
         .0
         .expect("the documents fit");
@@ -140,20 +147,130 @@ fn building_a_package_takes_no_more_memory_than_the_limit() {
     assert!((1..limit).contains(&peak), "building took {peak} bytes");
 }
 
-/// Packages in each of which one estimate decides, with its name, and the
-/// most that its memory may be counted at, in percent of what reading takes.
-fn constructs() -> [(&'static str, u64, Bytes); 12] {
+/// A package in which one estimate decides: its name, the most that its memory
+/// may be counted at, in percent of what reading takes, and its archive.
+type Construct = (&'static str, u64, Bytes);
+
+/// Those of the elements, the attributes, and the text of a document.
+fn markup() -> Vec<Construct> {
     let tables = tables();
+    let roles =
+        r#"a<table role="grid"><tr role="row"><td role="gridcell"/></tr></table>"#.repeat(2_000);
+    let attributes = repeated(65, |place| format!(r#" data-a{place}="""#));
+    let list = |item: &str, count| format!("<ol>{}</ol>", item.repeat(count));
+    let long = format!(
+        r#"<qti-outcome-declaration identifier="O" cardinality="single" base-type="string"><qti-default-value><qti-value>{}</qti-value></qti-default-value></qti-outcome-declaration>"#,
+        "a".repeat(200_000)
+    );
     let identifiers = "a ".repeat(20_000);
+    let one = |body: &str| package(&[item(body)], "");
+    vec![
+        ("tables", 180, one(&format!("<div>{tables}</div>"))),
+        // The package keeps the model of a section, and none of an item.
+        (
+            "tables of sections",
+            170,
+            package(&vec![section_of(&tables); 4], ""),
+        ),
+        (
+            "tables with roles",
+            130,
+            package(&vec![section_of(&roles); 4], ""),
+        ),
+        (
+            "elements with an attribute",
+            130,
+            one(&list(r#"<li data-a=""/>"#, 1_500)),
+        ),
+        (
+            "elements with many attributes",
+            130,
+            one(&list(&format!("<li{attributes}/>"), 90)),
+        ),
+        (
+            "a long value",
+            160,
+            package(&[declaring(&long, "<p/>")], ""),
+        ),
+        (
+            "identifiers",
+            200,
+            one(&format!(r#"<p id="a" aria-labelledby="{identifiers}"/>"#)),
+        ),
+        (
+            "metadata",
+            150,
+            with_files(
+                &[item("<p/>")],
+                "",
+                &lom(&r#"<a b=""/>"#.repeat(5_000)),
+                Vec::new(),
+            ),
+        ),
+        (
+            "small items",
+            200,
+            package(&vec![item("<p>Mars</p>"); 500], ""),
+        ),
+    ]
+}
+
+/// Those of the references of a document.
+fn references() -> Vec<Construct> {
     let name = "n".repeat(1_000);
     let references = repeated(2_000, |place| {
         format!(r#"<qti-assessment-item-ref identifier="r{place}" href="items/0.xml"/>"#)
     });
     let images = |href: &str| format!(r#"<p><img src="{href}" alt=""/></p>"#).repeat(100);
-    let stimulus = format!(
-        r#"<qti-assessment-stimulus {QTI} identifier="s" title="t"><qti-stimulus-body>{}</qti-stimulus-body></qti-assessment-stimulus>"#,
-        images(&format!("0.xml#{name}"))
+    // Each file that these name in a few characters is at a path of 1,006.
+    let candidates = format!(
+        r#"<p><picture><source srcset="{}"/><img src="0.xml" alt=""/></picture></p>"#,
+        "0.xml 1x, ".repeat(999)
     );
+    let many = |kind: &str| {
+        repeated(1_000, |place| {
+            format!(r#"<qti-assessment-{kind}-ref identifier="r{place}" href="0.xml"/>"#)
+        })
+    };
+    let beside = |documents: &[String]| in_directory(&name, documents, "", "", Vec::new());
+    vec![
+        ("references", 130, package(&[item("<p/>")], &references)),
+        (
+            "images",
+            630,
+            package(&vec![item(&images("0.xml")); 50], ""),
+        ),
+        (
+            "images at a long path",
+            170,
+            beside(&vec![item(&candidates); 5]),
+        ),
+        (
+            "stimuli at a long path",
+            350,
+            beside(&[stimulus("<p/>"), declaring(&many("stimulus"), "<p/>")]),
+        ),
+        (
+            "items at a long path",
+            180,
+            beside(&[item("<p/>"), section(&many("item"))]),
+        ),
+        (
+            "sections at a long path",
+            270,
+            beside(&[section(""), section(&many("section"))]),
+        ),
+        (
+            "long references of stimuli",
+            200,
+            package(&vec![stimulus(&images(&format!("0.xml#{name}"))); 10], ""),
+        ),
+    ]
+}
+
+/// Those of the variables and the modules of an item.
+fn variables_and_modules() -> Vec<Construct> {
+    let name = "n".repeat(1_000);
     let variables = repeated(250, |place| {
         format!(r#"<qti-outcome-declaration identifier="{name}{place}" cardinality="single"/>"#)
     });
@@ -164,59 +281,39 @@ fn constructs() -> [(&'static str, u64, Bytes); 12] {
     let locations = repeated(5_000, |place| format!(r#""{place}":"graph","#));
     let locations = format!(r#"{{"paths":{{{locations}"graph":"graph"}}}}"#);
     let graph = || ("graph.js".to_owned(), b"define([])".to_vec());
-    let one = |body: &str| package(&[item(body)], "");
-    [
-        ("tables", 135, one(&format!("<div>{tables}</div>"))),
-        // The package keeps the model of a section, and none of an item.
-        (
-            "tables of sections",
-            130,
-            package(&vec![section_of_tables(); 4], ""),
-        ),
-        (
-            "identifiers",
-            185,
-            one(&format!(r#"<p id="a" aria-labelledby="{identifiers}"/>"#)),
-        ),
-        (
-            "text",
-            160,
-            one(&format!("<p>{}</p>", "a".repeat(1_000_000))),
-        ),
-        ("references", 190, package(&[item("<p/>")], &references)),
-        (
-            "metadata",
-            145,
-            with_files(
-                &[item("<p/>")],
-                "",
-                &lom(&r#"<a b=""/>"#.repeat(5_000)),
-                Vec::new(),
-            ),
-        ),
-        (
-            "small items",
-            195,
-            package(&vec![item("<p>Mars</p>"); 500], ""),
-        ),
-        (
-            "images",
-            660,
-            package(&vec![item(&images("0.xml")); 50], ""),
-        ),
-        (
-            "long references of stimuli",
-            200,
-            package(&vec![stimulus; 10], ""),
-        ),
+    // Each of as many pieces, classes, characters of one class, or branches
+    // as a pattern may have.
+    let patterns = [
+        r"\W".repeat(5_000),
+        format!("[{}]", r"\W".repeat(4_999)),
+        format!("[{}]", "a".repeat(9_998)),
+        "|".repeat(10_000),
+    ];
+    let matched = repeated(patterns.len(), |place| {
+        format!(
+            r#"<qti-response-declaration identifier="R{place}" cardinality="single" base-type="string"/>"#
+        )
+    });
+    let matching = repeated(patterns.len(), |place| {
+        let pattern = &patterns[place];
+        format!(
+            r#"<p><qti-text-entry-interaction response-identifier="R{place}" pattern-mask="{pattern}"/></p>"#
+        )
+    });
+    vec![
         (
             "names of variables",
-            170,
+            190,
             package(&vec![declaring(&variables, "<p/>"); 8], ""),
         ),
         (
+            "patterns",
+            310,
+            package(&[declaring(&matched, &matching)], ""),
+        ),
+        (
             "names of modules",
-            190,
+            210,
             with_files(
                 &vec![graph_item(&format!("{name}0"), &modules); 8],
                 "",
@@ -261,6 +358,18 @@ fn read(archive: &Bytes, limits: Limits) -> (Result<Package, PackageError>, u64)
     )
 }
 
+/// As [`read`], within `document_memory_bytes`.
+fn read_within(
+    archive: &Bytes,
+    document_memory_bytes: u64,
+) -> (Result<Package, PackageError>, u64) {
+    let limits = Limits {
+        document_memory_bytes,
+        ..Limits::default()
+    };
+    read(archive, limits)
+}
+
 /// The archive built within `document_memory_bytes` of what the package of
 /// `archive` holds, and the most bytes that building it held.
 fn build(archive: &Bytes, document_memory_bytes: u64) -> (Result<Bytes, PackageError>, u64) {
@@ -290,11 +399,24 @@ fn tables() -> String {
     "a<table><tr><td/></tr></table>".repeat(2_000)
 }
 
-/// A section whose rubric block holds [`tables`].
-fn section_of_tables() -> String {
-    let tables = tables();
+/// A section whose rubric block holds `tables`.
+fn section_of(tables: &str) -> String {
+    section(&format!(
+        r#"<qti-rubric-block use="instructions" view="candidate"><qti-content-body>{tables}</qti-content-body></qti-rubric-block>"#
+    ))
+}
+
+/// A section of `parts`.
+fn section(parts: &str) -> String {
     format!(
-        r#"<qti-assessment-section {QTI} identifier="s" title="t" visible="true"><qti-rubric-block use="instructions" view="candidate"><qti-content-body>{tables}</qti-content-body></qti-rubric-block></qti-assessment-section>"#
+        r#"<qti-assessment-section {QTI} identifier="s" title="t" visible="true">{parts}</qti-assessment-section>"#
+    )
+}
+
+/// A stimulus with `body`.
+fn stimulus(body: &str) -> String {
+    format!(
+        r#"<qti-assessment-stimulus {QTI} identifier="s" title="t"><qti-stimulus-body>{body}</qti-stimulus-body></qti-assessment-stimulus>"#
     )
 }
 
@@ -338,6 +460,17 @@ fn with_files(
     items: &[String],
     references: &str,
     metadata: &str,
+    files: Vec<(String, Vec<u8>)>,
+) -> Bytes {
+    in_directory("items", items, references, metadata, files)
+}
+
+/// The archive of [`with_files`], whose items stand in `directory`.
+fn in_directory(
+    directory: &str,
+    items: &[String],
+    references: &str,
+    metadata: &str,
     mut files: Vec<(String, Vec<u8>)>,
 ) -> Bytes {
     let mut resources = String::new();
@@ -347,7 +480,7 @@ fn with_files(
         written.expect("a string takes every write");
     }
     for (place, item) in items.iter().enumerate() {
-        let path = format!("items/{place}.xml");
+        let path = format!("{directory}/{place}.xml");
         let kind = ["stimulus", "section"]
             .into_iter()
             .find(|kind| item.starts_with(&format!("<qti-assessment-{kind}")))

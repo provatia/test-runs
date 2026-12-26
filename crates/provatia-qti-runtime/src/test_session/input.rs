@@ -425,6 +425,7 @@ impl TestSession {
             let versioned = content
                 .with_item_version(&key.reference, version.clone())
                 .map_err(TestInputError::ItemVersion)?;
+            let version = version.scoring(session.given.holds(index));
             session.apply_to_item(content, index, |item_session, item| {
                 let delivered = content.delivered_item(&key.reference).unwrap_or(item);
                 let own = content.item_of(&key.reference, item_session);
@@ -822,7 +823,7 @@ impl<P: Plan> TestSession<P> {
         let mut session = instance
             .session
             .clone()
-            .unwrap_or_else(|| self.derived_session(content, place, instance));
+            .unwrap_or_else(|| self.derived_session(content, place, (index, instance)));
         input(&mut session, &place.item).map_err(|error| {
             if error == ItemInputError::OtherContent {
                 TestInputError::OtherContent

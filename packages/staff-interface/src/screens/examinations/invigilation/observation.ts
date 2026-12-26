@@ -1,23 +1,20 @@
 /**
  * The observation of an examination's room, its counts and who needs the
- * invigilator, or of one entry with its open attempt, read again and again
- * while a screen shows it on a page that is not hidden
- * (`specs/platform/staff-interface/invigilation` "Invigilation follows the
- * examination").
+ * invigilator, read again and again while a screen shows it on a page that is
+ * not hidden (`specs/platform/staff-interface/invigilation` "Invigilation
+ * follows the examination").
  */
-import {
-  type Answer,
-  type Entry,
-  type ObservationCounts,
-  type ObservedEntry,
-  whenShownAfter,
+import type {
+  Answer,
+  Entry,
+  ObservationCounts,
+  ObservedEntry,
 } from "@provatia/platform-client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo } from "react";
 
 import { request } from "../../../api/api.ts";
 import { readEvery } from "../../../api/lists.ts";
-import { useRead } from "../../../api/reads.tsx";
-import type { Refusal } from "../../../api/refusal.tsx";
+import { type Loaded, type Reader, useReading } from "../../../api/loading.ts";
 
 /**
  * How long after the room reads the examination and its observation it
@@ -26,17 +23,26 @@ import type { Refusal } from "../../../api/refusal.tsx";
  */
 export const OBSERVED_AFTER_MILLISECONDS = 2000;
 
-/** Where an entry stands, as the API names it. */
-export type EntryStanding =
-  | "waiting"
-  | "suspended"
-  | "on_break"
-  | "writing"
-  | "not_started"
-  | "absent"
-  | "refused"
-  | "completed"
-  | "withdrawn";
+/** Every place where an entry stands, as the API names and counts them. */
+const ENTRY_STANDINGS = [
+  "waiting",
+  "suspended",
+  "on_break",
+  "writing",
+  "not_started",
+  "absent",
+  "refused",
+  "completed",
+  "withdrawn",
+] as const;
+
+/** Where an entry stands. */
+export type EntryStanding = (typeof ENTRY_STANDINGS)[number];
+
+/** How many entries `counts` counts, wherever they stand. */
+export function everyoneIn(counts: ObservationCounts): number {
+  return ENTRY_STANDINGS.reduce((sum, standing) => sum + counts[standing], 0);
+}
 
 /**
  * Where `entry` stands, as the strings name it: an admitted entry with no
@@ -57,16 +63,6 @@ export function isOnBreak(entry: ObservedEntry): boolean {
   );
 }
 
-/** What was read last of what a screen follows. */
-interface Followed<Value> {
-  /** What was read, `undefined` until it is. */
-  readonly value: Value | undefined;
-  /** Why the last reading did not succeed, if it did not. */
-  readonly refusal: Refusal | undefined;
-  /** Reads it again at once, as after an intervention. */
-  readonly reload: () => void;
-}
-
 /**
  * The entries of `read`, each the same object as in `earlier` where nothing
  * of it changed, so that the rows of those are not rendered again.
@@ -84,81 +80,10 @@ function kept(
   });
 }
 
-/**
- * What `read` answers, read again 2 seconds after each reading while the
- * page is shown, and at once when `key` changes; `keep` gives what is shown
- * of a reading and the one before it.
- */
-function useFollowed<Value>(
-  key: string,
-  read: (signal: AbortSignal) => Promise<Answer<Value>>,
-  keep: (earlier: Value | undefined, read: Value) => Value,
-): Followed<Value> {
-  const [held, setHeld] = useState<Omit<Followed<Value>, "reload">>({
-    value: undefined,
-    refusal: undefined,
-  });
-  const [readings, setReadings] = useState(0);
-  // The reading of the key now; one of a key left is not shown.
-  const reading = useRef(read);
-  reading.current = read;
-  const keeping = useRef(keep);
-  keeping.current = keep;
-  useEffect(() => {
-    const following = new AbortController();
-    const { signal } = following;
-    let callOff: (() => void) | undefined;
-    const observe = async () => {
-      const answer = await reading.current(signal);
-      if (signal.aborted) {
-        return;
-      }
-      // What was read last stays shown when a reading is refused.
-      setHeld((earlier) =>
-        answer.ok
-          ? {
-              value: keeping.current(earlier.value, answer.value),
-              refusal: undefined,
-            }
-          : { ...earlier, refusal: answer },
-      );
-      callOff = whenShownAfter(OBSERVED_AFTER_MILLISECONDS, () => {
-        // observe gives a refusal, and a reading never rejects.
-        void observe();
-      });
-    };
-    void observe();
-    return () => {
-      following.abort();
-      callOff?.();
-    };
-  }, [key, readings]);
-  const reload = useCallback(() => setReadings((count) => count + 1), []);
-  // It is read again by itself, which needs no button.
-  useRead(held.value === undefined && held.refusal === undefined);
-  return { ...held, reload };
-}
-
-/** The observation of one entry, with its open attempt as it is now. */
-export interface ObservedOne {
-  readonly entry: ObservedEntry | undefined;
-  readonly refusal: Refusal | undefined;
-  readonly reload: () => void;
-}
-
-/** The entry `entry` of the examination `id` as it is observed, followed. */
-export function useObservedEntry(id: string, entry: string): ObservedOne {
-  const path = `/v1/examinations/${id}/entries/${entry}/observation`;
-  const { value, refusal, reload } = useFollowed<ObservedEntry>(
-    path,
-    (signal) => request<ObservedEntry>("GET", path, { signal }),
-    (earlier, read) => kept(earlier && [earlier], [read])[0] ?? read,
-  );
-  return { entry: value, refusal, reload };
-}
-
 /** A room as it was read last: its counts, and who needs the invigilator. */
 export interface ObservedRoom {
+  /** Its name, or `undefined` for every room. */
+  readonly room: string | undefined;
   readonly counts: ObservationCounts;
   /** Those who wait for admission. */
   readonly waiting: readonly ObservedEntry[];
@@ -187,46 +112,47 @@ export function standingPath(
 }
 
 /**
- * The room of the examination `id`, `room` or every one: its counts, and
- * then those who need the invigilator, each list read only when it counts
- * someone.
+ * Reads the room of the examination `id`, `room` or every one: its counts at
+ * the path given, and then those who need the invigilator, each list only when
+ * it counts someone.
  */
-async function readRoom(
+function roomReader(
   id: string,
   room: string | undefined,
-  signal: AbortSignal,
-): Promise<Answer<ObservedRoom>> {
-  const query =
-    room === undefined ? "" : `?${new URLSearchParams({ room }).toString()}`;
-  const counted = await request<ObservationCounts>(
-    "GET",
-    `/v1/examinations/${id}/observation/counts${query}`,
-    { signal },
-  );
-  if (!counted.ok) {
-    return counted;
-  }
-  const counts = counted.value;
-  const those = (standing: EntryStanding, count: number) =>
-    count === 0
-      ? Promise.resolve<Answer<readonly ObservedEntry[]>>({
-          ok: true,
-          value: [],
-        })
-      : readEvery<ObservedEntry>(standingPath(id, standing, room), { signal });
-  const [waiting, suspended] = await Promise.all([
-    those("waiting", counts.waiting),
-    those("suspended", areAllPaused(counts) ? 0 : counts.suspended),
-  ]);
-  if (!waiting.ok) {
-    return waiting;
-  }
-  if (!suspended.ok) {
-    return suspended;
-  }
-  return {
-    ok: true,
-    value: { counts, waiting: waiting.value, suspended: suspended.value },
+): Reader<ObservedRoom> {
+  let earlier: ObservedRoom | undefined;
+  return async (path, signal) => {
+    const counted = await request<ObservationCounts>("GET", path, { signal });
+    if (!counted.ok) {
+      return counted;
+    }
+    const counts = counted.value;
+    const those = (standing: EntryStanding, count: number) =>
+      count === 0
+        ? Promise.resolve<Answer<readonly ObservedEntry[]>>({
+            ok: true,
+            value: [],
+          })
+        : readEvery<ObservedEntry>(standingPath(id, standing, room), {
+            signal,
+          });
+    const [waiting, suspended] = await Promise.all([
+      those("waiting", counts.waiting),
+      those("suspended", areAllPaused(counts) ? 0 : counts.suspended),
+    ]);
+    if (!waiting.ok) {
+      return waiting;
+    }
+    if (!suspended.ok) {
+      return suspended;
+    }
+    earlier = {
+      room,
+      counts,
+      waiting: kept(earlier?.waiting, waiting.value),
+      suspended: kept(earlier?.suspended, suspended.value),
+    };
+    return { ok: true, value: earlier };
   };
 }
 
@@ -234,15 +160,13 @@ async function readRoom(
 export function useObservedRoom(
   id: string,
   room: string | undefined,
-): Followed<ObservedRoom> {
-  return useFollowed<ObservedRoom>(
-    `${id} ${room ?? ""}`,
-    (signal) => readRoom(id, room, signal),
-    (earlier, read) => ({
-      ...read,
-      waiting: kept(earlier?.waiting, read.waiting),
-      suspended: kept(earlier?.suspended, read.suspended),
-    }),
+): Loaded<ObservedRoom> {
+  const query =
+    room === undefined ? "" : `?${new URLSearchParams({ room }).toString()}`;
+  return useReading(
+    `/v1/examinations/${id}/observation/counts${query}`,
+    useMemo(() => roomReader(id, room), [id, room]),
+    { followedAfter: OBSERVED_AFTER_MILLISECONDS },
   );
 }
 

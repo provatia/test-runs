@@ -74,9 +74,6 @@ class ProvatiaUploadInteraction extends InteractionElement {
       .chosen {
         overflow-wrap: anywhere;
       }
-      [role="alert"] {
-        color: var(--provatia-semantic-color-status-error);
-      }
     `,
   ];
 

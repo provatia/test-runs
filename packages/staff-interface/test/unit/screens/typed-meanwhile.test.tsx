@@ -339,7 +339,7 @@ test("a code typed anew while a sign-in link refuses one stays typed", async () 
           }
         : new Response(null, { status: 204 }),
   );
-  window.location.hash = "secret";
+  history.replaceState(null, "", "#secret");
   onTestFinished(() => {
     history.replaceState(null, "", window.location.pathname);
   });

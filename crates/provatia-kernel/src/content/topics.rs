@@ -104,7 +104,7 @@ pub(super) async fn give(
     item: Uuid,
     topic: Option<&str>,
 ) -> Result<(), sqlx::Error> {
-    locks::lock(transaction, &[LockKey::Topics(tenant)], LockMode::Exclusive).await?;
+    locks::lock(transaction, LockKey::Topics(tenant), LockMode::Exclusive).await?;
     if let Some(topic) = topic {
         sqlx::query(
             "INSERT INTO topics (tenant_id, topic_id, topic, key) VALUES ($1, $2, $3, $4)
@@ -129,8 +129,9 @@ pub(super) async fn give(
     delete_unused(transaction, earlier).await
 }
 
-/// Gives each item of `batches` the topic beside it, but for the items that
-/// have one, by as many statements as there are batches.
+/// Gives each item of `batches`, which the transaction holds, the topic
+/// beside it, but for the items that have one, by as many statements as
+/// there are batches.
 pub(super) async fn give_missing(
     transaction: &mut Transaction,
     tenant: TenantId,
@@ -139,19 +140,7 @@ pub(super) async fn give_missing(
     if batches.is_empty() {
         return Ok(());
     }
-    let items: Vec<Uuid> = batches
-        .iter()
-        .flat_map(|batch| batch.iter().map(|(item, _)| *item))
-        .collect();
-    // Before the topics, as a change of one item's topic holds them.
-    sqlx::query(
-        "SELECT FROM content_objects WHERE content_id = ANY($1) AND topic_id IS NULL
-         ORDER BY content_id FOR NO KEY UPDATE",
-    )
-    .bind(&items)
-    .execute(&mut **transaction)
-    .await?;
-    locks::lock(transaction, &[LockKey::Topics(tenant)], LockMode::Exclusive).await?;
+    locks::lock(transaction, LockKey::Topics(tenant), LockMode::Exclusive).await?;
     for batch in batches {
         let (items, topics): (Vec<Uuid>, Vec<&str>) = batch.iter().copied().unzip();
         let keys: Vec<String> = topics.iter().map(|topic| key(topic)).collect();
@@ -194,7 +183,7 @@ pub(super) async fn delete_with_item(
     tenant: TenantId,
     topic: Uuid,
 ) -> Result<(), sqlx::Error> {
-    locks::lock(transaction, &[LockKey::Topics(tenant)], LockMode::Exclusive).await?;
+    locks::lock(transaction, LockKey::Topics(tenant), LockMode::Exclusive).await?;
     delete_unused(transaction, Some(topic)).await
 }
 

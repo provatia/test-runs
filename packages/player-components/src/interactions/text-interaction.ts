@@ -16,6 +16,13 @@ const DECIMAL = 10;
 const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /**
+ * The code of speech, asked for once: what the candidate types while it loads
+ * is echoed in its order, which a browser does not keep between several
+ * imports of one module.
+ */
+let speech: Promise<typeof import("../accessibility/speech.js")> | undefined;
+
+/**
  * The characters of `text` that the candidate sees: each but a line break,
  * spaces included, so that a paragraph of the format `xhtml` counts as the
  * text of its markup does.
@@ -116,13 +123,17 @@ export abstract class TextInteraction extends FieldInteraction {
       before: field.value.slice(0, caret - typed.length),
     };
     const language = languageOf(field);
-    void import("../accessibility/speech.js").then(
+    speech ??= import("../accessibility/speech.js");
+    speech.then(
       ({ echoTyping }) => {
         echoTyping(typing, language, spoken);
       },
       // An echo the code of speech fails to load for is not spoken; the
-      // candidate's typing is recorded all the same.
-      () => undefined,
+      // candidate's typing is recorded all the same, and the next echo asks
+      // for the code again.
+      () => {
+        speech = undefined;
+      },
     );
   }
 

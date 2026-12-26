@@ -8,7 +8,8 @@ use provatia_api::{Members, fingerprint, member};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use super::endpoints::{found, refuse_closed};
+use super::closing;
+use super::endpoints::{refuse_closed, unknown};
 use super::entries::{self, EntryState};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -56,7 +57,7 @@ pub(crate) struct RoomChanged {
     post,
     path = "/examinations/{examination}/room-change",
     operation_id = "change_room",
-    tag = "entries",
+    tag = "examinations",
     summary = "Give everyone of a room another",
     description = "Gives each entry of the room `from` that has no attempt, nor one that is starting, the room \
                    `to`, whose hours are then the entry's, and answers with how many it gave it to and how many \
@@ -99,8 +100,11 @@ pub(crate) async fn change_room(
         &once,
         examination.to_string(),
         async |transaction| {
-            refuse_closed(&found(transaction, examination).await?)?;
+            let held = super::lock(transaction, examination).await?;
+            let held = held.ok_or_else(|| unknown(examination))?;
+            refuse_closed(&held)?;
             let changed = entries::update_rooms(transaction, examination, (&from, &to)).await?;
+            closing::queue_after_rooms_given(transaction, &held, [Some(to.as_str())]).await?;
             let left = entries::count_in_room(transaction, examination, &from).await?;
             let records = (changed.iter())
                 .map(|(entry, _)| AuditRecord::new("entry.update", entry))

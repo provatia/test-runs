@@ -9,7 +9,7 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::retention;
 use provatia_platform::id::{CandidateRecordId, ExaminationId, GroupId, StaffMemberId, TestId};
 use provatia_service_testing::StandIn;
-use reqwest::header::CONTENT_TYPE;
+use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -25,7 +25,7 @@ const MANY: usize = 100;
 /// An instance whose statements are read, with an examination of `entries`
 /// entries published in an organisation, and an administrator's staff session
 /// in it.
-async fn logged(entries: usize) -> (Instance, String, ExaminationId) {
+pub(crate) async fn logged(entries: usize) -> (Instance, String, ExaminationId) {
     let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
     let (instance, organization, examination, _) = published_on(instance, entries).await;
     let session = instance
@@ -449,7 +449,8 @@ async fn a_room_takes_the_same_statements_for_one_entry_as_for_a_hundred() {
         let signature = post(
             &format!("{path}/report/signatures"),
             json!({ "room": "Lab 3" }),
-        );
+        )
+        .header(IF_MATCH, "*");
         let (_, of_signature) = send(&instance, signature, StatusCode::OK).await;
         sent.push([of_change, of_report, of_signature]);
     }

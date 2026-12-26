@@ -196,6 +196,11 @@ texts! {
         "Attempts a learner may complete; empty for no limit",
         "Berapa kali pelajar boleh mengerjakan; kosongkan jika tanpa batas";
     NoLimit: "No limit", "Tanpa batas";
+    FindByTitle: "Find by title", "Cari menurut judul";
+    Find: "Find", "Cari";
+    NoTitleMatches:
+        "No title matches. Find another part of it, or empty the field to see them all.",
+        "Tidak ada judul yang cocok. Cari bagian lain dari judulnya, atau kosongkan kolomnya untuk melihat semuanya.";
     OpenDelivery: "An open assessment", "Asesmen yang masih dibuka";
     Created: "Created", "Dibuat";
     NoOpenDelivery:
@@ -203,15 +208,10 @@ texts! {
         "Belum ada asesmen yang dibuka. Buat dari sebuah tes di bawah.";
     MoreDeliveries: "More assessments", "Asesmen lainnya";
     LinkDelivery: "Link the assessment", "Tautkan asesmen";
-    FindTests: "Find tests by title", "Cari tes menurut judul";
-    Find: "Find", "Cari";
     NewDelivery: "A new assessment from a test", "Asesmen baru dari sebuah tes";
     NoTest:
         "There is no test yet. Ask whoever prepares the tests to add one.",
         "Belum ada tes. Minta penyusun tes menambahkannya.";
-    NoTestMatches:
-        "No test matches. Find another part of the title, or empty the field to see every test.",
-        "Tidak ada tes yang cocok. Cari bagian lain dari judulnya, atau kosongkan kolomnya untuk melihat semua tes.";
     MoreTests: "More tests", "Tes lainnya";
     NeedsMarker:
         "It has questions that a person must mark, and nobody can mark them here.",

@@ -13,7 +13,7 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 
 use super::entries::{self, Entry, EntryQuery};
-use super::offered_test::tested;
+use super::offered_test::read_description;
 use super::{Examination, held, needs};
 use crate::api::problem::{ApiError, Code};
 use crate::id::{ExaminationId, OrganizationId};
@@ -32,7 +32,7 @@ pub(crate) struct LeftOut {
 
 /// The test of the examination that entries go to, read before they go.
 pub(crate) struct ReadTest {
-    /// The test and its version, as [`tested`] names them.
+    /// The test and its version, as the kernel names them.
     tested: (TestId, u32),
     described: Arc<ContentDescription>,
 }
@@ -47,7 +47,8 @@ fn states_anything(entry: &Entry) -> bool {
 /// Whether `to` takes whatever an entry of `from` states: their test is one,
 /// and each score that it needs from elsewhere in one it needs in the other.
 fn takes_everything(from: &Examination, to: &Examination) -> bool {
-    tested(from) == tested(to) && from.settings.cohort_scores == to.settings.cohort_scores
+    let (from, to) = (&from.settings, &to.settings);
+    from.tested() == to.tested() && from.cohort_scores == to.cohort_scores
 }
 
 /// The test of `to`, where it may not take what one of the entries of `from`
@@ -56,7 +57,7 @@ fn takes_everything(from: &Examination, to: &Examination) -> bool {
 ///
 /// # Errors
 ///
-/// Answers as [`held::described`].
+/// Answers as [`read_description`].
 pub(crate) async fn read_test(
     state: &ApiState,
     organization: OrganizationId,
@@ -78,11 +79,9 @@ pub(crate) async fn read_test(
     if !listed.iter().any(states_anything) {
         return Ok(None);
     }
-    let (test, version) = tested(&to);
-    let described = held::described(state, organization, (&test, version)).await?;
     Ok(Some(ReadTest {
-        tested: (test, version),
-        described,
+        tested: to.settings.tested(),
+        described: read_description(state, organization, &to.settings).await?,
     }))
 }
 
@@ -116,7 +115,9 @@ pub(crate) async fn take_along(
         };
         let untaken = match read {
             _ if takes_everything(from, to) => Vec::new(),
-            Some(read) if read.tested == tested(to) => untaken(&read.described, to, stated),
+            Some(read) if read.tested == to.settings.tested() => {
+                untaken(&read.described, to, stated)
+            }
             _ => {
                 return Err(ApiError::new(
                     Code::ExaminationChanged,

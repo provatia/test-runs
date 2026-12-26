@@ -7,6 +7,8 @@ export const ENGLISH = {
   staffMembers: {
     title: "Staff",
     purpose: "Who works here, and what each may do.",
+    startsWith: "Find by the start of a name or address",
+    noMatch: "Nobody's name or address starts with this.",
     add: "Add someone",
     addTitle: (name: string) => `Add ${name}?`,
     changeTitle: (name: string) => `Change ${name}?`,
@@ -73,6 +75,7 @@ export const ENGLISH = {
     deactivated: (name: string) => `${name} can no longer sign in.`,
     activateExplanation: "They cannot sign in.",
     activate: "Activate",
+    activateTitle: (name: string) => `Activate ${name}?`,
     activated: (name: string) => `${name} can sign in again.`,
     removeNameExplanation:
       "Their name and email address can be removed for good, once nobody needs to know who they were.",
@@ -306,6 +309,7 @@ export const ENGLISH = {
       "results.release": "Released results",
       "examination.export_results": "Downloaded the results",
       "examination.rescore": "Rescored an examination",
+      "examination.annul_item": "Gave everyone the points of a question",
       "examination.compute_cohort_scores": "Asked for the cohort scores again",
       "organization.create": "Created the organisation",
       "organization.rename": "Renamed the organisation",

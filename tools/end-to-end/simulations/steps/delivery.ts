@@ -17,7 +17,6 @@ import {
   newPage,
   option,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import {
   admit,
@@ -43,7 +42,6 @@ async function sharedItems(page: Page, id: string): Promise<void> {
     title: `${title}, afternoon`,
     test: title.split(", ")[0] ?? "",
     group: title.replace(", ", " "),
-    timeZone: TIME_ZONE,
   });
   const words = EXAMINATIONS.examinations;
   const named = words.sameTestAs(title);
@@ -56,7 +54,7 @@ async function sharedItems(page: Page, id: string): Promise<void> {
 }
 
 /** The entries of the examination `id`, as its staff session `page` reads them. */
-async function entriesOf(
+export async function entriesOf(
   page: Page,
   id: string,
 ): Promise<
@@ -361,7 +359,6 @@ export async function roomStaffRuns(
     title: makeUpTitle,
     test,
     group,
-    timeZone: TIME_ZONE,
   });
   const [coordinator, invigilator] = await signInStaff(
     administrator,
@@ -442,7 +439,6 @@ export async function noQuestionBeforeStart(
       candidate.getByRole("button", { name: "Start" }),
     ).toBeVisible();
     await expect(candidate.locator("provatia-item")).toHaveCount(0);
-    await expect(candidate.getByText(/Soal nomor/)).toHaveCount(0);
   });
 }
 

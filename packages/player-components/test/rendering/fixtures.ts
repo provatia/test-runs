@@ -28,6 +28,7 @@ export interface Observation {
   readonly level?: number;
   readonly characters?: number;
   readonly lines?: number;
+  readonly value?: string;
   readonly language?: string;
   readonly direction?: "ltr" | "rtl";
   readonly style?: Readonly<Record<string, string>>;
@@ -46,6 +47,7 @@ export interface Observation {
   readonly captions?: readonly string[];
   readonly showing?: string;
   readonly magnified?: number;
+  readonly recolored?: true;
   readonly background?: string;
   readonly lightOnDark?: true;
   readonly lineHeight?: number;
@@ -77,6 +79,7 @@ export interface RenderingFixture {
   readonly actions?: readonly Action[];
   readonly expect: {
     readonly responses?: Readonly<Record<string, QtiValue>>;
+    readonly drawn?: readonly string[];
     readonly submitted?: boolean;
     readonly spoken?: readonly string[];
     readonly unspoken?: readonly string[];

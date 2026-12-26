@@ -4,15 +4,16 @@ use std::cell::Cell;
 
 use provatia_qti::{Single, VariableValue};
 
-/// The work one run may do, in units: each expression evaluated takes 1,
-/// and the [`units`] of the value it gives; a pattern matched, the bytes of
-/// its string times the pattern's positions; a mapping, its entries, or the
-/// corners of its areas, times the values it maps; `qti-inside`, the
-/// corners of its area times the points; and `qti-contains` of ordered
-/// containers, the product of their sizes. In a release build,
-/// `(a{1,999})*b` matched against 2,000 bytes of `a` in a `qti-repeat` took
-/// 1.36 s for 100 rounds without this bound; with it, 2 rounds took 25 to
-/// 27 ms, and 65,536 rounds stopped after 27 ms (interpretation INT-054).
+/// The work one run may do, in units: each expression evaluated takes 1, and
+/// the [`units`] of the value it gives and of each variable that an attribute
+/// of it names; a pattern matched, the bytes of its string times the
+/// pattern's positions; a mapping, its entries, or the corners of its areas,
+/// times the values it maps; `qti-inside`, the corners of its area times the
+/// points; and `qti-contains` of ordered containers, the product of their
+/// sizes. In a release build, `(a{1,999})*b` matched against 2,000 bytes of
+/// `a` in a `qti-repeat` took 1.36 s for 100 rounds without this bound; with
+/// it, 2 rounds took 25 to 27 ms, and 65,536 rounds stopped after 27 ms
+/// (interpretation INT-054).
 ///
 /// The most a run took was 3,340 units over the runtime fixtures, 3,066 over
 /// the scripts of the reference simulations, and 410 over the items of

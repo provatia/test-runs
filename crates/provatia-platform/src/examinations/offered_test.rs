@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use provatia_kernel_client::{Client, ContentDescription, RequestError};
 
-use super::Examination;
+use super::{Examination, ExaminationSettings};
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::id::OrganizationId;
@@ -21,7 +21,7 @@ pub(crate) async fn described(
     organization: OrganizationId,
     examination: &Examination,
 ) -> Result<Arc<ContentDescription>, RequestError> {
-    let (test, version) = tested(examination);
+    let (test, version) = examination.settings.tested();
     state
         .descriptions
         .of_test(client, organization, (&test, version))
@@ -52,7 +52,7 @@ pub(crate) async fn numbering_of(
     organization: OrganizationId,
     examination: &Examination,
 ) -> Result<Arc<Numbering>, ApiError> {
-    let (test, version) = tested(examination);
+    let (test, version) = examination.settings.tested();
     state
         .numberings
         .of_test(client, &state.descriptions, organization, (&test, version))
@@ -60,20 +60,38 @@ pub(crate) async fn numbering_of(
         .map_err(|error| kernel::failure(&error))
 }
 
-/// The test `examination` offers, and the number of its version, as the
-/// kernel names them.
-pub(crate) fn tested(examination: &Examination) -> (provatia_kernel_client::TestId, u32) {
-    (
-        provatia_kernel_client::TestId::from(examination.settings.test.to_string()),
-        u32::try_from(examination.settings.test_version).expect("a test version is positive"),
-    )
+/// The description of the test version `settings`, of an examination of
+/// `organization`, offers, which the instance asks of the kernel once and
+/// keeps; one kept is read without the credential.
+///
+/// # Errors
+///
+/// Answers as [`kernel::failure`] when the kernel does not describe it.
+pub(crate) async fn read_description(
+    state: &ApiState,
+    organization: OrganizationId,
+    settings: &ExaminationSettings,
+) -> Result<Arc<ContentDescription>, ApiError> {
+    let (test, version) = settings.tested();
+    let kept = state
+        .descriptions
+        .kept_of_test(organization, (&test, version));
+    if let Some(kept) = kept {
+        return Ok(kept);
+    }
+    let client = kernel::client(state, organization).await?;
+    state
+        .descriptions
+        .of_test(&client, organization, (&test, version))
+        .await
+        .map_err(|error| kernel::failure(&error))
 }
 
 /// The test `examination` offers, and the number of the version whose scoring
 /// gives its results: the version it offers, or the one a rescoring that has
 /// ended put in its place.
 pub(crate) fn scored_by(examination: &Examination) -> (provatia_kernel_client::TestId, u32) {
-    let (test, offered) = tested(examination);
+    let (test, offered) = examination.settings.tested();
     let version = examination.scored_test_version.map_or(offered, |version| {
         u32::try_from(version).expect("a test version is positive")
     });

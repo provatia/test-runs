@@ -1,7 +1,28 @@
 {
   "title": "The metadata a manifest declares is read with the package and the item it describes",
-  "features": ["P-5", "P-6", "P-7", "P-8"],
+  "features": [
+    "M-1",
+    "M-2",
+    "M-3",
+    "M-4",
+    "M-5",
+    "M-6",
+    "M-7",
+    "M-8",
+    "M-9",
+    "M-10",
+    "P-5",
+    "P-6",
+    "P-7",
+    "P-8",
+    "P-13"
+  ],
   "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.6 QTI Metadata, M-1 Item Template to M-10 Scoring Mode",
+      "quote": "The value is true if the item is actually an item template, in other words, the item changes its appearance based on some random or external factor."
+    },
     {
       "document": "QTI 3 Conformance Certification Guide",
       "section": "A.7 Content Packaging, P-5 Manifest Metadata (LOM)",
@@ -21,6 +42,11 @@
       "document": "QTI 3 Conformance Certification Guide",
       "section": "A.7 Content Packaging, P-8 Curriculum Standards Metadata",
       "quote": "Learning Standards annotations for the resources and the manifest as a whole is supported using the 1EdTech Curriculum Standards Metadata (CSM) approach"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-13 CASE",
+      "quote": "Used to associate item, section, test level learning and education competencies that can be exchanged with competency systems or frameworks."
     },
     {
       "document": "QTI 3 Best Practices and Implementation Guide",
@@ -43,6 +69,7 @@
         "path": "uranus.xml",
         "identifier": "uranus",
         "qtiMetadata": {
+          "itemTemplate": false,
           "timeDependent": false,
           "composite": false,
           "interactionType": ["choiceInteraction"],

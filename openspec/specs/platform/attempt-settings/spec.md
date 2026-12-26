@@ -146,3 +146,18 @@ The assessment platform SHALL refuse with 422, naming each `/context_values/<var
 #### Scenario: Context corrected after a refusal
 - **WHEN** the invigilator then replaces `COHRT` with `COHORT`, which an item declares, and the candidate presses Start again
 - **THEN** the attempt starts, and the entry has made 1 attempt
+
+### Requirement: Choice of a part the test lacks
+Where a context variable chooses test parts (`specs/platform/access` "What a test needs of each candidate"), the assessment platform SHALL refuse a value that names anything but these parts, as it does one of "Context the kernel refuses", and SHALL name the parts. The kernel takes such a value, and the candidate would sit without the part meant, with nobody told. A variable that chooses no part SHALL take every value of its cardinality and base type.
+
+#### Scenario: Subject misspelt
+- **WHEN** staff give an entry `physics` and `biologi` for `SUBJECTS`, by which its candidate chooses among the test parts `physics`, `chemistry`, and `biology`
+- **THEN** the assessment platform refuses with 422, naming `/context_values/SUBJECTS`, `biologi`, and the three parts, and the entry is unchanged
+
+#### Scenario: Subject misspelt in a list
+- **WHEN** a list of candidates gives its second candidate the same value, and its first `physics`
+- **THEN** the assessment platform refuses it, naming `/candidates/1/context_values/SUBJECTS`, and enters nobody
+
+#### Scenario: Variable that chooses no part
+- **WHEN** staff give the identifier `biologi` for `INTERESTS`, a variable that the test declares and by which no part is chosen
+- **THEN** the assessment platform takes it

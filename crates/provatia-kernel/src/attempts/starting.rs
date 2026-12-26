@@ -192,7 +192,7 @@ pub(crate) async fn start(
     }
     locks::lock(
         &mut transaction,
-        &[LockKey::Start(delivery, &request.candidate)],
+        LockKey::Start(delivery, &request.candidate),
         LockMode::Exclusive,
     )
     .await?;
@@ -383,7 +383,7 @@ async fn insert(
     .await?;
     plan::insert(transaction, tenant, id, &planned).await?;
     if deadline.is_some() {
-        deadlines::update(transaction, tenant, id, deadline).await?;
+        deadlines::update(transaction, (tenant, id), now, deadline).await?;
     }
     // A test whose first section is adaptive starts awaiting its first
     // stage.

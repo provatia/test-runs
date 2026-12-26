@@ -124,7 +124,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated || changed.has("response")) {
+    if (!this.hasUpdated || changed.has("response") || changed.has("nameOf")) {
       this.#fillGaps();
     }
   }
@@ -172,7 +172,8 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
   /**
    * Shows in each gap the content of the choice it holds, if any; an empty
    * gap content does not name is named by the locale's `gapMatch.empty`, and
-   * one that content names is described by the choice it holds.
+   * one that content names is described by the choice it holds. A choice with
+   * a formula is said by its name, which the gap holds hidden.
    */
   #fillGaps(): void {
     const held = new Map(
@@ -185,6 +186,14 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
         content.append(this.context.renderChildren(choice.element));
       }
       gap.shown.replaceChildren(content);
+      const name = choice && this.nameOf?.(choice.element);
+      let said = content;
+      if (name !== undefined) {
+        said = document.createElement("span");
+        said.hidden = true;
+        said.textContent = name;
+        gap.shown.append(said);
+      }
       if (choice === undefined) {
         gap.shown.removeAttribute("data-filled");
       } else {
@@ -193,11 +202,11 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
       if (gap.isNamed) {
         gap.shown.ariaDescribedByElements = [
           ...referencedElements(gap.element, "aria-describedby", this),
-          ...(choice === undefined ? [] : [content]),
+          ...(choice === undefined ? [] : [said]),
         ];
       } else {
-        gap.shown.ariaLabelledByElements =
-          choice === undefined ? [this.#emptyLabel] : null;
+        const label = choice === undefined ? this.#emptyLabel : said;
+        gap.shown.ariaLabelledByElements = label === content ? null : [label];
       }
     }
   }

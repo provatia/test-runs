@@ -934,6 +934,7 @@ fn a_move_that_can_end_the_test_part_needs_every_item_restored() {
 }
 
 /// kernel/candidate-session#Last item of a linear test
+/// kernel/candidate-session#Last item of a stage
 #[test]
 fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
     let content = points(&[
@@ -942,7 +943,12 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
             LINEAR,
             &section("S1", &(item_ref("I1", "") + &item_ref("I2", ""))),
         ),
-        test_part("P2", LINEAR, &adaptive_section("A", "", &item_ref("Q", ""))),
+        test_part(
+            "P2",
+            LINEAR,
+            &(section("S2", &item_ref("I3", ""))
+                + &adaptive_section("A", "", &(item_ref("Q", "") + &item_ref("R", "")))),
+        ),
     ]);
     let adaptive = Identifier::from_static("A");
     let mut session = TestSession::new(&content, at(0), 1);
@@ -950,18 +956,32 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
         let moves = session.moves(content, at(0));
         (
             moves.next_ends_test_part,
+            moves.next_leaves_stage,
             moves.next_ends_test,
             moves.test_part_follows,
+            moves.questions_follow,
         )
     };
-    assert_eq!(said(&session, &content), (false, false, true), "I2 follows");
+    assert_eq!(
+        said(&session, &content),
+        (false, false, false, true, true),
+        "I2 follows"
+    );
     session
         .navigate(&content, at(0), Move::Next)
         .expect("I2 follows");
     assert_eq!(
         said(&session, &content),
-        (true, false, true),
-        "P1 ends, and a stage of A may follow"
+        (true, false, false, true, true),
+        "P1 ends, and I3 follows"
+    );
+    session
+        .navigate(&content, at(0), Move::Next)
+        .expect("I3 follows");
+    assert_eq!(
+        said(&session, &content),
+        (false, false, false, false, true),
+        "a stage of A may follow I3, which is in none"
     );
     session
         .navigate(&content, at(0), Move::Next)
@@ -971,14 +991,22 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
             &content,
             at(0),
             &adaptive,
-            &[Identifier::from_static("Q")],
+            &[Identifier::from_static("Q"), Identifier::from_static("R")],
             StageOutcomes::default(),
         )
-        .expect("Q is in the pool");
+        .expect("Q and R are in the pool");
     assert_eq!(
         said(&session, &content),
-        (false, false, false),
-        "a stage may follow Q"
+        (false, false, false, false, true),
+        "R follows Q"
+    );
+    session
+        .navigate(&content, at(0), Move::Next)
+        .expect("R follows Q");
+    assert_eq!(
+        said(&session, &content),
+        (false, true, false, false, true),
+        "a stage may follow R"
     );
 
     let content = points(&[test_part(
@@ -988,8 +1016,8 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
     )]);
     assert_eq!(
         said(&TestSession::new(&content, at(0), 1), &content),
-        (false, false, false),
-        "no next item ends a nonlinear part"
+        (false, false, false, false, false),
+        "no next item ends a nonlinear part, whose items are all in reach"
     );
     let content = points(&[
         test_part(
@@ -1002,9 +1030,37 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
     ]);
     assert_eq!(
         said(&TestSession::new(&content, at(0), 1), &content),
-        (true, true, false),
+        (true, false, true, false, false),
         "no stage of A follows, whose part is skipped"
     );
+}
+
+#[test]
+fn no_question_follows_once_an_engine_has_ended_the_last_section_but_one() {
+    let content = points(&[test_part(
+        "P1",
+        LINEAR,
+        &(adaptive_section("A", "", &item_ref("Q", "")) + &section("S1", &item_ref("I1", ""))),
+    )]);
+    let mut session = TestSession::new(&content, at(0), 1);
+    let mut follow = |stage: &[Identifier]| {
+        session
+            .stage(
+                &content,
+                at(0),
+                &Identifier::from_static("A"),
+                stage,
+                StageOutcomes::default(),
+            )
+            .expect("the session awaits a stage of A");
+        let moves = session.moves(&content, at(0));
+        session
+            .navigate(&content, at(0), Move::Next)
+            .expect("the way on is open");
+        moves.questions_follow
+    };
+    assert!(follow(&[Identifier::from_static("Q")]), "I1 follows A");
+    assert!(!follow(&[]), "the engine ends A, and I1 is the last");
 }
 
 #[test]

@@ -15,24 +15,24 @@
     <qti-graphic-associate-interaction response-identifier="RESPONSE" max-associations="2">
       <qti-prompt>Mark the two routes the airline flies.</qti-prompt>
       <img src="map.svg" width="200" height="200" alt="Map of four towns"/>
-      <qti-associable-hotspot identifier="Aarau" shape="circle" coords="40,40,10" match-max="1"/>
-      <qti-associable-hotspot identifier="Bern" shape="circle" coords="40,160,10" match-max="3"/>
-      <qti-associable-hotspot identifier="Chur" shape="circle" coords="160,100,10" match-max="1"/>
-      <qti-associable-hotspot identifier="Davos" shape="circle" coords="180,140,10" match-max="1"/>
+      <qti-associable-hotspot identifier="Aarau" shape="circle" coords="40,40,10" hotspot-label="Aarau" match-max="1"/>
+      <qti-associable-hotspot identifier="Bern" shape="circle" coords="40,160,10" hotspot-label="Bern" match-max="3"/>
+      <qti-associable-hotspot identifier="Chur" shape="circle" coords="160,100,10" hotspot-label="Chur" match-max="1"/>
+      <qti-associable-hotspot identifier="Davos" shape="circle" coords="180,140,10" hotspot-label="Davos" match-max="1"/>
     </qti-graphic-associate-interaction>
     <qti-graphic-associate-interaction response-identifier="RAILWAYS" max-associations="0">
       <qti-prompt>Mark the railways between the towns.</qti-prompt>
       <img src="map.svg" width="200" height="200" alt="Map of four towns"/>
-      <qti-associable-hotspot identifier="Lausanne" shape="circle" coords="40,40,10" match-max="0" match-group="Montreux"/>
-      <qti-associable-hotspot identifier="Montreux" shape="circle" coords="40,160,10" match-max="0"/>
-      <qti-associable-hotspot identifier="Sion" shape="circle" coords="160,100,10" match-max="0"/>
-      <qti-associable-hotspot identifier="Visp" shape="circle" coords="180,140,10" match-max="0"/>
+      <qti-associable-hotspot identifier="Lausanne" shape="circle" coords="40,40,10" hotspot-label="Lausanne" match-max="0" match-group="Montreux"/>
+      <qti-associable-hotspot identifier="Montreux" shape="circle" coords="40,160,10" hotspot-label="Montreux" match-max="0"/>
+      <qti-associable-hotspot identifier="Sion" shape="circle" coords="160,100,10" hotspot-label="Sion" match-max="0"/>
+      <qti-associable-hotspot identifier="Visp" shape="circle" coords="180,140,10" hotspot-label="Visp" match-max="0"/>
     </qti-graphic-associate-interaction>
     <qti-graphic-associate-interaction response-identifier="TUNNEL" max-associations="1">
       <qti-prompt>Mark the towns that the tunnel joins.</qti-prompt>
       <img src="map.svg" width="200" height="200" alt="Map of four towns"/>
-      <qti-associable-hotspot identifier="Bodio" shape="circle" coords="40,160,10" match-max="1"/>
-      <qti-associable-hotspot identifier="Erstfeld" shape="circle" coords="160,100,10" match-max="1"/>
+      <qti-associable-hotspot identifier="Bodio" shape="circle" coords="40,160,10" hotspot-label="Bodio" match-max="1"/>
+      <qti-associable-hotspot identifier="Erstfeld" shape="circle" coords="160,100,10" hotspot-label="Erstfeld" match-max="1"/>
     </qti-graphic-associate-interaction>
   </qti-item-body>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>

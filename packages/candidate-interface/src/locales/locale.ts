@@ -10,7 +10,7 @@ export type Language = "en" | "id";
 
 /**
  * The interface strings of the pages that the first load shows: the entry
- * page, and the pages that say something.
+ * page, and the one that says that a page could not be loaded.
  */
 export type FirstStrings = typeof FIRST;
 

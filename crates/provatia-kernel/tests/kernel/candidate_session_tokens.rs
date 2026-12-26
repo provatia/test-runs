@@ -209,6 +209,27 @@ async fn an_earlier_token_is_refused_once_a_new_one_revokes_it() {
     assert_eq!(saved.json()["revision"], 1);
 }
 
+/// services/api-conventions#Key reused with a different body
+#[tokio::test]
+async fn a_key_used_for_a_token_is_refused_for_one_that_revokes_the_earlier() {
+    let attempt = CandidateAttempt::start().await;
+    let path = format!("/v1/attempts/{}/candidate-session-tokens", attempt.id);
+    let issue = async |revoke_earlier: bool| {
+        let body = json!({ "revoke_earlier": revoke_earlier });
+        let client = &attempt.tenant.client;
+        client.post_json(&path, &body, Some("issue-1")).await
+    };
+    assert_eq!(issue(false).await.status, StatusCode::CREATED);
+    let other = issue(true).await;
+    assert_eq!(
+        (other.status, other.code()),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!("idempotency_key_reused")
+        )
+    );
+}
+
 /// kernel/attempts#Two new candidate session tokens at once
 ///
 /// The first token's row is held, so that both requests wait before either

@@ -1,45 +1,16 @@
-//! The refusal of U+0000 in what a request gives: a JSON string may hold
-//! it, written `\u0000`, and so may a query, written `%00`, while
-//! PostgreSQL stores it in no text and no `jsonb` value.
+//! The refusal of U+0000 in a JSON body, whose strings may hold it, written
+//! `\u0000`, while PostgreSQL stores it in no text and no `jsonb` value.
 
 use std::borrow::Cow;
 
-use axum::extract::Request;
-use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
 use serde_json::Value;
 
-use crate::error::{InvalidField, RequestError};
+use crate::error::InvalidField;
 use crate::members::json_pointer;
 use crate::problem::MAX_ERRORS_LISTED;
 
 /// What is wrong with a text that holds the character.
-const DETAIL: &str = "must not hold the control character U+0000";
-
-/// The middleware that refuses a request whose query gives a parameter a
-/// value that holds U+0000, naming the parameter, with the service's error
-/// `E`.
-pub async fn refuse_null_characters<E>(request: Request, next: Next) -> Response
-where
-    E: From<RequestError> + IntoResponse,
-{
-    let invalid = in_query(request.uri().query().unwrap_or_default());
-    if invalid.is_empty() {
-        next.run(request).await
-    } else {
-        E::from(RequestError::Invalid(invalid)).into_response()
-    }
-}
-
-/// Each parameter of `query` whose value holds the character.
-fn in_query(query: &str) -> Vec<InvalidField> {
-    query
-        .split('&')
-        .filter_map(|parameter| parameter.split_once('='))
-        .filter(|(_, value)| value.contains("%00"))
-        .map(|(name, _)| InvalidField::new(name, DETAIL))
-        .collect()
-}
+pub(crate) const DETAIL: &str = "must not hold the control character U+0000";
 
 /// Each string of `body` that holds the character, a member's name
 /// included, by its JSON pointer. Past the first [`MAX_ERRORS_LISTED`] a
@@ -101,16 +72,6 @@ mod tests {
     /// The fields `invalid` names.
     fn named(invalid: &[InvalidField]) -> Vec<&str> {
         invalid.iter().map(|field| field.field.as_str()).collect()
-    }
-
-    #[test]
-    fn each_parameter_whose_value_holds_the_character_is_named() {
-        assert_eq!(
-            named(&in_query("title=Mars%00&kind=item&cursor=%00abc&%00")),
-            ["title", "cursor"]
-        );
-        assert_eq!(named(&in_query("title=Mars%2000")), Vec::<&str>::new());
-        assert_eq!(named(&in_query("")), Vec::<&str>::new());
     }
 
     #[test]

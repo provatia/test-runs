@@ -11,6 +11,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::SendChecked;
+use crate::moves::{make_up, move_entry};
 use crate::score_board::row_of;
 use crate::support::{
     Published, end, essay_package, examination_package, open_window, taken_attempt, within,
@@ -150,6 +151,54 @@ async fn a_result_is_released_as_its_attempt_is_completed_while_another_goes_on(
         (&json!("completed"), &json!(true))
     );
     assert_eq!(read_results(&published, &again_token).await, released_read);
+}
+
+/// platform/results-release#Waiting to go on at the close
+#[tokio::test]
+async fn the_result_of_a_candidate_who_waits_to_go_on_as_the_examination_closes_is_released() {
+    let published = planets(1, "score").await;
+    started(&published, 0).await;
+    // Their device failed, and they enter the code on another.
+    published.enter(published.entry()).await;
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+
+    let (_, token) = published.entered(published.entry()).await;
+    read_results(&published, &token).await;
+}
+
+/// platform/results-release#Release at completion
+#[tokio::test]
+async fn an_entry_moved_while_its_attempt_was_open_is_released_once_it_is_reinstated() {
+    let published = planets(1, "score").await;
+    started(&published, 0).await;
+    let entry = published.entry().to_string();
+    let (instance, session) = (&published.instance, &published.session);
+    let make_up = make_up(&published).await;
+    let moved = move_entry(&published, session, (&entry, &make_up), "Taken ill").await;
+    let added = moved.json::<Value>()["added"]["id"].take();
+    let added = added.as_str().expect("the entry added");
+    let deleted = instance
+        .delete(
+            &format!("/v1/examinations/{make_up}/entries/{added}"),
+            session,
+        )
+        .await;
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    published.final_results(1).await;
+    let results = format!("/v1/examinations/{}/results", published.examination);
+    let is_released = async || {
+        let results = instance.read(&results, session).await;
+        results["data"][0].get("released_at").is_some()
+    };
+    assert!(!is_released().await, "a withdrawn entry is released");
+
+    let reinstated = published
+        .act(&format!("entries/{entry}/reinstatement"))
+        .await;
+
+    assert_eq!(reinstated.status(), StatusCode::OK, "{}", reinstated.text());
+    within(Duration::from_secs(60), &is_released).await;
 }
 
 /// platform/results-release#Open attempt asked for as a review

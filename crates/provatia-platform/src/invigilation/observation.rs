@@ -98,14 +98,15 @@ struct ObservedAttempt {
     current_break: Option<ObservedBreakView>,
 }
 
-/// The seconds from now until the `ends_at` of `examination`, if it states
-/// one.
+/// The seconds that `examination` had until its `ends_at` when it was read, if
+/// it states one.
 fn seconds_until_end(examination: &Examination) -> Option<f64> {
-    examination.settings.window.ends_at().map(|end| {
-        (end - OffsetDateTime::now_utc())
+    let ends_at = examination.settings.window.ends_at()?;
+    Some(
+        (ends_at - examination.read_at)
             .max(Duration::ZERO)
-            .as_seconds_f64()
-    })
+            .as_seconds_f64(),
+    )
 }
 
 /// The seconds left of `limit`, those of a timed unit, where there is one,
@@ -243,6 +244,9 @@ impl ObservationFilter {
     }
 }
 
+/// Why the query of a [`RoomFilter`] is refused, in the API description.
+pub(super) const ROOM_INVALID: &str = "`room` holds the character U+0000: `invalid_request`";
+
 /// The room whose entries an observation counts, or a report is of.
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -348,6 +352,7 @@ pub(crate) async fn observe(
         }
         _ => None,
     };
+    let until_end = seconds_until_end(&held_in);
     transaction.commit().await?;
     let attempts = match (attempts, reading) {
         (Some(attempts), _) => attempts,
@@ -358,7 +363,6 @@ pub(crate) async fn observe(
             .map_err(|error| kernel::failure(&error))?,
         (None, None) => Attempts::default(),
     };
-    let until_end = seconds_until_end(&held_in);
     let observed = |entry: Entry| {
         let attempt = entry
             .attempt
@@ -440,6 +444,10 @@ pub(crate) struct ObservationCounts {
     /// Those withdrawn.
     #[schema(minimum = 0)]
     withdrawn: i64,
+    /// Whether the examination is suspended, and starts no attempt: from a
+    /// suspension of every room until the resumption of every room, also once
+    /// each attempt was resumed by itself.
+    examination_suspended: bool,
     /// The most `seconds_left` of an attempt in progress, when one has any.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
@@ -462,6 +470,7 @@ pub(crate) struct ObservationCounts {
     params(("examination" = ExaminationId, Path, description = "The examination"), RoomFilter),
     responses(
         (status = 200, description = "The counts", body = ObservationCounts),
+        (status = 422, description = ROOM_INVALID),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
@@ -572,6 +581,11 @@ async fn count_standings(
                     count(*) FILTER (WHERE state = 'refused') AS refused,
                     count(*) FILTER (WHERE state = 'completed') AS completed,
                     count(*) FILTER (WHERE state = 'withdrawn') AS withdrawn,
+                    ",
+        )
+        .push_bind(examination.suspended && examination.state == ExaminationState::Published)
+        .push(
+            " AS examination_suspended,
                     (SELECT max(timed.seconds) FROM unnest(",
         )
         .push_bind(timed)
@@ -631,7 +645,8 @@ pub(crate) async fn observe_entry(
         .filter(|entry| entry.examination == examination)
         .ok_or_else(|| no_entry(examination, entry))?;
     assignments::require_entry(&mut transaction, actor, &entry).await?;
-    let until_end = seconds_until_end(&found(&mut transaction, examination).await?);
+    let held_in = found(&mut transaction, examination).await?;
+    let until_end = seconds_until_end(&held_in);
     let records = readable_records(&mut transaction, &held, slice::from_ref(&entry)).await?;
     let since = waiting_since(&mut transaction, slice::from_ref(&entry)).await?;
     let client = if entry.open_attempt {

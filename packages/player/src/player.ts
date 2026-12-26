@@ -35,7 +35,7 @@ import {
   SubmitItemEvent,
   UnreadableResponseError,
 } from "@provatia/player-components";
-import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
+import { ignorePresses } from "@provatia/tokens/presses";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { cache } from "lit/directives/cache.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -196,8 +196,6 @@ export class ProvatiaPlayer extends LitElement {
   #kept: KeptWithAttempt | undefined;
   /** The items the candidate flagged, which the device keeps. */
   #flagged: readonly ItemKey[] = [];
-  /** When the question takes presses again, by the clock of its events. */
-  #takesPressesFrom = 0;
   /** Whether the attempt was completed while the player showed it. */
   #hasEnded = false;
   /** Whether the host is still to be told so. */
@@ -280,26 +278,6 @@ export class ProvatiaPlayer extends LitElement {
     this.language = undefined;
     this.locale = undefined;
     this.registry = defaultRegistry;
-    for (const type of ["pointerdown", "click"] as const) {
-      this.addEventListener(
-        type,
-        (event) => {
-          if (
-            event.timeStamp < this.#takesPressesFrom &&
-            event
-              .composedPath()
-              .some(
-                (target) =>
-                  target instanceof Element && target.part.contains("item"),
-              )
-          ) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-          }
-        },
-        { capture: true },
-      );
-    }
     this.addEventListener(ResponseDelayedEvent.type, (event) => {
       this.#delaying.add(event.composedPath()[0]);
       this.#delayNoted();
@@ -482,7 +460,7 @@ export class ProvatiaPlayer extends LitElement {
   readonly #reconnect = () => {
     if (this.#opening === undefined) {
       this.#controller?.reconnect();
-      this.#itemRenderer()?.loadAgain();
+      this.#loadAgain();
     } else {
       this.#openAttempt();
     }
@@ -781,7 +759,7 @@ export class ProvatiaPlayer extends LitElement {
       return;
     }
     if (snapshot.isConnected && !previous.isConnected) {
-      this.#itemRenderer()?.loadAgain();
+      this.#loadAgain();
     }
     const position = snapshot.item?.item;
     const left = previous.item?.item;
@@ -811,7 +789,7 @@ export class ProvatiaPlayer extends LitElement {
     if (position !== undefined && position !== this.#position) {
       this.#position = position;
       if (snapshot.positionChange === "time_limit_elapsed") {
-        this.#takesPressesFrom = performance.now() + DOUBLE_CLICK_MILLISECONDS;
+        ignorePresses(this, "item");
       }
       this.dispatchEvent(new PositionChangedEvent(position));
       if (this.#asked === undefined) {
@@ -1131,6 +1109,18 @@ export class ProvatiaPlayer extends LitElement {
     }
     this.#filled = filled;
     this.requestUpdate();
+  }
+
+  /** Has the item, the feedback, and the review ask again for what failed. */
+  #loadAgain(): void {
+    for (const shown of this.renderRoot.querySelectorAll<
+      HTMLElement & Partial<Pick<ProvatiaItem, "loadAgain">>
+    >(
+      "provatia-item, provatia-test-feedback, provatia-modal-feedback, provatia-review",
+    )) {
+      // All but the item are plain elements until their code has loaded.
+      shown.loadAgain?.();
+    }
   }
 
   /** The built-in item renderer, which the `item` region holds. */
@@ -1543,6 +1533,7 @@ export class ProvatiaPlayer extends LitElement {
             <provatia-timers
               .timers=${snapshot?.timers ?? []}
               .deliveryEnd=${snapshot?.untilDeliveryEnd}
+              .place=${title ?? numbers}
               .warningMinutes=${snapshot?.timeWarningMinutes}
               .locale=${locale}
             ></provatia-timers>

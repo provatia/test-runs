@@ -28,7 +28,7 @@ import { untilIdle } from "./lib/idle.ts";
 const BASELINE = new URL("baseline.md", import.meta.url);
 
 /** How long the computer may take to come to rest after a check. */
-const REST_SECONDS = 300;
+const MAX_REST_SECONDS = 300;
 
 const CHECKS: Readonly<Record<string, Check>> = {
   operations,
@@ -94,12 +94,12 @@ for (const [name, check] of checks) {
   console.log(`\n${name}`);
   try {
     if (!values.short) {
-      await untilIdle(REST_SECONDS);
+      await untilIdle(MAX_REST_SECONDS);
     }
     const measurements = await measure(check, values.short);
     if (!values.short) {
       // Work that began meanwhile may have made the measurements its own.
-      await untilIdle(REST_SECONDS);
+      await untilIdle(MAX_REST_SECONDS);
       writeFileSync(
         BASELINE,
         recorded(readFileSync(BASELINE, "utf8"), measurements, condition),

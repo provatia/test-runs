@@ -18,14 +18,18 @@ A format sheet SHALL state the edition of its testing programme, the hosts on wh
 - **THEN** the check fails, naming the sheet and the value
 
 ### Requirement: Format sheet states the tasks
-Where the owner shows the tasks of its testing programme, the format sheet SHALL state them: the kind of each question, the number of its options or gaps, what a candidate is given to answer it, and which questions share a passage, a recording, or a schedule. The numbers of questions of a section's kinds, and those of its groups, SHALL each add up to the section's.
+Where the owner shows the tasks of its testing programme, the format sheet SHALL state them: the kind of each question, the number of its options or gaps, what a candidate is given to answer it, and which questions share a passage, a recording, or a schedule. A sheet that lacks the number of options, the most words, or the seconds of an answer, or the length of a passage, SHALL be refused. The numbers of questions of a section's kinds, and those of its groups, SHALL each add up to the section's.
+
+#### Scenario: Task without its number
+- **WHEN** the format sheet of TKA states a question of several answers, and not the number of its options
+- **THEN** the reference simulation is not written, and the check fails, naming the question
 
 #### Scenario: Groups that leave a question out
 - **WHEN** a format sheet states 50 questions for a section and groups of 10, 11, 11, 10, and 7 that each share a passage
 - **THEN** the reference simulation is not written, and the check fails, naming the section
 
 ### Requirement: Maxima follow from the questions
-The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give in each form of the test, unless it sums every section and candidates choose among them. A table that converts a score SHALL lead from the minimum of its scale to its maximum within those points. The check SHALL fail where a maximum is another, naming it with both numbers.
+The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give in each form of the test. A total of every section SHALL have none where candidates choose among them. A table that converts a score SHALL lead from the minimum of its scale to its maximum within those points. The check SHALL fail where a maximum is another, naming both numbers.
 
 #### Scenario: Number of questions copied wrongly
 - **WHEN** the format sheet of SKD CPNS states 34 questions of TIU, 5 points for a right answer, and a maximum of 175
@@ -43,6 +47,24 @@ The maximum that a format sheet states of a section SHALL be the most its questi
 - **WHEN** the format sheet of UKBI Adaptif states a scale of 251 to 800 for its 105 points, and a table whose best row gives 725 from 95 points on
 - **THEN** the check fails, naming the score, its scale, and its points
 
+#### Scenario: Total of chosen subjects
+- **WHEN** the format sheet of TKA states a maximum of 145 for the total of the subjects that a candidate takes
+- **THEN** the check fails, since each choice of subjects has a maximum of its own
+
+### Requirement: Least values within reach
+The least score of a pass or a level SHALL be no greater than the score can be, that of a route no greater than the points a candidate can have by then, and a least time no longer than the limit beside it. The check SHALL fail where one is, naming it with both numbers.
+
+#### Scenario: Pass mark that nobody reaches
+- **WHEN** the format sheet of SKD CPNS states a pass mark of 151 for TWK, whose greatest score is 150
+- **THEN** the check fails, naming TWK, the 151, and the 150
+
+### Requirement: Final score across stages
+Where a final score combines the test with other stages, whose scores staff enter, the percents by which each counts SHALL add up to 100, or the check fails. The reference simulation SHALL give a final score only while the score of each stage is from 0 to the greatest that the stage gives.
+
+#### Scenario: Stage score mistyped
+- **WHEN** staff enter 4400 as the SKD score of a candidate of SKB CPNS, of which 550 is the greatest, and then 440
+- **THEN** the candidate has no final score after the first, and has one after the second
+
 ### Requirement: Scale of an ability
 Where a format sheet states the least and the greatest score of the scale that an ability is placed on, a candidate of the reference simulation SHALL read the ability with the greatest. The check SHALL fail where a candidate with every answer right, or with none, would get a score outside that scale, naming the score and the scale, since the kernel takes no such score and the results could not be released.
 
@@ -51,8 +73,8 @@ Where a format sheet states the least and the greatest score of the scale that a
 - **THEN** the check fails, naming the score of Bahasa Indonesia and its scale
 
 #### Scenario: Ability read on its scale
-- **WHEN** a candidate of TKA, whose scale ends at 800, reads the ability 510.83 of Bahasa Indonesia
-- **THEN** it stands as 510.83 of 800
+- **WHEN** a candidate of TKA, whose scale ends at 800, reads the ability 235.55 of Bahasa Indonesia
+- **THEN** it stands as 235.55 of 800
 
 ### Requirement: Placeholder values
 A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be marked in its format sheet as a placeholder, with the reason and no citation, and the coverage matrix SHALL list each placeholder under its testing programme. A fact found only outside the owner's documents SHALL be recorded in `programmes/README.md` as unconfirmed, and SHALL be no value of a sheet and make no demand.
@@ -64,6 +86,13 @@ A value that a reference simulation needs and that the owner keeps to itself, su
 #### Scenario: Placeholder without a reason
 - **WHEN** a format sheet marks a value as a placeholder and gives no reason
 - **THEN** the check fails, naming the sheet and the value
+
+### Requirement: Shared values stand once
+A value that a sheet has in several places, or that the owner says several testing programmes share, SHALL stand in one place, to which the others refer. The check SHALL fail where a sheet gives the reason of a placeholder in two places.
+
+#### Scenario: Reason that holds for two values
+- **WHEN** a format sheet writes the reason of its time limit's placeholder again at the number of its questions
+- **THEN** the check fails, naming both places
 
 ### Requirement: Placeholder for a table of scaled scores
 A placeholder for a table of scaled scores of which the owner says nothing further SHALL be the straight line over the scale, in the steps the owner reports.
@@ -167,6 +196,13 @@ What the owner of a testing programme counts among no questions, a page of instr
 - **WHEN** a candidate of PTE Academic records the introduction that comes before Part 1 and goes on
 - **THEN** the introduction has a title and no number, and the first text to read aloud is question 1 of the 35 of Part 1
 
+### Requirement: One number for each question
+A question of a reference simulation SHALL name no number of its own in what it asks and in its explanation, since the player numbers it among those its candidate is given. Blanks, rows, and questions that stand together SHALL be named by their place there.
+
+#### Scenario: Question met by a choice of subjects
+- **WHEN** a candidate of TKA meets the first question of Fisika, the 189th of the reference simulation and the 99th of theirs
+- **THEN** the player numbers it 99, and the question itself names no number
+
 ### Requirement: Questions have the shape of the real tasks
 Each question of a reference simulation SHALL have the shape of the task its format sheet states: its interaction, its options or gaps, what the candidate sees and hears before answering, what it shares with the questions beside it, and its points. What is right in one part of a question of several answers or of statements SHALL tell nothing of what is right in another.
 
@@ -179,8 +215,8 @@ Each question of a reference simulation SHALL have the shape of the task its for
 - **THEN** the same passage stays beside each of them, and question 11 shows the next
 
 #### Scenario: Questions of several right answers
-- **WHEN** a candidate of TKA is sure of one of the two right options of four, or of one of the three statements of a table
-- **THEN** any of the other three options may be the second, and each other statement may be right or wrong, as the questions of the simulation have all six pairs and all eight ways to answer a table
+- **WHEN** a candidate of TKA is sure of one of the two right options of five, or of one of the three statements of a table
+- **THEN** any of the other four options may be the second, and each other statement may be right or wrong, as the questions of the simulation have all ten pairs and all eight ways to answer a table
 
 ### Requirement: Reference simulation holds nothing of the owner
 A reference simulation SHALL hold no question, passage, recording, image, or mark of the owner of its testing programme. Whatever takes one SHALL have the command write it first: the repository SHALL hold its format sheet alone.

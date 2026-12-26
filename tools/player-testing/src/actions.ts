@@ -277,9 +277,10 @@ function anchorOf(
  * states: with the pointer and by touch, by dragging the interaction's
  * object, `.object`, grabbed at its anchor, onto the point where it has
  * one, as a position object interaction does; otherwise by clicking or
- * tapping its surface, `.surface`, where the image shows the point; with
- * the keyboard, by moving the cursor the surface shows from the image's
- * centre with the arrow keys and pressing Enter.
+ * tapping its surface, `.surface`, or without one the overlay, whose
+ * hotspots take the press, where the image shows the point; with the
+ * keyboard, by moving the cursor the surface shows from the image's centre
+ * with the arrow keys and pressing Enter.
  */
 async function mark(
   interaction: HTMLElement,
@@ -287,7 +288,7 @@ async function mark(
   modality: Modality,
 ): Promise<void> {
   const overlay = partOf(interaction, OVERLAY_PART, "image");
-  const surface = partOf(interaction, SURFACE_PART, "surface of the image");
+  const surface = findThroughShadowRoots(interaction, SURFACE_PART) ?? overlay;
   const [, , width = 0, height = 0] = (overlay.getAttribute("viewBox") ?? "")
     .split(" ")
     .map(Number);
@@ -405,7 +406,11 @@ export async function perform(
   modality: Modality,
 ): Promise<void> {
   if (action.type === "open") {
-    await activate(supportControl(item, action.support, action.text), modality);
+    const control = supportControl(item, action.support, action.text);
+    // The player hides the control of a support that is not on.
+    if (control.checkVisibility()) {
+      await activate(control, modality);
+    }
     return;
   }
   if (action.type === "listen") {
@@ -453,13 +458,20 @@ export async function perform(
     case "type": {
       // A portable custom interaction shows its field in its frame.
       const frame = findThroughShadowRoots(interaction, "iframe");
-      await (frame instanceof HTMLIFrameElement
-        ? typeIntoFrame(frame, action.text, modality)
-        : typeInto(
-            partOf(interaction, "input, textarea", "field"),
-            action.text,
-            modality,
-          ));
+      if (frame instanceof HTMLIFrameElement) {
+        await typeIntoFrame(frame, action.text, modality);
+        return;
+      }
+      const fields = allThroughShadowRoots(
+        interaction.shadowRoot ?? interaction,
+        "input, textarea",
+      );
+      const field = fields[(action.string ?? 1) - 1];
+      if (field !== undefined) {
+        await typeInto(field, action.text, modality);
+      } else if (fields.length === 0) {
+        throw new Error(`the interaction ${action.interaction} shows no field`);
+      }
       return;
     }
     case "order":

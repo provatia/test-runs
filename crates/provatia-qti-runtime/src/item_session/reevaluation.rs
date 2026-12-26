@@ -106,7 +106,7 @@ impl ItemSession {
         delivered: &ItemContent,
         version: &ItemContent,
     ) -> Result<Self, ItemInputError> {
-        if version.item().is_adaptive() && self.further_attempts > 0 {
+        if version.item().is_adaptive() && !version.is_annulled() && self.further_attempts > 0 {
             return Err(ItemInputError::EarlierAttempts);
         }
         let template_defaults: BTreeMap<_, _> = self

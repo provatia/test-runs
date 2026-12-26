@@ -18,7 +18,6 @@ use utoipa::ToSchema;
 use super::Followed;
 use crate::api::kernel;
 use crate::examinations::entries::Entry;
-use crate::examinations::offered_test::tested;
 use crate::examinations::part_schedule::ScheduledPart;
 use crate::examinations::{Examination, breaks};
 use crate::id::OrganizationId;
@@ -48,7 +47,7 @@ impl TestOfEntry {
         document: Option<&PnpDocument>,
     ) -> Self {
         Self {
-            test: tested(examination),
+            test: examination.settings.tested(),
             seconds: entry.additional_seconds.clone(),
             // The kernel starts no attempt with a time it cannot read.
             additional: document

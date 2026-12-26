@@ -21,8 +21,14 @@ import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
 import { ItemPicker, type Taking } from "../picking/item-picker.tsx";
-import type { Contents } from "./contents.ts";
-import type { Change, DraftItem, Place, SectionName } from "./draft.ts";
+import type { Contents } from "../listed.ts";
+import type {
+  Change,
+  DraftItem,
+  DraftSection,
+  Place,
+  SectionName,
+} from "./draft.ts";
 import { ItemEntry } from "./item.tsx";
 import { NO_MEMBERS, type RefusedMembers } from "./refused.ts";
 
@@ -32,23 +38,36 @@ import { NO_MEMBERS, type RefusedMembers } from "./refused.ts";
  */
 const MANY = 10;
 
-/** What an item of an assembly is called: its title, once it is read. */
-function nameOf(item: DraftItem, contents: Contents): string {
-  return contents.get(item.item)?.title ?? item.item;
+/**
+ * What an item of an assembly is called: its title, once it is read, or
+ * `deleted` where the item bank has it no more.
+ */
+function nameOf(
+  { item }: DraftItem,
+  contents: Contents,
+  deleted: string,
+): string {
+  return contents.get(item)?.title ?? (contents.has(item) ? deleted : item);
 }
 
-/** The points of `items` together, where the item bank says those of each. */
+/**
+ * The points of `items` together, where the item bank says those of each: it
+ * says them of the latest version alone.
+ */
 function pointsOf(
   items: readonly DraftItem[],
   contents: Contents,
 ): number | undefined {
   let sum = 0;
-  for (const { item } of items) {
-    const points = contents.get(item)?.points;
-    if (points === undefined) {
+  for (const { item, version } of items) {
+    const content = contents.get(item);
+    if (
+      content?.points === undefined ||
+      (version !== undefined && version !== content.version)
+    ) {
       return undefined;
     }
-    sum += points;
+    sum += content.points;
   }
   return sum;
 }
@@ -85,6 +104,49 @@ export interface ItemsProps {
   readonly onFound: (items: readonly ListedContent[]) => void;
   /** Moves an item, which the section it goes to then announces. */
   readonly onItemMoved: (item: DraftItem, name: string, to: Place) => void;
+}
+
+/**
+ * Moves the items of `sections`, called `sectionNames`, with the form of an
+ * item, and says of the one last moved where it is, to the section it is in.
+ */
+export function useItemMoves(
+  sections: readonly DraftSection[],
+  sectionNames: readonly SectionName[],
+  change: (made: Change) => void,
+): {
+  readonly arrivalIn: (section: string) => Arrival | undefined;
+  readonly moveItem: ItemsProps["onItemMoved"];
+} {
+  const { assembly: words } = itemBankStrings.useStrings();
+  const [last, setLast] = useState<{
+    readonly section: string;
+    readonly arrival: Arrival;
+  }>();
+  const moveItem = useStableCallback(
+    (item: DraftItem, name: string, to: Place) => {
+      const target = sections[to.section];
+      if (target === undefined) {
+        return;
+      }
+      const others = target.items.filter(({ key }) => key !== item.key);
+      const place = Math.min(to.item, others.length);
+      const section = sectionNames[to.section]?.name ?? "";
+      change({ kind: "move item", item: item.key, to });
+      setLast({
+        section: target.key,
+        arrival: {
+          place,
+          text: words.movedToSection(name, place + 1, section),
+        },
+      });
+    },
+  );
+  return {
+    arrivalIn: (section) =>
+      last?.section === section ? last.arrival : undefined,
+    moveItem,
+  };
 }
 
 /**
@@ -127,7 +189,7 @@ const SectionItems = memo(function SectionItems({
       label={words.itemsOf(sectionNames[index]?.name ?? "")}
       items={items}
       itemKey={(item) => item.key}
-      itemName={(item) => nameOf(item, contents)}
+      itemName={(item) => nameOf(item, contents, words.deletedItem)}
       moveUpLabel={strings.order.moveUp}
       moveDownLabel={strings.order.moveDown}
       movedText={strings.order.movedTo}
@@ -148,7 +210,7 @@ const SectionItems = memo(function SectionItems({
           item={item}
           placeOf={placeOf}
           content={contents.get(item.item)}
-          name={nameOf(item, contents)}
+          name={nameOf(item, contents, words.deletedItem)}
           sectionNames={sectionNames}
           isOfMany={items.length > MANY}
           members={refused.get(item.key) ?? NO_MEMBERS}
@@ -206,7 +268,7 @@ export function ItemsEditor({
 
   // The button that removed an item went with it, and the one that moved
   // an item elsewhere went with the entry it was of: the focus goes to its
-  // like, or to the button that adds items where none is left.
+  // like, or to what adds items where none is left.
   useLayoutEffect(() => {
     if (focused.current !== undefined) {
       const { place, button } = focused.current;
@@ -215,14 +277,14 @@ export function ItemsEditor({
       if (list != null) {
         list.open = true;
       }
-      const entries = shown.current?.querySelectorAll("li") ?? [];
-      const entry = entries[Math.min(place, entries.length - 1)];
-      const buttons = (
-        entry?.querySelector(".staff-entry") ?? shown.current
-      )?.querySelectorAll("button");
-      moveFocus(() => {
-        [...(buttons ?? [])].at(entry === undefined ? 0 : button)?.focus();
-      });
+      const entry = [...(list?.querySelectorAll("li .staff-entry") ?? [])]
+        .slice(0, place + 1)
+        .at(-1);
+      const next =
+        entry === undefined
+          ? shown.current?.querySelector<HTMLElement>("button, input")
+          : [...entry.querySelectorAll("button")].at(button);
+      moveFocus(() => next?.focus());
     }
   }, [items, arrival]);
 
@@ -281,6 +343,7 @@ export function ItemsEditor({
         <ItemPicker
           label={words.pickerTitle(name)}
           level={level}
+          taken={taken}
           takingOf={takingOf}
           onAdd={(found) => {
             onFound(found);

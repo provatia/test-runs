@@ -71,7 +71,10 @@ test(
   "when the time of the question on screen ends in a linear part, the player shows the next and tells once that the time of the question ended",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startBriefQuestion();
+    const { candidateSessionToken } = await commands.startTimedQuestion(
+      "max-time",
+      3,
+    );
     const element = placePlayer(candidateSessionToken);
     await expect
       .poll(() => textOf(element, '[slot="prompt"]'))
@@ -82,7 +85,7 @@ test(
         timeout: LIMIT_WAIT_MILLISECONDS,
       })
       .toBe("Which planet is the largest?");
-    const ended = ENGLISH.strings.notices.ended("Red planet");
+    const ended = ENGLISH.strings.notices.ended("question 1");
     expect(noticesOf(element).filter((notice) => notice === ended)).toEqual([
       ended,
     ]);
@@ -92,12 +95,43 @@ test(
   },
 );
 
+/** player/shell#Move allowed once the minimum time has passed */
+test(
+  "a candidate held at a question for its minimum time is told when they can go on, and once they can, and the next question then opens",
+  { timeout: LIMIT_TEST_MILLISECONDS },
+  async () => {
+    const { candidateSessionToken } = await commands.startTimedQuestion(
+      "min-time",
+      10,
+    );
+    const element = placePlayer(candidateSessionToken);
+    const next = await whenShown(element, '[part="next"]');
+    (await whenShown(element, "input[data-choice-identifier]")).click();
+    next.click();
+    const notice = () => textOf(element, '[data-notice="minimum-time"]');
+    await expect
+      .poll(notice)
+      .toMatch(/^You can go on in \d+ seconds?, not before\.$/);
+    await expect
+      .poll(notice, { timeout: LIMIT_WAIT_MILLISECONDS })
+      .toBe(ENGLISH.strings.notices.moveAllowed);
+    next.click();
+    await expect
+      .poll(() => textOf(element, '[slot="prompt"]'))
+      .toBe("Which planet is the largest?");
+    expect(notice()).toBeUndefined();
+  },
+);
+
 /** player/shell#Press as the question changes */
 test(
   "a press as the time of a question ends chooses nothing of the question that took its place, and one a second later does",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startBriefQuestion();
+    const { candidateSessionToken } = await commands.startTimedQuestion(
+      "max-time",
+      3,
+    );
     const element = placePlayer(candidateSessionToken);
     await whenShown(element, "input[data-choice-identifier]");
     await expect
@@ -126,7 +160,10 @@ test(
   "Next pressed at a question whose time ends before its answer is read passes over no other question",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startBriefQuestion();
+    const { candidateSessionToken } = await commands.startTimedQuestion(
+      "max-time",
+      3,
+    );
     const requests = recordRequests();
     const element = placePlayer(candidateSessionToken);
     await whenShown(element, "input[data-choice-identifier]");

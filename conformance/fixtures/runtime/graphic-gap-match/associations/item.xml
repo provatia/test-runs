@@ -21,9 +21,9 @@
       <qti-gap-img identifier="Ring" match-max="1">
         <img src="ring.png" width="40" height="20" alt="A ring"/>
       </qti-gap-img>
-      <qti-associable-hotspot identifier="Earth" shape="circle" coords="100,100,60" match-max="1"/>
-      <qti-associable-hotspot identifier="Mars" shape="circle" coords="300,100,40" match-max="2"/>
-      <qti-associable-hotspot identifier="Saturn" shape="circle" coords="500,100,80" match-max="1"/>
+      <qti-associable-hotspot identifier="Earth" shape="circle" coords="100,100,60" hotspot-label="Earth" match-max="1"/>
+      <qti-associable-hotspot identifier="Mars" shape="circle" coords="300,100,40" hotspot-label="Mars" match-max="2"/>
+      <qti-associable-hotspot identifier="Saturn" shape="circle" coords="500,100,80" hotspot-label="Saturn" match-max="1"/>
     </qti-graphic-gap-match-interaction>
     <qti-graphic-gap-match-interaction response-identifier="GROUPS" max-associations="0">
       <qti-prompt>Place the rings on the planet that has them, and the moon on the dwarf planet.</qti-prompt>
@@ -34,8 +34,8 @@
       <qti-gap-img identifier="Charon" match-max="1">
         <img src="moon.png" width="20" height="20" alt="A moon"/>
       </qti-gap-img>
-      <qti-associable-hotspot identifier="Pluto" shape="circle" coords="80,100,40" match-max="1"/>
-      <qti-associable-hotspot identifier="Uranus" shape="circle" coords="220,100,60" match-max="1" match-group="Rings"/>
+      <qti-associable-hotspot identifier="Pluto" shape="circle" coords="80,100,40" hotspot-label="Pluto" match-max="1"/>
+      <qti-associable-hotspot identifier="Uranus" shape="circle" coords="220,100,60" hotspot-label="Uranus" match-max="1" match-group="Rings"/>
     </qti-graphic-gap-match-interaction>
   </qti-item-body>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>

@@ -43,10 +43,6 @@ async fn a_number_to_choose_that_no_right_answer_meets_is_refused() {
                 json!({ "choose": { "text": "Two at most." } }),
                 &["/choose/text"],
             ),
-            (
-                json!({ "choose": { "greatest": 2, "text": "a".repeat(201) } }),
-                &["/choose/text"],
-            ),
         ],
     );
     assert_refused(&cases).await;
@@ -166,10 +162,6 @@ async fn pairs_beyond_what_a_column_takes_or_a_table_holds_are_refused() {
             (
                 json!({ "as_pairs": false, "statements": both }),
                 &["/statements/1/right"],
-            ),
-            (
-                json!({ "as_pairs": false, "columns": options(6) }),
-                &["/columns"],
             ),
             (
                 json!({ "choose": { "greatest": 3 } }),
@@ -351,10 +343,6 @@ async fn a_place_without_a_name_or_outside_the_picture_is_refused() {
                 &["/places/1/corners"],
             ),
             (
-                json!({ "places": [place(json!({})), outline(json!(vec![[0, 0]; 101]))] }),
-                &["/places/1/corners"],
-            ),
-            (
                 json!({ "places": [place(json!({})), outline(json!([[0, 0], [1], [1, 41]]))] }),
                 &["/places/1/corners/1", "/places/1/corners/2"],
             ),
@@ -420,12 +408,7 @@ async fn a_part_that_no_question_holds_is_refused() {
 
 #[tokio::test]
 async fn a_look_that_the_answers_do_not_have_and_instructions_with_a_sound_are_refused() {
-    let kept: Vec<_> = (0..21).map(|at| format!("data-a{at}=1")).collect();
-    let cases: [(Value, &[&str]); 6] = [
-        (
-            request(&json!({ "look": { "kept": kept } })),
-            &["/look/kept"],
-        ),
+    let cases: [(Value, &[&str]); 5] = [
         (
             request(&json!({ "look": { "width": 5, "lines": 5 } })),
             &["/look/width", "/look/lines"],
@@ -463,10 +446,6 @@ async fn a_video_and_help_that_do_not_match_the_texts_are_refused() {
         "help": [explained],
     });
     let spoken = |video: Value| json!({ "videos": [video] });
-    let languages = ('a'..='u').map(|letter| format!("a{letter}"));
-    let translations: Vec<_> = languages
-        .map(|language| json!({ "language": language, "text": "<p>Orbit</p>" }))
-        .collect();
     let cases = cases(
         "one_answer",
         &shown,
@@ -512,11 +491,6 @@ async fn a_video_and_help_that_do_not_match_the_texts_are_refused() {
             (
                 json!({ "help": [{ "id": "orbit" }] }),
                 &["/help/0/explanation"],
-            ),
-            (json!({ "help": vec![explained; 51] }), &["/help"]),
-            (
-                json!({ "help": [{ "id": "orbit", "translations": translations }] }),
-                &["/help/0/translations"],
             ),
             (
                 json!({ "help": [{ "id": "video-1", "explanation": "<p>A path</p>" }] }),

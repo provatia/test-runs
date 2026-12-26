@@ -11,8 +11,8 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use provatia_kernel_client::{
-    Client, ContentDescription, CreateDelivery, Cursor, Delivery, DeliveryId, DeliveryQuery,
-    DeliveryState, ExternalScored, ProblemCode, RequestError, ReviewPolicy, TestId, TestQuery,
+    Client, CreateDelivery, Cursor, Delivery, DeliveryId, DeliveryQuery, DeliveryState,
+    ExternalScored, ListOrder, ProblemCode, RequestError, ReviewPolicy, TestId, TestQuery,
 };
 use provatia_lti::{
     DeepLinkingResponse, DeepLinkingSettings, Launch, LineItem, ResourceLinkItem, random_hex,
@@ -34,7 +34,7 @@ use crate::state::ToolState;
 pub(crate) const DEEP_LINK_PARAMETER: &str = "provatia_deep_link";
 
 /// What the picker's URL may ask for: the page of each list, and the text
-/// the tests' titles are searched for.
+/// the titles of both are searched for.
 #[derive(Debug, Deserialize)]
 pub(crate) struct PickerQuery {
     deliveries: Option<String>,
@@ -113,9 +113,11 @@ pub(crate) async fn picker(
     let test_cursor = query.tests.map(Cursor::from);
     let title = query.title.as_deref().filter(|title| !title.is_empty());
     let delivery_query = DeliveryQuery {
-        test: None,
         state: Some(DeliveryState::Open),
+        title,
+        order: ListOrder::NewestFirst,
         cursor: delivery_cursor.as_ref(),
+        ..DeliveryQuery::default()
     };
     let test_query = TestQuery {
         title,
@@ -332,14 +334,13 @@ async fn respond(
         .get_delivery(&binding.delivery)
         .await
         .map_err(|error| kernel_failure(pages, &error))?;
-    let description = kernel
-        .describe_content_version(&delivery.test, delivery.test_version)
+    let maximum = published_score::load_maximum_of(kernel, &delivery)
         .await
         .map_err(|error| kernel_failure(pages, &error))?;
     let item = ResourceLinkItem {
         title: Some(delivery.title),
         custom: BTreeMap::from([(DEEP_LINK_PARAMETER.to_owned(), deep_link.to_string())]),
-        line_item: line_item(&description),
+        line_item: maximum.and_then(LineItem::new),
     };
     return_items(state, pages, session, registration, &[item]).await
 }
@@ -370,14 +371,6 @@ async fn return_items(
     )
     .map_err(|error| fail(pages, "a deep linking response cannot be signed", &error))?;
     Ok(pages.deep_linking_response(&response))
-}
-
-/// The line item of a link to a delivery of the test version `description`
-/// describes: out of the maximum it declares for `SCORE`, when it declares
-/// one above 0, which Deep Linking 2.0, section 3.2, requires of a line
-/// item's `scoreMaximum`; none otherwise.
-fn line_item(description: &ContentDescription) -> Option<LineItem> {
-    published_score::maximum(description).and_then(LineItem::new)
 }
 
 /// The page for a failure of the tool, which is logged with `context`.

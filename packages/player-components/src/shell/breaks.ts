@@ -10,12 +10,13 @@ import { DIALOG } from "@provatia/tokens/parts/dialog";
 import { FLOATING } from "@provatia/tokens/parts/floating";
 import { FOCUS } from "@provatia/tokens/parts/focus";
 import { NOTICE } from "@provatia/tokens/parts/notice";
-import { moveFocus } from "@provatia/tokens/presses";
+import { ignoreSecondPress, moveFocus } from "@provatia/tokens/presses";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 
 import { LoadedWords } from "../locales/loaded-words.js";
 import type { BreakStrings } from "../locales/locale.js";
 import type { ShippedWords } from "../locales/selection.js";
+import { PAGE_HEADING_STYLES } from "./page-heading-styles.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import { clock, limitsShown, MINUTE_SECONDS } from "./time-left.js";
 import { QUICK_MILLISECONDS } from "./waits.js";
@@ -167,6 +168,7 @@ export class ProvatiaBreakControl extends BreakElement {
   #tell(isWanted: boolean): void {
     this.#close();
     this.dispatchEvent(new TakeBreakEvent(isWanted));
+    ignoreSecondPress();
   }
 
   protected override render() {
@@ -284,6 +286,7 @@ export class ProvatiaBreak extends BreakElement {
 
   static override styles = [
     TEXT_STYLES,
+    PAGE_HEADING_STYLES,
     FOCUS,
     BUTTON,
     NOTICE,
@@ -297,13 +300,6 @@ export class ProvatiaBreak extends BreakElement {
         display: grid;
         justify-items: start;
         gap: var(--provatia-semantic-space-gap-medium);
-      }
-      h2 {
-        margin: 0;
-        font-size: var(--provatia-semantic-font-size-heading);
-        font-weight: var(--provatia-semantic-font-weight-heading);
-        letter-spacing: var(--provatia-semantic-font-tracking-heading);
-        line-height: var(--provatia-semantic-font-line-height-heading);
       }
       .left {
         font-variant-numeric: tabular-nums;
@@ -346,7 +342,7 @@ export class ProvatiaBreak extends BreakElement {
     const testLeft = limitsShown(
       snapshot.timers,
       snapshot.untilDeliveryEnd,
-    ).find(({ name }) => name === undefined)?.seconds;
+    ).find(({ place }) => place === undefined)?.seconds;
     const times = isOver
       ? [
           // What a device without the kernel last knew stood still.
@@ -407,6 +403,7 @@ export class ProvatiaBreak extends BreakElement {
         @click=${() => {
           if (!this.busy) {
             this.dispatchEvent(new ReturnFromBreakEvent());
+            ignoreSecondPress();
           }
         }}
       >

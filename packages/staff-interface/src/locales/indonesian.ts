@@ -96,6 +96,8 @@ export const INDONESIAN: Strings = {
   tooManyRequests:
     "Terlalu banyak permintaan dari jaringan ini. Coba lagi setelah satu menit.",
   fileChanged: "Berkas ini berubah setelah dipilih. Pilih lagi.",
+  changedMeanwhile: (now) =>
+    `Ini ${now === undefined ? "diubah" : now === "" ? "dikosongkan" : `diubah menjadi “${now}”`} setelah Anda membukanya. Menyimpan akan menggantinya dengan isian Anda.`,
   problems: {
     administrator_required:
       "Hanya administrator yang boleh. Mungkin peran Anda berubah: muat ulang halaman ini.",
@@ -157,7 +159,7 @@ export const INDONESIAN: Strings = {
     password_too_common:
       "Kata sandi ini mudah ditebak: dipakai banyak orang, atau tersusun dari nama Anda, alamat email Anda, nama organisasi Anda, atau Provatia. Pilih yang lain.",
     precondition_failed:
-      "Ini sudah berubah setelah Anda membukanya, jadi perubahan Anda belum disimpan. Sekarang ditampilkan seperti adanya: periksa, lalu simpan lagi.",
+      "Ini sudah berubah setelah Anda membukanya, jadi perubahan Anda belum disimpan. Layar ini menampilkannya seperti adanya sekarang, dan isian Anda tetap ada: periksa, lalu simpan lagi.",
     precondition_required:
       "Perubahan ini dikirim tanpa data yang Anda lihat. Muat ulang halaman, lalu ulangi.",
     qti_identifier_in_use:
@@ -174,8 +176,7 @@ export const INDONESIAN: Strings = {
     response_not_reserved:
       "Jawaban ini tidak lagi pada Anda, jadi nilainya tidak dicatat.",
     response_not_settled:
-      "Jawaban ini belum dinilai, jadi skornya belum bisa dikoreksi.",
-    response_scored: "Jawaban ini sudah punya skor.",
+      "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa dikoreksi.",
     result_not_final:
       "Salah satu yang dipilih belum final lagi, jadi tidak ada yang dirilis. Lihat lagi daftarnya.",
     results_released:

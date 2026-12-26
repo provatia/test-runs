@@ -1,5 +1,5 @@
 {
-  "title": "In a simultaneous test part no item is scored until the part ends, each item allows one attempt, and every item is scored when the part ends",
+  "title": "In a simultaneous test part no item is submitted or scored until the part ends, each item allows one attempt, and every item is scored when the part ends",
   "features": ["T-4"],
   "sources": [
     {
@@ -9,11 +9,17 @@
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.8.2 Navigation and Submission",
+      "quote": "In simultaneous mode the candidate's responses are all submitted together at the end of the qti-test-part."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.2 Navigation and Submission",
       "quote": "In simultaneous mode, response processing cannot take place until the qti-test-part is complete so each item session passes between the interacting and suspended states only. By definition the candidate can take one and only one attempt at each item and feedback cannot be seen during the test."
     }
   ],
   "scenarios": [
     "qti/test-processing#Simultaneous submission",
+    "qti/test-processing#Submission of one item in a simultaneous part",
     "qti/test-processing#Second attempt at an item in a simultaneous part"
   ],
   "subject": {
@@ -47,6 +53,22 @@
           "RESPONSE": {
             "base": {
               "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
             }
           }
         }

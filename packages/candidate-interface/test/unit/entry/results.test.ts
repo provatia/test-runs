@@ -7,7 +7,7 @@ import type {
 } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
-import { type DocumentRequest } from "../../../src/entry/views.ts";
+import { reportDocument } from "../../../src/entry/api.ts";
 import {
   ACCESS,
   AT_COMPLETION,
@@ -21,12 +21,17 @@ import {
   ok,
   reading,
   refused,
+  RELEASED,
   RESULT,
   RESULTS,
   settle,
+  swallowRequests,
   tab,
   useFlowTimers,
 } from "./support.ts";
+
+/** What a page in Indonesian asks of the document of a report. */
+const PRINTED = { language: "id", time_zone: "Asia/Jakarta" } as const;
 
 useFlowTimers();
 
@@ -42,56 +47,58 @@ test("a closed examination shows released results, and that it is closed otherwi
   withdrawn.endpoints.results.mockResolvedValueOnce(
     refused(409, "results_not_released"),
   );
-  await withdrawn.flow.enter("7K3M-9QX2-T4HW");
+  withdrawn.endpoints.follow.mockResolvedValueOnce(ok(CLOSED));
+  void withdrawn.flow.enter("7K3M-9QX2-T4HW");
+  await vi.advanceTimersByTimeAsync(1000);
   expect(withdrawn.page()).toBe("closed");
 
   const released = tab();
   released.endpoints.enter.mockResolvedValueOnce(entered(readable));
   released.endpoints.results.mockResolvedValueOnce(ok(RESULTS));
   await released.flow.enter("7K3M-9QX2-T4HW");
-  expect(released.views).toEqual([
-    CHECKING,
-    {
-      page: "result",
-      name: "Ani Wulandari",
-      read: RESULTS,
-      unopened: undefined,
-    },
-  ]);
+  expect(released.views).toEqual([CHECKING, RELEASED]);
   expect(released.token()).toBeUndefined();
 });
 
 /** platform/results-release#Choice made in another browser */
-test("the access code of an entry whose result awaits its choice offers the result to keep or cancel, and that of a cancelled one says it is cancelled", async () => {
+test("the access code of an entry whose result awaits its choice offers the result to keep or cancel, and that of a cancelled one says it is cancelled, from the end of admission on", async () => {
   const held = tab();
   const completed = { ...CANCELLING, state: "completed" } as const;
-  held.endpoints.enter.mockResolvedValueOnce(
-    entered({ ...completed, result_choice: "open" }),
-  );
-  held.endpoints.choice.mockResolvedValueOnce(ok(RESULT));
-  await held.flow.enter("7K3M-9QX2-T4HW");
-  expect(held.views.at(-1)).toEqual({
-    ...OFFERED,
-    end: undefined,
-    endedAt: undefined,
-    allSaved: false,
-  });
+  // The results read already may be those of an earlier attempt.
+  for (const isReadable of [false, true]) {
+    held.endpoints.enter.mockResolvedValueOnce(
+      entered({
+        ...completed,
+        result_choice: "open",
+        results_readable: isReadable,
+      }),
+    );
+    held.endpoints.choice.mockResolvedValueOnce(ok(RESULT));
+    await held.flow.enter("7K3M-9QX2-T4HW");
+    expect(held.views.at(-1)).toEqual({
+      ...OFFERED,
+      end: undefined,
+      allSaved: false,
+    });
+  }
 
-  held.endpoints.enter.mockResolvedValueOnce(
-    entered({
-      ...completed,
-      examination_state: "closed",
-      result_choice: "cancelled",
-    }),
-  );
-  await held.flow.enter("7K3M-9QX2-T4HW");
-  expect(held.views.at(-1)).toEqual({
-    ...ENDED,
-    end: undefined,
-    endedAt: undefined,
-    allSaved: false,
-    chosen: "cancelled",
-  });
+  for (const state of ["published", "closed"] as const) {
+    held.endpoints.enter.mockResolvedValueOnce(
+      entered({
+        ...completed,
+        examination_state: state,
+        result_choice: "cancelled",
+      }),
+    );
+    await held.flow.enter("7K3M-9QX2-T4HW");
+    expect(held.views.at(-1)).toEqual({
+      ...ENDED,
+      end: undefined,
+      endedAt: undefined,
+      allSaved: false,
+      chosen: "cancelled",
+    });
+  }
 });
 
 /** platform/results-release#Code entered again after the attempt */
@@ -105,15 +112,15 @@ test("the access code of an entry whose result was released as its last attempt 
   expect(held.page()).toBe("result");
 });
 
-/** platform/candidate-interface#Second attempt of three */
 /**
  * platform/ranks#Result read before the ranks are computed
  * platform/candidate-interface#Rank computed after the page
  */
 test("a rank still to be computed is asked for again until it comes, four times at most, also after a review, and never while a mark is awaited", async () => {
   const readable = { ...CLOSED, results_readable: true };
-  const read = { ...RESULTS, rank_given_at: "2027-03-31T16:59:00Z" };
-  const ranked = { ...read, rank: { rank: 3, ranked: 812, attempt: "att_1" } };
+  const read = { ...RESULTS, rank_to_come: true };
+  const rank = { rank: 3, ranked: 812, attempt: "att_1" };
+  const ranked = { ...read, rank, rank_to_come: false };
   const shown = async (...answers: readonly CandidateResults[]) => {
     const { flow, endpoints, views } = tab();
     endpoints.enter.mockResolvedValueOnce(entered(readable));
@@ -144,6 +151,7 @@ test("a rank still to be computed is asked for again until it comes, four times 
   expect(awaited.endpoints.results).toHaveBeenCalledTimes(1);
 });
 
+/** platform/candidate-interface#Second attempt of three */
 test("a candidate who waits for another attempt is shown the results released of the earlier ones", async () => {
   const held = tab();
   const waiting = {
@@ -159,12 +167,7 @@ test("a candidate who waits for another attempt is shown the results released of
     page: "waiting",
     entry: waiting,
     isOffline: false,
-    earlier: {
-      page: "result",
-      name: "Ani Wulandari",
-      read: RESULTS,
-      unopened: undefined,
-    },
+    earlier: RELEASED,
   });
 });
 
@@ -258,32 +261,51 @@ test("a score report opens with the entry token the tab no longer keeps, and lea
 
 test("a score report's document is asked for with the entry token, and one not downloaded is said to be so, or asks for the access code", async () => {
   const { flow, views, endpoints, page } = await reading();
-  endpoints.report.mockResolvedValueOnce(
-    ok({ number: "7K3M9QX2T4HW8RNC" } as CandidateReport),
-  );
-  await flow.openReport("7K3M9QX2T4HW8RNC");
-  const view = views.at(-1);
-  if (view?.page !== "report") {
-    throw new Error("the report is shown");
-  }
+  const report = { number: "7K3M9QX2T4HW8RNC" } as CandidateReport;
+  endpoints.report.mockResolvedValueOnce(ok(report));
+  await flow.openReport(report.number);
+  const shown = { page: "report", report };
   const document = new Blob(["%PDF-"]);
-  const send = vi.fn<DocumentRequest>();
 
-  send.mockResolvedValueOnce(ok(document));
-  expect(await view.download(send)).toBe(document);
-  expect(send.mock.calls[0]?.[0]).toBe("ent_secret");
-  expect(views.at(-1)).toMatchObject({ isDownloadFailed: false });
+  endpoints.reportDocument.mockResolvedValueOnce(ok(document));
+  expect(await flow.downloadReport(PRINTED)).toBe(document);
+  expect(endpoints.reportDocument.mock.calls[0]?.slice(0, 3)).toEqual([
+    "ent_secret",
+    report.number,
+    PRINTED,
+  ]);
+  expect(views.slice(-2)).toEqual([
+    { ...shown, document: "awaited" },
+    { ...shown, document: undefined },
+  ]);
 
-  send.mockResolvedValueOnce(refused(503));
-  expect(await view.download(send)).toBeUndefined();
-  expect(views.at(-1)).toMatchObject({
-    page: "report",
-    isDownloadFailed: true,
-  });
+  endpoints.reportDocument.mockResolvedValueOnce(refused(503));
+  expect(await flow.downloadReport(PRINTED)).toBeUndefined();
+  expect(views.at(-1)).toEqual({ ...shown, document: "failed" });
 
-  send.mockResolvedValueOnce(refused(401, "unauthenticated"));
-  expect(await view.download(send)).toBeUndefined();
+  endpoints.reportDocument.mockResolvedValueOnce(
+    refused(401, "unauthenticated"),
+  );
+  expect(await flow.downloadReport(PRINTED)).toBeUndefined();
   expect(page()).toBe("entry");
+});
+
+test("a score report's document is asked for with the hashes of Safe Exam Browser, and is not downloaded where no answer comes for 30 seconds", async () => {
+  vi.stubGlobal("location", new URL("https://ujian.example.org/candidate/"));
+  vi.stubGlobal("SafeExamBrowser", {
+    security: { configKey: "c0", browserExamKey: "b0" },
+  });
+  swallowRequests();
+  const answer = reportDocument(
+    "ent_secret",
+    "7K3M9QX2T4HW8RNC",
+    PRINTED,
+    new AbortController().signal,
+  );
+  const headers = vi.mocked(fetch).mock.lastCall?.[1]?.headers as Headers;
+  expect(headers.get("Safe-Exam-Browser-Config-Key-Hash")).toBe("c0");
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(await answer).toMatchObject({ ok: false, status: 0 });
 });
 
 test("a score report that is not answered for, or whose page does not load, leaves the results, saying so", async () => {

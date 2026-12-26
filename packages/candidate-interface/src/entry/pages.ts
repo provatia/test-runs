@@ -160,6 +160,11 @@ export function entryPage(
     }`;
 }
 
+/** Says that an answer is awaited, once it has been for a second. */
+export function loading({ reading }: FirstStrings): TemplateResult {
+  return html`<p class="beside late" role="status">${reading}</p>`;
+}
+
 /**
  * A page that says `explanations` under `title`, with `action` if given.
  */

@@ -7,7 +7,12 @@
       <qti-value>B</qti-value>
     </qti-correct-response>
   </qti-response-declaration>
-  <qti-outcome-declaration identifier="POINTS" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>5</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="POINTS" cardinality="single" base-type="float" normal-maximum="1" normal-minimum="-1"/>
   <qti-item-body>
     <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
       <qti-prompt>What is 3 + 1?</qti-prompt>

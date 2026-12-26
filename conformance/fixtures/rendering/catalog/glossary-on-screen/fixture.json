@@ -1,5 +1,5 @@
 {
-  "title": "An active glossary-on-screen support shows the definition of the glossary card when the candidate opens it at the term that refers to its catalog",
+  "title": "An active glossary-on-screen support shows the definition of the glossary card when the candidate opens it at the term that refers to its catalog, and not that of a term left alone",
   "features": ["I-14", "A-15"],
   "sources": [
     {
@@ -37,6 +37,11 @@
     "shown": [
       {
         "text": "The path one body takes around another."
+      }
+    ],
+    "hidden": [
+      {
+        "text": "One turn of a body around its own axis."
       }
     ]
   }

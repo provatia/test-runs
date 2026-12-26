@@ -11,10 +11,9 @@ use provatia_platform::examinations::closing;
 use provatia_platform::id::ExaminationId;
 use provatia_platform::score_reports::{self, keys};
 use provatia_service::transactions::Transaction;
-use provatia_service_testing::content;
+use provatia_service_testing::{content, database_now};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::cohort_scores::standardised;
@@ -346,7 +345,7 @@ async fn a_key_is_revoked_as_a_report_it_signed_is_replaced() {
         .await
         .expect("the key is older");
     let mut rotating = impatient(&published).await;
-    let rotated_at = OffsetDateTime::now_utc() - time::Duration::minutes(2);
+    let rotated_at = database_now(pool).await - time::Duration::minutes(2);
     let newer = keys::insert(&mut rotating, &sealing_key(), organization, rotated_at)
         .await
         .expect("a report key");

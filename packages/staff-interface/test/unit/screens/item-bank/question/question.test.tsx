@@ -563,20 +563,38 @@ test("a question in parts asks each part on its own, which is moved, removed, an
     .toContain(ENGLISH.missingIn(4, ENGLISH.missing.text));
 });
 
+/** The row of `host` that begins with `name`, which says what it holds. */
+function rowOf(host: HTMLElement, name: string): HTMLElement {
+  const found = [...host.querySelectorAll("summary")].find((summary) =>
+    summary.textContent.startsWith(name),
+  );
+  if (found === undefined) {
+    throw new Error(`there is no row ${name}`);
+  }
+  return found;
+}
+
+test("the row of how many are chosen says the one number that was entered, or both", async () => {
+  const { host, labelled } = await open();
+  await userEvent.selectOptions(labelled(ENGLISH.kind), "several_answers");
+  const row = rowOf(host, ENGLISH.choose);
+  const says = () => row.textContent.slice(ENGLISH.choose.length);
+  expect(says()).toBe(ENGLISH.anyNumber);
+  await userEvent.click(row);
+  await userEvent.fill(labelled(ENGLISH.chooseLeast), "2");
+  expect(says()).toBe(ENGLISH.chosen("2", ""));
+  await userEvent.fill(labelled(ENGLISH.chooseGreatest), "3");
+  expect(says()).toBe(ENGLISH.chosen("2", "3"));
+  await userEvent.fill(labelled(ENGLISH.chooseLeast), "");
+  expect(says()).toBe(ENGLISH.chosen("", "3"));
+});
+
 /** platform/questions#Options in two columns with letters */
 test("options are given letters and two columns behind one row, which says so, and a size that is no number is asked for again", async () => {
   const shown = await open();
   const { host, labelled } = shown;
   await write(shown);
-  const row = (name: string) => {
-    const found = [...host.querySelectorAll("summary")].find((summary) =>
-      summary.textContent.startsWith(name),
-    );
-    if (found === undefined) {
-      throw new Error(`there is no row ${name}`);
-    }
-    return found;
-  };
+  const row = (name: string) => rowOf(host, name);
   await userEvent.click(row(ENGLISH.look.title));
   await userEvent.selectOptions(
     labelled(ENGLISH.look.labels),
@@ -634,7 +652,8 @@ function storePicture() {
 }
 
 /** platform/staff-interface/questions#Picture without a description and no right option */
-test("a picture without a description and no right option are two links, each to its field, which says what to enter", async () => {
+/** platform/staff-interface/questions#Spaces for a description */
+test("a picture without a description, or with spaces for one, and no right option are two links, each to its field, which says what to enter", async () => {
   storePicture();
   const { host, labelled, textOf, option } = await open();
   await userEvent.fill(textOf(ENGLISH.text), "Which planet is this?");
@@ -648,6 +667,7 @@ test("a picture without a description and no right option are two links, each to
     .toBe("/v1/question-files/root_1/file-1.png");
   const description = labelled(TEXT_EDITOR.describe(1, 1));
   expect(document.activeElement).toBe(description);
+  await userEvent.type(description, "  ");
   press(buttonOf(host, ENGLISH.save));
   await drawn();
   expect(document.activeElement?.textContent).toContain(ENGLISH.notSaved(2));
@@ -911,6 +931,30 @@ test.for(["question", "passage"])(
     );
   },
 );
+
+/** platform/staff-interface/questions#Further kind chosen while a picture is stored */
+test("a picture that is stored while its author looks for a further kind comes into the text, and what was opened stays open", async () => {
+  const stored = heldAnswer();
+  const requests = answerRequests((path) =>
+    path === "/v1/question-files" ? stored.answer : { data: [] },
+  );
+  const shown = await open();
+  const { host, labelled } = shown;
+  await write(shown);
+  const opened = host.querySelector("details");
+  opened?.querySelector("summary")?.click();
+  chooseFile(host.querySelector("#question-text"), "mars.png");
+  await expect.poll(requests).toContain("/v1/question-files");
+  const kind = labelled(ENGLISH.kind);
+  await userEvent.selectOptions(kind, ENGLISH.moreKinds);
+  await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
+  await stored.give({ root: "root_1", path: "file-1.png" }, { status: 201 });
+  await userEvent.selectOptions(kind, "several_answers");
+  await drawn();
+  expect(host.querySelector("#question-text img")).not.toBeNull();
+  expect(opened?.isConnected).toBe(true);
+  expect(opened?.open).toBe(true);
+});
 
 /** platform/questions#Text whose gaps are one question */
 test("a question asks whether each answer is one of its own only once it has two right answers", async () => {

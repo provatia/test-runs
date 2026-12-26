@@ -46,10 +46,6 @@ impl PlatformDatabase {
     /// transactions of an organisation, sorted, each without its parameters
     /// and the organisation it names, so that those of two operations
     /// compare.
-    ///
-    /// # Panics
-    ///
-    /// As [`Self::transactions_of`].
     pub(crate) async fn statements_of<T>(
         &self,
         operation: impl Future<Output = T>,
@@ -71,10 +67,6 @@ impl PlatformDatabase {
     /// those of the work the instance does beside them: the follower's,
     /// the listing of organisations and the claims of the queue, which it
     /// does every few seconds, and the reading of the API credential alone.
-    ///
-    /// # Panics
-    ///
-    /// As [`Self::transactions_of`].
     pub(crate) async fn count_of<T>(&self, operation: impl Future<Output = T>) -> (T, usize) {
         const BESIDE: [&str; 4] = [
             BESIDE_REQUESTS[0],
@@ -112,11 +104,6 @@ impl PlatformDatabase {
     /// instance ended while it ran, its requests' and the follower's, each as
     /// its statements without their parameters. The queue's work is put off
     /// for a day, so that no worker adds to them.
-    ///
-    /// # Panics
-    ///
-    /// Panics unless the database was made by
-    /// [`create_logged`](Self::create_logged), or if its log cannot be read.
     pub(crate) async fn transactions_of<T>(
         &self,
         operation: impl Future<Output = T>,
@@ -147,10 +134,6 @@ impl PlatformDatabase {
     /// times, with the values sent. It is the role's, since row-level
     /// security keeps a role from an index for an operator that may reveal a
     /// row.
-    ///
-    /// # Panics
-    ///
-    /// As [`Self::transactions_of`], or if a statement cannot be planned.
     pub(crate) async fn plans_of<T>(
         &self,
         organization: OrganizationId,
@@ -175,10 +158,6 @@ impl PlatformDatabase {
     /// `table` which its requests send in transactions of `organization`
     /// read, as their plans run with the values sent: those each scan
     /// returns and those it passes over, as `EXPLAIN ANALYZE` counts them.
-    ///
-    /// # Panics
-    ///
-    /// As [`Self::plans_of`].
     pub(crate) async fn rows_read_of<T>(
         &self,
         organization: OrganizationId,
@@ -276,23 +255,21 @@ impl PlatformDatabase {
     async fn hold_queue(&self) -> bool {
         sqlx::query(
             "INSERT INTO queued_work (organization_id, kind, due_at)
-             SELECT organization_id, 'expired_records', $1 + interval '1 day'
+             SELECT organization_id, 'expired_records', now() + interval '1 day'
              FROM organizations
              ON CONFLICT DO NOTHING",
         )
-        .bind(OffsetDateTime::now_utc())
         .execute(&self.pool)
         .await
         .expect("each organisation has a row");
         sqlx::query_scalar(
             "WITH held AS (
-                 UPDATE queued_work SET due_at = $2 + interval '1 day', claimed_until = $1
-                 WHERE claimed_until IS NULL OR claimed_until <= $2 OR claimed_until = $1
+                 UPDATE queued_work SET due_at = now() + interval '1 day', claimed_until = $1
+                 WHERE claimed_until IS NULL OR claimed_until <= now() OR claimed_until = $1
                  RETURNING kind)
              SELECT (SELECT count(*) FROM held) = (SELECT count(*) FROM queued_work)",
         )
         .bind(HELD_UNTIL)
-        .bind(OffsetDateTime::now_utc())
         .fetch_one(&self.pool)
         .await
         .expect("the queue is held")

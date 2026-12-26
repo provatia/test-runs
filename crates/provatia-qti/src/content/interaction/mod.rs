@@ -18,6 +18,7 @@ mod graphic;
 mod hottext;
 mod inline_choice;
 mod media;
+mod pairs;
 mod portable_custom;
 mod position_object;
 mod slider;
@@ -39,6 +40,7 @@ pub use graphic::{
 pub use hottext::{Hottext, HottextInteraction};
 pub use inline_choice::{InlineChoice, InlineChoiceInteraction, Label};
 pub use media::{Media, MediaInteraction};
+pub(crate) use pairs::{Pairs, unlimited};
 pub use portable_custom::{
     ContextVariable, InteractionMarkup, InteractionModule, InteractionModules,
     PortableCustomInteraction, Template, TemplateVariable,

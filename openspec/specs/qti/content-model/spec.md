@@ -104,6 +104,13 @@ The library SHALL reject a document of more than 100,000 elements and attributes
 - **WHEN** a document holds 33,333 elements of two attributes each inside its root, and one element more
 - **THEN** the library rejects the document with a located diagnostic at the last element
 
+### Requirement: Assets of a document
+The library SHALL reject a document that refers to more than 1,000 assets and stimuli together, each image candidate of a `srcset` counted, and a reference each time it is written, with a located diagnostic at the first past it: whoever opens the content is sent a URL for each. The largest number is 35 in a document of the `qti-examples` corpus, and 23 in one of the conformance fixtures.
+
+#### Scenario: Too many assets
+- **WHEN** an item refers to a stimulus, 999 images in one `srcset`, and one more in the `img` after it
+- **THEN** the library rejects the item with a located diagnostic at the `img`
+
 ### Requirement: Length of an identifier or a title
 The library SHALL reject an identifier of more than 1,024 bytes in UTF-8, which a database can index, where the `qti-examples` corpus has at most 58 characters, and a title of a test, a section, an item, or a stimulus of more than 1,024 characters.
 
@@ -158,6 +165,10 @@ The library SHALL reject a document with an inconsistent reference or variable t
 - **WHEN** an item declares two response variables with the same identifier
 - **THEN** the library rejects the item and identifies both declarations
 
+#### Scenario: Two weights of one identifier
+- **WHEN** an item reference of a test holds two `qti-weight` with the identifier `W`
+- **THEN** the library rejects the test and identifies both weights
+
 #### Scenario: Undeclared variable in an expression
 - **WHEN** response processing reads a variable the item does not declare
 - **THEN** the library rejects the item and identifies the expression
@@ -208,6 +219,32 @@ The library SHALL reject a `qti-match`, `qti-contains`, `qti-member`, or `qti-de
 #### Scenario: Comparison with a field of a record
 - **WHEN** response processing compares a field of a record with a string by `qti-match`
 - **THEN** the library reads the item
+
+### Requirement: Types of the values an operator takes
+The library SHALL reject an operator with an operand that gives only values of a cardinality or base type that the operator does not take (QTI 3.0.1 information model, section 2.11.3), a container of values of two base types, and a condition that is never a single boolean, and SHALL name what is taken and what is given. It SHALL admit an operand whose types the document does not tell, as it does in a rule, and one for which the operator has a result, as `qti-max` has NULL for a string.
+
+#### Scenario: Sum of a string
+- **WHEN** response processing holds a `qti-sum` of a string
+- **THEN** the library rejects the item with a located diagnostic, which names `qti-sum`, the cardinalities and base types it takes, and `single string`
+
+#### Scenario: Maximum of a string
+- **WHEN** response processing asks with `qti-is-null` for the `qti-max` of a float and a string
+- **THEN** the library reads the item, since the information model says that the maximum is NULL
+
+#### Scenario: Container of two base types
+- **WHEN** response processing puts an identifier and a string into one `qti-multiple`
+- **THEN** the library rejects the item with a located diagnostic, which names both base types
+
+#### Scenario: Number as a condition
+- **WHEN** the expression of a `qti-response-if`, of a `qti-template-constraint`, or of a test's `qti-pre-condition` is a float
+- **THEN** the library rejects the document with a located diagnostic at the expression
+
+### Requirement: Type of the value a lookup takes
+The library SHALL reject a `qti-lookup-outcome-value` whose expression gives only values that the lookup table of its outcome does not take: a match table takes a single integer, and an interpolation table a single integer, float, or duration (QTI 3.0.1 information model, Table 5.87.2).
+
+#### Scenario: Float looked up in a match table
+- **WHEN** response processing looks a float up in the `qti-match-table` of `GRADE`
+- **THEN** the library rejects the item with a located diagnostic at the rule, which names `GRADE`, `integer`, and `single float`
 
 ### Requirement: Variables named by a shared stimulus
 The library SHALL reject a shared stimulus whose content names a variable (interpretation INT-131): a stimulus declares none, and its content is "supplied in the same context for each of the Assessment Items that make use of it" (QTI 3.0.1 information model, section 4.3).
@@ -364,6 +401,28 @@ The library SHALL reject an order, graphic order, or position object interaction
 - **WHEN** a `qti-order-interaction` of two choices declares `min-choices="3"`
 - **THEN** the library rejects the item with a located diagnostic at the interaction
 
+### Requirement: Choices and pairs that a minimum asks for
+The library SHALL reject an interaction whose `max-choices` or `max-associations`, which is 1 where the QTI 3.0.1 XSD gives an absent one that default, is not 0 and less than its `min-choices` or `min-associations` (QTI 3.0.1 information model, Table 5.30.3: "min-choices must be less than or equal to the limit imposed by max-choices"), and an inline choice interaction whose `min-choices` is more than 1.
+
+#### Scenario: Several choices required without a maximum
+- **WHEN** a `qti-choice-interaction` declares `min-choices="2"` and no `max-choices`
+- **THEN** the library rejects the item with a located diagnostic at the interaction
+
+#### Scenario: Two inline choices required
+- **WHEN** a `qti-inline-choice-interaction` declares `min-choices="2"`
+- **THEN** the library rejects the item with a located diagnostic at the interaction
+
+### Requirement: Pairs that an answer can make
+The library SHALL reject an interaction that asks for more pairs than an answer to it can hold, as entry INT-085 of the interpretation record counts the two: by its `min-associations`, by the `match-min` of its choices, or by its `required` gaps, against its `max-associations` and the pairs that the `match-max` and the `match-group` of its choices allow.
+
+#### Scenario: More pairs required than the choices make
+- **WHEN** a `qti-associate-interaction` of four choices, each with a `match-max` of 1, declares `min-associations="2"`, and the `match-group` of one of them names no other choice
+- **THEN** the library rejects the item with a located diagnostic at the interaction
+
+#### Scenario: Required gaps beyond the maximum
+- **WHEN** a `qti-gap-match-interaction` of two gaps that are `required` declares `max-associations="1"`
+- **THEN** the library rejects the item with a located diagnostic at the interaction
+
 ### Requirement: Number of texts to enter
 The library SHALL reject an extended text interaction bound to a response variable of multiple or ordered cardinality that has no `max-strings`, one whose `min-strings` is more than its `max-strings`, and one bound to a variable of single or record cardinality, which holds one string, whose `min-strings` is more than 1 (QTI 3.0.1 information model, Tables 5.48.6 and 5.48.7: "The max-strings characteristic is required when the interaction is bound to a response variable that is a container").
 
@@ -371,12 +430,28 @@ The library SHALL reject an extended text interaction bound to a response variab
 - **WHEN** a `qti-extended-text-interaction` without `max-strings` is bound to a response variable of multiple cardinality
 - **THEN** the library rejects the item with a located diagnostic at the interaction
 
-### Requirement: No interaction in the feedback of an item that is not adaptive
-The library SHALL reject an item that is not adaptive in which a `qti-feedback-block` holds an interaction at any depth (QTI 3.0.1 information model, section 5.49: "A feedback element that forms part of a Non-adaptive Item must not contain an interaction object, either directly or indirectly").
+### Requirement: No interaction where a candidate cannot answer it
+The library SHALL reject a document in which an interaction stands, at any depth, in a `qti-rubric-block`, a `qti-modal-feedback`, or a `qti-test-feedback`, each of which "must not contain" one (QTI 3.0.1 information model, sections 5.120, 5.93, and 5.157), in a `qti-feedback-block` or a `qti-feedback-inline` of an item that is not adaptive (sections 5.49 and 5.52), or in a `qti-card`, a shared stimulus, or a rubric block of a test, as entry INT-138 of the interpretation record reads them.
 
 #### Scenario: Interaction in the feedback of an item that is not adaptive
 - **WHEN** a `qti-feedback-block` of an item without `adaptive="true"` holds a paragraph that holds a `qti-text-entry-interaction`
 - **THEN** the library rejects the item and identifies the interaction
+
+#### Scenario: Interaction in a rubric block
+- **WHEN** a `qti-rubric-block` of an item body, for the scorer, holds a paragraph that holds a `qti-text-entry-interaction`
+- **THEN** the library rejects the item and identifies the interaction
+
+#### Scenario: Interaction in modal feedback
+- **WHEN** a `qti-modal-feedback` holds a paragraph that holds a `qti-text-entry-interaction`
+- **THEN** the library rejects the item and identifies the interaction
+
+#### Scenario: Interaction in a shared stimulus
+- **WHEN** a paragraph of a shared stimulus holds a `qti-inline-choice-interaction`
+- **THEN** the library rejects the stimulus and identifies the interaction
+
+#### Scenario: Interaction in a rubric block of a test
+- **WHEN** a `qti-rubric-block` of a section holds a paragraph that holds a `qti-inline-choice-interaction`
+- **THEN** the library rejects the test and identifies the interaction
 
 ### Requirement: Place of a gap and a hottext
 The library SHALL reject a `qti-gap` outside a `qti-gap-match-interaction` and a `qti-hottext` outside a `qti-hottext-interaction` (QTI 3.0.1 information model, section 5.55: a gap "must only appear within a 'gapMatchInteraction'"; section 5.65: a hottext "is used within the content of an hotTextInteraction").
@@ -416,10 +491,14 @@ The library SHALL reject a test with a branch rule whose target the QTI 3.0.1 in
 - **THEN** the library reads the test and reports no violation
 
 ### Requirement: Branch to an item selected with replacement
-The library SHALL reject a test with a branch rule that targets an item reference its section selects with replacement (QTI 3.0.1 information model, section 5.98: "It is therefore an error to make such an item the target of a branch-rule").
+The library SHALL reject a test with a branch rule that targets an item reference whose section, or a section around that, selects with replacement (QTI 3.0.1 information model, section 5.98: "The use of selection with replacement enables two or more instances of an item referred to by the same assessment-item-ref to appear in the sequence of items for a test. It is therefore an error to make such an item the target of a branch-rule").
 
 #### Scenario: Branch to an item selected with replacement
-- **WHEN** a linear test part holds a section that selects 3 of its item references with replacement, and a branch rule in an earlier section targets one of those item references
+- **WHEN** a linear test part holds a section that selects 2 of its item references with replacement, and a branch rule in an earlier section targets one of those item references
+- **THEN** the library rejects the test and identifies the branch rule
+
+#### Scenario: Branch into a section selected with replacement
+- **WHEN** the section that selects with replacement holds a section, and the branch rule targets an item reference inside that one
 - **THEN** the library rejects the test and identifies the branch rule
 
 ### Requirement: Adaptive section beside sections
@@ -452,11 +531,15 @@ The library SHALL reject an area in percentages, of a `qti-inside` or of an area
 - **THEN** the library rejects the test and identifies the `qti-inside` and the `qti-map-response-point`
 
 ### Requirement: Item variable that a test names
-The library SHALL reject, in a test read with its items, an item variable that its item does not declare as the expression needs, and a template default that names no template variable of its item.
+The library SHALL reject, in a test read with its items, an item variable that its item does not declare as the expression needs, and a template default that names no template variable of its item, or gives it only values of another cardinality or base type (QTI 3.0.1 information model, Table 5.152.2: "a value with base-type and cardinality matching the declaration of the associated variable's qti-template-declaration").
 
 #### Scenario: Item variable a test reads
 - **WHEN** a test read with its item reads `I.NOPE`, which the item does not declare, the `duration` of the item, which is not time-dependent, and maps a response that declares no mapping, and a template default sets `SCORE`, an outcome variable
 - **THEN** the library rejects the test and identifies each
+
+#### Scenario: Template default of another type
+- **WHEN** a test read with its items gives `T`, an integer template variable of its item `J`, the value of `I.SCORE`, a float
+- **THEN** the library rejects the test with a located diagnostic at the reference to `J`, which names `T`, `single integer`, and `single float`
 
 ### Requirement: Section document read alone
 The library SHALL check the pre-conditions, branch rules, and template defaults of a section document, which read what the test that includes it declares, as it reads that test, and SHALL accept the section document read alone whatever they read.

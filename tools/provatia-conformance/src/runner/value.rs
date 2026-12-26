@@ -191,17 +191,6 @@ pub(super) fn single_number(value: &Value) -> Option<f64> {
     })
 }
 
-/// The identifiers of a list of strings or of a `list` value of identifiers.
-pub(super) fn identifiers(value: &Value) -> Option<Vec<String>> {
-    let items = value
-        .as_array()
-        .or_else(|| value.get("list")?.get("identifier")?.as_array())?;
-    items
-        .iter()
-        .map(|item| item.as_str().map(str::to_owned))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -8,6 +8,15 @@ import { ENGLISH } from "../../src/locales/english.ts";
 import { INDONESIAN } from "../../src/locales/indonesian.ts";
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
 
+/** Every text in English beside the one in Indonesian. */
+const PAIRS = [
+  ...pairs(ENGLISH, INDONESIAN),
+  ...pairs(ATTEMPT_STRINGS.en, ATTEMPT_STRINGS.id),
+  ...pairs(BOARD_STRINGS.en, BOARD_STRINGS.id),
+  ...pairs(COMMENT_STRINGS.en, COMMENT_STRINGS.id),
+  ...pairs(REPORT_STRINGS.en, REPORT_STRINGS.id),
+];
+
 /** platform/candidate-interface#Unknown code at home */
 test("only the pages that an invigilator serves speak of one", () => {
   const strays = [ENGLISH, INDONESIAN].flatMap((strings) => {
@@ -34,14 +43,15 @@ test("a candidate who was not let in is promised no use of a code that a withdra
   expect(promises).toEqual([]);
 });
 
+test("no text is left in English", () => {
+  const strays = PAIRS.filter(
+    ([english, indonesian]) => english === indonesian,
+  );
+  expect(strays).toEqual([]);
+});
+
 test("in Indonesian, a score is skor, a mark is nilai, and a result is neither", () => {
-  const strays = [
-    ...pairs(ENGLISH, INDONESIAN),
-    ...pairs(ATTEMPT_STRINGS.en, ATTEMPT_STRINGS.id),
-    ...pairs(BOARD_STRINGS.en, BOARD_STRINGS.id),
-    ...pairs(COMMENT_STRINGS.en, COMMENT_STRINGS.id),
-    ...pairs(REPORT_STRINGS.en, REPORT_STRINGS.id),
-  ].filter(
+  const strays = PAIRS.filter(
     ([english, indonesian]) =>
       (/\bnilai/i.test(indonesian) && !/\bmark/i.test(english)) ||
       (/\bskor/i.test(indonesian) && !/\bscore/i.test(english)),

@@ -67,9 +67,11 @@ pub struct Weight {
     pub identifier: Identifier,
     /// The factor.
     pub value: Lexical<f64>,
+    /// Where the weight was read from.
+    pub location: Location,
 }
 
-element!(Weight = "qti-weight" [identifier, value] {});
+element!(Weight at location = "qti-weight" [identifier, value] {});
 
 /// A `qti-template-default`: a value for a template variable of an item,
 /// computed by the test, that replaces the variable's default. In a linear

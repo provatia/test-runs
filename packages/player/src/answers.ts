@@ -52,10 +52,10 @@ function interactionKinds(markup: string): ReadonlyMap<string, string> {
 
 /**
  * Whether the candidate has answered the question on screen: as the kernel said
- * with the item, or by a response given since. One that holds the default its
- * author gave it, or is not touched, is no answer, and nor is the count of
- * plays of a recording in an item that holds an interaction of another kind
- * (interpretation INT-100 of the conformance suite).
+ * with the item, or by a response given since that it has not refused. One that
+ * holds the default its author gave it, or is not touched, is no answer, and
+ * nor is the count of plays of a recording in an item that holds an interaction
+ * of another kind (interpretation INT-100 of the conformance suite).
  */
 function isAnswered({ item, responses, saves }: Snapshot): boolean {
   if (item === undefined) {
@@ -69,9 +69,10 @@ function isAnswered({ item, responses, saves }: Snapshot): boolean {
       (isMediaAlone || kinds.get(response) !== "media") &&
       valuesIn(value) > 0 &&
       (wasAnswered ||
-        Object.hasOwn(saves, response) ||
         // A play is counted in its response, and given in no save.
-        value !== item.responses[response]),
+        (saves[response] === undefined
+          ? value !== item.responses[response]
+          : saves[response] !== "refused")),
   );
 }
 

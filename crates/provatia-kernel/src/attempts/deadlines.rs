@@ -94,12 +94,14 @@ impl Queue for Deadlines {
 }
 
 /// Makes the queue hold `deadline` as the deadline of the attempt
-/// `attempt` of `tenant`, unclaimed and with no failure counted, or no row
-/// when it is `None`.
+/// `attempt` of `tenant`, changed as of `now`, unclaimed and with no failure
+/// counted, or no row when it is `None`. A deadline that came due since `now`
+/// stays, and the worker finds what is due then: applying the end of a
+/// delivery sets one, and waits for no change under way.
 pub(super) async fn update(
     transaction: &mut Transaction,
-    tenant: TenantId,
-    attempt: AttemptId,
+    (tenant, attempt): (TenantId, AttemptId),
+    now: OffsetDateTime,
     deadline: Option<OffsetDateTime>,
 ) -> Result<(), sqlx::Error> {
     match deadline {
@@ -107,15 +109,26 @@ pub(super) async fn update(
             sqlx::query(
                 "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at) VALUES ($1, $2, $3)
                  ON CONFLICT (tenant_id, attempt_id)
-                 DO UPDATE SET due_at = excluded.due_at, claimed_until = NULL, processing_failures = 0",
+                 DO UPDATE SET due_at = excluded.due_at, claimed_until = NULL, processing_failures = 0
+                 WHERE attempt_deadlines.due_at <= $4 OR attempt_deadlines.due_at > clock_timestamp()",
             )
             .bind(tenant)
             .bind(attempt)
             .bind(due_at)
+            .bind(now)
             .execute(&mut **transaction)
             .await?;
         }
-        None => delete(transaction, &[attempt]).await?,
+        None => {
+            sqlx::query(
+                "DELETE FROM attempt_deadlines
+                 WHERE attempt_id = $1 AND (due_at <= $2 OR due_at > clock_timestamp())",
+            )
+            .bind(attempt)
+            .bind(now)
+            .execute(&mut **transaction)
+            .await?;
+        }
     }
     Ok(())
 }

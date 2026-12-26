@@ -33,6 +33,7 @@ import StyleDictionary from "style-dictionary";
 import type { TransformedToken } from "style-dictionary/types";
 import { formattedVariables } from "style-dictionary/utils";
 
+import { compactCss } from "../../../scripts/bundles/compact-css.ts";
 import { type Variant, VARIANTS } from "../src/variants.ts";
 
 /** The token directory of the package. */
@@ -157,17 +158,6 @@ export async function resolvedTokens(
 }
 
 /**
- * The rules of the stylesheet `css`, without its comments and its layout,
- * which a script that carries them has no use for.
- */
-export function compact(css: string): string {
-  return css
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
  * The module of the part `name`, whose stylesheet is `css`: it exports the
  * rules as a constant named for the part.
  */
@@ -175,7 +165,7 @@ function partModule(name: string, css: string): string {
   const constant = name.toUpperCase();
   return `// Generated from src/parts/${name}.css by scripts/build.ts. Do not edit.
 export const ${constant} = new CSSStyleSheet();
-${constant}.replaceSync(${JSON.stringify(compact(css))});
+${constant}.replaceSync(${JSON.stringify(compactCss(css).trim())});
 `;
 }
 
@@ -204,7 +194,7 @@ if (import.meta.main) {
   }
   await writeFile(
     new URL("../src/built-stylesheet.ts", import.meta.url),
-    `// Generated from tokens/ by scripts/build.ts. Do not edit.\nexport const BUILT_STYLESHEET = ${JSON.stringify(compact(css))};\n`,
+    `// Generated from tokens/ by scripts/build.ts. Do not edit.\nexport const BUILT_STYLESHEET = ${JSON.stringify(compactCss(css).trim())};\n`,
   );
   const font = await readFile(
     new URL("../assets/formulas.woff2", import.meta.url),

@@ -75,6 +75,24 @@
   text-decoration: underline dotted;
 }
 
+/*
+ * Words in another language, and the name of that behind them or behind their
+ * paragraph: for the eye alone, since a screen reader is told the language.
+ */
+.staff-text-language > span {
+  border-block-end: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-default);
+}
+
+.staff-text [data-language]::after {
+  margin-inline-start: var(--provatia-semantic-space-gap-small);
+  color: var(--provatia-semantic-color-text-muted);
+  content: attr(data-language) / "";
+  font-size: var(--provatia-semantic-font-size-small);
+  /* Its letters move no full stop before it. */
+  unicode-bidi: isolate;
+}
+
 .staff-text [role="textbox"] > * {
   margin-block: 0 var(--provatia-semantic-space-gap-small);
 }
@@ -86,6 +104,17 @@
 .staff-text li > p,
 .staff-text :is(td, th) > p {
   margin: 0;
+}
+
+/* An item in one language has its number where that begins, as candidates see it. */
+.staff-text :is(ol, ul):dir(ltr) > li:has(> p[dir="rtl"]:only-child) {
+  direction: rtl;
+  margin-inline-start: var(--provatia-semantic-space-gap-section);
+}
+
+.staff-text :is(ol, ul):dir(rtl) > li:has(> p[dir="ltr"]:only-child) {
+  direction: ltr;
+  margin-inline-start: var(--provatia-semantic-space-gap-section);
 }
 
 .staff-text table {
@@ -126,8 +155,14 @@
   display: flex;
 }
 
-/* A picture as a thumbnail, since the words around it are what is written. */
+/*
+ * A picture as a thumbnail, since the words around it are what is written, on
+ * the white that candidates see it on.
+ */
 .staff-text [role="textbox"] img {
+  background: var(--provatia-semantic-color-surface-picture);
+  color: var(--provatia-semantic-color-text-on-picture);
+  forced-color-adjust: none;
   max-width: 100%;
   max-height: calc(4 * var(--provatia-semantic-size-target));
   vertical-align: bottom;

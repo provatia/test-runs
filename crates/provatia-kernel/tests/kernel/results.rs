@@ -34,18 +34,18 @@ fn item_uuid(id: &Value) -> Uuid {
 /// candidate answers with [`ANSWER`] and submits before ending the
 /// attempt, so that its result awaits a score.
 async fn essay_answered() -> CandidateAttempt {
-    let attempt = essay_submitted().await;
+    let attempt = essay_submitted(ESSAY).await;
     attempt.end().await;
     attempt
 }
 
-/// The attempt of [`essay_answered`] before its end.
-async fn essay_submitted() -> CandidateAttempt {
+/// The attempt of [`essay_answered`] before its end, whose item is `essay`.
+async fn essay_submitted(essay: &str) -> CandidateAttempt {
     let files: Vec<(String, Vec<u8>)> = provatia_service_testing::content::files()
         .into_iter()
         .map(|(name, bytes)| {
             if name == "items/item-1.xml" {
-                (name, ESSAY.as_bytes().to_vec())
+                (name, essay.as_bytes().to_vec())
             } else {
                 (name, bytes)
             }
@@ -139,8 +139,8 @@ async fn listed_attempts(client: &TenantClient, delivery: &str, query: &str) -> 
 
 /// Checks that the result of `attempt`, whose items `I1` and `I2` the
 /// candidate answered `ChoiceB` and `ChoiceC` and the API lists as `items`,
-/// is stored in its form as it now is, which an API field's renaming must
-/// not change.
+/// and whose item `I3` they never opened, is stored in its form as it now is,
+/// which an API field's renaming must not change.
 async fn assert_stored_form(attempt: &CandidateAttempt, items: &[Value]) {
     let (stored, stored_items): (Value, Value) =
         sqlx::query_as("SELECT content, items FROM result_revisions")
@@ -167,6 +167,7 @@ async fn assert_stored_form(attempt: &CandidateAttempt, items: &[Value]) {
             "version": 1,
             "scored_test_version": 1,
             "test_outcomes": score(2.0),
+            "unopened_items": { "I3": score(0.0) },
             "sections_cut_short": [],
         })
     );
@@ -237,7 +238,7 @@ async fn the_result_of_a_completed_attempt_holds_its_item_and_test_outcomes() {
     assert_eq!(
         presented,
         ["I1", "I2"],
-        "the item never presented is not in the result"
+        "the item never presented is none of them"
     );
     for (item, answer) in items.iter().zip(["ChoiceB", "ChoiceC"]) {
         let versions = (&item["delivered_version"], &item["scored_version"]);
@@ -396,7 +397,7 @@ async fn the_result_of_an_attempt_with_an_externally_scored_item_awaits_its_scor
 /// kernel/results#Essay given 0
 #[tokio::test]
 async fn a_result_names_of_each_item_the_outcomes_that_await_their_score() {
-    let attempt = essay_submitted().await;
+    let attempt = essay_submitted(ESSAY).await;
     attempt.move_from("I1", "next").await;
     attempt.end().await;
     let client = scorer(&attempt).await;
@@ -420,6 +421,49 @@ async fn a_result_names_of_each_item_the_outcomes_that_await_their_score() {
     );
     let first = format!("{current}/revisions/1");
     assert_eq!(awaited(&first).await, unmarked);
+}
+
+/// kernel/results#Essay scored by two criteria
+#[tokio::test]
+async fn a_result_names_the_score_that_adds_up_what_a_person_gives_until_all_is_given() {
+    let essay = processed_item_of(
+        "criteria",
+        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="CONTENT" cardinality="single" base-type="float" external-scored="human"/>
+  <qti-outcome-declaration identifier="LANGUAGE" cardinality="single" base-type="float" external-scored="human"/>"#,
+        r#"<qti-extended-text-interaction response-identifier="RESPONSE"/>"#,
+        r#"<qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="CONTENT"/><qti-variable identifier="LANGUAGE"/></qti-sum></qti-set-outcome-value>"#,
+    );
+    let attempt = essay_submitted(&essay).await;
+    attempt.end().await;
+    let client = scorer(&attempt).await;
+    let read = async || {
+        let path = format!("/v1/attempts/{}/result", attempt.id);
+        let item = client.get(&path).await.json()["items"][0].take();
+        json!([
+            item["awaiting_scores"],
+            item["unsettled_outcomes"],
+            item["outcomes"]["SCORE"]
+        ])
+    };
+    assert_eq!(
+        read().await,
+        json!([
+            ["CONTENT", "LANGUAGE"],
+            ["SCORE", "CONTENT", "LANGUAGE"],
+            float(0.0)
+        ])
+    );
+
+    supply(&client, &attempt, "CONTENT", float(3.0)).await;
+    assert_eq!(
+        read().await,
+        json!([["LANGUAGE"], ["SCORE", "LANGUAGE"], float(3.0)])
+    );
+
+    supply(&client, &attempt, "LANGUAGE", float(1.0)).await;
+    assert_eq!(read().await, json!([[], [], float(4.0)]));
 }
 
 /// kernel/results#Test whose outcome processing stopped
@@ -689,7 +733,7 @@ const MAPPED: &str = r#"<qti-set-outcome-value identifier="SCORE"><qti-map-respo
 
 /// A choice of Venus, Mars, and Jupiter, shown as A, B, and C, whose right one
 /// is Mars, which gives `points`.
-fn labelled_choice(identifier: &str, points: u32) -> String {
+pub(crate) fn labelled_choice(identifier: &str, points: u32) -> String {
     processed_item_of(
         identifier,
         &format!(
@@ -700,9 +744,8 @@ fn labelled_choice(identifier: &str, points: u32) -> String {
     )
 }
 
-/// The answers of `attempt`, which it ends.
+/// The answers of `attempt`, completed.
 async fn answers(attempt: &CandidateAttempt) -> Value {
-    attempt.end().await;
     let path = format!("/v1/attempts/{}/result/answers", attempt.id);
     let read = attempt.tenant.client.get(&path).await;
     assert_eq!(read.status, StatusCode::OK, "{}", read.text());
@@ -734,6 +777,7 @@ async fn the_answers_hold_the_label_chosen_the_right_one_and_the_items_never_ope
     let open = attempt.tenant.client.get(&path).await;
     assert_eq!(open.status, StatusCode::NOT_FOUND);
     attempt.save("I1", "save-1", 0, "Venus").await;
+    attempt.end().await;
 
     let answers = answers(&attempt).await;
 
@@ -773,11 +817,38 @@ async fn an_answer_that_earns_every_point_is_right_in_another_spelling() {
     attempt.item().await;
     let response = json!({ "RESPONSE": { "base": { "string": "mars" } } });
     attempt.save_responses("I1", "save-1", 0, &response).await;
+    attempt.end().await;
 
     let answers = answers(&attempt).await;
 
     assert_eq!(answers[0]["correct"], true, "{answers}");
     assert_eq!(answers[0].get("chosen_labels"), None);
+}
+
+/// kernel/results#Answer that a person marks
+#[tokio::test]
+async fn an_answer_that_a_person_marks_is_right_or_not_once_it_has_its_score() {
+    let essay = ESSAY.replace(
+        r#"base-type="string"/>"#,
+        &format!(
+            r#"base-type="string"><qti-correct-response><qti-value>{ANSWER}</qti-value></qti-correct-response></qti-response-declaration>"#
+        ),
+    );
+    let attempt = essay_submitted(&essay).await;
+    attempt.end().await;
+    let client = scorer(&attempt).await;
+    let is_right = async || answers(&attempt).await[0].get("correct").cloned();
+
+    let awaited = is_right().await;
+    supply(&client, &attempt, "SCORE", float(5.0)).await;
+    let given_all = is_right().await;
+    supply(&client, &attempt, "SCORE", float(3.0)).await;
+    let given_less = is_right().await;
+
+    assert_eq!(
+        (awaited, given_all, given_less),
+        (None, Some(json!(true)), Some(json!(false)))
+    );
 }
 
 /// kernel/results#Score accepted
@@ -1005,10 +1076,9 @@ async fn a_page_of_results_ends_before_they_take_more_than_8_mib() {
         let result = format!("/v1/attempts/{}/result", attempt.id);
         let mut result = client.get(&result).await.json();
         let members = result.as_object_mut().expect("a result is an object");
-        assert!(
-            members.remove("items").is_some(),
-            "the result has its items"
-        );
+        for left_out in ["items", "unopened_items"] {
+            assert!(members.remove(left_out).is_some(), "it has its {left_out}");
+        }
         expected.push(result);
     }
     for result in listed["data"].as_array().expect("a page has data") {

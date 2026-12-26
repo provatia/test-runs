@@ -36,33 +36,6 @@ export const ENGLISH = {
     withoutSafeExamBrowser:
       "If nothing opens, Safe Exam Browser is not installed on this computer: tell whoever gave you the code.",
   },
-  toEntry: "Enter a code again",
-  refused: {
-    title: "You were not let in",
-    explanation: "If you do not know why, ask whoever gave you the code.",
-  },
-  waitingElsewhere: {
-    title: "You are waiting on another page",
-    explanation:
-      "Your code was entered again, in another tab or on another device, and you are waiting there. If that was not you, tell whoever gave you the code.",
-  },
-  admissionOver: {
-    title: "This examination is no longer open",
-    explanation:
-      "If you took it, your answers are saved. If you did not, speak to whoever gave you the code.",
-  },
-  elsewhere: {
-    title: "Your examination goes on elsewhere",
-    explanation:
-      "It was opened on another device or in another browser, so this page no longer shows it. If that was not you, tell whoever gave you the code now.",
-  },
-  closed: {
-    title: "This examination is closed",
-    notReleased:
-      "The results are not released yet. Enter the same code again later.",
-    notShown:
-      "Its results are not shown here. Whoever gave you the code will tell you yours.",
-  },
   unanswered: {
     title: "This page could not be loaded",
     explanation:

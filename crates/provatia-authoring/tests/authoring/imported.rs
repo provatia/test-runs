@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use provatia_authoring::questions::choices::{HowMany, PointsFor, ScoredOption};
 use provatia_authoring::questions::help::{Help, SignedVideo, Translation};
+use provatia_authoring::questions::look::OptionLabels;
 use provatia_authoring::questions::one_answer::OneAnswer;
 use provatia_authoring::questions::passage::Passage;
 use provatia_authoring::questions::points::Points;
@@ -46,6 +47,47 @@ fn choice(attributes: &str) -> String {
            </qti-simple-choice>
          </qti-choice-interaction>"
     )
+}
+
+/// Who names the options of a question, and writes nothing, needs no more of
+/// an item than its options.
+#[test]
+fn an_item_that_no_question_keeps_whole_is_read_for_its_options() {
+    let options = choice("shuffle=\"true\" min-choices=\"1\"");
+    let laid_out = format!("<div class=\"row\"><p>Look up.</p><div>{options}</div></div>");
+    for shuffled in [&options, &laid_out].map(|body| imported("", body)) {
+        assert!(Question::read(&shuffled).is_err());
+        let (read, is_shuffled) = Question::read_only(&shuffled).expect("a question");
+        assert!(is_shuffled);
+        let Answers::OneAnswer(asked) = read.answers else {
+            panic!("one right option")
+        };
+        assert_eq!(asked.right, identifier("B"));
+        let named: Vec<_> = asked
+            .options
+            .iter()
+            .map(|option| option.option.text.title())
+            .collect();
+        assert_eq!(named, [Some("Venus".to_owned()), Some("Mars".to_owned())]);
+    }
+
+    let (in_order, is_shuffled) =
+        Question::read_only(&imported("", &choice(""))).expect("a question");
+    assert!(!is_shuffled && in_order.asked.look.labels.is_none());
+    let slider = "<qti-slider-interaction response-identifier=\"RESPONSE\" lower-bound=\"0\" upper-bound=\"9\"/>";
+    assert_eq!(Question::read_only(&imported("", slider)), None);
+}
+
+#[test]
+fn an_option_is_labelled_by_its_place() {
+    let labels = |labels: OptionLabels| [0, 1, 25, 26].map(|place| labels.label(place));
+    let some = |labels: [&str; 4]| labels.map(|label| Some(label.to_owned()));
+    assert_eq!(labels(OptionLabels::None), [const { None }; 4]);
+    assert_eq!(labels(OptionLabels::Numbers), some(["1", "2", "26", "27"]));
+    let [a, b, z, _] = some(["a", "b", "z", ""]);
+    assert_eq!(labels(OptionLabels::SmallLetters), [a, b, z, None]);
+    let [a, b, z, _] = some(["A", "B", "Z", ""]);
+    assert_eq!(labels(OptionLabels::CapitalLetters), [a, b, z, None]);
 }
 
 /// The document of a stimulus, with `language` among its attributes and
@@ -389,15 +431,6 @@ fn what_a_question_would_lose_is_named() {
                  </qti-correct-response></qti-response-declaration><qti-outcome-declaration",
             ),
             vec![element("p")],
-        ),
-        (
-            // One option may be chosen where nothing else is stated.
-            imported("", &choice("min-choices=\"2\""))
-                .replace("\"single\" identifier", "\"multiple\" identifier"),
-            vec![Obstacle::Invalid(
-                "max-choices is 1, less than min-choices, 2 (RULE INTERACTION 2Ba: Assertion 1)"
-                    .to_owned(),
-            )],
         ),
     ];
     for (document, expected) in cases {

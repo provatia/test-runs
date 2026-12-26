@@ -147,7 +147,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/references" | jq '.data[0] | {ki
 
 A test that holds it through a question set names the set in `through`, with the versions that the set's own latest version holds: a later version of a question reaches such a test once the set holds it, and the test is changed after that.
 
-`GET /v1/content/{content}/examinations`, with `content:read`, lists the published and closed examinations whose test holds a question, whatever version of the test each offers, the latest published first. Each has the `versions` of the question that score it, when it opens, how many of its entries have `started`, and how many have a `released` result. One with an earlier version takes the latest by a [rescoring](results.md#rescoring-an-examination), which also gives it to whoever starts afterwards:
+`GET /v1/content/{content}/examinations`, with `content:read`, lists the published and closed examinations whose test holds a question, whatever version of the test each offers, the latest published first. Each has the `versions` of the question that score it, when it opens, how many of its entries have `started`, how many have a `released` result, and whether the question is [`annulled`](results.md#annulling-a-question) there. One with an earlier version takes the latest by a [rescoring](results.md#rescoring-an-examination), which also gives it to whoever starts afterwards:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/examinations" | jq '.data[0] | {title, state, versions, started, released}'
@@ -159,13 +159,13 @@ staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/examinations" | jq '.data[0] | {
 
 ## Reading a content version
 
-`GET /v1/content/{content}/versions/{version}`, with `content:read`, answers with the version's QTI document, as `application/xml`, byte for byte as it was imported. The audit trail tells [who read](audit.md#reading-the-trail) a version of a question or a passage, here and wherever else the API answers with one:
+`GET /v1/content/{content}/versions/{version}`, with `content:read`, answers with the version's QTI document, as `application/xml`, byte for byte as it was stored. The audit trail tells [who read](audit.md#reading-the-trail) a version of a question or a passage, here and wherever else the API answers with one:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/versions/1" | cmp - content/examination/items/essay.xml
 ```
 
-`GET /v1/content/{content}/versions/{version}/description` describes the version without executing it: its `title`; its `outcomes`, in the order declared, each with its `minimum` and `maximum` when declared and, when it is scored externally, who scores it as `external_scored`, `human` or `external_machine`; its `question_kinds`, those of a test being the [kinds](#kinds-of-question) of its questions; whether it, or a question of a test, `declares_context`, a variable whose value a preview or an examination gives; its `vendor_extensions`, each element of its document whose behaviour a vendor defines, by its name as `kind` with its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace; its `misfit_rules`, each processing rule that never gives its `variable` a value, since it gives a value of the type `given` where the variable has the type `declared`, with its `line` and `column`; its `key_fault`, its `unmatched_keys`, and its `companion_materials`, as the [kernel's](../kernel-api/content.md#descriptions) gives them; and, for a test, its `structure`, as the [kernel's](../kernel-api/content.md) gives it: its test parts and their sections, with their time limits in seconds and the items each holds, so that a test is compared with the format of a testing programme before an examination offers it:
+`GET /v1/content/{content}/versions/{version}/description` describes the version without executing it: its `title`; its `outcomes`, in the order declared, each with its `minimum` and `maximum` when declared and, when it is scored externally, who scores it as `external_scored`, `human` or `external_machine`; its `question_kinds`, those of a test being the [kinds](#kinds-of-question) of its questions; whether it, or a question of a test, `declares_context`, a variable whose value a preview or an examination gives; its `vendor_extensions`, each element of its document whose behaviour a vendor defines, by its name as `kind` with its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace; its `key_fault`, its `unmatched_keys`, and its `companion_materials`, as the [kernel's](../kernel-api/content.md#descriptions) gives them; and, for a test, its `structure`, as the [kernel's](../kernel-api/content.md) gives it: its test parts and their sections, with their time limits in seconds and the items each holds, so that a test is compared with the format of a testing programme before an examination offers it:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/versions/1/description" | jq '{title, outcomes, question_kinds}'
@@ -212,7 +212,7 @@ Two options, statements, columns, choices of a gap, or words of a bank that read
 | `one_answer` | 2 to 20 `options`, each with an `id` that names it in a response and a `text` of one line; `right`, the `id` of the right one; and either `wrong_costs`, what a wrong answer takes away, or `points` in every option, in the place of the question's own |
 | `several_answers` | `options` as before; `right`, a list of 1 or more; `points_for`, `all` for the points where every choice is right, the default, `each` for the points of each right choice, of which a wrong one takes one away, or `each_right` for the points of each right choice alone; and `choose` |
 | `statements` | 1 to 20 `statements` and 2 to 5 `columns`, all with an `id` of their own and a `text`; `right`, a list of the one right column of each statement; `points_for`; and `choose`. With `as_pairs` as `true` they are shown as pairs to match in the place of a table: then there are up to 20 columns, and a statement may have several right ones. A column states as `takes` how many statements it takes, all of them when omitted |
-| `typed` | `answer`, `number` or `text`; 1 to 20 `accepted`, each a string: a number such as `"1384.5"`, which is typed with a point or a comma before its decimals, and may be with its thousands parted, as `1.384,5`, or a text of at most 200 characters, in any case and without the white space around it, to which the other form of its apostrophes, straight or curly, is added while there are fewer than 20; and `wrong_costs` |
+| `typed` | `answer`, `number` or `text`; 1 to 20 `accepted`, each a string: a number such as `"1384.5"`, which is typed with a point or a comma before its decimals, may be with its thousands parted, as `1.384,5`, and has at most 15 digits where it is whole, or a text of at most 200 characters, in any case, with one plain space between its words and none around them, to which the other form of its apostrophes, straight or curly, is added while there are fewer than 20; and `wrong_costs` |
 | `essay` | `least_words` and `greatest_words`, each optional; and `guide`, a text that markers read beside each response and candidates never do |
 | `spoken` | `prepare_seconds`, 0 to 600, and `speak_seconds`, 1 to 600; and `guide` |
 | `gaps` | [Gaps](#places-in-a-text) of its text, and what fills them |
@@ -423,7 +423,7 @@ A JPEG as cameras write it is reduced while it is read, and taken up to the boun
 
 A repeat with its [`Idempotency-Key`](conventions.md#idempotency) is answered with the place of the first.
 
-`GET /v1/question-files/{root}/{path}`, with `content:read`, reads a file in its media type:
+`GET /v1/question-files/{root}/{path}`, with `content:read`, reads a file in its media type, and answers 404 for the path of a document, such as that of a question:
 
 ```sh
 staff --output /dev/null --write-out '%{content_type}\n' \
@@ -444,7 +444,7 @@ A question set is items that several tests hold together and that are corrected 
 | `items` | 1 to 200 items in order, each an `item` and a `version`; without one, the latest at that moment |
 | `select` | How many of them, chosen at random for each attempt, are presented; all when omitted |
 | `shuffle` | Whether they are shuffled for each attempt; not when omitted |
-| `instructions` | A [text](#texts) without files that candidates read with each item |
+| `instructions` | A [text](#texts) without files that candidates read with each item, in the direction of its first letter |
 
 ```sh
 planets=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=item&limit=2" | jq '{title: "Planets", select: 1, items: [.data[] | {item: .id}]}')
@@ -457,14 +457,13 @@ jq '{version, title: .question_set.title, items: (.question_set.items | length)}
 { "version": 1, "title": "Planets", "items": 2 }
 ```
 
-A set that presents all of its items, each of which declares its maximum, is answered and listed with `points`, those they give together. This one presents one of its two, and has none.
+A set is answered and listed with `points`, the most to reach in it, where each of its items declares its maximum and the most is the same for every candidate.
 
-`GET /v1/question-sets/{section}`, with `content:read`, reads its latest version, or the one that `version` names, and `POST /v1/question-sets/{section}/versions` stores the whole of a changed one as the next version. A test holds the version it held. `GET /v1/question-sets/{section}/items` names the items of the latest version, or of the one that `version` names, each once, as `GET /v1/content` lists an item. Each version is recorded as `content.write`, with the event `content.versioned`:
+`GET /v1/question-sets/{section}`, with `content:read`, reads its latest version, or the one that `version` names, and `POST /v1/question-sets/{section}/versions` stores the whole of a changed one as the next version. A test holds the version it held. Each version is recorded as `content.write`, with the event `content.versioned`:
 
 ```sh
 changed=$(staff "$PROVATIA_PLATFORM_URL/v1/question-sets/$planets_id" | jq '.question_set | .shuffle = true')
 staff "$PROVATIA_PLATFORM_URL/v1/question-sets/$planets_id/versions" --json "$changed" | jq --exit-status '.version == 2' >/dev/null
-staff "$PROVATIA_PLATFORM_URL/v1/question-sets/$planets_id/items" | jq --exit-status '.items | length == 2' >/dev/null
 ```
 
 A section that was imported is no question set, and refused with 409 and `not_a_question_set`. An item or a version the item bank lacks is refused with 422, named by its place, as `/items/1`.
@@ -480,8 +479,8 @@ A section that was imported is no question set, and refused with 409 and `not_a_
 | `navigation_mode` | How a candidate moves through the items of each test part: `linear` or `nonlinear`. From one test part to the next they go forward alone |
 | `explanations_shown` | When a candidate reads the [explanation](#explanations-and-solutions) of each item: `after_test`, also when omitted, or `after_each_item` |
 | `time_limit_seconds`, `least_time_seconds` | 1 to 86,400; no limit of its own when omitted. No candidate ends the test before the least time, which is at most its limit |
-| `instructions` | A [text](#texts) without files that candidates read with each item |
-| `parts` | Its test parts, 1 to 50 in order, with at most 100 sections and 1,000 items in all |
+| `instructions` | A [text](#texts) without files that candidates read with each item, in the direction of its first letter |
+| `parts` | Its test parts, 1 or more in order, with at most 100 sections and 1,000 items in all |
 | A test part's `title`, `sections` | Its sections, 1 or more in order |
 | A test part's or a section's `rules` | What a candidate [may do](#rules-for-answering) at its items |
 | A test part's or a section's `qti_identifier` | Its own, which names the outcome of its score: never `SCORE`, `PASS`, nor that of another test part or section. The platform generates one unique within the test and its earlier versions otherwise, `P1` or `S1` and onwards |
@@ -489,7 +488,7 @@ A section that was imported is no question set, and refused with 409 and `not_a_
 | `scores_shown` | The scores that candidates [read](results.md#outcomes-candidates-read), an object: `total_label`, 1 to 100 characters, the label of the test's; and, by choice, `each`, `section` for that of each section by its title, or `topic` for that of each [topic](#topics), with a `without_topic_label`, 1 to 100 characters, for the items without one, required where the test holds one. When omitted, candidates read the test's score alone, or, with a pass mark, whether they passed alone |
 | `score_scale` | What the test's score is: `points`, also when omitted, or [`out_of_100`](#a-score-out-of-100) |
 | The test's or a section's `pass_score` | The least score with which a candidate passes, of at most 2 decimals and at most the score's maximum, where it has one |
-| The test's `pass_label` | The label, 1 to 100 characters, by which candidates read whether they passed: with a `pass_score`, and only with one |
+| The test's `pass_label` | The label, 1 to 100 characters, by which candidates read whether they passed, only with a `pass_score`; when omitted, "Passed" in the language of their pages |
 | A section's `title`, `items` | Its items in order, each an `item` and a `version`; without one, the latest at that moment, which the test keeps presenting |
 | A section's `shuffle`, `select` | Whether its items are shuffled, and how many of them, chosen at random for each attempt, are presented |
 | `question_set`, with `version`, `qti_identifier`, `pass_score` | In the place of a section, a [question set](#question-sets), once in a test, in the version named or its latest at that moment; the rest of a section is its own |
@@ -518,7 +517,7 @@ jq '{id, title, version}' <<<"$assembled"
 
 The answer is the [test](#the-tests) at `Location`, `/v1/tests/{test}`, and what it was assembled from is [its assembly](#revising-an-assembled-test).
 
-The test's outcome `SCORE` is the sum of the `SCORE`s of the items presented, unless it is [out of 100](#a-score-out-of-100), and the outcome named by the QTI identifier of each test part and section, the sum of those of the items presented in it, as `P1`, `MOONS`, and `S1` above. The maximum of each, which the test's [description](#reading-a-content-version) gives, is the sum of its items' declared maxima, when every one of them declares one and no section within it selects. The scores of `scores_shown` are declared for the view `candidate`, `SCORE` with its `total_label` as its `interpretation` and that of a section with its title, as `MOONS` above, and every other for no view. With a `pass_score`, the test declares the boolean outcome `PASS` directly after `SCORE`, for the view `candidate`, with the `pass_label` as its `interpretation`: true where every score with a `pass_score` reaches it. With `each` as `topic`, it declares after all others an outcome of each topic, `T1`, `T2`, and so on in the order in which its topics first occur, for the view `candidate` with the topic as its `interpretation`, and one of the items without a topic; they stay points where the test's score is converted. They are the topics that the items have at that moment: a later change of one reaches the next version of the test. Candidates read 20 outcomes of a test at most, so an assembly that would give them more is refused with 422, naming `/scores_shown`.
+The test's outcome `SCORE` is the sum of the `SCORE`s of the items presented, unless it is [out of 100](#a-score-out-of-100), and the outcome named by the QTI identifier of each test part and section, the sum of those of the items presented in it, as `P1`, `MOONS`, and `S1` above. The maximum of each, which the test's [description](#reading-a-content-version) gives, is the most points to reach in it, by the maxima its items declare. It has none where an item declares none, and where a section presents some of its items that are worth different points, so that one candidate can reach more than another. The scores of `scores_shown` are declared for the view `candidate`, `SCORE` with its `total_label` as its `interpretation` and that of a section with its title, as `MOONS` above, and every other for no view. With a `pass_score`, the test declares the boolean outcome `PASS` directly after `SCORE`, for the view `candidate`, with the `pass_label`, if any, as its `interpretation`: true where every score with a `pass_score` reaches it. With `each` as `topic`, it declares after all others an outcome of each topic, `T1`, `T2`, and so on in the order in which its topics first occur, for the view `candidate` with the topic as its `interpretation`, and one of the items without a topic; they stay points where the test's score is converted. They are the topics that the items have at that moment: a later change of one reaches the next version of the test. Candidates read 20 outcomes of a test at most, so an assembly that would give them more is refused with 422, naming `/scores_shown`.
 
 A `qti_identifier` that another test of the item bank has is refused with 409 and `qti_identifier_in_use`. An item or a version the item bank lacks is refused with 422 and `invalid_request`, named by its place, as `/parts/0/sections/1/items/0`. A request repeated with its `Idempotency-Key` assembles nothing and is answered with the test the first assembled. The test is stored in a root of its own that holds its items ([Items of other roots](../kernel-api/content.md#items-and-sections-of-other-roots)), and recorded as `content.assemble`, whose resource is written `<content>/versions/<n>`, with the event `content.versioned`.
 
@@ -596,18 +595,11 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id/assembly" \
 }
 ```
 
-`POST /v1/tests/{test}/versions`, with `content:write`, takes a revised assembly, whole, and creates the test's next version, which keeps the QTI identifier; the earlier versions stay as they were, and an item named without a version is taken in its latest again. It answers with the test, and names the version in `Location`, `/v1/content/{test}/versions/{version}`. A test that was imported or made from a [template](#test-templates) has no assembly, and both requests are refused with 409 and `test_not_assembled`:
+`POST /v1/tests/{test}/versions`, with `content:write`, takes a revised assembly, whole, and creates the test's next version, which keeps the QTI identifier; the earlier versions stay as they were, and an item named without a version is taken in its latest again. It answers with the test as of that version, also when a colleague has created a later one since, and names it in `Location`, `/v1/content/{test}/versions/{version}`. A test that was imported or made from a [template](#test-templates) has no assembly, and both requests are refused with 409 and `test_not_assembled`:
 
 ```sh
 revision=$(staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id/assembly" | jq '.assembly | .parts[0].sections[0].shuffle = true')
 staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id/versions" --json "$revision" | jq --exit-status '.version == 2' >/dev/null
-```
-
-`GET /v1/tests/{test}/assembly/items`, with `content:read`, names the `items` of that assembly and its `question_sets`, each once and in its order, as `GET /v1/content` lists them: with its title, its QTI identifier, and the number of its latest version, whichever version the assembly takes:
-
-```sh
-staff "$PROVATIA_PLATFORM_URL/v1/tests/$assembled_id/assembly/items" \
-  | jq --exit-status 'all(.items[]; .kind == "item" and .version >= 1)' >/dev/null
 ```
 
 ### Exchanging questions
@@ -645,7 +637,7 @@ jq '.parts[0].sections[0]' <<<"$placed"
 }
 ```
 
-`POST /v1/tests/{test}/question-exchanges`, with `content:write`, creates the next version of the test. It takes the `version` that was read and 1 to 1,000 `questions`, each a `place`, the `item` that takes it, and optionally a `version` of the item, its latest otherwise. It answers with the test, and names the version in `Location`. Examinations keep the version they were published with:
+`POST /v1/tests/{test}/question-exchanges`, with `content:write`, creates the next version of the test. It takes the `version` that was read and 1 to 1,000 `questions`, each a `place`, the `item` that takes it, and optionally a `version` of the item, its latest otherwise. It answers as a revision does. Examinations keep the version they were published with:
 
 ```sh
 exchange=$(jq --argjson question "$question" \
@@ -778,7 +770,7 @@ staff --request POST "$PROVATIA_PLATFORM_URL/v1/previews/$(jq --raw-output '.id'
 
 ## Exporting content
 
-`POST /v1/exports`, with `content:read`, answers with the QTI content package the kernel exports, as `application/zip`, of a test version, with the sections, items, and stimuli it pins, named as `{ "test": ..., "test_version": ... }`, or of a set of up to 100 item versions, with the stimuli they refer to, named as `{ "items": [{ "item": ..., "version": ... }] }`. Imported into the item bank of another organisation, the package creates the content it holds. A package holds at most 128 MiB, which two of the longest videos, or three of the longest sounds, already exceed: a request for more is refused with 422 and `invalid_request`. Its manifest states for each item what other programs search by: its interactions, who scores it, its topic, and [the rest that its document says](../kernel-api/content.md#exports). Each version the request names is recorded in the audit trail as `content.export`, whose resource is written `<content>/versions/<n>`:
+`POST /v1/exports`, with `content:read`, answers with the QTI content package the kernel exports, as `application/zip`, of a test version, with the sections, items, and stimuli it pins, named as `{ "test": ..., "test_version": ... }`, or of a set of up to 1,000 item versions, with the stimuli they refer to, named as `{ "items": [{ "item": ..., "version": ... }] }`. Imported into the item bank of another organisation, the package creates the content it holds. A package holds at most 128 MiB, which two of the longest videos, or three of the longest sounds, already exceed: a request for more is refused with 422 and `invalid_request`. Its manifest states for each item what other programs search by: its interactions, who scores it, its topic, and [the rest that its document says](../kernel-api/content.md#exports). Each version the request names is recorded in the audit trail as `content.export`, whose resource is written `<content>/versions/<n>`:
 
 ```sh
 test=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=test&title=mars" | jq --raw-output '.data[0].id')
@@ -796,11 +788,11 @@ items/moons.xml
 test.xml
 ```
 
-A version the item bank lacks is refused with 422 and `invalid_request`, naming the member that names it. A question found without a right answer is [annulled](results.md#annulling-a-question) by its export, a change of its document, and an import.
+A version the item bank lacks is refused with 422 and `invalid_request`, naming the member that names it.
 
 ## Deleting content
 
-`DELETE /v1/content/{content}`, with `content:write`, deletes a content object and every version of it, permanently, and answers with 204. Content in use stays: a test an examination offers, of any state, and content of which a test version or a delivery references a version, are refused with 409 and `content_in_use`, whose `referenced_by` names the `examinations` that use it, the `test_versions` that pin it, and the `deliveries` of the kernel that reference it and are no examination's, which another client of the tenant created. Content that a delivery whose removal is under way still references, such as a test whose preview just ended, is refused alike with an empty `referenced_by`, and can be deleted once the kernel has removed the delivery's data:
+`DELETE /v1/content/{content}`, with `content:write`, deletes a content object and every version of it, permanently, and answers with 204. Content in use stays, and its deletion is refused with 409 and `content_in_use`. `referenced_by` states what uses it: of a test, how many `examinations` offer it, in any state, or else the `deliveries` that another client of the tenant created of it; of other content, the `test_versions` that pin it, each with the title of its test. The examinations of a test are listed by `GET /v1/examinations?test=`. A preview keeps nothing: a deletion that only previews hold up ends them and is refused with nothing under `referenced_by`, and the same request succeeds a few seconds later, once the kernel has removed what they held:
 
 ```sh
 item=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=item&title=moons" | jq --raw-output '.data[0].id')
@@ -812,25 +804,16 @@ jq '.referenced_by' <<<"$refused"
 
 ```json
 {
-  "examinations": [
-    "exm_01mabnsjkre4ws4yawmnfhkjm9",
-    "exm_01mabnskqjer6tvmajsafta3js",
-    "exm_01mabnsmfjekebdx9nqervagae",
-    "exm_01mabnsmtzeybsw650ak1v7459",
-    "exm_01mabnsnp7ehs955mpy5cq9xzw",
-    "exm_01mabnspnpekfa5vaavkn5y4z7",
-    "exm_01mabnsrdve8daees3j05p6rw9",
-    "exm_01mapg3s6zf2wvq1m8x0k7d4ht"
-  ],
+  "examinations": 0,
   "test_versions": [
-    { "test": "tst_01mabnsjd4e6sbdg07vs31w2ss", "version": 1 },
-    { "test": "tst_01mabnsjd4e6sbdg07vs31w2ss", "version": 2 },
-    { "test": "tst_01mabnst39ebpv2pf9k5k0s5mv", "version": 1 },
-    { "test": "tst_01mabnst39ebpv2pf9k5k0s5mv", "version": 2 }
+    { "test": "tst_01mabnsjd4e6sbdg07vs31w2ss", "title": "Mars examination", "version": 1 },
+    { "test": "tst_01mabnsjd4e6sbdg07vs31w2ss", "title": "Mars examination", "version": 2 },
+    { "test": "tst_01mabnst39ebpv2pf9k5k0s5mv", "title": "Planets, assembled", "version": 1 },
+    { "test": "tst_01mabnst39ebpv2pf9k5k0s5mv", "title": "Planets, assembled", "version": 2 }
   ],
   "deliveries": []
 }
 ```
 
-The Mars test's versions pin the item, so the item stays while the test does; the kernel deletes a test with what its versions pin ([Deletion](../kernel-api/content.md#deletion)). A deletion is recorded as `content.delete`, with the event `content.deleted`; one the kernel does not answer is answered with 503 and `kernel_unavailable`, which leaves the content unless the kernel deleted it without the answer reaching the assessment platform; the queue then records the deletion within about 3 minutes. While a test's deletion is under way, an examination is neither created with the test nor given it, and the request is refused with 422 and `invalid_request`, naming `/test`.
+The Mars test's versions pin the item, so the item stays while the test does. A deletion takes the object it names and nothing else: the questions of a deleted test stay in the item bank, and can then be deleted themselves ([Deletion](../kernel-api/content.md#deletion)). A deletion is recorded as `content.delete`, with the event `content.deleted`; one the kernel does not answer is answered with 503 and `kernel_unavailable`, which leaves the content unless the kernel deleted it without the answer reaching the assessment platform; the queue then records the deletion within about 3 minutes. While a test's deletion is under way, an examination is neither created with the test nor given it, and the request is refused with 422 and `invalid_request`, naming `/test`.
 

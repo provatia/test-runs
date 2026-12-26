@@ -8,7 +8,7 @@
       <qti-prompt>Match two of the missions with the body each explored.</qti-prompt>
       <qti-simple-match-set>
         <qti-simple-associable-choice identifier="M" match-max="1">Mariner 4</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="L" match-max="1">Luna 2</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="L" match-max="2" match-group="R1 R2">Luna 2</qti-simple-associable-choice>
         <qti-simple-associable-choice identifier="V" match-max="1">Venera 7</qti-simple-associable-choice>
       </qti-simple-match-set>
       <qti-simple-match-set>

@@ -12,7 +12,10 @@
     </qti-set-template-value>
     <qti-set-template-value identifier="DRAWN"><qti-random-integer min="1" max="8"/></qti-set-template-value>
     <qti-template-constraint>
-      <qti-match><qti-variable identifier="DRAWN"/><qti-base-value base-type="integer">5</qti-base-value></qti-match>
+      <qti-gt><qti-variable identifier="DRAWN"/><qti-base-value base-type="integer">4</qti-base-value></qti-gt>
+    </qti-template-constraint>
+    <qti-template-constraint>
+      <qti-lt><qti-variable identifier="DRAWN"/><qti-base-value base-type="integer">6</qti-base-value></qti-lt>
     </qti-template-constraint>
   </qti-template-processing>
 </qti-assessment-item>

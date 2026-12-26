@@ -1,0 +1,30 @@
+{
+  "title": "Text appearance offered as an option can be put to use by the candidate",
+  "features": ["A-46"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-46 Activate-as-option",
+      "quote": "Assigning a feature or support to this set indicates that each feature must be made available to the user as an option to use, but the feature is not activated (the feature isn't actively in use) until requested by the user."
+    }
+  ],
+  "scenarios": ["player/accessibility#Size and colours chosen"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "viewportWidth": 1280,
+  "actions": [
+    {
+      "type": "recolor"
+    }
+  ],
+  "expect": {
+    "shown": [
+      {
+        "text": "Saturn has the widest rings of any planet.",
+        "recolored": true
+      }
+    ]
+  }
+}

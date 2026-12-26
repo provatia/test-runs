@@ -1,5 +1,5 @@
-//! Storing a question, a passage, a question set, or a test whose questions
-//! were exchanged in the kernel, once for the request that states it.
+//! What a question, a passage, a question set, or a test whose questions were
+//! exchanged is stored as: its kind, its place, and its document.
 
 use std::fmt::Display;
 use std::str::FromStr;
@@ -8,22 +8,17 @@ use provatia_api::fingerprint;
 use provatia_authoring::questions::passage::Passage;
 use provatia_authoring::questions::spoken::{MODULE, module_path};
 use provatia_authoring::questions::{Answers, Question};
-use provatia_kernel_client::{Client, PlacedItem, ProblemCode, RequestError, ResourceId, RootId};
+use provatia_kernel_client::{Client, PlacedItem, ProblemCode, RequestError, RootId};
 use provatia_qti::Identifier;
-use serde_json::json;
 
-use super::places::{Place, no_root};
-use crate::access::Scope;
+use super::places::Place;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, change_once};
 use crate::api::idempotency::Once;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::content::ContentKind;
 use crate::content::question_sets::{self, QuestionSet, StoredSet};
-use crate::id::OrganizationId;
-use crate::records::event_type::EventType;
-use crate::records::{AuditRecord, Event, unconfirmed};
+use crate::content::storing::{self, Document, WRITE};
 use crate::state::ApiState;
 
 /// Where a document is stored.
@@ -48,7 +43,7 @@ pub(crate) enum Written<'a> {
     /// identifier and its document.
     Instructions(&'a str, &'a str),
     /// A question set, as a section, whose items its root holds as placed,
-    /// with the points they give together.
+    /// with the most points to reach in it.
     QuestionSet(&'a QuestionSet, &'a [PlacedItem], Option<f64>),
     /// The document of a test whose questions were exchanged, which follows
     /// this version of it.
@@ -148,42 +143,24 @@ pub(crate) async fn store_module(
     }
 }
 
-/// The version that a request of `organization` which `once` repeats
-/// stored; `None` for a request that repeats no completed one.
-///
-/// # Errors
-///
-/// Returns the database's error, or refuses the key of another request.
-pub(crate) async fn earlier<I: FromStr>(
-    state: &ApiState,
-    organization: OrganizationId,
-    once: &Once,
-) -> Result<Option<(I, u32)>, ApiError> {
-    let version = once.earlier(state.pool(), organization).await?;
-    version.as_deref().map(named).transpose()
-}
-
 /// Stores the document of `written` at `target`, once for the request `once`
-/// of `authenticated`, asking the kernel with `client`, and records it.
-/// Returns the content object, the number of the version, and its place. A
-/// repeat of a request that failed on its way ends what that began, since the
-/// kernel answers each of its keys as before.
+/// of `authenticated`, asking the kernel with `client`, and records it, as
+/// [`storing::store`]. Returns the content object, the number of the version,
+/// and its place.
 ///
 /// # Errors
 ///
 /// Returns the failure of the kernel or of the database, or refuses the key
 /// of another request.
 pub(crate) async fn store<I: Copy + Display + FromStr>(
-    (state, client): (&ApiState, &Client),
+    asked @ (_, client): (&ApiState, &Client),
     authenticated: &Authenticated,
     once: &Once,
     (written, target): (Written<'_>, Target<I>),
 ) -> Result<((I, u32), Place), ApiError> {
     let organization = authenticated.organization();
     let kernel_key = |purpose: &str| once.kernel_key(organization, purpose);
-    let key = kernel_key("question");
-    let kind = written.kind();
-    let has_root = matches!(target, Target::New(Some(_)));
+    let root_named_by = matches!(target, Target::New(Some(_))).then_some("/root");
     let (content, place) = match target {
         Target::New(root) => {
             let root = match root {
@@ -196,94 +173,34 @@ pub(crate) async fn store<I: Copy + Display + FromStr>(
                         .id
                 }
             };
-            (None, Place::new(root, written.identifier(&key)))
+            let identifier = written.identifier(&kernel_key("question"));
+            (None, Place::new(root, identifier))
         }
         Target::NextVersion(content, place) => (Some(content), place),
-    };
-    let refusal = |error: &RequestError| {
-        if has_root && error.is_refused_with(&ProblemCode::InvalidRequest) {
-            no_root("/root")
-        } else {
-            kernel::document_refusal(error, &place.path)
-        }
     };
     if let Written::Question(question) = written {
         let key = kernel_key("question module");
         store_module(client, &place.root, question, &key)
             .await
-            .map_err(|error| refusal(&error))?;
+            .map_err(|error| storing::refusal(&error, root_named_by, &place.path))?;
     }
-    let document = written.document(&place.identifier);
-    let asked = async {
-        let place = (&place.root, place.path.as_str());
-        match content {
-            None => client.create_content(place, document, &key).await,
-            Some(content) => {
-                let content = ResourceId::from(content.to_string());
-                let next = (&content, written.follows());
-                client
-                    .create_content_version(next, place, document, &key)
-                    .await
-            }
-        }
+    let document = Document {
+        actions: WRITE,
+        kind: written.kind(),
+        of: content.map(|content| (content, written.follows())),
+        root: &place.root,
+        root_named_by,
+        path: &place.path,
+        qti_identifier: &place.identifier,
+        xml: written.document(&place.identifier),
     };
-    let about = content.map_or_else(|| organization.to_string(), |content| content.to_string());
-    let stored = unconfirmed::ask(
-        state.pool(),
-        organization,
-        authenticated.staff_actor(),
-        &key,
-        &AuditRecord::new("content.write_unconfirmed", &about),
-        asked,
-    )
-    .await?
-    .map_err(|error| refusal(&error))?;
-    let version = format!("{}/versions/{}", stored.id, stored.version);
-    let stored: (I, u32) = named(&version)?;
-    let stored = change_once(
-        &state.database,
-        organization,
-        authenticated.actor(),
-        Access::Scope(Scope::ContentWrite),
-        once,
-        async |transaction| {
-            unconfirmed::delete(transaction, &key).await?;
-            if let Some(set) = written.stored_set(stored.1, &place.identifier) {
-                let section = stored.0.to_string();
-                question_sets::insert(transaction, organization, &section, &set).await?;
-            }
-            let record = AuditRecord::new("content.write", &version);
-            let event = Event {
-                kind: EventType::ContentVersioned,
-                resource: stored.0.to_string(),
-                state: json!({
-                    "kind": kind,
-                    "qti_identifier": place.identifier,
-                    "version": stored.1,
-                }),
-            };
-            Ok((version, Changed::new(stored, record, vec![event])))
-        },
-        async |transaction, version| {
-            unconfirmed::delete(transaction, &key).await?;
-            named(&version)
-        },
-    )
-    .await?;
+    let keep = async |transaction: &mut _, (content, version): (I, u32)| {
+        if let Some(set) = written.stored_set(version, &place.identifier) {
+            let section = content.to_string();
+            question_sets::insert(transaction, organization, &section, &set).await?;
+        }
+        Ok(())
+    };
+    let stored = storing::store(asked, authenticated, once, document, keep).await?;
     Ok((stored, place))
-}
-
-/// The version of a content object that `version`, written
-/// `<content>/versions/<n>`, names, as the kernel answered or a stored
-/// idempotency key holds it.
-pub(in crate::content) fn named<I: FromStr>(version: &str) -> Result<(I, u32), ApiError> {
-    version
-        .split_once("/versions/")
-        .and_then(|(content, number)| Some((content.parse().ok()?, number.parse().ok()?)))
-        .ok_or_else(|| {
-            ApiError::internal(
-                "a version stored is not named as one",
-                [("version", json!(version))],
-            )
-        })
 }

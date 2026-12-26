@@ -1,5 +1,5 @@
 {
-  "title": "Outcome processing counts the items of a section, of a category, and of all but a category that are correct, incorrect, presented, responded to, and selected",
+  "title": "Outcome processing counts the items of a section, of a category, and of all but a category that are correct in each of their responses, incorrect in at least one, presented, responded to, and selected",
   "features": ["T-9", "S-7"],
   "sources": [
     {
@@ -91,7 +91,12 @@
         "responses": {
           "RESPONSE": {
             "base": {
-              "identifier": "A"
+              "identifier": "B"
+            }
+          },
+          "SECOND": {
+            "base": {
+              "identifier": "D"
             }
           }
         }
@@ -143,6 +148,11 @@
           "RESPONSE": {
             "base": {
               "identifier": "A"
+            }
+          },
+          "SECOND": {
+            "base": {
+              "identifier": "E"
             }
           }
         }

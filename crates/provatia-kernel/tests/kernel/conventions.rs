@@ -10,6 +10,7 @@ use crate::support::operations::EVERY_SCOPE;
 use crate::support::{Installation, Tenant};
 
 /// services/api-conventions#Validation failure
+/// services/api-conventions#Misspelt member
 #[tokio::test]
 async fn a_delivery_with_two_invalid_fields_is_refused_listing_both() {
     let (tenant, _) = planets().await;
@@ -36,7 +37,7 @@ async fn a_delivery_with_two_invalid_fields_is_refused_listing_both() {
         .client
         .post_json(
             "/v1/deliveries",
-            &json!({ "test_version": 1, "state": "open" }),
+            &json!({ "test_version": 1, "titel": "Mars" }),
             None,
         )
         .await;
@@ -52,7 +53,7 @@ async fn a_delivery_with_two_invalid_fields_is_refused_listing_both() {
         .collect();
     assert_eq!(
         fields,
-        [json!("/test"), json!("/state")],
+        [json!("/test"), json!("/titel")],
         "a missing and an unknown member are named"
     );
     assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));

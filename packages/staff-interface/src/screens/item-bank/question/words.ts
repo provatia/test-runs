@@ -1,5 +1,8 @@
 /** What a text of a question says and shows, read from its markup. */
-import { formulaOnOneLine } from "@provatia/player-components/formula-on-one-line";
+import {
+  formulaOnOneLine,
+  scriptOnOneLine,
+} from "@provatia/player-components/formula-on-one-line";
 
 /** The namespace of the markup, which the API's texts do not state. */
 export const XHTML = "http://www.w3.org/1999/xhtml";
@@ -19,8 +22,15 @@ export function rootOf(markup: string): Element {
   ).documentElement;
 }
 
-/** What `node` says, with `ofPicture` for each picture in it. */
-function saidBy(node: Node, ofPicture: (picture: Element) => string): string {
+/**
+ * What `node`, which follows the character `before`, says, with `ofPicture`
+ * for each picture in it.
+ */
+function saidBy(
+  node: Node,
+  ofPicture: (picture: Element) => string,
+  before = "",
+): string {
   if (!(node instanceof Element)) {
     return node instanceof Text ? node.data : "";
   }
@@ -36,9 +46,16 @@ function saidBy(node: Node, ofPicture: (picture: Element) => string): string {
     case "math":
       return formulaOnOneLine(node);
   }
-  const said = Array.from(node.childNodes, (child) =>
-    saidBy(child, ofPicture),
-  ).join("");
+  let said = "";
+  let last = before;
+  for (const child of node.childNodes) {
+    const next = saidBy(child, ofPicture, last);
+    said += next;
+    last = next.at(-1) ?? last;
+  }
+  if (node.localName === "sup" || node.localName === "sub") {
+    return scriptOnOneLine(node.localName, said, before);
+  }
   return node.matches(IN_LINES) ? said : `${said} `;
 }
 
@@ -172,7 +189,7 @@ function markedIn(root: Element, kind: PlaceKind): readonly Element[] {
  * The places of `kind` that `markup` marks, in its order. The same help may
  * stand for words in several, of which the first names it.
  */
-export function placesOf(
+export function markedPlacesOf(
   markup: string,
   kind: PlaceKind,
 ): readonly MarkedPlace[] {

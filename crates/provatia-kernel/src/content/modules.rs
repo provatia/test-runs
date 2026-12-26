@@ -21,11 +21,10 @@ use crate::id::{ItemId, RootId, TenantId};
 use crate::storage::{AssetObject, Storage};
 use crate::tenancy::authentication::Credential;
 
-/// The size of a module resolution file an item created through the API
-/// names: 1 MiB, far above the few lines of JSON that locate an
-/// interaction's modules, so that the files of one item are held in memory
-/// together.
-const MAX_RESOLUTION_FILE_BYTES: i64 = 1 << 20;
+/// The size of the module resolution files that an item created through the
+/// API names, which are held in memory together: 1 MiB, far above the few
+/// lines of JSON that locate an interaction's modules.
+const MAX_RESOLUTION_BYTES: i64 = 1 << 20;
 
 /// The assets of an item version's root a module is loaded from first and
 /// when that fails; one of them at least is given.
@@ -52,8 +51,9 @@ pub(crate) struct StoredLocation {
 /// # Errors
 ///
 /// Refuses a root the tenant does not have, a module resolution file that
-/// is none or is larger than [`MAX_RESOLUTION_FILE_BYTES`], and an item
-/// naming a module that no asset of the root resolves (`invalid_content`).
+/// is none, resolution files of more than [`MAX_RESOLUTION_BYTES`] together,
+/// and an item naming a module that no asset of the root resolves
+/// (`invalid_content`).
 pub(super) async fn read_submitted(
     credential: &Credential,
     storage: &Storage,
@@ -68,26 +68,20 @@ pub(super) async fn read_submitted(
     roots::require_root(&mut transaction, location.root).await?;
     let objects = list_objects(&mut transaction, location, &wanted).await?;
     transaction.commit().await?;
-    let oversized = objects
-        .iter()
-        .filter(|(_, (_, size))| *size > MAX_RESOLUTION_FILE_BYTES)
-        .map(|(path, _)| {
-            Invalid::file(
-                path.as_str(),
-                None,
-                "a module resolution file is larger than 1 MiB",
-            )
-        })
-        .collect::<Vec<_>>();
-    if !oversized.is_empty() {
-        return Err(ApiError::new(
-            Code::InvalidContent,
-            "the item names module resolution files larger than 1 MiB; errors lists them",
-        )
-        .with_errors(oversized));
-    }
+    let mut left = MAX_RESOLUTION_BYTES;
     let mut resolution_files = BTreeMap::new();
-    for (path, (object, _)) in objects {
+    for (path, (object, size)) in objects {
+        left -= size;
+        if left < 0 {
+            let detail = "the module resolution files the item names hold more than 1 MiB";
+            return Err(
+                ApiError::new(Code::InvalidContent, detail).with_errors([Invalid::file(
+                    path.as_str(),
+                    None,
+                    "the file that passes the 1 MiB",
+                )]),
+            );
+        }
         let bytes = storage.load_asset_bytes(credential.tenant, &object).await?;
         resolution_files.insert(path, bytes.into());
     }

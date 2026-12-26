@@ -80,6 +80,13 @@ A request with `invigilation:write` SHALL suspend every attempt in progress of a
 - **WHEN** an administrator suspends the attempts of the room "Lab 2" while 2 attempts are in progress there and 2 in "Lab 3", and resumes them
 - **THEN** the 2 attempts of "Lab 2" are suspended and then in progress again, and the 2 of "Lab 3" stay in progress throughout
 
+### Requirement: Examination suspended until it is resumed
+An examination whose every attempt a request suspended, bound to no room, SHALL stay suspended until one resumes every attempt, also once each was resumed by itself or with its room, and SHALL start no attempt until then (`specs/platform/admission` "Start refused"). The counts of its observation SHALL say so.
+
+#### Scenario: Everyone resumed one by one
+- **WHEN** an invigilator suspends an examination in which one candidate writes and another is admitted and has not started, and resumes the attempt of the first by itself
+- **THEN** the counts are 0 suspended and say that the examination is suspended, and the second starts only once the invigilator has resumed the examination
+
 ### Requirement: Attempt started in a suspension
 An attempt whose start the kernel makes while every attempt of its examination is suspended SHALL be suspended with them, and its candidate SHALL receive no candidate session token until the kernel has suspended it. Where the kernel cannot be reached, the assessment platform SHALL ask for the suspension again, as background work and at the candidate's next request, until the examination is resumed.
 
@@ -150,8 +157,19 @@ A request with `invigilation:write` SHALL terminate the open attempt of an entry
 - **WHEN** an invigilator terminates, for a second telephone, an attempt in which 12 of 20 items have a saved response
 - **THEN** the attempt is completed, its result holds the 12 responses, and the entry is `completed`
 
+### Requirement: Intervention whose answer is lost
+Where the kernel's answer to a suspension, a resumption, a grant of time, or a termination is lost, the assessment platform SHALL find out within 3 minutes, or once the kernel answers again, whether the kernel carried it out. It SHALL record one that was carried out for who asked for it, the report giving it the time it was asked for, and SHALL ask for no other again. A termination that was not carried out SHALL count as none, whatever ended the attempt.
+
+#### Scenario: Suspension whose answer is lost
+- **WHEN** the kernel suspends an attempt for an invigilator, its answer is lost, and the invigilator resumes the attempt a minute later
+- **THEN** within 3 minutes the audit trail holds the suspension, with the invigilator as its actor, and the report lists it before the resumption
+
+#### Scenario: Termination that never reached the kernel
+- **WHEN** the termination that an invigilator asks for never reaches the kernel, and the examination closes a minute later, which completes the attempt
+- **THEN** the report lists no termination, and the attempt has a rank
+
 ### Requirement: Incidents
-A request with `invigilation:write` SHALL record an incident for an entry: a text of 1 to 2,000 characters, the time it occurred, which defaults to the time of the request and SHALL NOT be later, and optionally a severity from 0 to 1 and a code of at most 100 characters. An incident SHALL name its recorder and the entry's attempt at the time it occurred.
+A request with `invigilation:write` SHALL record an incident for an entry: a text of 1 to 2,000 characters, the time it occurred, which is that of the request when none is given or one up to 1 minute later, as by a clock that is ahead, and optionally a severity from 0 to 1 and a code of at most 100 characters. An incident SHALL name its recorder and the entry's attempt at the time it occurred.
 
 #### Scenario: Incident recorded by an invigilator
 - **WHEN** an invigilator records for an entry, at 09:40, the incident "Mobile telephone on the desk" with the time 09:37
@@ -160,6 +178,10 @@ A request with `invigilation:write` SHALL record an incident for an entry: a tex
 #### Scenario: Incident flagged by a proctoring service
 - **WHEN** a platform credential records an incident with the severity 0.8 and the code `second_person`
 - **THEN** the incident names the platform credential and holds the severity 0.8 and the code `second_person`
+
+#### Scenario: Clock of a proctoring service ahead
+- **WHEN** a proctoring service whose clock is 30 seconds ahead records an incident as it happens
+- **THEN** the incident is recorded with the time of the request
 
 #### Scenario: Time in the future
 - **WHEN** a request records an incident whose time is 5 minutes after the request
@@ -264,7 +286,7 @@ The attendance list of a report SHALL give, for each entry, its number, its room
 - **THEN** each entry is given by its number and room, with no name or reference
 
 ### Requirement: Signing the report
-A staff session with `invigilation:write` SHALL sign the report of a closed examination or of a room, recording the staff member, the time, and the SHA-256 digest of that report as it stood, without its signatures; a staff member SHALL sign one again only once it has changed since their last signature of it, which stays. No operation SHALL remove a signature, and a signature by a platform credential SHALL be refused with 403 and the code `staff_member_required`.
+A staff session with `invigilation:write` SHALL sign the report of a closed examination or of a room, recording the staff member, the time, and the SHA-256 digest of that report without its signatures and the entries that moves added elsewhere; a staff member SHALL sign one again only once it has changed since their last signature of it, which stays. No operation SHALL remove a signature, and one by a platform credential SHALL be refused with 403 and the code `staff_member_required`.
 
 #### Scenario: Report signed by the invigilator and the coordinator
 - **WHEN** the invigilator and the coordinator of an examination sign its report at 10:05 and 10:07
@@ -290,12 +312,31 @@ A staff session with `invigilation:write` SHALL sign the report of a closed exam
 - **WHEN** a platform credential with `invigilation:write` signs the report
 - **THEN** the assessment platform refuses with 403 and the code `staff_member_required`, and the report holds no new signature
 
+### Requirement: Signature of what was read
+The request that signs a report SHALL name the report as its staff member read it, by its `ETag` in `If-Match`, as a change does (`specs/services/api-conventions` "Changes made on what was read"). A report that has changed since SHALL be left unsigned, and the request refused as such a change is.
+
+#### Scenario: Incident recorded before the signature
+- **WHEN** an invigilator reads the report, a colleague then records an incident, and the invigilator signs with the `ETag` read
+- **THEN** the signature is refused with 412 and the code `precondition_failed`, and the report holds none
+
 ### Requirement: Signatures of the report
 The report SHALL give each signature with the display name its staff member had as they signed, its time, and whether what was signed still stands; the report of an examination SHALL give those of its rooms too, each with its room. The name SHALL stay with the signature when the staff member's own is changed or removed, and SHALL go with the examination.
 
 #### Scenario: Signer who left
 - **WHEN** an administrator removes the name of a staff member who signed the report of an examination, and later deletes the examination
 - **THEN** the report gives the signature with the name until then, and no row of the database holds the name afterwards
+
+#### Scenario: Make-up draft deleted after the signatures
+- **WHEN** an invigilator moves an entry to a make-up draft, the report of the closed examination is signed, and the draft is then deleted
+- **THEN** the signature is given as holding what was signed
+
+#### Scenario: Signed before an upgrade
+- **WHEN** a report is signed, and a later version of the assessment platform is then installed
+- **THEN** the signature is given as holding what was signed
+
+#### Scenario: Candidate renamed after the signature
+- **WHEN** the name or the reference of a candidate in a signed report is corrected
+- **THEN** the report gives it as corrected, and the signature as made on a report that has changed since
 
 #### Scenario: Incident recorded after the signatures
 - **WHEN** an invigilator records an incident the day after both signed

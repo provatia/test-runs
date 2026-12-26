@@ -121,71 +121,25 @@ async fn the_migrations_applied_twice_create_the_schema_once() {
     assert_eq!(tables, expected);
 }
 
-/// The arguments of each command but `migrate`.
-const COMMANDS: [&[&str]; 9] = [
-    &["serve"],
-    &["key", "rotate"],
-    &["replace-key"],
-    &["replace-lost-key"],
-    &[
-        "platform",
-        "register",
-        "--issuer",
-        "https://platform.example",
-        "--client-id",
-        "provatia-tool",
-        "--deployment-id",
-        "deployment-1",
-        "--key-set-url",
-        "https://platform.example/jwks",
-        "--authorization-url",
-        "https://platform.example/authorize",
-        "--token-url",
-        "https://platform.example/token",
-    ],
-    &["platform", "list"],
-    &[
-        "platform",
-        "update",
-        "--issuer",
-        "https://platform.example",
-        "--deployment-id",
-        "deployment-1",
-    ],
-    &["platform", "remove", "--issuer", "https://platform.example"],
-    &[
-        "link",
-        "bind",
-        "--issuer",
-        "https://platform.example",
-        "--deployment-id",
-        "deployment-1",
-        "--resource-link-id",
-        "link-1",
-        "--delivery-id",
-        "dlv_01m92q79rwft48nwwxbdjt2j29",
-    ],
-];
-
-/// Checks that each command but `migrate` refuses the database at `url`
-/// for the migration `lacking`.
+/// Checks that a command refuses the database at `url` for the migration
+/// `lacking`, for each way the tool has to open a database.
 fn assert_refused_for(url: &str, lacking: i64) {
-    for arguments in COMMANDS {
-        let output = run(replacing(url, arguments));
+    for command in ["serve", "replace-key", "replace-lost-key"] {
+        let output = run(replacing(url, &[command]));
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(output.status.code(), Some(2), "{arguments:?}: {stderr}");
+        assert_eq!(output.status.code(), Some(2), "{command}: {stderr}");
         assert!(
             stderr.contains(&format!(
                 "lacks migration {lacking} of this release; apply the migrations with provatia-lti-tool migrate"
             )),
-            "{arguments:?}: {stderr}"
+            "{command}: {stderr}"
         );
     }
 }
 
 /// services/operations#Migration forgotten
 #[tokio::test]
-async fn every_command_but_migrate_refuses_a_database_that_lacks_a_migration() {
+async fn a_database_that_lacks_a_migration_is_refused() {
     let empty = TestDatabase::create().await;
     assert_refused_for(empty.url(), 1);
 
@@ -212,13 +166,37 @@ async fn a_database_whose_migration_was_edited_is_refused() {
         .execute(&database.pool)
         .await
         .expect("the record of the first migration changed");
-    let output = run(replacing(database.url(), &["serve"]));
+    for command in ["serve", "migrate"] {
+        let output = run(replacing(database.url(), &[command]));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(2), "{command}: {stderr}");
+        assert!(
+            stderr.contains("migration 1 as it stood before an edit"),
+            "{command}: {stderr}"
+        );
+    }
+}
+
+/// services/operations#Database of another encoding
+#[tokio::test]
+async fn a_database_of_another_encoding_is_not_migrated() {
+    let database = TestDatabase::create_with_encoding("SQL_ASCII").await;
+
+    let output = run(replacing(database.url(), &["migrate"]));
+
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert!(
-        stderr.contains("migration 1 as it stood before an edit"),
+        stderr.contains("the encoding SQL_ASCII") && stderr.contains("ENCODING 'UTF8'"),
         "{stderr}"
     );
+    let tables: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'",
+    )
+    .fetch_one(&mut database.connect().await)
+    .await
+    .expect("the tables are counted");
+    assert_eq!(tables, 0);
 }
 
 /// The signing keys are read and stored as one of the tool's roles.

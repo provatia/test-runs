@@ -239,7 +239,7 @@ fn an_extended_text_interaction_takes_one_string_for_a_single_response() {
 }
 
 #[test]
-fn a_response_to_a_variable_no_interaction_is_bound_to_is_rejected() {
+fn a_response_to_a_variable_undeclared_or_bound_to_no_interaction_is_rejected() {
     let item = support::item_from(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="hidden" title="Mars" time-dependent="false">
                  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
@@ -260,12 +260,14 @@ fn a_response_to_a_variable_no_interaction_is_bound_to_is_rejected() {
     let mut session = ItemSession::new(&item, 1);
     session.begin(&item, at(5_000)).expect("the attempt begins");
     let before = session.clone();
+    let mut respond = |variable: &Identifier| {
+        session.respond(&item, BTreeMap::from([(variable.clone(), integer(10))]))
+    };
+    let [unbound, undeclared] = ["HIDDEN", "OTHER"].map(Identifier::from_static);
+    assert_eq!(respond(&unbound), Err(ItemInputError::Unbound(unbound)));
     assert_eq!(
-        session.respond(
-            &item,
-            BTreeMap::from([(Identifier::from_static("HIDDEN"), integer(10))]),
-        ),
-        Err(ItemInputError::Unbound(Identifier::from_static("HIDDEN")))
+        respond(&undeclared),
+        Err(ItemInputError::UnknownResponse(undeclared))
     );
     assert_eq!(session, before);
 }
@@ -423,15 +425,20 @@ fn a_rejection_says_what_was_asked_and_names_each_response() {
     }
 }
 
+/// qti/item-processing#Attempt ended through a hidden interaction
 #[test]
-fn an_attempt_is_not_ended_through_an_interaction_inside_hidden_content() {
+fn an_interaction_inside_hidden_content_ends_no_attempt_and_plays_nothing() {
     let item = support::item_from(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="hidden-end" title="Moons" adaptive="true" time-dependent="false">
              <qti-response-declaration identifier="GIVE_UP" cardinality="single" base-type="boolean"/>
+             <qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>
              <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
              <qti-item-body>
                <qti-feedback-block outcome-identifier="FEEDBACK" identifier="explain">
-                 <qti-content-body><p><qti-end-attempt-interaction response-identifier="GIVE_UP" title="Give up"/></p></qti-content-body>
+                 <qti-content-body>
+                   <qti-media-interaction response-identifier="PLAYS" autostart="false"><audio src="moons.mp3"/></qti-media-interaction>
+                   <p><qti-end-attempt-interaction response-identifier="GIVE_UP" title="Give up"/></p>
+                 </qti-content-body>
                </qti-feedback-block>
              </qti-item-body>
            </qti-assessment-item>"#,
@@ -443,6 +450,11 @@ fn an_attempt_is_not_ended_through_an_interaction_inside_hidden_content() {
     assert_eq!(
         session.end_attempt(&item, at(1_000), &give_up),
         Err(ItemInputError::Hidden(give_up))
+    );
+    let plays = Identifier::from_static("PLAYS");
+    assert_eq!(
+        session.play(&item, &plays),
+        Err(ItemInputError::Hidden(plays))
     );
     assert_eq!(session, before);
 }

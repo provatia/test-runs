@@ -1,31 +1,59 @@
 import { MATHML_NAMESPACE } from "../content/content-document.js";
-import { formulaOnOneLine } from "../content/formula-on-one-line.js";
+import {
+  formulaOnOneLine,
+  type ScriptKind,
+  scriptOnOneLine,
+} from "../content/formula-on-one-line.js";
+
+/** How text gives a formula, and a script of the kind `kind` after `before`. */
+export interface Writing {
+  readonly formula: (formula: Element) => string;
+  readonly script: (kind: ScriptKind, text: string, before: string) => string;
+}
+
+/** The writing of a line that is shown. */
+export const ON_ONE_LINE: Writing = {
+  formula: formulaOnOneLine,
+  script: scriptOnOneLine,
+};
+
+/** The elements that break a line, or stand on lines of their own. */
+const LINES =
+  /^(?:address|article|aside|blockquote|br|caption|d[dlt]|div|fig(?:caption|ure)|h[1-6r]|header|footer|li|nav|[ou]l|p|pre|section|summary|t[dhr])$/;
+
+/** The text that stands for `node`, which follows `before`, in `writing`. */
+function textOf(node: Node, writing: Writing, before = ""): string {
+  if (!(node instanceof Element)) {
+    return node instanceof Text ? node.data : "";
+  }
+  if (node.localName === "img") {
+    return ` ${node.getAttribute("alt") ?? ""} `;
+  }
+  if (node.namespaceURI === MATHML_NAMESPACE) {
+    return writing.formula(node);
+  }
+  let text = "";
+  for (const child of node.childNodes) {
+    text += textOf(child, writing, before + text);
+  }
+  if (node.localName === "sup" || node.localName === "sub") {
+    return writing.script(node.localName, text, before);
+  }
+  return LINES.test(node.localName) ? ` ${text} ` : text;
+}
 
 /**
  * The text that stands for `element`, a QTI element of content, where only
  * text can show it, as in an option of a list: its text, with each image
  * given by its alternative text, an `img` by its `alt` and an `object` by
- * its fallback content, each formula on one line, and each run of whitespace
- * read as one space.
+ * its fallback content, each formula and each script in `writing`, and each run
+ * of whitespace read as one space.
  */
-export function textAlternativeOf(element: Element): string {
-  const parts: string[] = [];
-  const walk = (node: Node): void => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      parts.push(node.textContent ?? "");
-    } else if (node instanceof Element && node.localName === "img") {
-      parts.push(` ${node.getAttribute("alt") ?? ""} `);
-    } else if (
-      node instanceof Element &&
-      node.namespaceURI === MATHML_NAMESPACE
-    ) {
-      parts.push(formulaOnOneLine(node));
-    } else {
-      node.childNodes.forEach(walk);
-    }
-  };
-  walk(element);
-  return parts.join("").replaceAll(/\s+/g, " ").trim();
+export function textAlternativeOf(
+  element: Element,
+  writing = ON_ONE_LINE,
+): string {
+  return textOf(element, writing).replaceAll(/\s+/g, " ").trim();
 }
 
 /**

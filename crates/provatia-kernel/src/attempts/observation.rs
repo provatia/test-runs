@@ -84,7 +84,8 @@ pub(crate) struct AttemptSummary {
     preview: bool,
     state: AttemptState,
     /// The key of the item the candidate is at, as the item view gives it,
-    /// while the attempt is open.
+    /// while the attempt is open and awaits neither a stage nor the opening
+    /// of a test part.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     position: Option<String>,

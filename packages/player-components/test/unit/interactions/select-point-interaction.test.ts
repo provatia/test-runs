@@ -9,7 +9,12 @@ import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
-import { partOf, placeInteraction, type Placement } from "../../placed-item.ts";
+import {
+  bodyRoot,
+  partOf,
+  placeInteraction,
+  type Placement,
+} from "../../placed-item.ts";
 import { standInImages } from "../../stand-in-images.ts";
 import { resizeViewport } from "../../viewport.ts";
 
@@ -52,6 +57,51 @@ test("a point marked on a 400 by 300 image shown at 800 by 600 CSS pixels is rec
   await userEvent.click(surface, { position: { x: 120, y: 80 } });
   expect(reported.get("RESPONSE")).toEqual({ base: { point: [60, 40] } });
 });
+
+/** player/rendering#Image that a stylesheet sets apart */
+test.each([
+  ["en", "img { margin: 8px; }", 0],
+  ["en", "img { border: 5px solid; padding: 10px; }", 15],
+  ["en", "img { border: 5px solid; zoom: 2; }", 10],
+  ["en", "img { width: 50%; }", 0],
+  ["en", "div { line-height: 1.5; }", 0],
+  ["ar", "", 0],
+])(
+  "in an item in %s with the stylesheet '%s' a point is recorded, and marked, where the image is pressed",
+  async (language, stylesheet, frame) => {
+    await resizeViewport(1280, 900);
+    const { item, component, image, surface, reported } = await placeImage(
+      crater("single", 1).replace(" title=", ` xml:lang="${language}" title=`),
+    );
+    const style = document.createElement("style");
+    style.textContent = stylesheet;
+    bodyRoot(item).prepend(style);
+    const { left, top, width, height } = image.getBoundingClientRect();
+    const placeOf = (x: number, y: number) => ({
+      x: left + frame + (x / 400) * (width - 2 * frame),
+      y: top + frame + (y / 300) * (height - 2 * frame),
+    });
+    // Once the surface lies over the image.
+    const end = placeOf(400, 300);
+    await expect
+      .poll(() => {
+        const { right, bottom } = surface.getBoundingClientRect();
+        return Math.hypot(right - end.x, bottom - end.y);
+      })
+      .toBeLessThan(1);
+    const pressed = placeOf(80, 290);
+    await tapAt(surface, pressed, "pointer");
+    expect(reported.get("RESPONSE")).toEqual({ base: { point: [80, 290] } });
+    await component.updateComplete;
+    const mark = partOf(component, ".mark", "mark").getBoundingClientRect();
+    expect(
+      Math.hypot(
+        mark.x + mark.width / 2 - pressed.x,
+        mark.y + mark.height / 2 - pressed.y,
+      ),
+    ).toBeLessThan(1);
+  },
+);
 
 test("with the keyboard, the image shows a cursor at its centre that the arrow keys move, and Enter marks a point there, or removes it", async () => {
   const { component, surface, reported } = await placeImage(

@@ -58,7 +58,7 @@ The assessment platform SHALL return to a request with `results:read` the result
 - **THEN** it is returned with its status, outcomes, and revisions, and with no file and no comment
 
 ### Requirement: Scores still awaited
-The results of an examination and of a candidate record and the result of an attempt SHALL give a test outcome that rests on a score still awaited (`specs/kernel/results` "Outcomes not yet settled") without a value, and SHALL leave out an item's outcome that awaits its score (`specs/kernel/results` "Scores an item awaits"), since the kernel counts such a score as 0 until it is given.
+The results of an examination and of a candidate record and the result of an attempt SHALL give a test outcome that rests on a score still awaited (`specs/kernel/results` "Outcomes not yet settled") without a value, and SHALL leave out an item's outcome that awaits its score or rests on one that does (`specs/kernel/results` "Scores an item awaits"), since the kernel counts such a score as 0 until it is given.
 
 #### Scenario: Final score before a score from elsewhere is given
 - **WHEN** an administrator reads the results of an examination, and the result of an attempt whose `SKB` is 25 of 500 and whose `SKD` nobody has given, in a test whose `FINAL` counts `SKD` for 40 of 100 and `SKB` for 60
@@ -68,8 +68,12 @@ The results of an examination and of a candidate record and the result of an att
 - **WHEN** a platform credential without `marks:read` reads the result of an attempt whose essay, worth 5 points, awaits its mark
 - **THEN** the essay is returned with its maximum and with no outcome
 
+#### Scenario: Essay of two criteria
+- **WHEN** an administrator reads the result of an attempt whose essay has as `SCORE` the sum of `CONTENT` and `LANGUAGE`, its document, and the essay alone, before and after a marker gives 2 and 1
+- **THEN** each gives the essay no `SCORE` before, and 3 after
+
 ### Requirement: What a revision changed
-Each revision of a result after the first SHALL name each test outcome that was given from outside the test, and each other outcome candidates read whose value it changed, with the value before and after, without a value that rests on a score still awaited. One of an outcome staff gave SHALL also name who gave it and why, as they wrote it.
+Each revision of a result after the first SHALL name each test outcome that was given from outside the test, and each other outcome candidates read whose value it changed, with the value before and after, without a value that rests on a score still awaited. One of an outcome staff gave SHALL also name who gave it and why, as they wrote it. The first revision with an annulled item SHALL name who annulled it, when, and why (`specs/platform/rescoring` "Annulling a question").
 
 #### Scenario: Score from elsewhere changed after the release
 - **WHEN** an administrator gives an entry 350 for `SKD`, from 0 to 550, which its test needs from elsewhere, whose `SCORE` is 25 of 500, releases its result, and then gives 450 with the reason `Mistyped`, in a test whose `NILAI_AKHIR` counts `SKD` for 40 of 100 and `SCORE` for 60
@@ -87,7 +91,7 @@ The result of an attempt SHALL hold the outcomes its candidate reads once it is 
 - **THEN** it names the number of the report that replaced the first
 
 ### Requirement: Items of a result
-The result of an attempt SHALL hold each item the attempt was given, in the order of the numbers the candidate saw, and SHALL leave out one that a pre-condition or a branch rule passed over. Each SHALL have its number, whether the candidate opened it, whether its answer is right, its outcomes, its duration, and the greatest score that the version which scored it declares, or would have.
+The result of an attempt SHALL hold each item the attempt was given, in the order of the numbers the candidate saw, and SHALL leave out one that a pre-condition or a branch rule passed over. Each SHALL have its number, whether the candidate opened it, whether its answer is right, or that it is annulled, its outcomes, its duration, and the greatest score that the version which scored it declares, or would have.
 
 #### Scenario: Question never opened
 - **WHEN** a candidate answers the first of three questions wrong, opens no other, and ends the attempt

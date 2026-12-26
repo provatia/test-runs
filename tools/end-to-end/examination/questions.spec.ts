@@ -12,7 +12,7 @@ import { ENGLISH as ITEM_BANK } from "@provatia/staff-interface/strings/item-ban
 import { ENGLISH as QUESTION } from "@provatia/staff-interface/strings/question";
 
 import { enterCode, expectPage, expectResult } from "../steps/candidate.ts";
-import { newPage, TIME_ZONE } from "../steps/simulation.ts";
+import { newPage } from "../steps/simulation.ts";
 import {
   closeExamination,
   createExamination,
@@ -20,14 +20,13 @@ import {
   importCandidates,
   joinStaff,
   markListed,
+  press,
   publish,
   releaseOthers,
   scoreInPoints,
 } from "../steps/staff.ts";
 import { questionsOf, writeQuestion, type Written } from "./questions.ts";
 import { SUBJECTS } from "./subjects.ts";
-
-test.use({ timezoneId: TIME_ZONE });
 
 test.afterEach(async ({ browser }) => {
   // What is shown of a failure is then of the test that failed.
@@ -66,12 +65,8 @@ async function assembleTest(
   await picker
     .getByLabel(WORDS.content.topic, { exact: true })
     .selectOption(topic);
-  await picker
-    .getByRole("button", { name: assembly.addShown(count), exact: true })
-    .press("Enter");
-  await page
-    .getByRole("button", { name: assembly.submitNew, exact: true })
-    .press("Enter");
+  await press(picker, assembly.addShown(count));
+  await press(page, assembly.submitNew);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 }
 
@@ -95,22 +90,24 @@ async function answerAll(
       ({ shown, text }) => shown?.(page) ?? page.getByText(text),
     );
     let found = -1;
-    await expect(async () => {
-      const visible = await Promise.all(
-        places.map((place) => place.first().isVisible()),
-      );
-      found = visible.indexOf(true);
-      expect(found, `question ${String(number)}`).toBeGreaterThanOrEqual(0);
-    }).toPass({ timeout: 30_000 });
-    const asked = questions[found];
-    if (asked === undefined) {
+    await expect
+      .poll(
+        async () => {
+          const visible = await Promise.all(
+            places.map((place) => place.first().isVisible()),
+          );
+          found = visible.indexOf(true);
+          return found;
+        },
+        { message: `question ${String(number)} is one of those written` },
+      )
+      .not.toBe(-1);
+    const [asked, place] = [questions[found], places[found]];
+    if (asked === undefined || place === undefined) {
       throw new Error(`question ${String(number)} is none of those written`);
     }
     await test.step(`answer: ${asked.kind}`, async () => {
-      await expect(places[found]?.first() ?? page.locator("body")).toHaveCSS(
-        "direction",
-        direction,
-      );
+      await expect(place.first()).toHaveCSS("direction", direction);
       await asked.answer(page);
       await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     });
@@ -162,8 +159,7 @@ for (const subject of SUBJECTS) {
       title: examination,
       test: title,
       group,
-      timeZone: TIME_ZONE,
-      isAutomatic: true,
+      admitsByCode: true,
       markers: 1,
     });
     const code = (await publish(page, 1)).get(eka.reference) ?? "";
@@ -193,7 +189,7 @@ for (const subject of SUBJECTS) {
     await expectResult(
       candidate,
       code,
-      `${String(points)}( of ${String(points)})?`,
+      `${String(points)} of ${String(points)}`,
     );
 
     const question = questions.find(({ kind }) => kind === CORRECTED[language]);
@@ -218,7 +214,7 @@ for (const subject of SUBJECTS) {
       await expectResult(
         candidate,
         code,
-        `${String(points - 1)}( of ${String(points)})?`,
+        `${String(points - 1)} of ${String(points)}`,
       );
     }).toPass({ timeout: 60_000 });
     expect(requests).not.toEqual([]);

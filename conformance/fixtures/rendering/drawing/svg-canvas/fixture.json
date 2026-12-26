@@ -1,11 +1,6 @@
 {
-  "title": "Drawing a line on the SVG canvas of a drawing interaction records a PNG file",
-  "features": ["Q-3"],
+  "title": "Drawing a line on the SVG canvas of a drawing interaction records a PNG file that shows the line",
   "sources": [
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.4 QTI 3.0 Interactions, Q-3 Drawing Interaction"
-    },
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.4.4.3 Drawing Interaction",
@@ -37,6 +32,7 @@
           }
         }
       }
-    }
+    },
+    "drawn": ["RESPONSE"]
   }
 }

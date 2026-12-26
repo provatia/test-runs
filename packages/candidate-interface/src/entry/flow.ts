@@ -293,12 +293,6 @@ export async function start(way: Way, typed = ""): Promise<void> {
   }
 }
 
-/** Goes back to the entry page. */
-export function askAgain(way: Way): void {
-  begin(way);
-  ask(way);
-}
-
 /** Asks again for the page the assessment platform did not answer for. */
 export async function retry(way: Way): Promise<void> {
   show(way, { page: "reading" });

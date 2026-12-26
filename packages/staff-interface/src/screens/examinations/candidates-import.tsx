@@ -8,7 +8,6 @@ import type {
   Answer,
   Entry,
   ExaminationInFull,
-  Scope,
   TakenList,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
@@ -49,6 +48,7 @@ import {
   enteredScore,
   useScores,
 } from "./needs.tsx";
+import { ownRoom, type Reach } from "./reach.ts";
 import { roomsOf } from "./rooms/rooms.ts";
 
 /** The most candidates that one request enters. */
@@ -90,13 +90,34 @@ function scoreColumn(identifier: string): string {
   return `outcomes/${identifier}`;
 }
 
+/** How a list names a score or a part. */
+type Naming = (named: Parameters<typeof calledOf>[0]) => string;
+
 /**
- * The parts of `parts` that `text` names by title or identifier, with `;`
- * between two, unless it names something else.
+ * How a list names each of `all`: as the test calls it, or by its identifier
+ * where the test calls another so too, or the name would be read as two.
+ */
+function namingOf(all: readonly Parameters<typeof calledOf>[0][]): Naming {
+  const names = all.map(
+    (each) => new Set([calledOf(each), each.identifier].map(compared)),
+  );
+  return (named) => {
+    const name = calledOf(named);
+    const isItsOwn =
+      !name.includes(";") &&
+      names.filter((each) => each.has(compared(name))).length === 1;
+    return isItsOwn ? name : named.identifier;
+  };
+}
+
+/**
+ * The parts of `parts` that `text` names as `naming` does or by identifier,
+ * with `;` between two, unless it names something else.
  */
 function partsNamed(
   text: string,
   parts: readonly ChosenPart[],
+  naming: Naming,
 ): readonly string[] | undefined {
   const found = text
     .split(";")
@@ -104,9 +125,7 @@ function partsNamed(
     .filter((name) => name !== "")
     .map((name) =>
       parts.find((part) =>
-        [calledOf(part), part.identifier].some(
-          (each) => compared(each) === name,
-        ),
+        [naming(part), part.identifier].some((each) => compared(each) === name),
       ),
     );
   return found.every((part) => part !== undefined)
@@ -153,6 +172,7 @@ function ofWhole(
 function ToTake({
   list: { file, rows, preview },
   newRooms,
+  usualRoom,
   nameOf,
   differencesOf,
   parent,
@@ -163,6 +183,8 @@ function ToTake({
   readonly list: PreviewedList<TakenList>;
   /** The rooms in it that the examination does not have, where it has others. */
   readonly newRooms: readonly string[];
+  /** The room of those whom it gives none, if they go to one. */
+  readonly usualRoom: string | undefined;
   /** The name of the candidate with `reference`. */
   readonly nameOf: (reference: string) => string;
   /** What `row` changes of an entry that was as `before`. */
@@ -263,6 +285,7 @@ function ToTake({
             </Highlight>
           </p>
         )}
+        {usualRoom === undefined ? null : <p>{list.usualRoom(usualRoom)}</p>}
         {changed.length === 0 ? null : (
           <Rows
             label={list.wouldChange(changed.length)}
@@ -331,14 +354,14 @@ function ToTake({
 export function CandidatesImport({
   examination,
   entries,
-  scopes,
+  me,
   onTaken,
   children,
 }: {
   readonly examination: ExaminationInFull;
   /** The entries, as they are read. */
   readonly entries: readonly Entry[];
-  readonly scopes: readonly Scope[];
+  readonly me: Reach;
   /** Reads the entries and the examination again. */
   readonly onTaken: () => void;
   readonly children: (list: CandidateList) => ReactNode;
@@ -348,7 +371,9 @@ export function CandidatesImport({
   const { written, listRuleOf } = useScores();
   const titles = new Intl.ListFormat(useLanguage());
   const needs = examination.candidate_needs ?? NO_NEEDS;
-  const scores = scopes.includes("results:write") ? needs.scores : [];
+  const scores = me.scopes.includes("results:write") ? needs.scores : [];
+  const scoreName = namingOf(scores);
+  const partName = namingOf(needs.parts);
   const columns: readonly ListColumn[] = [
     {
       id: "reference",
@@ -360,7 +385,7 @@ export function CandidatesImport({
     { id: "room", headings: [headings.room], rule: rules.room },
     ...scores.map((needed) => ({
       id: scoreColumn(needed.identifier),
-      headings: [calledOf(needed), needed.identifier] as const,
+      headings: [scoreName(needed), needed.identifier] as const,
       rule: listRuleOf(needed),
       isAccepted: (content: string) =>
         content === "" || enteredScore(content, needed) !== undefined,
@@ -373,18 +398,26 @@ export function CandidatesImport({
             id: "context_values",
             headings: [headings.context_values] as const,
             rule: words.list.partsRule(
-              titles.format(needs.parts.map(calledOf)),
+              titles.format(needs.parts.map(partName)),
             ),
             isAccepted: (content: string) =>
-              partsNamed(content, needs.parts) !== undefined,
+              partsNamed(content, needs.parts, partName) !== undefined,
           },
         ]),
   ];
 
+  const names = new Map(
+    entries.map(({ reference, name }) => [reference, name]),
+  );
+  const own = ownRoom(me, examination);
+  /** Whether `cells` enter a candidate anew, and give no room. */
+  const lacksRoom = ({ room = "", reference }: ListRow["cells"]) =>
+    room === "" && !names.has(reference);
   /** What `cells` say of a candidate: an empty one says nothing. */
   const saidBy = ({ cells }: ListRow) => ({
-    room: cells["room"] ?? "",
-    parts: partsNamed(cells["context_values"] ?? "", needs.parts) ?? [],
+    room: lacksRoom(cells) ? own : (cells["room"] ?? ""),
+    parts:
+      partsNamed(cells["context_values"] ?? "", needs.parts, partName) ?? [],
     scores: scores.flatMap((needed) => {
       const score = enteredScore(
         cells[scoreColumn(needed.identifier)] ?? "",
@@ -416,7 +449,7 @@ export function CandidatesImport({
   ): readonly Difference[] => {
     const { room, parts, scores: given } = saidBy(row);
     const chosen = (each: Pick<Entry, "context_values">) =>
-      titles.format(chosenParts(needs, each, examination).map(calledOf));
+      titles.format(chosenParts(needs, each, examination).map(partName));
     const from = chosen(before);
     const to = chosen({ context_values: choiceOf(needs, parts) });
     return [
@@ -425,7 +458,7 @@ export function CandidatesImport({
           ({ needed, score }) => before.outcomes[needed.identifier] !== score,
         )
         .map(({ needed, score }) => ({
-          label: calledOf(needed),
+          label: scoreName(needed),
           from: written(before.outcomes[needed.identifier]),
           to: written(score),
           isScore: true,
@@ -480,14 +513,11 @@ export function CandidatesImport({
         ...scores.map(
           ({ identifier }) => entry.outcomes?.[identifier] ?? undefined,
         ),
-        chosenParts(needs, entry, examination).map(calledOf).join("; "),
+        chosenParts(needs, entry, examination).map(partName).join("; "),
       ]),
     );
     saveFile(workbook, `${words.list.fileName}.xlsx`);
   };
-  const names = new Map(
-    entries.map(({ reference, name }) => [reference, name]),
-  );
   const rooms = roomsOf(examination, []).map(({ name }) => name);
   const newRoomsOf = (rows: readonly ListRow[]) =>
     rooms.length === 0
@@ -509,6 +539,11 @@ export function CandidatesImport({
         <ToTake
           list={list}
           newRooms={newRoomsOf(list.rows)}
+          usualRoom={
+            own !== "" && list.rows.some(({ cells }) => lacksRoom(cells))
+              ? own
+              : undefined
+          }
           nameOf={(reference) => names.get(reference) ?? reference}
           differencesOf={differencesOf}
           parent={parent}

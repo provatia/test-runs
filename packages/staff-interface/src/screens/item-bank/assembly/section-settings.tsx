@@ -7,7 +7,7 @@ import { Details } from "../../../forms/form.tsx";
 import { sentenceCase } from "../../../language/sentence-case.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { itemBankStrings } from "../../../locales/part-strings.ts";
-import type { Draft, DraftSection } from "./draft.ts";
+import type { Draft, DraftSection, Rules } from "./draft.ts";
 import { GivenFields } from "./given.tsx";
 import { InstructionsField } from "./instructions.tsx";
 import { RulesFields } from "./rules.tsx";
@@ -16,6 +16,7 @@ import { saidOfSection } from "./said.ts";
 /** The settings of `section`. */
 export function SectionSettings({
   section,
+  rules,
   index,
   isOfMany,
   isAsked,
@@ -25,6 +26,8 @@ export function SectionSettings({
   onChange,
 }: {
   readonly section: DraftSection;
+  /** The rules that hold in it. */
+  readonly rules: Rules;
   /** Its place among the sections of the test, from 0. */
   readonly index: number;
   /** Whether the test has other sections. */
@@ -51,7 +54,7 @@ export function SectionSettings({
       label={isOfMany ? words.sectionSettings : words.itemSettings}
       value={
         saidOfSection(
-          section,
+          { ...section, rules },
           index === 0,
           { explanations },
           words,
@@ -106,9 +109,9 @@ export function SectionSettings({
         />
       ) : null}
       <RulesFields
-        rules={section.rules}
+        rules={rules}
         explanations={explanations}
-        onChange={(rules) => onChange({ rules })}
+        onChange={(asked) => onChange({ rules: asked })}
       />
       {isAsked && !isSet ? (
         <InstructionsField

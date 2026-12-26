@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
-import { bodyRoot, placeItem } from "../../placed-item.ts";
+import { bodyRoot, placeItem, renderBody } from "../../placed-item.ts";
 
 /** The namespace of MathML. */
 const MATHML = "http://www.w3.org/1998/Math/MathML";
@@ -68,6 +68,40 @@ test("a fenced expression shows its fences and separators, which browsers no lon
     await shown(`<mfenced open="|" close="|" separators="">${a}${b}</mfenced>`),
   ).toBe("|ab|");
   expect(await shown("<mfenced/>")).toBe("()");
+});
+
+/** player/rendering#Vector and set in letters of their own */
+test("a letter and a digit of a mathvariant are those that Unicode has for it, also where the row around them states it", async () => {
+  const shown = async (content: string) => {
+    const { body } = await renderBody(
+      itemMarkup(`<p><math xmlns="${MATHML}">${content}</math></p>`),
+    );
+    return body.querySelector("math")?.textContent ?? "";
+  };
+  expect(
+    await shown(
+      '<mi>v</mi><mi>R</mi><mi mathvariant="bold">v</mi><mi mathvariant="double-struck">R</mi>',
+    ),
+  ).toBe("vR𝐯ℝ");
+  expect(
+    await shown(
+      '<mstyle mathvariant="bold"><mi>A</mi><mi>ω</mi><mn>10</mn><mi mathvariant="script">L</mi><mi mathvariant="normal">d</mi></mstyle><mi>x</mi>',
+    ),
+  ).toBe("𝐀𝛚𝟏𝟎ℒdx");
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+  for (const variant of [
+    "bold",
+    "bold-italic",
+    "double-struck",
+    "fraktur",
+    "script",
+  ]) {
+    const written = Array.from(
+      await shown(`<mi mathvariant="${variant}">${letters}</mi>`),
+    );
+    expect(written.join("").normalize("NFKC")).toBe(letters);
+    expect(written.filter((letter) => letters.includes(letter))).toEqual([]);
+  }
 });
 
 test("an element of mathematics named as every object's constructor takes nothing of the item with it", async () => {

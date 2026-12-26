@@ -95,6 +95,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
         white-space: pre-wrap;
       }
       .none {
+        background: var(--provatia-semantic-color-surface-default);
         color: var(--provatia-semantic-color-text-muted);
       }
       .preformatted {

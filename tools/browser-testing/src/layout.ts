@@ -7,11 +7,11 @@ import type { Page } from "@playwright/test";
 
 /**
  * That the page is wider than its window; each text of it, through every
- * shadow root, that is cut short, but for the summary of what opens, which
- * holds the whole; and each two texts or controls that lie over one another, so
- * that one hides the other or takes its press. What is raised over the page,
- * such as a dialog, a menu, or a bar that stays in place as the page scrolls, is
- * compared with what stands in it alone.
+ * shadow root and one that a style writes too, that is cut short, but for the
+ * summary of what opens, which holds the whole; and each two texts or controls
+ * that lie over one another, so that one hides the other or takes its press.
+ * What is raised over the page, such as a dialog, a menu, or a bar that stays
+ * in place as the page scrolls, is compared with what stands in it alone.
  *
  * It runs in the page, passed to `page.evaluate`, and so uses nothing from
  * outside its own body.
@@ -24,6 +24,8 @@ export function layoutFindings(): string[] {
   const CONTROL =
     "a[href], button, input, select, summary, textarea, [contenteditable='true'], [role='button']";
   const TRANSPARENT = "rgba(0, 0, 0, 0)";
+  /** What a text holds that is read: dashes drawn under a field are none. */
+  const READ = /[\p{Letter}\p{Number}]/u;
 
   /** The left, top, right, and bottom edge of what is seen of a line. */
   type Box = readonly [number, number, number, number];
@@ -133,15 +135,51 @@ export function layoutFindings(): string[] {
     });
   };
 
-  const visit = (scope: Node) => {
+  /** Each takes back a change that the search made to the page. */
+  const undo: (() => void)[] = [];
+  const unwritten = new CSSStyleSheet();
+  unwritten.replaceSync(
+    "[data-written~='before']::before, [data-written~='after']::after { content: none !important; }",
+  );
+  /**
+   * Puts an element in place of each text that a style writes before or after
+   * the children of `element`, as no script is told where such a text stands.
+   * One that a counter writes is not read out to a script, and is left.
+   */
+  const writeOut = (element: Element) => {
+    for (const place of ["before", "after"] as const) {
+      const style = getComputedStyle(element, `::${place}`);
+      const [, text = ""] = /^"((?:[^"\\]|\\.)*)"/.exec(style.content) ?? [];
+      if (READ.test(text)) {
+        const written = document.createElement("span");
+        written.textContent = text;
+        for (const property of style) {
+          written.style.setProperty(property, style.getPropertyValue(property));
+        }
+        element.setAttribute(
+          "data-written",
+          `${element.getAttribute("data-written") ?? ""} ${place}`,
+        );
+        element[place === "before" ? "prepend" : "append"](written);
+        undo.push(() => {
+          written.remove();
+          element.removeAttribute("data-written");
+        });
+      }
+    }
+  };
+
+  const visit = (scope: HTMLElement | ShadowRoot) => {
+    const { adoptedStyleSheets } = scope.getRootNode() as Document | ShadowRoot;
+    adoptedStyleSheets.push(unwritten);
+    undo.push(() => adoptedStyleSheets.pop());
     const nodes = document.createTreeWalker(
       scope,
       NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
     );
     for (let node = nodes.nextNode(); node !== null; node = nodes.nextNode()) {
       if (node instanceof Text) {
-        // Dashes drawn under a field are no words.
-        if (/[\p{Letter}\p{Number}]/u.test(node.data)) {
+        if (READ.test(node.data)) {
           const range = document.createRange();
           range.selectNodeContents(node);
           add(node, node.data.trim(), range.getClientRects());
@@ -151,6 +189,7 @@ export function layoutFindings(): string[] {
           const name = node.ariaLabel ?? node.textContent.trim();
           add(node, name || node.localName, node.getClientRects());
         }
+        writeOut(node);
         if (node.shadowRoot !== null) {
           visit(node.shadowRoot);
         }
@@ -158,6 +197,9 @@ export function layoutFindings(): string[] {
     }
   };
   visit(document.body);
+  for (const takeBack of undo) {
+    takeBack();
+  }
 
   /** What of `box`, a line of `one`, its letters or its control leave empty. */
   const emptyOf = (one: Shown, [, top, , bottom]: Box): number =>

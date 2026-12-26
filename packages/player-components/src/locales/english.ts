@@ -3,7 +3,7 @@ import type { ResponseConstraint } from "@provatia/kernel-client";
 import type { Locale, QuestionNumbers, TimeUnit } from "./locale.js";
 
 /** `count` things, each named `one`: "1 minute", "2 minutes". */
-function counted(count: number, one: string): string {
+export function counted(count: number, one: string): string {
   return `${String(count)} ${one}${count === 1 ? "" : "s"}`;
 }
 
@@ -79,7 +79,9 @@ export const ENGLISH_STRINGS = {
     onlineUnsaved: "You are back online.",
     minutesLeft: (minutes: number) =>
       `${counted(minutes, "minute")} left. When the time is up, you need not press anything: every saved answer is kept.`,
-    /** `units` are the titles of parts of the test, here and below. */
+    /** Names a question within a sentence, by its numbers. */
+    question: (place: QuestionNumbers) => numbered("question", place),
+    /** `units` names parts of the test, or a question, here and below. */
     minutesLeftFor: (minutes: number, units: string) =>
       `${counted(minutes, "minute")} left for ${units}.`,
     ended: (units: string) =>
@@ -103,12 +105,18 @@ export const ENGLISH_STRINGS = {
       `You can go to the next part in ${counted(count, unit)}, not before. Until then, you can go on with your answers.`,
     moveAfterMinimumTime: (count: number, unit: TimeUnit) =>
       `You can go on in ${counted(count, unit)}, not before.`,
+    /** Once the minimum time has passed. */
+    endAllowed: "You can end the test now.",
+    partAllowed: "You can go to the next part now.",
+    moveAllowed: "You can go on now.",
     unsent: (place?: QuestionNumbers | string) =>
       `Your last answer to ${question(place)} could not be sent. Give it again before you go on.`,
     suspended:
       "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
   },
   item: {
+    /** Names the region of what several questions are about. */
+    stimuli: "Passage",
     timeCounts: "The time you spend on this question counts towards its score.",
     unloaded:
       "Part of this question cannot be shown. Check your network, and try again. If it stays so, go on, and tell whoever gave you the test.",

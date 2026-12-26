@@ -112,3 +112,20 @@ export function roomsOf(
         one.name.localeCompare(other.name, undefined, { numeric: true }),
     );
 }
+
+/**
+ * The rooms of `examination` to choose from, each with its hours once one has
+ * hours of its own.
+ */
+export function roomChoices(
+  examination: ExaminationInFull,
+  language: Language,
+): readonly { readonly name: string; readonly label: string }[] {
+  const haveHours = (examination.room_hours ?? []).length > 0;
+  return roomsOf(examination, []).map((room) => ({
+    name: room.name,
+    label: haveHours
+      ? `${room.name}: ${shownHours(room, examination, language)}`
+      : room.name,
+  }));
+}

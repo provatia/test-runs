@@ -104,7 +104,6 @@ export const PLAYER_STYLES: CSSResultGroup = [
       margin-inline: auto;
       padding-block: var(--provatia-semantic-space-gap-section);
       padding-inline: var(--provatia-semantic-space-inset-region);
-      scroll-margin-block-start: calc(2 * var(--provatia-semantic-size-target));
     }
     /* A stimulus stands beside its question, each as wide as a question
      alone. */
@@ -158,6 +157,7 @@ export const PLAYER_STYLES: CSSResultGroup = [
       font-weight: var(--provatia-semantic-font-weight-heading);
       letter-spacing: var(--provatia-semantic-font-tracking-heading);
       line-height: var(--provatia-semantic-font-line-height-heading);
+      overflow-wrap: anywhere;
     }
     /* An empty status takes no place, and stays to be heard. */
     .over p:empty {

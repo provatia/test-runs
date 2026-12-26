@@ -13,7 +13,7 @@ import {
 } from "./asked.ts";
 import { bankFaults, bankMember, bankOf, isInBank } from "./bank.ts";
 import { chooseFaults, chooseMembers, chooseOf } from "./choose.ts";
-import { drawnName } from "./names.ts";
+import { drawnIdentifier } from "./identifiers.ts";
 import { boxOf, rescaled, type Shape, type Size } from "./shapes.ts";
 
 /** No picture yet, of which one place will be chosen. */
@@ -38,7 +38,7 @@ export function withPlace(
   spent: readonly string[] = [],
 ): { readonly id: string; readonly picture: DraftPicture } {
   const { places, bank } = picture;
-  const id = drawnName([
+  const id = drawnIdentifier([
     ...[...places, ...bank.words].map((each) => each.id),
     ...spent,
   ]);

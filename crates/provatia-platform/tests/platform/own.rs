@@ -10,6 +10,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, Instance, PASSWORD, clear_of_step_end, sealing_key, session_of};
+use crate::sessions::me_status;
 use crate::support::{
     KERNEL, audit_trail, enrolled_administrator, move_codes_back, staff_member_id,
 };
@@ -34,11 +35,6 @@ async fn change_password(
             }),
         )
         .await
-}
-
-/// The status of reading one's own staff member with `session`.
-async fn me_status(instance: &Instance, session: &str) -> StatusCode {
-    instance.get("/v1/me", session).await.status()
 }
 
 /// The staff member with `email_address`, as a staff session of theirs names
