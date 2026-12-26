@@ -3,107 +3,112 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="workplace-english-listening-and-reading" title="English at work: listening and reading">
   <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="990"/>
+  <qti-outcome-declaration identifier="SCORE_LEVEL" view="candidate" interpretation="Total, CEFR, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="945" target-value="C1"/>
+      <qti-interpolation-table-entry source-value="785" target-value="B2"/>
+      <qti-interpolation-table-entry source-value="550" target-value="B1"/>
+      <qti-interpolation-table-entry source-value="225" target-value="A2"/>
+      <qti-interpolation-table-entry source-value="120" target-value="A1"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
   <qti-outcome-declaration identifier="LISTENING_SCALED" view="candidate" interpretation="Listening, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="5" normal-maximum="495">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="100" target-value="495"/>
-      <qti-interpolation-table-entry source-value="99" target-value="490"/>
-      <qti-interpolation-table-entry source-value="98" target-value="485"/>
-      <qti-interpolation-table-entry source-value="97" target-value="480"/>
-      <qti-interpolation-table-entry source-value="96" target-value="475"/>
-      <qti-interpolation-table-entry source-value="95" target-value="470"/>
-      <qti-interpolation-table-entry source-value="94" target-value="465"/>
-      <qti-interpolation-table-entry source-value="93" target-value="460"/>
-      <qti-interpolation-table-entry source-value="92" target-value="455"/>
-      <qti-interpolation-table-entry source-value="91" target-value="450"/>
-      <qti-interpolation-table-entry source-value="90" target-value="445"/>
-      <qti-interpolation-table-entry source-value="89" target-value="440"/>
-      <qti-interpolation-table-entry source-value="88" target-value="435"/>
-      <qti-interpolation-table-entry source-value="87" target-value="430"/>
-      <qti-interpolation-table-entry source-value="86" target-value="425"/>
-      <qti-interpolation-table-entry source-value="85" target-value="420"/>
-      <qti-interpolation-table-entry source-value="84" target-value="415"/>
-      <qti-interpolation-table-entry source-value="83" target-value="410"/>
-      <qti-interpolation-table-entry source-value="82" target-value="405"/>
-      <qti-interpolation-table-entry source-value="81" target-value="400"/>
-      <qti-interpolation-table-entry source-value="80" target-value="395"/>
-      <qti-interpolation-table-entry source-value="79" target-value="390"/>
-      <qti-interpolation-table-entry source-value="78" target-value="385"/>
-      <qti-interpolation-table-entry source-value="77" target-value="380"/>
+      <qti-interpolation-table-entry source-value="97" target-value="495"/>
+      <qti-interpolation-table-entry source-value="94" target-value="490"/>
+      <qti-interpolation-table-entry source-value="93" target-value="485"/>
+      <qti-interpolation-table-entry source-value="92" target-value="480"/>
+      <qti-interpolation-table-entry source-value="91" target-value="470"/>
+      <qti-interpolation-table-entry source-value="90" target-value="465"/>
+      <qti-interpolation-table-entry source-value="89" target-value="460"/>
+      <qti-interpolation-table-entry source-value="88" target-value="455"/>
+      <qti-interpolation-table-entry source-value="87" target-value="450"/>
+      <qti-interpolation-table-entry source-value="86" target-value="440"/>
+      <qti-interpolation-table-entry source-value="85" target-value="435"/>
+      <qti-interpolation-table-entry source-value="84" target-value="430"/>
+      <qti-interpolation-table-entry source-value="83" target-value="425"/>
+      <qti-interpolation-table-entry source-value="82" target-value="420"/>
+      <qti-interpolation-table-entry source-value="81" target-value="410"/>
+      <qti-interpolation-table-entry source-value="80" target-value="405"/>
+      <qti-interpolation-table-entry source-value="79" target-value="400"/>
+      <qti-interpolation-table-entry source-value="78" target-value="395"/>
+      <qti-interpolation-table-entry source-value="77" target-value="390"/>
+      <qti-interpolation-table-entry source-value="76" target-value="380"/>
       <qti-interpolation-table-entry source-value="75" target-value="375"/>
       <qti-interpolation-table-entry source-value="74" target-value="370"/>
       <qti-interpolation-table-entry source-value="73" target-value="365"/>
       <qti-interpolation-table-entry source-value="72" target-value="360"/>
-      <qti-interpolation-table-entry source-value="71" target-value="355"/>
-      <qti-interpolation-table-entry source-value="70" target-value="350"/>
-      <qti-interpolation-table-entry source-value="69" target-value="345"/>
-      <qti-interpolation-table-entry source-value="68" target-value="340"/>
-      <qti-interpolation-table-entry source-value="67" target-value="335"/>
-      <qti-interpolation-table-entry source-value="66" target-value="330"/>
-      <qti-interpolation-table-entry source-value="65" target-value="325"/>
-      <qti-interpolation-table-entry source-value="64" target-value="320"/>
-      <qti-interpolation-table-entry source-value="63" target-value="315"/>
-      <qti-interpolation-table-entry source-value="62" target-value="310"/>
-      <qti-interpolation-table-entry source-value="61" target-value="305"/>
-      <qti-interpolation-table-entry source-value="60" target-value="300"/>
-      <qti-interpolation-table-entry source-value="59" target-value="295"/>
-      <qti-interpolation-table-entry source-value="58" target-value="290"/>
-      <qti-interpolation-table-entry source-value="57" target-value="285"/>
-      <qti-interpolation-table-entry source-value="56" target-value="280"/>
-      <qti-interpolation-table-entry source-value="55" target-value="275"/>
-      <qti-interpolation-table-entry source-value="54" target-value="270"/>
-      <qti-interpolation-table-entry source-value="53" target-value="265"/>
-      <qti-interpolation-table-entry source-value="52" target-value="260"/>
-      <qti-interpolation-table-entry source-value="51" target-value="255"/>
-      <qti-interpolation-table-entry source-value="50" target-value="250"/>
-      <qti-interpolation-table-entry source-value="49" target-value="245"/>
-      <qti-interpolation-table-entry source-value="48" target-value="240"/>
-      <qti-interpolation-table-entry source-value="47" target-value="235"/>
-      <qti-interpolation-table-entry source-value="46" target-value="230"/>
-      <qti-interpolation-table-entry source-value="45" target-value="225"/>
-      <qti-interpolation-table-entry source-value="44" target-value="220"/>
-      <qti-interpolation-table-entry source-value="43" target-value="215"/>
-      <qti-interpolation-table-entry source-value="42" target-value="210"/>
-      <qti-interpolation-table-entry source-value="41" target-value="205"/>
-      <qti-interpolation-table-entry source-value="40" target-value="200"/>
-      <qti-interpolation-table-entry source-value="39" target-value="195"/>
-      <qti-interpolation-table-entry source-value="38" target-value="190"/>
-      <qti-interpolation-table-entry source-value="37" target-value="185"/>
-      <qti-interpolation-table-entry source-value="36" target-value="180"/>
-      <qti-interpolation-table-entry source-value="35" target-value="175"/>
-      <qti-interpolation-table-entry source-value="34" target-value="170"/>
-      <qti-interpolation-table-entry source-value="33" target-value="165"/>
-      <qti-interpolation-table-entry source-value="32" target-value="160"/>
-      <qti-interpolation-table-entry source-value="31" target-value="155"/>
-      <qti-interpolation-table-entry source-value="30" target-value="150"/>
-      <qti-interpolation-table-entry source-value="29" target-value="145"/>
-      <qti-interpolation-table-entry source-value="28" target-value="140"/>
-      <qti-interpolation-table-entry source-value="27" target-value="135"/>
-      <qti-interpolation-table-entry source-value="25" target-value="130"/>
-      <qti-interpolation-table-entry source-value="24" target-value="125"/>
-      <qti-interpolation-table-entry source-value="23" target-value="120"/>
-      <qti-interpolation-table-entry source-value="22" target-value="115"/>
-      <qti-interpolation-table-entry source-value="21" target-value="110"/>
-      <qti-interpolation-table-entry source-value="20" target-value="105"/>
-      <qti-interpolation-table-entry source-value="19" target-value="100"/>
-      <qti-interpolation-table-entry source-value="18" target-value="95"/>
-      <qti-interpolation-table-entry source-value="17" target-value="90"/>
-      <qti-interpolation-table-entry source-value="16" target-value="85"/>
-      <qti-interpolation-table-entry source-value="15" target-value="80"/>
-      <qti-interpolation-table-entry source-value="14" target-value="75"/>
-      <qti-interpolation-table-entry source-value="13" target-value="70"/>
-      <qti-interpolation-table-entry source-value="12" target-value="65"/>
-      <qti-interpolation-table-entry source-value="11" target-value="60"/>
-      <qti-interpolation-table-entry source-value="10" target-value="55"/>
-      <qti-interpolation-table-entry source-value="9" target-value="50"/>
-      <qti-interpolation-table-entry source-value="8" target-value="45"/>
-      <qti-interpolation-table-entry source-value="7" target-value="40"/>
-      <qti-interpolation-table-entry source-value="6" target-value="35"/>
-      <qti-interpolation-table-entry source-value="5" target-value="30"/>
-      <qti-interpolation-table-entry source-value="4" target-value="25"/>
-      <qti-interpolation-table-entry source-value="3" target-value="20"/>
-      <qti-interpolation-table-entry source-value="2" target-value="15"/>
+      <qti-interpolation-table-entry source-value="71" target-value="350"/>
+      <qti-interpolation-table-entry source-value="70" target-value="345"/>
+      <qti-interpolation-table-entry source-value="69" target-value="340"/>
+      <qti-interpolation-table-entry source-value="68" target-value="335"/>
+      <qti-interpolation-table-entry source-value="67" target-value="330"/>
+      <qti-interpolation-table-entry source-value="66" target-value="325"/>
+      <qti-interpolation-table-entry source-value="65" target-value="315"/>
+      <qti-interpolation-table-entry source-value="64" target-value="310"/>
+      <qti-interpolation-table-entry source-value="63" target-value="305"/>
+      <qti-interpolation-table-entry source-value="62" target-value="300"/>
+      <qti-interpolation-table-entry source-value="61" target-value="295"/>
+      <qti-interpolation-table-entry source-value="60" target-value="285"/>
+      <qti-interpolation-table-entry source-value="59" target-value="280"/>
+      <qti-interpolation-table-entry source-value="58" target-value="275"/>
+      <qti-interpolation-table-entry source-value="57" target-value="270"/>
+      <qti-interpolation-table-entry source-value="56" target-value="265"/>
+      <qti-interpolation-table-entry source-value="55" target-value="255"/>
+      <qti-interpolation-table-entry source-value="54" target-value="250"/>
+      <qti-interpolation-table-entry source-value="53" target-value="245"/>
+      <qti-interpolation-table-entry source-value="52" target-value="240"/>
+      <qti-interpolation-table-entry source-value="51" target-value="230"/>
+      <qti-interpolation-table-entry source-value="50" target-value="225"/>
+      <qti-interpolation-table-entry source-value="49" target-value="220"/>
+      <qti-interpolation-table-entry source-value="48" target-value="215"/>
+      <qti-interpolation-table-entry source-value="47" target-value="210"/>
+      <qti-interpolation-table-entry source-value="46" target-value="200"/>
+      <qti-interpolation-table-entry source-value="45" target-value="195"/>
+      <qti-interpolation-table-entry source-value="44" target-value="190"/>
+      <qti-interpolation-table-entry source-value="43" target-value="185"/>
+      <qti-interpolation-table-entry source-value="42" target-value="175"/>
+      <qti-interpolation-table-entry source-value="41" target-value="170"/>
+      <qti-interpolation-table-entry source-value="40" target-value="165"/>
+      <qti-interpolation-table-entry source-value="39" target-value="160"/>
+      <qti-interpolation-table-entry source-value="38" target-value="155"/>
+      <qti-interpolation-table-entry source-value="37" target-value="145"/>
+      <qti-interpolation-table-entry source-value="36" target-value="140"/>
+      <qti-interpolation-table-entry source-value="35" target-value="135"/>
+      <qti-interpolation-table-entry source-value="34" target-value="130"/>
+      <qti-interpolation-table-entry source-value="33" target-value="120"/>
+      <qti-interpolation-table-entry source-value="32" target-value="115"/>
+      <qti-interpolation-table-entry source-value="31" target-value="110"/>
+      <qti-interpolation-table-entry source-value="30" target-value="105"/>
+      <qti-interpolation-table-entry source-value="29" target-value="100"/>
+      <qti-interpolation-table-entry source-value="28" target-value="95"/>
+      <qti-interpolation-table-entry source-value="26" target-value="90"/>
+      <qti-interpolation-table-entry source-value="25" target-value="85"/>
+      <qti-interpolation-table-entry source-value="23" target-value="80"/>
+      <qti-interpolation-table-entry source-value="21" target-value="75"/>
+      <qti-interpolation-table-entry source-value="20" target-value="70"/>
+      <qti-interpolation-table-entry source-value="18" target-value="65"/>
+      <qti-interpolation-table-entry source-value="17" target-value="60"/>
+      <qti-interpolation-table-entry source-value="15" target-value="55"/>
+      <qti-interpolation-table-entry source-value="14" target-value="50"/>
+      <qti-interpolation-table-entry source-value="12" target-value="45"/>
+      <qti-interpolation-table-entry source-value="11" target-value="40"/>
+      <qti-interpolation-table-entry source-value="9" target-value="35"/>
+      <qti-interpolation-table-entry source-value="7" target-value="30"/>
+      <qti-interpolation-table-entry source-value="6" target-value="25"/>
+      <qti-interpolation-table-entry source-value="4" target-value="20"/>
+      <qti-interpolation-table-entry source-value="3" target-value="15"/>
       <qti-interpolation-table-entry source-value="1" target-value="10"/>
       <qti-interpolation-table-entry source-value="0" target-value="5"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="LISTENING_SCALED_LEVEL" view="candidate" interpretation="Listening, CEFR, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="490" target-value="C1"/>
+      <qti-interpolation-table-entry source-value="400" target-value="B2"/>
+      <qti-interpolation-table-entry source-value="275" target-value="B1"/>
+      <qti-interpolation-table-entry source-value="110" target-value="A2"/>
+      <qti-interpolation-table-entry source-value="60" target-value="A1"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="READING_SCALED" view="candidate" interpretation="Reading, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="5" normal-maximum="495">
@@ -115,98 +120,98 @@
       <qti-interpolation-table-entry source-value="96" target-value="475"/>
       <qti-interpolation-table-entry source-value="95" target-value="470"/>
       <qti-interpolation-table-entry source-value="94" target-value="465"/>
-      <qti-interpolation-table-entry source-value="93" target-value="460"/>
-      <qti-interpolation-table-entry source-value="92" target-value="455"/>
-      <qti-interpolation-table-entry source-value="91" target-value="450"/>
-      <qti-interpolation-table-entry source-value="90" target-value="445"/>
-      <qti-interpolation-table-entry source-value="89" target-value="440"/>
-      <qti-interpolation-table-entry source-value="88" target-value="435"/>
-      <qti-interpolation-table-entry source-value="87" target-value="430"/>
-      <qti-interpolation-table-entry source-value="86" target-value="425"/>
-      <qti-interpolation-table-entry source-value="85" target-value="420"/>
-      <qti-interpolation-table-entry source-value="84" target-value="415"/>
-      <qti-interpolation-table-entry source-value="83" target-value="410"/>
-      <qti-interpolation-table-entry source-value="82" target-value="405"/>
-      <qti-interpolation-table-entry source-value="81" target-value="400"/>
-      <qti-interpolation-table-entry source-value="80" target-value="395"/>
-      <qti-interpolation-table-entry source-value="79" target-value="390"/>
-      <qti-interpolation-table-entry source-value="78" target-value="385"/>
-      <qti-interpolation-table-entry source-value="77" target-value="380"/>
-      <qti-interpolation-table-entry source-value="75" target-value="375"/>
-      <qti-interpolation-table-entry source-value="74" target-value="370"/>
-      <qti-interpolation-table-entry source-value="73" target-value="365"/>
-      <qti-interpolation-table-entry source-value="72" target-value="360"/>
-      <qti-interpolation-table-entry source-value="71" target-value="355"/>
-      <qti-interpolation-table-entry source-value="70" target-value="350"/>
-      <qti-interpolation-table-entry source-value="69" target-value="345"/>
-      <qti-interpolation-table-entry source-value="68" target-value="340"/>
-      <qti-interpolation-table-entry source-value="67" target-value="335"/>
-      <qti-interpolation-table-entry source-value="66" target-value="330"/>
-      <qti-interpolation-table-entry source-value="65" target-value="325"/>
-      <qti-interpolation-table-entry source-value="64" target-value="320"/>
-      <qti-interpolation-table-entry source-value="63" target-value="315"/>
-      <qti-interpolation-table-entry source-value="62" target-value="310"/>
-      <qti-interpolation-table-entry source-value="61" target-value="305"/>
-      <qti-interpolation-table-entry source-value="60" target-value="300"/>
-      <qti-interpolation-table-entry source-value="59" target-value="295"/>
-      <qti-interpolation-table-entry source-value="58" target-value="290"/>
-      <qti-interpolation-table-entry source-value="57" target-value="285"/>
-      <qti-interpolation-table-entry source-value="56" target-value="280"/>
-      <qti-interpolation-table-entry source-value="55" target-value="275"/>
-      <qti-interpolation-table-entry source-value="54" target-value="270"/>
-      <qti-interpolation-table-entry source-value="53" target-value="265"/>
-      <qti-interpolation-table-entry source-value="52" target-value="260"/>
-      <qti-interpolation-table-entry source-value="51" target-value="255"/>
-      <qti-interpolation-table-entry source-value="50" target-value="250"/>
-      <qti-interpolation-table-entry source-value="49" target-value="245"/>
-      <qti-interpolation-table-entry source-value="48" target-value="240"/>
-      <qti-interpolation-table-entry source-value="47" target-value="235"/>
-      <qti-interpolation-table-entry source-value="46" target-value="230"/>
-      <qti-interpolation-table-entry source-value="45" target-value="225"/>
-      <qti-interpolation-table-entry source-value="44" target-value="220"/>
-      <qti-interpolation-table-entry source-value="43" target-value="215"/>
-      <qti-interpolation-table-entry source-value="42" target-value="210"/>
-      <qti-interpolation-table-entry source-value="41" target-value="205"/>
-      <qti-interpolation-table-entry source-value="40" target-value="200"/>
-      <qti-interpolation-table-entry source-value="39" target-value="195"/>
-      <qti-interpolation-table-entry source-value="38" target-value="190"/>
-      <qti-interpolation-table-entry source-value="37" target-value="185"/>
-      <qti-interpolation-table-entry source-value="36" target-value="180"/>
-      <qti-interpolation-table-entry source-value="35" target-value="175"/>
-      <qti-interpolation-table-entry source-value="34" target-value="170"/>
-      <qti-interpolation-table-entry source-value="33" target-value="165"/>
-      <qti-interpolation-table-entry source-value="32" target-value="160"/>
-      <qti-interpolation-table-entry source-value="31" target-value="155"/>
-      <qti-interpolation-table-entry source-value="30" target-value="150"/>
-      <qti-interpolation-table-entry source-value="29" target-value="145"/>
-      <qti-interpolation-table-entry source-value="28" target-value="140"/>
-      <qti-interpolation-table-entry source-value="27" target-value="135"/>
-      <qti-interpolation-table-entry source-value="25" target-value="130"/>
-      <qti-interpolation-table-entry source-value="24" target-value="125"/>
-      <qti-interpolation-table-entry source-value="23" target-value="120"/>
-      <qti-interpolation-table-entry source-value="22" target-value="115"/>
-      <qti-interpolation-table-entry source-value="21" target-value="110"/>
-      <qti-interpolation-table-entry source-value="20" target-value="105"/>
-      <qti-interpolation-table-entry source-value="19" target-value="100"/>
-      <qti-interpolation-table-entry source-value="18" target-value="95"/>
-      <qti-interpolation-table-entry source-value="17" target-value="90"/>
-      <qti-interpolation-table-entry source-value="16" target-value="85"/>
-      <qti-interpolation-table-entry source-value="15" target-value="80"/>
-      <qti-interpolation-table-entry source-value="14" target-value="75"/>
-      <qti-interpolation-table-entry source-value="13" target-value="70"/>
-      <qti-interpolation-table-entry source-value="12" target-value="65"/>
-      <qti-interpolation-table-entry source-value="11" target-value="60"/>
-      <qti-interpolation-table-entry source-value="10" target-value="55"/>
-      <qti-interpolation-table-entry source-value="9" target-value="50"/>
-      <qti-interpolation-table-entry source-value="8" target-value="45"/>
-      <qti-interpolation-table-entry source-value="7" target-value="40"/>
-      <qti-interpolation-table-entry source-value="6" target-value="35"/>
-      <qti-interpolation-table-entry source-value="5" target-value="30"/>
-      <qti-interpolation-table-entry source-value="4" target-value="25"/>
-      <qti-interpolation-table-entry source-value="3" target-value="20"/>
-      <qti-interpolation-table-entry source-value="2" target-value="15"/>
+      <qti-interpolation-table-entry source-value="93" target-value="455"/>
+      <qti-interpolation-table-entry source-value="92" target-value="450"/>
+      <qti-interpolation-table-entry source-value="91" target-value="445"/>
+      <qti-interpolation-table-entry source-value="90" target-value="440"/>
+      <qti-interpolation-table-entry source-value="89" target-value="435"/>
+      <qti-interpolation-table-entry source-value="88" target-value="425"/>
+      <qti-interpolation-table-entry source-value="87" target-value="420"/>
+      <qti-interpolation-table-entry source-value="86" target-value="415"/>
+      <qti-interpolation-table-entry source-value="85" target-value="410"/>
+      <qti-interpolation-table-entry source-value="84" target-value="405"/>
+      <qti-interpolation-table-entry source-value="83" target-value="395"/>
+      <qti-interpolation-table-entry source-value="82" target-value="390"/>
+      <qti-interpolation-table-entry source-value="81" target-value="385"/>
+      <qti-interpolation-table-entry source-value="80" target-value="380"/>
+      <qti-interpolation-table-entry source-value="79" target-value="375"/>
+      <qti-interpolation-table-entry source-value="78" target-value="370"/>
+      <qti-interpolation-table-entry source-value="77" target-value="360"/>
+      <qti-interpolation-table-entry source-value="76" target-value="355"/>
+      <qti-interpolation-table-entry source-value="75" target-value="350"/>
+      <qti-interpolation-table-entry source-value="74" target-value="345"/>
+      <qti-interpolation-table-entry source-value="73" target-value="340"/>
+      <qti-interpolation-table-entry source-value="72" target-value="335"/>
+      <qti-interpolation-table-entry source-value="71" target-value="325"/>
+      <qti-interpolation-table-entry source-value="70" target-value="320"/>
+      <qti-interpolation-table-entry source-value="69" target-value="315"/>
+      <qti-interpolation-table-entry source-value="68" target-value="310"/>
+      <qti-interpolation-table-entry source-value="67" target-value="305"/>
+      <qti-interpolation-table-entry source-value="66" target-value="300"/>
+      <qti-interpolation-table-entry source-value="65" target-value="290"/>
+      <qti-interpolation-table-entry source-value="64" target-value="285"/>
+      <qti-interpolation-table-entry source-value="63" target-value="280"/>
+      <qti-interpolation-table-entry source-value="62" target-value="275"/>
+      <qti-interpolation-table-entry source-value="61" target-value="270"/>
+      <qti-interpolation-table-entry source-value="60" target-value="265"/>
+      <qti-interpolation-table-entry source-value="59" target-value="260"/>
+      <qti-interpolation-table-entry source-value="58" target-value="255"/>
+      <qti-interpolation-table-entry source-value="57" target-value="245"/>
+      <qti-interpolation-table-entry source-value="56" target-value="240"/>
+      <qti-interpolation-table-entry source-value="55" target-value="235"/>
+      <qti-interpolation-table-entry source-value="54" target-value="230"/>
+      <qti-interpolation-table-entry source-value="53" target-value="225"/>
+      <qti-interpolation-table-entry source-value="52" target-value="220"/>
+      <qti-interpolation-table-entry source-value="51" target-value="215"/>
+      <qti-interpolation-table-entry source-value="50" target-value="210"/>
+      <qti-interpolation-table-entry source-value="49" target-value="205"/>
+      <qti-interpolation-table-entry source-value="48" target-value="200"/>
+      <qti-interpolation-table-entry source-value="47" target-value="190"/>
+      <qti-interpolation-table-entry source-value="46" target-value="185"/>
+      <qti-interpolation-table-entry source-value="45" target-value="180"/>
+      <qti-interpolation-table-entry source-value="44" target-value="175"/>
+      <qti-interpolation-table-entry source-value="43" target-value="170"/>
+      <qti-interpolation-table-entry source-value="42" target-value="165"/>
+      <qti-interpolation-table-entry source-value="41" target-value="160"/>
+      <qti-interpolation-table-entry source-value="40" target-value="155"/>
+      <qti-interpolation-table-entry source-value="39" target-value="150"/>
+      <qti-interpolation-table-entry source-value="38" target-value="145"/>
+      <qti-interpolation-table-entry source-value="37" target-value="135"/>
+      <qti-interpolation-table-entry source-value="36" target-value="130"/>
+      <qti-interpolation-table-entry source-value="35" target-value="125"/>
+      <qti-interpolation-table-entry source-value="34" target-value="120"/>
+      <qti-interpolation-table-entry source-value="33" target-value="115"/>
+      <qti-interpolation-table-entry source-value="31" target-value="110"/>
+      <qti-interpolation-table-entry source-value="30" target-value="105"/>
+      <qti-interpolation-table-entry source-value="29" target-value="100"/>
+      <qti-interpolation-table-entry source-value="27" target-value="95"/>
+      <qti-interpolation-table-entry source-value="26" target-value="90"/>
+      <qti-interpolation-table-entry source-value="25" target-value="85"/>
+      <qti-interpolation-table-entry source-value="23" target-value="80"/>
+      <qti-interpolation-table-entry source-value="22" target-value="75"/>
+      <qti-interpolation-table-entry source-value="21" target-value="70"/>
+      <qti-interpolation-table-entry source-value="19" target-value="65"/>
+      <qti-interpolation-table-entry source-value="18" target-value="60"/>
+      <qti-interpolation-table-entry source-value="16" target-value="55"/>
+      <qti-interpolation-table-entry source-value="14" target-value="50"/>
+      <qti-interpolation-table-entry source-value="13" target-value="45"/>
+      <qti-interpolation-table-entry source-value="11" target-value="40"/>
+      <qti-interpolation-table-entry source-value="9" target-value="35"/>
+      <qti-interpolation-table-entry source-value="8" target-value="30"/>
+      <qti-interpolation-table-entry source-value="6" target-value="25"/>
+      <qti-interpolation-table-entry source-value="5" target-value="20"/>
+      <qti-interpolation-table-entry source-value="3" target-value="15"/>
       <qti-interpolation-table-entry source-value="1" target-value="10"/>
       <qti-interpolation-table-entry source-value="0" target-value="5"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="READING_SCALED_LEVEL" view="candidate" interpretation="Reading, CEFR, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="455" target-value="C1"/>
+      <qti-interpolation-table-entry source-value="385" target-value="B2"/>
+      <qti-interpolation-table-entry source-value="275" target-value="B1"/>
+      <qti-interpolation-table-entry source-value="115" target-value="A2"/>
+      <qti-interpolation-table-entry source-value="60" target-value="A1"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="LISTENING" cardinality="single" base-type="float" normal-maximum="100"/>
@@ -256,5 +261,14 @@
         <qti-variable identifier="READING_SCALED"/>
       </qti-sum>
     </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="LISTENING_SCALED_LEVEL">
+      <qti-variable identifier="LISTENING_SCALED"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="READING_SCALED_LEVEL">
+      <qti-variable identifier="READING_SCALED"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="SCORE_LEVEL">
+      <qti-variable identifier="SCORE"/>
+    </qti-lookup-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>

@@ -11,27 +11,62 @@
   <qti-test-part identifier="verbal" title="Kemampuan Verbal" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1800"/>
-    <qti-assessment-section identifier="VERBAL" title="Kemampuan Verbal" visible="true"/>
+    <qti-assessment-section identifier="VERBAL" title="Kemampuan Verbal" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="kuantitatif" title="Kemampuan Kuantitatif" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3000"/>
-    <qti-assessment-section identifier="KUANTITATIF" title="Kemampuan Kuantitatif" visible="true"/>
+    <qti-assessment-section identifier="KUANTITATIF" title="Kemampuan Kuantitatif" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="logika" title="Kemampuan Logika" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2400"/>
-    <qti-assessment-section identifier="LOGIKA" title="Kemampuan Logika" visible="true"/>
+    <qti-assessment-section identifier="LOGIKA" title="Kemampuan Logika" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="structure" title="Structure and Written Expression" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1800"/>
-    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true"/>
+    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="reading" title="Vocabulary and Reading Comprehension" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3600"/>
-    <qti-assessment-section identifier="READING" title="Vocabulary and Reading Comprehension" visible="true"/>
+    <qti-assessment-section identifier="READING" title="Vocabulary and Reading Comprehension" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="VERBAL">

@@ -447,6 +447,7 @@ Each of these is recorded `outside` in `programmes/demands.json`, which names it
 | Fingerprints, faces, and a birth date typed at the start | An invigilator checks who sits against the photo the organisation holds |
 | Recordings of the candidate's camera or screen | A programme that proctors at home links a proctoring service of its own |
 | A practical test or an interview that a person holds, in a room or by video | Its score enters as a score from elsewhere (decision "A score from elsewhere is held with the entry"). The simulations of IELTS hold no Speaking, which is such an interview; an answer spoken to a prompt, as in TOEFL iBT, is recorded |
+| A test of colour vision | Its result holds only on a screen known to show colours true, and Provatia knows nothing of a candidate's |
 | A clock that stands still until the candidate's browser has opened a question | Whoever holds the browser could hold the time. An invigilator gives more time to a candidate whose connection failed |
 | Registration, a catalogue, booking, payment, documents, and who may register again | They stay in the portal or the shop of whoever holds the examination, which enters the candidates from a file or through the API |
 

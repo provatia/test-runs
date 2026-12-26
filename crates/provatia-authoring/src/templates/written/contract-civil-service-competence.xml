@@ -11,14 +11,42 @@
   <qti-test-part identifier="SELEKSI_KOMPETENSI" title="Seleksi Kompetensi Teknis, Manajerial, dan Sosial Kultural" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="7200"/>
-    <qti-assessment-section identifier="TEKNIS" title="Kompetensi Teknis" visible="true"/>
-    <qti-assessment-section identifier="MANAJERIAL" title="Kompetensi Manajerial" visible="true"/>
-    <qti-assessment-section identifier="SOSIAL_KULTURAL" title="Kompetensi Sosial Kultural" visible="true"/>
+    <qti-assessment-section identifier="TEKNIS" title="Kompetensi Teknis" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="MANAJERIAL" title="Kompetensi Manajerial" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="SOSIAL_KULTURAL" title="Kompetensi Sosial Kultural" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="SELEKSI_WAWANCARA" title="Wawancara" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="600"/>
-    <qti-assessment-section identifier="WAWANCARA" title="Wawancara" visible="true"/>
+    <qti-assessment-section identifier="WAWANCARA" title="Wawancara" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="TEKNIS">

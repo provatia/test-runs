@@ -3,7 +3,7 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="indonesian-proficiency" title="Proficiency in Indonesian">
   <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Perkiraan skor simulasi (simulation estimate of the score)" cardinality="single" base-type="float" normal-maximum="800"/>
-  <qti-outcome-declaration identifier="UKBI_SCALED_LEVEL" view="candidate" interpretation="Perkiraan predikat simulasi (simulation estimate of the level)" cardinality="single" base-type="string">
+  <qti-outcome-declaration identifier="SCORE_LEVEL" view="candidate" interpretation="Perkiraan predikat simulasi (simulation estimate of the level)" cardinality="single" base-type="string">
     <qti-interpolation-table>
       <qti-interpolation-table-entry source-value="725" target-value="I Istimewa"/>
       <qti-interpolation-table-entry source-value="641" target-value="II Sangat Unggul"/>
@@ -14,136 +14,157 @@
       <qti-interpolation-table-entry source-value="251" target-value="VII Terbatas"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="MENDENGARKAN_SCALED" view="candidate" interpretation="Seksi I Mendengarkan, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="200" normal-maximum="800">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="40" target-value="800"/>
+      <qti-interpolation-table-entry source-value="39" target-value="785"/>
+      <qti-interpolation-table-entry source-value="38" target-value="770"/>
+      <qti-interpolation-table-entry source-value="37" target-value="755"/>
+      <qti-interpolation-table-entry source-value="36" target-value="740"/>
+      <qti-interpolation-table-entry source-value="35" target-value="725"/>
+      <qti-interpolation-table-entry source-value="34" target-value="710"/>
+      <qti-interpolation-table-entry source-value="33" target-value="695"/>
+      <qti-interpolation-table-entry source-value="32" target-value="680"/>
+      <qti-interpolation-table-entry source-value="31" target-value="665"/>
+      <qti-interpolation-table-entry source-value="30" target-value="650"/>
+      <qti-interpolation-table-entry source-value="29" target-value="635"/>
+      <qti-interpolation-table-entry source-value="28" target-value="620"/>
+      <qti-interpolation-table-entry source-value="27" target-value="605"/>
+      <qti-interpolation-table-entry source-value="26" target-value="590"/>
+      <qti-interpolation-table-entry source-value="25" target-value="575"/>
+      <qti-interpolation-table-entry source-value="24" target-value="560"/>
+      <qti-interpolation-table-entry source-value="23" target-value="545"/>
+      <qti-interpolation-table-entry source-value="22" target-value="530"/>
+      <qti-interpolation-table-entry source-value="21" target-value="515"/>
+      <qti-interpolation-table-entry source-value="20" target-value="500"/>
+      <qti-interpolation-table-entry source-value="19" target-value="485"/>
+      <qti-interpolation-table-entry source-value="18" target-value="470"/>
+      <qti-interpolation-table-entry source-value="17" target-value="455"/>
+      <qti-interpolation-table-entry source-value="16" target-value="440"/>
+      <qti-interpolation-table-entry source-value="15" target-value="425"/>
+      <qti-interpolation-table-entry source-value="14" target-value="410"/>
+      <qti-interpolation-table-entry source-value="13" target-value="395"/>
+      <qti-interpolation-table-entry source-value="12" target-value="380"/>
+      <qti-interpolation-table-entry source-value="11" target-value="365"/>
+      <qti-interpolation-table-entry source-value="10" target-value="350"/>
+      <qti-interpolation-table-entry source-value="9" target-value="335"/>
+      <qti-interpolation-table-entry source-value="8" target-value="320"/>
+      <qti-interpolation-table-entry source-value="7" target-value="305"/>
+      <qti-interpolation-table-entry source-value="6" target-value="290"/>
+      <qti-interpolation-table-entry source-value="5" target-value="275"/>
+      <qti-interpolation-table-entry source-value="4" target-value="260"/>
+      <qti-interpolation-table-entry source-value="3" target-value="245"/>
+      <qti-interpolation-table-entry source-value="2" target-value="230"/>
+      <qti-interpolation-table-entry source-value="1" target-value="215"/>
+      <qti-interpolation-table-entry source-value="0" target-value="200"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="MERESPONS_KAIDAH_SCALED" view="candidate" interpretation="Seksi II Merespons Kaidah, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="200" normal-maximum="800">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="25" target-value="800"/>
+      <qti-interpolation-table-entry source-value="24" target-value="776"/>
+      <qti-interpolation-table-entry source-value="23" target-value="752"/>
+      <qti-interpolation-table-entry source-value="22" target-value="728"/>
+      <qti-interpolation-table-entry source-value="21" target-value="704"/>
+      <qti-interpolation-table-entry source-value="20" target-value="680"/>
+      <qti-interpolation-table-entry source-value="19" target-value="656"/>
+      <qti-interpolation-table-entry source-value="18" target-value="632"/>
+      <qti-interpolation-table-entry source-value="17" target-value="608"/>
+      <qti-interpolation-table-entry source-value="16" target-value="584"/>
+      <qti-interpolation-table-entry source-value="15" target-value="560"/>
+      <qti-interpolation-table-entry source-value="14" target-value="536"/>
+      <qti-interpolation-table-entry source-value="13" target-value="512"/>
+      <qti-interpolation-table-entry source-value="12" target-value="488"/>
+      <qti-interpolation-table-entry source-value="11" target-value="464"/>
+      <qti-interpolation-table-entry source-value="10" target-value="440"/>
+      <qti-interpolation-table-entry source-value="9" target-value="416"/>
+      <qti-interpolation-table-entry source-value="8" target-value="392"/>
+      <qti-interpolation-table-entry source-value="7" target-value="368"/>
+      <qti-interpolation-table-entry source-value="6" target-value="344"/>
+      <qti-interpolation-table-entry source-value="5" target-value="320"/>
+      <qti-interpolation-table-entry source-value="4" target-value="296"/>
+      <qti-interpolation-table-entry source-value="3" target-value="272"/>
+      <qti-interpolation-table-entry source-value="2" target-value="248"/>
+      <qti-interpolation-table-entry source-value="1" target-value="224"/>
+      <qti-interpolation-table-entry source-value="0" target-value="200"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="MEMBACA_SCALED" view="candidate" interpretation="Seksi III Membaca, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="200" normal-maximum="800">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="40" target-value="800"/>
+      <qti-interpolation-table-entry source-value="39" target-value="785"/>
+      <qti-interpolation-table-entry source-value="38" target-value="770"/>
+      <qti-interpolation-table-entry source-value="37" target-value="755"/>
+      <qti-interpolation-table-entry source-value="36" target-value="740"/>
+      <qti-interpolation-table-entry source-value="35" target-value="725"/>
+      <qti-interpolation-table-entry source-value="34" target-value="710"/>
+      <qti-interpolation-table-entry source-value="33" target-value="695"/>
+      <qti-interpolation-table-entry source-value="32" target-value="680"/>
+      <qti-interpolation-table-entry source-value="31" target-value="665"/>
+      <qti-interpolation-table-entry source-value="30" target-value="650"/>
+      <qti-interpolation-table-entry source-value="29" target-value="635"/>
+      <qti-interpolation-table-entry source-value="28" target-value="620"/>
+      <qti-interpolation-table-entry source-value="27" target-value="605"/>
+      <qti-interpolation-table-entry source-value="26" target-value="590"/>
+      <qti-interpolation-table-entry source-value="25" target-value="575"/>
+      <qti-interpolation-table-entry source-value="24" target-value="560"/>
+      <qti-interpolation-table-entry source-value="23" target-value="545"/>
+      <qti-interpolation-table-entry source-value="22" target-value="530"/>
+      <qti-interpolation-table-entry source-value="21" target-value="515"/>
+      <qti-interpolation-table-entry source-value="20" target-value="500"/>
+      <qti-interpolation-table-entry source-value="19" target-value="485"/>
+      <qti-interpolation-table-entry source-value="18" target-value="470"/>
+      <qti-interpolation-table-entry source-value="17" target-value="455"/>
+      <qti-interpolation-table-entry source-value="16" target-value="440"/>
+      <qti-interpolation-table-entry source-value="15" target-value="425"/>
+      <qti-interpolation-table-entry source-value="14" target-value="410"/>
+      <qti-interpolation-table-entry source-value="13" target-value="395"/>
+      <qti-interpolation-table-entry source-value="12" target-value="380"/>
+      <qti-interpolation-table-entry source-value="11" target-value="365"/>
+      <qti-interpolation-table-entry source-value="10" target-value="350"/>
+      <qti-interpolation-table-entry source-value="9" target-value="335"/>
+      <qti-interpolation-table-entry source-value="8" target-value="320"/>
+      <qti-interpolation-table-entry source-value="7" target-value="305"/>
+      <qti-interpolation-table-entry source-value="6" target-value="290"/>
+      <qti-interpolation-table-entry source-value="5" target-value="275"/>
+      <qti-interpolation-table-entry source-value="4" target-value="260"/>
+      <qti-interpolation-table-entry source-value="3" target-value="245"/>
+      <qti-interpolation-table-entry source-value="2" target-value="230"/>
+      <qti-interpolation-table-entry source-value="1" target-value="215"/>
+      <qti-interpolation-table-entry source-value="0" target-value="200"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
   <qti-outcome-declaration identifier="DENGAR_SINTAS" cardinality="single" base-type="float" normal-maximum="10"/>
   <qti-outcome-declaration identifier="DENGAR_SOSIAL" cardinality="single" base-type="float" normal-maximum="10"/>
   <qti-outcome-declaration identifier="DENGAR_VOKASIONAL" cardinality="single" base-type="float" normal-maximum="10"/>
   <qti-outcome-declaration identifier="DENGAR_AKADEMIK" cardinality="single" base-type="float" normal-maximum="10"/>
-  <qti-outcome-declaration identifier="KAIDAH_SINTAS" cardinality="single" base-type="float" normal-maximum="7"/>
-  <qti-outcome-declaration identifier="KAIDAH_SOSIAL" cardinality="single" base-type="float" normal-maximum="6"/>
-  <qti-outcome-declaration identifier="KAIDAH_VOKASIONAL" cardinality="single" base-type="float" normal-maximum="6"/>
-  <qti-outcome-declaration identifier="KAIDAH_AKADEMIK" cardinality="single" base-type="float" normal-maximum="6"/>
+  <qti-outcome-declaration identifier="DENGAR_TAMBAHAN" cardinality="single" base-type="float" normal-maximum="5"/>
+  <qti-outcome-declaration identifier="KAIDAH_SINTAS" cardinality="single" base-type="float" normal-maximum="10"/>
+  <qti-outcome-declaration identifier="KAIDAH_SOSIAL" cardinality="single" base-type="float" normal-maximum="5"/>
+  <qti-outcome-declaration identifier="KAIDAH_VOKASIONAL" cardinality="single" base-type="float" normal-maximum="5"/>
+  <qti-outcome-declaration identifier="KAIDAH_AKADEMIK" cardinality="single" base-type="float" normal-maximum="5"/>
+  <qti-outcome-declaration identifier="KAIDAH_TAMBAHAN" cardinality="single" base-type="float" normal-maximum="5"/>
   <qti-outcome-declaration identifier="MEMBACA_SINTAS" cardinality="single" base-type="float" normal-maximum="10"/>
   <qti-outcome-declaration identifier="MEMBACA_SOSIAL" cardinality="single" base-type="float" normal-maximum="10"/>
   <qti-outcome-declaration identifier="MEMBACA_VOKASIONAL" cardinality="single" base-type="float" normal-maximum="10"/>
   <qti-outcome-declaration identifier="MEMBACA_AKADEMIK" cardinality="single" base-type="float" normal-maximum="10"/>
-  <qti-outcome-declaration identifier="UKBI" cardinality="single" base-type="float" normal-maximum="105"/>
-  <qti-outcome-declaration identifier="UKBI_SCALED" cardinality="single" base-type="float" normal-minimum="251" normal-maximum="800">
-    <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="105" target-value="800"/>
-      <qti-interpolation-table-entry source-value="104" target-value="795"/>
-      <qti-interpolation-table-entry source-value="103" target-value="790"/>
-      <qti-interpolation-table-entry source-value="102" target-value="784"/>
-      <qti-interpolation-table-entry source-value="101" target-value="779"/>
-      <qti-interpolation-table-entry source-value="100" target-value="774"/>
-      <qti-interpolation-table-entry source-value="99" target-value="769"/>
-      <qti-interpolation-table-entry source-value="98" target-value="763"/>
-      <qti-interpolation-table-entry source-value="97" target-value="758"/>
-      <qti-interpolation-table-entry source-value="96" target-value="753"/>
-      <qti-interpolation-table-entry source-value="95" target-value="748"/>
-      <qti-interpolation-table-entry source-value="94" target-value="742"/>
-      <qti-interpolation-table-entry source-value="93" target-value="737"/>
-      <qti-interpolation-table-entry source-value="92" target-value="732"/>
-      <qti-interpolation-table-entry source-value="91" target-value="727"/>
-      <qti-interpolation-table-entry source-value="90" target-value="722"/>
-      <qti-interpolation-table-entry source-value="89" target-value="716"/>
-      <qti-interpolation-table-entry source-value="88" target-value="711"/>
-      <qti-interpolation-table-entry source-value="87" target-value="706"/>
-      <qti-interpolation-table-entry source-value="86" target-value="701"/>
-      <qti-interpolation-table-entry source-value="85" target-value="695"/>
-      <qti-interpolation-table-entry source-value="84" target-value="690"/>
-      <qti-interpolation-table-entry source-value="83" target-value="685"/>
-      <qti-interpolation-table-entry source-value="82" target-value="680"/>
-      <qti-interpolation-table-entry source-value="81" target-value="675"/>
-      <qti-interpolation-table-entry source-value="80" target-value="669"/>
-      <qti-interpolation-table-entry source-value="79" target-value="664"/>
-      <qti-interpolation-table-entry source-value="78" target-value="659"/>
-      <qti-interpolation-table-entry source-value="77" target-value="654"/>
-      <qti-interpolation-table-entry source-value="76" target-value="648"/>
-      <qti-interpolation-table-entry source-value="75" target-value="643"/>
-      <qti-interpolation-table-entry source-value="74" target-value="638"/>
-      <qti-interpolation-table-entry source-value="73" target-value="633"/>
-      <qti-interpolation-table-entry source-value="72" target-value="627"/>
-      <qti-interpolation-table-entry source-value="71" target-value="622"/>
-      <qti-interpolation-table-entry source-value="70" target-value="617"/>
-      <qti-interpolation-table-entry source-value="69" target-value="612"/>
-      <qti-interpolation-table-entry source-value="68" target-value="607"/>
-      <qti-interpolation-table-entry source-value="67" target-value="601"/>
-      <qti-interpolation-table-entry source-value="66" target-value="596"/>
-      <qti-interpolation-table-entry source-value="65" target-value="591"/>
-      <qti-interpolation-table-entry source-value="64" target-value="586"/>
-      <qti-interpolation-table-entry source-value="63" target-value="580"/>
-      <qti-interpolation-table-entry source-value="62" target-value="575"/>
-      <qti-interpolation-table-entry source-value="61" target-value="570"/>
-      <qti-interpolation-table-entry source-value="60" target-value="565"/>
-      <qti-interpolation-table-entry source-value="59" target-value="559"/>
-      <qti-interpolation-table-entry source-value="58" target-value="554"/>
-      <qti-interpolation-table-entry source-value="57" target-value="549"/>
-      <qti-interpolation-table-entry source-value="56" target-value="544"/>
-      <qti-interpolation-table-entry source-value="55" target-value="539"/>
-      <qti-interpolation-table-entry source-value="54" target-value="533"/>
-      <qti-interpolation-table-entry source-value="53" target-value="528"/>
-      <qti-interpolation-table-entry source-value="52" target-value="523"/>
-      <qti-interpolation-table-entry source-value="51" target-value="518"/>
-      <qti-interpolation-table-entry source-value="50" target-value="512"/>
-      <qti-interpolation-table-entry source-value="49" target-value="507"/>
-      <qti-interpolation-table-entry source-value="48" target-value="502"/>
-      <qti-interpolation-table-entry source-value="47" target-value="497"/>
-      <qti-interpolation-table-entry source-value="46" target-value="492"/>
-      <qti-interpolation-table-entry source-value="45" target-value="486"/>
-      <qti-interpolation-table-entry source-value="44" target-value="481"/>
-      <qti-interpolation-table-entry source-value="43" target-value="476"/>
-      <qti-interpolation-table-entry source-value="42" target-value="471"/>
-      <qti-interpolation-table-entry source-value="41" target-value="465"/>
-      <qti-interpolation-table-entry source-value="40" target-value="460"/>
-      <qti-interpolation-table-entry source-value="39" target-value="455"/>
-      <qti-interpolation-table-entry source-value="38" target-value="450"/>
-      <qti-interpolation-table-entry source-value="37" target-value="444"/>
-      <qti-interpolation-table-entry source-value="36" target-value="439"/>
-      <qti-interpolation-table-entry source-value="35" target-value="434"/>
-      <qti-interpolation-table-entry source-value="34" target-value="429"/>
-      <qti-interpolation-table-entry source-value="33" target-value="424"/>
-      <qti-interpolation-table-entry source-value="32" target-value="418"/>
-      <qti-interpolation-table-entry source-value="31" target-value="413"/>
-      <qti-interpolation-table-entry source-value="30" target-value="408"/>
-      <qti-interpolation-table-entry source-value="29" target-value="403"/>
-      <qti-interpolation-table-entry source-value="28" target-value="397"/>
-      <qti-interpolation-table-entry source-value="27" target-value="392"/>
-      <qti-interpolation-table-entry source-value="26" target-value="387"/>
-      <qti-interpolation-table-entry source-value="25" target-value="382"/>
-      <qti-interpolation-table-entry source-value="24" target-value="376"/>
-      <qti-interpolation-table-entry source-value="23" target-value="371"/>
-      <qti-interpolation-table-entry source-value="22" target-value="366"/>
-      <qti-interpolation-table-entry source-value="21" target-value="361"/>
-      <qti-interpolation-table-entry source-value="20" target-value="356"/>
-      <qti-interpolation-table-entry source-value="19" target-value="350"/>
-      <qti-interpolation-table-entry source-value="18" target-value="345"/>
-      <qti-interpolation-table-entry source-value="17" target-value="340"/>
-      <qti-interpolation-table-entry source-value="16" target-value="335"/>
-      <qti-interpolation-table-entry source-value="15" target-value="329"/>
-      <qti-interpolation-table-entry source-value="14" target-value="324"/>
-      <qti-interpolation-table-entry source-value="13" target-value="319"/>
-      <qti-interpolation-table-entry source-value="12" target-value="314"/>
-      <qti-interpolation-table-entry source-value="11" target-value="309"/>
-      <qti-interpolation-table-entry source-value="10" target-value="303"/>
-      <qti-interpolation-table-entry source-value="9" target-value="298"/>
-      <qti-interpolation-table-entry source-value="8" target-value="293"/>
-      <qti-interpolation-table-entry source-value="7" target-value="288"/>
-      <qti-interpolation-table-entry source-value="6" target-value="282"/>
-      <qti-interpolation-table-entry source-value="5" target-value="277"/>
-      <qti-interpolation-table-entry source-value="4" target-value="272"/>
-      <qti-interpolation-table-entry source-value="3" target-value="267"/>
-      <qti-interpolation-table-entry source-value="2" target-value="261"/>
-      <qti-interpolation-table-entry source-value="1" target-value="256"/>
-      <qti-interpolation-table-entry source-value="0" target-value="251"/>
-    </qti-interpolation-table>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="UKBI_COHORT" cardinality="single" base-type="float" external-scored="externalMachine"/>
-  <qti-test-part identifier="dengar-sintas" title="Mendengarkan, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-outcome-declaration identifier="MEMBACA_TAMBAHAN" cardinality="single" base-type="float" normal-maximum="5"/>
+  <qti-outcome-declaration identifier="MENDENGARKAN" cardinality="single" base-type="float" normal-maximum="40"/>
+  <qti-outcome-declaration identifier="MERESPONS_KAIDAH" cardinality="single" base-type="float" normal-maximum="25"/>
+  <qti-outcome-declaration identifier="MEMBACA" cardinality="single" base-type="float" normal-maximum="40"/>
+  <qti-test-part identifier="dengar-sintas" title="Mendengarkan, teslet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="450"/>
-    <qti-assessment-section identifier="DENGAR_SINTAS" title="Mendengarkan, testlet sintas" visible="true"/>
+    <qti-time-limits min-time="240" max-time="240"/>
+    <qti-assessment-section identifier="DENGAR_SINTAS" title="Mendengarkan, teslet sintas" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu paling cepat untuk menyelesaikan bagian ini, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the least time of this part, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="dengar-sosial" title="Mendengarkan, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="dengar-sosial" title="Mendengarkan, teslet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
@@ -153,10 +174,17 @@
       </qti-gte>
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="450"/>
-    <qti-assessment-section identifier="DENGAR_SOSIAL" title="Mendengarkan, testlet sosial" visible="true"/>
+    <qti-time-limits min-time="520" max-time="520"/>
+    <qti-assessment-section identifier="DENGAR_SOSIAL" title="Mendengarkan, teslet sosial" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu paling cepat untuk menyelesaikan bagian ini, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the least time of this part, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="dengar-vokasional" title="Mendengarkan, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="dengar-vokasional" title="Mendengarkan, teslet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
@@ -167,10 +195,17 @@
       </qti-gte>
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="450"/>
-    <qti-assessment-section identifier="DENGAR_VOKASIONAL" title="Mendengarkan, testlet vokasional" visible="true"/>
+    <qti-time-limits min-time="520" max-time="520"/>
+    <qti-assessment-section identifier="DENGAR_VOKASIONAL" title="Mendengarkan, teslet vokasional" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu paling cepat untuk menyelesaikan bagian ini, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the least time of this part, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="dengar-akademik" title="Mendengarkan, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="dengar-akademik" title="Mendengarkan, teslet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
@@ -182,42 +217,92 @@
       </qti-gte>
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="450"/>
-    <qti-assessment-section identifier="DENGAR_AKADEMIK" title="Mendengarkan, testlet akademik" visible="true"/>
+    <qti-time-limits min-time="520" max-time="520"/>
+    <qti-assessment-section identifier="DENGAR_AKADEMIK" title="Mendengarkan, teslet akademik" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu paling cepat untuk menyelesaikan bagian ini, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the least time of this part, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="kaidah-sintas" title="Merespons Kaidah, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="dengar-tambahan" title="Mendengarkan, teslet tambahan" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-lt>
+        <qti-sum>
+          <qti-variable identifier="DENGAR_SINTAS"/>
+          <qti-variable identifier="DENGAR_SOSIAL"/>
+          <qti-variable identifier="DENGAR_VOKASIONAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">18</qti-base-value>
+      </qti-lt>
+    </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="300"/>
-    <qti-assessment-section identifier="KAIDAH_SINTAS" title="Merespons Kaidah, testlet sintas" visible="true"/>
+    <qti-time-limits min-time="120" max-time="120"/>
+    <qti-assessment-section identifier="DENGAR_TAMBAHAN" title="Mendengarkan, teslet tambahan" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu paling cepat untuk menyelesaikan bagian ini, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the least time of this part, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="kaidah-sosial" title="Merespons Kaidah, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="kaidah-sintas" title="Merespons Kaidah, teslet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="480"/>
+    <qti-assessment-section identifier="KAIDAH_SINTAS" title="Merespons Kaidah, teslet sintas" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kaidah-sosial" title="Merespons Kaidah, teslet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
           <qti-variable identifier="KAIDAH_SINTAS"/>
         </qti-sum>
-        <qti-base-value base-type="float">5</qti-base-value>
+        <qti-base-value base-type="float">6</qti-base-value>
       </qti-gte>
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="300"/>
-    <qti-assessment-section identifier="KAIDAH_SOSIAL" title="Merespons Kaidah, testlet sosial" visible="true"/>
+    <qti-time-limits max-time="240"/>
+    <qti-assessment-section identifier="KAIDAH_SOSIAL" title="Merespons Kaidah, teslet sosial" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="kaidah-vokasional" title="Merespons Kaidah, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="kaidah-vokasional" title="Merespons Kaidah, teslet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
           <qti-variable identifier="KAIDAH_SINTAS"/>
           <qti-variable identifier="KAIDAH_SOSIAL"/>
         </qti-sum>
-        <qti-base-value base-type="float">8</qti-base-value>
+        <qti-base-value base-type="float">9</qti-base-value>
       </qti-gte>
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="300"/>
-    <qti-assessment-section identifier="KAIDAH_VOKASIONAL" title="Merespons Kaidah, testlet vokasional" visible="true"/>
+    <qti-time-limits max-time="240"/>
+    <qti-assessment-section identifier="KAIDAH_VOKASIONAL" title="Merespons Kaidah, teslet vokasional" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="kaidah-akademik" title="Merespons Kaidah, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="kaidah-akademik" title="Merespons Kaidah, teslet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
@@ -229,15 +314,51 @@
       </qti-gte>
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="300"/>
-    <qti-assessment-section identifier="KAIDAH_AKADEMIK" title="Merespons Kaidah, testlet akademik" visible="true"/>
+    <qti-time-limits max-time="240"/>
+    <qti-assessment-section identifier="KAIDAH_AKADEMIK" title="Merespons Kaidah, teslet akademik" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="membaca-sintas" title="Membaca, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="kaidah-tambahan" title="Merespons Kaidah, teslet tambahan" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-lt>
+        <qti-sum>
+          <qti-variable identifier="KAIDAH_SINTAS"/>
+          <qti-variable identifier="KAIDAH_SOSIAL"/>
+          <qti-variable identifier="KAIDAH_VOKASIONAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">12</qti-base-value>
+      </qti-lt>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="240"/>
+    <qti-assessment-section identifier="KAIDAH_TAMBAHAN" title="Merespons Kaidah, teslet tambahan" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="membaca-sintas" title="Membaca, teslet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="675"/>
-    <qti-assessment-section identifier="MEMBACA_SINTAS" title="Membaca, testlet sintas" visible="true"/>
+    <qti-assessment-section identifier="MEMBACA_SINTAS" title="Membaca, teslet sintas" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="membaca-sosial" title="Membaca, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="membaca-sosial" title="Membaca, teslet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
@@ -248,9 +369,16 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="675"/>
-    <qti-assessment-section identifier="MEMBACA_SOSIAL" title="Membaca, testlet sosial" visible="true"/>
+    <qti-assessment-section identifier="MEMBACA_SOSIAL" title="Membaca, teslet sosial" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="membaca-vokasional" title="Membaca, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="membaca-vokasional" title="Membaca, teslet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
@@ -262,9 +390,16 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="675"/>
-    <qti-assessment-section identifier="MEMBACA_VOKASIONAL" title="Membaca, testlet vokasional" visible="true"/>
+    <qti-assessment-section identifier="MEMBACA_VOKASIONAL" title="Membaca, teslet vokasional" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="membaca-akademik" title="Membaca, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="membaca-akademik" title="Membaca, teslet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
       <qti-gte>
         <qti-sum>
@@ -277,7 +412,36 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="675"/>
-    <qti-assessment-section identifier="MEMBACA_AKADEMIK" title="Membaca, testlet akademik" visible="true"/>
+    <qti-assessment-section identifier="MEMBACA_AKADEMIK" title="Membaca, teslet akademik" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="membaca-tambahan" title="Membaca, teslet tambahan" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-lt>
+        <qti-sum>
+          <qti-variable identifier="MEMBACA_SINTAS"/>
+          <qti-variable identifier="MEMBACA_SOSIAL"/>
+          <qti-variable identifier="MEMBACA_VOKASIONAL"/>
+        </qti-sum>
+        <qti-base-value base-type="float">18</qti-base-value>
+      </qti-lt>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="338"/>
+    <qti-assessment-section identifier="MEMBACA_TAMBAHAN" title="Membaca, teslet tambahan" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="DENGAR_SINTAS">
@@ -300,6 +464,11 @@
         <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_AKADEMIK"/>
       </qti-sum>
     </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DENGAR_TAMBAHAN">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_TAMBAHAN"/>
+      </qti-sum>
+    </qti-set-outcome-value>
     <qti-set-outcome-value identifier="KAIDAH_SINTAS">
       <qti-sum>
         <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_SINTAS"/>
@@ -318,6 +487,11 @@
     <qti-set-outcome-value identifier="KAIDAH_AKADEMIK">
       <qti-sum>
         <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_AKADEMIK"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KAIDAH_TAMBAHAN">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_TAMBAHAN"/>
       </qti-sum>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="MEMBACA_SINTAS">
@@ -340,32 +514,61 @@
         <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_AKADEMIK"/>
       </qti-sum>
     </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="UKBI">
+    <qti-set-outcome-value identifier="MEMBACA_TAMBAHAN">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_TAMBAHAN"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MENDENGARKAN">
       <qti-sum>
         <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_SINTAS"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_SOSIAL"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_VOKASIONAL"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_AKADEMIK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DENGAR_TAMBAHAN"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MERESPONS_KAIDAH">
+      <qti-sum>
         <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_SINTAS"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_SOSIAL"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_VOKASIONAL"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_AKADEMIK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KAIDAH_TAMBAHAN"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEMBACA">
+      <qti-sum>
         <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_SINTAS"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_SOSIAL"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_VOKASIONAL"/>
         <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_AKADEMIK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MEMBACA_TAMBAHAN"/>
       </qti-sum>
     </qti-set-outcome-value>
-    <qti-lookup-outcome-value identifier="UKBI_SCALED">
-      <qti-variable identifier="UKBI"/>
+    <qti-lookup-outcome-value identifier="MENDENGARKAN_SCALED">
+      <qti-variable identifier="MENDENGARKAN"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="MERESPONS_KAIDAH_SCALED">
+      <qti-variable identifier="MERESPONS_KAIDAH"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="MEMBACA_SCALED">
+      <qti-variable identifier="MEMBACA"/>
     </qti-lookup-outcome-value>
     <qti-set-outcome-value identifier="SCORE">
-      <qti-sum>
-        <qti-variable identifier="UKBI_SCALED"/>
-      </qti-sum>
+      <qti-round-to rounding-mode="decimalPlaces" figures="0">
+        <qti-divide>
+          <qti-sum>
+            <qti-variable identifier="MENDENGARKAN_SCALED"/>
+            <qti-variable identifier="MERESPONS_KAIDAH_SCALED"/>
+            <qti-variable identifier="MEMBACA_SCALED"/>
+          </qti-sum>
+          <qti-base-value base-type="float">3</qti-base-value>
+        </qti-divide>
+      </qti-round-to>
     </qti-set-outcome-value>
-    <qti-lookup-outcome-value identifier="UKBI_SCALED_LEVEL">
-      <qti-variable identifier="UKBI_SCALED"/>
+    <qti-lookup-outcome-value identifier="SCORE_LEVEL">
+      <qti-variable identifier="SCORE"/>
     </qti-lookup-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>

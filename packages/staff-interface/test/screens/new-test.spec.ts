@@ -13,7 +13,7 @@ import {
   writeQuestion,
 } from "./support.ts";
 
-/** A template of one section, of 30 questions, with a cohort score. */
+/** A template of one section, of 25 questions, with a cohort score. */
 const TEMPLATE = "upper-secondary-physics";
 
 /** What finds it alone, in the language of the interface. */
@@ -38,7 +38,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       const { template: words, section: ofSection } = newTest;
       const mark = uniqueMark();
       const title = `${mark} Practice`;
-      for (let number = 1; number < 30; number += 1) {
+      for (let number = 1; number < 25; number += 1) {
         await writeQuestion(`${mark} Energy ${String(number)}`);
       }
       const { heading, main, press, follow, type, check, expectSaid } = handsOn(
@@ -67,8 +67,8 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await follow(words.chooseFor("Fisika"));
       await expect(heading).toHaveText(ofSection.title("Fisika"));
       await type(strings.content.titleContains, mark);
-      await press(assembly.addShown(29));
-      await expect(main).toContainText(words.points(29, 30));
+      await press(assembly.addShown(24));
+      await expect(main).toContainText(words.points(24, 25));
       await expect(main).toContainText(words.lacks.points(1));
       await check();
 
@@ -86,13 +86,13 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       const back = main.getByRole("link", { name: ofSection.title("Fisika") });
       await reach(page, back.last());
       await page.keyboard.press("Enter");
-      await expect(main).toContainText(words.points(30, 30));
+      await expect(main).toContainText(words.points(25, 25));
       await expect(main).toContainText(ofSection.whole);
       await check();
 
       // It is there when the browser opens the page anew.
       await page.reload();
-      await expect(main).toContainText(words.points(30, 30));
+      await expect(main).toContainText(words.points(25, 25));
       await follow(ofSection.done);
       await expect(name).toHaveValue(title);
       await expect(main).toContainText(words.whole);
