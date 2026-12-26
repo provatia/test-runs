@@ -25,7 +25,6 @@ use utoipa::ToSchema;
 
 pub(crate) use self::responses::{
     ApiCredentialProblems, BreakProblems, CandidateSessionTokenProblems, InternalErrorProblem,
-    OperatorCredentialProblems,
 };
 use crate::id::{ContentId, DeliveryId, TestId};
 use crate::storage::NamingLate;
@@ -389,11 +388,6 @@ pub(crate) enum Code {
     /// No endpoint at the path takes the request's method; `Allow` names
     /// those that one takes.
     MethodNotAllowed,
-    /// The tenant is being deleted, so it is neither suspended nor
-    /// reinstated.
-    TenantDeleting,
-    /// Another API credential of the tenant starts attempts already.
-    AnotherStartsAttempts,
     /// The path of the root already holds another content object or an
     /// asset.
     PathInUse,
@@ -516,9 +510,7 @@ impl Code {
             | Code::BreaksNotGranted => StatusCode::FORBIDDEN,
             Code::NotFound => StatusCode::NOT_FOUND,
             Code::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-            Code::TenantDeleting
-            | Code::AnotherStartsAttempts
-            | Code::PathInUse
+            Code::PathInUse
             | Code::QtiIdentifierInUse
             | Code::ContentInUse
             | Code::DeliveryClosed

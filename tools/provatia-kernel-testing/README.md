@@ -6,6 +6,6 @@
 
 | File | Holds |
 |---|---|
-| `src/lib.rs` | The kernel and API credential that `PROVATIA_URL` and `PROVATIA_CREDENTIAL` name; tenants, suspended and reinstated, and API credentials, issued and revoked, with the operator credential of `PROVATIA_OPERATOR_CREDENTIAL`; the planets package imported, delivered, and rescored; requests as a candidate |
+| `src/lib.rs` | The kernel and API credential that `PROVATIA_URL` and `PROVATIA_CREDENTIAL` name; tenants, suspended and reinstated, and API credentials, issued and revoked, by the commands of the program that `PROVATIA_KERNEL_COMMAND` names; the planets package imported, delivered, and rescored; requests as a candidate |
 | `src/recording.rs` | A proxy in front of the kernel that records each request a service sends it, holds one back, or refuses it |
 | `src/documented.rs` | The check that each request recorded is to an endpoint of `docs/kernel-api/openapi.json`, with its query and body, and the service's credential |

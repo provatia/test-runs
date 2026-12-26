@@ -141,6 +141,7 @@ export function Saving({
 
   const isSaving = count !== undefined;
   const kept = count ?? before;
+  const said = kept === 0 ? null : words.keptOf(kept, found.length);
   return (
     <>
       <RefusalNotice refusal={operation.refusal} />
@@ -159,10 +160,9 @@ export function Saving({
             ? words.save(found.length)
             : words.saveOthers(others.length)}
         </Button>
-        {/* Read out where it stops, and not at each question. */}
-        <p role="status" aria-live={isSaving ? "off" : "polite"}>
-          {kept === 0 ? null : words.keptOf(kept, found.length)}
-        </p>
+        {isSaving ? <p>{said}</p> : null}
+        {/* Read out as it enters, once the saving stops, not at each question. */}
+        <p role="status">{isSaving ? null : said}</p>
       </div>
     </>
   );

@@ -13,8 +13,8 @@ use crate::support::documents::{
     moons, package, test, with_parts,
 };
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Installation, OperatorClient, SCOPES, Tenant, TenantClient,
-    attempt_uuid, kernel_month, rows_passed_over,
+    CANDIDATE, CandidateAttempt, Installation, SCOPES, Tenant, TenantClient, attempt_uuid,
+    kernel_month, rows_passed_over,
 };
 
 /// The shift of a database's clock by which it says `time`, an RFC 3339 time,
@@ -31,15 +31,14 @@ async fn tenant_in_december() -> Tenant {
 }
 
 /// What the operator reads of the use of `tenant` in `month`.
-async fn usage(tenant: &Tenant, month: &str) -> Value {
-    let path = format!("/v1/tenants/{}/usage?month={month}", tenant.client.tenant());
-    let answer = tenant.operator().await.get(&path).await;
-    assert_eq!(answer.status, StatusCode::OK, "{}", answer.text());
-    answer.json()
+fn usage(tenant: &Tenant, month: &str) -> Value {
+    let id = tenant.client.tenant();
+    let usage = ["tenant", "usage", "--tenant", id, "--month", month];
+    tenant.installation().objects(&usage).remove(0)
 }
 
-async fn stored_bytes(tenant: &Tenant) -> i64 {
-    usage(tenant, "2026-12").await["stored_bytes"]
+fn stored_bytes(tenant: &Tenant) -> i64 {
+    usage(tenant, "2026-12")["stored_bytes"]
         .as_i64()
         .expect("a number of bytes")
 }
@@ -76,25 +75,15 @@ async fn the_attempts_of_a_month_are_those_started_in_it_previews_left_out() {
         .expect("the start is dated");
     }
 
-    let november = usage(&tenant, "2026-11").await;
-
     assert_eq!(
-        november,
+        usage(&tenant, "2026-11"),
         json!({
             "month": "2026-11",
             "attempts_started": 3,
-            "stored_bytes": stored_bytes(&tenant).await,
+            "stored_bytes": stored_bytes(&tenant),
         })
     );
-    assert_eq!(usage(&tenant, "2026-12").await["attempts_started"], 2);
-    let arguments = ["tenant", "usage", "--tenant", client.tenant()];
-    let printed = tenant
-        .installation()
-        .run(&[arguments.as_slice(), &["--month", "2026-11"]].concat());
-    assert_eq!(
-        serde_json::from_str::<Value>(&printed).expect("a JSON object is printed"),
-        november
-    );
+    assert_eq!(usage(&tenant, "2026-12")["attempts_started"], 2);
 }
 
 /// kernel/access#Start sent three times
@@ -109,14 +98,14 @@ async fn a_start_sent_three_times_is_one_attempt() {
             .await;
         assert_eq!(started.status, status, "{}", started.text());
     }
-    assert_eq!(usage(&tenant, "2026-12").await["attempts_started"], 1);
+    assert_eq!(usage(&tenant, "2026-12")["attempts_started"], 1);
 }
 
 /// kernel/access#Recording in two packages
 #[tokio::test]
 async fn a_recording_in_two_packages_is_stored_once() {
     let tenant = tenant_in_december().await;
-    assert_eq!(stored_bytes(&tenant).await, 0);
+    assert_eq!(stored_bytes(&tenant), 0);
     let recording = "x".repeat(1_000_000);
     let mut others = 0;
     for title in ["Red planet", "Blue planet"] {
@@ -149,7 +138,7 @@ async fn a_recording_in_two_packages_is_stored_once() {
         others += files.iter().map(|(_, bytes)| bytes.len()).sum::<usize>() - recording.len();
     }
     assert_eq!(
-        stored_bytes(&tenant).await,
+        stored_bytes(&tenant),
         i64::try_from(recording.len() + others).expect("few bytes")
     );
 }
@@ -182,21 +171,21 @@ async fn an_erasure_and_a_deletion_leave_the_attempts_counted_and_lower_the_byte
     );
     let planets = client.deliver_planets().await.1;
     let uploading = client.deliver(&uploads).await.1;
-    let content = stored_bytes(&tenant).await;
+    let content = stored_bytes(&tenant);
     for candidate in [CANDIDATE, "candidate-2", "candidate-3"] {
         client.start_attempt(&planets, candidate).await;
     }
     upload_and_end(client, &uploading, CANDIDATE, 4_000_000).await;
     upload_and_end(client, &uploading, "candidate-2", 1_000).await;
     let used = |bytes: i64| json!({ "month": "2026-12", "attempts_started": 5, "stored_bytes": content + bytes });
-    assert_eq!(usage(&tenant, "2026-12").await, used(4_001_000));
+    assert_eq!(usage(&tenant, "2026-12"), used(4_001_000));
 
     let erased = client
         .post_json("/v1/erasures", &json!({ "candidate": CANDIDATE }), None)
         .await;
     assert_eq!(erased.status, StatusCode::ACCEPTED, "{}", erased.text());
     assert_eq!(client.removals(1).await.len(), 1);
-    assert_eq!(usage(&tenant, "2026-12").await, used(1_000));
+    assert_eq!(usage(&tenant, "2026-12"), used(1_000));
 
     let deleted = client.delete(&format!("/v1/deliveries/{uploading}")).await;
     assert_eq!(deleted.status, StatusCode::ACCEPTED, "{}", deleted.text());
@@ -204,40 +193,28 @@ async fn an_erasure_and_a_deletion_leave_the_attempts_counted_and_lower_the_byte
         .events("delivery.removed", |events| events.len() == 1)
         .await;
     assert_eq!(removed.len(), 1);
-    assert_eq!(usage(&tenant, "2026-12").await, used(0));
+    assert_eq!(usage(&tenant, "2026-12"), used(0));
 }
 
 /// kernel/access#Month that is too long ago
 #[tokio::test]
 async fn a_month_that_cannot_be_read_is_refused_naming_it() {
     let tenant = tenant_in_december().await;
-    let operator = tenant.operator().await;
-    let path = format!("/v1/tenants/{}/usage", tenant.client.tenant());
-    for (query, detail) in [
+    let id = tenant.client.tenant();
+    for (month, reason) in [
         (
-            "?month=2026-08",
-            "began more than 89 days ago, so its events may be gone",
+            "2026-08",
+            "the month began more than 89 days ago, so its events may be gone",
         ),
-        ("?month=2027-01", "has not begun"),
-        ("?month=2026-13", "must be a year and a month, as 2026-11"),
-        (
-            "?month=2026-11-01",
-            "must be a year and a month, as 2026-11",
-        ),
-        ("", "is required"),
+        ("2027-01", "the month has not begun"),
+        ("2026-13", "must be a year and a month, as 2026-11"),
+        ("2026-11-01", "must be a year and a month, as 2026-11"),
     ] {
-        let refused = operator.get(&format!("{path}{query}")).await;
-        assert_eq!(
-            (refused.status, refused.code(), &refused.json()["errors"]),
-            (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                json!("invalid_request"),
-                &json!([{ "field": "month", "detail": detail }])
-            ),
-            "{query}"
-        );
+        let usage = ["tenant", "usage", "--tenant", id, "--month", month];
+        let refusal = tenant.installation().run_refused(&usage);
+        assert!(refusal.contains(reason), "{month}: {refusal}");
     }
-    assert_eq!(usage(&tenant, "2026-11").await["attempts_started"], 0);
+    assert_eq!(usage(&tenant, "2026-11")["attempts_started"], 0);
 }
 
 /// Events are kept for 90 days, so on the last day a month is read, the
@@ -258,23 +235,6 @@ async fn a_month_is_read_until_its_first_day_lies_89_days_back() {
             assert!(refusal.contains("89 days ago"), "{refusal}");
         }
     }
-}
-
-#[tokio::test]
-async fn the_use_of_an_unknown_tenant_is_not_found() {
-    let installation = Installation::new().await;
-    let server = installation.serve().await;
-    let refused = OperatorClient::new(server.url())
-        .await
-        .get(&format!(
-            "/v1/tenants/{}/usage?month=2026-11",
-            TenantId::generate()
-        ))
-        .await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::NOT_FOUND, json!("not_found"))
-    );
 }
 
 /// The tenant's other events, however many, are not read.
@@ -301,7 +261,7 @@ async fn the_use_of_a_month_reads_no_event_but_its_starts() {
         .await
         .expect("the statistics are gathered");
     let month = kernel_month(&database).await;
-    let (read, statements) = tenant.statements_of(usage(&tenant, &month)).await;
+    let (read, statements) = tenant.statements_of(async { usage(&tenant, &month) }).await;
     assert_eq!(read["attempts_started"], 0);
     let passed = rows_passed_over(&statements, 0);
     assert!(passed.is_empty(), "{}", passed.join("\n\n"));

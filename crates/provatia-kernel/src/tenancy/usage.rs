@@ -2,39 +2,29 @@
 //! started in a month, and how many bytes it stores.
 
 use std::str::FromStr;
-use std::sync::Arc;
 
-use axum::Json;
-use axum::extract::rejection::{PathRejection, QueryRejection};
-use axum::extract::{Path, Query, State};
 use provatia_api::EVENT_LIFETIME;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use thiserror::Error;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
-use utoipa::ToSchema;
 
 use super::tenants::{self, TenantError, TenantState};
 use super::{Directory, TenantLookupError};
-use crate::api::problem::{ApiError, Invalid, OperatorCredentialProblems, Problem};
 use crate::database::{read_time, tenant_snapshot};
 use crate::id::TenantId;
-use crate::tenancy::authentication::Operator;
 
 /// What a tenant used in a month, and stores now.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize)]
 pub struct TenantUsage {
     /// The month, in UTC.
-    #[schema(example = "2026-11")]
     month: String,
     /// The attempts that started in the month, previews left out. One whose
     /// candidate was erased or whose delivery was deleted since still
     /// counts.
-    #[schema(minimum = 0)]
     attempts_started: i64,
     /// The bytes the tenant's content and candidate files take now, whatever
     /// the month. Assets of the same bytes count once.
-    #[schema(minimum = 0)]
     stored_bytes: i64,
 }
 
@@ -118,54 +108,6 @@ pub async fn get(
     })
 }
 
-/// The month whose use is read, as a query parameter.
-#[derive(Debug, Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
-pub(crate) struct TenantUsageQuery {
-    /// The month in UTC, as `2026-11`: one that has begun, and whose first
-    /// day lies at most 89 days back.
-    #[param(value_type = String, example = "2026-11")]
-    month: Option<String>,
-}
-
-#[utoipa::path(
-    get,
-    path = "/tenants/{tenant}/usage",
-    operation_id = "get_tenant_usage",
-    tag = "operator",
-    summary = "Read the use of a tenant",
-    description = "How many attempts of the tenant started in a month, and how many bytes the tenant stores now, by \
-                   which an operator bills it. It names no candidate, content, or delivery.",
-    params(
-        ("tenant" = TenantId, Path, description = "The tenant"),
-        TenantUsageQuery,
-    ),
-    responses(
-        (status = 200, description = "The use of the tenant", body = TenantUsage),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such tenant, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The tenant is being deleted: `tenant_deleting`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The month is missing or not one that can be read: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        OperatorCredentialProblems,
-    ),
-    security(("operator_credential" = [])),
-)]
-pub(crate) async fn get_tenant_usage(
-    _: Operator,
-    State(directory): State<Arc<Directory>>,
-    tenant: Result<Path<String>, PathRejection>,
-    query: Result<Query<TenantUsageQuery>, QueryRejection>,
-) -> Result<Json<TenantUsage>, ApiError> {
-    let id: TenantId = provatia_api::from_path(&tenant?.0)?;
-    let month = query?
-        .0
-        .month
-        .ok_or_else(|| "is required".to_owned())
-        .and_then(|month| month.parse().map_err(|error: MonthError| error.to_string()))
-        .map_err(|detail| ApiError::invalid_request(vec![Invalid::field("month", detail)]))?;
-    get(&directory, id, month).await.map(Json).map_err(problem)
-}
-
 /// Text that is not a month.
 #[derive(Debug, Error)]
 #[error("must be a year and a month, as 2026-11")]
@@ -199,17 +141,5 @@ impl TenantUsageError {
             Self::Month(_) => true,
             Self::Lookup(_) | Self::Database(_) => false,
         }
-    }
-}
-
-/// The problem a failure of the endpoint is answered with.
-fn problem(error: TenantUsageError) -> ApiError {
-    match error {
-        TenantUsageError::Tenant(error) => tenants::problem(error),
-        TenantUsageError::Month(detail) => {
-            ApiError::invalid_request(vec![Invalid::field("month", detail)])
-        }
-        TenantUsageError::Lookup(error) => error.into(),
-        TenantUsageError::Database(error) => error.into(),
     }
 }
