@@ -2,7 +2,9 @@
 //! "Report downloaded by its candidate" and "Accessibility of the report
 //! document"): one A4 page, tagged (ISO 32000-1, 14.8), with its text drawn
 //! as text in the fonts of [`fonts`], of which krilla embeds the glyphs the
-//! page uses, and its QR code.
+//! page uses, and its QR code. The reports of an examination are such pages
+//! [`joined`] to one document, before which stand those that list who has none
+//! ([`missing`]).
 //!
 //! Every word is the platform's, in the language the browser names, and the
 //! two dates in the time zone it names (`request.rs`, `strings.rs`); the
@@ -11,19 +13,22 @@
 //! (14.9.4), which is what a reader extracts and speaks.
 
 pub(crate) mod fonts;
+mod joined;
+mod missing;
 pub(crate) mod request;
 mod strings;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
 use krilla::Document;
 use krilla::error::KrillaError;
-use krilla::geom::{PathBuilder, Point, Rect};
+use krilla::geom::{PathBuilder, Point, Transform};
 use krilla::metadata::Metadata;
 use krilla::page::PageSettings;
-use krilla::paint::Fill;
+use krilla::paint::Stroke;
 use krilla::surface::Surface;
 use krilla::tagging::{
     ContentTag, Identifier, SpanTag, TableHeaderScope, Tag, TagGroup, TagKind, TagTree,
@@ -32,7 +37,10 @@ use qrcode::{Color, EcLevel, QrCode};
 
 use self::fonts::Line;
 pub use self::fonts::ReportFonts;
-pub(crate) use self::request::{DocumentRequest, Printed};
+pub(crate) use self::joined::Joined;
+pub(crate) use self::missing::{MOST_ROWS, Missing, Reason, render_missing};
+pub(crate) use self::request::{DocumentRequest, Printed, ReportsRequest};
+use self::strings::Words;
 use super::Held;
 
 /// An A4 page (ISO 216, 210 by 297 mm), in points of 1/72 inch.
@@ -42,11 +50,15 @@ const PAGE_HEIGHT: f32 = 841.89;
 const MARGIN: f32 = 56.69;
 /// The width within the margins, in points.
 const CONTENT_WIDTH: f32 = PAGE_WIDTH - 2.0 * MARGIN;
-/// The width of the column of the labels, in points.
-const LABELS: f32 = 140.0;
-/// The space between a label and its value, and between the QR code and
-/// what stands beside it, in points.
+/// The space between two columns, and between the QR code and what stands
+/// beside it, in points.
 const GAP: f32 = 12.0;
+/// Where a column of a table begins, and how wide it is, in points.
+type Column = (f32, f32);
+/// How wide the labels of a table are, in points: as its widest is, within
+/// these.
+const MIN_LABELS: f32 = 140.0 - GAP;
+const MAX_LABELS: f32 = 320.0 - GAP;
 /// The side of the QR code, its quiet zone included, in points.
 const QR_SIDE: f32 = 150.0;
 /// The modules of white around the QR code, as the printed page draws them.
@@ -75,40 +87,68 @@ pub(crate) struct Report<'a> {
     pub(crate) statement_in_qr_code: bool,
 }
 
+/// Why a page is not drawn.
+#[derive(Debug)]
+pub(crate) enum NotDrawn {
+    /// It holds these letters, which none of the fonts has.
+    Letters(String),
+    /// krilla failed, as on a font that it cannot embed.
+    Failed(KrillaError),
+}
+
 /// The PDF document of `report`, as `request` asks it to be printed, in
-/// `fonts`.
+/// `fonts`: whole, or as a page of that of the reports of the examination
+/// titled `whole`.
 ///
 /// # Errors
 ///
-/// Returns krilla's error, as of a font it cannot embed.
+/// Returns why it is not drawn.
 pub(crate) fn render(
     fonts: &ReportFonts,
     report: &Report<'_>,
     request: &Printed,
-) -> Result<Vec<u8>, KrillaError> {
+    whole: Option<&str>,
+) -> Result<Vec<u8>, NotDrawn> {
     let blocks = laid_out(fonts, report, request);
+    let title = whole.map_or_else(
+        || format!("{} {}", request.strings.title, grouped(report.number)),
+        |examination| title_of_all(request.strings, examination),
+    );
+    written(fonts, &blocks, title, &request.language)
+}
+
+/// The title of the document of the reports of `examination`.
+fn title_of_all(strings: &Words, examination: &str) -> String {
+    format!("{}: {examination}", strings.title)
+}
+
+/// The PDF document, titled `title`, of the one page that holds `blocks`, whose
+/// strings are in `language`.
+fn written(
+    fonts: &ReportFonts,
+    blocks: &[Block],
+    title: String,
+    language: &str,
+) -> Result<Vec<u8>, NotDrawn> {
+    let lines = blocks.iter().flat_map(lines_of);
+    let lacking: BTreeSet<&str> = lines.flat_map(|placed| placed.line.lacking()).collect();
+    if !lacking.is_empty() {
+        return Err(NotDrawn::Letters(lacking.into_iter().collect()));
+    }
     let mut document = Document::new();
-    let mut tree = TagTree::new().with_lang(Some(request.language.clone()));
+    let mut tree = TagTree::new().with_lang(Some(language.to_owned()));
     let mut page = document.start_page_with(
         PageSettings::from_wh(PAGE_WIDTH, PAGE_HEIGHT).expect("an A4 page has a positive size"),
     );
     let mut surface = page.surface();
-    for block in &blocks {
+    for block in blocks {
         tree.push(draw(&mut surface, fonts, block));
     }
     surface.finish();
     page.finish();
-    document.set_metadata(
-        Metadata::new()
-            .title(format!(
-                "{} {}",
-                request.strings.title,
-                grouped(report.number)
-            ))
-            .language(request.language.clone()),
-    );
+    document.set_metadata(Metadata::new().title(title).language(language.to_owned()));
     document.set_tag_tree(tree);
-    document.finish()
+    document.finish().map_err(NotDrawn::Failed)
 }
 
 /// The blocks of the document of `report`, their text made smaller until
@@ -125,21 +165,13 @@ fn laid_out(fonts: &ReportFonts, report: &Report<'_>, request: &Printed) -> Vec<
 }
 
 /// A part of the page, laid out.
-#[derive(Debug)]
 enum Block {
     /// A heading or a paragraph.
     Text(Role, Vec<Placed>),
-    /// Labels beside their values, a row each, and whether the value is
-    /// written by staff or is the candidate's name, of a language nobody
-    /// stated, and likewise the label.
-    Table(Vec<Row>),
-    /// The QR code, from `top`, its dark modules as rectangles, described
-    /// by `alt`.
-    Figure {
-        alt: String,
-        top: f32,
-        squares: Vec<Rect>,
-    },
+    /// The cells of each row.
+    Table(Vec<Vec<Cell>>),
+    /// A QR code, from `top`, described by `alt`.
+    Figure { alt: String, top: f32, code: QrCode },
 }
 
 /// What a block of text is.
@@ -150,16 +182,11 @@ enum Role {
     Paragraph,
 }
 
-/// A row of a table: a label and its value, each in a language of its own
-/// where it is not the document's.
-#[derive(Debug)]
-struct Row {
-    label: Cell,
-    value: Cell,
-}
-
+/// A cell of a table.
 #[derive(Debug)]
 struct Cell {
+    /// What it is the heading of, if it is one.
+    heads: Option<TableHeaderScope>,
     /// Whether its language is unknown, as of text staff wrote, or is the
     /// document's.
     is_unknown_language: bool,
@@ -181,12 +208,7 @@ struct Placed {
 fn compose(fonts: &ReportFonts, report: &Report<'_>, request: &Printed, scale: f32) -> Vec<Block> {
     let strings = request.strings;
     let held = report.held;
-    let mut page = Composing {
-        fonts,
-        scale,
-        top: MARGIN,
-        blocks: Vec::new(),
-    };
+    let mut page = Composing::new(fonts, scale);
     page.text(
         Role::Heading(1, strings.title.to_owned()),
         strings.title,
@@ -275,7 +297,16 @@ struct Composing<'a> {
     blocks: Vec<Block>,
 }
 
-impl Composing<'_> {
+impl<'a> Composing<'a> {
+    const fn new(fonts: &'a ReportFonts, scale: f32) -> Self {
+        Self {
+            fonts,
+            scale,
+            top: MARGIN,
+            blocks: Vec::new(),
+        }
+    }
+
     /// `text` in lines of at most `within` points from `top`, at `x`, and
     /// the depth they take.
     fn set(&self, text: &str, size: f32, (x, top): (f32, f32), within: f32) -> (Vec<Placed>, f32) {
@@ -306,42 +337,57 @@ impl Composing<'_> {
     }
 
     /// A table of `rows`, each a label, its value, and whether each is of a
-    /// language nobody stated.
+    /// language nobody stated. The values stand beside the widest label.
     fn table(&mut self, rows: Vec<(&str, String, bool, bool)>) {
+        let size = BODY * self.scale;
+        let labels = rows
+            .iter()
+            .flat_map(|(label, ..)| self.fonts.wrapped(label, size, MAX_LABELS));
+        let widest = labels.map(|line| line.width()).fold(MIN_LABELS, f32::max);
+        let values = (MARGIN + widest + GAP, CONTENT_WIDTH - widest - GAP);
         let rows = rows
             .into_iter()
             .map(|(label, value, is_label_written, is_value_written)| {
-                let (labels, label_depth) = self.set(label, BODY, (MARGIN, self.top), LABELS - GAP);
-                let (values, value_depth) = self.set(
-                    &value,
-                    BODY,
-                    (MARGIN + LABELS, self.top),
-                    CONTENT_WIDTH - LABELS,
-                );
-                self.top += label_depth.max(value_depth) + 4.0 * self.scale;
-                Row {
-                    label: Cell {
-                        is_unknown_language: is_label_written,
-                        lines: labels,
-                    },
-                    value: Cell {
-                        is_unknown_language: is_value_written,
-                        lines: values,
-                    },
-                }
+                let labels = (MARGIN, MAX_LABELS);
+                let label = (labels, Some(TableHeaderScope::Row), label, is_label_written);
+                self.row(BODY, [label, (values, None, &value, is_value_written)])
             })
             .collect();
         self.top += GAP * self.scale;
         self.blocks.push(Block::Table(rows));
     }
 
-    /// The QR code of `held`, described by `alt`, with a paragraph of each
-    /// of `beside` at its right.
+    /// The row of `cells`, each its column, what it is the heading of, its text,
+    /// and whether the language of that is unknown.
+    fn row<const COLUMNS: usize>(
+        &mut self,
+        size: f32,
+        cells: [(Column, Option<TableHeaderScope>, &str, bool); COLUMNS],
+    ) -> Vec<Cell> {
+        let mut deepest = 0.0_f32;
+        let row = cells.map(|((x, within), heads, text, is_unknown_language)| {
+            let (lines, depth) = self.set(text, size, (x, self.top), within);
+            deepest = deepest.max(depth);
+            Cell {
+                heads,
+                is_unknown_language,
+                lines,
+            }
+        });
+        self.top += deepest + 4.0 * self.scale;
+        row.into()
+    }
+
+    /// The QR code of `held`, at the error correction level M
+    /// (`specs/platform/score-reports` "QR code of a report"), described by
+    /// `alt`, with a paragraph of each of `beside` at its right.
     fn figure(&mut self, alt: &str, held: &str, beside: &[String]) {
+        let code = QrCode::with_error_correction_level(held, EcLevel::M)
+            .expect("a QR code at the level M holds the 2,331 bytes a report gives it at most");
         self.blocks.push(Block::Figure {
             alt: alt.to_owned(),
             top: self.top,
-            squares: squares_of(held, self.top),
+            code,
         });
         let mut top = self.top;
         for text in beside {
@@ -358,25 +404,27 @@ impl Composing<'_> {
     }
 }
 
+/// The lines of text of `block`.
+fn lines_of(block: &Block) -> Vec<&Placed> {
+    match block {
+        Block::Text(_, lines) => lines.iter().collect(),
+        Block::Table(rows) => {
+            let cells = rows.iter().flatten();
+            cells.flat_map(|cell| &cell.lines).collect()
+        }
+        Block::Figure { .. } => Vec::new(),
+    }
+}
+
 /// How far down the page `blocks` reach, in points.
 fn bottom(blocks: &[Block]) -> f32 {
-    let lines = |lines: &[Placed]| {
-        lines
-            .iter()
-            .map(|placed| placed.baseline + placed.size * (LEADING - 1.0))
-            .fold(0.0, f32::max)
-    };
-    blocks
-        .iter()
-        .map(|block| match block {
-            Block::Text(_, placed) => lines(placed),
-            Block::Table(rows) => rows
-                .iter()
-                .map(|row| lines(&row.label.lines).max(lines(&row.value.lines)))
-                .fold(0.0, f32::max),
-            Block::Figure { top, .. } => top + QR_SIDE,
-        })
-        .fold(0.0, f32::max)
+    let lines = blocks.iter().flat_map(lines_of);
+    let ends = lines.map(|placed| placed.baseline + placed.size * (LEADING - 1.0));
+    let figures = blocks.iter().filter_map(|block| match block {
+        Block::Figure { top, .. } => Some(top + QR_SIDE),
+        _ => None,
+    });
+    ends.chain(figures).fold(0.0, f32::max)
 }
 
 /// Draws `block` on `surface`, and returns the group of its structure.
@@ -395,37 +443,25 @@ fn draw(surface: &mut Surface<'_>, fonts: &ReportFonts, block: &Block) -> TagGro
         }
         Block::Table(rows) => {
             let mut table = TagGroup::new(Tag::Table);
-            // The empty language, of text whose language nobody stated
-            // (14.9.2.2).
-            let language = |cell: &Cell| cell.is_unknown_language.then(String::new);
             for row in rows {
-                let label = with_children(
-                    Tag::TH(TableHeaderScope::Row)
-                        .with_lang(language(&row.label))
-                        .into(),
-                    draw_lines(surface, fonts, &row.label.lines),
-                );
-                let value = with_children(
-                    Tag::TD.with_lang(language(&row.value)).into(),
-                    draw_lines(surface, fonts, &row.value.lines),
-                );
-                table.push(TagGroup::with_children(
-                    Tag::TR,
-                    vec![label.into(), value.into()],
-                ));
+                let mut cells = TagGroup::new(Tag::TR);
+                for cell in row {
+                    // The empty language, of text whose language nobody stated
+                    // (14.9.2.2).
+                    let language = cell.is_unknown_language.then(String::new);
+                    let tag = match cell.heads {
+                        Some(scope) => Tag::TH(scope).with_lang(language).into(),
+                        None => Tag::TD.with_lang(language).into(),
+                    };
+                    cells.push(with_children(tag, draw_lines(surface, fonts, &cell.lines)));
+                }
+                table.push(cells);
             }
             table
         }
-        Block::Figure { alt, squares, .. } => {
+        Block::Figure { alt, top, code } => {
             let identifier = surface.start_tagged(ContentTag::Other);
-            let mut path = PathBuilder::new();
-            for square in squares {
-                path.push_rect(*square);
-            }
-            surface.set_fill(Some(Fill::default()));
-            if let Some(path) = path.finish() {
-                surface.draw_path(&path);
-            }
+            draw_code(surface, code, *top);
             surface.end_tagged();
             with_children(Tag::Figure(Some(alt.clone())).into(), vec![identifier])
         }
@@ -466,44 +502,46 @@ fn draw_lines(surface: &mut Surface<'_>, fonts: &ReportFonts, lines: &[Placed]) 
     read
 }
 
-/// The dark modules of the QR code of `text`, at the error correction level
-/// M (`specs/platform/score-reports` "QR code of a report"), as rectangles,
-/// a run of them in a row as one, in a square of [`QR_SIDE`] whose top left
-/// corner is at the margin and `top`, its quiet zone within it.
-fn squares_of(text: &str, top: f32) -> Vec<Rect> {
-    let code = QrCode::with_error_correction_level(text.as_bytes(), EcLevel::M)
-        .expect("a QR code at the level M holds the 2,331 bytes a report gives it at most");
-    let modules = code.width();
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a QR code has at most 177 modules a side"
-    )]
-    let side = QR_SIDE / (modules + 2 * QUIET_ZONE) as f32;
-    let mut squares = Vec::new();
-    for row in 0..modules {
-        let mut column = 0;
-        while column < modules {
-            if code[(column, row)] == Color::Light {
-                column += 1;
-                continue;
+/// Draws `code` in a square of [`QR_SIDE`] whose top left corner is at the
+/// margin and `top`, its quiet zone within it. Each run of dark modules in a
+/// row is a stroke as wide as a module, and the unit is a module, counted
+/// from the middle of the first row, so that each coordinate is a whole
+/// number: as rectangles in points, the code took most of the document's
+/// bytes.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a QR code has at most 177 modules a side"
+)]
+fn draw_code(surface: &mut Surface<'_>, code: &QrCode, top: f32) {
+    let module = QR_SIDE / (code.width() + 2 * QUIET_ZONE) as f32;
+    let edge = QUIET_ZONE as f32 * module;
+    let mut path = PathBuilder::new();
+    for (row, modules) in code.to_colors().chunks(code.width()).enumerate() {
+        let mut start = 0;
+        for run in modules.chunk_by(|one, next| one == next) {
+            let end = start + run.len();
+            if run[0] == Color::Dark {
+                path.move_to(start as f32, row as f32);
+                path.line_to(end as f32, row as f32);
             }
-            let start = column;
-            while column < modules && code[(column, row)] == Color::Dark {
-                column += 1;
-            }
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "a QR code has at most 177 modules a side"
-            )]
-            squares.extend(Rect::from_xywh(
-                MARGIN + (QUIET_ZONE + start) as f32 * side,
-                top + (QUIET_ZONE + row) as f32 * side,
-                (column - start) as f32 * side,
-                side,
-            ));
+            start = end;
         }
     }
-    squares
+    surface.push_transform(&Transform::from_row(
+        module,
+        0.0,
+        0.0,
+        module,
+        MARGIN + edge,
+        top + edge + module / 2.0,
+    ));
+    surface.set_fill(None);
+    surface.set_stroke(Some(Stroke::default()));
+    if let Some(path) = path.finish() {
+        surface.draw_path(&path);
+    }
+    surface.set_stroke(None);
+    surface.pop();
 }
 
 /// `number` in the groups of four it is printed in.

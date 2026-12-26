@@ -17,6 +17,7 @@ use utoipa::ToSchema;
 use super::annulments::{self, AnnulledItem};
 use super::candidate::outcomes_for_candidates;
 use crate::cohort_scoring;
+use crate::content::outcome_labels::label_of;
 use crate::kernel::REQUESTS_AT_ONCE;
 
 provatia_api::named_values! {
@@ -52,7 +53,7 @@ pub(crate) struct Revision {
     number: u32,
     /// What made it.
     kind: RevisionKind,
-    /// When it was made.
+    /// When it was made: the `completion`, when the attempt completed.
     #[serde(with = "time::serde::rfc3339")]
     revised_at: OffsetDateTime,
     /// Who gave the scores of one that is `outcome_given`: the identifier of
@@ -159,9 +160,7 @@ fn revision<Items>(
 ) -> Revision {
     let change_of = |outcome: &QtiIdentifier| OutcomeChange {
         identifier: outcome.as_str().to_owned(),
-        label: described
-            .outcome(outcome.as_str())
-            .and_then(|declared| declared.interpretation.clone()),
+        label: described.outcome(outcome.as_str()).and_then(label_of),
         before: before.get(outcome).map(|value| value.0.clone()),
         after: after.get(outcome).map(|value| value.0.clone()),
     };
@@ -176,7 +175,12 @@ fn revision<Items>(
         annulled: Vec::new(),
     };
     match &result.change {
-        None => return revision,
+        None => {
+            return Revision {
+                revised_at: result.completed_at,
+                ..revision
+            };
+        }
         Some(RevisionChange::Rescoring {}) => revision.kind = RevisionKind::Rescored,
         Some(RevisionChange::ExternalScore {
             scorer,

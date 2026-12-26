@@ -156,7 +156,7 @@ pub(crate) struct ReplacedItem {
 /// The last rescoring of an item of a result, which left the item's score as
 /// it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-pub(crate) struct NotRescored {
+pub(super) struct NotRescored {
     /// The version of the item the examination was rescored with.
     #[schema(minimum = 1)]
     version: u32,
@@ -171,7 +171,6 @@ impl From<LeftOut> for NotRescored {
             reason: match left_out.reason {
                 LeftOutReason::SeveralAdaptiveAttempts => NotRescoredReason::TriedMoreThanOnce,
                 LeftOutReason::OtherValues => NotRescoredReason::ShownOtherwise,
-                LeftOutReason::ScoreOutOfRange => NotRescoredReason::ScoreOutOfRange,
             },
         }
     }
@@ -183,16 +182,13 @@ provatia_api::named_values! {
     enum NotRescoredReason(
         "a reason an item was not rescored",
         "Why an item of a result could not be scored again: the candidate tried an adaptive item \
-         more than once, whose score builds on every try, and only the last answer is kept; the \
-         version would have shown the candidate the item otherwise, such as with another number; or \
-         a marker gave a score that the version does not allow, such as 8 points of 5."
+         more than once, whose score builds on every try, and only the last answer is kept; or the \
+         version would have shown the candidate the item otherwise, such as with another number."
     ) {
         /// The candidate tried an adaptive item more than once.
         TriedMoreThanOnce = "tried_more_than_once",
         /// The version would have shown the candidate the item otherwise.
         ShownOtherwise = "shown_otherwise",
-        /// The item holds a mark outside the range the version declares.
-        ScoreOutOfRange = "score_out_of_range",
     }
 }
 
@@ -545,8 +541,9 @@ impl RescoreExamination {
                    holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: \
                    every candidate given it has its points, whatever they answered, until a later rescoring with \
                    the item takes the place of that. Each result that other versions then score \
-                   gains a revision, and a released one is read as changed; marks stand. An item that the version \
-                   cannot score \
+                   gains a revision, and a released one is read as changed. A mark stands, unless its score lies \
+                   outside the range that the version gives the outcome: the response then awaits a mark again. An \
+                   item that the version cannot score \
                    keeps its score, and the result of the attempt says why with `not_rescored`. The \
                    examination reports the progress and what it was rescored with, and the event \
                    `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents \
