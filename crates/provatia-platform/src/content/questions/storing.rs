@@ -17,6 +17,7 @@ use crate::api::idempotency::Once;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::content::ContentKind;
+use crate::content::placing::GivenPoints;
 use crate::content::question_sets::{self, QuestionSet, StoredSet};
 use crate::content::storing::{self, Document, WRITE};
 use crate::state::ApiState;
@@ -43,8 +44,8 @@ pub(crate) enum Written<'a> {
     /// identifier and its document.
     Instructions(&'a str, &'a str),
     /// A question set, as a section, whose items its root holds as placed,
-    /// with the most points to reach in it.
-    QuestionSet(&'a QuestionSet, &'a [PlacedItem], Option<f64>),
+    /// with what it gives.
+    QuestionSet(&'a QuestionSet, &'a [PlacedItem], &'a GivenPoints),
     /// The document of a test whose questions were exchanged, which follows
     /// this version of it.
     ExchangedTest(&'a str, u32),
@@ -111,7 +112,8 @@ impl Written<'_> {
             qti_identifier: identifier.as_str().to_owned(),
             question_set: set.clone(),
             item_versions: placed.iter().map(|item| item.version).collect(),
-            points,
+            points: points.most,
+            answer_points: points.answer_points.clone(),
         })
     }
 }

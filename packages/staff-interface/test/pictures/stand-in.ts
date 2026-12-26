@@ -407,6 +407,7 @@ function itemOf(
     qti_identifier: title.toLowerCase().replaceAll(" ", "-"),
     version: 1,
     points: 1,
+    answer_points: [{ least: 0, most: about.points ?? 1 }],
     created_at: "2026-12-01T02:00:00Z",
     ...about,
   };
@@ -657,7 +658,9 @@ const HELD: QuestionsOfTest = {
           version: 1,
           title: asked,
           question_kinds: kinds,
-          ...(index === 0 ? { points: 1 } : {}),
+          ...(index === 0
+            ? { points: 1, answer_points: [{ least: 0, most: 1 }] }
+            : {}),
           exchangeable: true,
         })),
       })),

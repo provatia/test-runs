@@ -44,6 +44,10 @@ CREATE TABLE content_objects (
     -- The maximum its latest version declares for its SCORE, which the
     -- content list names, when it is an item that declares one.
     maximum_score  double precision,
+    -- What one answer to its latest version gives its SCORE, the minimum and
+    -- the maximum of each range, which the content list names, when it is an
+    -- item: none where its document does not show it.
+    answer_scores  jsonb,
     -- Who, other than processing, scores an outcome of its latest version or
     -- of an item that version pins, as external-scored names them, when it is
     -- a test.
@@ -53,6 +57,7 @@ CREATE TABLE content_objects (
     PRIMARY KEY (tenant_id, content_id),
     CHECK ((interactions IS NOT NULL) = (kind = 'item')),
     CHECK (maximum_score IS NULL OR kind = 'item'),
+    CHECK ((answer_scores IS NOT NULL) = (kind = 'item')),
     CHECK ((external_scored IS NOT NULL) = (kind = 'test')),
     CHECK (topic_id IS NULL OR kind = 'item'),
     FOREIGN KEY (tenant_id, topic_id) REFERENCES topics (tenant_id, topic_id),
@@ -358,7 +363,8 @@ CREATE POLICY tenant_isolation ON package_imports
 GRANT SELECT, INSERT ON content_roots, content_objects, content_versions, assets, root_paths, parts,
     item_modules, test_version_items, test_version_documents, content_references, topics, package_imports
     TO provatia_tenant;
-GRANT UPDATE (title, interactions, maximum_score, external_scored, topic_id) ON content_objects TO provatia_tenant;
+GRANT UPDATE (title, interactions, maximum_score, answer_scores, external_scored, topic_id)
+    ON content_objects TO provatia_tenant;
 GRANT DELETE ON content_roots, content_objects, content_versions, assets, root_paths, parts,
     item_modules, test_version_items, test_version_documents, content_references, topics, package_imports
     TO provatia_tenant;

@@ -334,6 +334,8 @@ function PasteForm({
   const { itemBank } = itemBankStrings.useStrings();
   const first = useFirstLanguage();
   const query = useQuery();
+  // What the options give in the section that opened the page, if they do.
+  const [least, most] = [query.get("least"), query.get("most")];
   const [pasted, setPasted] = useDraft<Pasted>(
     draftKey,
     useMemo(
@@ -497,6 +499,12 @@ function PasteForm({
             }}
           />
         </FilesOf>
+        {least === null || most === null ? null : (
+          <Notice>
+            {words.ownPoints(Number(least), Number(most))}{" "}
+            {words.exampleOfPoints}
+          </Notice>
+        )}
         <div className="staff-question-points">
           <div className="staff-question-worth">
             <TextField

@@ -6,6 +6,7 @@ use std::num::{NonZeroU32, NonZeroUsize};
 use std::{iter, slice};
 
 use jiff::civil::Date;
+use provatia_authoring::templates::AnswerPoints;
 use provatia_qti::decimal;
 use serde::Deserialize;
 use serde::de::{Deserializer, Error, Unexpected};
@@ -832,6 +833,23 @@ impl Scoring {
             } => (*correct, *incorrect),
             _ => (0.0, 0.0),
         }
+    }
+
+    /// What the worst and the best answer give, 0 where nothing counts.
+    pub(crate) fn answer_points(&self) -> AnswerPoints {
+        let (least, most) = match self {
+            Self::Answers {
+                correct, incorrect, ..
+            } => (*incorrect, *correct),
+            Self::Weights { weights, .. } => {
+                let of = |pick: fn(f64, f64) -> f64| weights.iter().copied().reduce(pick);
+                (of(f64::min).unwrap_or(0.0), of(f64::max).unwrap_or(0.0))
+            }
+            Self::Marked { marked_out_of } => (0.0, marked_out_of.get()),
+            Self::Traits { traits } => (0.0, of_traits(traits)),
+            Self::Uncounted { .. } => (0.0, 0.0),
+        };
+        AnswerPoints { least, most }
     }
 
     /// The points of a question left unanswered.

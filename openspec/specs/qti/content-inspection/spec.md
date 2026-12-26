@@ -234,6 +234,41 @@ The library SHALL tell of an item that no response to it scores where a standard
 - **WHEN** an item of the options `A` and `B` scores its response by `map_response`, with a mapping of `A` to 1 and of `E`, which is no option, to 1
 - **THEN** the library reports `E`, and does not say that no response scores
 
+### Requirement: Scores of one answer
+For any item, the library SHALL report what one answer gives its `SCORE`, such as an option chosen or a gap filled, as the range from the worst answer to the best. Where the responses of the item are scored otherwise, it SHALL report each range once, leaving out one that gives nothing. It SHALL read them of the standard response processing templates; of the mappings, by the values that a candidate can give, and by their default unless one option is chosen of those that are all mapped; of the normal minimum and maximum of a score from outside; and of rules that each set the score, or add to it, a number or what a mapping gives, for responses of their own, under one test of them at most, beside a branch for one that is NULL. Any other rules do not show what every answer gives, and for them it SHALL report none.
+
+#### Scenario: Points of each option
+- **WHEN** a mapping gives the options `A`, `B`, and `C` of a choice interaction, of which one is chosen, 1, 5, and 3 points
+- **THEN** the library reports the range from 1 to 5
+
+#### Scenario: Several options, each of them right
+- **WHEN** a mapping gives each option of a choice interaction, of which any number is chosen, 1 point, and any other value -1
+- **THEN** the library reports the range from -1 to 1
+
+#### Scenario: Wrong options that cost points
+- **WHEN** a mapping gives the option `B` of `A`, `B`, and `C` 4 points, and any other value -1
+- **THEN** the library reports the range from -1 to 4
+
+#### Scenario: Cost that rules set
+- **WHEN** the rules add 4 points for each of two responses that is right, and take 1 point away where the first is wrong
+- **THEN** the library reports the ranges from -1 to 4 and from 0 to 4
+
+#### Scenario: Answer that a person scores
+- **WHEN** a person gives `SCORE`, which declares a normal maximum of 9 and no minimum below 0
+- **THEN** the library reports the range from 0 to 9
+
+#### Scenario: Rules that multiply
+- **WHEN** the rules set `SCORE` to a product
+- **THEN** the library reports no range
+
+#### Scenario: Branch for each option
+- **WHEN** a condition has a branch for each option of a choice, which gives it 1 or 5 points, and one for the rest, which gives 0
+- **THEN** the library reports no range
+
+#### Scenario: Branch for every answer
+- **WHEN** the only branch of a condition asks whether a response is not NULL
+- **THEN** the library reports no range
+
 ### Requirement: Structure of a test
 The description of a test SHALL give its own time limits, and its test parts in order, each with its identifier, its title where it has one, its navigation and submission modes, and its time limits, and the sections of each part in order, nested as they are, each with its identifier, title, time limits, the identifiers of the item references it holds, and the number its selection presents.
 

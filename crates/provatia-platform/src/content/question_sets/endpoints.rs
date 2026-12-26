@@ -19,7 +19,7 @@ use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::content::endpoints::missing;
-use crate::content::placing::{NamedItem, ToPlace, score_maxima};
+use crate::content::placing::{NamedItem, ToPlace, item_points};
 use crate::content::questions::endpoints::VersionQuery;
 use crate::content::questions::places::Place;
 use crate::content::questions::storing::{self, Target, Written};
@@ -252,7 +252,7 @@ async fn store(
     let versions: Vec<ItemVersion> = versions
         .map(|item| (item.item.clone(), item.version))
         .collect();
-    let points = set.points(&score_maxima(state, client, organization, &versions).await?);
+    let points = set.points(&item_points(state, client, organization, &versions).await?);
     let target = match identifier {
         Some((section, held)) => {
             let identifier = Identifier::try_from(held.qti_identifier).map_err(|_| {
@@ -265,14 +265,14 @@ async fn store(
         }
         None => Target::New(Some(root.id)),
     };
-    let written = Written::QuestionSet(&set, &root.items, points);
+    let written = Written::QuestionSet(&set, &root.items, &points);
     let ((section, version), place) =
         storing::store((state, client), authenticated, once, (written, target)).await?;
     Ok(QuestionSetVersion {
         id: section,
         qti_identifier: place.identifier.as_str().to_owned(),
         version,
-        points,
+        points: points.most,
         question_set: set,
     })
 }

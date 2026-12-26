@@ -564,3 +564,41 @@ async fn the_newest_content_leads_and_a_page_repeats_nothing_when_more_is_create
         .collect();
     assert_eq!(identifiers, expected);
 }
+
+/// kernel/content-repository#Cost that a second version adds
+#[tokio::test]
+async fn an_item_is_listed_with_what_an_answer_to_its_latest_version_gives() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let of_cost = |cost: &str| {
+        let mapping = format!(
+            r#"</qti-correct-response><qti-mapping default-value="{cost}"><qti-map-entry map-key="ChoiceB" mapped-value="1"/></qti-mapping>"#
+        );
+        item("mars", "Mars", None)
+            .replace("</qti-correct-response>", &mapping)
+            .replace("match_correct", "map_response")
+    };
+    let created = client
+        .create_content(&root, "mars.xml", &of_cost("0"), None)
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+    let id = created.created_id();
+    let listed = async || {
+        let listed = client.get(&format!("/v1/content?ids={id}")).await.json();
+        listed["data"][0]["answer_scores"].clone()
+    };
+    let without = json!([{ "minimum": 0.0, "maximum": 1.0 }]);
+    assert_eq!(listed().await, without);
+
+    let revised = client
+        .create_version(&id, &root, "mars.xml", &of_cost("-1"), None)
+        .await;
+    assert_eq!(revised.status, StatusCode::CREATED, "{}", revised.text());
+    let costs = json!([{ "minimum": -1.0, "maximum": 1.0 }]);
+    assert_eq!(listed().await, costs);
+    for (version, expected) in [(1, without), (2, costs)] {
+        let path = format!("/v1/content/{id}/versions/{version}/description");
+        assert_eq!(client.get(&path).await.json()["answer_scores"], expected);
+    }
+}

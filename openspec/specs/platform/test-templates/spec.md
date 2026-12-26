@@ -7,7 +7,7 @@ Defines how an author makes a test in the form of a testing programme from its t
 ## Requirements
 
 ### Requirement: Templates offered
-A request with `content:read` SHALL list the templates and read one: its name and what sets it apart, in English and in Indonesian, its test parts and sections in order with their time limits, and for each section the number and the kinds of its questions, the points it asks for, and what a wrong answer costs. The templates SHALL come with the release, the same for every organisation.
+A request with `content:read` SHALL list the templates and read one: its name and what sets it apart, in English and in Indonesian, its test parts and sections in order with their time limits, and for each section the number and the kinds of its questions, the points it asks for, and what one answer gives. The templates SHALL come with the release, the same for every organisation.
 
 #### Scenario: Sections of a template
 - **WHEN** an author reads the template of SKD CPNS
@@ -75,6 +75,25 @@ The questions of a section SHALL give together the points the template asks of i
 #### Scenario: Ten gaps in one question
 - **WHEN** an author fills a section of 40 points with 30 questions of 1 point and one question of ten gaps that gives 1 point for each
 - **THEN** the test is created, and a candidate who answers everything right gets the section's 40 points
+
+### Requirement: Points of an answer
+A section of a template SHALL state what one answer to its questions gives, such as an option chosen or a gap filled, from the worst answer to the best: a wrong one may take points away, or every option give some. The worst answer to a question SHALL give what the section states, and so SHALL the best where the worst gives other than 0; where it gives 0, "Points of a section" says the rest. A question that scores otherwise, one of a question set included, SHALL be refused with 422, naming it, what its answers give, and what the section asks for. A question whose document does not show what an answer gives (`specs/qti/content-inspection` "Scores of one answer") SHALL be taken.
+
+#### Scenario: Attitude asked with one right option
+- **WHEN** an author gives TKP of the template of SKD CPNS, whose options give 1 to 5 points, a question whose right option gives 5 points and any other none
+- **THEN** the assessment platform refuses with 422, naming that question, 1 to 5, and 0 to 5, and the item bank holds no new test
+
+#### Scenario: Wrong answer that costs nothing
+- **WHEN** an author gives VERBAL of the template of SIMAK UI, whose wrong answers take 1 point away, a question of 4 points whose wrong answers take none
+- **THEN** the assessment platform refuses with 422, naming that question
+
+#### Scenario: Cost in a section without one
+- **WHEN** an author gives TWK a question set whose second question takes 1 point away for a wrong answer
+- **THEN** the assessment platform refuses with 422, naming the set and its second question
+
+#### Scenario: Question whose scoring is not shown
+- **WHEN** an author gives TWK an imported question whose rules multiply its points
+- **THEN** the test is created
 
 ### Requirement: Places of a section
 Where a template gives each question of a section a weight or a time of its own, the section SHALL have as many places as the template states, each filled by one question in the order named, and each question SHALL give the points of its place. The items of a question set named there SHALL take the places in the set's order, without its instructions.

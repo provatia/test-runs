@@ -14,11 +14,15 @@ The staff interface SHALL ask first whether a new test comes from a template or 
 - **THEN** the list shows the template of Korean for work and that of Korean at school, and no other, and choosing one shows its parts with their times and points
 
 ### Requirement: Filling a template
-The screen that fills a template SHALL show for each section that asks for questions the points it has beside those it asks for, SHALL name what is still missing before the test is created, the first three of many, and SHALL let an author choose for a section questions, question sets, all that a search shows at once, and questions they paste. It SHALL let a question of a kind the section does not have stand, and say so beside it. It SHALL leave the title of the test for the author to enter.
+The screen that fills a template SHALL show for each section that asks for questions the points it has beside those it asks for, SHALL name what is still missing before the test is created, the first three of many, and SHALL let an author choose for a section questions, question sets, all that a search shows at once, and questions they paste. It SHALL let a question of a kind the section does not have stand, and say so beside it. It SHALL name each section with a question whose answers give other than the section asks for (`specs/platform/test-templates` "Points of an answer") and, beside that question, what they must give, and SHALL not call the test whole nor create it while there is one. It SHALL say of a question whose document does not show what an answer gives that this is not known. It SHALL leave the title of the test for the author to enter.
 
 #### Scenario: Points still missing
 - **WHEN** an author has given TWK 29 questions of 5 points and the other sections all of theirs
 - **THEN** the screen shows 145 of 150 points at TWK and names TWK as what is missing, and "Create test" leads to it
+
+#### Scenario: Question changed since to one right option
+- **WHEN** an author has given TKP of SKD CPNS, whose options give 1 to 5 points, 45 questions, and a colleague then gives one of them a single right option of 5 points
+- **THEN** the screen names TKP as a section with a question that scores another way, says beside the question that each of its options must give 1 to 5 points, and "Create the test" leads to TKP
 
 #### Scenario: Seven sections to fill
 - **WHEN** an author opens a template of seven sections that ask for questions
@@ -41,11 +45,15 @@ The screen that fills a template SHALL show for each section that asks for quest
 - **THEN** each gives the 5 points of a question of TWK, unless the author entered others, and the page leads back to TWK, which has the 10 after those chosen before
 
 ### Requirement: What a section takes
-A question or a question set that a section of a template cannot take, since its points are not certain or are not those of its place, SHALL say why in the place of the button that adds it.
+A question or a question set that a section of a template cannot take, since its points are not certain, are not those of its place, or are not what an answer in the section gives, SHALL say why in the place of the button that adds it.
 
 #### Scenario: Question for a place
 - **WHEN** an author fills Writing of IELTS Academic, whose two places ask for 9 points each, and finds a question of 5 points
 - **THEN** the screen shows the points of each place and that the second counts twice, and says beside the question that each must give 9 points here
+
+#### Scenario: Wrong answer without its cost
+- **WHEN** an author fills a section whose wrong answers take 1 point away, and finds a question whose wrong answers take none
+- **THEN** the screen says beside the question what a right and a wrong answer must give here, and offers no button to add it
 
 ### Requirement: Unfinished test of a template
 What an author has chosen for a template SHALL be kept until the test is created or the author discards it, SHALL be one draft of all the tabs that show it, and SHALL be shown as the item bank holds it when they return, a question deleted since without its points.
@@ -63,11 +71,15 @@ What an author has chosen for a template SHALL be kept until the test is created
 - **THEN** the page of the template has both, and the first tab says of the other question that the second section uses it
 
 ### Requirement: Exchanging questions on the screen
-The page of a test that was imported or made from a template SHALL offer to exchange questions, showing of each the place, the points asked for, and the question chosen, and SHALL say that examinations already published keep the questions they have. Where the item bank has a later version of the question in a place, it SHALL offer that version for the place. For a test whose questions cannot be exchanged it SHALL say why in place of the offer.
+The page of a test that was imported or made from a template SHALL offer to exchange questions, showing of each the place, the points asked for, and the question chosen, SHALL say of a question that gives others, for the whole or for one answer, what it must give in the place of the button that uses it, and of one whose answers give what is not known that it is not, and SHALL say that examinations already published keep the questions they have. Where the item bank has a later version of the question in a place, it SHALL offer that version for the place. For a test whose questions cannot be exchanged it SHALL say why in place of the offer.
 
 #### Scenario: Question exchanged by keyboard
 - **WHEN** an author opens "Exchange questions" of an imported test, chooses another question of the same points for the third place with the keyboard alone, and saves
 - **THEN** the page shows the next version with the new question third
+
+#### Scenario: Question whose wrong answers cost a point
+- **WHEN** an author looks for a question in place of one of 1 point whose wrong answers take none, and finds one of 1 point whose wrong answers take 1 away
+- **THEN** the screen says beside it that a wrong answer must take nothing away here, and offers no button to use it
 
 #### Scenario: Corrected question of an imported test
 - **WHEN** an author corrects a question that an imported test holds, and follows the interface from the question to changing the test

@@ -1,8 +1,9 @@
 /**
  * What an author has chosen for the sections of a test template, and what is
- * still missing of it: the points a section asks for, or a question for each
- * of its places (`specs/platform/test-templates` "Points of a section",
- * "Places of a section").
+ * still missing of it: the points a section asks for, a question for each of
+ * its places, or questions that score as it does
+ * (`specs/platform/test-templates` "Points of a section", "Places of a
+ * section", "Points of an answer").
  */
 import type {
   ListedContent,
@@ -10,6 +11,8 @@ import type {
   TemplateSection,
   TestTemplate,
 } from "@provatia/platform-client";
+
+import { type Answers, areAlike } from "../answer-points.ts";
 
 /** A question, or a question set, chosen for a section. */
 export interface Chosen {
@@ -21,6 +24,8 @@ export interface Chosen {
   readonly questions: number;
   /** The points they give together at most. */
   readonly points: number;
+  /** What one answer gives; absent until it is read from the item bank. */
+  readonly answers?: Answers;
   /** The kinds of a question; absent for a question set. */
   readonly kinds?: readonly QuestionKind[] | undefined;
   /** Whether the item bank has it no more, so that it gives nothing. */
@@ -48,11 +53,17 @@ const NOTHING: readonly Chosen[] = [];
 
 /** `content`, which gives `points`, as it is chosen: `questions` questions. */
 export function chosenOf(
-  { id, title, version, question_kinds: kinds }: ListedContent,
+  {
+    id,
+    title,
+    version,
+    question_kinds: kinds,
+    answer_points: answers = [],
+  }: ListedContent,
   points: number,
   questions = 1,
 ): Chosen {
-  return { id, title, version, questions, points, kinds };
+  return { id, title, version, questions, points, answers, kinds };
 }
 
 /** Whether `chosen` is a question set. */
@@ -191,9 +202,25 @@ export function pointsIn(
   );
 }
 
-/** What a section lacks, or has too many of. */
+/** Whether `chosen` scores as `section` asks, as far as that is known. */
+export function isScoredAs(
+  { answer_points: asked }: TemplateSection,
+  { answers = [], isGone = false }: Chosen,
+): boolean {
+  return isGone || areAlike(answers, [asked]);
+}
+
+/** Whether what an answer to a question of `chosen` gives is not known. */
+export function hasUnknown(chosen: readonly Chosen[]): boolean {
+  return chosen.some(
+    ({ answers, isGone = false }) => !isGone && answers?.length === 0,
+  );
+}
+
+/** What a section lacks, or has too many or others of. */
 export interface Lack {
-  readonly of: "everything" | "points" | "tooManyPoints" | "questions";
+  readonly of:
+    "everything" | "points" | "tooManyPoints" | "questions" | "otherScoring";
   /** How many of them. */
   readonly count: number;
 }
@@ -208,6 +235,10 @@ export function lackOf(
   }
   if (chosen.length === 0) {
     return { of: "everything", count: section.points };
+  }
+  const others = chosen.filter((each) => !isScoredAs(section, each));
+  if (others.length > 0) {
+    return { of: "otherScoring", count: others.length };
   }
   const free = (section.places?.length ?? 0) - questionsIn(chosen);
   if (free > 0) {

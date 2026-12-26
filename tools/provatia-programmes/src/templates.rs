@@ -343,7 +343,7 @@ fn section(section: &Section) -> Result<TemplateSection> {
         question_count: u32::try_from(section.numbered_questions())?,
         question_kinds,
         points: section.most()?,
-        wrong_costs: section.scoring.of_answers().1.abs(),
+        answer_points: section.scoring.answer_points(),
         places: if has_places(section) {
             places(section)?
         } else {
@@ -681,6 +681,11 @@ pub(crate) fn section_of_matrix(programmes: &[Programme], templates: &Templates)
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+
+    use provatia_authoring::templates::AnswerPoints;
+    use provatia_qti::AssessmentItem;
+    use provatia_runtime_adapter::assert_scores_are_read_as_run;
     use serde_json::json;
 
     use super::*;
@@ -892,6 +897,47 @@ mod tests {
         assert_eq!(left_out(&[self::programme().read()]), Vec::<String>::new());
     }
 
+    /// platform/test-templates#Attitude asked with one right option
+    /// platform/test-templates#Wrong answer that costs nothing
+    #[test]
+    fn what_a_section_says_an_answer_gives_is_what_the_items_of_its_simulation_score() {
+        let root = &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programmes");
+        let programmes = Programme::discover(root).expect("the testing programmes");
+        thread::scope(|scope| {
+            for programme in &programmes {
+                scope.spawn(|| each_answer_scores_as_its_section_says(programme));
+            }
+        });
+    }
+
+    /// Checks every item of `programme` that processing scores.
+    fn each_answer_scores_as_its_section_says(Programme { name, sheet, .. }: &Programme) {
+        let files = package::files(name, sheet).expect("the simulation");
+        for section in sheet.sections() {
+            let asks = section.scoring.answer_points();
+            if section.scoring.is_marked() || asks.most == 0.0 {
+                continue;
+            }
+            for item in package::item_identifiers(section).expect("the items") {
+                let document = str::from_utf8(&files[&package::item_path(&item)]);
+                let document = document.expect("a document");
+                assert_scores_are_read_as_run(document);
+                let read = AssessmentItem::read(document).expect("an item");
+                let read = read.answer_scores().into_iter();
+                let read: Vec<_> = read
+                    .map(|of| AnswerPoints {
+                        least: of.minimum,
+                        most: of.maximum,
+                    })
+                    .collect();
+                assert!(
+                    AnswerPoints::are_alike(&read, &[asks]),
+                    "{name}: {item} gives {read:?}, and its section says {asks:?}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_template_holds_no_question_no_practice_and_no_score_of_a_part_left_out() {
         let mut format = programme().format;
@@ -928,7 +974,10 @@ mod tests {
                 question_count: 50,
                 question_kinds: vec![QuestionKind::Choice],
                 points: 50.0,
-                wrong_costs: 1.0,
+                answer_points: AnswerPoints {
+                    least: -1.0,
+                    most: 1.0,
+                },
                 places: Vec::new(),
             }]
         );

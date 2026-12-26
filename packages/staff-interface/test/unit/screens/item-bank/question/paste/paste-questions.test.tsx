@@ -956,6 +956,19 @@ test("one question keeps the points entered for it, and none is saved while the 
   ]);
 });
 
+/** platform/staff-interface/questions#Section whose options give points of their own */
+test("the page opened from a section whose options give points of their own says from how many to how many, and how", () => {
+  bank();
+  expect(open().host.textContent).not.toContain(words.ownPoints(1, 5));
+  window.history.replaceState(null, "", "?points=5&least=1&most=5");
+  onTestFinished(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+  expect(open().host.textContent).toContain(
+    `${words.ownPoints(1, 5)} ${words.exampleOfPoints}`,
+  );
+});
+
 /** platform/staff-interface/questions#Section in which a wrong answer costs a point */
 test("the page opened with points and a cost of a wrong answer shows both, and keeps its text apart", async () => {
   const { stored } = bank();

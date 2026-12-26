@@ -307,7 +307,7 @@ Paket yang diimpor lagi dengan soal yang berubah memberi soal itu versi baru. Uj
 Tes yang diimpor atau dibuat dari templat tetap memakai bagian, waktu, dan cara menilainya, dan menerima soal lain di tempat yang sudah ada.
 
 1. Buka tesnya, lalu tekan **Tukar soal**.
-2. Tekan **Tukar** di samping sebuah soal, cari soal lain, lalu tekan **Pakai**. Poinnya harus sama. Untuk soal yang sudah diperbaiki, di sana ada **Pakai versi …**.
+2. Tekan **Tukar** di samping sebuah soal, cari soal lain, lalu tekan **Pakai**. Poinnya harus sama, juga untuk jawaban salah. Untuk soal yang sudah diperbaiki, di sana ada **Pakai versi …**.
 3. **Kembalikan** memasang lagi soal yang tadinya ada di tempat itu.
 4. Tekan **Simpan versi …**. Ujian yang sudah dibuat tetap memakai versinya.
 
@@ -326,7 +326,7 @@ Templat berisi bagian, waktu, dan cara penskoran sebuah tes yang sudah dikenal, 
 1. Di **Soal**, tekan **Tes baru**, lalu **Dari templat**. Cari menurut kelompoknya, atau isi satu kata seperti "Fisika", lalu buka templatnya. **Skor perkiraan** menyebutkan skor yang tidak dihitung seperti di tes aslinya.
 2. Isi **Judul tes**.
 3. Tekan **Pilih soal** di samping sebuah subbagian. **Halaman petunjuk, sudah tersedia** tidak perlu Anda isi. Tambahkan **Soal** satu per satu, atau **Tambah semua … yang tampil**, tambahkan satu kumpulan utuh dari **Kumpulan soal**, atau tekan **Tempel soal**, yang memasukkannya ke subbagian ini setelah disimpan.
-4. Baris di atasnya menyebutkan berapa poin yang sudah ada dari yang diminta, dan apa yang kurang. Bila subbagian punya **Tempat kosong**, tiap tempat diisi satu soal dengan poin yang disebutkan. Tekan **Selesai**.
+4. Baris di atasnya menyebutkan berapa poin yang sudah ada dari yang diminta, dan apa yang kurang. Bila subbagian punya **Tempat kosong**, tiap tempat diisi satu soal dengan poin yang disebutkan. Penilaian soalnya juga harus sama dengan subbagiannya: bila di subbagian tertulis "jawaban salah mengurangi 1 poin" atau "tiap pilihan bernilai 1 sampai 5 poin", soalnya harus begitu juga. Soal yang lain menyebutkan berapa yang harus diberikannya, di tempat tombol **Tambah**: buka soal itu di **Soal**, ubah poinnya, lalu kembali. Tekan **Selesai**.
 5. Tekan **Buat tes**. Bila ada yang kurang, halamannya membawa Anda ke sana.
 6. Tes siap dipakai untuk [ujian](#menyiapkan-ujian), yang sudah punya skor kohort templatnya tanpa Anda isi. Soalnya masih bisa [ditukar](#menukar-soal).
 

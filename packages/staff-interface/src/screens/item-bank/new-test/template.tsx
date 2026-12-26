@@ -34,6 +34,7 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../../navigation/routing.tsx";
 import { shownDuration } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
+import { useMustGive } from "../answer-points.ts";
 import { refusedPointers } from "../assembly/refused.ts";
 import { useFacts, useLackWords } from "./facts.ts";
 import {
@@ -43,6 +44,7 @@ import {
   type Filled,
   isPage,
   isSet,
+  hasUnknown,
   lackOf,
   orEmpty,
   pointsIn,
@@ -278,20 +280,27 @@ function Missing({
 }): ReactNode {
   const { template: words } = newTestStrings.useStrings();
   const lacks = groups.flatMap(({ sections }) =>
-    sections.map(({ section, name }) => ({
-      name,
-      of: lackOf(section, chosenFor(filled, section))?.of,
-    })),
+    sections.map(({ section, name }) => {
+      const chosen = chosenFor(filled, section);
+      return {
+        name,
+        of: lackOf(section, chosen)?.of,
+        isUnknown: hasUnknown(chosen),
+      };
+    }),
   );
+  const namesOf = (isNamed: (lack: (typeof lacks)[number]) => boolean) =>
+    lacks.filter(isNamed).map(({ name }) => name);
+  const tooMany = namesOf(({ of }) => of === "tooManyPoints");
+  const others = namesOf(({ of }) => of === "otherScoring");
+  const unknown = namesOf(({ isUnknown }) => isUnknown);
   const missing = [
     ...(filled.title.trim() === "" ? [words.theTitle] : []),
-    ...lacks
-      .filter(({ of }) => of !== undefined && of !== "tooManyPoints")
-      .map(({ name }) => name),
+    ...namesOf(
+      ({ of }) =>
+        of !== undefined && of !== "tooManyPoints" && of !== "otherScoring",
+    ),
   ];
-  const tooMany = lacks
-    .filter(({ of }) => of === "tooManyPoints")
-    .map(({ name }) => name);
   return (
     <div role="status">
       {missing.length === 0 ? null : (
@@ -300,7 +309,15 @@ function Missing({
       {tooMany.length === 0 ? null : (
         <p>{named(words.tooMany, tooMany, words.more)}</p>
       )}
-      {missing.length + tooMany.length > 0 ? null : <p>{words.whole}</p>}
+      {others.length === 0 ? null : (
+        <p>{named(words.otherScoring, others, words.more)}</p>
+      )}
+      {missing.length + tooMany.length + others.length > 0 ? null : (
+        <p>{words.whole}</p>
+      )}
+      {unknown.length === 0 ? null : (
+        <p>{named(words.unknownScoring, unknown, words.more)}</p>
+      )}
     </div>
   );
 }
@@ -347,6 +364,7 @@ function TestOfTemplate({
   const { assembly, questionSet } = itemBankStrings.useStrings();
   const { template: words } = newTestStrings.useStrings();
   const lackWords = useLackWords();
+  const mustGive = useMustGive();
   const say = useToast();
   const navigate = useNavigate();
   const creating = useOperation();
@@ -375,7 +393,9 @@ function TestOfTemplate({
     return fault !== undefined && lack !== undefined
       ? lack.of === "tooManyPoints" || lack.of === "points"
         ? `${lackWords(lack)} \u00b7 ${words.asks(section.points)}`
-        : lackWords(lack)
+        : lack.of === "otherScoring"
+          ? `${lackWords(lack)} \u00b7 ${mustGive([section.answer_points])}`
+          : lackWords(lack)
       : refused.get(section.qti_identifier);
   };
   const isUntitled = filled.title.trim() === "";

@@ -699,7 +699,7 @@ The page of pasted questions SHALL read as the explanation of a question the lin
 - **THEN** the page shows the explanation before the question is saved, and the saved question holds it
 
 ### Requirement: Points of pasted questions
-The page of pasted questions SHALL ask, before the questions are saved, for the points each of them gives and for one topic, both applied to every question read, and SHALL let an author change the points of one. It SHALL ask what a wrong answer costs only when it was opened from a section of a template in which wrong answers cost points, and SHALL give that cost to each question with one right option.
+The page of pasted questions SHALL ask, before the questions are saved, for the points each of them gives and for one topic, both applied to every question read, and SHALL let an author change the points of one. It SHALL ask what a wrong answer costs only when it was opened from a section of a template in which wrong answers cost points, SHALL give that cost to each question with one right option, and SHALL say, when it was opened from one whose options give points of their own, from how many to how many and how a pasted text states them.
 
 #### Scenario: Thirty questions of five points
 - **WHEN** an author pastes 30 questions, enters 5 points and the topic "Sejarah", and saves them
@@ -708,6 +708,10 @@ The page of pasted questions SHALL ask, before the questions are saved, for the 
 #### Scenario: Section in which a wrong answer costs a point
 - **WHEN** an author opens the page from a section whose template gives 4 points and takes 1 away for a wrong answer, and pastes one question
 - **THEN** the page shows 4 points and a cost of 1, and a candidate who answers the saved question wrong scores -1
+
+#### Scenario: Section whose options give points of their own
+- **WHEN** an author opens the page from TKP of the template of SKD CPNS
+- **THEN** the page says that each option gives points of its own here, from 1 to 5, with a line that states them
 
 ### Requirement: Points of each option pasted
 The page of pasted questions SHALL read points for each option from the line, or the last cell of a spreadsheet's row, that otherwise states the right letter, as each option's letter followed by its points, with or without a space or an equals sign between them. A question that leaves out an option there SHALL be shown as unfinished, naming the letter, and SHALL not be saved until its points are entered.

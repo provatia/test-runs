@@ -2,7 +2,8 @@
  * The dialog that finds the question to take the place of another in a test:
  * the later version of that question, where there is one, and the item bank,
  * searched from the topic of the question on. The row of a question that
- * gives other points says so, and has no button.
+ * gives other points, for the whole or for one answer, says so, and has no
+ * button.
  */
 import type { ListedContent, PlacedQuestion } from "@provatia/platform-client";
 import { type ReactNode, useCallback } from "react";
@@ -15,13 +16,17 @@ import { QuestionNote } from "../../lists/question-note.tsx";
 import { useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { useStableCallback } from "../../stable-callback.ts";
+import { type Answers, areAlike, useMustGive } from "./answer-points.ts";
 
 /** A question that takes a place in a test. */
 export type Replacement = Pick<
   PlacedQuestion,
-  "item" | "version" | "title" | "points"
+  "item" | "version" | "title" | "points" | "answer_points"
 > &
   Pick<ListedContent, "question_kinds">;
+
+/** What an answer gives, where that is not known. */
+const NOT_KNOWN: Answers = [];
 
 /** The dialog that gives `onUse` what takes the place of `held`. */
 export function ReplacementPicker({
@@ -37,24 +42,32 @@ export function ReplacementPicker({
   readonly onCancel: () => void;
 }): ReactNode {
   const strings = useStrings();
-  const { exchange: words } = itemBankStrings.useStrings();
+  const { exchange: words, answers: ofAnswers } = itemBankStrings.useStrings();
   const listed = useLoaded<{ readonly data: readonly ListedContent[] }>(
     `/v1/content?ids=${held.item}`,
     { isAside: true },
   );
   const latest = listed.value?.data[0];
-  const { points: asked } = held;
-  const isAlike = useCallback(
-    ({ points }: ListedContent) => asked === undefined || points === asked,
-    [asked],
+  const { points: asked, answer_points: asksOfAnswers = NOT_KNOWN } = held;
+  const mustGive = useMustGive();
+  /** Why `item` cannot take the place, if it cannot. */
+  const faultOf = useCallback(
+    ({ points, answer_points: answers = NOT_KNOWN }: ListedContent) =>
+      asked !== undefined && points !== asked
+        ? words.mustGive(asked)
+        : areAlike(answers, asksOfAnswers)
+          ? undefined
+          : mustGive(asksOfAnswers),
+    [asked, asksOfAnswers, words, mustGive],
   );
   const use = useStableCallback((item: ListedContent) => {
-    const { id, version, title, points, question_kinds } = item;
+    const { id, version, title, points, answer_points, question_kinds } = item;
     onUse({
       item: id,
       version,
       title,
       ...(points === undefined ? {} : { points }),
+      ...(answer_points === undefined ? {} : { answer_points }),
       ...(question_kinds === undefined ? {} : { question_kinds }),
     });
   });
@@ -68,24 +81,24 @@ export function ReplacementPicker({
   );
   const actionsOf = useCallback(
     (item: ListedContent) =>
-      taken.has(item.id) || !isAlike(item)
+      taken.has(item.id) || faultOf(item) !== undefined
         ? undefined
         : button(item, words.useTitle(item.title), words.use),
-    [taken, isAlike, button, words],
+    [taken, faultOf, button, words],
   );
   const saidOf = useCallback(
     (item: ListedContent) =>
       [
-        item.points === undefined ? words.noPoints : words.points(item.points),
-        taken.has(item.id)
-          ? words.isTaken
-          : asked === undefined || isAlike(item)
-            ? undefined
-            : words.mustGive(asked),
+        item.points === undefined
+          ? words.noPoints
+          : item.answer_points === undefined
+            ? `${words.points(item.points)} \u00b7 ${ofAnswers.areUnknown}`
+            : words.points(item.points),
+        taken.has(item.id) ? words.isTaken : faultOf(item),
       ]
         .filter(Boolean)
         .join(" \u00b7 "),
-    [taken, asked, isAlike, words],
+    [taken, faultOf, words, ofAnswers],
   );
   return (
     <Modal title={words.pickerTitle(held.title)} onCancel={onCancel}>
@@ -110,14 +123,16 @@ export function ReplacementPicker({
           {latest === undefined || latest.version <= held.version ? null : (
             <Notice>
               <p>{words.hasLater(latest.version, held.version)}</p>
-              {asked === undefined || latest.points === asked ? (
+              {faultOf(latest) === undefined ? (
                 button(
                   latest,
                   words.useVersion(latest.version),
                   words.useVersion(latest.version),
                 )
-              ) : (
+              ) : asked !== undefined && latest.points !== asked ? (
                 <p>{words.otherPoints(latest.title, latest.points, asked)}</p>
+              ) : (
+                <p>{words.scoresOtherwise(latest.title, faultOf(latest))}</p>
               )}
             </Notice>
           )}

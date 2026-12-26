@@ -10,6 +10,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::HeaderName;
 use axum::http::header::CONTENT_TYPE;
 use provatia_api::{InvalidField, Page, PageQuery, Tagged, base32_decode, member};
+use provatia_authoring::templates::AnswerPoints;
 use provatia_authoring::{Interactions, QuestionKind};
 use provatia_kernel_client::{
     ContentObject, ContentQuery, Cursor, ListOrder, ProblemCode, ResourceId,
@@ -20,6 +21,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::item_faults::{CompanionMaterial, KeyFault, UnmatchedKey};
+use super::placing::{GivenPoints, answer_points};
 use super::test_assembly::NavigationMode;
 use super::topics::UpdateContent;
 use super::{ContentKind, previews, question_sets, readings};
@@ -74,6 +76,13 @@ pub(crate) struct ListedContent {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     points: Option<f64>,
+    /// What one answer gives, such as an option chosen or a gap filled, to the
+    /// latest version of an item or to an item of a question set's: one range,
+    /// or several, each once, where parts or items score otherwise; absent
+    /// where that is not known, and for content of another kind.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    answer_points: Vec<AnswerPoints>,
 }
 
 impl Content {
@@ -258,12 +267,17 @@ pub(crate) async fn list(
             .filter(|content| !previews::is_name(&content.qti_identifier))
             .filter_map(|content| {
                 let kind = ContentKind::of_kernel(content.kind)?;
+                let given = points
+                    .remove(content.id.as_str())
+                    .unwrap_or_else(|| GivenPoints {
+                        most: content.maximum_score,
+                        answer_points: answer_points(&content.answer_scores),
+                    });
                 Some(ListedContent {
                     question_kinds: (kind == ContentKind::Item)
                         .then(|| QuestionKind::of_content(&content.interactions)),
-                    points: content
-                        .maximum_score
-                        .or_else(|| points.remove(content.id.as_str())),
+                    points: given.most,
+                    answer_points: given.answer_points,
                     content: Content {
                         id: content.id.to_string(),
                         kind,

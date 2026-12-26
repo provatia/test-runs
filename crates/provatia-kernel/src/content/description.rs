@@ -22,7 +22,7 @@ use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
 
 use super::creation::DocumentTurns;
 use super::documents::Document;
-use super::item_summary::KeyFault;
+use super::item_summary::{AnswerScores, KeyFault};
 use super::references::{self, Referenced};
 use super::versions::{self, VersionPath};
 use super::{Location, interactions, parts};
@@ -118,6 +118,11 @@ pub(crate) struct ContentDescription {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     key_fault: Option<KeyFault>,
+    /// What one answer to an item gives its `SCORE`, such as an option chosen
+    /// or a gap filled: one range, or several, each once, where parts of the
+    /// item score otherwise; empty where its document does not show it, and
+    /// for content of another kind.
+    answer_scores: Vec<AnswerScores>,
     /// Each response variable of an item whose key no candidate can give, in
     /// document order.
     unmatched_keys: Vec<UnmatchedKeyDescription>,
@@ -216,6 +221,7 @@ impl ContentDescription {
             root: location.root,
             path: location.path,
             key_fault: None,
+            answer_scores: Vec::new(),
             unmatched_keys: Vec::new(),
             companion_materials: Vec::new(),
             outcomes: description
@@ -291,6 +297,7 @@ async fn read(credential: &Credential, path: VersionPath) -> Result<ContentDescr
                 let description = item.describe();
                 Ok(ContentDescription {
                     key_fault: KeyFault::of(&item),
+                    answer_scores: AnswerScores::of(&item),
                     unmatched_keys: unmatched_keys(&item),
                     companion_materials: companion_materials(&item),
                     ..ContentDescription::new(id.kind, location, description, features, extensions)

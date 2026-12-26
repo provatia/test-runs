@@ -11,6 +11,7 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use provatia_qti::{ExternalScored, Identifier, OutcomeDeclaration};
 use serde::Deserialize;
+use sqlx::types::Json as Jsonb;
 use uuid::Uuid;
 
 use super::documents::Measure;
@@ -290,6 +291,7 @@ pub(super) async fn store_objects(
     let mut titles = Vec::with_capacity(objects.len());
     let mut interactions = Vec::with_capacity(objects.len());
     let mut maxima = Vec::with_capacity(objects.len());
+    let mut answer_scores = Vec::with_capacity(objects.len());
     for object in objects {
         ids.push(object.id.uuid);
         kinds.push(object.id.kind);
@@ -297,22 +299,27 @@ pub(super) async fn store_objects(
         titles.push(object.title);
         interactions.push(object.item.map(|item| joined(&item.interactions)));
         maxima.push(object.item.and_then(|item| item.maximum_score));
+        answer_scores.push(object.item.map(|item| Jsonb(&item.answer_scores)));
     }
     // Who scores a test is known once its pins are stored.
     sqlx::query(
         "INSERT INTO content_objects AS held
-             (tenant_id, content_id, kind, qti_identifier, title, interactions, maximum_score, external_scored)
+             (tenant_id, content_id, kind, qti_identifier, title, interactions, maximum_score,
+              answer_scores, external_scored)
          SELECT $1, object.content_id, object.kind, object.qti_identifier, object.title,
                 string_to_array(object.interactions, E'\\x1f'), object.maximum_score,
+                object.answer_scores,
                 CASE object.kind WHEN 'test' THEN '{}'::text[] END
-         FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::float8[]) WITH ORDINALITY
-              AS object (content_id, kind, qti_identifier, title, interactions, maximum_score, place)
+         FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::float8[], $8::jsonb[])
+              WITH ORDINALITY AS object
+              (content_id, kind, qti_identifier, title, interactions, maximum_score, answer_scores, place)
          ORDER BY object.place
          ON CONFLICT (tenant_id, qti_identifier, kind) DO UPDATE
              SET title = excluded.title, interactions = excluded.interactions,
-                 maximum_score = excluded.maximum_score
-             WHERE (held.title, held.interactions, held.maximum_score)
-                   IS DISTINCT FROM (excluded.title, excluded.interactions, excluded.maximum_score)",
+                 maximum_score = excluded.maximum_score, answer_scores = excluded.answer_scores
+             WHERE (held.title, held.interactions, held.maximum_score, held.answer_scores)
+                   IS DISTINCT FROM (excluded.title, excluded.interactions, excluded.maximum_score,
+                                     excluded.answer_scores)",
     )
     .bind(tenant.uuid())
     .bind(&ids)
@@ -321,6 +328,7 @@ pub(super) async fn store_objects(
     .bind(&titles)
     .bind(&interactions)
     .bind(&maxima)
+    .bind(&answer_scores)
     .execute(&mut **transaction)
     .await?;
     // By a statement of its own, which sees what a request that held an object
