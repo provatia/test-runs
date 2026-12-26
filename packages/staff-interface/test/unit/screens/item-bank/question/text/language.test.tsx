@@ -129,7 +129,7 @@ test("a chosen word is given a language, whose name is shown behind it and neith
   await chooseWords(field, "book ");
   const select = await languageField(host);
   expect(select.labels[0]?.textContent).toBe(ENGLISH.languageOfWords);
-  expect(select.selectedOptions[0]?.text).toBe(ENGLISH.languageOfQuestion);
+  expect(select.selectedOptions[0]?.text).toBe(ENGLISH.languageOfText);
   await userEvent.selectOptions(select, "en");
   const english = '<span xml:lang="en" dir="ltr">book</span>';
   expect(value()).toBe(`<p>Arti kata ${english} adalah buku.</p>`);
@@ -211,7 +211,7 @@ test("the language of a word is taken away, and one undo gives it back with each
   await chooseWords(field, "كتاب");
   const select = await languageField(host);
   expect(select.selectedOptions[0]?.text).toBe("Arabic");
-  await userEvent.selectOptions(select, ENGLISH.languageOfQuestion);
+  await userEvent.selectOptions(select, ENGLISH.languageOfText);
   expect(value()).toBe("<p>Arti كتاب ini</p>");
   await userEvent.keyboard("{Escape}");
   field.focus();

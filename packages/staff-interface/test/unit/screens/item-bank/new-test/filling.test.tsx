@@ -240,11 +240,10 @@ test("a section names the points it lacks, and the creation leads to it", async 
 
   show(<Template id={CIVIL_SERVICE.id} />);
 
-  await expect.poll(() => host.querySelector("input")?.name).toBe("title");
   const twk = () => rowOf(host, "Tes Wawasan Kebangsaan");
-  expect(twk()?.querySelector(".provatia-row-value")?.textContent).toBe(
-    words.points(145, 150),
-  );
+  await expect
+    .poll(() => twk()?.querySelector(".provatia-row-value")?.textContent)
+    .toBe(words.points(145, 150));
   expect(twk()?.querySelector("mark")?.textContent).toBe(words.lacks.points(5));
   expect(textOf(host, "[role=status]")).toBe(
     `${words.missing}: ${words.theTitle} \u00b7 Tes Wawasan Kebangsaan`,
