@@ -1,0 +1,47 @@
+# The object store of the installation on the last state: the lints, the
+# kernel's whole suite, then red without the code that each new test covers.
+set -u
+export CARGO_BUILD_WARNINGS=allow CARGO_PROFILE_DEV_OPT_LEVEL=1
+status=0
+say() { echo "=== $*"; }
+say "lints"
+cargo fmt --all --check || status=1
+CARGO_BUILD_WARNINGS=deny cargo clippy --locked --package provatia-kernel --all-targets || status=1
+say "green: the kernel's suite"
+cargo test --locked --package provatia-kernel --no-fail-fast >"$RUNNER_TEMP/suite.log" 2>&1 || status=1
+grep -v ' \.\.\. ok$' "$RUNNER_TEMP/suite.log" | tail -n 150
+without() {
+  python3 - "$1" <<'EDIT_ENDS_HERE'
+import sys, pathlib
+source = pathlib.Path("crates/provatia-kernel/src/storage.rs")
+text = source.read_text()
+look = "self.check_mounted().await?;\n"
+places = {
+    "write": ["        " + look + "        let path = object_path(tenant, object);\n        let stored",
+              "        " + look + "        let upload = within("],
+    "removal": ["        " + look + "        let path = files_path(tenant, attempt);\n"],
+    "read": ["            " + look],
+}
+for place in places[sys.argv[1]]:
+    assert text.count(place) == 1, (sys.argv[1], text.count(place))
+    text = text.replace(place, place.split(look, 1)[1])
+source.write_text(text)
+EDIT_ENDS_HERE
+}
+red() {
+  say "red: $1"
+  git diff --stat
+  cargo test --locked --package provatia-kernel --test kernel "$2" && { say "NOT RED"; status=1; }
+  git checkout --quiet crates/provatia-kernel/src/storage.rs
+}
+sed -i 's/=> Err(StorageFault::Another(path)),/=> Ok(path),/' crates/provatia-kernel/src/storage.rs
+red "a store that lacks the object is opened" an_instance_ends_where_the_object_store
+sed -i 's/if first != own {/if false {/' crates/provatia-kernel/src/storage.rs
+red "an instance that was not the first leaves its object" first_instances_that_start_at_once
+without write
+red "a write does not look" an_instance_neither_misses_nor_stores
+without read
+red "a read that finds nothing does not look" an_instance_neither_misses_nor_stores
+without removal
+red "a removal does not look" an_erasure_is_not_recorded_before
+exit $status
