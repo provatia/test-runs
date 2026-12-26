@@ -119,12 +119,12 @@ test("a page that holds only what a preview made leads back to the one before", 
           }
         : { data: [] },
   );
-  const { host } = showScreen(<ItemBank scopes={["content:read"]} />);
+  const { host } = showScreen(<ItemBank />);
   const { next, previous, number } = ENGLISH.pages;
   await expect.poll(() => host.textContent).toContain("Planets");
   press(buttonOf(host, next));
   await expect.poll(() => host.textContent).toContain(number(2));
-  expect(host.textContent).not.toContain(ENGLISH.content.empty);
+  expect(host.textContent).not.toContain(ITEM_BANK.itemBank.beginning);
   press(buttonOf(host, previous));
   await expect.poll(() => host.textContent).toContain("Planets");
 });
@@ -148,7 +148,7 @@ test("the questions stand first, under the heading of the page, and then the pas
       ],
     };
   });
-  const { host } = showScreen(<ItemBank scopes={["content:read"]} />);
+  const { host } = showScreen(<ItemBank />);
   await expect
     .poll(() =>
       [...host.querySelectorAll("h1, h2, .staff-section li a")].map(
@@ -169,9 +169,7 @@ test("the questions stand first, under the heading of the page, and then the pas
 
 test("an item bank without content offers writing a question first, and pasting, a passage, a package, and a template beside it", async () => {
   answerRequests(() => ({ data: [] }));
-  const { host } = showScreen(
-    <ItemBank scopes={["content:read", "content:write"]} />,
-  );
+  const { host } = showScreen(<ItemBank />);
   await expect
     .poll(() =>
       [...host.querySelectorAll("a")].map((link) => link.getAttribute("href")),
@@ -265,6 +263,7 @@ test("what of a version cannot be run is told in plain words, with its place", (
       extensions={[
         { kind: "qti-custom-operator", line: 12, column: 5 },
         { kind: "qti-selection", line: 4, column: 7 },
+        { kind: "qti-custom-interaction", title: "Map", line: 6, column: 5 },
       ]}
     />,
   );
@@ -273,6 +272,7 @@ test("what of a version cannot be run is told in plain words, with its place", (
   ).toEqual([
     "A step of the scoring at line 12, column 5",
     "The choice of a section's questions at line 4, column 7",
+    "A question at line 6, column 5 in “Map”",
   ]);
   expect(host.querySelector(".provatia-notice")?.textContent).toContain(
     ITEM_BANK.itemBank.cannotRun,
@@ -290,7 +290,7 @@ test("the page of a test names the kinds of question it asks", async () => {
           vendor_extensions: [],
         }
       : path.endsWith("/assembly")
-        ? Response.json({ status: 404, code: "not_found" }, { status: 404 })
+        ? refused(404, "not_found")
         : {
             id: "tst_1",
             kind: "test",
@@ -301,7 +301,7 @@ test("the page of a test names the kinds of question it asks", async () => {
           },
   );
   const { host } = showScreen(
-    <ContentScreen id="tst_1" scopes={["content:read"]} />,
+    <ContentScreen id="tst_1" scopes={["content:read", "content:write"]} />,
   );
   const { choice, essay } = ENGLISH.content.questionKinds;
   await expect
@@ -328,7 +328,7 @@ test.for([true, false])(
           }
         : path.startsWith("/v1/questions/")
           ? notEditable("qti-custom-operator is nothing a question holds")
-          : /\/(references|examinations)$/.test(path)
+          : /\/(references|examinations|topics)$/.test(path)
             ? { data: [] }
             : {
                 id: "itm_1",
@@ -340,7 +340,7 @@ test.for([true, false])(
               },
     );
     const { host } = showScreen(
-      <ContentScreen id="itm_1" scopes={["content:read"]} />,
+      <ContentScreen id="itm_1" scopes={["content:read", "content:write"]} />,
     );
     await expect
       .poll(() => host.textContent)
@@ -380,7 +380,7 @@ test("a search that is refused says so once, and not that nothing was found", as
   );
   const { unavailable } = ENGLISH;
   const { itemBank: words } = ITEM_BANK;
-  const { host } = showScreen(<ItemBank scopes={["content:read"]} />);
+  const { host } = showScreen(<ItemBank />);
   await expect.poll(() => host.textContent).toContain("Mars");
   const search = host.querySelector("input");
   if (search === null) {
@@ -483,6 +483,7 @@ test.for([
   },
 );
 
+/** platform/staff-interface/questions#Test with a question written for another system */
 test("a test that no examination can be published with is offered to none, nor for preview", async () => {
   answerRequests((path) =>
     path.endsWith("/description")
@@ -491,9 +492,13 @@ test("a test that no examination can be published with is offered to none, nor f
           question_kinds: ["choice"],
           outcomes: [],
           vendor_extensions: [
-            { kind: "qti-custom-operator", line: 12, column: 5 },
+            {
+              kind: "qti-custom-interaction",
+              title: "Map",
+              line: 6,
+              column: 5,
+            },
           ],
-          misfit_rules: [],
         }
       : path === "/v1/tests/tst_1/questions"
         ? refused(409, "questions_not_exchangeable")
@@ -517,6 +522,7 @@ test("a test that no examination can be published with is offered to none, nor f
   await expect
     .poll(() => host.textContent)
     .toContain(ITEM_BANK.exchange.refusals.questions_not_exchangeable);
+  expect(host.textContent).toContain("A question at line 6, column 5 in “Map”");
   expect(host.textContent).not.toContain(ITEM_BANK.itemBank.useInExamination);
   expect(host.textContent).not.toContain(ITEM_BANK.itemBank.preview);
 });
@@ -603,7 +609,6 @@ test.for(["test", "section"] as const)(
         return {
           title: "Planets",
           vendor_extensions: [],
-          misfit_rules: [],
           question_kinds: [],
           outcomes: [],
         };
@@ -639,7 +644,7 @@ test.for(["test", "section"] as const)(
     });
     const { host } = showScreen(
       <>
-        <ContentScreen id="any_1" scopes={["content:read"]} />
+        <ContentScreen id="any_1" scopes={["content:read", "content:write"]} />
         <ReadsOfScreen />
       </>,
     );

@@ -148,9 +148,12 @@ export function answerRequests(
       const body = typeof init?.body === "string" ? init.body : undefined;
       const headers = new Headers(init?.headers);
       const answered = answer(`${pathname}${search}`, body, headers);
-      return Promise.resolve(answered).then((given) =>
-        given instanceof Response ? given : Response.json(given),
-      );
+      return Promise.resolve(answered).then((given) => {
+        // As the browser does, so that no screen of a test that has ended
+        // reads what another test answers.
+        init?.signal?.throwIfAborted();
+        return given instanceof Response ? given : Response.json(given);
+      });
     });
   onTestFinished(() => fetching.mockRestore());
   return () => paths;
@@ -234,12 +237,12 @@ export function buttonOf(host: HTMLElement, name: string): HTMLElement {
   return button;
 }
 
-/** The button of `host` that `name` names, once it is shown. */
+/** The button of `host` that `name` names, once it is shown and takes a press. */
 export async function shownButton(
   host: HTMLElement,
   name: string,
 ): Promise<HTMLElement> {
-  await expect.poll(() => buttonOf(host, name)).toBeDefined();
+  await expect.poll(() => buttonOf(host, name).matches(":enabled")).toBe(true);
   return buttonOf(host, name);
 }
 
@@ -317,21 +320,30 @@ export function giveList(
 
 /** An answer that a test gives when it chooses to. */
 export interface HeldAnswer {
-  /** What {@link answerRequests} is given for the request. */
+  /**
+   * What {@link answerRequests} is given for the request, taken as that is
+   * made and no sooner: `give` waits for it.
+   */
   readonly answer: Promise<Response>;
   /**
-   * Answers with `value` and resolves once the page has taken it, before
-   * React draws what that changes.
+   * Answers with `value` once the page has asked, which it does of a file only
+   * after the browser has read it, and resolves once the page has taken it,
+   * before React draws what that changes.
    */
   readonly give: (value: unknown, init?: ResponseInit) => Promise<void>;
 }
 
 /** An answer held until it is given. */
 export function heldAnswer(): HeldAnswer {
+  const asked = Promise.withResolvers<undefined>();
   const { promise, resolve } = Promise.withResolvers<Response>();
   return {
-    answer: promise,
+    get answer() {
+      asked.resolve(undefined);
+      return promise;
+    },
     give: async (value, init) => {
+      await asked.promise;
       const response = Response.json(value, init);
       // A body is read in later tasks, and React draws in one of its own.
       response.json = () => Promise.resolve(value);
