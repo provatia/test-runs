@@ -348,9 +348,9 @@ pub(super) async fn store_objects(
     .await
 }
 
-/// `names` with a unit separator between them, which no text of XML holds,
-/// since `unnest` takes no array of lists of different lengths.
-fn joined(names: &[impl Borrow<str>]) -> String {
+/// `names` with a unit separator between them, which neither a text of XML nor
+/// a path holds, since `unnest` takes no array of lists of different lengths.
+pub(super) fn joined(names: &[impl Borrow<str>]) -> String {
     names.join("\u{1f}")
 }
 

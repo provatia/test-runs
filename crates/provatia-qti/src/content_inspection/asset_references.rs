@@ -5,8 +5,8 @@
 
 use crate::catalog::FileHref;
 use crate::content::{
-    Audio, BodyPartMut, Img, InteractionModule, InteractionModules, MATHML, MediaAttributes,
-    Object, SSML, Source, TestRubricBlock, Track, Video, Walk,
+    Audio, BodyPartMut, Img, InteractionModule, MATHML, MediaAttributes, Object, SSML, Source,
+    TestRubricBlock, Track, Video, Walk,
 };
 use crate::diagnostics::Position;
 use crate::element::read::Reporter;
@@ -75,15 +75,25 @@ const MAX_ASSETS: usize = 1_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AssetKind {
     /// A file named from the document: a shared stimulus, a companion
-    /// material or its icon, a stylesheet, an image, a sound, a video, a text
-    /// track, an object's data, or a file of a catalog card.
+    /// material or its icon, an image, a sound, a video, a text track, an
+    /// object's data, or an image, a sound, or a video of a catalog card.
     File,
-    /// A location from which a portable custom interaction loads a module
-    /// or a module configuration. A module may name a fallback location,
-    /// and content may write a location as an absolute URL, so a location
-    /// need not name a file: "Portable custom interaction modules" and
-    /// "Module locations are files of the package" in
-    /// `specs/qti/content-packages` state when a module resolves.
+    /// A stylesheet, named from the document, which names files itself, by
+    /// paths from where it is.
+    Stylesheet,
+    /// A file of a catalog card that is of another media type, named from the
+    /// document, such as braille, which a candidate saves under its name.
+    Download,
+    /// A module configuration of a portable custom interaction, named from the
+    /// root of the package.
+    ModuleConfiguration,
+    /// A location from which a portable custom interaction loads a module,
+    /// named from the root of the package, which may leave out the extension
+    /// `.js` of its file. A module may name a fallback location, and content
+    /// may write a location as an absolute URL, so a location need not name a
+    /// file: "Portable custom interaction modules" and "Module locations are
+    /// files of the package" in `specs/qti/content-packages` state when a
+    /// module resolves.
     Module,
 }
 
@@ -380,7 +390,6 @@ references! {
     FileInfo { file_href, resource_icon }
     Img { src }
     InteractionModule { primary_path, fallback_path }
-    InteractionModules { primary_configuration, secondary_configuration, modules }
     MediaAttributes { src }
     Object { data }
     Stylesheet { href }
@@ -441,6 +450,19 @@ fn rewrite_tree_references(
     }
 }
 
+/// What the file `card` of a catalog card is to whoever opens the document.
+fn card_file(card: &FileHref) -> AssetKind {
+    let media_type = card.mime_type.as_str();
+    if ["image/", "audio/", "video/"]
+        .iter()
+        .any(|shown| media_type.starts_with(shown))
+    {
+        AssetKind::File
+    } else {
+        AssetKind::Download
+    }
+}
+
 /// Replaces each asset reference `part` holds with what `rewrite` returns for
 /// it. A part of another kind holds none: the parts inside it are met as parts
 /// of their own.
@@ -449,13 +471,22 @@ fn rewrite_part(part: BodyPartMut<'_>, rewrite: &mut impl FnMut(AssetHref<'_>) -
     match part {
         BodyPartMut::Audio(audio) => audio.rewrite(file, rewrite),
         BodyPartMut::ExtensionElement(element) => element.rewrite(file, rewrite),
-        BodyPartMut::FileHref(card) => card.rewrite(file, rewrite),
+        BodyPartMut::FileHref(card) => card.rewrite(card_file(card), rewrite),
         BodyPartMut::Img(image) => image.rewrite(file, rewrite),
-        BodyPartMut::InteractionModules(modules) => modules.rewrite(AssetKind::Module, rewrite),
+        BodyPartMut::InteractionModules(modules) => {
+            let configuration = AssetKind::ModuleConfiguration;
+            modules
+                .primary_configuration
+                .rewrite(configuration, rewrite);
+            modules
+                .secondary_configuration
+                .rewrite(configuration, rewrite);
+            modules.modules.rewrite(AssetKind::Module, rewrite);
+        }
         BodyPartMut::Math(tree) | BodyPartMut::Ssml(tree) => rewrite_tree_references(tree, rewrite),
         BodyPartMut::Object(object) => object.rewrite(file, rewrite),
         BodyPartMut::Source(source) => source.rewrite(file, rewrite),
-        BodyPartMut::Stylesheet(stylesheet) => stylesheet.rewrite(file, rewrite),
+        BodyPartMut::Stylesheet(stylesheet) => stylesheet.rewrite(AssetKind::Stylesheet, rewrite),
         BodyPartMut::Track(track) => track.rewrite(file, rewrite),
         BodyPartMut::Video(video) => video.rewrite(file, rewrite),
         _ => {}
@@ -586,7 +617,7 @@ mod tests {
         let mut item = AssessmentItem::read(ITEM).expect("the item reads");
         let mut modeled = Vec::new();
         item.rewrite_asset_references(|reference| {
-            if reference.kind == AssetKind::File {
+            if reference.kind != AssetKind::Module {
                 modeled.push(reference.href.to_owned());
             }
             reference.href.to_owned()

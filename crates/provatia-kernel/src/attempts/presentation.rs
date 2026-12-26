@@ -7,6 +7,7 @@
 //! PNP document selects reach the candidate apart from them.
 
 use std::ops::RangeInclusive;
+use std::sync::Arc;
 
 use provatia_qti::content::TestRubricBlock;
 use provatia_qti::pnp::PnpDocument;
@@ -28,7 +29,7 @@ use crate::content::cache::ContentCache;
 use crate::content::cached_test::{CachedItem, CachedTest};
 use crate::content::{Location, test_content};
 use crate::database::Transaction;
-use crate::id::TenantId;
+use crate::id::{RootId, TenantId};
 use crate::tenancy;
 
 /// A shared stimulus as a candidate is shown it with an item.
@@ -173,35 +174,9 @@ shown_document!(
     TestFeedback
 );
 
-/// The function that rewrites an asset reference of the document at
-/// `path` to the asset's URL under `assets`, the URL of the document's
-/// root: a module location resolved from the root, as interpretation
-/// INT-026 of the conformance suite reads a package, and every other
-/// reference from the document. The URL keeps the reference's fragment, which
-/// names a part of a recording or a picture. A reference that names no path
-/// within the root is kept.
-pub(crate) fn asset_url<'a>(
-    assets: &'a str,
-    path: &'a str,
-) -> impl FnMut(AssetHref<'_>) -> String + 'a {
-    move |reference| {
-        let base = match reference.kind {
-            AssetKind::Module => MANIFEST,
-            AssetKind::File => path,
-        };
-        let at_fragment = reference.href.find('#');
-        let fragment = at_fragment.and_then(|at| reference.href.get(at..));
-        resolve_href(base, reference.href).map_or_else(
-            || reference.href.to_owned(),
-            |resolved| asset_urls::url(assets, resolved.as_str()) + fragment.unwrap_or_default(),
-        )
-    }
-}
-
 /// The stimuli `item`, a version `test` pins, presents, in the order of its
 /// stimulus references, without their titles, which may tell an answer, with
-/// their asset URLs under the grant `signed_grant` and their catalogs handled
-/// by `catalogs`.
+/// the asset URLs of `grant` and their catalogs handled by `catalogs`.
 ///
 /// # Errors
 ///
@@ -210,10 +185,9 @@ pub(crate) async fn stimuli(
     transaction: &mut Transaction,
     cache: (&ContentCache, TenantId),
     (test, item): (&CachedTest, &CachedItem),
-    signed_grant: &str,
+    grant: &AssetGrant,
     catalogs: &mut Catalogs<'_>,
 ) -> Result<Vec<PresentedStimulus>, ApiError> {
-    let assets = asset_urls::root_url(signed_grant, item.location.root);
     let stored = test_content::stimuli(transaction, cache, (test, item)).await?;
     let references = &item.content.item().stimulus_refs;
     Ok(references
@@ -223,7 +197,7 @@ pub(crate) async fn stimuli(
         .map(|(index, (reference, stored))| {
             let mut shown = stored.stimulus.clone();
             shown.title.clear();
-            shown.rewrite_asset_references(asset_url(&assets, &stored.location.path));
+            shown.rewrite_asset_references(grant.urls_in(&stored.location));
             PresentedStimulus {
                 identifier: reference.identifier.clone(),
                 markup: catalogs.markup(CardDocument::Stimulus { index }, shown),
@@ -233,61 +207,57 @@ pub(crate) async fn stimuli(
 }
 
 /// The rubric blocks that `test` shows candidates at the item reference
-/// `reference`, as QTI XML, as the outcomes of `session` present them, with
-/// their asset URLs under the grant `signed_grant` and their catalogs handled
-/// by `catalogs`.
+/// `reference`, as QTI XML, as the outcomes of `session` present them, with the
+/// asset URLs of `grant` and their catalogs handled by `catalogs`.
 pub(crate) fn rubric_blocks(
     session: &TestSession,
     test: &CachedTest,
     reference: &Identifier,
-    signed_grant: &str,
+    grant: &AssetGrant,
     catalogs: &mut Catalogs<'_>,
 ) -> Vec<String> {
     test.candidate_rubric_blocks_at(reference)
         .into_iter()
         .enumerate()
         .map(|(index, (block, holder))| {
-            let assets = asset_urls::root_url(signed_grant, holder.root);
             let mut shown = block.clone();
             session.present_rubric_block(&mut shown);
-            shown.rewrite_asset_references(asset_url(&assets, &holder.path));
+            shown.rewrite_asset_references(grant.urls_in(holder));
             catalogs.markup(CardDocument::RubricBlock { index }, shown)
         })
         .collect()
 }
 
-/// `feedback`, test feedback of `test`, as QTI XML in its order, with their
-/// asset URLs under the grant `signed_grant` and their catalogs handled by
-/// `catalogs`.
+/// `feedback`, test feedback of `test`, as QTI XML in its order, with the asset
+/// URLs of `grant` and their catalogs handled by `catalogs`.
 pub(crate) fn test_feedback(
     test: &CachedTest,
     feedback: Vec<TestFeedback>,
-    signed_grant: &str,
+    grant: &AssetGrant,
     catalogs: &mut Catalogs<'_>,
 ) -> Vec<String> {
-    let location = test.location();
-    let assets = asset_urls::root_url(signed_grant, location.root);
     feedback
         .into_iter()
         .enumerate()
         .map(|(index, mut shown)| {
-            shown.rewrite_asset_references(asset_url(&assets, &location.path));
+            shown.rewrite_asset_references(grant.urls_in(test.location()));
             catalogs.markup(CardDocument::TestFeedback { index }, shown)
         })
         .collect()
 }
 
-/// The grant of access to the assets of an attempt's delivery that the asset
-/// URLs of a response carry.
-pub(super) struct AssetGrant {
-    /// The grant as asset URLs carry it, signed with the tenant's key.
-    signed: String,
+/// The grant of access to assets for an attempt's delivery that the asset URLs
+/// of a response carry, each signed for its asset.
+pub(crate) struct AssetGrant {
+    grant: Grant,
+    /// The tenant's key, which signs them.
+    key: Arc<[u8]>,
     /// How many seconds after the request its asset URLs remain valid.
     pub(super) valid_seconds: u64,
 }
 
 impl AssetGrant {
-    /// The grant of `attempt`'s delivery, issued at the time of the request.
+    /// The grant for `attempt`'s delivery, issued at the time of the request.
     pub(super) async fn current(
         transaction: &mut Transaction,
         asset_urls: &AssetUrls,
@@ -299,14 +269,35 @@ impl AssetGrant {
         let now = attempt.record.now;
         let grant = Grant::current(attempt.record.tenant, attempt.record.delivery, now);
         Ok(Self {
-            signed: grant.sign(&key),
             valid_seconds: grant.seconds_valid_at(now),
+            grant,
+            key,
         })
     }
 
-    /// The grant as asset URLs carry it.
-    pub(super) fn signed(&self) -> &str {
-        &self.signed
+    /// The URL of the asset at `asset`, which a document names as `kind`.
+    pub(super) fn url(&self, (root, path): (RootId, &str), kind: AssetKind) -> String {
+        asset_urls::url((&self.grant, &self.key), (root, path), kind)
+    }
+
+    /// The function that rewrites an asset reference of the document at
+    /// `document` to the asset's URL: a module location resolved from the
+    /// root, as interpretation INT-026 of the conformance suite reads a
+    /// package, and every other reference from the document. The URL keeps the
+    /// reference's fragment, which names a part of a recording or a picture. A
+    /// reference that names no path within the root is kept.
+    pub(super) fn urls_in(&self, document: &Location) -> impl FnMut(AssetHref<'_>) -> String {
+        move |AssetHref { href, kind }| {
+            let base = match kind {
+                AssetKind::ModuleConfiguration | AssetKind::Module => MANIFEST,
+                AssetKind::File | AssetKind::Stylesheet | AssetKind::Download => &document.path,
+            };
+            let Some(path) = resolve_href(base, href) else {
+                return href.to_owned();
+            };
+            let fragment = href.find('#').and_then(|at| href.get(at..));
+            self.url((document.root, path.as_str()), kind) + fragment.unwrap_or_default()
+        }
     }
 }
 
@@ -321,8 +312,7 @@ pub(super) fn presented_item(
     grant: &AssetGrant,
 ) -> Option<AssessmentItem> {
     let mut shown = attempt.session.presented(&attempt.record.content, key)?;
-    let assets = asset_urls::root_url(grant.signed(), location.root);
-    shown.rewrite_asset_references(asset_url(&assets, &location.path));
+    shown.rewrite_asset_references(grant.urls_in(location));
     Some(shown)
 }
 
@@ -354,7 +344,7 @@ pub(super) async fn visible_test_feedback(
             visible.retain(|feedback| !is_for_an_end(feedback));
         }
     }
-    Ok(test_feedback(content, visible, grant.signed(), catalogs))
+    Ok(test_feedback(content, visible, grant, catalogs))
 }
 
 /// The number of the last of the questions `numbers` of an item, where it

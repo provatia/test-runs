@@ -2,7 +2,7 @@
  * The parties the tests of portable custom interactions load from, stood in
  * for by routes of the page Vitest drives, which reach every frame of it:
  * the kernel, which serves the files of `content/portable/` and the
- * conformance suite's fixtures as the assets of one delivery and answers
+ * conformance suite's fixtures as the assets of a delivery and answers
  * the candidate API; and an unrelated origin, which serves a module, a
  * stylesheet, an image, and data to any page. Each request that reaches
  * either is recorded. The routes are commands of a Vitest project, run in
@@ -38,8 +38,8 @@ const UNRELATED_FILES: Readonly<
 };
 
 /**
- * The directory each root of the delivery's assets holds, by the path of
- * the root: the package `content/portable/`, and the fixtures of the
+ * The directory of the files that each module loads, by what its URL holds
+ * before its path: the package `content/portable/`, and the fixtures of the
  * conformance suite.
  */
 const ROOTS: readonly (readonly [string, URL])[] = [

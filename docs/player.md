@@ -501,7 +501,7 @@ sequenceDiagram
   participant K as kernel's asset route
   I->>F: srcdoc: the policy, RequireJS, and the bootstrap
   I->>F: construct: the modules, the markup, the configuration, the state
-  F->>K: the modules, below the delivery's asset prefix
+  F->>K: the modules, and what they load by relative paths
   F-->>I: ready, changed, done, size
   I->>F: render, validate, read, complete
   F-->>I: the answer to each
@@ -512,6 +512,7 @@ It follows the API of section 3.7.12 of the QTI 3 Best Practices and Implementat
 | The API's | In the player |
 |---|---|
 | Modules | Each location has the wait the content declares, 7 seconds unless it does, and its fallback follows |
+| A module's own files, such as a picture | Load by their paths from the module. One that a document of the package names too is refused, and is taken from the markup of the item that shows it ([Assets](kernel-api/assets.md#asset-urls)) |
 | `status` | `interacting`, `closed` once the item takes no more answers or the attempt is suspended, `review`, or `solution` |
 | `setRenderingProperties` | Is given the supports turned on as `{ "pnp": { "access-for-all-pnp": { … } }, "status": "…" }`, each with the document's values |
 | `getResponse`, `getState` | Are read as the interaction reports a change, which is saved once for a pause, and again before the item is left |

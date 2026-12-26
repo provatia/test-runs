@@ -7,6 +7,7 @@
 //! outside a package, among the files beside it, resolve alike
 //! ([`ModuleResolution`]).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use bytes::Bytes;
@@ -368,8 +369,7 @@ struct WrittenLocations {
 /// A module location as written.
 #[derive(Debug)]
 enum Written {
-    /// A path from the root of the package, `.js` appended unless it ends
-    /// the location, with its wait.
+    /// The file at a path from the root of the package, with its wait.
     File(ModuleLocation),
     /// An absolute URL, which names no file of the package, as a rejection
     /// quotes it.
@@ -383,13 +383,26 @@ impl Written {
         if path::is_absolute_url(location) {
             return Some(Written::Url(excerpt(location)));
         }
-        let file = if location.ends_with(MODULE_EXTENSION) {
-            location.to_owned()
-        } else {
-            format!("{location}{MODULE_EXTENSION}")
-        };
-        path::resolve_href(MANIFEST, &file)
+        path::resolve_href(MANIFEST, &module_file(location))
             .map(|file| Written::File(ModuleLocation { file, wait_seconds }))
+    }
+}
+
+/// The file that `location`, from which a module is loaded, names: `.js` is
+/// appended unless it ends the location.
+///
+/// ```
+/// use provatia_qti_package::module_file;
+///
+/// assert_eq!(module_file("modules/graph"), "modules/graph.js");
+/// assert_eq!(module_file("modules/graph.js"), "modules/graph.js");
+/// ```
+#[must_use]
+pub fn module_file(location: &str) -> Cow<'_, str> {
+    if location.ends_with(MODULE_EXTENSION) {
+        Cow::Borrowed(location)
+    } else {
+        Cow::Owned(format!("{location}{MODULE_EXTENSION}"))
     }
 }
 

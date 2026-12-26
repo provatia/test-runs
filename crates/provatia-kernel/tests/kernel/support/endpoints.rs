@@ -459,8 +459,8 @@ struct Setup {
     resources: BTreeMap<&'static str, String>,
     /// The test that presents the item of `resources`.
     of_item: String,
-    /// The grant, root, and path of an asset URL.
-    asset: (String, String, String),
+    /// The grant and the path of an asset URL.
+    asset: (String, String),
     /// How many resources [`Setup::add`] has added, which numbers the next.
     added: Cell<usize>,
 }
@@ -503,8 +503,7 @@ impl Setup {
                     "item_key" => "I1".to_owned(),
                     "version" | "revision" => "1".to_owned(),
                     "grant" => self.asset.0.clone(),
-                    "root" => self.asset.1.clone(),
-                    "path" => self.asset.2.clone(),
+                    "path" => self.asset.1.clone(),
                     _ => panic!("{name} is a parameter the test has no value for"),
                 }
             })
@@ -686,10 +685,10 @@ async fn set_up(url: &Url) -> Setup {
         .await
         .json();
     let asset = image_source(view["markup"].as_str().expect("the view holds markup")).to_owned();
-    let segments: Vec<&str> = asset.split('/').collect();
-    let [_, "v1", "assets", grant, asset_root, path @ ..] = segments.as_slice() else {
-        panic!("an asset URL is /v1/assets/<grant>/<root>/<path>: {asset}")
-    };
+    let (grant, asset) = asset
+        .strip_prefix("/v1/assets/")
+        .and_then(|granted| granted.split_once('/'))
+        .expect("an asset URL is /v1/assets/<grant>/<asset>");
 
     let (root, item) = root_with_an_item(&client).await;
     let of_item = documents::test("of-item", &item_ref("M1", "items/moons.xml"));
@@ -724,11 +723,7 @@ async fn set_up(url: &Url) -> Setup {
         token,
         resources,
         of_item,
-        asset: (
-            (*grant).to_owned(),
-            (*asset_root).to_owned(),
-            path.join("/"),
-        ),
+        asset: (grant.to_owned(), asset.to_owned()),
         added: Cell::new(0),
     }
 }

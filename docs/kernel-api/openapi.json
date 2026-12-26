@@ -16,7 +16,7 @@
           "content"
         ],
         "summary": "Create an asset",
-        "description": "Stores the body as an asset at a path of a root, in the media type the request declares, with which it is served.",
+        "description": "Stores the body as an asset at a path of a root, in the media type the request declares, with which it is served. The files that a stylesheet names load where it is applied, so that a body of the type `text/css` is read for them.",
         "operationId": "create_asset",
         "parameters": [
           {
@@ -48,7 +48,7 @@
           }
         ],
         "requestBody": {
-          "description": "The asset's bytes, at most 100 MB, declared in its media type",
+          "description": "The asset's bytes, declared in its media type: at most 100 MB, and of a stylesheet at most 2 MiB",
           "content": {
             "*/*": {
               "schema": {
@@ -131,7 +131,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 100 MB: `body_too_large`",
+            "description": "The body is longer than 100 MB, or than 2 MiB when it is a stylesheet: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -151,7 +151,7 @@
             }
           },
           "422": {
-            "description": "The root, path, or idempotency key is invalid: `invalid_request`, `idempotency_key_reused`",
+            "description": "The root, path, or idempotency key is invalid, or a stylesheet names more than 1,000 files: `invalid_request`, `idempotency_key_reused`, `invalid_content`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -200,37 +200,28 @@
         ]
       }
     },
-    "/v1/assets/{grant}/{root}/{path}": {
+    "/v1/assets/{grant}/{path}": {
       "get": {
         "tags": [
           "assets"
         ],
         "summary": "Load an asset of a delivery",
-        "description": "Serves an asset of a delivery's content to a candidate's browser, without credentials. The URL comes from the candidate view of an item; it is valid for the hour it was issued in and the next, and the response may be cached until then. Every response permits any origin to read it. A `Range` of one byte range is served as RFC 9110 section 14 states, so that media can be seeked; a `Range` of several ranges, of another unit, or sent with `If-Range` is answered with the whole asset.",
+        "description": "Serves an asset of a delivery's content to a candidate's browser, without credentials. The URL comes from the candidate view of an item, and opens the asset that the view names, and what a stylesheet, a module, or a web page of the view loads by a relative reference; it is valid for the hour it was issued in and the next, and the response may be cached until then. Every response permits any origin to read it. A `Range` of one byte range is served as RFC 9110 section 14 states, so that media can be seeked; a `Range` of several ranges, of another unit, or sent with `If-Range` is answered with the whole asset.",
         "operationId": "get_asset",
         "parameters": [
           {
             "name": "grant",
             "in": "path",
-            "description": "The grant of access to the delivery's assets",
+            "description": "The grant of access to the asset",
             "required": true,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "root",
-            "in": "path",
-            "description": "The root holding the asset",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/RootId"
-            }
-          },
-          {
             "name": "path",
             "in": "path",
-            "description": "The asset's path within the root, which may contain `/`",
+            "description": "The asset's identifier; of a stylesheet, a module, and a web page followed by `/` and a path within its root, and of a file to save by `/` and its name",
             "required": true,
             "schema": {
               "type": "string"
@@ -341,7 +332,7 @@
             }
           },
           "404": {
-            "description": "No such asset of the delivery, an identifier of another type, or a grant that is not valid: `not_found`",
+            "description": "No such asset, an identifier of another type, or one that the grant does not open: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -20,7 +20,7 @@ use utoipa::ToSchema;
 use super::authentication::Candidate;
 use super::portable::{self, PortableInteraction};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
-use crate::asset_urls::{self, AssetUrls};
+use crate::asset_urls::AssetUrls;
 use crate::attempts::accommodations::read_stored;
 use crate::attempts::plan::DeliveredItem;
 use crate::attempts::presentation::{
@@ -182,12 +182,8 @@ pub(crate) async fn review(
     let at_end = attempt.session.feedback(&attempt.record.content);
     let pnp_document = read_stored(attempt.record.pnp_document.clone()).await?;
     let mut catalogs = Catalogs::new(pnp_document.as_ref());
-    let test_feedback = presentation::test_feedback(
-        &attempt.record.content,
-        at_end,
-        grant.signed(),
-        &mut catalogs,
-    );
+    let test_feedback =
+        presentation::test_feedback(&attempt.record.content, at_end, &grant, &mut catalogs);
     let reviewed = if policy == ReviewPolicy::None {
         ReviewedItems::default()
     } else {
@@ -283,7 +279,7 @@ impl Reviewed<'_> {
                 transaction,
                 (self.cache, self.candidate.tenant),
                 (self.delivered, delivered),
-                self.grant.signed(),
+                self.grant,
                 &mut catalogs,
             )
             .await?;
@@ -291,7 +287,7 @@ impl Reviewed<'_> {
             let portable_custom_interactions = portable::presented(
                 delivered,
                 &session,
-                self.grant.signed(),
+                self.grant,
                 attempt.interaction_states(index),
             )?;
             reviewed.items.push(self.item(
@@ -327,9 +323,7 @@ impl Reviewed<'_> {
             .flatten()
             .unwrap_or(Feedback::Withheld);
         let mut shown = session.presented(&delivered.content, feedback);
-        let location = &delivered.location;
-        let assets = asset_urls::root_url(self.grant.signed(), location.root);
-        shown.rewrite_asset_references(presentation::asset_url(&assets, &location.path));
+        shown.rewrite_asset_references(self.grant.urls_in(&delivered.location));
         Ok(catalogs.markup(CardDocument::Item, shown))
     }
 

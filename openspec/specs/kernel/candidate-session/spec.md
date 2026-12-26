@@ -30,7 +30,7 @@ The kernel SHALL return an item to a candidate as a JSON document with the membe
 
 #### Scenario: Rubric blocks of a section document
 - **WHEN** a candidate retrieves an item held in a section document that a test's section references, the test's section and the section document each having a rubric block for candidates, the latter showing an image by a path relative to the section document
-- **THEN** the response carries both rubric blocks, the test's first, and the image's asset URL names the path the image has from the section document
+- **THEN** the response carries both rubric blocks, the test's first, and the image's asset URL loads it
 
 ### Requirement: Titles kept from the candidate
 No response to a candidate SHALL hold the title of an item that asks a question, or that of a stimulus: authors give titles for themselves, and one may tell the answer.
@@ -140,19 +140,27 @@ Whatever the kernel has presented to a candidate SHALL be presented identically 
 - **THEN** the choices appear in the same order both times
 
 ### Requirement: Asset access for candidates
-The candidate view SHALL refer to each asset by an expiring URL that a browser can load without credentials from a page on any origin, that grants access only to the assets of the attempt's delivery, those of the item versions its rescorings put in place included, and under which a relative reference from one asset to another resolves to that asset. The URL SHALL keep the fragment of the reference it stands for.
+A view of an item SHALL refer to each asset by an expiring URL that a browser can load without credentials from a page on any origin, and that keeps the fragment of the reference it stands for. The URL SHALL open that asset, for the attempt's delivery, and nothing else but "Files that an asset loads". Since a file's name may tell an answer, the URL SHALL hold it only where a browser saves the file under it or resolves references against its path.
 
 #### Scenario: Image in an item
 - **WHEN** a candidate's browser loads the image URL from a candidate view
 - **THEN** the image is served without an authorisation header
 
-#### Scenario: Stylesheet referring to an image
-- **WHEN** a content stylesheet refers to an image by a relative path
-- **THEN** the browser loads the image from the URL that reference resolves to
+#### Scenario: Asset URL changed to name another file
+- **WHEN** the asset of each URL in the view of a first question, which has a rubric block for scorers and feedback, each with an image, is changed to each other file of the package and to each asset that the views of later questions name
+- **THEN** the kernel answers 404 for the images of the rubric block, of the feedback until it is shown, and of the later questions, and for their companion files
 
-#### Scenario: Reference that spells an accent as a character of its own
-- **WHEN** a content stylesheet refers to the image `độ.svg` with each accent as a combining character, and the package's entry or the stored path has the composed letters
-- **THEN** the image is served, as `specs/qti/content-packages` "Entry names compared in Normalization Form C" finds it in the package
+#### Scenario: Image for scorers
+- **WHEN** a client retrieves an item of a result in its `scorer` view, whose rubric block for scorers shows an image
+- **THEN** the image loads from its URL in that view
+
+#### Scenario: Name of an image
+- **WHEN** an item shows `images/answer-is-mars.png`
+- **THEN** the candidate view does not hold `answer-is-mars`
+
+#### Scenario: File of a card that a candidate saves
+- **WHEN** a candidate who reads braille is given a catalog card whose file is `braille/moons.brf`
+- **THEN** the file's URL ends in `/moons.brf`
 
 #### Scenario: File name that a URL would read otherwise
 - **WHEN** an imported package holds `images/mars #1, 100%?.png`, and an item shows it by `src` and by `srcset`, with the reference percent-encoded
@@ -167,12 +175,39 @@ The candidate view SHALL refer to each asset by an expiring URL that a browser c
 - **THEN** the browser permits the script to read the response
 
 #### Scenario: Asset of another delivery
-- **WHEN** an asset URL of delivery A is changed to name a root that only delivery B's content uses
+- **WHEN** an asset URL of delivery A is changed to name an asset that only delivery B's content holds
 - **THEN** the kernel refuses the request
 
 #### Scenario: Asset of a replacement item in another root
 - **WHEN** a rescoring of a delivery replaces an item with a version stored in another root, and a candidate's browser loads an image that version refers to
 - **THEN** the image is served
+
+### Requirement: Files that an asset loads
+Relative to the URL of a stylesheet, the kernel SHALL serve the files that the stylesheet names, and those that a stylesheet it imports names. Relative to that of a module, or of a web page among the companion materials, whose references it does not know, it SHALL serve every file of the root that no document has named, other than as a module or a module resolution file. It SHALL answer 404 for any other.
+
+#### Scenario: Stylesheet referring to an image
+- **WHEN** a content stylesheet refers to an image by a relative path
+- **THEN** the browser loads the image from the URL that reference resolves to
+
+#### Scenario: Stylesheet that imports another
+- **WHEN** an item's stylesheet imports a second, which names a font and imports the first
+- **THEN** the second and the font load from the URLs that the references resolve to
+
+#### Scenario: Reference that spells an accent as a character of its own
+- **WHEN** a content stylesheet refers to the image `độ.svg` with each accent as a combining character, and the package's entry or the stored path has the composed letters
+- **THEN** the image is served, as `specs/qti/content-packages` "Entry names compared in Normalization Form C" finds it in the package
+
+#### Scenario: Files of a module
+- **WHEN** the module `modules/graph.js` of a question loads `modules/graph/marker.png`, and then the module, the image, and the stylesheet of another question
+- **THEN** the marker and the module are served, and the image and the stylesheet are not
+
+#### Scenario: Settings of an adaptive section
+- **WHEN** a module loads the file that an adaptive section of the test names as the settings of its CAT engine
+- **THEN** the kernel answers 404
+
+#### Scenario: Web page among the companion materials
+- **WHEN** a companion material is `atlas/index.html`, which loads `map.png` beside it and the image of a question
+- **THEN** the map is served, and the image is not
 
 ### Requirement: Cacheable assets
 Responses to candidate asset requests SHALL be cacheable by a content delivery network while their URL is valid, and an asset's URL SHALL be the same in every item view of a delivery given within the same hour.

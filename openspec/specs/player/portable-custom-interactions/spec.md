@@ -138,7 +138,7 @@ When the effective `validate-responses` is true and the frame of a portable cust
 - **THEN** the item is not submitted the first time, the player shows at the interaction the locale's message that it did not answer, and the item is submitted the second time
 
 ### Requirement: Isolation
-The player SHALL run the code of a portable custom interaction of the content in a sandboxed browsing context of an opaque origin, from which it can reach neither the host page's document, storage, or cookies, nor the candidate session token, nor the microphone, and in which requests for scripts, styles, media, and data are limited to the delivery's assets on the kernel's origin.
+The player SHALL run the code of a portable custom interaction of the content in a sandboxed browsing context of an opaque origin, from which it can reach neither the host page's document, storage, or cookies, nor the candidate session token, nor the microphone, and in which requests for scripts, styles, media, and data are limited to the kernel's asset route.
 
 #### Scenario: Read of host storage
 - **WHEN** a portable custom interaction's code tries to read the host page's cookies or local storage
