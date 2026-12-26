@@ -41,16 +41,16 @@ All but the last two refuse a database that does not fit the release, naming the
 
 ### Of the kernel
 
-Each can be repeated. But for `tenant delete`, which has no endpoint, they act as the [operator endpoints](kernel-api/operator.md) of the same names, without the operator credential.
+No endpoint does what these do, so a program that signs customers up, or bills them, runs them too. Given again, `tenant create` and `credential issue` create another, and the others change nothing. When one of the two fails, `tenant list` or `credential list` tells whether it was carried out; revoke a credential whose secret nobody saw.
 
 | Command | Does |
 |---|---|
 | `tenant create --name <name> [--database <database>]` | Creates a tenant on a configured database, `main` by default, and prints its identifier |
 | `tenant list` | Prints each tenant |
-| `tenant suspend --tenant <tenant>`, `tenant reinstate --tenant <tenant>` | Suspends a tenant, whose requests every instance then refuses, or ends its suspension, and prints it |
-| `tenant usage --tenant <tenant> --month <month>` | Prints how many attempts of a tenant started in a month, such as `2026-11`, and how many bytes it stores now ([Reading the use of a tenant](kernel-api/operator.md#reading-the-use-of-a-tenant)) |
+| `tenant suspend --tenant <tenant>`, `tenant reinstate --tenant <tenant>` | [Suspends a tenant](kernel.md#suspending-a-tenant), whose requests every instance then refuses, or ends its suspension, and prints it |
+| `tenant usage --tenant <tenant> --month <month>` | Prints how many attempts of a tenant started in a month, such as `2026-11`, and how many bytes it stores now ([What a tenant uses](kernel.md#what-a-tenant-uses)) |
 | `tenant delete --tenant <tenant> [--even-if-open]` | [Deletes a tenant](kernel.md#deleting-a-tenant) with everything the kernel holds of it, and logs how much |
-| `credential issue --tenant <tenant> --scope <scope>... [--expires-at <time>] [--even-if-another-starts-attempts]` | Issues an API credential, and prints its secret, which is shown only then. A second one with `attempts:write` is [refused](kernel-api/operator.md#issuing-an-api-credential), unless the last option says that it replaces the first |
+| `credential issue --tenant <tenant> --scope <scope>... [--expires-at <time>] [--even-if-another-starts-attempts]` | Issues an API credential, and prints its secret, which is shown only then. A second one with `attempts:write` is [refused](kernel.md#tenants), unless the last option says that it replaces the first |
 | `credential list --tenant <tenant>` | Prints each API credential, without its secret |
 | `credential revoke --tenant <tenant> --credential <credential>` | Revokes an API credential, and prints it |
 
@@ -89,11 +89,11 @@ An organisation is bound to one tenant of the kernel, and a tenant to one organi
 
 ### What an organisation uses
 
-`tenant usage` tells [how many attempts started in a month, and how many bytes are stored](kernel-api/operator.md#reading-the-use-of-a-tenant), of the tenant that `organization list` prints with each organisation. Nothing the platform itself holds is in those bytes, such as the photos of candidates.
+`tenant usage` tells [how many attempts started in a month, and how many bytes are stored](kernel.md#what-a-tenant-uses), of the tenant that `organization list` prints with each organisation. Nothing the platform itself holds is in those bytes, such as the photos of candidates.
 
 ### Suspending an organisation
 
-To stop serving an organisation, as one that does not pay or does harm, [suspend its tenant](kernel-api/operator.md#suspending-and-reinstating-a-tenant) in the kernel, and reinstate it to go on. The platform has no suspension of its own:
+To stop serving an organisation, as one that does not pay or does harm, [suspend its tenant](kernel.md#suspending-a-tenant) in the kernel, and reinstate it to go on. The platform has no suspension of its own:
 
 | Meanwhile | Is |
 |---|---|

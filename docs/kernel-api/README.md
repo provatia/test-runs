@@ -13,7 +13,6 @@ The kernel's HTTP API, for clients: launch tools, authoring tools, proctoring to
 | [Candidate endpoints](candidate.md) | What a candidate's player does during an attempt |
 | [Results](results.md) | The results of completed attempts: listing them, an item in a role's view, external scores, and revisions |
 | [Events](events.md) | The ordered log of what changed |
-| [Operator endpoints](operator.md) | Creating, listing, suspending, and reinstating tenants, reading what each uses, and issuing, listing, and revoking their API credentials, with the operator credential |
 
 The OpenAPI description, [`openapi.json`](openapi.json), lists every endpoint, parameter, and response.
 

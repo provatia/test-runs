@@ -77,12 +77,11 @@ NIST SP 800-57 Part 1 Revision 5, table 1, suggests that a private key which sig
 | `PROVATIA_LTI_SECRET_KEY` | The LTI tool's instances, and one copy kept apart from the backups | [`provatia-lti-tool replace-key`](operating.md#replacing-a-key) |
 | The LTI tool's signing keys | The tool's database, sealed | [`provatia-lti-tool key rotate`](lti-tool.md#signing-keys) |
 | An organisation's report key | The assessment platform's database, sealed | [`organization rotate-report-key`](operating.md#commands) |
-| The operator credential | The kernel's instances and the control plane | A new value of `PROVATIA_OPERATOR_CREDENTIAL`, and a start of each instance |
-| An API credential | The one client it was issued to | A second one, issued with an expiry time; then the first is [revoked](kernel-api/operator.md) |
+| An API credential | The one client it was issued to | A second one, issued with an expiry time; then the first is [revoked](operating.md#of-the-kernel) |
 | A platform credential | The one client it was issued to | A second one, and the first is [revoked](platform-api/platform-credentials.md) |
 | The passwords of the database users, the credential of the bucket | The service that connects | The database's and the store's own commands, and a start of each instance |
 
-- The first three seal with AES-256-GCM, and the platform's also gives the digest of an access code, with HMAC-SHA-256. The LTI tool signs with RSA keys of 3,072 bits, and an organisation with Ed25519. Of the three credentials, the service that compares one keeps the SHA-256 digest.
+- The first three seal with AES-256-GCM, and the platform's also gives the digest of an access code, with HMAC-SHA-256. The LTI tool signs with RSA keys of 3,072 bits, and an organisation with Ed25519. Of an API credential and a platform credential, the service that compares it keeps the SHA-256 digest.
 - A key is of one installation: a test installation has its own.
 - Whoever can start an instance can read its environment. Give that to as few people as can take turns. On several machines, have the secrets put there by the secret store of the platform the services run on, such as that of the orchestrator or a vault. On [one machine](installing.md#on-one-machine) they stand in `/etc/provatia/installation.env`, which its owner alone can read, as they could be read from Docker there. Keep the copy of that file in a vault.
 - A key is made by a machine, by the commands the guides name, and never typed or sent by mail.

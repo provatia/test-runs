@@ -4,6 +4,7 @@
 use serde_json::Value;
 
 use crate::support::endpoints::call_every_endpoint;
+use crate::support::operations::EVERY_SCOPE;
 use crate::support::{Api, Installation, ObservedKernel};
 
 /// services/api-conventions#Description lists every route
@@ -29,8 +30,8 @@ use crate::support::{Api, Installation, ObservedKernel};
 /// hold.
 #[tokio::test(flavor = "multi_thread")]
 async fn every_endpoint_follows_the_api_conventions() {
-    let mut kernel = ObservedKernel::start("PROVATIA_OTLP_ENDPOINT", &["content:read"]).await;
-    call_every_endpoint(kernel.url()).await;
+    let mut kernel = ObservedKernel::start("PROVATIA_OTLP_ENDPOINT", &EVERY_SCOPE).await;
+    call_every_endpoint(&kernel.client).await;
     kernel.stop().await;
 }
 

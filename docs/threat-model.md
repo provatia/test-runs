@@ -7,7 +7,6 @@ flowchart LR
   candidate["Candidate's browser"] -- "candidate session token" --> kernel["Kernel"]
   frame["Portable custom interaction, in a sandboxed frame"] -- "messages" --> candidate
   client["Client of a tenant"] -- "API credential" --> kernel
-  operator["Control plane"] -- "operator credential" --> kernel
   candidate -- "access code, then entry token" --> platform
   staff["Staff member's browser"] -- "staff session and device cookies" --> platform["Assessment platform, a client of a tenant"]
   proctor["Client of an organisation, such as a proctoring service"] -- "platform credential" --> platform
@@ -91,8 +90,8 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 | A revoked API credential keeps authenticating | `specs/kernel/access` "Revoked and expired API credentials" |
 | An API credential keeps authenticating after its expiry time | `specs/kernel/access` "Revoked and expired API credentials" |
 | An API credential copied from the database, as from a backup, authenticates | `specs/kernel/access` "Secrets the kernel compares" |
-| An API credential creates tenants or issues credentials through the operator endpoints | `specs/kernel/access` "Operator credential" |
-| The use of a tenant tells whoever holds the operator credential more than two numbers, the attempts that started in a month and the bytes stored, such as who its candidates are | `specs/kernel/access` "Use of a tenant" |
+| A client creates a tenant, or issues itself another API credential | `specs/kernel/operations` "Operator command line" |
+| The use of a tenant tells whoever bills it more than two numbers, the attempts that started in a month and the bytes stored, such as who its candidates are | `specs/kernel/access` "Use of a tenant" |
 | A suspended tenant keeps acting through its API credentials | `specs/kernel/access` "Tenant suspension" |
 | A suspended tenant's candidates keep acting through their candidate session tokens | `specs/kernel/access` "Tenant suspension" |
 | A suspension that failed half-way is shown as done while the tenant's requests are accepted | `specs/kernel/access` "Suspension that fails half-way" |

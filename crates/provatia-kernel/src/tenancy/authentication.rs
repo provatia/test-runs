@@ -1,10 +1,9 @@
 //! Authentication of management requests by API credential, each of whose
-//! operations checks a scope, and of the operator's by the operator
-//! credential.
+//! operations checks a scope.
 
 use std::sync::Arc;
 
-use axum::extract::{FromRef, FromRequestParts, RawPathParams};
+use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use provatia_api::BearerError;
 use provatia_service::telemetry::RequestContext;
@@ -16,15 +15,12 @@ use super::credentials::Scopes;
 use super::scope::Scope;
 use super::tenants::TenantState;
 use crate::api::problem::{ApiError, Code};
-use crate::configuration::OperatorCredential;
 use crate::database::{Database, tenant_transaction};
 use crate::id::{CredentialId, TenantId};
 use crate::secret;
 
 /// The name of the security scheme of API credentials.
 pub(crate) const API_CREDENTIAL_SCHEME: &str = "api_credential";
-/// The name of the security scheme of the operator credential.
-pub(crate) const OPERATOR_CREDENTIAL_SCHEME: &str = "operator_credential";
 
 /// A request authenticated by an API credential: its tenant, the database
 /// that holds the tenant's data, and the credential's scopes and expiry.
@@ -83,43 +79,6 @@ where
             context.set_actor(credential.id);
         }
         Ok(credential)
-    }
-}
-
-/// A request authenticated by the operator credential the kernel is
-/// configured with. Its observation names the tenant its path does.
-#[derive(Debug)]
-pub(crate) struct Operator;
-
-impl<S> FromRequestParts<S> for Operator
-where
-    Option<Arc<OperatorCredential>>: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = ApiError;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
-        let configured = Option::<Arc<OperatorCredential>>::from_ref(state);
-        if !configured
-            .as_deref()
-            .zip(provatia_api::bearer_token(&parts.headers))
-            .is_some_and(|(credential, secret)| credential.authenticates(secret))
-        {
-            return Err(ApiError::unauthenticated(
-                &parts.headers,
-                OPERATOR_CREDENTIAL_SCHEME,
-                "the request needs an Authorization header of the form Bearer <operator credential>, with the credential the kernel is configured with",
-            ));
-        }
-        let path = RawPathParams::from_request_parts(parts, state).await;
-        if let Some(context) = parts.extensions.get::<Arc<RequestContext>>()
-            && let Ok(path) = path
-            && let Some((_, tenant)) = path.iter().find(|(name, _)| *name == "tenant")
-            && let Ok(tenant) = tenant.parse::<TenantId>()
-        {
-            context.set_tenant(tenant);
-        }
-        Ok(Self)
     }
 }
 
