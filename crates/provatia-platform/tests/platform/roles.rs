@@ -1,10 +1,10 @@
 //! The scopes of each request: the description names for every staff
 //! operation the scope of the specification's row, every operation is
 //! refused to a platform credential with every other scope and to a staff
-//! session of a role that does not give it, an administrator's operation is
-//! refused to every other role and to every platform credential, and a staff
-//! member's own operations, the one exception besides, are refused to no
-//! role.
+//! session of a role that does not give it, and asks for no scope beyond the
+//! row, an administrator's operation is refused to every other role and to
+//! every platform credential, and a staff member's own operations, the one
+//! exception besides, are refused to no role.
 
 use provatia_platform::access::{Role, Scope};
 use provatia_platform::id::OrganizationId;
@@ -147,6 +147,27 @@ async fn each_operation_is_refused_a_credential_with_every_scope_but_its_own() {
     }
 }
 
+/// A scope that an operation asks for and its row leaves out is found.
+#[tokio::test]
+async fn each_operation_is_open_to_a_credential_with_the_scopes_of_its_row_alone() {
+    let office = Office::open().await;
+    for operation in &staff_operations() {
+        for scopes in operation.needs.sufficing() {
+            let secret = office.credential(&scopes).await;
+            let calling = Calling::Credential(&secret);
+            let answered = answer(&office.instance, calling, operation).await;
+            assert_ne!(
+                answered.status(),
+                StatusCode::FORBIDDEN,
+                "{} {} with {scopes:?}: {}",
+                operation.method,
+                operation.template,
+                answered.text()
+            );
+        }
+    }
+}
+
 /// What a closed examination asks for in place of the scope before, as
 /// `records:delete` for its deletion, no other scope stands for.
 #[tokio::test]
@@ -258,7 +279,7 @@ async fn a_credential_with_every_scope_is_refused_what_is_a_staff_members_alone(
             | Needs::Each(_)
             | Needs::Either(_)
             | Needs::ByState(_)
-            | Needs::ByRequest(_) => {
+            | Needs::ByRequest(..) => {
                 assert!(
                     !matches!(
                         as_credential.status(),

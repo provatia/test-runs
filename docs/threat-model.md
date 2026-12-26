@@ -293,6 +293,7 @@ One organisation reads, changes, or learns of another's data in the assessment p
 | The role that finds an organisation for a sign-in or an access code reads the organisation's data | `specs/platform/organisations` "Organisation isolation" |
 | A client counts another organisation's activity from the positions of the event log | `specs/platform/events` "Positions reveal no other organisation's activity" |
 | A platform credential performs an operation its scopes do not authorise | `specs/platform/access` "Scopes" |
+| Whoever takes the platform credential of a system that enters candidates, such as a shop's, closes an examination, or moves candidates out of it while they write | `specs/platform/access` "Write scope of entries" |
 | A staff member performs an operation their roles do not give | `specs/platform/access` "Roles" |
 | A staff member assigns themselves to an examination that they did not create, or to a room of it | `specs/platform/assignments` "Assignments of a staff member" |
 | The staff of one room admit, refuse, or terminate another room's candidate, or read their access code, photo, or PNP document | `specs/platform/assignments` "Operations within the assignments" |
@@ -308,6 +309,8 @@ One organisation reads, changes, or learns of another's data in the assessment p
 | A platform credential keeps authenticating after its expiry | `specs/platform/access` "Revoked and expired platform credentials" |
 | The staff or a platform credential of one organisation reads its results without end, which takes an instance's memory and the time of the kernel from every other organisation | `specs/platform/results` "Turns of reading results" |
 | A platform credential sent in a URL is kept by a proxy's log | `specs/platform/api-conventions` "Platform credentials are sent as bearer tokens" |
+
+Not ruled out: whoever takes the credential of a [shop](platform-api/selling.md) reads each candidate's access code, which the shop has to hand on, and enters as them: at once where an examination admits automatically, and elsewhere once an invigilator lets them in. The audit trail names the credential and the examination at each reading of codes, so that whoever revokes it knows which codes to [replace](platform-api/examinations.md#access-codes).
 
 ## Marking
 

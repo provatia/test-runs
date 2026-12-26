@@ -460,7 +460,7 @@ A request that enters candidate records MAY name another examination: each entry
 - **THEN** the assessment platform refuses with 403 and the code `not_assigned`, and enters nobody
 
 ### Requirement: Moving an entry whose attempt is open
-A move of an entry whose attempt is open SHALL complete that attempt with the responses saved so far, and the entry's record and the report of its examination (`specs/platform/invigilation`) SHALL hold the move and no termination, so that a candidate taken ill goes to the make-up examination without the measure for misconduct ("Terminating an attempt").
+A move of an entry whose attempt is open (`specs/platform/access` "Write scope of entries") SHALL complete that attempt with the responses saved so far, and the entry's record and the report of its examination (`specs/platform/invigilation`) SHALL hold the move and no termination, so that a candidate taken ill goes to the make-up examination without the measure for misconduct ("Terminating an attempt").
 
 #### Scenario: Candidate taken ill
 - **WHEN** a candidate is taken ill at 09:20, 30 minutes into a 90-minute examination, and the invigilator moves their entry, whose attempt is in progress, to the make-up examination with the reason "Taken ill, 09:20"

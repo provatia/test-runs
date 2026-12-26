@@ -491,6 +491,50 @@ async fn a_move_ends_the_entry_token_that_reads_the_entry() {
     assert_eq!(told["ended"], "completed");
 }
 
+/// platform/access#Move that ends an attempt
+#[tokio::test]
+async fn a_credential_ends_no_attempt_by_a_move_unless_it_invigilates_too() {
+    let room = Room::new().await;
+    room.admitted(false).await;
+    let make_up = make_up(&room, 1).await;
+    let administrator = room
+        .instance
+        .staff_session(
+            room.organization,
+            "dewi@example.org",
+            &[Role::Administrator],
+        )
+        .await;
+    let move_with = async |scopes: &[&str]| {
+        let issued = room
+            .instance
+            .platform_credential(&administrator, scopes)
+            .await;
+        room.instance
+            .request(Method::POST, &room.path("move"))
+            .bearer_auth(issued["secret"].as_str().expect("a secret"))
+            .json(&json!({
+                "examination": make_up,
+                "reason": "Taken ill, 09:20",
+                "attempt": "att_01m92pkxv0e2gsdxbq5m1vj0hw",
+                "attempt_open": true,
+            }))
+            .send_checked()
+            .await
+    };
+
+    let refused = move_with(&["entries:write"]).await;
+    let recorded = room.recorded("entry.move", "entry.withdrawn").await;
+    let moved = move_with(&["entries:write", "invigilation:write"]).await;
+
+    let refused = refused.json_with(StatusCode::FORBIDDEN);
+    assert_eq!(refused["code"], "missing_scope");
+    let detail = refused["detail"].as_str().expect("a detail");
+    assert!(detail.contains("invigilation:write"), "{detail}");
+    assert_eq!(recorded, (0, Vec::new()));
+    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
+}
+
 /// platform/entries#Withdrawn by mistake
 #[tokio::test]
 async fn a_reinstated_entry_is_absent_and_its_access_code_is_accepted_again() {
