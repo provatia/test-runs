@@ -2,21 +2,22 @@
 # platform, the targets `kernel`, `lti-tool`, and `platform`;
 # docs/installing.md#images-of-your-own-registry says what they hold.
 #
-# The executables are built in one stage, which the targets share, so that
-# building the images compiles the workspace once.
+# The executables are built in one stage and the bundles in another, which the
+# targets share, so that building the images compiles the workspace once. The
+# code of the dependencies runs in these stages alone, away from what the
+# machine that builds holds.
 
 FROM rust:1.100.1-alpine@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS build
 WORKDIR /src
-# The bundles of the interfaces are copied into the images alone, so that a
-# change of an interface compiles no crate again.
+# Of the npm packages the crates read these stylesheets alone, so that a change
+# of an interface compiles no crate again.
 COPY Cargo.toml Cargo.lock LICENSE ./
 COPY crates crates
-COPY packages/tokens packages/tokens
-COPY scripts scripts
+COPY packages/tokens/src/parts packages/tokens/src/parts
 COPY tools tools
-# The fonts of the documents of score reports, each checked against its
-# checksum, whichever curl the package index gives.
-RUN apk add --no-cache curl && crates/provatia-platform/fonts/fetch-fonts.sh
+# jq writes the bills below. The fonts of the documents of score reports are
+# each checked against its checksum, whichever curl the package index gives.
+RUN apk add --no-cache curl jq && crates/provatia-platform/fonts/fetch-fonts.sh
 # What CI sets to compile in less time. Without them Cargo.toml says how a
 # release is compiled.
 ARG CARGO_PROFILE_RELEASE_LTO CARGO_PROFILE_RELEASE_CODEGEN_UNITS CARGO_PROFILE_RELEASE_OPT_LEVEL
@@ -29,18 +30,36 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
       --bin provatia-kernel --bin provatia-lti-tool --bin provatia-platform \
     && cp target/release/provatia-kernel target/release/provatia-lti-tool \
       target/release/provatia-platform /usr/local/bin/ \
-    && for service in kernel lti-tool platform; do \
-         mkdir -p /notices/$service && cp LICENSE /notices/$service/ \
-         && scripts/crate-notices.sh provatia-$service >/notices/$service/third-party-notices.txt \
-         || exit 1; \
-       done \
-    && cp crates/provatia-platform/fonts/fetched/OFL-*.txt /notices/platform/ \
     && mkdir -p /var/lib/provatia
+# After the executables, so that a change of a notice compiles no crate again.
+COPY scripts/executable-notices.sh scripts/
+COPY scripts/notices scripts/notices
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    for service in provatia-kernel provatia-lti-tool provatia-platform; do \
+      scripts/executable-notices.sh $service /notices/$service \
+        /etc/ssl/certs/ca-certificates.crt \
+      || exit 1; \
+    done \
+    && cp crates/provatia-platform/fonts/fetched/OFL-*.txt /notices/provatia-platform/
+
+FROM ghcr.io/pnpm/pnpm:12.26.0@sha256:a786cedd8eb12b4952d107fc1fd803b1f5dbd09bbe6b3ff324bdbabcb582e842 AS bundles
+WORKDIR /src
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.build.json ./
+COPY patches patches
+COPY docs docs
+COPY scripts/bundles scripts/bundles
+COPY packages packages
+# In one command, since pnpm leaves the Node.js that package.json names in the
+# cache and links it from there. The root brings that and TypeScript.
+RUN --mount=type=cache,target=/var/cache/pnpm \
+    pnpm install --frozen-lockfile --store-dir /var/cache/pnpm \
+      --filter provatia --filter './packages/*' \
+    && pnpm build
 
 FROM scratch AS kernel
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /usr/local/bin/provatia-kernel /usr/local/bin/provatia-kernel
-COPY --from=build /notices/kernel /usr/share/doc/provatia-kernel
+COPY --from=build /notices/provatia-kernel /usr/share/doc/provatia-kernel
 # The directory of a filesystem object store, owned by the image's user. A
 # new volume mounted on it receives what the image holds there (Docker
 # documentation, "Volumes", "Populate a volume using a container"), and the
@@ -57,8 +76,8 @@ CMD ["serve"]
 FROM scratch AS lti-tool
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /usr/local/bin/provatia-lti-tool /usr/local/bin/provatia-lti-tool
-COPY --from=build /notices/lti-tool /usr/share/doc/provatia-lti-tool
-COPY packages/player/dist/bundle /usr/share/provatia-lti-tool/player
+COPY --from=build /notices/provatia-lti-tool /usr/share/doc/provatia-lti-tool
+COPY --from=bundles /src/packages/player/dist/bundle /usr/share/provatia-lti-tool/player
 # The user of the kernel's image.
 USER 10001:10001
 ENV PROVATIA_LTI_PLAYER_DIRECTORY=/usr/share/provatia-lti-tool/player
@@ -69,9 +88,9 @@ CMD ["serve"]
 FROM scratch AS platform
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /usr/local/bin/provatia-platform /usr/local/bin/provatia-platform
-COPY --from=build /notices/platform /usr/share/doc/provatia-platform
-COPY packages/staff-interface/dist /usr/share/provatia-platform/staff
-COPY packages/candidate-interface/dist /usr/share/provatia-platform/candidate
+COPY --from=build /notices/provatia-platform /usr/share/doc/provatia-platform
+COPY --from=bundles /src/packages/staff-interface/dist /usr/share/provatia-platform/staff
+COPY --from=bundles /src/packages/candidate-interface/dist /usr/share/provatia-platform/candidate
 COPY --from=build /src/crates/provatia-platform/fonts/fetched /usr/share/provatia-platform/fonts
 # The user of the kernel's image.
 USER 10001:10001

@@ -27,7 +27,7 @@ A flaw is mended once the main branch no longer holds the version concerned, and
 - the dependency is replaced, removed, or patched;
 - the reason why Provatia never reaches the flawed code stands beside the advisory's identifier in the list of those ignored, `deny.toml` for crates and `pnpm-workspace.yaml` for npm packages.
 
-`cargo deny check` and `pnpm audit` look for published advisories on each change of the dependencies and once a day ([`dependencies.yml`](.github/workflows/dependencies.yml)). They read the crates and the npm packages; for the images, Dependabot proposes each new version once a week.
+`cargo deny check` and `pnpm audit` look for published advisories on each change of the dependencies and once a day ([`dependencies.yml`](.github/workflows/dependencies.yml)). They read the crates and the npm packages; for the images and the Rust toolchain, Dependabot proposes each new version once a week. The executables of the images hold the toolchain's musl, whose flaws the Rust project [patches](https://github.com/rust-lang/rust/blob/stable/src/ci/docker/scripts/musl.sh) without another version number, so a scanner that reads the [software bill of materials](docs/installing.md#images-of-your-own-registry) of an image names flaws that are mended in it.
 
 ## Flaws of particular concern
 

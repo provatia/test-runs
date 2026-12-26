@@ -363,6 +363,39 @@ async fn an_erasure_records_when_its_attempts_data_is_removed() {
     );
 }
 
+/// kernel/attempts#Erasure while the directory of the files is not mounted
+#[tokio::test]
+async fn an_erasure_is_not_recorded_before_the_directory_of_the_files_is_mounted() {
+    let tenant = Tenant::new(&observing()).await;
+    let client = &tenant.client;
+    let (_, delivery) = client.deliver(&upload_package(None)).await;
+    let attempt = CandidateAttempt::start_through(client, &delivery, CANDIDATE).await;
+    upload(&attempt).await;
+    let files = async || {
+        let mut stored = tenant.stored_objects().await;
+        stored.retain(|object| object.contains("/files/"));
+        stored
+    };
+    assert_eq!(files().await.len(), 1);
+    let unmounted = tenant.installation().unmount_object_store();
+
+    erase(client, CANDIDATE, None).await;
+    let database = tenant.database();
+    let failures = async || {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM bulk_jobs WHERE processing_failures > 0")
+            .fetch_one(&database)
+            .await
+            .expect("the failures are counted")
+    };
+    let failed = poll(failures, |failed| *failed > 0).await;
+    let recorded = client.events("candidate.removed", |_| true).await;
+
+    unmounted.mount();
+    assert_eq!((failed, recorded.len()), (1, 0));
+    client.removals(1).await;
+    assert_eq!(files().await, Vec::<String>::new());
+}
+
 /// An erasure of a candidate who has no attempt is accepted, and recorded
 /// as removed once its job has run.
 #[tokio::test]
