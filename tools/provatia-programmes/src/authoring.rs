@@ -229,7 +229,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::test_material::{Sheets, cited, programme, scores_of};
+    use crate::test_material::{Sheets, cited, estimated, programme, scores_of};
 
     /// The section on `sheets`.
     fn written(sheets: &Sheets) -> String {
@@ -247,7 +247,7 @@ mod tests {
             )
         );
         programme.format["cohortScore"] = json!({
-            "method": { "method": "irt_2pl", "placeholder": "Not published." },
+            "method": estimated(json!({ "method": "irt_2pl" })),
             "placement": cited(json!({ "mean": 500, "standardDeviation": 100 })),
         });
         assert!(written(&programme).contains(

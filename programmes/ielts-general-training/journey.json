@@ -1,4 +1,5 @@
 {
+  "day": { "$ref": "../ielts-academic/journey.json#/day" },
   "screens": [
     { "$ref": "../ielts-academic/journey.json#/screens/0" },
     { "$ref": "../ielts-academic/journey.json#/screens/1" },
@@ -7,7 +8,9 @@
       "screen": "Reading",
       "statements": [
         {
-          "statement": "The candidate chooses an option, True, False, or Not given among them, matches headings and features with the text, or types the words of the text into a gap.",
+          "statement": {
+            "$ref": "../ielts-academic/journey.json#/screens/3/statements/0/statement"
+          },
           "cites": [
             {
               "document": "GTR",

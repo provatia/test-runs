@@ -1,52 +1,39 @@
 {
-  "title": "Reading closes at 25 minutes, going on to Listening, which closes 25 minutes after, and the answer given before counts",
-  "session": { "at": "2026-06-04T09:30:00+07:00", "seed": 1 },
+  "title": "The test is not submitted a second before 30 minutes, and closes 50 minutes after the start, with the answer given before",
+  "session": { "at": "2027-04-10T09:00:00+07:00", "seed": 1 },
   "steps": [
-    { "at": "2026-06-04T09:30:05+07:00", "input": { "type": "begin" } },
+    { "at": "2027-04-10T09:00:05+07:00", "input": { "type": "begin" } },
     {
-      "at": "2026-06-04T09:30:10+07:00",
+      "at": "2027-04-10T09:00:10+07:00",
       "input": {
         "type": "respond",
         "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
       }
     },
     {
-      "at": "2026-06-04T09:54:59+07:00",
-      "input": { "type": "navigate", "target": { "item": "READING-02" } },
+      "at": "2027-04-10T09:29:59+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "rejected": true, "test": { "state": "interacting" } }
+    },
+    {
+      "at": "2027-04-10T09:49:59+07:00",
+      "input": { "type": "navigate", "target": { "item": "LISTENING-01" } },
       "expect": {
-        "test": { "state": "interacting", "remaining": { "reading": 1 } }
+        "test": { "state": "interacting", "remaining": { "eps-topik": 1 } }
       }
     },
     {
-      "at": "2026-06-04T09:55:00+07:00",
-      "input": { "type": "navigate", "target": { "item": "READING-03" } },
-      "expect": {
-        "rejected": true,
-        "test": {
-          "position": { "testPart": "listening", "item": "LISTENING-01" }
-        }
-      }
-    },
-    {
-      "at": "2026-06-04T10:19:59+07:00",
+      "at": "2027-04-10T09:50:00+07:00",
       "input": { "type": "begin" },
-      "expect": {
-        "test": { "state": "interacting", "remaining": { "listening": 1 } }
-      }
-    },
-    {
-      "at": "2026-06-04T10:20:00+07:00",
-      "input": {
-        "type": "respond",
-        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
-      },
       "expect": {
         "rejected": true,
         "test": {
           "state": "closed",
           "variables": {
             "READING": { "base": { "float": 2.5 } },
-            "LISTENING": { "base": { "float": 0 } }
+            "LISTENING": { "base": { "float": 0 } },
+            "SCORE": { "base": { "float": 2.5 } },
+            "PASS": { "base": { "boolean": false } }
           }
         }
       }

@@ -8,15 +8,14 @@ use quick_xml::escape::escape;
 
 use super::SCHEMA;
 use super::element::{Element, document, element, empty};
-use crate::format_sheet::QuestionKind;
+use crate::format_sheet::{QuestionKind, Recording};
 
 /// A file that an item shows, plays, or loads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Media {
     /// Four squares, each larger than the one before.
     Figure,
-    /// The recording that begins with so many seconds of silence.
-    Recording(u32),
+    Recording(Recording),
     /// The module of the recording interaction, which a package names for a
     /// player that does not ship it.
     RecordingModule,
@@ -50,9 +49,7 @@ impl Media {
             0
         };
         let figure = kind.figure.then_some(Self::Figure);
-        let recording = kind
-            .recording
-            .then_some(Self::Recording(kind.silent_seconds));
+        let recording = kind.recording().map(Self::Recording);
         let module = kind.is_spoken().then_some(Self::RecordingModule);
         let one = [figure, recording, module].into_iter().flatten();
         one.chain((0..options).map(Self::OptionFigure))
@@ -62,8 +59,14 @@ impl Media {
     pub(super) fn identifier(self) -> String {
         match self {
             Self::Figure => "figure".to_owned(),
-            Self::Recording(0) => "recording".to_owned(),
-            Self::Recording(silent) => format!("recording-after-{silent}"),
+            Self::Recording(Recording { silent, sounding }) => {
+                let after = if silent == 0 {
+                    String::new()
+                } else {
+                    format!("-after-{silent}")
+                };
+                format!("recording-{sounding}{after}")
+            }
             Self::RecordingModule => "recording-module".to_owned(),
             Self::OptionFigure(place) => OPTION_FIGURES[place].0.to_owned(),
         }
@@ -89,7 +92,7 @@ impl Media {
                 });
                 image(320, squares)
             }
-            Self::Recording(silent) => recording(silent),
+            Self::Recording(recording) => wave(recording),
             Self::RecordingModule => spoken::MODULE.as_bytes().to_vec(),
             Self::OptionFigure(place) => image(80, [OPTION_FIGURES[place].2.to_owned()]),
         }
@@ -109,20 +112,16 @@ fn image(width: u32, shapes: impl IntoIterator<Item = String>) -> Vec<u8> {
     image.to_string().into_bytes()
 }
 
-/// How long the recording sounds: long enough to go to another question while
-/// it plays, and short, since every run of a question that plays one waits.
-const RECORDING_SECONDS: u32 = 10;
-
-/// The recording: after `silent` seconds, 10 seconds of a tone of 400 Hz that
-/// sounds for half a second and rests for half a second, as WAVE of 8,000
-/// samples a second of 8 bits, mono, which keeps it at 80 kB. Its samples are
-/// whole numbers, which every machine writes alike.
-fn recording(silent: u32) -> Vec<u8> {
+/// The recording `recording`: after its silence, a tone of 400 Hz that sounds
+/// for half a second and rests for half a second, as WAVE of 8,000 samples a
+/// second of 8 bits, mono, which takes 480 kB a minute, and next to nothing in
+/// an archive. Its samples are whole numbers, which every machine writes alike.
+fn wave(recording: Recording) -> Vec<u8> {
     const RATE: u32 = 8_000;
     // A period of 20 samples is 400 Hz; its triangle rises and falls by 8
     // a sample, 40 above and below the middle, 128.
-    let silence = (0..RATE * silent).map(|_| 128);
-    let samples = (0..RATE * RECORDING_SECONDS).map(|index| {
+    let silence = (0..RATE * recording.silent).map(|_| 128);
+    let samples = (0..RATE * recording.sounding).map(|index| {
         let phase = index % 20;
         let rising = if phase < 10 { phase } else { 20 - phase };
         if (index / (RATE / 2)).is_multiple_of(2) {
@@ -131,7 +130,7 @@ fn recording(silent: u32) -> Vec<u8> {
             128
         }
     });
-    let data = RATE * (silent + RECORDING_SECONDS);
+    let data = RATE * recording.seconds();
     let mut wave = Vec::new();
     wave.extend(b"RIFF");
     wave.extend((36 + data).to_le_bytes());
@@ -161,9 +160,9 @@ pub(super) fn stimulus(identifier: &str, title: &str, shown: Element) -> String 
     document(&element(tag, [element("qti-stimulus-body", [shown])]))
 }
 
-/// The recording that questions share, which starts by itself and offers no
+/// The `recording` that questions share, which starts by itself and offers no
 /// control that would pause it or play it again, so that it is heard once.
-pub(super) fn shared_recording() -> Element {
-    let path = Media::Recording(0).path();
+pub(super) fn shared_recording(recording: Recording) -> Element {
+    let path = Media::Recording(recording).path();
     empty(format!(r#"audio src="../{path}" autoplay="autoplay""#))
 }

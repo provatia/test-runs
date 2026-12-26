@@ -3,8 +3,8 @@
 //! reference simulations writes a test, without its questions.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::Path;
+use std::{fs, mem};
 
 use provatia_authoring::templates::{
     TemplateGroup, TemplateId, TemplatePart, TemplatePlace, TemplateSection, TemplateSummary,
@@ -19,7 +19,7 @@ use crate::cited::{Cited, read};
 use crate::format_sheet::{CohortRule, FormatSheet, Interaction, Reported, Seconds, Section};
 use crate::layout::Item;
 use crate::matrix::{row, table};
-use crate::package::{self, COHORT, LEVEL, SCALED};
+use crate::package::{self, COHORT, SCALED};
 use crate::sheets::{self, Programme};
 use crate::{PROGRAMMES, Result, estimates};
 
@@ -67,7 +67,7 @@ impl Templates {
 #[derive(Debug)]
 pub(crate) struct Template {
     /// The directory of its testing programme.
-    programme: String,
+    pub(crate) programme: String,
     /// What stands beside its document.
     pub(crate) stated: TestTemplate,
     /// The format sheet its document is written from.
@@ -197,7 +197,7 @@ fn template(listed: Listed, whole: &FormatSheet) -> Result<Template> {
             .reported
             .iter()
             .flat_map(|reported| reported.read())
-            .filter(|read| estimates::is_estimated(whole, &read.outcome))
+            .filter(|read| estimates::is_estimated(&sheet, &read.outcome))
             .map(|read| read.label.clone())
             .collect(),
         cohort_scores,
@@ -234,14 +234,17 @@ fn seconds(limit: Option<&Cited<Seconds>>) -> Option<u32> {
 /// The format sheet `whole` with the test `parts` named, or with each that
 /// no candidate chooses where none is: without the sections that neither
 /// count nor hold instructions, the versions of a question, and the times
-/// that its recording sets, with one score for a response that has several
-/// traits, with the scores of the sections kept alone, and with cohort
-/// scores that need no parameters of an item, since an author's questions
-/// carry none.
+/// that its recording sets, what a candidate is told of the real test, and
+/// what they must answer to have a score, with one score for a response that
+/// has several traits, with the scores of the sections kept alone, each named
+/// an estimate only where a value kept is one, and with the cohort scores that
+/// candidates read, which need no parameters of an item, since an author's
+/// questions carry none.
 pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<FormatSheet> {
     let mut sheet = whole.clone();
     sheet.join_traits();
     sheet.leave_out_recording_times();
+    sheet.needs_answers = None;
     let known = |named: &&String| sheet.parts.iter().any(|part| part.identifier == **named);
     if let Some(unknown) = parts.into_iter().flatten().find(|named| !known(named)) {
         return Err(format!("no part {unknown}").into());
@@ -251,11 +254,14 @@ pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<Form
         Some(parts) => parts.contains(&part.identifier),
         None => part.chosen.is_none(),
     });
+    let chosen = sheet.parts.iter().filter(|part| part.chosen.is_some());
+    let chosen: BTreeSet<String> = chosen.map(|part| part.identifier.clone()).collect();
     for part in &mut sheet.parts {
         part.chosen = None;
         part.sections.retain(is_kept);
         for section in &mut part.sections {
             section.parallel_forms = None;
+            section.told.clear();
         }
     }
     sheet.parts.retain(|part| !part.sections.is_empty());
@@ -270,8 +276,10 @@ pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<Form
         left_out.remove(&kept);
     }
     let points = sections_points(&sheet)?;
+    let are_kept = |choices: BTreeSet<&str>| choices.into_iter().eq(&chosen);
     sheet.total = sheet.total.and_then(|mut total| {
         if let Some(forms) = &mut total.of {
+            keep_form(forms, |form| are_kept(whole.choices(form)));
             // The writer refuses a form of which only some are kept.
             forms.retain(|form| !form.iter().all(|score| left_out.contains(score)));
             return (!forms.is_empty()).then_some(total);
@@ -283,7 +291,7 @@ pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<Form
         left_out.insert("SCORE".to_owned());
     }
     let gives = |outcome: &str| {
-        let score = outcome.strip_suffix(LEVEL).unwrap_or(outcome);
+        let score = whole.level(outcome).map_or(outcome, |(_, of)| of);
         let score = [SCALED, COHORT]
             .iter()
             .find_map(|suffix| score.strip_suffix(suffix))
@@ -299,11 +307,42 @@ pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<Form
             read.retain(|read| gives(&read.outcome));
         }
     }
+    if let Some(stages) = sheet.stages.as_deref_mut() {
+        let forms = &mut stages.percents;
+        keep_form(forms, |form| are_kept(whole.choices(form.keys())));
+        let is_weighed = |score: &String| forms.iter().any(|form| form.contains_key(score));
+        stages.given.retain(|given| is_weighed(&given.identifier));
+    }
+    let mut read = sheet.reported.iter().flat_map(|reported| reported.read());
+    let reads_cohort = read.any(|read| {
+        let score = whole.level(&read.outcome).map(|(_, of)| of);
+        score.unwrap_or(&read.outcome).ends_with(COHORT)
+    });
+    sheet.cohort_score = sheet.cohort_score.filter(|_| reads_cohort);
     if let Some(cohort) = &mut sheet.cohort_score {
         cohort.method.method = CohortRule::Standardised;
         cohort.scale = None;
     }
+    let mut reported = mem::take(&mut sheet.reported);
+    for reported in &mut reported {
+        if let Reported::Read { read, .. } = &mut **reported {
+            for read in read {
+                if !estimates::is_estimated(&sheet, &read.outcome) {
+                    read.label = estimates::without_estimate(&read.label).to_owned();
+                }
+            }
+        }
+    }
+    sheet.reported = reported;
     Ok(sheet)
+}
+
+/// Leaves of `forms`, one for each choice of parts, the one that `is_own`, if
+/// there is such a one.
+fn keep_form<T>(forms: &mut Vec<T>, is_own: impl Fn(&T) -> bool) {
+    if let Some(place) = forms.iter().position(is_own) {
+        *forms = vec![forms.swap_remove(place)];
+    }
 }
 
 /// Whether a template holds `section`: one that counts, or a page of
@@ -354,9 +393,9 @@ fn section(section: &Section) -> Result<TemplateSection> {
     })
 }
 
-/// Whether each question of `section` has a weight or a time of its own.
+/// Whether each question of `section` has marks or a time of its own.
 fn has_places(section: &Section) -> bool {
-    section.question_weights.is_some() || section.question_time_limit.is_some()
+    section.question_marks.is_some() || section.question_time_limit.is_some()
 }
 
 /// The places of the items of `section`, in order.
@@ -366,7 +405,7 @@ fn places(section: &Section) -> Result<Vec<TemplatePlace>> {
         Ok(TemplatePlace {
             points,
             weight,
-            time_limit_seconds: seconds(section.question_time_limit.as_ref()),
+            time_limit_seconds: section.limit_of(&item),
         })
     };
     section.items()?.into_iter().map(place).collect()
@@ -378,7 +417,7 @@ fn question_kind(interaction: Interaction) -> Option<QuestionKind> {
     let kind = match interaction {
         Interaction::Choice | Interaction::MultipleChoice => QuestionKind::Choice,
         Interaction::Match | Interaction::Matching => QuestionKind::Statements,
-        Interaction::Headings
+        Interaction::MatchingGaps
         | Interaction::BuildSentence
         | Interaction::DropDowns
         | Interaction::WordBank => QuestionKind::Gaps,
@@ -609,13 +648,22 @@ struct LeftOut {
     names: &'static [&'static str],
 }
 
+/// The elements of what a candidate reads above the questions of a section.
+const DIRECTIONS: &[&str] = &["p", "qti-content-body", "qti-rubric-block"];
+
 /// What the templates leave out.
-const LEFT_OUT: [LeftOut; 7] = [
+const LEFT_OUT: [LeftOut; 9] = [
     LeftOut {
         what: "Sections that count for nothing, such as practice and surveys",
         why: "An author fills what gives points.",
         of: |sheet| !sheet.sections().all(is_kept),
-        names: &[],
+        names: DIRECTIONS,
+    },
+    LeftOut {
+        what: "What a candidate is told of the real test",
+        why: "It is a rule of the owner's test, and none of an author's.",
+        of: |sheet| sheet.sections().any(|section| !section.told.is_empty()),
+        names: DIRECTIONS,
     },
     LeftOut {
         what: "The choice of parts",
@@ -656,12 +704,21 @@ const LEFT_OUT: [LeftOut; 7] = [
     LeftOut {
         what: "The times of a question that its recording sets",
         why: "An author's recordings have lengths of their own, and the time of the test part stays.",
-        of: |sheet| {
-            sheet
-                .sections()
-                .any(|section| section.question_minimum_time.is_some())
-        },
+        of: |sheet| sheet.sections().any(Section::has_recording_times),
         names: &["min-time"],
+    },
+    LeftOut {
+        what: "That a candidate without an answer has no score",
+        why: "It is asked of the answers to each question, and an author has yet to write these.",
+        of: |sheet| sheet.needs_answers.is_some(),
+        names: &[
+            "qti-and",
+            "qti-is-null",
+            "qti-null",
+            "qti-or",
+            "qti-outcome-condition",
+            "qti-outcome-if",
+        ],
     },
     LeftOut {
         what: "A score for each trait of a response",
@@ -676,16 +733,17 @@ const LEFT_OUT: [LeftOut; 7] = [
             "qti-gt",
             "qti-outcome-condition",
             "qti-outcome-if",
+            "weight-identifier",
         ],
     },
     LeftOut {
         what: "A score computed from abilities",
-        why: "An author's question has no parameters of item response theory; the score is standardised over the cohort.",
+        why: "An author's question has no parameters of item response theory; a score that candidates read is standardised over the cohort.",
         of: |sheet| {
             let score = sheet.cohort_score.as_ref();
             score.is_some_and(|score| score.method.method == CohortRule::Irt2pl)
         },
-        names: &["normal-minimum"],
+        names: &["external-scored", "normal-minimum"],
     },
 ];
 
@@ -699,7 +757,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_material::{add_instructions, cited, programme, template_list};
+    use crate::test_material::{add_instructions, cited, estimated, programme, template_list};
 
     /// The one template of the testing programme of `format` that keeps the
     /// test parts no candidate chooses.
@@ -739,6 +797,50 @@ mod tests {
             "the total is of the part kept: {}",
             templates[0].document
         );
+    }
+
+    #[test]
+    fn a_template_gives_the_total_of_the_parts_that_it_keeps() {
+        // programmes/coverage#Total of the parts kept
+        let mut programme = programme();
+        programme.format["parts"][1]["chosen"] = cited(json!({}));
+        programme.format["total"]["of"] = json!([["listening1"], ["listening1", "reading1"]]);
+        let listed = template_list(&[Value::Null, json!(["listening", "reading"])]);
+        let templates = written(&listed, &[programme.read()]).expect("written");
+        let totals = templates.written.iter().map(|template| {
+            let document = &template.document;
+            let (_, rule) = document
+                .rsplit_once(r#"<qti-set-outcome-value identifier="SCORE">"#)
+                .expect("the total");
+            ["listening1", "reading1"]
+                .map(|score| rule.contains(&format!(r#"<qti-variable identifier="{score}"/>"#)))
+        });
+        assert_eq!(totals.collect::<Vec<_>>(), [[true, false], [true, true]]);
+    }
+
+    #[test]
+    fn a_score_is_an_estimate_in_the_templates_that_hold_the_placeholder() {
+        // platform/test-templates#Estimate of a part left out
+        let mut programme = programme();
+        let format = &mut programme.format;
+        format["parts"][1]["chosen"] = cited(json!({}));
+        let maximum = format["parts"][1]["sections"][0]["maximum"].take();
+        let points = maximum["points"].clone();
+        format["parts"][1]["sections"][0]["maximum"] = estimated(json!({ "points": points }));
+        format["total"]["of"] = json!([["listening1"], ["listening1", "reading1"]]);
+        let label = "Total (with Reading: perkiraan simulasi, simulation estimate)";
+        format["reported"][0]["read"] = json!([{ "outcome": "SCORE", "label": label }]);
+        let listed = template_list(&[Value::Null, json!(["listening", "reading"])]);
+        let templates = written(&listed, &[programme.read()]).expect("written");
+        let [without, with] = &templates.written[..] else {
+            panic!("two templates");
+        };
+        assert_eq!(without.stated.estimated_scores, Vec::<String>::new());
+        assert_eq!(with.stated.estimated_scores, [label]);
+        for (template, label) in [(without, "Total"), (with, label)] {
+            let named = format!(r#"interpretation="{label}""#);
+            assert!(template.document.contains(&named), "{}", template.document);
+        }
     }
 
     #[test]
@@ -890,14 +992,17 @@ mod tests {
         let parts = programme.format["parts"].as_array_mut().expect("the parts");
         parts.push(practice);
         parts[0]["sections"][0]["parallelForms"] = cited(json!({ "count": 2 }));
-        parts[0]["sections"][0]["questionMinimumTime"] = cited(json!({ "seconds": 20 }));
+        parts[0]["sections"][0]["questionTimeLimit"] =
+            cited(json!({ "seconds": 20, "afterRecording": true }));
+        parts[0]["sections"][0]["told"] = cited(json!([{ "id": "Aturan.", "en": "A rule." }]));
         parts[1]["chosen"] = cited(json!({}));
         parts[1]["sections"][0]["scoring"] =
             cited(json!({ "traits": [{ "outcome": "CONTENT", "maximum": 1 }] }));
         programme.format["cohortScore"] = json!({
-            "method": { "method": "irt_2pl", "placeholder": "Not published." },
+            "method": estimated(json!({ "method": "irt_2pl" })),
             "placement": cited(json!({ "mean": 500, "standardDeviation": 100 })),
         });
+        programme.format["needsAnswers"] = cited(json!({ "parts": [["listening"]] }));
         let programmes = [programme.read()];
         let templates = Templates {
             written: Vec::new(),
@@ -1068,7 +1173,7 @@ mod tests {
         let section = &mut format["parts"][1]["sections"][0];
         section["questions"]["count"] = json!(2);
         section["scoring"] = cited(json!({ "markedOutOf": 9 }));
-        section["questionWeights"] = cited(json!({ "weights": [1, 2] }));
+        section["questionMarks"] = cited(json!({ "marks": [9, 18] }));
         section["questionTimeLimit"] = cited(json!({ "seconds": 600 }));
         section["maximum"]["points"] = json!(27);
         let Template {
@@ -1090,11 +1195,10 @@ mod tests {
     fn a_question_has_no_time_that_rests_on_the_recording_of_the_simulation() {
         // programmes/coverage#Times that a recording sets
         let mut format = programme().format;
-        for part in [0, 1] {
+        for (part, after_recording) in [(0, true), (1, false)] {
             format["parts"][part]["sections"][0]["questionTimeLimit"] =
-                cited(json!({ "seconds": 27 }));
+                cited(json!({ "seconds": 27, "afterRecording": after_recording }));
         }
-        format["parts"][0]["sections"][0]["questionMinimumTime"] = cited(json!({ "seconds": 20 }));
 
         let Template {
             stated, document, ..
@@ -1102,7 +1206,6 @@ mod tests {
 
         let [heard, read] = [0, 1].map(|part| &stated.parts[part].sections[0].places);
         assert_eq!((heard.len(), read.len()), (0, 50));
-        assert!(!document.contains("min-time"), "{document}");
         assert!(
             document.contains(r#"<qti-time-limits max-time="2550"/>"#),
             "{document}"
@@ -1159,7 +1262,7 @@ mod tests {
         let section = &mut format["parts"][1]["sections"][0];
         section["questions"]["count"] = json!(3);
         section["questionKinds"][0]["together"] = json!(3);
-        section["questionWeights"] = cited(json!({ "weights": [0.7] }));
+        section["questionMarks"] = cited(json!({ "marks": [0.7] }));
         section["maximum"]["points"] = json!(2.1);
         let Template {
             stated, document, ..
@@ -1188,7 +1291,7 @@ mod tests {
         };
         format["scores"] = json!([score("HEARD", "listening1"), score("MARKED", "reading1")]);
         format["cohortScore"] = json!({
-            "method": { "method": "irt_2pl", "placeholder": "Not published." },
+            "method": estimated(json!({ "method": "irt_2pl" })),
             "placement": cited(json!({ "mean": 500, "standardDeviation": 100 })),
         });
         format["reported"][0]["read"] = json!([
@@ -1207,5 +1310,20 @@ mod tests {
         );
         assert!(!document.contains("MARKED_COHORT"), "{document}");
         assert_eq!(stated.estimated_scores, ["Listening"]);
+    }
+
+    #[test]
+    fn a_template_states_the_cohort_scores_that_candidates_read() {
+        // platform/test-templates#Cohort score that staff alone read
+        let mut format = programme().format;
+        format["cohortScore"] = json!({
+            "method": cited(json!({ "method": "standardised" })),
+            "placement": cited(json!({ "mean": 500, "standardDeviation": 100 })),
+        });
+        let mut stated = |read: &str| {
+            format["reported"][0]["read"] = json!([{ "outcome": read, "label": "Listening" }]);
+            whole(&format).stated.cohort_scores.len()
+        };
+        assert_eq!([stated("listening1"), stated("listening1_COHORT")], [0, 2]);
     }
 }

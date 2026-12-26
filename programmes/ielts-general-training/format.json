@@ -38,7 +38,20 @@
     "IC": { "$ref": "../ielts-academic/format.json#/documents/IC" },
     "SEC": { "$ref": "../ielts-academic/format.json#/documents/SEC" },
     "UPD": { "$ref": "../ielts-academic/format.json#/documents/UPD" },
-    "VER": { "$ref": "../ielts-academic/format.json#/documents/VER" }
+    "VER": { "$ref": "../ielts-academic/format.json#/documents/VER" },
+    "LB": { "$ref": "../ielts-academic/format.json#/documents/LB" },
+    "RB": { "$ref": "../ielts-academic/format.json#/documents/RB" },
+    "WB": { "$ref": "../ielts-academic/format.json#/documents/WB" },
+    "LP": { "$ref": "../ielts-academic/format.json#/documents/LP" },
+    "IDN": { "$ref": "../ielts-academic/format.json#/documents/IDN" },
+    "BR": { "$ref": "../ielts-academic/format.json#/documents/BR" },
+    "TD": { "$ref": "../ielts-academic/format.json#/documents/TD" },
+    "TDB": { "$ref": "../ielts-academic/format.json#/documents/TDB" },
+    "CE": { "$ref": "../ielts-academic/format.json#/documents/CE" },
+    "UKVI": { "$ref": "../ielts-academic/format.json#/documents/UKVI" },
+    "ETRF": { "$ref": "../ielts-academic/format.json#/documents/ETRF" },
+    "OSR": { "$ref": "../ielts-academic/format.json#/documents/OSR" },
+    "CAN": { "$ref": "../ielts-academic/format.json#/documents/CAN" }
   },
   "edition": {
     "edition": "IELTS General Training on computer, the only way it is delivered from mid-2026, as ielts.org states it in December 2026",
@@ -61,8 +74,10 @@
     ],
     "note": "What IELTS Academic's sheet says of the Speaking test, of Writing answers on paper, and of how the questions of a paper divide among the kinds holds here too. GTT, GTR, and GTW still name 10 minutes to transfer the answers of Listening to an answer sheet, which only the paper test had."
   },
+  "differs": { "$ref": "../ielts-academic/format.json#/differs" },
   "total": { "$ref": "../ielts-academic/format.json#/total" },
   "reported": { "$ref": "../ielts-academic/format.json#/reported" },
+  "levels": { "$ref": "../ielts-academic/format.json#/levels" },
   "scores": { "$ref": "../ielts-academic/format.json#/scores" },
   "parts": [
     { "$ref": "../ielts-academic/format.json#/parts/0" },
@@ -115,8 +130,8 @@
             {
               "task": "Matching features",
               "interaction": "matching",
-              "count": 7,
-              "together": 7,
+              "count": 4,
+              "together": 4,
               "choices": 5,
               "cites": [
                 {
@@ -131,7 +146,23 @@
               "demands": ["kinds-of-question"]
             },
             {
-              "task": "Summary, note, or table completion",
+              "task": "Short-answer questions",
+              "interaction": "completeText",
+              "count": 3,
+              "together": 3,
+              "material": "question",
+              "wordLimit": 2,
+              "cites": [
+                {
+                  "document": "GTR",
+                  "at": "question types, Short-answer questions",
+                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Summary, note, sentence, table, or flow-chart completion",
               "interaction": "completeText",
               "count": 6,
               "together": 6,
@@ -153,21 +184,23 @@
               "cites": [
                 {
                   "document": "GTR",
-                  "at": "question types, Multiple choice"
+                  "at": "question types, Multiple choice",
+                  "quote": "four possible answers"
                 }
               ],
               "demands": ["kinds-of-question"]
             },
             {
-              "task": "Summary, note, or table completion",
+              "task": "Diagram label completion",
               "interaction": "completeText",
               "count": 4,
               "together": 4,
+              "figure": true,
               "wordLimit": 2,
               "cites": [
                 {
                   "document": "GTR",
-                  "at": "question types, Summary/note/sentence/table/flow chart completion",
+                  "at": "question types, Diagram label completion",
                   "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
                 }
               ],
@@ -175,7 +208,7 @@
             },
             {
               "task": "Matching headings",
-              "interaction": "headings",
+              "interaction": "matchingGaps",
               "count": 6,
               "together": 6,
               "choices": 8,
@@ -189,29 +222,30 @@
               "demands": ["kinds-of-question"]
             },
             {
-              "task": "Multiple choice",
-              "interaction": "choice",
+              "task": "Matching information",
+              "interaction": "matching",
               "count": 4,
-              "choices": 4,
+              "together": 4,
+              "choices": 6,
               "cites": [
                 {
                   "document": "GTR",
-                  "at": "question types, Multiple choice"
+                  "at": "question types, Matching information",
+                  "quote": "some paragraphs (or sections) may be used more than once"
                 }
               ],
               "demands": ["kinds-of-question"]
             },
             {
-              "task": "Summary, note, or table completion",
-              "interaction": "completeText",
+              "task": "Multiple choice",
+              "interaction": "choice",
               "count": 3,
-              "together": 3,
-              "wordLimit": 2,
+              "choices": 4,
               "cites": [
                 {
                   "document": "GTR",
-                  "at": "question types, Summary/note/sentence/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
+                  "at": "question types, Multiple choice",
+                  "quote": "four possible answers"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -287,13 +321,35 @@
           "conversion": {
             "roundTo": 0.5,
             "through": [
+              [8, 2.5],
+              [9, 3],
+              [11, 3],
+              [12, 3.5],
+              [14, 3.5],
               [15, 4],
+              [18, 4],
+              [19, 4.5],
+              [22, 4.5],
               [23, 5],
+              [26, 5],
+              [27, 5.5],
+              [29, 5.5],
               [30, 6],
-              [35, 7]
+              [31, 6],
+              [32, 6.5],
+              [33, 6.5],
+              [34, 7],
+              [35, 7],
+              [36, 7.5],
+              [37, 8],
+              [38, 8],
+              [39, 8.5]
             ],
-            "placeholder": "The partners publish no table of a test version, only the average marks out of 40 of General Training Reading for bands 4 to 7, which \"will vary slightly from test version to test version\" (SD); the reference simulation's line goes through those averages.",
-            "demands": ["scaled-score-from-a-table"]
+            "placeholder": {
+              "$ref": "../ielts-academic/format.json#/scores/0/conversion/placeholder"
+            },
+            "demands": ["scaled-score-from-a-table"],
+            "note": "SD gives 35 right answers for band 7, where RB begins it at 34."
           }
         }
       ]
@@ -370,8 +426,8 @@
           "scoring": {
             "$ref": "../ielts-academic/format.json#/parts/2/sections/0/scoring"
           },
-          "questionWeights": {
-            "weights": [1, 2],
+          "questionMarks": {
+            "marks": [9, 18],
             "cites": [
               {
                 "document": "GTW",

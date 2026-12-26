@@ -1,0 +1,176 @@
+{
+  "title": "25 right answers in each section give 650, as in the second example of PS22, and the predikat II Sangat Unggul",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "answers": {
+        "DENGAR_SINTAS": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:05+07:00",
+      "answers": {
+        "DENGAR_SOSIAL": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:12:45+07:00",
+      "answers": {
+        "DENGAR_VOKASIONAL": "ABCDAC...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:21:25+07:00",
+      "answers": {
+        "DENGAR_AKADEMIK": "B........."
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:05+07:00",
+      "answers": {
+        "KAIDAH_SINTAS": "ABCDABCDAB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:15+07:00",
+      "answers": {
+        "KAIDAH_SOSIAL": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:25+07:00",
+      "answers": {
+        "KAIDAH_VOKASIONAL": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:35+07:00",
+      "answers": {
+        "KAIDAH_AKADEMIK": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:45+07:00",
+      "answers": {
+        "MEMBACA_SINTAS": "ABCDABCA.."
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:30:55+07:00",
+      "answers": {
+        "MEMBACA_SOSIAL": "ABCDABCDB."
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:05+07:00",
+      "answers": {
+        "MEMBACA_VOKASIONAL": "ABCDABCDAC"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:15+07:00",
+      "answers": {
+        "MEMBACA_AKADEMIK": "AC........"
+      }
+    },
+    {
+      "at": "2026-12-14T08:31:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "MENDENGARKAN": {
+              "base": {
+                "float": 25
+              }
+            },
+            "MERESPONS_KAIDAH": {
+              "base": {
+                "float": 25
+              }
+            },
+            "MEMBACA": {
+              "base": {
+                "float": 25
+              }
+            },
+            "MENDENGARKAN_SCALED": {
+              "base": {
+                "float": 575
+              }
+            },
+            "MERESPONS_KAIDAH_SCALED": {
+              "base": {
+                "float": 800
+              }
+            },
+            "MEMBACA_SCALED": {
+              "base": {
+                "float": 575
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 650
+              }
+            },
+            "SCORE_LEVEL": {
+              "base": {
+                "string": "II Sangat Unggul"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

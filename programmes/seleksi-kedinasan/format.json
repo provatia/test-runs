@@ -6,6 +6,10 @@
     {
       "name": "PKN STAN, Kementerian Keuangan",
       "hosts": ["pknstan.ac.id", "kemenkeu.go.id"]
+    },
+    {
+      "name": "BPSDM Perhubungan, Kementerian Perhubungan, whose school PTDI-STTD publishes its announcements",
+      "hosts": ["ptdisttd.ac.id"]
     }
   ],
   "documents": {
@@ -32,9 +36,14 @@
       "read": "2026-12-22"
     },
     "STAN6": {
-      "title": "Pengumuman PENG-6/PP/2026 tentang Hasil SKD dan Jadwal serta Lokasi Seleksi Lanjutan, 8 October 2026, the PDF the page links to",
+      "title": "Pengumuman PENG-6/PP/2026 tentang Hasil SKD dan Jadwal serta Lokasi Seleksi Lanjutan, 10 October 2026, the PDF the page links to",
       "address": "https://pknstan.ac.id/id/hasil_skd_26",
       "read": "2026-12-22"
+    },
+    "TRANSPORT": {
+      "title": "Pengumuman PG-BPSDMP 06 Tahun 2026 tentang Pelaksanaan SKD SIPENCATAR Jalur Pola Pembibitan, 18 September 2026",
+      "address": "https://ptdisttd.ac.id/storage/ppid/d581239fcbb1ae0a0912cbcd3abe6003-ppid.pdf",
+      "read": "2026-12-26"
     },
     "UKIP": { "$ref": "../skd-cpns/format.json#/documents/UKIP" }
   },
@@ -53,6 +62,11 @@
     ],
     "note": "Each school sets its own further tests (P13, Pasal 15); the reference simulation takes that of PKN STAN."
   },
+  "differs": [
+    { "$ref": "../skd-cpns/format.json#/differs/0" },
+    "the further tests are those of PKN STAN alone; how many questions they have, their time, and their scoring are estimates",
+    "the further tests follow SKD at once, while PKN STAN holds them on a later day for those it admits"
+  ],
   "total": {
     "rule": "sum",
     "of": ["TWK", "TIU", "TKP"],
@@ -73,10 +87,25 @@
         "document": "P13",
         "at": "Pasal 13 ayat (6) and (7), pp. 7 and 8",
         "quote": "penentuan hasil SKD didasarkan secara berurutan mulai dari nilai tes karakteristik pribadi, tes inteligensi umum, dan tes wawasan kebangsaan"
+      },
+      {
+        "document": "P13",
+        "at": "Pasal 13 ayat (6), p. 7",
+        "quote": "paling banyak 3 (tiga) kali jumlah kebutuhan Peserta Didik Sekolah Kedinasan atau sesuai dengan persetujuan Menteri"
+      },
+      {
+        "document": "STAN",
+        "at": "p. 6, huruf G angka 2",
+        "quote": "3 (tiga) kali jumlah kebutuhan akhir"
+      },
+      {
+        "document": "TRANSPORT",
+        "at": "p. 9, Lampiran IV angka 2",
+        "quote": "berperingkat terbaik sejumlah paling banyak 5 (lima) kali jumlah kebutuhan"
       }
     ],
     "demands": ["rank-among-candidates", "quota-cut-by-rank"],
-    "note": "No more than three times the places pass SKD, and every candidate tied at that cut passes (P13, Pasal 13 ayat (6) and (8))."
+    "note": "PKN STAN passes three times its places, and the schools of transport five, which the minister approved. Every candidate tied at the cut passes (P13, Pasal 13 ayat (8))."
   },
   "reported": [
     {
@@ -167,6 +196,18 @@
               }
             ]
           },
+          "told": [
+            {
+              "id": "Ambang batas 65 di TWK, 80 di TIU, dan 156 di TKP berlaku untuk kebutuhan reguler. Peserta dari wilayah afirmasi memerlukan jumlah 281 dan TIU 55.",
+              "en": "The thresholds of 65 in TWK, 80 in TIU, and 156 in TKP are those of the regular need. Candidates of the affirmation regions need 281 in all and 55 in TIU.",
+              "cites": [
+                {
+                  "document": "K406",
+                  "at": "p. 6, Diktum KEDELAPAN and KESEPULUH"
+                }
+              ]
+            }
+          ],
           "shuffled": {
             "$ref": "../skd-cpns/format.json#/parts/0/sections/0/shuffled"
           },
@@ -225,6 +266,9 @@
               }
             ]
           },
+          "told": [
+            { "$ref": "../skd-cpns/format.json#/parts/0/sections/1/told/0" }
+          ],
           "shuffled": {
             "$ref": "#/parts/0/sections/0/shuffled"
           },
@@ -332,13 +376,15 @@
       ]
     },
     {
-      "identifier": "SL",
-      "title": "Seleksi Lanjutan",
+      "identifier": "TPA_TBI",
+      "title": "TPA dan TBI",
       "timeLimit": {
-        "seconds": 2700,
-        "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
-        "demands": ["time-limit-of-a-part"],
-        "note": "STAN6 gives the sitting of TPA and TBI from 08.00 to 11.40 and that of the psychological test from 13.30 to 17.10, and no time limit of a test; the reference simulation holds them in one part."
+        "seconds": 2250,
+        "placeholder": {
+          "reason": "PKN STAN holds TPA and TBI from 08.00 to 11.40 (STAN6, p. 4), and says neither how long a candidate has within these 220 minutes nor for how many questions; the reference simulation gives 90 seconds to each of its 25.",
+          "sought": ["STAN", "STAN6"]
+        },
+        "demands": ["time-limit-of-a-part"]
       },
       "sections": [
         {
@@ -346,32 +392,53 @@
           "title": "Tes Verbal",
           "questions": {
             "count": 5,
-            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" }
+            "placeholder": {
+              "reason": "PKN STAN publishes what its further tests are of, and neither how many questions each has nor what an answer scores; the reference simulation gives each five, of 1 point.",
+              "sought": ["STAN", "STAN6"]
+            }
           },
+          "told": [
+            {
+              "id": "Di PKN STAN, tes ini diadakan pada hari lain setelah SKD, untuk peserta yang memenuhi nilai ambang batas dan masuk peringkat tiga kali jumlah kebutuhan.",
+              "en": "At PKN STAN this test is held on a later day than SKD, for those who meet its thresholds and rank within three times the places.",
+              "cites": [
+                {
+                  "document": "STAN",
+                  "at": "p. 6, huruf G angka 2",
+                  "quote": "3 (tiga) kali jumlah kebutuhan akhir"
+                },
+                {
+                  "document": "STAN6",
+                  "at": "p. 1, angka 2 huruf a",
+                  "quote": "Seleksi Lanjutan akan dilaksanakan pada rentang waktu antara tanggal 19 s.d. 27 Oktober"
+                }
+              ]
+            }
+          ],
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 5,
-              "cites": [
-                {
-                  "document": "STAN",
-                  "at": "p. 6, huruf G angka 3",
-                  "quote": "TPA terdiri dari Tes Verbal, Tes Numerik, dan Tes Figural"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "PKN STAN states no number of options; the reference simulation gives five, as SKD does."
+              "placeholder": {
+                "reason": "PKN STAN names its further tests (STAN, p. 6, huruf G angka 3), shows no question of them, and states no number of options; the reference simulation gives five, as SKD on CAT BKN has.",
+                "sought": ["STAN", "STAN6"]
+              },
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": {
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" }
+            "placeholder": {
+              "$ref": "#/parts/1/sections/0/questions/placeholder"
+            }
           },
           "maximum": {
             "points": 5,
-            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
+            "placeholder": {
+              "$ref": "#/parts/1/sections/0/questions/placeholder"
+            },
             "demands": ["part-score"]
           }
         },
@@ -379,6 +446,19 @@
           "identifier": "NUMERIK",
           "title": "Tes Numerik",
           "questions": { "$ref": "#/parts/1/sections/0/questions" },
+          "told": [
+            {
+              "id": "Tes aslinya tanpa kalkulator, dan hanya kertas dari panitia yang boleh dipakai.",
+              "en": "The real test allows no calculator, and no paper but the committee's.",
+              "cites": [
+                {
+                  "document": "STAN6",
+                  "at": "p. 5, huruf n",
+                  "quote": "dilarang membawa ke ruang ujian antara lain kalkulator, gawai/handphone, kamera, diska lepas/flashdisk, kertas selain dari Panitia"
+                }
+              ]
+            }
+          ],
           "questionKinds": { "$ref": "#/parts/1/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
@@ -392,15 +472,10 @@
               "interaction": "choice",
               "choices": 5,
               "figure": true,
-              "cites": [
-                {
-                  "document": "STAN",
-                  "at": "p. 6, huruf G angka 3",
-                  "quote": "TPA terdiri dari Tes Verbal, Tes Numerik, dan Tes Figural"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": { "$ref": "#/parts/1/sections/0/questionKinds/0/note" }
+              "placeholder": {
+                "$ref": "#/parts/1/sections/0/questionKinds/0/placeholder"
+              },
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -410,21 +485,9 @@
           "identifier": "STRUCTURE",
           "title": "Structure and Written Expression",
           "questions": { "$ref": "#/parts/1/sections/0/questions" },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "STAN",
-                  "at": "p. 6, huruf G angka 3",
-                  "quote": "TBI terdiri dari tes structure and written expression dan reading comprehension"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": { "$ref": "#/parts/1/sections/0/questionKinds/0/note" }
-            }
-          ],
+          "questionKinds": {
+            "$ref": "#/parts/1/sections/0/questionKinds"
+          },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         },
@@ -432,19 +495,90 @@
           "identifier": "READING",
           "title": "Reading Comprehension",
           "questions": { "$ref": "#/parts/1/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/1/sections/3/questionKinds" },
+          "questionKinds": { "$ref": "#/parts/1/sections/0/questionKinds" },
           "sharing": [
             {
               "questions": [5],
               "shares": "passage",
               "length": 300,
               "text": "en",
-              "placeholder": "PKN STAN names Reading Comprehension and publishes no question of it; the reference simulation gives its five questions one text."
+              "placeholder": {
+                "reason": "PKN STAN names Reading Comprehension and publishes no question of it; the reference simulation gives its five questions one text.",
+                "sought": ["STAN", "STAN6"]
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+        }
+      ]
+    },
+    {
+      "identifier": "ISTIRAHAT",
+      "title": "Istirahat",
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "STAN6",
+            "at": "p. 4, huruf l",
+            "quote": "2 Tes Psikologi 12.45 s.d. 13.30 13.30 s.d. 17.10"
+          }
+        ],
+        "note": "The break of PKN STAN lasts from 11.40 to 13.30, with the verification for the psychological test from 12.45; in the reference simulation a candidate goes on when they are ready."
+      },
+      "sections": [
+        {
+          "identifier": "JEDA",
+          "title": "Istirahat sebelum Tes Psikologi",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "STAN6",
+                "at": "p. 4, huruf l",
+                "quote": "2 Tes Psikologi 12.45 s.d. 13.30 13.30 s.d. 17.10"
+              }
+            ],
+            "note": "One page, which asks nothing."
+          },
+          "questionKinds": [
+            {
+              "interaction": "instructions",
+              "cites": [
+                {
+                  "document": "STAN6",
+                  "at": "p. 4, huruf l",
+                  "quote": "2 Tes Psikologi 12.45 s.d. 13.30 13.30 s.d. 17.10"
+                }
+              ]
+            }
+          ],
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "STAN6",
+                "at": "p. 4, huruf l",
+                "quote": "2 Tes Psikologi 12.45 s.d. 13.30 13.30 s.d. 17.10"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "TES_PSIKOLOGI",
+      "title": "Tes Psikologi",
+      "timeLimit": {
+        "seconds": 450,
+        "placeholder": {
+          "reason": "PKN STAN holds the psychological test from 13.30 to 17.10 (STAN6, p. 4), and says neither how long a candidate has within these 220 minutes nor for how many questions; the reference simulation gives 90 seconds to each of its 5.",
+          "sought": ["STAN", "STAN6"]
         },
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
         {
           "identifier": "PSIKOLOGI",
           "title": "Tes Psikologi",
@@ -453,26 +587,27 @@
             {
               "interaction": "choice",
               "choices": 5,
-              "cites": [
-                {
-                  "document": "STAN",
-                  "at": "p. 6, huruf G angka 3",
-                  "quote": "Tes Psikologi terdiri dari Subtes 1 (tes yang mengukur resiliency, emotion regulation, consciousness, dan academic self efficacy) dan Subtes 2 (tes yang menggali sikap kerja yaitu motivation dan perseverance)"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "PKN STAN names what the psychological test measures and shows no question of it; an inventory of statements, each answered on a scale, stands for it."
+              "placeholder": {
+                "reason": "PKN STAN names what the psychological test measures (STAN, p. 6, huruf G angka 3) and shows no question of it; statements, each answered on a scale of five, stand for it.",
+                "sought": ["STAN", "STAN6"]
+              },
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": {
             "weights": [5, 4, 3, 2, 1],
             "unanswered": 0,
-            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
+            "placeholder": {
+              "reason": "PKN STAN says that a candidate must meet the criteria of the psychological test, and not what they are; the reference simulation scores an answer by the place it has on its scale, from 5 to 1.",
+              "sought": ["STAN", "STAN6"]
+            },
             "demands": ["score-by-option-weight"]
           },
           "maximum": {
             "points": 25,
-            "placeholder": { "$ref": "#/parts/1/timeLimit/placeholder" },
+            "placeholder": {
+              "$ref": "#/parts/3/sections/0/scoring/placeholder"
+            },
             "demands": ["part-score"]
           }
         }

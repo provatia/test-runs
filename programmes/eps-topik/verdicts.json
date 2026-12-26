@@ -1,23 +1,27 @@
 {
-  "answer-locked-once-chosen": {
+  "admission-closes": {
     "verdict": "met",
-    "runs": [
-      "browser: answer final once chosen",
-      "browser: listening answer final once chosen"
-    ]
+    "runs": ["skd-cpns/browser: no start after admission closes"]
   },
-  "audio-repeats-then-moves-on": {
+  "answered-count-always-shown": {
     "verdict": "met",
-    "runs": [
-      "listening-hold.json",
-      "browser: recording plays twice by itself",
-      "browser: question held while it plays",
-      "browser: next question by itself"
-    ]
+    "runs": ["browser: answered count in view"]
   },
-  "end-only-when-all-answered": {
+  "audio-plays-twice-once-started": {
     "verdict": "met",
-    "runs": ["browser: end waits for every answer"]
+    "runs": ["browser: recording plays twice once started"]
+  },
+  "confirm-before-end": {
+    "verdict": "met",
+    "runs": ["browser: confirmation before end"]
+  },
+  "device-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: device check"]
+  },
+  "free-movement-within-a-part": {
+    "verdict": "met",
+    "runs": ["pass.json", "browser: answer changed"]
   },
   "identity-check-before-start": {
     "verdict": "met",
@@ -31,9 +35,9 @@
     "verdict": "met",
     "runs": ["pass.json", "browser: four options"]
   },
-  "no-return-to-previous-question": {
+  "minimum-time-of-a-part": {
     "verdict": "met",
-    "runs": ["listening-hold.json"]
+    "runs": ["time-limit.json", "browser: least time before the end"]
   },
   "non-latin-scripts-shown": {
     "verdict": "met",
@@ -43,7 +47,14 @@
     "verdict": "met",
     "runs": ["pass.json", "fail.json"]
   },
-  "part-score": { "verdict": "met", "runs": ["pass.json", "fail.json"] },
+  "part-score": {
+    "verdict": "met",
+    "runs": ["pass.json", "fail.json"]
+  },
+  "question-list-marks-answered": {
+    "verdict": "met",
+    "runs": ["browser: list marks answered"]
+  },
   "quota-cut-by-rank": {
     "verdict": "met",
     "runs": ["browser: cut with a tie at it"]
@@ -51,6 +62,10 @@
   "rank-among-candidates": {
     "verdict": "met",
     "runs": ["browser: rank of entries"]
+  },
+  "remaining-time-shown": {
+    "verdict": "met",
+    "runs": ["browser: time left"]
   },
   "results-released-later": {
     "verdict": "met",
@@ -60,6 +75,10 @@
     "verdict": "met",
     "runs": ["pass.json", "fail.json"]
   },
+  "score-shown-at-end": {
+    "verdict": "met",
+    "runs": ["browser: score at end"]
+  },
   "tablet-delivery": {
     "verdict": "met",
     "runs": ["browser: taken by touch on a tablet"]
@@ -68,5 +87,12 @@
     "verdict": "met",
     "runs": ["pass.json", "fail.json"]
   },
-  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
+  "time-limit-of-a-part": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
+  "volume-control": {
+    "verdict": "met",
+    "runs": ["browser: volume"]
+  }
 }

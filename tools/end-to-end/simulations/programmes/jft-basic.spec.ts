@@ -16,8 +16,11 @@ import {
   through,
 } from "../../steps/simulation.ts";
 import {
+  detailsRun,
+  deviceCheckRun,
   expectOptions,
   flagRun,
+  skipToTheEnd,
   timeLeftRun,
 } from "../steps/question-screen.ts";
 import { scoresReadRun } from "../steps/results.ts";
@@ -28,7 +31,7 @@ const MARK = crypto.randomUUID().slice(0, 8);
 
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 
-test("a candidate of JFT-Basic reads the directions in the candidate language, takes the four sections under one hour, plays a recording twice, and reads the score, the level, and the right answers of each section at the end, as the journey sheet says", async ({
+test("a candidate of JFT-Basic checks the sound, reads the directions in the candidate language, takes the four sections and the survey under one hour, plays a recording twice, and reads the score, the level, and the right answers of each section at the end, as the journey sheet says", async ({
   browser,
   runs,
 }) => {
@@ -37,6 +40,7 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
     test: "JFT-Basic",
     candidates: [ANI],
     mark: MARK,
+    deviceCheck: "sound",
     atCompletion: true,
     scoreReports: true,
   });
@@ -44,7 +48,8 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
 
   const ani = await newPage(browser);
   await enterCode(ani, codeOf(ANI));
-  await ani.getByRole("button", { name: "Start" }).click();
+  await deviceCheckRun(runs, ani, false);
+  await detailsRun(runs, ani, [ANI.name, ANI.reference]);
   await timeLeftRun(runs, ani);
   await runs.run("directions in the candidate language", async () => {
     await expect(ani.getByRole("note", { name: "Translations" })).toHaveText(
@@ -97,12 +102,12 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
     const play = ani.getByRole("button", { name: "Play" });
     await play.click();
     await expect(ani.getByText(/Plays\s*1\s*\/\s*2/)).toBeVisible();
-    await expect(play).toBeEnabled({ timeout: 20_000 });
+    await skipToTheEnd(ani);
+    await expect(play).toBeEnabled();
     await play.click();
     await expect(ani.getByText(/Plays\s*2\s*\/\s*2/)).toBeVisible();
-    await expect(play).toHaveAttribute("aria-disabled", "true", {
-      timeout: 20_000,
-    });
+    await skipToTheEnd(ani);
+    await expect(play).toHaveAttribute("aria-disabled", "true");
   });
   // Next on a question not answered asks first, here and on the next.
   const goOn = ani.locator('provatia-answer-check [part="go-on"]');
@@ -116,8 +121,11 @@ test("a candidate of JFT-Basic reads the directions in the candidate language, t
       await goOn.click();
     }
   });
-  // From the last question of Listening, Next goes on to Reading.
+  // From the last question of Listening, Next goes on to Reading, which the
+  // survey follows.
   await through(ani, question(ani, 37));
+  await endPart(ani);
+  await expect(question(ani, 49)).toBeVisible();
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {

@@ -1,4 +1,15 @@
 {
+  "day": {
+    "lateness": { "$ref": "../skd-cpns/journey.json#/day/lateness" },
+    "identity": { "$ref": "../skd-cpns/journey.json#/day/identity" },
+    "calculator": { "$ref": "../skd-cpns/journey.json#/day/calculator" },
+    "paper": { "$ref": "../skd-cpns/journey.json#/day/paper" },
+    "notes": { "$ref": "../skd-cpns/journey.json#/day/notes" },
+    "marks": { "$ref": "../skd-cpns/journey.json#/day/marks" },
+    "devices": { "$ref": "../skd-cpns/journey.json#/day/devices" },
+    "breaks": { "$ref": "#/screens/3/statements/0" },
+    "leaving": { "$ref": "../skd-cpns/journey.json#/day/leaving" }
+  },
   "screens": [
     { "$ref": "../skd-cpns/journey.json#/screens/0" },
     { "$ref": "../skd-cpns/journey.json#/screens/1" },
@@ -95,9 +106,9 @@
               "quote": "menampilkan skor peserta untuk seleksi calon PNS, seleksi PPPK"
             },
             {
-              "document": "M2025",
-              "at": "paragraph on CAT",
-              "quote": "dengan nilai yang bisa dilihat secara real-time"
+              "document": "R2026",
+              "at": "paragraph on the live score",
+              "quote": "penyelenggaraan live score CAT sehingga hasil yang diperoleh peserta dapat dipantau secara langsung"
             }
           ],
           "demands": ["live-score-board"]

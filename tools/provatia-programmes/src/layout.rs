@@ -6,7 +6,7 @@ use std::num::NonZeroUsize;
 use provatia_qti::decimal;
 
 use crate::Result;
-use crate::format_sheet::{QuestionKind, Section, Shared, Sharing};
+use crate::format_sheet::{QuestionKind, Recording, Section, Shared, Sharing};
 
 /// An item of a section.
 #[derive(Debug, Clone, Copy)]
@@ -32,6 +32,16 @@ pub(crate) struct Group<'a> {
     pub(crate) questions: usize,
     pub(crate) shares: Shared,
     pub(crate) sharing: &'a Sharing,
+}
+
+impl Item<'_> {
+    /// The seconds of the recordings that play as it opens: its own, and what
+    /// its group shares, which plays with the first question of the group.
+    pub(crate) fn recording_seconds(&self) -> u32 {
+        let group = self.group.filter(|group| group.first == self.first);
+        let shared = group.and_then(|group| group.sharing.recording());
+        self.kind.recording_seconds() + shared.map_or(0, Recording::seconds)
+    }
 }
 
 impl Section {
@@ -108,8 +118,33 @@ impl Section {
         let questions = f64::from(u32::try_from(item.questions)?);
         Ok((
             decimal::product(&[self.scoring.most(item.kind), questions]),
-            self.weight(item.first).unwrap_or(1.0),
+            self.weight_of(&item).unwrap_or(1.0),
         ))
+    }
+
+    /// What a point of its item `item` counts for, where the section states
+    /// the marks of its questions.
+    pub(crate) fn weight_of(&self, item: &Item<'_>) -> Option<f64> {
+        let marks = &self.question_marks.as_ref()?.marks;
+        let most = marks.iter().cycle().nth(item.first)?;
+        Some(decimal::quotient(most.get(), self.scoring.most(item.kind)))
+    }
+
+    /// The seconds before which its item `item` is not left.
+    pub(crate) fn least_time_of(&self, item: &Item<'_>) -> Option<u32> {
+        let held = self.question_minimum_time.as_ref();
+        held.map(|_| item.recording_seconds() + item.kind.speech_seconds())
+    }
+
+    /// The seconds after which its item `item` closes.
+    pub(crate) fn limit_of(&self, item: &Item<'_>) -> Option<u32> {
+        let limit = self.question_time_limit.as_ref()?;
+        let recording = if limit.after_recording {
+            item.recording_seconds()
+        } else {
+            0
+        };
+        Some(recording + limit.seconds.get())
     }
 
     /// Its groups of questions that share something, in order.

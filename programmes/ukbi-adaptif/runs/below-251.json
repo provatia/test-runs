@@ -1,0 +1,114 @@
+{
+  "title": "A score of 250 has no predikat, which begin at 251",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "answers": {
+        "DENGAR_SINTAS": "ABCA......"
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:05+07:00",
+      "answers": {
+        "DENGAR_TAMBAHAN": "ABD.."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:05+07:00",
+      "answers": {
+        "KAIDAH_SINTAS": "B........."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:15+07:00",
+      "answers": {
+        "KAIDAH_TAMBAHAN": "B...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:25+07:00",
+      "answers": {
+        "MEMBACA_SINTAS": "ABCDAC...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:35+07:00",
+      "answers": {
+        "MEMBACA_TAMBAHAN": "B...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "MENDENGARKAN": {
+              "base": {
+                "float": 5
+              }
+            },
+            "MERESPONS_KAIDAH": {
+              "base": {
+                "float": 0
+              }
+            },
+            "MEMBACA": {
+              "base": {
+                "float": 5
+              }
+            },
+            "MENDENGARKAN_SCALED": {
+              "base": {
+                "float": 275
+              }
+            },
+            "MERESPONS_KAIDAH_SCALED": {
+              "base": {
+                "float": 200
+              }
+            },
+            "MEMBACA_SCALED": {
+              "base": {
+                "float": 275
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 250
+              }
+            },
+            "SCORE_LEVEL": {
+              "base": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -8,6 +8,10 @@
     {
       "name": "BKN",
       "hosts": ["bkn.go.id"]
+    },
+    {
+      "name": "Kementerian Kesehatan, which publishes the decree that doctors are hired by",
+      "hosts": ["casn.kemkes.go.id"]
     }
   ],
   "documents": {
@@ -16,14 +20,14 @@
       "address": "https://data-jdih.menpan.go.id/dokumen/2026kepmenpanrb674.pdf",
       "read": "2026-12-22"
     },
+    "K683": {
+      "title": "Keputusan Menteri PANRB Nomor 683 Tahun 2026 tentang Nilai Ambang Batas Seleksi Kompetensi Dasar Jabatan Dokter, Dokter Gigi, dan Dokter Pendidik Klinis pada Pengadaan Pegawai Negeri Sipil Tahun Anggaran 2026, in the copy that Kementerian Kesehatan publishes",
+      "address": "https://casn.kemkes.go.id/documents26/aturan/aturan4.pdf",
+      "read": "2026-12-26"
+    },
     "P18": {
       "title": "Peraturan Menteri PANRB Nomor 18 Tahun 2026 tentang Pengadaan Pegawai ASN",
       "address": "https://data-jdih.menpan.go.id/dokumen/2026permenpanrb018.pdf",
-      "read": "2026-12-22"
-    },
-    "M2026": {
-      "title": "Pendaftaran CPNS 2026 Dibuka 27 November, Syarat Dokumen Kini Lebih Sederhana",
-      "address": "https://menpan.go.id/posts/pendaftaran-cpns-2026-dibuka-27-november-syarat-dokumen-kini-lebih-sederhana",
       "read": "2026-12-22"
     },
     "M2020": {
@@ -68,19 +72,18 @@
     }
   },
   "edition": {
-    "edition": "Tahun Anggaran 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026; its SKD is held from January to March 2027",
+    "edition": "Tahun Anggaran 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026",
     "cites": [
       {
         "document": "K674",
         "at": "p. 1"
-      },
-      {
-        "document": "M2026",
-        "at": "paragraph on the schedule",
-        "quote": "Seleksi Kompetensi Dasar dengan Computer Assisted Test (CAT) dan Seleksi Kompetensi Bidang dilaksanakan pada Januari hingga Maret 2027."
       }
     ]
   },
+  "differs": [
+    "every candidate has the same questions, in an order of their own, while the real ones differ between neighbours",
+    "the thresholds are those of the general need"
+  ],
   "total": {
     "rule": "sum",
     "maximum": 550,
@@ -186,6 +189,22 @@
               }
             ]
           },
+          "told": [
+            {
+              "id": "Ambang batas 65 di TWK, 80 di TIU, dan 166 di TKP berlaku untuk kebutuhan umum. Kebutuhan khusus, serta dokter, dokter gigi, dan dokter pendidik klinis, memiliki ambang batas sendiri.",
+              "en": "The thresholds of 65 in TWK, 80 in TIU, and 166 in TKP are those of the general need. Special needs, and doctors, dentists, and clinical educators, have thresholds of their own.",
+              "cites": [
+                {
+                  "document": "K674",
+                  "at": "Lampiran II huruf B and C, pp. 23 and 24"
+                },
+                {
+                  "document": "K683",
+                  "at": "p. 4, Diktum KEEMPAT"
+                }
+              ]
+            }
+          ],
           "shuffled": {
             "cites": [
               {
@@ -243,10 +262,15 @@
                 "document": "K674",
                 "at": "Lampiran II huruf B, p. 23",
                 "quote": "65 (enam puluh lima) untuk TWK"
+              },
+              {
+                "document": "K683",
+                "at": "p. 4, Diktum KEEMPAT",
+                "quote": "a. Nilai kumulatif SKD paling rendah 311 (tiga ratus sebelas); dan b. Nilai TIU paling rendah 80 (delapan puluh)."
               }
             ],
             "demands": ["threshold-per-part"],
-            "note": "The threshold of the general need; the special needs of Lampiran II huruf C set a total and a TIU threshold instead."
+            "note": "The threshold of the general need. The special needs of Lampiran II huruf C, angka 1 and 2, and doctors, dentists, and clinical educators (K683) have a least total and a least TIU instead; outstanding athletes are held to the lowest score among them (angka 3)."
           }
         },
         {
@@ -262,6 +286,24 @@
               }
             ]
           },
+          "told": [
+            {
+              "id": "Tes aslinya tanpa kalkulator; yang boleh dipakai hanya pensil kayu dan kertas coretan yang disediakan.",
+              "en": "The real test allows no calculator, only a wooden pencil and the scratch paper that it provides.",
+              "cites": [
+                {
+                  "document": "PB5",
+                  "at": "p. 19, huruf i",
+                  "quote": "kalkulator, gawai, kamera dalam bentuk apapun, jam tangan dan alat tulis kecuali pensil kayu"
+                },
+                {
+                  "document": "PB5",
+                  "at": "p. 13, huruf j",
+                  "quote": "memastikan tersedianya kertas coretan bagi peserta di setiap sesi"
+                }
+              ]
+            }
+          ],
           "shuffled": {
             "$ref": "#/parts/0/sections/0/shuffled"
           },

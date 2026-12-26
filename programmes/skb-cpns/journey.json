@@ -1,4 +1,29 @@
 {
+  "day": {
+    "lateness": { "$ref": "../skd-cpns/journey.json#/day/lateness" },
+    "identity": { "$ref": "../skd-cpns/journey.json#/day/identity" },
+    "calculator": { "$ref": "../skd-cpns/journey.json#/day/calculator" },
+    "paper": { "$ref": "../skd-cpns/journey.json#/day/paper" },
+    "notes": { "$ref": "../skd-cpns/journey.json#/day/notes" },
+    "marks": { "$ref": "../skd-cpns/journey.json#/day/marks" },
+    "devices": { "$ref": "../skd-cpns/journey.json#/day/devices" },
+    "breaks": {
+      "statement": "There is none: one time of 90 minutes holds all of SKB with CAT, and an agency holds the tests it adds on a schedule of their own.",
+      "cites": [
+        {
+          "document": "K674",
+          "at": "Lampiran I huruf G angka 3, p. 20",
+          "quote": "a. 90 (sembilan puluh) menit"
+        },
+        {
+          "document": "BPKP",
+          "at": "p. 5, angka 3 nomor 19",
+          "quote": "3 s.d. 12 April 2027"
+        }
+      ]
+    },
+    "leaving": { "$ref": "../skd-cpns/journey.json#/day/leaving" }
+  },
   "screens": [
     { "$ref": "../skd-cpns/journey.json#/screens/0" },
     { "$ref": "../skd-cpns/journey.json#/screens/1" },
@@ -72,15 +97,46 @@
           "demands": ["total-across-stages", "rank-among-candidates"]
         },
         {
-          "statement": "An agency may add further tests, such as a practical test of the work, a test of fitness, or an interview.",
+          "statement": "A central agency may add up to three further tests, such as a psychological test, one of fitness, a practical test of the work, or an interview: together for at most half of SKB, and the interview for a tenth. A regional one may add one, which is no interview, for at most 40%.",
           "cites": [
+            {
+              "document": "P18",
+              "at": "Pasal 31 ayat (3), p. 16",
+              "quote": "a. SKB tambahan diberikan bobot kumulatif paling tinggi 50% (lima puluh persen) dari nilai SKB secara keseluruhan"
+            },
             {
               "document": "P18",
               "at": "Pasal 31 ayat (2), pp. 15 and 16",
               "quote": "e. tes kebugaran jasmani/tes kesamaptaan; f. tes praktik kerja; g. wawancara"
+            },
+            {
+              "document": "P18",
+              "at": "Pasal 32 ayat (4), p. 16",
+              "quote": "diberikan bobot paling tinggi 40% (empat puluh persen) dari nilai SKB secara keseluruhan"
             }
           ],
           "demands": ["in-person-practical"]
+        },
+        {
+          "statement": "At BPKP SKB with CAT weighs 50% of SKB, the psychological test 40%, and the interview 10%; whoever scores less than 61 in the psychological test is out.",
+          "cites": [
+            {
+              "document": "BPKP",
+              "at": "p. 4, angka 2 huruf c",
+              "quote": "Psikotes, dengan nilai ambang batas minimal sebesar 61 (enam puluh satu)"
+            },
+            {
+              "document": "BPKP",
+              "at": "p. 3, angka 2",
+              "quote": "3 (tiga) tahap dengan di antaranya menggunakan sistem gugur"
+            },
+            {
+              "document": "BPKP",
+              "at": "p. 4, table of the final score",
+              "quote": "SKB Tambahan (Psikotes) 40.00% 24.00%"
+            }
+          ],
+          "demands": ["total-across-stages", "threshold-per-part"]
         }
       ]
     }

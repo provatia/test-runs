@@ -103,12 +103,20 @@
     "verdict": "met",
     "runs": ["skd-cpns/browser: start code"]
   },
+  "threshold-per-part": {
+    "verdict": "met",
+    "runs": ["added-test.json", "stages-with-added-test.json"]
+  },
   "time-limit-of-a-part": {
     "verdict": "met",
     "runs": ["time-limit.json"]
   },
   "total-across-stages": {
     "verdict": "met",
-    "runs": ["stages.json", "browser: final score read"]
+    "runs": [
+      "stages.json",
+      "stages-with-added-test.json",
+      "browser: final score read"
+    ]
   }
 }

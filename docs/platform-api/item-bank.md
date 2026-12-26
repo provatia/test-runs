@@ -730,7 +730,7 @@ A template that the release does not have is answered with 404 and `not_found`.
 `POST /v1/test-templates/{template}/tests`, with `content:write`, creates a test that has the template's test parts, times, rules, and scoring. It takes a `title` and `sections`, each section of the template that asks for questions by its `qti_identifier`, with its `questions` in order. Each of them is an `item` or a `question_set`, in the `version` given or its latest at that moment, which the test keeps presenting:
 
 ```sh
-stated=$(jq '{ title: "Anthropology, tryout 1", sections: [{ qti_identifier: "ANT", questions: [range(15) as $_ | { item: .id }] }] }' \
+stated=$(jq '{ title: "Anthropology, tryout 1", sections: [{ qti_identifier: "ANT", questions: [range(25) as $_ | { item: .id, version: 1 }] }] }' \
   <<<"$question")
 staff "$PROVATIA_PLATFORM_URL/v1/test-templates/upper-secondary-anthropology/tests" --json "$stated" \
   | jq '{title, version, template}'

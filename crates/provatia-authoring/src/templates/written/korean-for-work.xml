@@ -6,14 +6,10 @@
   <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="50"/>
   <qti-outcome-declaration identifier="LISTENING" cardinality="single" base-type="float" normal-maximum="50"/>
   <qti-outcome-declaration identifier="PASS" cardinality="single" base-type="boolean"/>
-  <qti-test-part identifier="reading" title="Reading" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="eps-topik" title="Reading and Listening" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="1500"/>
+    <qti-time-limits min-time="1800" max-time="3000"/>
     <qti-assessment-section identifier="READING" title="Reading" visible="true"/>
-  </qti-test-part>
-  <qti-test-part identifier="listening" title="Listening" navigation-mode="linear" submission-mode="simultaneous">
-    <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="1500"/>
     <qti-assessment-section identifier="LISTENING" title="Listening" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>

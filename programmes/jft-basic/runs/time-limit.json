@@ -1,22 +1,22 @@
 {
   "title": "The test closes at 60 minutes, whichever section is open, and the answers given before count",
-  "session": { "at": "2026-12-14T09:00:00+07:00", "seed": 1 },
+  "session": { "at": "2027-04-10T09:00:00+07:00", "seed": 1 },
   "steps": [
-    { "at": "2026-12-14T09:00:05+07:00", "input": { "type": "begin" } },
+    { "at": "2027-04-10T09:00:05+07:00", "input": { "type": "begin" } },
     {
-      "at": "2026-12-14T09:00:10+07:00",
+      "at": "2027-04-10T09:00:10+07:00",
       "input": {
         "type": "respond",
         "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
       }
     },
     {
-      "at": "2026-12-14T09:59:59+07:00",
+      "at": "2027-04-10T09:59:59+07:00",
       "input": { "type": "navigate", "target": { "item": "SCRIPT-02" } },
       "expect": { "test": { "state": "interacting" } }
     },
     {
-      "at": "2026-12-14T10:00:00+07:00",
+      "at": "2027-04-10T10:00:00+07:00",
       "input": {
         "type": "respond",
         "responses": { "RESPONSE": { "base": { "identifier": "B" } } }

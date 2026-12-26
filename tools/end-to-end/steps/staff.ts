@@ -352,8 +352,8 @@ export interface ExaminationSettings {
   readonly finalWhenChosen?: boolean;
   /** The minutes the start code changes after, where it has one. */
   readonly startCodeMinutes?: number;
-  /** Whether candidates check their sound and microphone before Start. */
-  readonly checksMicrophone?: boolean;
+  /** What candidates check before Start, where anything. */
+  readonly deviceCheck?: "sound" | "sound_and_microphone";
   /** The minutes the breaks of a candidate may take, where limited. */
   readonly breakMinutes?: number;
   /** How many people mark each response. */
@@ -379,7 +379,7 @@ export async function createExamination(
     offersSupports = false,
     finalWhenChosen = false,
     startCodeMinutes,
-    checksMicrophone = false,
+    deviceCheck,
     breakMinutes,
     markers = 2,
   }: ExaminationSettings & {
@@ -421,11 +421,7 @@ export async function createExamination(
     await fill(invigilator, words.breakMinutes, breakMinutes);
   }
   // A test that plays or records proposes a check of its own.
-  await check(
-    invigilator,
-    "radio",
-    words.deviceChecks[checksMicrophone ? "sound_and_microphone" : "none"],
-  );
+  await check(invigilator, "radio", words.deviceChecks[deviceCheck ?? "none"]);
   if (warningMinutes !== undefined) {
     await fill(invigilator, words.warningMinutes, warningMinutes);
   }
@@ -787,13 +783,13 @@ export async function markEssays(
 
 /**
  * On the list of the questions of an examination, the marker gives the one
- * response of each of `questions` the mark `mark`, with two keys; each mark
- * returns to that list.
+ * response of each of `questions` the marks `marks`, one for each of its
+ * scores, each with two keys; the last returns to that list.
  */
 export async function markListed(
   marker: Page,
   questions: readonly string[],
-  mark: number,
+  ...marks: readonly number[]
 ): Promise<void> {
   for (const question of questions) {
     await marker.waitForURL(/\/marking$/);
@@ -808,23 +804,25 @@ export async function markListed(
       .click();
     await marker.waitForURL(/\/marking\/[^/]+\/[^/]+$/);
     await expect(marker.getByText(EXAMINATIONS.marking.keysOn)).toBeVisible();
-    await marker.keyboard.press(String(mark));
-    await marker.keyboard.press("Enter");
-    await expectSaid(marker, EXAMINATIONS.marking.recorded(String(mark)));
+    for (const mark of marks) {
+      await marker.keyboard.press(String(mark));
+      await marker.keyboard.press("Enter");
+    }
+    await expectSaid(marker, EXAMINATIONS.marking.recorded(marks.join(" + ")));
   }
   await marker.waitForURL(/\/marking$/);
 }
 
 /**
  * The marker gives the one response of each of the `questions` of the
- * examination `title`, named as its list of questions names them, the mark
- * `mark`, with two keys; each mark returns to that list.
+ * examination `title`, named as its list of questions names them, the marks
+ * `marks`, as {@link markListed}.
  */
 export async function markEachQuestion(
   marker: Page,
   title: string,
   questions: readonly string[],
-  mark: number,
+  ...marks: readonly number[]
 ): Promise<void> {
   await awaitResponses(marker, title, questions.length);
   await marker
@@ -835,7 +833,7 @@ export async function markEachQuestion(
       ),
     })
     .click();
-  await markListed(marker, questions, mark);
+  await markListed(marker, questions, ...marks);
 }
 
 /**

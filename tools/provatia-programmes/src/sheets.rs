@@ -136,9 +136,10 @@ impl Programme {
     /// Each placeholder of its sheets, by the JSON Pointer of the value, with
     /// its reason.
     pub(crate) fn placeholders(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.grounds
-            .iter()
-            .filter_map(|(_, at, grounds)| Some((at.as_str(), grounds.placeholder.as_deref()?)))
+        self.grounds.iter().filter_map(|(_, at, grounds)| {
+            let placeholder = grounds.placeholder.as_ref()?;
+            Some((at.as_str(), placeholder.reason.as_str()))
+        })
     }
 
     /// Whether the URL `address` is on a host of its owners, or below one.
@@ -153,14 +154,56 @@ impl Programme {
     }
 }
 
-/// A journey sheet: the screens of a testing programme in the order a
-/// candidate meets them.
+/// A journey sheet: what a candidate must know of the day, and the screens of
+/// a testing programme in the order they meet them.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 #[expect(dead_code, reason = "people read it")]
 struct Journey {
+    day: Day,
     #[serde(deserialize_with = "listed")]
     screens: Vec<Screen>,
+}
+
+/// What a candidate must know of the day of the test, each answered by the
+/// owner or left unsaid.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "people read it")]
+struct Day {
+    /// Until when they are let in.
+    lateness: Answer,
+    /// How they show who they are.
+    identity: Answer,
+    /// Whether they may use a calculator.
+    calculator: Answer,
+    /// What they may write on, such as paper or a board.
+    paper: Answer,
+    /// Whether they may make notes in the test itself.
+    notes: Answer,
+    /// Whether they may mark its text.
+    marks: Answer,
+    /// How the devices are checked before the start.
+    devices: Answer,
+    /// When there is a break.
+    breaks: Answer,
+    /// Whether they may leave the room, and what it costs.
+    leaving: Answer,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    deny_unknown_fields,
+    expecting = "a statement that cites the owner, or the documents in which it is `unsaid`"
+)]
+#[expect(dead_code, reason = "people read it")]
+enum Answer {
+    Said(Cited<Statement>),
+    Unsaid {
+        #[serde(deserialize_with = "listed")]
+        unsaid: Vec<String>,
+    },
 }
 
 /// A screen, by the name its owner gives it where it gives one, with what
@@ -235,23 +278,30 @@ pub(crate) fn problems(programmes: &[Programme], demands: &Demands) -> Vec<Strin
     let mut problems = Vec::new();
     for programme in programmes {
         let documents = &programme.sheet.documents;
-        let mut cited = BTreeSet::new();
+        let mut named = BTreeSet::new();
         for (sheet, at, grounds) in &programme.grounds {
             let mut problem =
                 |what: String| problems.push(format!("{}: {at}: {what}", programme.path(sheet)));
-            for key in grounds.cites.iter().map(|citation| &citation.document) {
-                cited.insert(key);
+            for key in grounds.documents() {
+                named.insert(key);
                 match documents.get(key) {
                     None => problem(format!(
-                        "cites {key}, which the documents of the format sheet do not hold"
+                        "names {key}, which the documents of the format sheet do not hold"
                     )),
                     Some(Document { address, .. }) if !programme.is_owners(address) => {
                         problem(format!(
-                            "cites {key}, at {address}, which is no https address on a host of the owners"
+                            "names {key}, at {address}, which is no https address on a host of the owners"
                         ));
                     }
                     Some(_) => {}
                 }
+            }
+            let placeholder = grounds.placeholder.as_ref();
+            if placeholder.is_some_and(|of| of.sought.is_empty()) {
+                problem(
+                    "is a placeholder, and names no document that was looked through for its value"
+                        .to_owned(),
+                );
             }
             for number in &grounds.unquoted {
                 problem(format!(
@@ -270,10 +320,10 @@ pub(crate) fn problems(programmes: &[Programme], demands: &Demands) -> Vec<Strin
                 }
             }
         }
-        let uncited = documents.keys().filter(|key| !cited.contains(key));
-        problems.extend(uncited.map(|key| {
+        let unnamed = documents.keys().filter(|key| !named.contains(key));
+        problems.extend(unnamed.map(|key| {
             format!(
-                "{}: /documents/{key}: no value or statement cites the document",
+                "{}: /documents/{key}: no value or statement names the document",
                 programme.path(FORMAT)
             )
         }));
@@ -298,8 +348,8 @@ pub(crate) fn parse(path: &Path) -> Result<Value> {
         .map_err(|error| format!("{}: {error}", path.display()).into())
 }
 
-/// The first `placeholder` of `value`, at the JSON Pointer `at`, whose reason
-/// is one of those `given` before it, each with its place.
+/// The first `placeholder` of `value`, at the JSON Pointer `at`, whose
+/// `reason` is one of those `given` before it, each with its place.
 fn repeated_reason<'a>(
     value: &'a Value,
     at: &str,
@@ -307,7 +357,8 @@ fn repeated_reason<'a>(
 ) -> Option<String> {
     let mut below = |name: &str, value: &'a Value| {
         let at = at.to_owned() + &member(name);
-        let Some(reason) = value.as_str().filter(|_| name == "placeholder") else {
+        let reason = value.get("reason").and_then(Value::as_str);
+        let Some(reason) = reason.filter(|_| name == "placeholder") else {
             return repeated_reason(value, &at, given);
         };
         let first = given.insert(reason, at.clone())?;
@@ -400,7 +451,7 @@ fn blank(value: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_material::{changed, citation, demand, demands, programme};
+    use crate::test_material::{Sheets, changed, citation, demand, demands, programme};
 
     #[test]
     fn the_programmes_are_those_named_or_every_one() {
@@ -454,14 +505,15 @@ mod tests {
         let directory = root.path().join("first");
         fs::create_dir(&directory).expect("the directory is made");
         let of = |total: Value| {
-            let changes = json!({ "/edition": { "edition": "2026", "placeholder": "ETS keeps it." }, "/total": total });
+            let changes = json!({ "/edition": { "edition": "2026", "placeholder": { "reason": "ETS keeps it." } }, "/total": total });
             let format = changed(changes).to_string();
             fs::write(directory.join(FORMAT), format).expect("the sheet is written");
             fs::write(directory.join(JOURNEY), programme().journey.to_string())
                 .expect("the sheet is written");
             Programme::discover(root.path()).map(|_| ())
         };
-        let again = json!({ "rule": "sum", "maximum": 100, "placeholder": "ETS keeps it." });
+        let again =
+            json!({ "rule": "sum", "maximum": 100, "placeholder": { "reason": "ETS keeps it." } });
         let refused = of(again).expect_err("it is refused").to_string();
         assert_eq!(
             refused,
@@ -532,13 +584,13 @@ mod tests {
             (
                 "/total",
                 "placeholder",
-                json!(" "),
-                "/total/placeholder: says nothing",
+                json!({ "reason": " " }),
+                "/total/placeholder/reason: says nothing",
             ),
             (
                 "/total",
                 "placeholder",
-                json!("ETS keeps it."),
+                json!({ "reason": "ETS keeps it." }),
                 "/total: is a placeholder, and cites a document",
             ),
             (
@@ -638,7 +690,7 @@ mod tests {
             assert_eq!(
                 problems_at(address),
                 [format!(
-                    "programmes/toefl-itp/format.json: /parts/1/timeLimit: cites NEWS, at {address}, which is no https address on a host of the owners"
+                    "programmes/toefl-itp/format.json: /parts/1/timeLimit: names NEWS, at {address}, which is no https address on a host of the owners"
                 )]
             );
         }
@@ -660,7 +712,8 @@ mod tests {
         let speech = |of| json!([{ "interaction": "spokenAnswer", "responseSeconds": of }]);
         let scale = |of| json!({ "minimum": 0, "maximum": of });
         let levels = |of| json!([{ "of": ["SCORE"], "table": [[of, "A"], [0, "B"]] }]);
-        let cases: [Case; 7] = [
+        let ranks = |of| json!([{ "of": ["SCORE"], "ending": "RANK", "table": [[0, of]] }]);
+        let cases: [Case; 8] = [
             ("/timeLimit", limit, json!(2400), json!(2500), "40 min", "-"),
             (
                 "/timeLimit",
@@ -696,6 +749,7 @@ mod tests {
             ),
             ("/scale", scale, json!(1000), json!(100), "up to 1,000", "-"),
             ("", levels, json!(72.5), json!(75.5), "nilai 72,50", "-"),
+            ("", ranks, json!(99), json!(98), "over 99", "-"),
         ];
         for (member, value, right, wrong, quote, note) in cases {
             let place = if member.is_empty() {
@@ -739,19 +793,90 @@ mod tests {
         assert_eq!(
             problems(&[sheets.read()], &demands()),
             [
-                "programmes/toefl-itp/journey.json: /screens/0/statements/0: cites TF, which the documents of the format sheet do not hold",
-                "programmes/toefl-itp/format.json: /documents/OLD: no value or statement cites the document",
+                "programmes/toefl-itp/journey.json: /screens/0/statements/0: names TF, which the documents of the format sheet do not hold",
+                "programmes/toefl-itp/format.json: /documents/OLD: no value or statement names the document",
             ]
         );
     }
 
     #[test]
-    fn a_placeholder_with_its_reason_needs_no_citation() {
+    fn a_placeholder_needs_no_citation_and_names_what_was_looked_through_for_its_value() {
         // programmes/coverage#Placeholder of a scaled score table
+        // programmes/coverage#Placeholder that was looked for nowhere
+        let problems_of = |sought: Value| {
+            let mut sheets = programme();
+            sheets.format["documents"]["RR"] = sheets.format["documents"]["HB"].clone();
+            let placeholder = json!({ "reason": "ETS keeps its table.", "sought": sought });
+            sheets.format["total"] =
+                json!({ "rule": "sum", "maximum": 677, "placeholder": placeholder });
+            problems(&[sheets.read()], &demands())
+        };
+        let unnamed = "programmes/toefl-itp/format.json: /documents/RR: no value or statement names the document";
+        assert_eq!(problems_of(json!(["HB", "RR"])), Vec::<String>::new());
+        assert_eq!(
+            problems_of(json!([])),
+            [
+                "programmes/toefl-itp/format.json: /total: is a placeholder, and names no document that was looked through for its value",
+                unnamed,
+            ]
+        );
+        assert_eq!(
+            problems_of(json!(["TS"])),
+            [
+                "programmes/toefl-itp/format.json: /total: names TS, which the documents of the format sheet do not hold",
+                unnamed,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_question_on_the_day_that_a_journey_leaves_open_is_named() {
+        // programmes/coverage#Calculator of which the owner says nothing
+        // programmes/coverage#Question on the day left open
+        const JOURNEY: &str = "programmes/toefl-itp/journey.json: /day";
+        let refusal = |sheets: &Sheets| sheets.programme().expect_err("refused").to_string();
         let mut sheets = programme();
-        sheets.format["total"] =
-            json!({ "rule": "sum", "maximum": 677, "placeholder": "ETS keeps its table." });
+        let statement = sheets.journey["screens"][0]["statements"][0].clone();
+        sheets.journey["day"]["lateness"] = statement;
         assert_eq!(problems(&[sheets.read()], &demands()), Vec::<String>::new());
+        sheets.journey["day"]["calculator"] = json!({ "unsaid": ["TS"] });
+        assert_eq!(
+            problems(&[sheets.read()], &demands()),
+            [format!(
+                "{JOURNEY}/calculator: names TS, which the documents of the format sheet do not hold"
+            )]
+        );
+        sheets.journey["day"]["calculator"] = json!({ "unsaid": [] });
+        assert_eq!(
+            refusal(&sheets),
+            format!(
+                "{JOURNEY}/calculator: a statement that cites the owner, or the documents in which it is `unsaid`"
+            )
+        );
+        let day = sheets.journey["day"].as_object_mut().expect("the day");
+        day.remove("calculator");
+        assert_eq!(
+            refusal(&sheets),
+            format!("{JOURNEY}: missing field `calculator`")
+        );
+        let journey = sheets.journey.as_object_mut().expect("the journey");
+        journey.remove("day");
+        assert_eq!(
+            refusal(&sheets),
+            "programmes/toefl-itp/journey.json: missing field `day`"
+        );
+    }
+
+    #[test]
+    fn a_format_sheet_that_does_not_say_what_differs_from_the_real_test_is_refused() {
+        // programmes/coverage#Nothing said of what differs
+        let mut sheets = programme();
+        let format = sheets.format.as_object_mut().expect("the format");
+        format.remove("differs");
+        assert_eq!(
+            sheets.programme().expect_err("refused").to_string(),
+            "programmes/toefl-itp/format.json: missing field `differs`"
+        );
     }
 
     #[test]

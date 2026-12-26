@@ -19,25 +19,27 @@
     }
   },
   "edition": {
-    "edition": "The Tes Bakat Skolastik of Beasiswa LPDP Tahap 1 Tahun 2026, held from 4 to 7 May 2026",
+    "edition": "The Tes Bakat Skolastik of Beasiswa LPDP Tahap 1 Tahun 2026",
     "cites": [
       {
         "document": "G26",
-        "at": "p. 4",
-        "quote": "Ujian SBS diselenggarakan pada tanggal 4 – 7 Mei 2026"
-      },
-      {
-        "document": "KU",
-        "at": "table of the stages of Tahap 2",
-        "quote": "29 September – 4 Oktober 2026"
+        "at": "p. 2",
+        "quote": "Tes Bakat Skolastik memiliki total waktu untuk mengerjakan selama 90 menit yang terdiri dari 3 subtes"
       }
     ],
-    "note": "Tahap 2 was held from 29 September to 4 October 2026. Its guide stands in the account of each applicant, so whether it differs is not known."
+    "note": "The guide of Tahap 2 of 2026 stands in the account of each applicant, so whether it differs is not known."
   },
+  "differs": [
+    "a right answer gives 1 point and any other 0, since LPDP does not publish its scoring",
+    "a candidate can end a subtest once half its time is over, where LPDP has a least time that it does not publish"
+  ],
   "total": {
     "rule": "sum",
     "maximum": 60,
-    "placeholder": "The result that LPDP shows lists a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read."
+    "placeholder": {
+      "reason": "The result that LPDP shows lists a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read.",
+      "sought": ["G26", "KU"]
+    }
   },
   "reported": [
     {
@@ -104,8 +106,11 @@
         "demands": ["time-limit-of-a-part"]
       },
       "minimumTime": {
-        "seconds": 60,
-        "placeholder": "LPDP says that each subtest has a least time, and not how long those of its three are. In the pictures of its guide the try-out has 5 minutes, p. 16, and a test of 40 questions has more than 18 left, p. 19; the reference simulation takes one, so that a run of it stays short.",
+        "seconds": 900,
+        "placeholder": {
+          "reason": "LPDP says that each subtest has a least time, and not how long it is. In a picture of its guide, p. 19, a candidate with 44 minutes left must still wait 18 minutes and 40 seconds; the reference simulation takes half of the time limit.",
+          "sought": ["G26", "KU"]
+        },
         "demands": ["minimum-time-of-a-part"]
       },
       "sections": [
@@ -126,7 +131,10 @@
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "LPDP does not publish the number of options of a question. The one of its own test that its guide pictures, pp. 18 and 19, has four; the one with five, p. 17, is of a training.",
+              "placeholder": {
+                "reason": "LPDP does not publish the number of options of a question. The one of its own test that its guide pictures, pp. 18 and 19, has four; the one with five, p. 17, is of a training.",
+                "sought": ["G26", "KU"]
+              },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -134,11 +142,16 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "LPDP publishes neither the points of an answer nor whether a wrong one costs any."
+            "placeholder": {
+              "reason": "LPDP publishes neither the points of an answer, nor whether a wrong one costs any, nor the greatest score of a subtest; the reference simulation gives a right answer 1 point and any other 0.",
+              "sought": ["G26", "KU"]
+            }
           },
           "maximum": {
             "points": 23,
-            "placeholder": "The 23 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/scoring/placeholder"
+            },
             "demands": ["part-score"]
           }
         }
@@ -234,7 +247,11 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
-      "minimumTime": { "$ref": "#/parts/0/minimumTime" },
+      "minimumTime": {
+        "seconds": 1200,
+        "placeholder": { "$ref": "#/parts/0/minimumTime/placeholder" },
+        "demands": ["minimum-time-of-a-part"]
+      },
       "sections": [
         {
           "identifier": "KUANTITATIF",
@@ -249,11 +266,31 @@
               }
             ]
           },
+          "told": [
+            {
+              "id": "Tes aslinya tanpa kalkulator; yang boleh dipakai hanya satu alat tulis dan kertas kosong.",
+              "en": "The real test allows no calculator, only one writing tool and blank paper.",
+              "cites": [
+                {
+                  "document": "G26",
+                  "at": "p. 9, item 2",
+                  "quote": "Peserta dilarang menggunakan alat komunikasi, kalkulator"
+                },
+                {
+                  "document": "G26",
+                  "at": "p. 6, item 6",
+                  "quote": "kertas kosong, dan satu buah alat tulis"
+                }
+              ]
+            }
+          ],
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 25,
-            "placeholder": "The 25 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/scoring/placeholder"
+            },
             "demands": ["part-score"]
           }
         }
@@ -288,7 +325,11 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
-      "minimumTime": { "$ref": "#/parts/0/minimumTime" },
+      "minimumTime": {
+        "seconds": 600,
+        "placeholder": { "$ref": "#/parts/0/minimumTime/placeholder" },
+        "demands": ["minimum-time-of-a-part"]
+      },
       "sections": [
         {
           "identifier": "MASALAH",
@@ -307,7 +348,9 @@
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 12,
-            "placeholder": "The 12 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/scoring/placeholder"
+            },
             "demands": ["part-score"]
           }
         }

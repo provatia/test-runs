@@ -1,4 +1,110 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Nobody is let in once a section has begun. Whoever misses the first may take the others, which are not scored, and fails.",
+      "cites": [
+        {
+          "document": "TEST",
+          "at": "2. Levels, Test Sections and Test Hours",
+          "quote": "Examinees are not allowed to enter the test room once test hours have begun for any test sections."
+        },
+        {
+          "document": "TEST",
+          "at": "1. Test Date and Start Time",
+          "quote": "the examinees may take the next test sections, although the answers will not be scored"
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "The candidate writes the number and the name of their test voucher on each booklet, and is verified by an identity card; a false one voids the result.",
+      "cites": [
+        {
+          "document": "N5L",
+          "at": "PDF p. 1",
+          "quote": "Write your examinee registration number and name clearly in each box below as written on your test voucher."
+        },
+        {
+          "document": "IDN",
+          "at": "Daftar Pelanggaran, 3",
+          "quote": "peserta yang identitasnya tidak dapat diverifikasi karena penggunaan tanda pengenal palsu"
+        }
+      ],
+      "demands": ["identity-check-before-start"]
+    },
+    "calculator": {
+      "unsaid": ["TEST", "FAQ", "IDN", "N5L"]
+    },
+    "paper": {
+      "statement": "The questions stand in a booklet, which stays in the room, and the answers are marked on an answer sheet; one written elsewhere voids the result.",
+      "cites": [
+        {
+          "document": "N5L",
+          "at": "PDF p. 1",
+          "quote": "Do not take this question booklet with you after the test."
+        },
+        {
+          "document": "FAQ",
+          "at": "Are all JLPT answers computer scored?",
+          "quote": "the JLPT uses a multiple-choice computer-scored answer sheet"
+        },
+        {
+          "document": "IDN",
+          "at": "Daftar Pelanggaran, 2",
+          "quote": "menulis jawaban di meja atau tempat lainnya"
+        }
+      ]
+    },
+    "notes": {
+      "statement": "The candidate may make notes in the booklet of Listening. Those of the other two sections do not say so.",
+      "cites": [
+        {
+          "document": "N5L",
+          "at": "PDF p. 1",
+          "quote": "You may make notes in this question booklet."
+        },
+        {
+          "document": "N5V",
+          "at": "PDF p. 1"
+        },
+        {
+          "document": "N5G",
+          "at": "PDF p. 1"
+        }
+      ]
+    },
+    "marks": {
+      "unsaid": ["N5V", "N5G", "N5L", "FAQ", "IDN"]
+    },
+    "devices": {
+      "unsaid": ["TEST", "IDN", "N5L", "N5S"]
+    },
+    "breaks": {
+      "statement": "20 minutes lie between the first two sections, and 30 before Listening. Phones, watches, and the like stay off until the test is over, in the breaks too.",
+      "cites": [
+        {
+          "document": "TEST",
+          "at": "2. Levels, Test Sections and Test Hours, the table of N5",
+          "quote": "16:10-17:05"
+        },
+        {
+          "document": "IDN",
+          "at": "Hal-hal terkait pelanggaran yang dilakukan peserta saat ujian",
+          "quote": "tidak diperbolehkan hingga ujian berakhir (termasuk waktu istirahat)"
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "After the last section the candidates wait for about 20 minutes, until the booklets and the answer sheets are counted.",
+      "cites": [
+        {
+          "document": "TEST",
+          "at": "2. Levels, Test Sections and Test Hours",
+          "quote": "After the test, examinees must wait for proctors to finish counting the question booklets and the answer sheets for about 20 min."
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "The test",
@@ -29,7 +135,11 @@
           "cites": [
             {
               "document": "N5G",
-              "at": "PDF pp. 3 to 7"
+              "at": "PDF pp. 3 to 9"
+            },
+            {
+              "document": "N5R",
+              "at": "PDF pp. 1 to 8"
             },
             {
               "document": "N5V",
@@ -37,6 +147,21 @@
             }
           ],
           "demands": ["non-latin-scripts-shown", "furigana-shown"]
+        },
+        {
+          "statement": "In Listening one recording runs through the whole section. The question is heard before the talk and again after it, and the booklet prints no more than pictures or options.",
+          "cites": [
+            { "$ref": "../jlpt/format.json#/parts/2/recording/cites/0" },
+            {
+              "document": "N5S",
+              "at": "PDF p. 1"
+            },
+            {
+              "document": "N5L",
+              "at": "PDF pp. 3 to 16"
+            }
+          ],
+          "demands": ["recording-continues-across-questions"]
         }
       ]
     },
@@ -55,12 +180,17 @@
           "demands": ["scaled-score-from-a-table"]
         },
         {
-          "statement": "A candidate passes with at least the overall pass mark and the sectional pass mark of every scoring section.",
+          "statement": "A candidate passes who has taken every section, with at least the overall pass mark and the sectional pass mark of every scoring section. The report of whoever missed a section shows no score.",
           "cites": [
+            {
+              "document": "FAQ",
+              "at": "How is pass or fail determined?",
+              "quote": "Examinees pass the JLPT when they take all required test sections and (1) have a total score to be at or above the Overall Pass Mark and (2) all scores of scoring sections are to be at or above the Sectional Pass Marks."
+            },
             {
               "document": "RES",
               "at": "3. Determination of pass/fail",
-              "quote": "If there is even one scoring section where the score is below the sectional pass mark, examinees are determined to have failed, no matter how high the total score he/she might have."
+              "quote": "Examinees will be judged to have failed if they miss a test section. Although they will receive a Score Report, it will not show scores for any test section"
             }
           ],
           "demands": ["threshold-per-part"]
@@ -86,18 +216,34 @@
           "cites": [
             {
               "document": "USR",
-              "at": "3. Reference Information"
+              "at": "1. Test Result",
+              "quote": "the result of the JLPT will show \"Scores by Scoring Section,\" \"Total Score\" (the sum of the \"scores by scoring section\") and three types of \"Reference Information.\""
+            },
+            {
+              "document": "USR",
+              "at": "3. Reference Information, Percentile Rank",
+              "quote": "showing the percentage of examinees with a score lower than theirs in the six latest tests"
             }
           ],
           "demands": ["level-from-score"]
         },
         {
-          "statement": "Results come weeks after the test, and in Japan are viewed online from late January and sent with the certificate in late February.",
+          "statement": "Results come weeks after the test: in Indonesia online at the end of January, for the test of December, and as a report and a certificate, which the candidate fetches from the local committee, in March or April.",
           "cites": [
             {
-              "document": "TEST",
-              "at": "6. Announcement of Test Results",
-              "quote": "Official test results as well as the Certificate of Japanese-Language Proficiency will be sent in late February, 2027."
+              "document": "IDN",
+              "at": "Kapan dan bagaimana saya dapat menerima hasil ujian?",
+              "quote": "Hasil Ujian Periode 2 (Desember) : Akhir Januari"
+            },
+            {
+              "document": "IDN",
+              "at": "Kapan dan bagaimana saya dapat menerima hasil ujian?",
+              "quote": "dapat diambil di panitia lokal JLPT"
+            },
+            {
+              "document": "FAQ",
+              "at": "When and how do I receive test results?",
+              "quote": "a report for the December test in early March"
             }
           ],
           "demands": ["results-released-later"]

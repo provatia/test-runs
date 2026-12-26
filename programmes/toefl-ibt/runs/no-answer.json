@@ -1,0 +1,133 @@
+{
+  "title": "A candidate who hears a recording of Listening and answers none of its questions has no score, in the other three sections neither, also once a marker has scored what they wrote and said",
+  "scenarios": ["programmes/coverage#Listening heard and not answered"],
+  "session": { "at": "2027-04-10T09:00:00+07:00", "seed": 1 },
+  "steps": [
+    { "at": "2027-04-10T09:00:01+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:02+07:00",
+      "input": { "type": "navigate", "target": { "item": "READING1-01" } }
+    },
+    { "at": "2027-04-10T09:00:02+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:03+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": { "base": { "string": "ol" } },
+          "G2": { "base": { "string": "ir" } },
+          "G3": { "base": { "string": "ot" } },
+          "G4": { "base": { "string": "nd" } },
+          "G5": { "base": { "string": "rds" } },
+          "G6": { "base": { "string": "fe" } },
+          "G7": { "base": { "string": "o" } },
+          "G8": { "base": { "string": "ple" } },
+          "G9": { "base": { "string": "rk" } },
+          "G10": { "base": { "string": "em" } }
+        }
+      }
+    },
+    { "at": "2027-04-10T09:00:04+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:05+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:06+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:07+07:00",
+      "input": { "type": "play", "interaction": "PLAYS" },
+      "expect": {
+        "test": {
+          "items": {
+            "LISTENING_UNSCORED-01": {
+              "variables": { "PLAYS": { "base": { "integer": 1 } } }
+            }
+          }
+        }
+      }
+    },
+    { "at": "2027-04-10T09:00:10+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:11+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:12+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:13+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["W1", "G1"],
+                ["W2", "G2"],
+                ["W3", "G3"],
+                ["W4", "G4"],
+                ["W5", "G5"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    { "at": "2027-04-10T09:00:14+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:15+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:16+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:17+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "READING_SCALED": { "base": null },
+            "LISTENING_SCALED": { "base": null },
+            "WRITING_SCALED": { "base": null },
+            "SPEAKING_SCALED": { "base": null },
+            "SCORE": { "base": null },
+            "SCORE_COMPARABLE": { "base": null },
+            "SCORE_LEVEL": { "base": null }
+          },
+          "items": {
+            "BUILD-01": {
+              "variables": { "SCORE": { "base": { "float": 1 } } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:00:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT-01",
+        "outcome": "SCORE",
+        "value": { "base": { "float": 5 } }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "READING_SCALED": { "base": null },
+            "LISTENING_SCALED": { "base": null },
+            "WRITING_SCALED": { "base": null },
+            "SPEAKING_SCALED": { "base": null },
+            "SCORE": { "base": null },
+            "SCORE_COMPARABLE": { "base": null },
+            "SCORE_LEVEL": { "base": null }
+          }
+        }
+      }
+    }
+  ]
+}

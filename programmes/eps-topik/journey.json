@@ -1,46 +1,142 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Whoever comes late takes no test, that day or in a later session.",
+      "cites": [
+        {
+          "document": "KP1",
+          "at": "item 5",
+          "quote": "Peserta ujian yang datang terlambat tidak diperkenankan mengikuti ujian."
+        },
+        {
+          "document": "KP1",
+          "at": "item 6"
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "The proctors and the team of HRD Korea check the identity and the fingerprint of a candidate, who brings the exam card and the identity card or passport of their registration, and the tablet's camera matches their face.",
+      "cites": [
+        {
+          "document": "KP1",
+          "at": "item 9",
+          "quote": "Pengawas ujian (proctor) bersama dengan tim pengawas dari HRD Korea akan melakukan verifikasi sidik jari dan pemeriksaan identitas peserta ujian."
+        },
+        {
+          "document": "KP1",
+          "at": "item 5",
+          "quote": "Peserta yang tidak membawa bukti potongan formulir pendaftaran/kartu ujian dan KTP atau Paspor TIDAK DIPERBOLEHKAN MENGIKUTI UJIAN"
+        },
+        {
+          "document": "UM",
+          "at": "p. 3",
+          "quote": "Use the front camera of your tablet PC to perform facial recognition."
+        }
+      ],
+      "demands": ["identity-check-before-start", "biometric-identity"]
+    },
+    "calculator": {
+      "unsaid": ["KP1", "NS", "NP", "UM", "HKH"]
+    },
+    "paper": {
+      "statement": "No sheet of questions or answers is handed out.",
+      "cites": [
+        {
+          "document": "KP1",
+          "at": "item 5",
+          "quote": "tidak diberikan lembar soal dan jawaban karena peserta ujian akan mengerjakan dan menjawab soal ujian dengan menggunakan tablet"
+        }
+      ],
+      "demands": ["tablet-delivery"]
+    },
+    "notes": {
+      "unsaid": ["KP1", "NS", "NP", "UM", "HKH"]
+    },
+    "marks": {
+      "unsaid": ["KP1", "NS", "NP", "UM", "HKH"]
+    },
+    "devices": {
+      "statement": "The candidate connects the earphones, which the tablet confirms, and sets its brightness and, by a sound that they play, its volume.",
+      "cites": [
+        {
+          "document": "UM",
+          "at": "p. 2",
+          "quote": "Before signing in, make sure that the earphones are properly connected to your tablet PC."
+        },
+        {
+          "document": "UM",
+          "at": "p. 4",
+          "quote": "You need to adjust the volume to move on to the next step."
+        }
+      ],
+      "demands": ["device-check-before-start", "volume-control"]
+    },
+    "breaks": {
+      "statement": "There is no break between Reading and Listening.",
+      "cites": [
+        {
+          "document": "NP",
+          "at": "PDF p. 10",
+          "quote": "reading/listening conducted without break"
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "Whoever leaves the room before the end of the time has failed.",
+      "cites": [
+        {
+          "document": "KP1",
+          "at": "item 7",
+          "quote": "apabila ada peserta yang keluar ruangan sebelum waktu ujian selesai, maka akan dianggap gagal atau melakukan kecurangan"
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "Before the test",
       "statements": [
         {
-          "statement": "The candidate checks their own details and confirms them.",
+          "statement": "A phone, earbuds, and the like void the test of whoever uses them.",
           "cites": [
-            {
-              "document": "HKE",
-              "at": "screen 1",
-              "quote": "본인의 응시정보를 확인 하시고 이상이 없으면[확인] 버튼을 클릭하십시오"
-            }
-          ],
-          "demands": ["identity-confirmed-before-start"]
-        },
-        {
-          "statement": "The candidate prepares their identification and waits for the supervisor, who checks their identity and fingerprint before the test.",
-          "cites": [
-            {
-              "document": "HKE",
-              "at": "screen 4",
-              "quote": "Prepare your Identification and please wait for a minute."
-            },
             {
               "document": "KP1",
-              "at": "item 9",
-              "quote": "Pengawas ujian (proctor) bersama dengan tim pengawas dari HRD Korea akan melakukan verifikasi sidik jari dan pemeriksaan identitas"
+              "at": "item 8",
+              "quote": "Setiap peserta ujian dilarang menggunakan alat komunikasi (Handphone, earbuds, dan sejenisnya)"
             }
-          ],
-          "demands": ["identity-check-before-start", "biometric-identity"]
+          ]
         },
         {
-          "statement": "In Indonesia the candidate answers the test on a tablet.",
+          "statement": "In the half hour of orientation the tablet offers a tutorial, which the candidate may skip.",
           "cites": [
             {
               "document": "KP1",
               "at": "item 5",
-              "quote": "peserta ujian akan mengerjakan dan menjawab soal ujian dengan menggunakan tablet"
+              "quote": "Teknis mengerjakan dan menjawab soal ujian akan dijelaskan pada saat mengikuti orientasi sebelum pelaksanaan ujian."
+            },
+            {
+              "document": "UM",
+              "at": "p. 5",
+              "quote": "Play a tutorial on how to use the EPS-TOPIK UBT."
+            }
+          ]
+        },
+        {
+          "statement": "The candidate checks their name, photo, test number, date of birth, and sector, and starts once the proctor says so.",
+          "cites": [
+            {
+              "document": "UM",
+              "at": "p. 6",
+              "quote": "Make sure that your real name, ID photo, test number, name, date of birth, and industry group match your information."
+            },
+            {
+              "document": "UM",
+              "at": "p. 8",
+              "quote": "When the proctor instructs you to start the test"
             }
           ],
-          "demands": ["tablet-delivery"],
-          "note": "No document of the owners that was read shows the tablet's screens. Every statement below on how the test behaves comes from HKE, HRD Korea's demonstration on a computer, and the tablet may differ in the order of the questions, in who starts a recording, in whether an answer is final, in when the test can end, and in whether a score is shown. A manual of the tablet's application, from another country's bureau, is told of in programmes/README.md, under Unconfirmed, and nothing of this sheet or its simulation comes from it."
+          "demands": ["identity-confirmed-before-start"]
         }
       ]
     },
@@ -59,45 +155,128 @@
           "demands": ["kinds-of-question", "non-latin-scripts-shown"]
         },
         {
-          "statement": "Once the candidate chooses an answer, it cannot be changed.",
+          "statement": "Any question of Reading or Listening opens from one list, which marks those answered, or by Previous and Next, and its answer changes until the test is submitted.",
           "cites": [
             {
-              "document": "HKE",
-              "at": "screen 2",
-              "quote": "Once you choose an answer, you can`t change the answer. Please mark the answer carefully."
-            }
-          ],
-          "demands": ["answer-locked-once-chosen"]
-        },
-        {
-          "statement": "Each recording of Listening plays twice by itself, no other question opens while it plays, and the next question follows by itself.",
-          "cites": [
-            {
-              "document": "HKE",
-              "at": "screen 2",
-              "quote": "Listening test will be played two times."
+              "document": "UM",
+              "at": "p. 9",
+              "quote": "Questions that have been answered will turn blue."
             },
             {
-              "document": "HKE",
-              "at": "screen 5, the script of Listening",
-              "quote": "time = eval(time) + 7000"
+              "document": "UM",
+              "at": "p. 11",
+              "quote": "Click on the Total questions to go to the Total questions screen."
+            },
+            {
+              "document": "UM",
+              "at": "p. 15",
+              "quote": "Once you submit answer, you cannot change your answer."
             }
           ],
           "demands": [
-            "audio-repeats-then-moves-on",
-            "no-return-to-previous-question"
+            "free-movement-within-a-part",
+            "question-list-marks-answered"
           ]
         },
         {
-          "statement": "The answers are submitted only once every question is answered.",
+          "statement": "The time left and the number of questions left stand above each question.",
           "cites": [
             {
-              "document": "HKE",
-              "at": "screen 5",
-              "quote": "Solved all the problems, the answers can be submitted."
+              "document": "UM",
+              "at": "p. 9",
+              "quote": "Exam time remaining"
+            },
+            {
+              "document": "UM",
+              "at": "p. 11",
+              "quote": "Remaining questions"
             }
           ],
-          "demands": ["end-only-when-all-answered"]
+          "demands": ["remaining-time-shown", "answered-count-always-shown"]
+        },
+        {
+          "statement": "A picture is enlarged with two fingers.",
+          "cites": [
+            {
+              "document": "UM",
+              "at": "p. 11",
+              "quote": "Click on the image and drag it with two fingers to zoom in/out."
+            }
+          ],
+          "note": "On a tablet, two fingers enlarge the whole page of Provatia."
+        },
+        {
+          "statement": "The candidate starts a recording, which plays twice in a row and never again. No other question opens meanwhile.",
+          "cites": [
+            {
+              "document": "UM",
+              "at": "p. 12",
+              "quote": "You can only listen to the listening audio once(Play twice in a row), and you can't listen to it again once the listening recording has finished playing."
+            },
+            {
+              "document": "UM",
+              "at": "p. 12",
+              "quote": "When the listening audio is playing, you cannot move to another question."
+            }
+          ],
+          "demands": ["audio-plays-twice-once-started"]
+        },
+        {
+          "statement": "The answers are submitted from 30 minutes after the start, once the candidate agrees that nothing changes then, or by themselves at the end of the time.",
+          "cites": [
+            {
+              "document": "UM",
+              "at": "p. 15",
+              "quote": "You can submit answer 30 minutes after the test starts. (20 minutes remaining)"
+            },
+            {
+              "document": "UM",
+              "at": "p. 15",
+              "quote": "When the exam time ends, only the questions you have solved will be automatically submitted."
+            }
+          ],
+          "demands": [
+            "minimum-time-of-a-part",
+            "confirm-before-end",
+            "time-limit-of-a-part"
+          ]
+        },
+        {
+          "statement": "The camera of the tablet watches the candidate, who is warned when they turn their head or leave their seat.",
+          "cites": [
+            {
+              "document": "UM",
+              "at": "p. 14",
+              "quote": "Don't leave your seat. AI proctors are not aware of you."
+            }
+          ],
+          "demands": ["video-proctoring-in-provatia"]
+        }
+      ]
+    },
+    {
+      "screen": "The test of colour vision",
+      "statements": [
+        {
+          "statement": "It follows on the tablet: 12 of 15 pictures at random, each with 2 minutes and 30 seconds to enter its number, passed at 7 right ones and failed at 5 wrong ones. Whoever fails it is not selected.",
+          "cites": [
+            {
+              "document": "HKH",
+              "at": "출제 및 시험방법",
+              "quote": "한국어능력시험 종료 후 색각평가 병행"
+            },
+            {
+              "document": "UM",
+              "at": "p. 16",
+              "quote": "If you get 5 questions wrong, the test will end with a failure."
+            },
+            {
+              "document": "NP",
+              "at": "PDF p. 7",
+              "quote": "excluding those with color vision deficiency"
+            }
+          ],
+          "demands": ["color-vision-test"]
         }
       ]
     },
@@ -105,24 +284,43 @@
       "screen": "Results",
       "statements": [
         {
-          "statement": "No score is shown at the end; the passers of a round are announced later, in the order of merit above the pass mark of each sector.",
+          "statement": "The tablet ends without a score, or with one that the candidate may view.",
           "cites": [
             {
-              "document": "HKE",
-              "at": "screen 6",
-              "quote": "Thank you for your efforts! - All test is done."
+              "document": "UM",
+              "at": "p. 18",
+              "quote": "Scores Not Disclosed"
             },
             {
-              "document": "HKW",
-              "at": "Evaluation method and criteria to determine a successful candidate",
-              "quote": "Scores above the lowest score per industry, Successful candidate determined in the order of merit within selecting (anticipating) number of people."
+              "document": "UM",
+              "at": "p. 18",
+              "quote": "Score is disclosed"
+            }
+          ],
+          "demands": ["score-shown-at-end"],
+          "note": "Which of the two it shows in Indonesia, no document says."
+        },
+        {
+          "statement": "The passers are announced later, by merit above the pass mark of their sector and with all who tie at the last place, and each candidate looks up their result on eps.go.kr.",
+          "cites": [
+            {
+              "document": "KP2",
+              "at": "date and first paragraph",
+              "quote": "hasil kelulusan Ujian Kemampuan Bahasa Korea EPS-TOPIK UBT Umum Sektor Manufaktur Tahun 2026"
+            },
+            { "$ref": "../eps-topik/format.json#/rank/cites/1" },
+            {
+              "document": "NP",
+              "at": "PDF p. 12",
+              "quote": "Test results to be checked on the English website of the Employment Permit System (eps.go.kr)"
             }
           ],
           "demands": [
             "results-released-later",
             "rank-among-candidates",
             "quota-cut-by-rank"
-          ]
+          ],
+          "note": "KP2MI named the passers of the tests of 4 June to 14 August 2026 (KP1, item 5) on 10 September."
         }
       ]
     }

@@ -1,40 +1,59 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "Nobody enters once the time that the centre names has passed, and whoever is late loses the fee.",
+      "cites": [
+        {
+          "document": "IREG",
+          "at": "4. On the test day",
+          "quote": "No candidate will be allowed to enter the test venue after 08:40 am. The test fee of absentees and latecomers will be automatically forfeited"
+        }
+      ],
+      "demands": ["admission-closes"],
+      "note": "The time is that of the sessions on paper in Hong Kong."
+    },
+    "identity": {
+      "statement": "UK Visas and Immigration accepts only a test taken in person at an official centre for IELTS for UKVI, which checks the candidate's identification, takes the photograph that appears on the Test Report Form, and scans a finger.",
+      "cites": [
+        {
+          "document": "UKVI",
+          "at": "intro",
+          "quote": "The UKVI will only accept tests taken in person at an official IELTS for UKVI test centre, as UKVI requires an additional layer of security when taking language tests."
+        },
+        {
+          "document": "WT",
+          "at": "Important update to IELTS test delivery from mid-2026",
+          "quote": "All tests that are taken to secure a visa for UK Visas and Immigration (UKVI) must be taken at an official IELTS test centre, where we verify your ID and oversee all elements of the test."
+        },
+        {
+          "document": "IREG",
+          "at": "4. On the test day",
+          "quote": "Having your photograph taken and this photograph taken by the test centre will appear on the Test Report Form"
+        },
+        {
+          "document": "IREG",
+          "at": "4. On the test day",
+          "quote": "Having your finger-scan taken"
+        }
+      ],
+      "demands": [
+        "identity-check-before-start",
+        "biometric-identity",
+        "candidate-photo-at-check-in"
+      ]
+    },
+    "calculator": { "$ref": "../ielts-academic/journey.json#/day/calculator" },
+    "paper": { "$ref": "../ielts-academic/journey.json#/day/paper" },
+    "notes": { "$ref": "../ielts-academic/journey.json#/day/notes" },
+    "marks": { "$ref": "../ielts-academic/journey.json#/day/marks" },
+    "devices": { "$ref": "../ielts-academic/journey.json#/day/devices" },
+    "breaks": { "$ref": "../ielts-academic/journey.json#/day/breaks" },
+    "leaving": { "$ref": "../ielts-academic/journey.json#/day/leaving" }
+  },
   "screens": [
     {
       "screen": "Test day",
       "statements": [
-        {
-          "statement": "UK Visas and Immigration accepts only a test taken in person at an official centre for IELTS for UKVI, where the centre checks the candidate's identity.",
-          "cites": [
-            {
-              "document": "UKVI",
-              "at": "intro",
-              "quote": "The UKVI will only accept tests taken in person at an official IELTS for UKVI test centre, as UKVI requires an additional layer of security when taking language tests."
-            },
-            {
-              "document": "WT",
-              "at": "Important update to IELTS test delivery from mid-2026",
-              "quote": "All tests that are taken to secure a visa for UK Visas and Immigration (UKVI) must be taken at an official IELTS test centre, where we verify your ID and oversee all elements of the test."
-            }
-          ],
-          "demands": ["identity-check-before-start"]
-        },
-        {
-          "statement": "The centre takes the candidate's photograph, which appears on the Test Report Form, and their finger scan.",
-          "cites": [
-            {
-              "document": "IREG",
-              "at": "4. On the test day",
-              "quote": "Having your photograph taken and this photograph taken by the test centre will appear on the Test Report Form"
-            },
-            {
-              "document": "IREG",
-              "at": "4. On the test day",
-              "quote": "Having your finger-scan taken"
-            }
-          ],
-          "demands": ["biometric-identity", "candidate-photo-at-check-in"]
-        },
         {
           "statement": "Video is recorded through the whole test, registration and every test room included.",
           "cites": [

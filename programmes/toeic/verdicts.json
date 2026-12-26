@@ -11,6 +11,10 @@
     "verdict": "met",
     "runs": ["listening-reading.json", "speaking-writing.json"]
   },
+  "device-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: device check"]
+  },
   "flag-for-review": {
     "verdict": "met",
     "runs": ["browser: flag a question"]
@@ -27,6 +31,10 @@
     "verdict": "met",
     "runs": ["listening-reading.json", "browser: four options and a picture"]
   },
+  "level-from-score": {
+    "verdict": "met",
+    "runs": ["listening-reading.json", "speaking-writing.json"]
+  },
   "marker-scored-response": {
     "verdict": "met",
     "runs": ["speaking-writing.json"]
@@ -41,7 +49,7 @@
   },
   "no-return-to-previous-question": {
     "verdict": "met",
-    "runs": ["listening-order.json"]
+    "runs": ["listening-time-limit.json"]
   },
   "overall-from-part-scores": {
     "verdict": "met",
@@ -59,13 +67,21 @@
     "verdict": "met",
     "runs": ["browser: preparation then response"]
   },
+  "question-held-to-its-end": {
+    "verdict": "met",
+    "runs": ["speaking-hold.json"]
+  },
   "question-list-marks-answered": {
     "verdict": "met",
     "runs": ["browser: list marks answered"]
   },
+  "reading-time-before-recording": {
+    "verdict": "met",
+    "runs": ["browser: silence to read in"]
+  },
   "recording-plays-once-by-itself": {
     "verdict": "met",
-    "runs": ["listening-order.json", "browser: recording plays once"]
+    "runs": ["listening-time-limit.json", "browser: recording plays once"]
   },
   "remaining-time-shown": {
     "verdict": "met",
@@ -97,7 +113,11 @@
   },
   "time-limit-per-question": {
     "verdict": "met",
-    "runs": ["writing-time.json"]
+    "runs": [
+      "listening-time-limit.json",
+      "writing-time.json",
+      "browser: next question by itself"
+    ]
   },
   "timer-hidden-by-candidate": {
     "verdict": "met",

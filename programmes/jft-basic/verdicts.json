@@ -1,20 +1,47 @@
 {
+  "admission-closes": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: no start after admission closes"]
+  },
   "audio-played-at-most-twice": {
     "verdict": "met",
     "runs": ["recording.json", "browser: recording played twice"]
+  },
+  "candidate-photo-at-check-in": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: photo beside the waiting entry"]
   },
   "confirm-before-end": {
     "verdict": "met",
     "runs": ["browser: confirmation before end of section"]
   },
+  "device-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: device check"]
+  },
   "directions-in-candidates-language": {
     "verdict": "met",
     "runs": ["browser: directions in the candidate language"]
   },
-  "flag-for-review": { "verdict": "met", "runs": ["browser: flag a question"] },
+  "flag-for-review": {
+    "verdict": "met",
+    "runs": ["browser: flag a question"]
+  },
+  "form-to-blueprint-recorded": {
+    "verdict": "met",
+    "runs": ["form.json"]
+  },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["level-a1.json"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: refused at the check"]
+  },
+  "identity-confirmed-before-start": {
+    "verdict": "met",
+    "runs": ["browser: details before start"]
   },
   "kinds-of-question": {
     "verdict": "met",
@@ -28,7 +55,10 @@
     "verdict": "met",
     "runs": ["browser: move on confirmed when unanswered"]
   },
-  "no-return-to-ended-part": { "verdict": "met", "runs": ["no-return.json"] },
+  "no-return-to-ended-part": {
+    "verdict": "met",
+    "runs": ["no-return.json"]
+  },
   "no-return-to-previous-question": {
     "verdict": "met",
     "runs": ["no-return.json"]
@@ -37,8 +67,14 @@
     "verdict": "met",
     "runs": ["browser: japanese in its font"]
   },
-  "overall-from-part-scores": { "verdict": "met", "runs": ["level-a1.json"] },
-  "part-score": { "verdict": "met", "runs": ["time-limit.json"] },
+  "overall-from-part-scores": {
+    "verdict": "met",
+    "runs": ["level-a1.json"]
+  },
+  "part-score": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: all scores read"]
@@ -47,11 +83,24 @@
     "verdict": "met",
     "runs": ["browser: list marks answered"]
   },
-  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
+  "remaining-time-shown": {
+    "verdict": "met",
+    "runs": ["browser: time left"]
+  },
   "scaled-score-from-a-table": {
     "verdict": "met",
     "runs": ["level-a1.json", "level-below.json"]
   },
-  "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
-  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
+  "score-shown-at-end": {
+    "verdict": "met",
+    "runs": ["browser: score at end"]
+  },
+  "time-limit-of-a-part": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
+  "unscored-items": {
+    "verdict": "met",
+    "runs": ["level-a1.json"]
+  }
 }

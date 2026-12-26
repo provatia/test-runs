@@ -37,6 +37,9 @@ const COSTING: &str = "graduate-entry-academic-potential-and-english";
 /// of its seven subtests.
 const SEVEN: &str = "university-entry-reasoning-and-literacy";
 
+/// The template of one section, whose score is standardised over the cohort.
+const ONE: &str = "upper-secondary-anthropology";
+
 /// The template that has pages of instructions between its subtests.
 pub(crate) const WITH_PAGES: &str = "scholarship-scholastic-aptitude";
 
@@ -618,7 +621,7 @@ async fn a_test_keeps_the_version_named_and_its_template_until_deleted_and_has_n
         let options = json!([{ "id": "A", "text": "Yes" }, { "id": "B", "text": "No" }]);
         let mut question = question(
             "one_answer",
-            &json!({ "options": options, "right": "A", "points": 30 }),
+            &json!({ "options": options, "right": "A", "points": 25 }),
         );
         question["text"] = json!(format!("<p>{text}</p>"));
         question
@@ -631,7 +634,7 @@ async fn a_test_keeps_the_version_named_and_its_template_until_deleted_and_has_n
         assert_eq!(revised.status(), StatusCode::CREATED, "{}", revised.text());
     };
     revise(1, "The second.").await;
-    let template = "upper-secondary-anthropology";
+    let template = ONE;
     let mut stated = filled(template, "");
     *questions(&mut stated, "ANT") = json!([{ "item": first["id"], "version": 2 }]);
 
@@ -706,7 +709,7 @@ async fn a_coordinators_examination_holds_the_cohort_scores_of_its_tests_templat
         _ => (attitude.as_str(), 5.0),
     };
     let mut made_of = Vec::new();
-    for template in [SEVEN, "indonesian-proficiency", CIVIL] {
+    for template in [SEVEN, ONE, CIVIL] {
         let mut stated = filled_by(template, fitting);
         stated["title"] = json!(template);
         made_of.push(made(&instance, &author, template, &stated).await);
@@ -739,7 +742,7 @@ async fn a_coordinators_examination_holds_the_cohort_scores_of_its_tests_templat
     };
     let one = give(&made_of[1]).await;
     assert_eq!(one.as_array().map(Vec::len), Some(1), "{one}");
-    assert_eq!(one[0]["mean"], 525.5);
+    assert_eq!(one[0]["target"], "ANT_COHORT");
     assert_eq!(give(&made_of[2]).await, Value::Null);
     assert_eq!(give(&made_of[0]).await, seven);
     let files = cohort_package(PU_STD);
@@ -805,8 +808,7 @@ async fn an_examination_of_a_template_states_other_cohort_scores_or_none_and_wai
     let changed = instance.patch(&path, &session, &same).await;
     assert_eq!(changed.json::<Value>()["cohort_scores"], others);
     // Another test takes them with it, and its own test does not bring them.
-    let adaptive = "indonesian-proficiency";
-    let another = made(&instance, &session, adaptive, &filled(adaptive, &items[0])).await;
+    let another = made(&instance, &session, ONE, &filled(ONE, &items[0])).await;
     let mut held = Vec::new();
     for given in [&another, &test] {
         let given = json!({ "test": given["id"], "test_version": 1 });
@@ -814,7 +816,7 @@ async fn an_examination_of_a_template_states_other_cohort_scores_or_none_and_wai
         held.push(changed["cohort_scores"].clone());
     }
     assert_eq!(held[0].as_array().map(Vec::len), Some(1), "{}", held[0]);
-    assert_eq!(held[0][0]["mean"], 525.5);
+    assert_eq!(held[0][0]["target"], "ANT_COHORT");
     assert_eq!(held[1], own["cohort_scores"]);
 
     let refused = create(json!({ "results_released": "at_completion" })).await;

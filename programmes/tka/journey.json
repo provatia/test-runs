@@ -1,4 +1,104 @@
 {
+  "day": {
+    "lateness": {
+      "statement": "They enter 15 minutes before the test; a candidate who comes late starts once the invigilator lets them in, until 15 minutes after it began.",
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab XII A angka 7 huruf b",
+          "quote": "15 (lima belas) menit sebelum TKA dan AN dimulai"
+        },
+        {
+          "document": "K56",
+          "at": "Bab XII A angka 7 huruf c",
+          "quote": "toleransi keterlambatan maksimal 15 (lima belas) menit setelah tes dimulai dan dapat mengikuti tes setelah diizinkan oleh pengawas ruang"
+        }
+      ],
+      "demands": ["admission-closes", "identity-check-before-start"]
+    },
+    "identity": {
+      "statement": "They bring their participant card. Before they enter the room, the invigilator checks that its photo, the photo on the login card, and the candidate's face agree.",
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab XII A angka 7 huruf a",
+          "quote": "membawa kartu peserta TKA dan AN pada saat pelaksanaan tes"
+        },
+        {
+          "document": "K56",
+          "at": "PDF p. 61, tata tertib pengawas huruf f",
+          "quote": "memastikan antara foto pada kartu login peserta, foto pada kartu peserta, dengan wajah  peserta sudah sesuai"
+        }
+      ],
+      "demands": ["candidate-photo-at-check-in", "identity-check-before-start"]
+    },
+    "calculator": {
+      "statement": "None: calculators, telephones, cameras, and the like stay out of the room.",
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab XII A angka 7 huruf e",
+          "quote": "dilarang membawa dan menggunakan catatan dan/atau perangkat komunikasi elektronik, alat atau piranti komunikasi dan optik, kamera, kalkulator, dan sejenisnya ke dalam ruang TKA dan AN"
+        }
+      ]
+    },
+    "paper": {
+      "statement": "The invigilator gives scratch paper to whoever needs it. They bring something to write with, and no notes or books.",
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab VII A angka 3 huruf f angka 14",
+          "quote": "membagikan kertas buram kepada peserta TKA dan AN yang membutuhkan"
+        },
+        {
+          "document": "K56",
+          "at": "Bab VII A angka 3 huruf f angka 6",
+          "quote": "buku, dan sejenisnya kecuali alat tulis dan kartu login"
+        }
+      ]
+    },
+    "notes": { "unsaid": ["K56", "JT26", "SIM"] },
+    "marks": { "unsaid": ["K56", "JT26", "SIM"] },
+    "devices": {
+      "statement": "The school's proctor installs the test on its computers and checks their connection; before the test the candidates try it in a rehearsal, the gladi bersih.",
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab VII A angka 3 huruf b angka 3 and 11",
+          "quote": "melakukan instalasi dan konfigurasi aplikasi pada komputer proktor dan komputer klien"
+        },
+        {
+          "document": "K56",
+          "at": "Bab II E angka 7",
+          "quote": "Mengikuti gladi bersih pelaksanaan TKA dan AN sesuai dengan jadwal yang ditetapkan."
+        }
+      ]
+    },
+    "breaks": {
+      "statement": "None: the practice, the subjects, and the survey of a day fill its one session.",
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab VIII A angka 5"
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "They leave the room only with the invigilator's permission. Whoever leaves without it has the subject cancelled.",
+      "cites": [
+        {
+          "document": "K56",
+          "at": "Bab XII A angka 7 huruf k",
+          "quote": "hanya dapat meninggalkan ruangan dengan izin dari pengawas ruang"
+        },
+        {
+          "document": "K56",
+          "at": "Bab XII D angka 1 huruf a",
+          "quote": "pelanggaran sedang diberikan penanganan berupa pembatalan ujian pada mata pelajaran bersangkutan"
+        }
+      ]
+    }
+  },
   "screens": [
     {
       "screen": "Login",
@@ -24,31 +124,6 @@
           ],
           "demands": ["slip-with-photo"],
           "note": "An access code stands for the username and password."
-        },
-        {
-          "statement": "Before the candidates enter the room, the invigilator checks that the photo on the login card, the photo on the participant card, and the candidate's face agree.",
-          "cites": [
-            {
-              "document": "K56",
-              "at": "PDF p. 61, tata tertib pengawas huruf f",
-              "quote": "memastikan antara foto pada kartu login peserta, foto pada kartu peserta, dengan wajah  peserta sudah sesuai"
-            }
-          ],
-          "demands": [
-            "candidate-photo-at-check-in",
-            "identity-check-before-start"
-          ]
-        },
-        {
-          "statement": "A candidate who comes late starts once the invigilator lets them in, until 15 minutes after the test began.",
-          "cites": [
-            {
-              "document": "K56",
-              "at": "Bab XII A angka 7 huruf c",
-              "quote": "toleransi keterlambatan maksimal 15 (lima belas) menit setelah tes dimulai dan dapat mengikuti tes setelah diizinkan oleh pengawas ruang"
-            }
-          ],
-          "demands": ["admission-closes", "identity-check-before-start"]
         }
       ]
     },
@@ -162,7 +237,7 @@
             }
           ],
           "demands": ["kinds-of-question"],
-          "note": "A text of a language serves three questions, as in KA45's samples."
+          "note": "KA45's samples ask three questions on a text of a language."
         },
         {
           "statement": "A candidate with a visual sensory disability takes the test with a screen reader.",

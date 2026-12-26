@@ -1,5 +1,5 @@
 {
-  "title": "A candidate given the added psychological test meets it after SKB, scored by the weights of its options, 5, 4, 3, 2, and 1, and not in the total",
+  "title": "A candidate given the psychological test meets it after SKB, scored by the weights of its options, 5, 4, 3, 2, and 1, and not in the total; 30 points are 60 on its scale, less than the 61 it asks for",
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1,
@@ -40,7 +40,7 @@
     {
       "at": "2027-01-11T08:20:00+07:00",
       "answers": {
-        "PSIKOTES": "AAAAA....."
+        "PSIKOTES": "AAAAAABC.."
       }
     },
     {
@@ -59,7 +59,17 @@
             },
             "PSIKOTES": {
               "base": {
-                "float": 15
+                "float": 30
+              }
+            },
+            "PSIKOTES_SCALED": {
+              "base": {
+                "float": 60
+              }
+            },
+            "PASS": {
+              "base": {
+                "boolean": false
               }
             },
             "SCORE": {

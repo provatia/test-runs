@@ -108,10 +108,9 @@ pub(super) fn sentence(
             format!("B：{{図書館|としょかん}}へ {BLANK}。"),
         ],
         (Language::Korean, None) => vec!["이것은 제 책입니다.".to_owned()],
-        (Language::Korean, Some(Sentence::Dialogue)) => vec![
-            "가: 어디에 가요?".to_owned(),
-            format!("나: 도서관에 {BLANK}."),
-        ],
+        (Language::Korean, Some(Sentence::Blank)) => {
+            vec![format!("저는 매일 아침에 차를 {BLANK}.")]
+        }
         _ => return None,
     };
     let lines = lines.iter().map(|text| with_readings(text, furigana));
@@ -242,6 +241,13 @@ pub(super) const NOTES: [(&str, &str, &str); 10] = [
     ("The room has wide", "windows", "."),
     ("Children come after", "school", "."),
     ("Every visitor signs the", "guest book", "."),
+];
+
+/// Questions with a gap for the answer, as [`NOTES`].
+pub(super) const QUESTIONS: [(&str, &str, &str); 3] = [
+    ("At what time does the library open?", "8", ""),
+    ("On which day are damaged books mended?", "Saturday", ""),
+    ("What does every visitor sign?", "guest book", ""),
 ];
 
 /// The sentence of a first speaker; the reply to it, a gap at each `None`;

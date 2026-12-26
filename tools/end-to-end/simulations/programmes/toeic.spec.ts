@@ -24,9 +24,13 @@ import {
   terminatedRuns,
 } from "../steps/results.ts";
 import {
+  checkDevices,
+  deviceCheckRun,
   expectOptions,
   flagRun,
+  hiddenTimeRun,
   playsOnceRun,
+  silenceRun,
   timeLeftRun,
   wordCountRun,
   writingBoxRun,
@@ -39,7 +43,7 @@ const MARK = crypto.randomUUID().slice(0, 8);
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 
-test("a candidate of TOEIC Listening and Reading hears each recording once and hides the time, and one of Speaking and Writing meets the preparation and the writing box, as the journey sheet says", async ({
+test("a candidate of TOEIC Listening and Reading hears each recording once, goes on once the time of a question is over, and hides the time, and one of Speaking and Writing checks their microphone and meets the preparation and the writing box, as the journey sheet says", async ({
   browser,
   runs,
 }) => {
@@ -48,6 +52,7 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
     ...simulation,
     candidates: [ANI, BUDI],
     mark: MARK,
+    deviceCheck: "sound_and_microphone",
     scoreReports: true,
   });
   await giveNeeded(administrator, id, ANI, { parts: ["Listening", "Reading"] });
@@ -62,6 +67,7 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   // Ani: Listening, whose first recording plays once by itself.
   const ani = await newPage(browser);
   await enterCode(ani, codeOf(ANI));
+  await checkDevices(ani);
   await ani.getByRole("button", { name: "Start" }).click();
   // player/shell#Question of a linear part
   await expectPlace(ani, 1, 100);
@@ -76,17 +82,15 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   });
   // The first question, answered rightly: 1 point, which gives 10.
   await answer(ani, "A");
+  await runs.run("next question by itself", async () => {
+    // It closes 26 seconds after it opened.
+    await expect(question(ani, 2)).toBeVisible({ timeout: 30_000 });
+  });
   await through(ani, question(ani, 101));
 
   // Reading: the time, the list, and the flag.
   await timeLeftRun(runs, ani);
-  await runs.run("time hidden and shown", async () => {
-    await ani.getByRole("button", { name: /^Time left: / }).click();
-    await ani.getByRole("button", { name: "Show the time" }).click();
-    await expect(
-      ani.getByRole("button", { name: /^Time left: / }),
-    ).toBeVisible();
-  });
+  await hiddenTimeRun(runs, ani);
   await answer(ani, "A");
   await runs.run("list marks answered", async () => {
     await place(ani).click();
@@ -107,15 +111,15 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   await expectPage(ani, "Done. All your answers are saved.");
 
   // Budi: Speaking, past the tasks with long preparation, to one of 3
-  // seconds of preparation after its question of 10, and 15 of response.
+  // seconds of preparation after its question of 13, and 15 of response.
   const budi = await newPage(browser);
   await enterCode(budi, codeOf(BUDI));
+  await deviceCheckRun(runs, budi);
   await budi.getByRole("button", { name: "Start" }).click();
   await through(budi, question(budi, 5));
   await runs.run("preparation then response", async () => {
     const phase = (name: string) =>
       budi.locator(`provatia-recording-interaction [data-phase="${name}"]`);
-    // The question lasts 10 seconds.
     await expect(phase("listening")).toBeVisible();
     await expect(phase("preparing")).toContainText("3 seconds", {
       timeout: 20_000,
@@ -125,6 +129,9 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
     });
     await expect(phase("recorded")).toBeVisible({ timeout: 30_000 });
   });
+  // The schedule stands 45 seconds before the first question on it sounds.
+  await through(budi, question(budi, 8));
+  await silenceRun(runs, budi, 45);
   await through(budi, question(budi, 12));
 
   // Writing: the box counts the words, and offers its own editing.

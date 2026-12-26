@@ -2,11 +2,6 @@
   "programme": "IELTS for UKVI",
   "owners": { "$ref": "../ielts-academic/format.json#/owners" },
   "documents": {
-    "UKVI": {
-      "title": "IELTS for UKVI",
-      "address": "https://ielts.org/take-a-test/test-types/ielts-tests-for-uk-visas-and-immigration",
-      "read": "2026-12-25"
-    },
     "IGT": {
       "title": "IELTS General Training for UKVI",
       "address": "https://ielts.idp.com/about/which-test-do-i-take/general-training-ukvi",
@@ -34,7 +29,23 @@
     "UPD": { "$ref": "../ielts-academic/format.json#/documents/UPD" },
     "VER": { "$ref": "../ielts-academic/format.json#/documents/VER" },
     "GTR": { "$ref": "../ielts-general-training/format.json#/documents/GTR" },
-    "GTW": { "$ref": "../ielts-general-training/format.json#/documents/GTW" }
+    "GTW": { "$ref": "../ielts-general-training/format.json#/documents/GTW" },
+    "TRF": {
+      "title": "Important updates to IELTS Test Report Forms for UKVI, 28 August 2024",
+      "address": "https://ielts.org/news-and-insights/important-updates-to-ielts-test-report-forms-for-ukvi",
+      "read": "2026-12-26"
+    },
+    "LB": { "$ref": "../ielts-academic/format.json#/documents/LB" },
+    "RB": { "$ref": "../ielts-academic/format.json#/documents/RB" },
+    "WB": { "$ref": "../ielts-academic/format.json#/documents/WB" },
+    "LP": { "$ref": "../ielts-academic/format.json#/documents/LP" },
+    "IDN": { "$ref": "../ielts-academic/format.json#/documents/IDN" },
+    "BR": { "$ref": "../ielts-academic/format.json#/documents/BR" },
+    "TD": { "$ref": "../ielts-academic/format.json#/documents/TD" },
+    "TDB": { "$ref": "../ielts-academic/format.json#/documents/TDB" },
+    "CE": { "$ref": "../ielts-academic/format.json#/documents/CE" },
+    "UKVI": { "$ref": "../ielts-academic/format.json#/documents/UKVI" },
+    "OSR": { "$ref": "../ielts-academic/format.json#/documents/OSR" }
   },
   "edition": {
     "edition": "IELTS for UKVI on computer, in its Academic and General Training forms, as the partners state it in December 2026",
@@ -52,6 +63,7 @@
     ],
     "note": "A candidate takes the Academic or the General Training form; the reference simulation holds both Reading and both Writing papers, each taken by a candidate who chose its form. IELTS for UKVI Life Skills is another test, of speaking and listening alone, and stays out of the sheet."
   },
+  "differs": { "$ref": "../ielts-academic/format.json#/differs" },
   "total": {
     "rule": "mean",
     "of": [
@@ -65,34 +77,112 @@
     "note": "The partners average four bands; the reference simulation, which leaves out Speaking, averages the three of the form a candidate takes by the same rule, and gives none to a candidate who was not given the papers of exactly one form."
   },
   "reported": [
-    { "$ref": "../ielts-academic/format.json#/reported/0" },
     {
-      "score": "The band scores of Listening, Reading, and Writing",
+      "score": "The overall band score",
+      "read": [{ "$ref": "../ielts-academic/format.json#/reported/0/read/0" }],
+      "cites": [
+        { "$ref": "../ielts-academic/format.json#/reported/0/cites/0" },
+        { "$ref": "../ielts-academic/format.json#/reported/0/cites/1" }
+      ],
+      "note": "The form for UKVI gives a CEFR level to each skill and none to the overall band."
+    },
+    {
+      "score": "The band scores of Listening, Reading, and Writing, and the CEFR level of each",
       "read": [
         {
           "outcome": "LISTENING_SCALED",
           "label": "Listening, perkiraan simulasi (simulation estimate)"
         },
         {
+          "outcome": "LISTENING_SCALED_LEVEL",
+          "label": "Listening, CEFR, perkiraan simulasi (simulation estimate)"
+        },
+        {
           "outcome": "READING_ACADEMIC_SCALED",
           "label": "Reading, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_ACADEMIC_SCALED_LEVEL",
+          "label": "Reading, CEFR, perkiraan simulasi (simulation estimate)"
         },
         {
           "outcome": "READING_GENERAL_SCALED",
           "label": "Reading, perkiraan simulasi (simulation estimate)"
         },
         {
+          "outcome": "READING_GENERAL_SCALED_LEVEL",
+          "label": "Reading, CEFR, perkiraan simulasi (simulation estimate)"
+        },
+        {
           "outcome": "WRITING_ACADEMIC_SCALED",
           "label": "Writing, perkiraan simulasi (simulation estimate)"
         },
         {
+          "outcome": "WRITING_ACADEMIC_SCALED_LEVEL",
+          "label": "Writing, CEFR, perkiraan simulasi (simulation estimate)"
+        },
+        {
           "outcome": "WRITING_GENERAL_SCALED",
           "label": "Writing, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "WRITING_GENERAL_SCALED_LEVEL",
+          "label": "Writing, CEFR, perkiraan simulasi (simulation estimate)"
         }
       ],
-      "cites": { "$ref": "../ielts-academic/format.json#/reported/1/cites" }
+      "cites": [
+        { "$ref": "../ielts-academic/format.json#/reported/1/cites/0" },
+        { "$ref": "../ielts-academic/format.json#/reported/1/cites/1" },
+        {
+          "document": "TRF",
+          "at": "What changes have been made to the IELTS for UKVI TRF?",
+          "quote": "The CEFR equivalent for each band score component (Listening, Reading, Writing, and Speaking) will now be displayed individually"
+        }
+      ]
     },
-    { "$ref": "../ielts-academic/format.json#/reported/2" }
+    { "$ref": "../ielts-academic/format.json#/reported/2" },
+    {
+      "score": "The summary of the performance",
+      "leftOut": "It says which CEFR levels all four skills reach, and the simulation holds no Speaking.",
+      "cites": [
+        {
+          "document": "TRF",
+          "at": "What changes have been made to the IELTS for UKVI TRF?",
+          "quote": "A new section summarising the test taker’s performance has been added"
+        }
+      ]
+    },
+    {
+      "score": { "$ref": "../ielts-academic/format.json#/reported/3/score" },
+      "leftOut": {
+        "$ref": "../ielts-academic/format.json#/reported/3/leftOut"
+      },
+      "cites": [
+        { "$ref": "../ielts-academic/format.json#/reported/3/cites/0" },
+        { "$ref": "../ielts-academic/format.json#/reported/3/cites/1" },
+        { "$ref": "../ielts-academic/format.json#/reported/3/cites/2" },
+        {
+          "document": "OSR",
+          "at": "Is IELTS One Skill Retake available for UKVI test?",
+          "quote": "United Kingdom Visas and Immigration (UKVI) is accepting IELTS One Skill Retake for IELTS Academic and General Training tests on computer in selected locations."
+        }
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "of": [
+        "LISTENING_SCALED",
+        "READING_ACADEMIC_SCALED",
+        "READING_GENERAL_SCALED",
+        "WRITING_ACADEMIC_SCALED",
+        "WRITING_GENERAL_SCALED"
+      ],
+      "table": { "$ref": "../ielts-academic/format.json#/levels/0/table" },
+      "cites": { "$ref": "../ielts-academic/format.json#/levels/0/cites" },
+      "demands": ["level-from-score"],
+      "note": { "$ref": "../ielts-academic/format.json#/levels/0/note" }
+    }
   ],
   "scores": { "$ref": "../ielts-academic/format.json#/scores" },
   "parts": [
@@ -203,8 +293,8 @@
           "scoring": {
             "$ref": "../ielts-academic/format.json#/parts/2/sections/0/scoring"
           },
-          "questionWeights": {
-            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/questionWeights"
+          "questionMarks": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/questionMarks"
           },
           "maximum": {
             "$ref": "../ielts-academic/format.json#/parts/2/sections/0/maximum"
@@ -238,8 +328,8 @@
           "scoring": {
             "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/scoring"
           },
-          "questionWeights": {
-            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/questionWeights"
+          "questionMarks": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/questionMarks"
           },
           "maximum": {
             "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/maximum"

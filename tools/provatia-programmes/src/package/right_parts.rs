@@ -2,6 +2,8 @@
 //! filled from lists, from words to move, or by typing, paragraphs put in
 //! order, wrong words marked, and a sentence written as it is heard.
 
+use std::ops::RangeInclusive;
+
 use super::element::{element, line};
 use super::processing::{self, variable};
 use super::question::{
@@ -19,9 +21,11 @@ pub(super) fn drop_downs(
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
-    as_written(identifier, kind, GAPS.len(), Some(GAPS[0].offered.len()))?;
+    let answers = right_answers(identifier, kind, 1..=GAPS.len(), |_| {
+        Some(GAPS[0].offered.len())
+    })?;
     let labelled = |gap: &Gap| LABELS.into_iter().zip(gap.offered);
-    let responses: Vec<Response> = GAPS
+    let responses: Vec<Response> = GAPS[..answers]
         .iter()
         .zip(1..)
         .map(|(gap, number)| {
@@ -36,7 +40,7 @@ pub(super) fn drop_downs(
             }
         })
         .collect();
-    let text = gapped_text(|number, gap| {
+    let text = gapped_text(answers, |number, gap| {
         let list: Vec<String> = labelled(gap)
             .map(|(label, offered)| {
                 format!(r#"<qti-inline-choice identifier="{label}">{offered}</qti-inline-choice>"#)
@@ -63,12 +67,14 @@ pub(super) fn word_bank(
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
-    let mut words: Vec<&str> = GAPS.iter().map(|gap| gap.word).collect();
+    let answers = right_answers(identifier, kind, 1..=GAPS.len(), |answers| {
+        Some(answers + OTHER_WORDS.len())
+    })?;
+    let mut words: Vec<&str> = GAPS[..answers].iter().map(|gap| gap.word).collect();
     words.extend(OTHER_WORDS);
     words.sort_unstable();
-    as_written(identifier, kind, GAPS.len(), Some(words.len()))?;
     let mut right = Vec::new();
-    let text = gapped_text(|number, gap| {
+    let text = gapped_text(answers, |number, gap| {
         let place = words.iter().take_while(|word| **word != gap.word).count();
         right.push(format!("W{} G{number}", place + 1));
         format!(r#"<qti-gap identifier="G{number}"/>"#)
@@ -91,9 +97,9 @@ pub(super) fn typed_words(
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
-    as_written(identifier, kind, GAPS.len(), None)?;
+    let answers = right_answers(identifier, kind, 1..=GAPS.len(), |_| None)?;
     let mut responses = Vec::new();
-    let text = gapped_text(|number, gap| {
+    let text = gapped_text(answers, |number, gap| {
         let (typed, response) = typed_gap(format!("G{number}"), gap.word, 15, "", scoring);
         responses.push(response);
         typed
@@ -119,11 +125,14 @@ const SHOWN_PARAGRAPHS: [usize; PARAGRAPHS.len()] = [3, 1, 4, 0, 2];
 /// the points of a correct answer for each two that follow one another there
 /// as they do in the text.
 pub(super) fn order(identifier: &str, kind: &QuestionKind, scoring: &Scoring) -> Result<Question> {
-    let paragraphs = PARAGRAPHS.len();
-    as_written(identifier, kind, paragraphs - 1, Some(paragraphs))?;
-    let mut right = [' '; PARAGRAPHS.len()];
+    let paragraphs = 1 + right_answers(identifier, kind, 1..=PARAGRAPHS.len() - 1, |pairs| {
+        Some(pairs + 1)
+    })?;
+    let mut right = vec![' '; paragraphs];
     let mut options = Vec::new();
-    for (label, place) in LABELS.into_iter().zip(SHOWN_PARAGRAPHS) {
+    let shown = SHOWN_PARAGRAPHS.into_iter();
+    let shown = shown.filter(|place| *place < paragraphs);
+    for (label, place) in LABELS.into_iter().zip(shown) {
         right[place] = label;
         let text = format!(r#"<span xml:lang="en">{}</span>"#, PARAGRAPHS[place]);
         options.push(option(label, text));
@@ -171,7 +180,7 @@ pub(super) fn wrong_words(
             format!(r#"<qti-hottext identifier="{marked}">{letters}</qti-hottext>{after}"#)
         })
         .collect();
-    as_written(identifier, kind, wrong.len(), None)?;
+    right_answers(identifier, kind, wrong.len()..=wrong.len(), |_| None)?;
     let prompt = "Dengarkan, lalu tandai kata yang berbeda dari yang Anda dengar.";
     Ok(Question {
         responses: vec![Response::new("multiple", "identifier", wrong).each(RESPONSE, scoring)],
@@ -188,7 +197,7 @@ pub(super) fn dictation(
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
-    as_written(identifier, kind, DICTATED.len(), None)?;
+    right_answers(identifier, kind, DICTATED.len()..=DICTATED.len(), |_| None)?;
     let held = DICTATED.iter().map(|word| {
         let (first, rest) = word.split_at(1);
         let either = format!("[{}{}]", first.to_uppercase(), first.to_lowercase());
@@ -206,27 +215,46 @@ pub(super) fn dictation(
     })
 }
 
-/// Refuses a question of `kind` that has not the right answers and the
-/// choices of the text the writer has for it.
-fn as_written(
+/// The right answers of a question of `kind`. Refuses a number that the
+/// writer's text cannot have, which has those of `held`, and choices other
+/// than `choices` gives for it.
+fn right_answers(
     identifier: &str,
     kind: &QuestionKind,
-    answers: usize,
-    choices: Option<usize>,
-) -> Result<()> {
-    if (kind.answers(), kind.choices()) == (Some(answers), choices) {
-        return Ok(());
+    held: RangeInclusive<usize>,
+    choices: impl Fn(usize) -> Option<usize>,
+) -> Result<usize> {
+    let Some(answers) = kind.answers().filter(|answers| held.contains(answers)) else {
+        let (least, most) = held.into_inner();
+        return Err(format!(
+            "{identifier}: the writer's text has from {least} to {most} right answers"
+        )
+        .into());
+    };
+    let choices = choices(answers);
+    if kind.choices() == choices {
+        return Ok(answers);
     }
-    let choices = choices.map_or_else(String::new, |choices| format!(" and {choices} choices"));
-    Err(format!("{identifier}: the writer's text has {answers} right answers{choices}").into())
+    Err(format!(
+        "{identifier}: {answers} right answers have {} choices",
+        choices.unwrap_or_default()
+    )
+    .into())
 }
 
-/// The text of [`GAPS`] with what `written` puts in each of them, given its
-/// number.
-fn gapped_text(mut written: impl FnMut(usize, &Gap) -> String) -> String {
+/// The text of [`GAPS`] with what `written` puts in each of the first
+/// `answers`, given its number, and with its own word in each other.
+fn gapped_text(answers: usize, mut written: impl FnMut(usize, &Gap) -> String) -> String {
     let gaps = GAPS.iter().zip(1..);
     let text: String = gaps
-        .map(|(gap, number)| gap.before.to_owned() + &written(number, gap))
+        .map(|(gap, number)| {
+            let filled = if number > answers {
+                gap.word.to_owned()
+            } else {
+                written(number, gap)
+            };
+            gap.before.to_owned() + &filled
+        })
         .collect();
     text + AFTER_GAPS
 }
@@ -237,15 +265,19 @@ mod tests {
 
     use crate::test_material::{changed, cited, scores_of, written_file};
 
-    /// The scores of `answers` to the first question of `kind`, each right
-    /// part of which has a point.
-    fn scored(kind: &Value, incorrect: i32, answers: &[Value]) -> Vec<f64> {
+    /// The first question of `kind`, each right part of which has a point.
+    fn item(kind: &Value, incorrect: i32) -> String {
         let points = json!({ "correct": 1, "incorrect": incorrect, "unanswered": 0 });
         let format = changed(json!({
             "/parts/0/sections/0/questionKinds": cited(json!([kind])),
             "/parts/0/sections/0/scoring": cited(points),
         }));
-        scores_of(&written_file(&format, "items/listening1-01.xml"), answers)
+        written_file(&format, "items/listening1-01.xml")
+    }
+
+    /// The scores of `answers` to the first question of `kind`.
+    fn scored(kind: &Value, incorrect: i32, answers: &[Value]) -> Vec<f64> {
+        scores_of(&item(kind, incorrect), answers)
     }
 
     fn identifiers(chosen: &[&str]) -> Value {
@@ -279,6 +311,31 @@ mod tests {
             ),
             [5.0, 3.0, 1.0, 0.0]
         );
+    }
+
+    #[test]
+    fn a_text_has_as_many_gaps_and_a_list_as_many_paragraphs_as_the_sheet_says() {
+        for (kind, right, shown) in [
+            (
+                json!({ "interaction": "dropDowns", "choices": 4, "answers": 4 }),
+                json!({ "G1": { "base": { "identifier": "B" } }, "G4": { "base": { "identifier": "D" } } }),
+                "The result is a place that belongs to everyone",
+            ),
+            (
+                json!({ "interaction": "wordBank", "choices": 6, "answers": 3 }),
+                json!({ "RESPONSE": { "list": { "directedPair": [["W3", "G1"], ["W5", "G2"]] } } }),
+                "so that parents can read while their children play",
+            ),
+            (
+                json!({ "interaction": "order", "choices": 4, "answers": 3 }),
+                identifiers(&["A", "C", "B", "D"]),
+                "each family brought ten books from home",
+            ),
+        ] {
+            let item = item(&kind, 0);
+            assert!(item.contains(shown), "{item}");
+            assert_eq!(scores_of(&item, &[right]), [2.0], "{item}");
+        }
     }
 
     #[test]

@@ -2,9 +2,11 @@
 //! computed from a placeholder of the format sheet, whose label says so in
 //! Indonesian and in English, as `programmes/README.md` states.
 
+use std::collections::BTreeMap;
+
 use crate::cited::Cited;
 use crate::format_sheet::{FormatSheet, Section};
-use crate::package::{COHORT, LEVEL, SCALED};
+use crate::package::{COHORT, SCALED};
 use crate::reported;
 
 /// The words each such label holds, in lower case: Indonesian, then
@@ -54,15 +56,13 @@ pub(crate) fn is_estimated(sheet: &FormatSheet, outcome: &str) -> bool {
     if let Some(stages) = &sheet.stages
         && stages.identifier == outcome
     {
+        let mut weighed = stages.percents.iter().flat_map(BTreeMap::keys);
         return stages.is_placeholder
             || stages.scale.is_placeholder
-            || is_estimated(sheet, "SCORE");
+            || weighed.any(|score| is_estimated_on_scale(sheet, score));
     }
-    if let Some(of) = outcome.strip_suffix(LEVEL) {
-        let mut levels = sheet.levels.iter();
-        return is_estimated(sheet, of)
-            || levels
-                .any(|levels| levels.is_placeholder && levels.of.iter().any(|score| score == of));
+    if let Some((levels, of)) = sheet.level(outcome) {
+        return levels.is_placeholder || is_estimated(sheet, of);
     }
     if let Some(of) = outcome.strip_suffix(COHORT) {
         let cohort = sheet.cohort_score.as_ref();
@@ -83,8 +83,19 @@ pub(crate) fn is_estimated(sheet: &FormatSheet, outcome: &str) -> bool {
     }
 }
 
+/// `label` without the words that name its score the simulation's estimate,
+/// where they end it, after a comma or in parentheses.
+pub(crate) fn without_estimate(label: &str) -> &str {
+    let mut ends = label.rmatch_indices([',', '(']);
+    let named = ends.find(|(at, _)| {
+        let end = label[*at..].to_lowercase();
+        ESTIMATE.iter().all(|word| end.contains(word))
+    });
+    named.map_or(label, |(at, _)| label[..at].trim_end())
+}
+
 /// Whether `value` is there and is a placeholder.
-fn is_placeholder<T>(value: Option<&Cited<T>>) -> bool {
+pub(crate) fn is_placeholder<T>(value: Option<&Cited<T>>) -> bool {
     value.is_some_and(|value| value.is_placeholder)
 }
 
@@ -103,7 +114,7 @@ fn are_points_estimated(section: &Section) -> bool {
     section.questions.is_placeholder
         || section.scoring.is_placeholder
         || is_placeholder(section.maximum.as_ref())
-        || is_placeholder(section.question_weights.as_ref())
+        || is_placeholder(section.question_marks.as_ref())
 }
 
 #[cfg(test)]
@@ -111,7 +122,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::test_material::{cited, programme, sheet};
+    use crate::test_material::{cited, estimated, programme, sheet};
 
     /// The format sheet of the test programme, its first section's points
     /// converted by `conversion`, with a candidate reading its scaled score
@@ -137,7 +148,7 @@ mod tests {
     #[test]
     fn a_score_read_from_a_placeholder_line_under_the_owners_label_is_named() {
         // programmes/coverage#Score read from a placeholder
-        let kept = json!({ "roundTo": 1, "placeholder": "Not published." });
+        let kept = estimated(json!({ "roundTo": 1 }));
         let cited = cited(json!({ "roundTo": 1 }));
         let owners = ["Listening", "Total"];
         let estimates = [
@@ -166,8 +177,46 @@ mod tests {
     }
 
     #[test]
+    fn a_label_ends_before_the_words_of_an_estimate() {
+        for (label, without) in [
+            (
+                "Listening, perkiraan simulasi (simulation estimate)",
+                "Listening",
+            ),
+            (
+                "Total (with Reading: perkiraan simulasi, simulation estimate)",
+                "Total",
+            ),
+            ("Reading, Part 2 (scaled)", "Reading, Part 2 (scaled)"),
+        ] {
+            assert_eq!(without_estimate(label), without);
+        }
+    }
+
+    #[test]
+    fn a_final_score_that_weighs_an_estimate_is_one() {
+        let kept = estimated(json!({ "roundTo": 1 }));
+        let mut format = format(&kept, ["", ""]);
+        format["reported"][0]["read"] = json!([{ "outcome": "FINAL", "label": "Final score" }]);
+        let mut problems_of = |weighed: &str| {
+            format["stages"] = cited(json!({
+                "identifier": "FINAL",
+                "given": [{ "identifier": "FIRST", "title": "First", "maximum": 550 }],
+                "percents": [{ "FIRST": 40, (weighed): 60 }],
+                "scale": cited(json!({ "maximum": 100 })),
+            }));
+            problems("format.json", &sheet(&format))
+        };
+        assert_eq!(problems_of("reading1"), Vec::<String>::new());
+        assert_eq!(
+            problems_of("listening1"),
+            [unnamed("/reported/0/read/0", "FINAL")]
+        );
+    }
+
+    #[test]
     fn a_pass_that_rests_on_a_placeholder_line_is_an_estimate() {
-        let kept = json!({ "roundTo": 1, "placeholder": "Not published." });
+        let kept = estimated(json!({ "roundTo": 1 }));
         let mut format = format(&kept, ["", ""]);
         format["reported"][0]["read"] = json!([{ "outcome": "PASS", "label": "Passed" }]);
         let problems_of = |format: &Value| problems("format.json", &sheet(format));

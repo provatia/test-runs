@@ -1,0 +1,197 @@
+{
+  "title": "A point less than the first testlet needs in Mendengarkan, than the first two in Merespons Kaidah, and than the first three in Membaca leads to one more testlet, whose points count, and out of the section",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "answers": {
+        "DENGAR_SINTAS": "ABCDAC...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:05+07:00",
+      "answers": {
+        "DENGAR_TAMBAHAN": "ABCDB"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:05+07:00",
+      "answers": {
+        "KAIDAH_SINTAS": "ABCDABD..."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:15+07:00",
+      "answers": {
+        "KAIDAH_SOSIAL": "ABD.."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:25+07:00",
+      "answers": {
+        "KAIDAH_TAMBAHAN": "ABCA."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:35+07:00",
+      "answers": {
+        "MEMBACA_SINTAS": "ABCDABD..."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:45+07:00",
+      "answers": {
+        "MEMBACA_SOSIAL": "ABCDABD..."
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:55+07:00",
+      "answers": {
+        "MEMBACA_VOKASIONAL": "ABCDAC...."
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:05+07:00",
+      "answers": {
+        "MEMBACA_TAMBAHAN": "ABCDA"
+      }
+    },
+    {
+      "at": "2026-12-14T08:07:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "DENGAR_SINTAS": {
+              "base": {
+                "float": 5
+              }
+            },
+            "DENGAR_TAMBAHAN": {
+              "base": {
+                "float": 4
+              }
+            },
+            "KAIDAH_SINTAS": {
+              "base": {
+                "float": 6
+              }
+            },
+            "KAIDAH_SOSIAL": {
+              "base": {
+                "float": 2
+              }
+            },
+            "KAIDAH_TAMBAHAN": {
+              "base": {
+                "float": 3
+              }
+            },
+            "MEMBACA_SINTAS": {
+              "base": {
+                "float": 6
+              }
+            },
+            "MEMBACA_SOSIAL": {
+              "base": {
+                "float": 6
+              }
+            },
+            "MEMBACA_VOKASIONAL": {
+              "base": {
+                "float": 5
+              }
+            },
+            "MEMBACA_TAMBAHAN": {
+              "base": {
+                "float": 5
+              }
+            },
+            "MENDENGARKAN": {
+              "base": {
+                "float": 9
+              }
+            },
+            "MERESPONS_KAIDAH": {
+              "base": {
+                "float": 11
+              }
+            },
+            "MEMBACA": {
+              "base": {
+                "float": 22
+              }
+            },
+            "MENDENGARKAN_SCALED": {
+              "base": {
+                "float": 335
+              }
+            },
+            "MERESPONS_KAIDAH_SCALED": {
+              "base": {
+                "float": 464
+              }
+            },
+            "MEMBACA_SCALED": {
+              "base": {
+                "float": 530
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 443
+              }
+            },
+            "SCORE_LEVEL": {
+              "base": {
+                "string": "V Semenjana"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
