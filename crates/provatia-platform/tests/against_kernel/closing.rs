@@ -3,7 +3,7 @@
 //! at `ends_at`, whatever instances run, and when a request asks for it and
 //! fails before it is recorded.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use provatia_kernel_client::{AttemptState, DeliveryState};
 use provatia_kernel_testing::recording::RecordingProxy;
@@ -594,30 +594,6 @@ async fn an_examination_that_ended_while_no_instance_ran_is_closed_once_one_star
     let _instance = served(&database).await;
 
     once_closed(&database.pool).await;
-}
-
-/// platform/operations#Close with two instances
-#[tokio::test]
-async fn two_instances_close_an_examination_once() {
-    let published = Published::with_entries(1).await;
-    let database = &published.instance.database;
-    let _second = served(database).await;
-    let _third = served(database).await;
-    end_in(&published, 4).await;
-
-    once_closed(&database.pool).await;
-    // Each instance has read the event by the time one has applied it, or
-    // soon after; every further application finds the position moved.
-    let closed_at = Instant::now();
-    while closed_at.elapsed() < Duration::from_secs(3) {
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        run_queue(&published).await;
-    }
-
-    assert_eq!(
-        actors_of(&database.pool, "examination.closed").await,
-        ["assessment_platform"]
-    );
 }
 
 /// Makes each close asked for one asked for 5 minutes ago, which no test

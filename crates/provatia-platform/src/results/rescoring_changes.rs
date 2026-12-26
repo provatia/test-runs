@@ -1,12 +1,12 @@
 //! What the last rescoring of an examination that ended changed
 //! (`specs/platform/rescoring` "What a rescoring changed"): each result whose
 //! score, or by which the rank of its entry, is not what it was when the
-//! rescoring was asked for. What stands is copied before the kernel is asked
-//! ([`begin`]), and compared once, when the follower takes in the end and has
-//! computed the ranks ([`end`]), or when the cohort scores are computed again
-//! after it ([`end_computed`]); rescorings of which one is asked for before
-//! another has ended are compared as one (design decision "What a rescoring
-//! changed is compared once, as it ends").
+//! rescoring was asked for, but for those cancelled meanwhile. What stands is
+//! copied before the kernel is asked ([`begin`]), and compared once, when the
+//! follower takes in the end and has computed the ranks ([`end`]), or when the
+//! cohort scores are computed again after it ([`end_computed`]); rescorings of
+//! which one is asked for before another has ended are compared as one (design
+//! decision "What a rescoring changed is compared once, as it ends").
 //!
 //! Each holds the ranks of the examination against every change of them, and
 //! an entry that leaves its examination, or whose candidate is erased, takes
@@ -68,7 +68,7 @@ fn scores_of(described: &ContentDescription) -> Vec<(&str, Option<String>)> {
 
 /// The identifiers of the outcomes of the test `described` whose values are
 /// the scores of a result.
-pub(crate) fn compared(described: &ContentDescription) -> Vec<String> {
+pub(crate) fn score_identifiers(described: &ContentDescription) -> Vec<String> {
     scores_of(described)
         .into_iter()
         .map(|(identifier, _)| identifier.to_owned())
@@ -620,8 +620,8 @@ fn in_binding(value: f64, base_type: Option<BaseType>) -> Value {
                    ended, or before the cohort scores were computed after it, are compared as one. The list is \
                    empty before a rescoring has ended, and once a program that is not the assessment platform has \
                    the kernel rescore the delivery; while the cohort scores are computed after one, it is that of \
-                   the rescoring before. An entry withdrawn since, and one whose \
-                   candidate is erased, is left out.",
+                   the rescoring before. A result cancelled before the rescoring had ended, an entry \
+                   withdrawn since, and one whose candidate is erased are left out.",
     params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
     responses(
         (status = 200, description = "A page of the changes", body = Page<RescoringChange>),
