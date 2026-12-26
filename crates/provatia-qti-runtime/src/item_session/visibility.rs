@@ -196,29 +196,10 @@ impl<'s> Shown<'s> {
 
     /// Whether `part` is feedback that the start of an attempt hides, as any
     /// is taken to that was built in code, not read, and that rests on an
-    /// unsettled outcome: one shows or hides it, or is printed in it, outside
-    /// the feedback inside it, which is asked by itself.
+    /// unsettled outcome.
     fn waits(&self, part: BodyPart<'_>) -> bool {
-        let Some((outcome, _)) = feedback_of(part) else {
-            return false;
-        };
-        if feedback_position(part).is_some_and(|at| !self.hidden_at_start.contains(&at)) {
-            return false;
-        }
-        let mut waits = self.unsettled.contains(outcome);
-        // How many of the parts visited next are inside feedback inside it.
-        let mut nested = 0_usize;
-        part.visit_content(&mut |inner| match inner {
-            _ if nested > 0 => nested -= 1,
-            BodyPart::FeedbackBlock(_) | BodyPart::FeedbackInline(_) => {
-                inner.visit_content(&mut |_| nested += 1);
-            }
-            BodyPart::PrintedVariable(printed) => {
-                waits |= self.unsettled.contains(&printed.identifier);
-            }
-            _ => {}
-        });
-        waits
+        feedback_position(part).is_none_or(|at| self.hidden_at_start.contains(&at))
+            && rests_on(part, |outcome| self.unsettled.contains(outcome))
     }
 
     /// Whether `modal`, which the start of an attempt never shows, is shown:
@@ -301,8 +282,29 @@ fn offered(body: &ItemBody) -> BTreeMap<Identifier, BTreeSet<Identifier>> {
     offered
 }
 
+/// Whether `part` is feedback in content that rests on an outcome that
+/// `is_unsettled` accepts: one shows or hides it, or is printed in it, outside
+/// the feedback inside it, which is asked by itself.
+pub(crate) fn rests_on(part: BodyPart<'_>, is_unsettled: impl Fn(&Identifier) -> bool) -> bool {
+    let Some((outcome, _)) = feedback_of(part) else {
+        return false;
+    };
+    let mut rests = is_unsettled(outcome);
+    // How many of the parts visited next are inside feedback inside it.
+    let mut nested = 0_usize;
+    part.visit_content(&mut |inner| match inner {
+        _ if nested > 0 => nested -= 1,
+        BodyPart::FeedbackBlock(_) | BodyPart::FeedbackInline(_) => {
+            inner.visit_content(&mut |_| nested += 1);
+        }
+        BodyPart::PrintedVariable(printed) => rests |= is_unsettled(&printed.identifier),
+        _ => {}
+    });
+    rests
+}
+
 /// The outcome that shows or hides `part`, and where the part was read from,
-/// when it is feedback in the body of an item.
+/// when it is feedback in content.
 fn feedback_of(part: BodyPart<'_>) -> Option<(&Identifier, Location)> {
     match part {
         BodyPart::FeedbackBlock(block) => Some((&block.outcome_identifier, block.location)),

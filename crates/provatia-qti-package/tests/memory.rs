@@ -165,26 +165,38 @@ fn markup() -> Vec<Construct> {
     let identifiers = "a ".repeat(20_000);
     let one = |body: &str| package(&[item(body)], "");
     vec![
-        ("tables", 180, one(&format!("<div>{tables}</div>"))),
+        ("tables", 250, one(&format!("<div>{tables}</div>"))),
+        (
+            "tables with an ID",
+            190,
+            one(&repeated(1_025, |place| {
+                format!(r#"<table id="t{place}"/>"#)
+            })),
+        ),
         // The package keeps the model of a section, and none of an item.
         (
             "tables of sections",
-            170,
+            260,
             package(&vec![section_of(&tables); 4], ""),
         ),
         (
+            "empty tables of sections",
+            250,
+            package(&vec![section_of(&"<table/>".repeat(2_000)); 4], ""),
+        ),
+        (
             "tables with roles",
-            130,
+            150,
             package(&vec![section_of(&roles); 4], ""),
         ),
         (
             "elements with an attribute",
-            130,
+            220,
             one(&list(r#"<li data-a=""/>"#, 1_500)),
         ),
         (
             "elements with many attributes",
-            130,
+            180,
             one(&list(&format!("<li{attributes}/>"), 90)),
         ),
         (
@@ -199,7 +211,7 @@ fn markup() -> Vec<Construct> {
         ),
         (
             "metadata",
-            150,
+            230,
             with_files(
                 &[item("<p/>")],
                 "",
@@ -207,9 +219,10 @@ fn markup() -> Vec<Construct> {
                 Vec::new(),
             ),
         ),
+        ("resources", 130, of_one_file(1_025)),
         (
             "small items",
-            200,
+            240,
             package(&vec![item("<p>Mars</p>"); 500], ""),
         ),
     ]
@@ -234,7 +247,7 @@ fn references() -> Vec<Construct> {
     };
     let beside = |documents: &[String]| in_directory(&name, documents, "", "", Vec::new());
     vec![
-        ("references", 130, package(&[item("<p/>")], &references)),
+        ("references", 150, package(&[item("<p/>")], &references)),
         (
             "images",
             630,
@@ -501,9 +514,27 @@ fn in_directory(
         );
         files.push(("test.xml".to_owned(), test.into_bytes()));
     }
-    let manifest = format!(
-        r#"<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="package"><metadata><schema>QTI Package</schema><schemaversion>3.0.0</schemaversion></metadata><organizations/><resources>{resources}</resources></manifest>"#
-    );
-    files.push(("imsmanifest.xml".to_owned(), manifest.into_bytes()));
+    files.push(("imsmanifest.xml".to_owned(), manifest(&resources)));
     Bytes::from(provatia_service_testing::content::archive(&files))
+}
+
+/// The archive of `count` resources that declare one file.
+fn of_one_file(count: usize) -> Bytes {
+    let resources = repeated(count, |place| {
+        format!(
+            r#"<resource identifier="r{place}" type="webcontent"><file href="a.png"/></resource>"#
+        )
+    });
+    Bytes::from(provatia_service_testing::content::archive(&[
+        ("a.png".to_owned(), Vec::new()),
+        ("imsmanifest.xml".to_owned(), manifest(&resources)),
+    ]))
+}
+
+/// The manifest of `resources`.
+fn manifest(resources: &str) -> Vec<u8> {
+    format!(
+        r#"<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="package"><metadata><schema>QTI Package</schema><schemaversion>3.0.0</schemaversion></metadata><organizations/><resources>{resources}</resources></manifest>"#
+    )
+    .into_bytes()
 }

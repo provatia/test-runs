@@ -2,14 +2,13 @@
 //! the package holds and the QTI metadata of each resource, read into their
 //! fields, and the other metadata of each, such as LOM, kept as written.
 
-use std::iter::Peekable;
-
-use provatia_qti::xml::{Element, Writer, WrittenAttributes};
+use provatia_qti::xml::{Children, Element, Writer, WrittenAttributes};
 use provatia_qti::{CappedList, Diagnostic, ExtensionElement, enumeration};
 
 use super::qti_metadata::{QTI_METADATA_NAMESPACE, QtiMetadata};
 use super::{
-    MANIFEST_NAMESPACE, no_other_attribute, no_other_child, report_text, required_child, token,
+    MANIFEST_NAMESPACE, named, no_other_attribute, no_other_child, report_text, required_child,
+    token,
 };
 
 /// The namespace of curriculum standards metadata, that of
@@ -49,23 +48,22 @@ impl ManifestMetadata {
     /// it.
     pub(super) fn read(element: &Element, problems: &mut CappedList<Diagnostic>) -> Option<Self> {
         no_other_attribute(element, &[], problems);
-        let mut children = element.elements().peekable();
-        let schema = required_child(element, &mut children, "schema", problems).and_then(|child| {
+        let mut children = Children::of(element);
+        let schema = required_child(&mut children, "schema", problems).and_then(|child| {
             let expected = "a schema of the content package schema";
             token(child, problems, PackageSchema::from_token, expected)
         });
-        let version =
-            required_child(element, &mut children, "schemaversion", problems).and_then(|child| {
-                let version = |text: &str| {
-                    [SCHEMA_VERSION, LATER_SCHEMA_VERSION]
-                        .contains(&text)
-                        .then_some(())
-                };
-                let expected = format!("{SCHEMA_VERSION} or {LATER_SCHEMA_VERSION}");
-                token(child, problems, version, &expected)
-            });
+        let version = required_child(&mut children, "schemaversion", problems).and_then(|child| {
+            let version = |text: &str| {
+                [SCHEMA_VERSION, LATER_SCHEMA_VERSION]
+                    .contains(&text)
+                    .then_some(())
+            };
+            let expected = format!("{SCHEMA_VERSION} or {LATER_SCHEMA_VERSION}");
+            token(child, problems, version, &expected)
+        });
         let (curriculum_standards, lom) = kept_metadata(&mut children);
-        let admitted = no_other_child(element, children, problems);
+        let admitted = no_other_child(children, problems);
         version?;
         admitted.then_some(Self {
             schema: schema?,
@@ -129,12 +127,12 @@ impl ResourceMetadata {
     /// metadata.
     pub(super) fn read(element: &Element, problems: &mut CappedList<Diagnostic>) -> Option<Self> {
         no_other_attribute(element, &[], problems);
-        let mut children = element.elements().peekable();
-        let qti = children
-            .next_if(|child| child.name.is(Some(QTI_METADATA_NAMESPACE), "qtiMetadata"))
+        let mut children = Children::of(element);
+        let qti = named(&mut children, QTI_METADATA_NAMESPACE, "qtiMetadata")
+            .next()
             .map(|child| QtiMetadata::read(child, problems));
         let (curriculum_standards, lom) = kept_metadata(&mut children);
-        let admitted = no_other_child(element, children, problems);
+        let admitted = no_other_child(children, problems);
         let qti = match qti {
             Some(read) => Some(read?),
             None => None,
@@ -202,14 +200,14 @@ impl FileMetadata {
     }
 }
 
-/// The curriculum standards and LOM metadata that come next in `children`,
-/// in the order the content package schema admits them, each at most once.
-fn kept_metadata<'e>(
-    children: &mut Peekable<impl Iterator<Item = &'e Element>>,
+/// The curriculum standards and LOM metadata among `children`, two fields in
+/// the order of the content package schema.
+fn kept_metadata(
+    children: &mut Children<'_>,
 ) -> (Option<ExtensionElement>, Option<ExtensionElement>) {
     let mut kept = |namespace, local| {
-        children
-            .next_if(|child| child.name.is(Some(namespace), local))
+        named(children, namespace, local)
+            .next()
             .map(ExtensionElement::from_tree)
     };
     let curriculum_standards = kept(
@@ -326,8 +324,8 @@ mod tests {
             Err(vec![
                 "3:3: imsqti:composite is \"yes\"; expected true, false, 1, or 0".to_owned(),
                 "4:3: imsqti:interactionType is \"choice\"; expected an interaction type of the QTI metadata schema".to_owned(),
-                "6:3: imsqti:itemTemplate is not allowed here in imsqti:qtiMetadata".to_owned(),
                 "7:3: imsqti:toolVendor holds more than 256 characters".to_owned(),
+                "6:3: imsqti:itemTemplate is not allowed here in imsqti:qtiMetadata".to_owned(),
                 "9:1: schema is not allowed here in metadata".to_owned(),
             ])
         );

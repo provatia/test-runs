@@ -959,12 +959,12 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
             moves.next_leaves_stage,
             moves.next_ends_test,
             moves.test_part_follows,
-            moves.questions_follow,
+            (moves.questions_follow, moves.questions_follow_in_part),
         )
     };
     assert_eq!(
         said(&session, &content),
-        (false, false, false, true, true),
+        (false, false, false, true, (true, true)),
         "I2 follows"
     );
     session
@@ -972,7 +972,7 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
         .expect("I2 follows");
     assert_eq!(
         said(&session, &content),
-        (true, false, false, true, true),
+        (true, false, false, true, (true, false)),
         "P1 ends, and I3 follows"
     );
     session
@@ -980,7 +980,7 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
         .expect("I3 follows");
     assert_eq!(
         said(&session, &content),
-        (false, false, false, false, true),
+        (false, false, false, false, (true, true)),
         "a stage of A may follow I3, which is in none"
     );
     session
@@ -997,7 +997,7 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
         .expect("Q and R are in the pool");
     assert_eq!(
         said(&session, &content),
-        (false, false, false, false, true),
+        (false, false, false, false, (true, true)),
         "R follows Q"
     );
     session
@@ -1005,7 +1005,7 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
         .expect("R follows Q");
     assert_eq!(
         said(&session, &content),
-        (false, true, false, false, true),
+        (false, true, false, false, (true, true)),
         "a stage may follow R"
     );
 
@@ -1016,7 +1016,7 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
     )]);
     assert_eq!(
         said(&TestSession::new(&content, at(0), 1), &content),
-        (false, false, false, false, false),
+        (false, false, false, false, (false, false)),
         "no next item ends a nonlinear part, whose items are all in reach"
     );
     let content = points(&[
@@ -1030,7 +1030,7 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
     ]);
     assert_eq!(
         said(&TestSession::new(&content, at(0), 1), &content),
-        (true, false, true, false, false),
+        (true, false, true, false, (false, false)),
         "no stage of A follows, whose part is skipped"
     );
 }

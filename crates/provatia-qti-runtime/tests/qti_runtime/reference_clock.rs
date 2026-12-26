@@ -284,6 +284,7 @@ proptest! {
     /// kernel/candidate-session#Part ended before the next opens
     /// kernel/candidate-session#Suspended across the close
     /// kernel/candidate-session#Next part after additional time
+    /// kernel/candidate-session#Next part after a gap in the schedule
     #[test]
     fn a_schedule_runs_as_a_clock_of_single_seconds_runs_it(
         spans in prop::array::uniform3((0i64..8, 1i64..15)),

@@ -81,7 +81,7 @@ Every item is documented where it is defined; `cargo doc --package provatia-qti-
 |---|---|
 | Build what a session runs, once for each test or item version | `ItemContent`, `TestContent`, `image_files` with `ImageFile` and `ItemImages` |
 | Run a session | `ItemSession` with `ItemSetup`; `TestSession` with `TestSetup` and `PartWindow`; `Context`, `Timestamp` |
-| Show a session | `Position`, `Moves`, `TimedUnit`, `Feedback`, `ItemControl` |
+| Show a session | `Position`, `Moves`, `TimedUnit`, `Feedback` |
 | Store a session, and restore it with only the items an input needs | `SavedTestSession`, `Restored`, `ItemsNeeded`, `WholePlan`, `HeldKeys` |
 | Run an adaptive section | `StageRequest` |
 | Learn why something was rejected | An error for each subject, such as `TestInputError`, an enumeration of its causes |
