@@ -10,12 +10,12 @@ use thiserror::Error;
 use crate::expression::PatternError;
 
 /// Why this runtime does not run an item: it holds a custom interaction, a
-/// slider whose step is 0, a drawing whose canvas has no known format, an
-/// area in percentages of an image of unknown size, response processing by a
-/// template the runtime neither provides nor is given, processing that uses
-/// a rule or an expression it does not run, reads `duration` of an item that
-/// is not time-dependent, or names what it cannot resolve against the item,
-/// or a regular expression it does not compile.
+/// drawing whose canvas has no known format, an area in percentages of an
+/// image of unknown size, response processing by a template the runtime
+/// neither provides nor is given, processing that uses a rule or an
+/// expression it does not run, reads `duration` of an item that is not
+/// time-dependent, or names what it cannot resolve against the item, or a
+/// regular expression it does not compile.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ItemSupportError {
     /// The first element of the item, in document order, that the runtime
@@ -27,11 +27,6 @@ pub enum ItemSupportError {
     /// interactions.
     #[error("this runtime does not run {0}")]
     Construct(&'static str),
-    /// Two interactions bind this response variable, as the one each is
-    /// bound to or as the `string-identifier` of a text interaction, which
-    /// reading a document rejects and a model built in code may hold.
-    #[error("two interactions of the item bind {0}")]
-    SharedBinding(Identifier),
     /// The template the response processing names, by its URI, which is
     /// not standard, and whose document has not taken its place.
     #[error("this runtime does not run the response processing template {0}")]
@@ -62,28 +57,6 @@ pub enum ItemSupportError {
     /// which declares no lookup table.
     #[error("response processing looks up a value of {0}, which declares no lookup table")]
     NoLookupTable(Identifier),
-    /// A value of the lookup table of an outcome variable is not a value of
-    /// its base type, which reading a document rejects and a model built in
-    /// code may hold.
-    #[error(
-        "the lookup table of {variable} has the value \"{value}\", which is no value of its base type"
-    )]
-    LookupValue {
-        /// The outcome variable.
-        variable: Identifier,
-        /// The value, as written.
-        value: String,
-    },
-    /// A key of the mapping of a response variable is not a value of its
-    /// base type, which reading a document rejects and a model built in code
-    /// may hold.
-    #[error("the mapping of {variable} has the key \"{key}\", which is no value of its base type")]
-    MapKey {
-        /// The response variable.
-        variable: Identifier,
-        /// The key, as written.
-        key: String,
-    },
     /// The coordinates of an area other than the default one, as written,
     /// which the runtime does not resolve: a percentage of an image whose
     /// coordinate space is not known, as of an area that no graphic

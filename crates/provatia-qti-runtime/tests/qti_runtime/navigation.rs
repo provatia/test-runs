@@ -216,6 +216,10 @@ fn the_branch_rules_of_a_section_are_evaluated_however_the_candidate_leaves_it()
     let item = item_ref("I1", "");
     for elapsed in [
         section("S1", &(limited.clone() + &item)),
+        section(
+            "S1",
+            &(limited.clone() + &section("S5", &(to("S2") + &item))),
+        ),
         adaptive_section("S1", &limited, &item),
     ] {
         let content = points(&[test_part("P1", LINEAR, &(elapsed + &rest))]);

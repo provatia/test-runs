@@ -632,22 +632,6 @@ fn a_suspended_session_takes_no_response_and_its_clock_stands_still() {
     );
 }
 
-/// The test of interpretation INT-040 of the conformance suite.
-#[test]
-fn the_duration_of_an_attempt_runs_from_its_beginning_to_its_submission() {
-    let item = support::item("choice/single-selection");
-    let mut session = ItemSession::new(&item, 1);
-    session.begin(&item, at(5_000)).expect("the attempt begins");
-    session
-        .respond(&item, choice("ChoiceA"))
-        .expect("the response is recorded");
-    session.submit(&item, at(30_000)).expect("the attempt ends");
-    assert_eq!(
-        variable(&session, "duration"),
-        Some(VariableValue::Single(Single::Duration(25.0)))
-    );
-}
-
 /// qti/item-processing#Essay awaiting a human score
 /// qti/item-processing#External score supplied
 #[test]

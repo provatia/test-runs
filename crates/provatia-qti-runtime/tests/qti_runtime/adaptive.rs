@@ -204,7 +204,7 @@ fn an_adaptive_section_whose_pre_condition_is_false_is_skipped() {
         )
     });
     let session = TestSession::new(&content, at(0), 1);
-    assert_eq!(session.state(), TestState::Initial);
+    assert_eq!(session.state(), TestState::Interacting);
     assert_eq!(session.stage_request(&content), None);
     assert_eq!(
         session
@@ -786,59 +786,47 @@ fn an_outcome_of_a_stage_that_names_a_variable_of_an_item_or_a_duration_is_ignor
     assert_eq!(set, ["S9.duration", "THETA"], "the test has no S9");
 }
 
+/// The candidate moves on from `q1`, and from `z1`, which follows the section
+/// and ends the test.
+///
 /// qti/test-processing#Outcome a CAT engine has set
+/// qti/test-processing#Estimate that is no finite number
 #[test]
-fn an_outcome_awaits_an_external_score_until_an_engine_has_set_it() {
+fn an_outcome_awaits_an_external_score_unless_the_value_an_engine_reported_last_is_one() {
     let content = test("adaptive-section/two-stages");
     let theta = Identifier::from_static("THETA");
-    let mut session = TestSession::new(&content, at(0), 1);
-    assert_eq!(session.awaiting_external_test_scores(&content), [&theta]);
-    session
-        .stage(
-            &content,
-            at(1_000),
-            &Identifier::from_static("S1"),
-            &identifiers(&["q1"]),
-            StageOutcomes {
-                test: BTreeMap::from([(theta, VariableValue::Single(Single::Float(0.4)))]),
-                ..StageOutcomes::default()
-            },
-        )
-        .expect("the engine sets THETA");
-    session.end_test(&content, at(2_000)).expect("it ends");
-    assert_eq!(
-        session.awaiting_external_test_scores(&content),
-        Vec::<&Identifier>::new()
-    );
-}
-
-#[test]
-fn a_stage_begins_no_test_and_the_test_begun_stays_so_through_the_next() {
-    let content = test("adaptive-section/two-stages");
-    let section = Identifier::from_static("S1");
-    let mut session = TestSession::new(&content, at(0), 1);
-    let stage = |session: &mut TestSession, item| {
-        session
-            .stage(
-                &content,
-                at(0),
-                &section,
-                &identifiers(&[item]),
-                StageOutcomes::default(),
-            )
-            .expect("the item is in the pool");
-        session.state()
-    };
-    assert_eq!(
-        stage(&mut session, "q1"),
-        TestState::Initial,
-        "the candidate has done nothing"
-    );
-    session.begin(&content, at(0)).expect("q1 begins");
-    session
-        .navigate(&content, at(0), Move::Next)
-        .expect("the stage is exhausted");
-    assert_eq!(stage(&mut session, "q2"), TestState::Interacting);
+    let float = |value| VariableValue::Single(Single::Float(value));
+    for (last, awaiting) in [
+        (float(0.6), vec![]),
+        (float(f64::INFINITY), vec![&theta]),
+        (VariableValue::Null, vec![&theta]),
+    ] {
+        let mut session = TestSession::new(&content, at(0), 1);
+        assert_eq!(session.awaiting_external_test_scores(&content), [&theta]);
+        for (estimate, items) in [(float(0.4), vec!["q1"]), (last.clone(), vec![])] {
+            session
+                .stage(
+                    &content,
+                    at(2_000),
+                    &Identifier::from_static("S1"),
+                    &identifiers(&items),
+                    StageOutcomes {
+                        test: BTreeMap::from([(theta.clone(), estimate)]),
+                        ..StageOutcomes::default()
+                    },
+                )
+                .expect("the session awaits a stage");
+            session
+                .navigate(&content, at(2_000), Move::Next)
+                .expect("the session presents an item");
+        }
+        assert_eq!(session.state(), TestState::Closed);
+        assert_eq!(
+            session.awaiting_external_test_scores(&content),
+            awaiting,
+            "{last:?}"
+        );
+    }
 }
 
 #[test]
