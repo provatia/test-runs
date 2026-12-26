@@ -1,0 +1,14 @@
+failed=0
+try() { echo "=== $*"; "$@" || { failed=1; echo "=== failed: $*"; }; }
+export CARGO_BUILD_WARNINGS=deny
+try cargo fmt --all --check
+cargo run --quiet --locked --package provatia-platform -- openapi > docs/platform-api/openapi.json || exit 1
+cp docs/platform-api/openapi.json "$KEPT/"
+try git diff --exit-code --stat docs/platform-api/openapi.json
+try cargo test --locked --package provatia-platform --test platform --no-fail-fast
+try cargo test --locked --package provatia-platform --lib --no-fail-fast
+try cargo test --locked --package provatia-api --no-fail-fast
+try cargo test --locked --package provatia-kernel --test kernel --no-fail-fast safe_exam_browser
+unset CARGO_BUILD_WARNINGS
+try cargo clippy --locked --package provatia-platform --package provatia-api --package provatia-kernel --all-targets
+exit $failed
