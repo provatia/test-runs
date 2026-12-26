@@ -8,11 +8,13 @@ use provatia_api::{InvalidField, Page, PageQuery, member};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sqlx::types::Json as Jsonb;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::description::ExternalScored;
+use super::item_summary::AnswerScores;
 use super::{interactions, topics};
 use crate::api::pagination::{self, ListOrder};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
@@ -51,6 +53,13 @@ pub(crate) struct ContentSummary {
     #[schema(nullable = false)]
     #[serde(skip_serializing_if = "Option::is_none")]
     maximum_score: Option<f64>,
+    /// What one answer to its latest version gives its `SCORE`, such as an
+    /// option chosen or a gap filled: one range, or several, each once, where
+    /// parts of the item score otherwise, and none where its document does
+    /// not show it; present for an item.
+    #[schema(required = false, nullable = false, value_type = Vec<AnswerScores>)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    answer_scores: Option<Jsonb<Vec<AnswerScores>>>,
     /// Who, other than processing, scores an outcome of its latest version or
     /// of an item that version pins, each once, and nobody where processing
     /// scores them all; present for a test.
@@ -269,6 +278,7 @@ pub(crate) async fn list(
             version: row.version,
             interactions: row.interactions,
             maximum_score: row.maximum_score,
+            answer_scores: row.answer_scores,
             external_scored: row.external_scored,
             topic: row.topic,
             created_at: row.created_at,
@@ -301,6 +311,7 @@ struct ListedContent {
     version: i32,
     interactions: Option<Vec<String>>,
     maximum_score: Option<f64>,
+    answer_scores: Option<Jsonb<Vec<AnswerScores>>>,
     external_scored: Option<Vec<String>>,
     topic: Option<String>,
     created_at: OffsetDateTime,

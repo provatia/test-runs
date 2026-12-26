@@ -93,7 +93,7 @@ pub struct Configuration {
     pub(crate) allow_insecure_cat_engines: bool,
     /// The keys CAT engine credentials are sealed with; without one, no
     /// delivery that needs them is created.
-    pub(crate) cat_credential_keys: Option<SealingKeys>,
+    pub cat_credential_keys: Option<SealingKeys>,
     /// The credential of the operator endpoints, which refuse every request
     /// when it is `None`.
     pub operator_credential: Option<OperatorCredential>,
@@ -139,8 +139,8 @@ impl Configured for StoresConfiguration {
     }
 }
 
-/// The configuration of `replace-key`, which uses the configured databases
-/// and the two keys of CAT engine credentials.
+/// The configuration of `replace-key` and `replace-lost-key`, which use the
+/// configured databases and the keys of CAT engine credentials.
 #[derive(Debug)]
 pub struct KeyConfiguration {
     /// The configured databases.
@@ -206,7 +206,6 @@ impl OperatorCredential {
 pub(crate) struct ConfiguredDatabase {
     /// The name tenants are placed by.
     pub(crate) name: DatabaseName,
-    /// The PostgreSQL URL.
     pub(crate) url: DatabaseUrl,
 }
 
@@ -274,9 +273,7 @@ pub struct S3Bucket {
     pub(crate) endpoint: String,
     /// The region requests are signed for, when configured.
     pub(crate) region: Option<String>,
-    /// The access key identifier.
     pub(crate) access_key_id: String,
-    /// The secret access key.
     pub(crate) secret_access_key: String,
 }
 

@@ -1,39 +1,10 @@
-//! The result of a completed attempt: created when the attempt completes,
-//! in the same transaction, and retrieved and listed by clients with
-//! `results:read`.
-
-/// A query selecting results of attempts a request retrieves, each with
-/// one of its revisions, as [`ResultRow`] reads them, with `$items` as the
-/// items, completed by the conditions and order given. It precedes the
-/// modules that use it, as a macro must.
-macro_rules! select_results {
-    ($items:literal, $rest:literal) => {
-        concat!(
-            "SELECT r.result_id AS id, r.attempt_id AS attempt, r.delivery_id AS delivery, r.candidate,
-                    r.preview, a.pnp_document, v.status, v.revision, v.reason,
-                    v.created_at AS revised_at, v.content, r.created_at, ",
-            $items,
-            " AS items
-             FROM results r JOIN result_revisions v USING (tenant_id, result_id)
-                 JOIN retrievable_attempts a USING (tenant_id, attempt_id) ",
-            $rest
-        )
-    };
-}
-
-pub(crate) mod answers;
-pub(crate) mod listing;
-pub(crate) mod scoring;
-mod stored;
-pub(crate) mod views;
+//! The result of a completed attempt: created when the attempt completes, in the
+//! same transaction, and revised by each score supplied and each rescoring that
+//! changes it.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
-use axum::Json;
-use axum::extract::rejection::PathRejection;
-use axum::extract::{Path, State};
-use provatia_api::member;
+use provatia_api::{EntityTag, QtiValue, Tagged, member};
 use provatia_qti::Identifier;
 use provatia_qti_runtime::StoppedProcessing;
 use serde::{Deserialize, Serialize};
@@ -42,21 +13,57 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use self::stored::{
-    Current, Recorded, ResultRow, StoredChange, StoredScore, StoredVersion, recorded_of,
-};
-use super::rescoring::LeftOut;
-use super::session::{AttemptSession, begin_reading};
+/// What scoring gave of each item of a result, by its key, as of its revision
+/// `v`: what the last revision up to it that names the item holds, as
+/// `jsonb_object_agg` keeps the last value of a key.
+macro_rules! items_as_of_revision {
+    () => {
+        "(SELECT coalesce(jsonb_object_agg(item.key, item.value ORDER BY earlier.revision), '{}')
+          FROM result_revisions earlier CROSS JOIN jsonb_each(earlier.items) item
+          WHERE earlier.tenant_id = v.tenant_id AND earlier.result_id = v.result_id
+            AND earlier.revision <= v.revision)"
+    };
+}
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
-use crate::content::cache::ContentCache;
+/// A query selecting results of attempts a request retrieves, each with
+/// one of its revisions, as [`ResultRow`] reads them, with their items where
+/// the condition `$with_items` holds, completed by the conditions and order
+/// given. It precedes the modules that use it, as a macro must.
+macro_rules! select_results {
+    ($with_items:literal, $rest:literal) => {
+        concat!(
+            "SELECT r.result_id AS id, r.attempt_id AS attempt, r.delivery_id AS delivery, r.candidate,
+                    r.preview, a.pnp_document, v.status, v.revision, v.reason,
+                    v.created_at AS revised_at, v.content, r.completed_at,
+                    CASE WHEN ", $with_items, " THEN (
+                        SELECT first.presented FROM result_revisions first
+                        WHERE first.tenant_id = v.tenant_id AND first.result_id = v.result_id
+                          AND first.revision = 1
+                    ) END AS presented,
+                    CASE WHEN ", $with_items, " THEN ", $crate::attempts::result::items_as_of_revision!(), " END AS items
+             FROM results r JOIN result_revisions v USING (tenant_id, result_id)
+                 JOIN retrievable_attempts a USING (tenant_id, attempt_id) ",
+            $rest
+        )
+    };
+}
+
+pub(super) use {items_as_of_revision, select_results};
+
+mod stored;
+
+use stored::{
+    Current, Recorded, StoredChange, StoredItem, StoredVersion, presented_items, recorded_of,
+};
+pub(super) use stored::{ResultRow, StoredScore};
+
+use super::reevaluation::LeftOut;
+use super::session::AttemptSession;
+use crate::api::problem::ApiError;
 use crate::database::Transaction;
 use crate::deliveries::ItemVersion;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, DeliveryId, ItemId, ResultId, TenantId};
-use crate::tenancy::authentication::Credential;
-use crate::tenancy::scope::Scope;
-use provatia_api::QtiValue;
 
 /// Whether a result awaits what only a client can give: a score from outside
 /// the kernel, or a version of an item whose processing ends.
@@ -218,7 +225,7 @@ struct OutcomeScore {
 /// The result of an attempt, as of one of its revisions.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct AttemptResult {
-    id: ResultId,
+    pub(super) id: ResultId,
     attempt: AttemptId,
     delivery: DeliveryId,
     /// The candidate's identifier.
@@ -239,7 +246,8 @@ pub(crate) struct AttemptResult {
     reason: RevisionReason,
     /// What the revision changed, null for the first.
     change: Option<RevisionChange>,
-    /// When the revision was made.
+    /// When the kernel recorded the revision, as the `occurred_at` of its event
+    /// says.
     #[serde(with = "time::serde::rfc3339")]
     revised_at: OffsetDateTime,
     /// The number of the test version whose scoring gave `test_outcomes`: the
@@ -288,14 +296,23 @@ pub(crate) struct AttemptResult {
     /// order of item: they have the points of each, whatever they answered,
     /// and of one they never opened, which `items` leaves out, too.
     annulled_items: Vec<ItemId>,
-    /// When the attempt completed.
+    /// When the attempt completed: at the request that ended it, or, where
+    /// its time or the end of its delivery did, at that moment, however late
+    /// the kernel came to it.
     #[serde(with = "time::serde::rfc3339")]
-    created_at: OffsetDateTime,
+    completed_at: OffsetDateTime,
 }
 
-/// A change to the session of a completed attempt, which [`revise`]
-/// records in a revision of its result.
-pub(super) enum Change {
+impl AttemptResult {
+    /// The result with the entity tag of its revision.
+    pub(super) fn tagged(self) -> Tagged<Self> {
+        Tagged::new(entity_tag(self.attempt, self.revision), self)
+    }
+}
+
+/// What changed the session of a completed attempt, which [`revise`] records
+/// in a revision of its result.
+pub(super) enum RevisedBy {
     /// A client supplied the scores `scores`, which `scorer` gave, one of
     /// them in the place of a score supplied before when `corrected` holds.
     ExternalScore {
@@ -314,24 +331,24 @@ pub(super) enum Change {
     },
 }
 
-impl Change {
+impl RevisedBy {
     /// Why the revision recording the change is made.
     fn reason(&self) -> RevisionReason {
         match self {
-            Change::ExternalScore {
+            RevisedBy::ExternalScore {
                 corrected: false, ..
             } => RevisionReason::ExternalScore,
-            Change::ExternalScore {
+            RevisedBy::ExternalScore {
                 corrected: true, ..
             } => RevisionReason::ExternalScoreCorrected,
-            Change::Rescoring { .. } => RevisionReason::Rescored,
+            RevisedBy::Rescoring { .. } => RevisionReason::Rescored,
         }
     }
 
     /// The change as a revision stores it.
     fn stored(self) -> StoredChange {
         match self {
-            Change::ExternalScore {
+            RevisedBy::ExternalScore {
                 scorer,
                 explanation,
                 scores,
@@ -341,7 +358,7 @@ impl Change {
                 explanation,
                 scores,
             },
-            Change::Rescoring {
+            RevisedBy::Rescoring {
                 items,
                 test_version,
             } => StoredChange::Rescoring {
@@ -356,91 +373,6 @@ impl Change {
             },
         }
     }
-}
-
-#[utoipa::path(
-    get,
-    path = "/attempts/{attempt}/result",
-    operation_id = "get_result",
-    tag = "results",
-    summary = "Retrieve an attempt's result",
-    description = "The result of a completed attempt, as of its current revision: the test's outcomes and, for each \
-                   item presented, its outcomes, the candidate's responses and comment, its template values, the \
-                   number of attempts, and the duration; the outcomes of each item given and never opened; and the \
-                   PNP document the attempt was started with.",
-    params(("attempt" = AttemptId, Path, description = "The attempt")),
-    responses(
-        (status = 200, description = "The result", body = AttemptResult),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, an identifier of another type, or an attempt not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ApiCredentialProblems,
-    ),
-    security(("api_credential" = ["results:read"])),
-)]
-pub(crate) async fn get(
-    credential: Credential,
-    State(cache): State<Arc<ContentCache>>,
-    attempt: Result<Path<String>, PathRejection>,
-) -> Result<Json<AttemptResult>, ApiError> {
-    credential.require(Scope::ResultsRead)?;
-    let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
-    let (mut transaction, _) =
-        begin_reading(&credential.database, &cache, (credential.tenant, id)).await?;
-    let result = load(&mut transaction, id, None).await?;
-    transaction.commit().await?;
-    Ok(Json(result.ok_or_else(|| not_found(id))?))
-}
-
-/// The path of a revision of an attempt's result.
-#[derive(Debug, Deserialize)]
-pub(crate) struct RevisionPath {
-    attempt: String,
-    revision: String,
-}
-
-#[utoipa::path(
-    get,
-    path = "/attempts/{attempt}/result/revisions/{revision}",
-    operation_id = "get_result_revision",
-    tag = "results",
-    summary = "Retrieve a revision of an attempt's result",
-    description = "The result of a completed attempt as of one of its revisions, from the first, written at \
-                   completion, to the current one, which the result gives. A revision never changes.",
-    params(
-        ("attempt" = AttemptId, Path, description = "The attempt"),
-        ("revision" = u32, Path, minimum = 1, description = "The revision's number, counted from 1")
-    ),
-    responses(
-        (status = 200, description = "The result as of the revision", body = AttemptResult),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt or revision, an identifier of another type, or an attempt not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ApiCredentialProblems,
-    ),
-    security(("api_credential" = ["results:read"])),
-)]
-pub(crate) async fn get_revision(
-    credential: Credential,
-    State(cache): State<Arc<ContentCache>>,
-    path: Result<Path<RevisionPath>, PathRejection>,
-) -> Result<Json<AttemptResult>, ApiError> {
-    credential.require(Scope::ResultsRead)?;
-    let Path(RevisionPath { attempt, revision }) = path?;
-    let id: AttemptId = provatia_api::from_path(&attempt)?;
-    let missing = || {
-        ApiError::not_found(format!(
-            "the result of the attempt {id} has no revision {revision}"
-        ))
-    };
-    let number: i32 = revision
-        .parse()
-        .ok()
-        .filter(|number| *number > 0)
-        .ok_or_else(missing)?;
-    let (mut transaction, _) =
-        begin_reading(&credential.database, &cache, (credential.tenant, id)).await?;
-    let result = load(&mut transaction, id, Some(number)).await?;
-    transaction.commit().await?;
-    Ok(Json(result.ok_or_else(missing)?))
 }
 
 /// Stores the result of `attempt`, just completed by `actor`, recording
@@ -458,8 +390,9 @@ pub(super) async fn insert(
     let status = recorded.status;
     let id = ResultId::generate();
     sqlx::query(
-        "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 1)",
+        "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision,
+                              completed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8)",
     )
     .bind(tenant.uuid())
     .bind(id.uuid())
@@ -468,6 +401,7 @@ pub(super) async fn insert(
     .bind(&attempt.record.candidate)
     .bind(attempt.record.preview)
     .bind(status)
+    .bind(attempt.record.now)
     .execute(&mut **transaction)
     .await?;
     insert_revision(
@@ -477,6 +411,7 @@ pub(super) async fn insert(
         1,
         RevisionReason::Completion,
         &recorded,
+        Some(&presented_items(attempt, presented)?),
     )
     .await?;
     let state =
@@ -498,32 +433,6 @@ pub(super) async fn insert(
         });
     }
     Ok(recorded)
-}
-
-/// Stores what `recorded` holds as the revision `revision` of the result
-/// `id`, made for `reason`.
-async fn insert_revision(
-    transaction: &mut Transaction,
-    tenant: TenantId,
-    id: ResultId,
-    revision: i32,
-    reason: RevisionReason,
-    recorded: &Recorded,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "INSERT INTO result_revisions (tenant_id, result_id, revision, reason, status, content, items)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
-    )
-    .bind(tenant.uuid())
-    .bind(id.uuid())
-    .bind(revision)
-    .bind(reason)
-    .bind(recorded.status)
-    .bind(sqlx::types::Json(&recorded.content))
-    .bind(sqlx::types::Json(&recorded.items))
-    .execute(&mut **transaction)
-    .await?;
-    Ok(())
 }
 
 /// Deletes the results of `attempts`, with every revision of them.
@@ -548,8 +457,8 @@ pub(super) async fn delete(
 
 /// Writes a revision of the result of `attempt`, completed, whose session
 /// `change` has just altered, as `actor`, recording the items at the plan
-/// indexes `presented` marks; and records `result.finalized` when the
-/// revision makes the result final, and `result.revised` otherwise. A
+/// indexes `presented` marks that it changed; and records `result.finalized`
+/// when the revision makes the result final, and `result.revised` otherwise. A
 /// rescoring that leaves the outcomes, and what the result says of them, as
 /// they were, as one with an item the candidate was never given, writes
 /// nothing.
@@ -557,25 +466,26 @@ pub(super) async fn revise(
     transaction: &mut Transaction,
     attempt: &AttemptSession,
     presented: &[bool],
-    change: Change,
+    change: RevisedBy,
     actor: EventActor,
 ) -> Result<(), ApiError> {
     // The attempt's record is locked, so no other change writes its result.
-    let current: Option<Current> = sqlx::query_as(
-        "SELECT r.result_id, r.revision, r.status, v.content, v.items
+    let current: Option<Current> = sqlx::query_as(concat!(
+        "SELECT r.result_id, r.revision, r.status, v.content, ",
+        items_as_of_revision!(),
+        " AS items
          FROM results r JOIN result_revisions v USING (tenant_id, result_id)
          WHERE r.attempt_id = $1 AND v.revision = r.revision",
-    )
+    ))
     .bind(attempt.record.id.uuid())
     .fetch_optional(&mut **transaction)
     .await?;
     let current = current
         .ok_or_else(|| ApiError::unusable_stored("result", "a completed attempt has no result"))?;
+    let was_final = current.recorded.status == ResultStatus::Final;
     let mut recorded = recorded_of(attempt, presented)?;
-    if matches!(change, Change::Rescoring { .. })
-        && recorded.outcomes() == current.recorded.outcomes()
-        && recorded.remarks_as(&current.recorded)
-    {
+    let is_changed = recorded.keep_changes_from(current.recorded);
+    if matches!(change, RevisedBy::Rescoring { .. }) && !is_changed {
         return Ok(());
     }
     let reason = change.reason();
@@ -590,6 +500,7 @@ pub(super) async fn revise(
         revision,
         reason,
         &recorded,
+        None,
     )
     .await?;
     sqlx::query("UPDATE results SET status = $2, revision = $3 WHERE result_id = $1")
@@ -598,7 +509,7 @@ pub(super) async fn revise(
         .bind(revision)
         .execute(&mut **transaction)
         .await?;
-    let kind = if status == ResultStatus::Final && current.recorded.status != ResultStatus::Final {
+    let kind = if status == ResultStatus::Final && !was_final {
         EventType::ResultFinalized
     } else {
         EventType::ResultRevised
@@ -625,6 +536,27 @@ pub(super) fn not_found(attempt: AttemptId) -> ApiError {
     ))
 }
 
+/// The entity tag of the result of `attempt` as of `revision`, on which scores
+/// are supplied: every change of a result is a revision.
+fn entity_tag(attempt: AttemptId, revision: i32) -> EntityTag {
+    EntityTag::of_value(&(attempt, revision))
+}
+
+/// The entity tag of the result of `attempt` as of its current revision.
+pub(super) async fn load_entity_tag(
+    transaction: &mut Transaction,
+    attempt: AttemptId,
+) -> Result<EntityTag, ApiError> {
+    let revision: Option<i32> =
+        sqlx::query_scalar("SELECT revision FROM results WHERE attempt_id = $1")
+            .bind(attempt.uuid())
+            .fetch_optional(&mut **transaction)
+            .await?;
+    revision
+        .map(|revision| entity_tag(attempt, revision))
+        .ok_or_else(|| not_found(attempt))
+}
+
 /// The result of `attempt` as of `revision`, or of its current revision
 /// when `None`; `None` when the attempt has no result or the result no
 /// such revision.
@@ -634,7 +566,7 @@ pub(super) async fn load(
     revision: Option<i32>,
 ) -> Result<Option<AttemptResult>, ApiError> {
     let row: Option<ResultRow> = sqlx::query_as(select_results!(
-        "v.items",
+        "TRUE",
         "WHERE r.attempt_id = $1 AND v.revision = coalesce($2, r.revision)"
     ))
     .bind(attempt.uuid())
@@ -642,4 +574,32 @@ pub(super) async fn load(
     .fetch_optional(&mut **transaction)
     .await?;
     row.map(ResultRow::result).transpose()
+}
+
+/// Stores what `recorded` holds as the revision `revision` of the result
+/// `id`, made for `reason`, the first with the items `presented`.
+async fn insert_revision(
+    transaction: &mut Transaction,
+    tenant: TenantId,
+    id: ResultId,
+    revision: i32,
+    reason: RevisionReason,
+    recorded: &Recorded,
+    presented: Option<&[StoredItem]>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO result_revisions (tenant_id, result_id, revision, reason, status, content, items, presented)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+    )
+    .bind(tenant.uuid())
+    .bind(id.uuid())
+    .bind(revision)
+    .bind(reason)
+    .bind(recorded.status)
+    .bind(sqlx::types::Json(&recorded.content))
+    .bind(sqlx::types::Json(&recorded.items))
+    .bind(presented.map(sqlx::types::Json))
+    .execute(&mut **transaction)
+    .await?;
+    Ok(())
 }

@@ -38,7 +38,7 @@ use super::objects::{self, ContentObject};
 use super::roots;
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiError, ContentTurnProblems, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentKind, RootId, TenantId};
 use crate::storage::{AssetObject, MAX_UPLOAD_BYTES, Naming, Storage, UPLOAD_PART_BYTES};
@@ -117,7 +117,7 @@ pub(crate) struct Import {
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The package or the idempotency key is invalid: `invalid_content`, `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ContentTurnProblems,
+        ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
 )]

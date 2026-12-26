@@ -32,7 +32,7 @@ use super::{
 };
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiError, Code, ContentTurnProblems, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, TenantId, TestId};
 use crate::storage::Storage;
@@ -86,7 +86,7 @@ impl Default for DocumentTurns {
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/xml`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The root, path, idempotency key, or document is invalid, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ContentTurnProblems,
+        ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
 )]
@@ -145,7 +145,7 @@ pub(crate) struct FollowsQuery {
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/xml`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The root, path, `follows`, idempotency key, or document is invalid, the document is of another kind or declares another QTI identifier, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ContentTurnProblems,
+        ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
 )]

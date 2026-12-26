@@ -2,7 +2,7 @@
 //! from, Create Session when it enters an adaptive section and Submit
 //! Results when a stage is exhausted, and the calls that end what receives
 //! no further results, End Session and End Section; and when a call that
-//! failed is due again. The worker of `crate::attempts::engine_calls` sends
+//! failed is due again. The worker of `crate::attempts::background::engine_calls` sends
 //! them.
 
 use provatia_qti::Identifier;
@@ -141,6 +141,26 @@ pub(crate) async fn insert_claimed(
         .await?
         .expect("a call queued with a claim returns its claim");
     Ok(Lease::of(QUEUE, (tenant, row), held))
+}
+
+/// Makes the calls of `delivery` that wait after a failure due at once, since
+/// its credentials were given anew. A call that a worker is ending is left to
+/// it, and to what it decides of the next try.
+pub(crate) async fn retry(
+    transaction: &mut Transaction,
+    delivery: DeliveryId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE cat_engine_calls SET due_at = now(), claimed_until = NULL
+         WHERE call_id IN (SELECT call_id FROM cat_engine_calls
+                           WHERE delivery_id = $1 AND (failures > 0 OR processing_failures > 0)
+                           FOR UPDATE SKIP LOCKED)",
+    )
+    .bind(delivery.uuid())
+    .execute(&mut **transaction)
+    .await?;
+    transaction.wake_worker_after_commit();
+    Ok(())
 }
 
 /// Deletes the calls `attempts` await stages from.
@@ -282,8 +302,6 @@ pub(crate) struct Call {
     pub(crate) engine_session: Option<String>,
     pub(crate) session_state: Option<String>,
     pub(crate) item_results: Option<Value>,
-    /// The attempt's PNP document, which Create Session sends.
-    pub(crate) pnp_document: Option<String>,
     /// How many times in a row it has failed, and when it first failed.
     pub(crate) failures: i32,
     pub(crate) first_failed_at: Option<OffsetDateTime>,
@@ -296,17 +314,20 @@ impl Call {
     }
 }
 
-/// The call `call`, if it is still queued.
+/// The call `call`, if it is still queued, with the credentials that its
+/// delivery holds for the engine now, or those it was queued with once the
+/// delivery is gone or while it is being created.
 pub(crate) async fn load(
     transaction: &mut Transaction,
     call: Uuid,
 ) -> Result<Option<Call>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT c.operation, c.delivery_id, c.engine, c.credentials, c.engine_section, c.attempt_id,
-                c.section, c.engine_session, c.session_state, c.item_results, a.pnp_document,
-                c.failures, c.first_failed_at
+        "SELECT c.operation, c.delivery_id, c.engine, coalesce(e.credentials, c.credentials) AS credentials,
+                c.engine_section, c.attempt_id, c.section, c.engine_session, c.session_state,
+                c.item_results, c.failures, c.first_failed_at
          FROM cat_engine_calls c
-             LEFT JOIN attempts a ON a.tenant_id = c.tenant_id AND a.attempt_id = c.attempt_id
+             LEFT JOIN delivery_cat_engines e ON e.tenant_id = c.tenant_id
+                                                 AND e.delivery_id = c.delivery_id AND e.engine = c.engine
          WHERE c.call_id = $1",
     )
     .bind(call)

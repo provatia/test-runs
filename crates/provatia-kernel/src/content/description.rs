@@ -22,12 +22,12 @@ use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
 
 use super::creation::DocumentTurns;
 use super::documents::Document;
-use super::item_summary::KeyFault;
+use super::item_summary::{AnswerScores, KeyFault};
 use super::references::{self, Referenced};
 use super::versions::{self, VersionPath};
 use super::{Location, interactions, parts};
 use crate::api::blocking;
-use crate::api::problem::{ApiError, ContentTurnProblems, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TestId};
 use crate::tenancy::authentication::Credential;
@@ -118,6 +118,11 @@ pub(crate) struct ContentDescription {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     key_fault: Option<KeyFault>,
+    /// What one answer to an item gives its `SCORE`, such as an option chosen
+    /// or a gap filled: one range, or several, each once, where parts of the
+    /// item score otherwise; empty where its document does not show it, and
+    /// for content of another kind.
+    answer_scores: Vec<AnswerScores>,
     /// Each response variable of an item whose key no candidate can give, in
     /// document order.
     unmatched_keys: Vec<UnmatchedKeyDescription>,
@@ -155,7 +160,10 @@ pub(crate) struct ContentDescription {
     /// document uses, those of the documents it refers to left to theirs.
     features: Vec<Feature>,
     /// Each use in its document of an element whose behaviour QTI leaves to
-    /// a vendor, in document order.
+    /// a vendor, in document order, and then the first in each item and
+    /// section document that a test version pins, or that a section
+    /// document's references name, in the order of their paths. No test that
+    /// leads to one is delivered.
     vendor_extensions: Vec<VendorExtensionDescription>,
     /// The test parts and sections of a test, with their time limits;
     /// absent for another kind of content.
@@ -193,6 +201,12 @@ impl ContentDescription {
         };
         let (adaptive_sections, questions) =
             sections.map_or_default(|sections| (sections.adaptive_sections, sections.questions));
+        let vendor_extensions = extensions
+            .into_iter()
+            .filter_map(|extension| {
+                VendorExtensionDescription::of(&location.path, &description.title, extension)
+            })
+            .collect();
         let adaptive_sections = adaptive_sections
             .into_iter()
             .map(|section| AdaptiveSectionDescription {
@@ -207,6 +221,7 @@ impl ContentDescription {
             root: location.root,
             path: location.path,
             key_fault: None,
+            answer_scores: Vec::new(),
             unmatched_keys: Vec::new(),
             companion_materials: Vec::new(),
             outcomes: description
@@ -223,19 +238,7 @@ impl ContentDescription {
             plays_sound: description.plays_sound,
             adaptive_sections,
             features: features.into_iter().map(Feature).collect(),
-            // Every stored document was read from its text, which gives
-            // each extension the position it was read from.
-            vendor_extensions: extensions
-                .into_iter()
-                .filter_map(|extension| {
-                    let position = extension.location.position()?;
-                    Some(VendorExtensionDescription {
-                        kind: VendorExtensionKind(extension.kind),
-                        line: position.line(),
-                        column: position.column(),
-                    })
-                })
-                .collect(),
+            vendor_extensions,
             structure: structure.map(TestStructureDescription::from),
             items: Vec::new(),
             questions,
@@ -249,7 +252,7 @@ impl ContentDescription {
     operation_id = "describe_content_version",
     tag = "content",
     summary = "Describe a version of a content object",
-    description = "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, the features of the QTI 3 Conformance Certification Guide it uses, and its uses of elements whose behaviour QTI leaves to a vendor.",
+    description = "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, the features of the QTI 3 Conformance Certification Guide it uses, and its uses of elements whose behaviour QTI leaves to a vendor, with the first of each document that a test pins or a section document refers to.",
     params(
         ("content" = ContentId, Path, description = "The content object"),
         ("version" = u32, Path, minimum = 1, description = "The version's number, counted from 1")
@@ -259,7 +262,7 @@ impl ContentDescription {
         (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such content object or version, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The version is of a section document that takes too much memory with what it leads to: `invalid_content`, naming it in `errors`; or the query holds a parameter that the endpoint does not take: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ContentTurnProblems,
+        ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),
 )]
@@ -294,6 +297,7 @@ async fn read(credential: &Credential, path: VersionPath) -> Result<ContentDescr
                 let description = item.describe();
                 Ok(ContentDescription {
                     key_fault: KeyFault::of(&item),
+                    answer_scores: AnswerScores::of(&item),
                     unmatched_keys: unmatched_keys(&item),
                     companion_materials: companion_materials(&item),
                     ..ContentDescription::new(id.kind, location, description, features, extensions)
@@ -348,6 +352,7 @@ async fn describe_test(
         let items: BTreeMap<&Identifier, &str> = referenced
             .items
             .values()
+            .map(|item| &item.description)
             .map(|item| (&item.identifier, item.title.as_str()))
             .collect();
         let items = items
@@ -357,16 +362,21 @@ async fn describe_test(
                 title: title.to_owned(),
             })
             .collect();
+        let plays_sound = description.plays_sound || referenced.plays_sound;
+        let mut described = ContentDescription::new(
+            ContentKind::Test,
+            location.clone(),
+            description,
+            features,
+            extensions,
+        );
+        described
+            .vendor_extensions
+            .extend(extensions_in(&referenced));
         Ok(ContentDescription {
-            plays_sound: description.plays_sound || referenced.plays_sound,
+            plays_sound,
             items,
-            ..ContentDescription::new(
-                ContentKind::Test,
-                location.clone(),
-                description,
-                features,
-                extensions,
-            )
+            ..described
         })
     })
     .await
@@ -392,13 +402,17 @@ async fn describe_section(
             |document, href| documents.section(document, href),
         );
         let (features, extensions) = (section.conformance_features(), section.vendor_extensions());
-        Ok(ContentDescription::new(
+        let mut described = ContentDescription::new(
             ContentKind::Section,
             location.clone(),
             description,
             features,
             extensions,
-        ))
+        );
+        described
+            .vendor_extensions
+            .extend(extensions_in(&referenced));
+        Ok(described)
     })
     .await
 }
@@ -498,6 +512,10 @@ struct AdaptiveSectionDescription {
 struct TestStructureDescription {
     /// The test's own time limits.
     time_limits: TimeLimitsSeconds,
+    /// Whether a review can show the solution of any of its questions: the
+    /// item session control in force for it has `allow-review` and
+    /// `show-solution` true.
+    shows_solutions: bool,
     /// Its test parts.
     parts: Vec<PartStructureDescription>,
 }
@@ -506,6 +524,7 @@ impl From<TestStructure> for TestStructureDescription {
     fn from(structure: TestStructure) -> Self {
         Self {
             time_limits: structure.time_limits.into(),
+            shows_solutions: structure.shows_solutions,
             parts: structure.parts.into_iter().map(Into::into).collect(),
         }
     }
@@ -621,10 +640,51 @@ impl From<SectionStructure> for SectionStructureDescription {
 struct VendorExtensionDescription {
     /// The element.
     kind: VendorExtensionKind,
-    /// The line it is at, counted from 1.
+    /// The path within the root of the document that holds it.
+    path: String,
+    /// The title of that document.
+    title: String,
+    /// The line it is at in that document, counted from 1.
     line: usize,
     /// The column it is at, counted from 1 in characters.
     column: usize,
+}
+
+impl VendorExtensionDescription {
+    /// The description of `extension` in the document at `path` titled
+    /// `title`. Every stored document was read from its text, which gives
+    /// each extension the position it was read from.
+    fn of(path: &str, title: &str, extension: VendorExtension) -> Option<Self> {
+        let position = extension.location.position()?;
+        Some(Self {
+            kind: VendorExtensionKind(extension.kind),
+            path: path.to_owned(),
+            title: title.to_owned(),
+            line: position.line(),
+            column: position.column(),
+        })
+    }
+}
+
+/// The first vendor-defined extension of each document that `referenced`
+/// holds, in the order of their paths.
+fn extensions_in(referenced: &Referenced) -> Vec<VendorExtensionDescription> {
+    let sections = referenced.sections.iter().map(|(path, held)| {
+        let extension = held.section.vendor_extensions().first().copied();
+        (path, held.section.title.as_str(), extension)
+    });
+    let items = referenced
+        .items
+        .iter()
+        .map(|(path, item)| (path, item.description.title.as_str(), item.vendor_extension));
+    let mut extensions: Vec<_> = sections
+        .chain(items)
+        .filter_map(|(path, title, extension)| {
+            VendorExtensionDescription::of(path, title, extension?)
+        })
+        .collect();
+    extensions.sort_by(|one, other| one.path.cmp(&other.path));
+    extensions
 }
 
 /// An outcome variable as declared.
@@ -720,7 +780,7 @@ impl<'r> ByReference<'r> {
     fn item(&self, document: Option<&str>, href: &str) -> Option<&'r Description> {
         let resolved = resolve_href(document.unwrap_or(self.path), href)?;
         let held = self.referenced.items.get(resolved.as_str())?;
-        Some(held.as_ref())
+        Some(&held.description)
     }
 
     /// The section document the reference `href` of `document` names, with
