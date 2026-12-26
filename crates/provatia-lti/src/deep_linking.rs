@@ -262,7 +262,6 @@ mod tests {
         Platform {
             issuer: "https://platform.example".to_owned(),
             client_id: "tool-1".to_owned(),
-            deployment_ids: vec!["deployment-1".to_owned()],
             key_set_url: url("jwks"),
             authorization_url: url("authorize"),
             token_url: url("token"),

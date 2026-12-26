@@ -140,6 +140,29 @@ CREATE INDEX examinations_closed ON examinations (organization_id, closed_at, ex
 
 CALL provatia_isolate('examinations');
 
+-- An examination that is deleted while rows of it are left, in whose name, and
+-- whether its retention had passed, so that the candidate records it leaves
+-- go too. No statement of the organisation finds the examination from then
+-- on, which the queue deletes last, after its entries
+-- (`examinations/deletion.rs`).
+CREATE TABLE examination_deletions (
+    organization_id uuid    NOT NULL,
+    examination_id  uuid    NOT NULL,
+    expired         boolean NOT NULL,
+    actor           text    NOT NULL CHECK (actor IN ('staff_member', 'platform_credential')),
+    actor_id        uuid    NOT NULL,
+    PRIMARY KEY (organization_id, examination_id),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE
+);
+
+CALL provatia_isolate('examination_deletions');
+
+GRANT SELECT, INSERT, DELETE ON examination_deletions TO provatia_platform_organization;
+
+-- An array, which a statement reads once, however many examinations it reads.
+CREATE POLICY not_deleted ON examinations AS RESTRICTIVE TO provatia_platform_organization
+    USING (examination_id <> ALL (ARRAY(SELECT examination_id FROM examination_deletions)));
+
 -- A score board names no organisation, so the directory role finds the
 -- organisation of an examination whose board is on, and reads nothing else
 -- of it.
@@ -269,10 +292,11 @@ GRANT SELECT, INSERT, DELETE,
     ON entries TO provatia_platform_organization;
 
 -- An assignment of a staff member to an examination, or to one room of it,
--- which an administrator gives: in an examination one of whose entries has
--- a room, an invigilator or a coordinator who is not an administrator acts
--- on and reads the entries their assignments cover alone. An empty room
--- stands for the whole examination.
+-- which an administrator gives, or the creation of the examination: in an
+-- examination one of whose entries has a room, an invigilator or a
+-- coordinator who is not an administrator acts on and reads the entries
+-- their assignments cover alone. An empty room stands for the whole
+-- examination.
 CREATE TABLE staff_assignments (
     organization_id uuid NOT NULL,
     staff_member_id uuid NOT NULL,
@@ -367,27 +391,9 @@ CREATE POLICY access_code_lookup ON entries FOR SELECT TO provatia_platform_dire
 GRANT SELECT (organization_id, entry_id, access_code_digest) ON entries
     TO provatia_platform_directory;
 
--- The count of the entries waiting over every organisation, read in one
--- statement whatever the number of organisations and of entries that wait no
--- longer. Its function runs as the role provatia_platform_metrics, which a
--- policy lets read the entries, and returns a number alone, with no row of an
--- organisation. The examinations of an organisation with an entry waiting
--- are listed a page at a time through the same index.
-
+-- The examinations of an organisation with an entry waiting are listed a page
+-- at a time through this index.
 CREATE INDEX entries_waiting ON entries (organization_id, examination_id) WHERE state = 'waiting';
-
-CREATE POLICY metrics ON entries FOR SELECT TO provatia_platform_metrics USING (true);
-GRANT SELECT (state) ON entries TO provatia_platform_metrics;
-
-CREATE FUNCTION provatia_platform_entries_waiting() RETURNS bigint
-    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
-    AS $$ SELECT count(*) FROM public.entries WHERE state = 'waiting' $$;
-
-GRANT CREATE ON SCHEMA public TO provatia_platform_metrics;
-ALTER FUNCTION provatia_platform_entries_waiting() OWNER TO provatia_platform_metrics;
-REVOKE CREATE ON SCHEMA public FROM provatia_platform_metrics;
-REVOKE ALL ON FUNCTION provatia_platform_entries_waiting() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION provatia_platform_entries_waiting() TO provatia_platform_directory;
 
 -- The move of an entry to another examination, with its reason, as a
 -- candidate taken ill is moved to a make-up examination: the entry withdrawn,
@@ -443,10 +449,11 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- candidate started since. started_at is when the kernel started it, by whose
 -- order the entry's attempts are numbered, and grants_breaks whether the PNP
 -- document it was started with grants its candidate breaks, which are read
--- from the kernel as it is completed. It is open until completed_at,
--- when the kernel's event that it is completed was applied, and its result
--- awaits a score until finalized_at, when the event that it is final was,
--- and is NULL again while a rescoring leaves it awaiting one.
+-- from the kernel as it is completed. It is open while completed_at is NULL,
+-- which the kernel's event that it is completed sets to the moment it completed,
+-- and a move of its entry to its own time. Its result awaits a score until
+-- finalized_at, when the event that it is final was applied, and is NULL again
+-- while a rescoring leaves it awaiting one.
 -- completed_by is what completed it: its candidate, a request to the kernel,
 -- as of a termination, a move, or a close, the end of its time, or the end of
 -- its examination; NULL until then, and where the kernel deleted the event
@@ -573,14 +580,16 @@ GRANT SELECT, INSERT, DELETE, UPDATE (due_at, counted_to, counted, least_right) 
 
 -- The event that an access code made an entry wait, that it was admitted, or
 -- that it was refused, kept with the entry, whose record lists it after the
--- event log has let it go.
+-- event log has let it go. The time is that of the insertion, as of a
+-- withdrawal and a move: by the time its transaction began, a request that
+-- waited for another would stand before it in the record.
 CREATE TABLE admission_records (
     organization_id uuid        NOT NULL,
     entry_id        uuid        NOT NULL,
     sequence        bigint      GENERATED ALWAYS AS IDENTITY,
     type            text        NOT NULL CHECK (type IN (
                                     'entry.waiting', 'entry.admitted', 'entry.refused')),
-    occurred_at     timestamptz NOT NULL DEFAULT now(),
+    occurred_at     timestamptz NOT NULL DEFAULT clock_timestamp(),
     actor           text        NOT NULL,
     actor_id        uuid,
     attempt_id      text,

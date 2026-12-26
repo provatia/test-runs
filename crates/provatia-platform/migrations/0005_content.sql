@@ -49,6 +49,7 @@ CREATE TABLE question_sets (
     question_set    jsonb            NOT NULL,
     item_versions   integer[]        NOT NULL,
     points          double precision,
+    answer_points   jsonb            NOT NULL,
     PRIMARY KEY (organization_id, section_id, version)
 );
 

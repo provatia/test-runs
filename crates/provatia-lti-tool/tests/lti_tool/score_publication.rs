@@ -27,6 +27,7 @@ use time::OffsetDateTime;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 
+use crate::registrations::printed;
 use crate::support::{
     KERNEL, REFUSED_CREDENTIAL, ResultStatus, UNUSED_CREDENTIAL, advance, command, kernel,
     kernel_answering, kernel_with_status, problem, record_attempt, served_description,
@@ -415,6 +416,49 @@ async fn a_score_the_score_service_refuses_is_deleted_with_a_warning() {
     assert_eq!(failures, Vec::<i32>::new());
     assert_eq!(score_service.bodies("/lineitems/link-1/scores").len(), 1);
     assert_eq!(message, "a score is refused and not published");
+}
+
+/// The log names a registration by its number, since several may have one
+/// issuer, as those of all institutions at Canvas do.
+///
+/// lti/personal-data#Learner of a score that was refused
+#[tokio::test]
+async fn an_operator_finds_the_learner_of_an_attempt_whose_refused_score_is_logged() {
+    let logs = LogCapture::start();
+    let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
+    let score_service = StandIn::start(StatusCode::BAD_REQUEST, "text/plain", "").await;
+    let line_item = score_service.url().join("lineitems/link-1").expect("a URL");
+    let (tool, registration) = pending(kernel.url().as_str(), Some(line_item.as_str())).await;
+    tool.register_platform_again(UNUSED_CREDENTIAL).await;
+    let issuer = tool.platform.issuer();
+    let follower = follow(&tool, registration).await;
+    let record = logs
+        .record(|record| {
+            record["issuer"] == issuer
+                && record["message"] == "a score is refused and not published"
+        })
+        .await;
+    stop(follower).await;
+    assert!(!record.to_string().contains("learner-1"), "{record}");
+
+    let platform = |arguments: &[&str]| {
+        let arguments = [&["platform"], arguments].concat();
+        printed(&tool.run(env!("CARGO_BIN_EXE_provatia-lti-tool"), &arguments))
+    };
+    let listed = platform(&["list"]);
+    let named = listed
+        .iter()
+        .find(|listed| listed["registration"] == record["registration"])
+        .expect("the registration that the record names");
+    let client_id = named["client_id"].as_str().expect("a client identifier");
+    let exported = platform(&["export", "--issuer", &issuer, "--client-id", client_id]);
+
+    let [learner] = exported.as_slice() else {
+        panic!("one attempt: {exported:?}");
+    };
+    assert_eq!(learner["attempt"], record["attempt"]);
+    assert_eq!(learner["subject"], "learner-1");
+    assert_eq!(learner["line_items"], json!([line_item.as_str()]));
 }
 
 /// lti/score-publication#Score service that takes no access token

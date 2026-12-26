@@ -21,7 +21,7 @@ use std::fmt;
 use thiserror::Error;
 use utoipa::ToSchema;
 
-use provatia_kernel_client::{Attempt, AttemptId, CandidateId, DeliveryId};
+use provatia_kernel_client::{Attempt, AttemptId, CandidateId, DeliveryId, TestId};
 use provatia_qti::pnp::PnpDocument;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
@@ -317,7 +317,7 @@ pub(crate) struct Followed {
     /// examination lets its candidates read them.
     pub(crate) results_readable: bool,
     /// What the examination lets its candidates read once their result is
-    /// released.
+    /// released, without the solutions where its test shows none.
     pub(crate) candidates_read: CandidatesRead,
     /// Who admits the examination's entries, whom a candidate whose details
     /// are not theirs tells.
@@ -437,7 +437,7 @@ pub(crate) struct EndedEntryToken {
     /// Whether the examination admits no entry to a new attempt by now.
     pub(crate) admission_closed: bool,
     /// What the examination lets its candidates read once their result is
-    /// released.
+    /// released, without the solutions where its test shows none.
     pub(crate) candidates_read: CandidatesRead,
     /// Whether the examination is taken in Safe Exam Browser, which the
     /// page of a completed attempt offers to leave.
@@ -447,6 +447,10 @@ pub(crate) struct EndedEntryToken {
     /// The languages the candidate's PNP document asks an interface to use,
     /// in order.
     pub(crate) interface_languages: Vec<String>,
+    /// The test and its version, which may show no solutions.
+    #[serde(skip)]
+    #[schema(ignore)]
+    test: (TestId, u32),
 }
 
 /// What an entry token reads.
@@ -504,6 +508,7 @@ pub(crate) async fn read_of(
             safe_exam_browser: examination.settings.safe_exam_browser,
             organization_name,
             interface_languages: interface_languages(document.as_ref()),
+            test: examination.settings.tested(),
         })
     }))
 }

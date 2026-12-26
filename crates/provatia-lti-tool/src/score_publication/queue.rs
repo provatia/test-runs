@@ -13,9 +13,10 @@ use time::OffsetDateTime;
 
 use super::Unrecorded;
 use super::results::ResultRevision;
+use crate::attempts;
 use crate::database::registration_transaction;
 use crate::id::RegistrationId;
-use crate::launch::{attempts, starts};
+use crate::starts;
 
 /// When a score whose publication failed is tried again
 /// (`specs/lti/score-publication` "Learning platform temporarily

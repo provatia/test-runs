@@ -12,9 +12,9 @@ use sqlx::PgPool;
 use super::queue;
 use super::results::ResultRevision;
 use super::{FollowError, REQUESTS_AT_ONCE, Unrecorded, unrecorded};
+use crate::attempts;
 use crate::id::RegistrationId;
-use crate::launch::attempts;
-use crate::launch::starts::Starts;
+use crate::starts::Starts;
 
 /// What the kernel holds of an attempt.
 enum Held {

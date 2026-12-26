@@ -406,6 +406,10 @@ pub(crate) enum Code {
     /// The candidate may read no result of the entry: none is released, or
     /// the examination lets its candidates read none.
     ResultsNotReleased,
+    /// The examination issues no score reports.
+    ReportsOff,
+    /// The report holds letters that none of the fonts of the documents has.
+    ReportNotPrintable,
     /// The examination lets its candidates read their score alone, so none
     /// reviews an attempt.
     AttemptNotReviewable,
@@ -442,6 +446,9 @@ pub(crate) enum Code {
     /// An attempt of the entry has started, and the operation needs none to
     /// have.
     AttemptStarted,
+    /// The candidate has begun or ended an attempt of the entry since the
+    /// client read it.
+    AttemptChanged,
     /// The entry has no open attempt to intervene in.
     NoOpenAttempt,
     /// The attempt is suspended already.
@@ -541,6 +548,9 @@ pub(crate) enum Code {
     ItemPoolMismatch,
     /// The examination would have more entries than there are entry numbers.
     TooManyEntries,
+    /// The examination, or its room, has more score reports than one document
+    /// holds.
+    TooManyReports,
     /// No entry of a published or closed examination has the access code,
     /// or its entry is withdrawn.
     #[expect(
@@ -603,6 +613,8 @@ impl Code {
             | Self::CohortScoringInProgress
             | Self::NoCohortScores
             | Self::ResultsNotReleased
+            | Self::ReportsOff
+            | Self::ReportNotPrintable
             | Self::ResultsReleased
             | Self::AttemptNotReviewable
             | Self::ResultChosen
@@ -616,6 +628,7 @@ impl Code {
             | Self::EntryWaiting
             | Self::AttemptOpen
             | Self::AttemptStarted
+            | Self::AttemptChanged
             | Self::NoOpenAttempt
             | Self::AttemptSuspended
             | Self::AttemptNotSuspended
@@ -655,6 +668,7 @@ impl Code {
             | Self::CatEngineRefused
             | Self::ItemPoolMismatch
             | Self::TooManyEntries
+            | Self::TooManyReports
             | Self::StartCodeWrong
             | Self::UnknownAccessCode => StatusCode::UNPROCESSABLE_ENTITY,
             Self::PreconditionRequired => StatusCode::PRECONDITION_REQUIRED,

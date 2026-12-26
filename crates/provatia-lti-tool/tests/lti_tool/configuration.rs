@@ -53,5 +53,6 @@ async fn serving_without_the_player_bundle_exits_with_status_2_naming_the_file()
         (configuration::PLAYER_DIRECTORY, env!("CARGO_MANIFEST_DIR")),
         (configuration::SECRET_KEY, SECRET_KEY),
     ];
-    assert_refused(&variables, "frame-script-hashes.json").await;
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/frame-script-hashes.json");
+    assert_refused(&variables, file).await;
 }

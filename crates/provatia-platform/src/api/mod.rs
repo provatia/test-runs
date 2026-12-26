@@ -6,6 +6,7 @@ pub(crate) mod change;
 pub(crate) mod completion;
 pub mod idempotency;
 pub(crate) mod kernel;
+pub(crate) mod parts;
 pub(crate) mod path_id;
 pub(crate) mod problem;
 pub(crate) mod session;

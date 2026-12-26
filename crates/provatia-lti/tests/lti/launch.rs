@@ -29,7 +29,6 @@ fn platform(key_set_url: &Url) -> Platform {
     Platform {
         issuer: ISSUER.to_owned(),
         client_id: CLIENT_ID.to_owned(),
-        deployment_ids: vec![DEPLOYMENT_ID.to_owned()],
         key_set_url: key_set_url.clone(),
         authorization_url: Url::parse("https://platform.example/authorize?realm=one")
             .expect("a URL"),
@@ -100,6 +99,19 @@ fn response(login: &PendingLogin, claims: &Value) -> AuthenticationResponse {
     }
 }
 
+/// What `response` to `login` gives at a tool that has registered
+/// [`DEPLOYMENT_ID`] alone.
+async fn complete(
+    login: PendingLogin,
+    platform: &Platform,
+    response: &AuthenticationResponse,
+    key_sets: &KeySetCache,
+) -> Result<Launch, LaunchError> {
+    let pending = login.complete(platform, response, key_sets).await?;
+    let is_registered = pending.deployment_id() == DEPLOYMENT_ID;
+    pending.complete(is_registered)
+}
+
 /// Begins a login and completes it with the claims the learning platform
 /// would sign, changed by `change`.
 async fn launch_with(change: impl FnOnce(&mut Value)) -> Result<Launch, LaunchError> {
@@ -110,9 +122,13 @@ async fn launch_with(change: impl FnOnce(&mut Value)) -> Result<Launch, LaunchEr
     let mut claims = claims(&login);
     change(&mut claims);
     let response = response(&login, &claims);
-    login
-        .complete(&platform, &response, &KeySetCache::new(http_client()))
-        .await
+    complete(
+        login,
+        &platform,
+        &response,
+        &KeySetCache::new(http_client()),
+    )
+    .await
 }
 
 #[test]
@@ -467,7 +483,7 @@ async fn an_id_token_signed_with_the_key_of_another_learning_platform_is_rejecte
         id_token: Some(others.sign(&claims(&login)).expect("a signed ID token")),
         ..response(&login, &claims(&login))
     };
-    let error = login.complete(&platform, &forged, &key_sets).await;
+    let error = complete(login, &platform, &forged, &key_sets).await;
     assert!(
         matches!(&error, Err(LaunchError::Token(VerificationError::UnknownKey(key_id))) if key_id == others.key_id()),
         "{error:?}"
@@ -484,14 +500,13 @@ async fn an_id_token_submitted_a_second_time_is_rejected() {
     let (_, first) = PendingLogin::begin(&platform, &initiation(), &redirect_uri());
     let (_, second) = PendingLogin::begin(&platform, &initiation(), &redirect_uri());
     let replayed = response(&first, &claims(&first));
-    first
-        .complete(&platform, &replayed, &key_sets)
+    complete(first, &platform, &replayed, &key_sets)
         .await
         .expect("the first submission is accepted");
 
     // The first login is consumed; the same response cannot complete another.
     let (_, third) = PendingLogin::begin(&platform, &initiation(), &redirect_uri());
-    let error = second.complete(&platform, &replayed, &key_sets).await;
+    let error = complete(second, &platform, &replayed, &key_sets).await;
     assert!(
         matches!(error, Err(LaunchError::StateMismatch)),
         "{error:?}"
@@ -502,7 +517,7 @@ async fn an_id_token_submitted_a_second_time_is_rejected() {
         state: third.state.clone(),
         ..replayed
     };
-    let error = third.complete(&platform, &resubmitted, &key_sets).await;
+    let error = complete(third, &platform, &resubmitted, &key_sets).await;
     assert!(
         matches!(error, Err(LaunchError::NonceMismatch)),
         "{error:?}"
@@ -575,9 +590,8 @@ async fn an_error_response_from_the_learning_platform_rejects_the_launch() {
         error: Some("login_required".to_owned()),
         error_description: Some("no session".to_owned()),
     };
-    let error = login
-        .complete(&platform, &response, &KeySetCache::new(http_client()))
-        .await;
+    let key_sets = KeySetCache::new(http_client());
+    let error = complete(login, &platform, &response, &key_sets).await;
     assert!(
         matches!(
             &error,

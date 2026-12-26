@@ -319,11 +319,7 @@ pub(crate) async fn follow(
                     && (entry.attempt_open || entry.examination_state != ExaminationState::Closed)
         );
         if !unchanged || remaining.is_zero() || waiter.stopped() {
-            if let FollowedEntry::Entry(entry) = read {
-                let entry = entry.with_test(&state, presented.organization).await;
-                read = FollowedEntry::Entry(Box::new(entry));
-            }
-            return Ok(Json(read));
+            return Ok(Json(read.with_test(&state, presented.organization).await));
         }
         // A wait that elapses leads to the last read, which returns the
         // state unchanged; a wake that finds it unchanged waits again.

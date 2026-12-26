@@ -1,17 +1,16 @@
 //! A ZIP archive that is sent as it is written, a file at a time.
 
-use std::error::Error;
 use std::io::{self, Write};
 use std::mem;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::body::Body;
 use futures_util::{Stream, StreamExt, TryStreamExt, stream};
-use provatia_service::transactions::unless_server_gone;
 use serde_json::json;
 use zip::write::{SimpleFileOptions, StreamWriter};
 use zip::{CompressionMethod, ZipWriter};
 
+use crate::api::parts::body_of;
 use crate::api::problem::ApiError;
 
 /// The archive of `files`, each a name with what it holds, as the body of an
@@ -26,7 +25,7 @@ pub(crate) async fn archive(
     files: impl Stream<Item = Result<(String, Vec<u8>), ApiError>> + Send + 'static,
 ) -> Result<Body, ApiError> {
     let writing = Some((Zip::default(), Box::pin(files)));
-    let mut parts = Box::pin(stream::try_unfold(writing, async |writing| {
+    let parts = stream::try_unfold(writing, async |writing| {
         let Some((zip, mut files)) = writing else {
             return Ok(None);
         };
@@ -49,17 +48,8 @@ pub(crate) async fn archive(
                 )
             })?;
         Ok::<_, ApiError>(Some((part, zip.map(|zip| (zip, files)))))
-    }));
-    let first = parts.try_next().await?.unwrap_or_default();
-    let first = stream::once(async { Ok::<_, Box<dyn Error + Send + Sync>>(first) });
-    let rest = stream::unfold(Some(parts), async |parts| {
-        let mut parts = parts?;
-        match unless_server_gone(parts.try_next()).await {
-            Ok(part) => part.map(|part| (Ok(part), Some(parts))),
-            Err(_) => Some((Err("the archive ends before its last file".into()), None)),
-        }
     });
-    Ok(Body::from_stream(first.chain(rest)))
+    body_of(parts.boxed()).await
 }
 
 /// A ZIP archive whose bytes are taken as they are written.

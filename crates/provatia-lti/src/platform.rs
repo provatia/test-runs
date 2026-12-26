@@ -5,16 +5,15 @@ use std::net::IpAddr;
 use reqwest::Url;
 
 /// A learning platform as the tool has registered it: what the tool checks
-/// its messages against, and where it reaches its services.
+/// its messages against, but for its deployments
+/// ([`PendingLaunch`](crate::PendingLaunch)), and where it reaches its
+/// services.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Platform {
     /// The issuer identifier, the `iss` of the learning platform's messages.
     pub issuer: String,
     /// The client identifier the learning platform assigned to the tool.
     pub client_id: String,
-    /// The deployments of the tool on the learning platform that the tool
-    /// accepts messages for.
-    pub deployment_ids: Vec<String>,
     /// The URL of the learning platform's key set.
     pub key_set_url: Url,
     /// The learning platform's OpenID Connect authorisation endpoint, to

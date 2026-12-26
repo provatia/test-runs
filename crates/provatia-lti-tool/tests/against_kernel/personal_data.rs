@@ -2,12 +2,19 @@
 //! launch that carries name and email claims and an attempt whose score it
 //! publishes.
 
+use std::collections::BTreeMap;
+
+use provatia_kernel_client::CandidateId;
+use provatia_lti_tool::score_publication;
+use provatia_lti_tool::state::ToolState;
 use provatia_lti_tool_testing::Installation;
+use provatia_service::Background;
 use provatia_test_learning_platform::{Browser, LaunchRequest, USER_EMAIL, USER_NAME};
 use reqwest::StatusCode;
+use serde_json::Value;
 
 use crate::support::{
-    answer_and_end, bind_link, bound_tool, complete_attempt, learner, player_attribute,
+    answer_and_end, bind_link, bound_tool, complete_attempt, kernel, learner, player_attribute,
     recorded_scores,
 };
 
@@ -49,6 +56,49 @@ async fn neither_the_name_nor_the_email_of_a_launch_is_stored() {
     for claim in [USER_NAME, USER_EMAIL] {
         assert!(!contents.contains(claim), "{claim} in {contents}");
     }
+}
+
+/// lti/personal-data#Learner who asks to be erased
+#[tokio::test]
+async fn a_learner_is_erased_by_the_candidate_that_an_export_names() {
+    let tool = bound_tool().await;
+    let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
+        .await
+        .expect("the signing key");
+    let _publishing = Background::start(score_publication::follow_each(state));
+    complete_attempt(&tool.platform, SUBJECT).await;
+    complete_attempt(&tool.platform, "learner-2").await;
+    recorded_scores(&tool.platform, 2).await;
+    let learners = || -> BTreeMap<String, String> {
+        let issuer = tool.platform.issuer();
+        let output = tool.run(
+            env!("CARGO_BIN_EXE_provatia-lti-tool"),
+            &["platform", "export", "--issuer", &issuer],
+        );
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a JSON object on a line"))
+            .filter(|line: &Value| line["attempt"].is_string())
+            .map(|line| {
+                ["subject", "candidate"].map(|name| line[name].as_str().expect("a text").to_owned())
+            })
+            .map(Into::into)
+            .collect()
+    };
+    let exported = learners();
+    assert!(exported.keys().eq([SUBJECT, "learner-2"]), "{exported:?}");
+
+    kernel()
+        .erase_candidate(&CandidateId::from(exported[SUBJECT].clone()), "erasure-1")
+        .await
+        .expect("the erasure");
+
+    // The score of a later attempt shows that the erasure is read.
+    complete_attempt(&tool.platform, "learner-3").await;
+    recorded_scores(&tool.platform, 3).await;
+    let left = learners();
+    assert!(left.keys().eq(["learner-2", "learner-3"]), "{left:?}");
 }
 
 /// lti/operations#Launch and publication logged

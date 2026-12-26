@@ -17,7 +17,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 pub(crate) use reading::{OtherNeeds, stated_in};
-pub(crate) use requests::offered;
+pub(crate) use requests::{UpdateAccessNeeds, changed, offered, read_change};
 
 provatia_api::named_values! {
     /// A support the player gives in an attempt of the platform, by the name

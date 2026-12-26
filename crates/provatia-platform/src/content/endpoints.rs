@@ -10,6 +10,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::HeaderName;
 use axum::http::header::CONTENT_TYPE;
 use provatia_api::{InvalidField, Page, PageQuery, Tagged, base32_decode, member};
+use provatia_authoring::templates::AnswerPoints;
 use provatia_authoring::{Interactions, QuestionKind};
 use provatia_kernel_client::{
     ContentObject, ContentQuery, Cursor, ListOrder, ProblemCode, ResourceId,
@@ -20,6 +21,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::item_faults::{CompanionMaterial, KeyFault, UnmatchedKey};
+use super::placing::{GivenPoints, answer_points};
 use super::test_assembly::NavigationMode;
 use super::topics::UpdateContent;
 use super::{ContentKind, previews, question_sets, readings};
@@ -74,6 +76,13 @@ pub(crate) struct ListedContent {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     points: Option<f64>,
+    /// What one answer gives, such as an option chosen or a gap filled, to the
+    /// latest version of an item or to an item of a question set's: one range,
+    /// or several, each once, where parts or items score otherwise; absent
+    /// where that is not known, and for content of another kind.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    answer_points: Vec<AnswerPoints>,
 }
 
 impl Content {
@@ -258,12 +267,17 @@ pub(crate) async fn list(
             .filter(|content| !previews::is_name(&content.qti_identifier))
             .filter_map(|content| {
                 let kind = ContentKind::of_kernel(content.kind)?;
+                let given = points
+                    .remove(content.id.as_str())
+                    .unwrap_or_else(|| GivenPoints {
+                        most: content.maximum_score,
+                        answer_points: answer_points(&content.answer_scores),
+                    });
                 Some(ListedContent {
                     question_kinds: (kind == ContentKind::Item)
                         .then(|| QuestionKind::of_content(&content.interactions)),
-                    points: content
-                        .maximum_score
-                        .or_else(|| points.remove(content.id.as_str())),
+                    points: given.most,
+                    answer_points: given.answer_points,
                     content: Content {
                         id: content.id.to_string(),
                         kind,
@@ -390,14 +404,18 @@ struct DescribedOutcome {
     external_scored: Option<ExternalScored>,
 }
 
-/// An element of a content version's document whose behaviour QTI leaves
-/// to a vendor.
+/// An element of a document whose behaviour QTI leaves to a vendor.
 #[derive(Debug, Serialize, ToSchema)]
 struct VendorExtension {
     /// The element's name: `qti-custom-interaction`, `qti-custom-operator`,
     /// `qti-selection`, or `qti-ordering`.
     kind: String,
-    /// The line it is at, counted from 1.
+    /// The title of the question or section document that holds it; absent
+    /// where the version's own document does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    title: Option<String>,
+    /// The line it is at in that document, counted from 1.
     line: u32,
     /// The column it is at, counted from 1 in characters.
     column: u32,
@@ -418,7 +436,9 @@ pub(crate) struct ContentDescription {
     /// value a preview or an examination gives; those of the same items
     /// count.
     declares_context: bool,
-    /// Each element of its document whose behaviour QTI leaves to a vendor.
+    /// Each element of its document whose behaviour QTI leaves to a vendor,
+    /// and then the first in each question and section document of a test,
+    /// or of a section document. No examination is published with one.
     vendor_extensions: Vec<VendorExtension>,
     /// What is wrong with the key of an item; absent where nothing is.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -618,6 +638,7 @@ impl ContentDescription {
                 .into_iter()
                 .map(|extension| VendorExtension {
                     kind: extension.kind,
+                    title: (extension.path != described.path).then_some(extension.title),
                     line: extension.line,
                     column: extension.column,
                 })
@@ -645,8 +666,9 @@ impl ContentDescription {
     summary = "Describe a content version",
     description = "What a version of a content object of the item bank declares and uses, read without \
                    executing it: its title, its outcomes with their ranges and who scores them externally, \
-                   the kinds of question it asks, its vendor-defined extensions, what will not work in an \
-                   item, and, for a test, its test parts and sections with their time limits.",
+                   the kinds of question it asks, its vendor-defined extensions and those of its \
+                   questions, what will not work in an item, and, for a test, its test parts and \
+                   sections with their time limits.",
     params(
         ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
         ("version" = u32, Path, minimum = 1, description = "The number of the version"),

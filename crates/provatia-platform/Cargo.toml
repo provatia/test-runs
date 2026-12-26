@@ -60,6 +60,7 @@ provatia-qti-runtime.workspace = true
 provatia-service-testing.workspace = true
 provatia-test-cat-engine.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "test-util"] }
+tower = { workspace = true, features = ["util"] }
 
 # Needs a running kernel, so `cargo test` leaves it out; run it with
 # `cargo test --package provatia-platform --test against_kernel`.
