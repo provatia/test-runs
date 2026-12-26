@@ -90,4 +90,11 @@ mod tests {
             Vec::<&str>::new()
         );
     }
+
+    #[test]
+    fn a_string_past_those_a_problem_lists_is_counted_and_not_named() {
+        let invalid = in_body(&json!(vec!["\0"; MAX_ERRORS_LISTED + 1]));
+        assert_eq!(invalid.len(), MAX_ERRORS_LISTED + 1);
+        assert_eq!(named(&invalid)[MAX_ERRORS_LISTED - 1..], ["/99", ""]);
+    }
 }

@@ -571,7 +571,7 @@ async fn an_access_code_is_disclosed_with_whether_there_is_a_photo_for_its_slip(
         [Some(json!(false)), Some(json!(true))]
     );
     let credential = instance
-        .platform_credential(&office.administrator, &["examinations:write"])
+        .platform_credential(&office.administrator, &["entries:write"])
         .await;
     let by_credential = instance
         .request(Method::GET, &codes)

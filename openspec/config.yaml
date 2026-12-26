@@ -13,7 +13,7 @@ rules:
   proposal:
     - Why names the demand that the change meets, in at most three sentences
     - What Changes says what is added or removed, not how
-    - Capabilities lists exactly the spec paths under specs/
+    - Capabilities is left out, since the directories under specs/ are that list
   specs:
     - A requirement serves a demand of a testing programme, a standard that CONTRIBUTING.md names, or the task of a role, and is left out without one
     - A requirement states one behaviour that a client, candidate, staff member, host page, or operator can observe, and names no crate, class, or function
@@ -25,7 +25,5 @@ rules:
     - A decision states the choice, its reason, and the best alternative with why it was not taken
     - What a decision says of the repository is true of it
   tasks:
-    - A task is one commit, built with its tests and documents, and ends with a check that can fail, but for a part that only a later task can check (AGENTS.md "Working")
-    - The check names the requirements or scenarios it verifies, with their spec path
+    - A task is one commit, built with its tests and documents, and ends with a check that can fail
     - No task depends on a later one
-    - A ticked task stays true; a later decision that changes what it built revises its text

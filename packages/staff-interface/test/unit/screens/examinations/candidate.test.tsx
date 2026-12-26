@@ -26,7 +26,7 @@ const WORDS = EXAMINATIONS.examinations;
 const ENTRIES = "/v1/examinations/exm_1/entries";
 
 /** An administrator's scopes, by which a score from elsewhere is given. */
-const ADMINISTRATOR: readonly Scope[] = ["examinations:write", "results:write"];
+const ADMINISTRATOR: readonly Scope[] = ["entries:write", "results:write"];
 
 /** What a test of a second stage needs of each candidate. */
 const NEEDS: NonNullable<ExaminationInFull["candidate_needs"]> = {
@@ -378,7 +378,7 @@ test("an invigilator reads the score, and once the attempt has started the parts
       context_values: CHOSE,
       additional_seconds: { P1: 450 },
     },
-    { scopes: ["examinations:write"], says: { state: "published" } },
+    { scopes: ["entries:write"], says: { state: "published" } },
   );
   await shownButton(host, ENGLISH.save);
   expect(fieldsOf(host)).toEqual([WORDS.room]);

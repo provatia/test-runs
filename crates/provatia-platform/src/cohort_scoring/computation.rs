@@ -308,9 +308,10 @@ fn basis(
 
 /// The items the attempt of `result` was given of `within`, or of the whole
 /// test, each by its key with its outcomes: those its candidate opened, and
-/// those they never did. An item that a rule passed over is in neither list of
-/// the result, and one that a selection or an adaptive section did not take is
-/// none of the attempt's.
+/// those they never did (design decision "An ability counts every question
+/// given, by the parameters the items state"). An item that a rule passed over
+/// is in neither list of the result, and one that a selection or an adaptive
+/// section did not take is none of the attempt's.
 fn given<'a>(
     result: &'a AttemptResult<Vec<ScoredItem>>,
     within: Option<&'a HashSet<String>>,

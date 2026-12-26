@@ -163,9 +163,9 @@ fn a_saved_score_reads_back_from_text_as_the_float_it_was() {
     }
 }
 
-/// What of the form no file of the corpus holds: the schedule of the test
-/// parts, the time added to a unit, the external scores of the test's
-/// outcomes, and a URI. A file has a test of its own.
+/// What of the form the sessions above lack: the schedule of the test parts,
+/// the time added to a unit, the external scores of the test's outcomes, and
+/// a URI. A file has a test of its own.
 #[test]
 fn a_scheduled_session_with_an_external_score_has_the_form_of_version_1() {
     let content = individual_with(|test| {
@@ -246,9 +246,9 @@ fn a_scheduled_session_with_an_external_score_has_the_form_of_version_1() {
     );
 }
 
-/// What of the form no file of the corpus holds either: the state that
-/// outcome processing draws its numbers from, that processing stopped, and
-/// the last submission of an answer changed since.
+/// What of the form no fixture leaves in a session: the state that outcome
+/// processing draws its numbers from, that processing stopped, and the last
+/// submission of an answer changed since.
 #[test]
 fn a_session_with_what_no_fixture_leaves_has_the_form_of_version_1() {
     let content = individual();

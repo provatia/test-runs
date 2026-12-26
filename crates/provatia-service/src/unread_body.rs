@@ -41,7 +41,7 @@ pub(crate) async fn read_out(request: Request, next: Next) -> Response {
     let answer = next.run(request).await;
     // Not before the answer: the first read of its body asks a client for it
     // that waits for `100 Continue`.
-    if let Some(body) = unread.filter(|body| !body.is_end_stream()) {
+    if let Some(body) = unread {
         tokio::spawn(discard(body));
     }
     answer
@@ -78,10 +78,8 @@ impl HttpBody for Shared {
         Pin::new(&mut *self.body()).poll_frame(context)
     }
 
-    fn is_end_stream(&self) -> bool {
-        self.body().is_end_stream()
-    }
-
+    /// The length the request declares, by which a handler refuses a body
+    /// before it reads any, and keeps room for no more than it holds.
     fn size_hint(&self) -> SizeHint {
         self.body().size_hint()
     }
@@ -91,11 +89,14 @@ impl HttpBody for Shared {
 mod tests {
     use super::*;
 
+    use axum::routing::post;
+    use axum::{Router, middleware};
     use hyper::server::conn::http1;
     use hyper_util::rt::TokioIo;
     use hyper_util::service::TowerToHyperService;
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream, duplex};
     use tokio::time::Instant;
+    use tower::ServiceExt as _;
 
     use crate::app;
     use crate::process::tests::Stand;
@@ -125,6 +126,18 @@ mod tests {
             head.push(client.read_u8().await.expect("an answer"));
         }
         String::from_utf8(head).expect("a head of text")
+    }
+
+    #[tokio::test]
+    async fn a_handler_knows_the_length_a_body_declares_before_it_reads_any() {
+        let declared = async |request: Request| format!("{:?}", request.body().size_hint().exact());
+        let app = Router::new()
+            .route("/", post(declared))
+            .layer(middleware::from_fn(read_out));
+        let request = Request::post("/").body(Body::from("four"));
+        let answer = app.oneshot(request.expect("a request")).await;
+        let known = axum::body::to_bytes(answer.expect("an answer").into_body(), 100).await;
+        assert_eq!(known.expect("its text"), "Some(4)");
     }
 
     /// services/api-conventions#Long upload refused at once

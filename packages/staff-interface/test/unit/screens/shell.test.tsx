@@ -52,6 +52,7 @@ const INVIGILATOR_SCOPES: Me["scopes"] = [
   "candidates:write",
   "examinations:read",
   "examinations:write",
+  "entries:write",
   "admission:write",
   "invigilation:read",
   "invigilation:write",

@@ -71,7 +71,7 @@ pub(crate) struct RoomChanged {
         (status = 403, description = ROOMS_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`"),
     ),
-    security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
+    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]
 pub(crate) async fn change_room(
     State(state): State<ApiState>,
@@ -81,7 +81,7 @@ pub(crate) async fn change_room(
     members: Result<Members<ApiError>, ApiError>,
 ) -> Result<Json<RoomChanged>, ApiError> {
     let (organization, actor) = (authenticated.organization(), authenticated.actor());
-    let scope = Scope::ExaminationsWrite;
+    let scope = Scope::EntriesWrite;
     assignments::authorize_whole(state.pool(), organization, actor, scope, examination).await?;
     let ChangeRoom { from, to } = ChangeRoom::read(members?)?;
     let once = key.of(fingerprint(

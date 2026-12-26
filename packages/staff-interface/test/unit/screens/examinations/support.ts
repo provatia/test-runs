@@ -65,6 +65,7 @@ export const COORDINATOR = {
     "candidates:read",
     "examinations:read",
     "examinations:write",
+    "entries:write",
     "invigilation:read",
   ],
 } satisfies Partial<Me> as unknown as Me;
@@ -77,7 +78,7 @@ export const INVIGILATOR_OF_LAB_2: Me = {
   ...COORDINATOR,
   assignments: [{ examination: DRAFT.id, room: "Lab 2" }],
   roles: ["invigilator"],
-  scopes: ["candidates:write", "examinations:write"],
+  scopes: ["candidates:write", "entries:write"],
 };
 
 /**
@@ -114,6 +115,14 @@ export function absentEntry(name: string, of: Partial<Entry> = {}): Entry {
     room: null,
     created_at: "2026-12-01T08:00:00Z",
     ...of,
+  };
+}
+
+/** The access code `code` of an entry just added, with its link. */
+export function issued(code: string): Pick<Entry, "access_code" | "entry_url"> {
+  return {
+    access_code: code,
+    entry_url: `https://platform.example/candidate/#${code}`,
   };
 }
 

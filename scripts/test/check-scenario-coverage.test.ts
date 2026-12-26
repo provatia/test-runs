@@ -9,10 +9,9 @@ import {
   unknownQuotations,
   unknownReferences,
   unnamed,
-  withoutTask,
 } from "../check-scenario-coverage.ts";
 
-test("a requirement of the main specs that an active change modifies or removes has the change's scenarios alone", () => {
+test("the scenarios of a requirement that an active change modifies or removes are not asked for, nor what it adds", () => {
   const main = [
     "### Requirement: Admission",
     "#### Scenario: Admitted to an attempt",
@@ -32,65 +31,12 @@ test("a requirement of the main specs that an active change modifies or removes 
     "## REMOVED Requirements",
     "### Requirement: Each alone",
   ].join("\n");
-  expect(
-    [
-      ...scenariosOf(
-        [
-          { path: "openspec/specs/a/b/spec.md", text: main },
-          { path: "openspec/changes/c/specs/a/b/spec.md", text: delta },
-        ],
-        [],
-      ),
-    ].toSorted(),
-  ).toEqual(["a/b#Admitted with no attempt", "a/b#Refusal", "a/b#Refused"]);
-});
-
-/** The scenarios asked of a change whose tasks are `tasks`. */
-function askedOf(...tasks: string[]): string[] {
-  const text = [
-    "## ADDED Requirements",
-    "### Requirement: Start",
-    "#### Scenario: Started",
-    "#### Scenario: Started twice",
-    "### Requirement: End",
-    "#### Scenario: Ended",
-  ].join("\n");
-  return [
-    ...scenariosOf(
-      [
-        { path: "openspec/changes/c/specs/a/b/spec.md", text },
-        { path: "openspec/specs/a/b/spec.md", text: "### Requirement: Past" },
-      ],
-      [{ path: "openspec/changes/c/tasks.md", text: tasks.join("\n") }],
-    ),
-  ];
-}
-
-test("a scenario is asked for once a task that quotes it is ticked", () => {
-  const start = '1.1 Start; verify `a/b` "Start", and `pnpm check`';
-  const end = '1.2 End; verify `a/b`, by `pnpm check`, "End"';
-  expect(askedOf(`- [ ] ${start}`, `- [ ] ${end}`)).toEqual([]);
-  expect(askedOf(`- [x] ${start}`, `- [ ] ${end}`)).toEqual([
-    "a/b#Started",
-    "a/b#Started twice",
-  ]);
-  expect(askedOf(`- [x] ${start}`, `- [x] ${end}`)).toHaveLength(3);
-});
-
-test("a ticked task that quotes one scenario asks for that one alone", () => {
-  const whole = '- [ ] 1.2 Repeat; verify `a/b` "Start" and "End"';
-  expect(
-    askedOf('- [x] 1.1 Start; verify `a/b` "Start" "Started"', whole),
-  ).toEqual(["a/b#Started"]);
-  expect(askedOf('- [x] 1.1 Start; verify `a/b` "Started"', whole)).toEqual([
-    "a/b#Started",
-  ]);
-});
-
-test("a scenario that no task quotes is asked for", () => {
-  expect(askedOf('- [ ] 1.1 Start; verify `a/b` "Start"')).toEqual([
-    "a/b#Ended",
-  ]);
+  expect([
+    ...scenariosOf([
+      { path: "openspec/specs/a/b/spec.md", text: main },
+      { path: "openspec/changes/c/specs/a/b/spec.md", text: delta },
+    ]),
+  ]).toEqual(["a/b#Refused"]);
 });
 
 test("a scenario is named whole, at the end of a line or before a quote", () => {
@@ -171,30 +117,6 @@ test("a title quoted after the path of a spec in backticks is looked for in that
   expect(quotations('`docs/a` "Late saves", a/b "Late saves"')).toEqual([]);
 });
 
-test("a requirement that no task verifies whole is found", () => {
-  const text = [
-    "# Saving",
-    "### Requirement: Save",
-    "#### Scenario: Saved",
-    "### Requirement: Late save",
-  ].join("\n");
-  const found = (...tasks: string[]) =>
-    withoutTask(
-      [{ path: "openspec/specs/a/b/spec.md", text }],
-      [{ path: "openspec/changes/c/tasks.md", text: tasks.join("\n") }],
-    ).map(({ place }) => place);
-  const save = '- [x] 1.1 Save; verify `a/b` "Save"';
-  const late = "- [x] 1.2 Save late; verify the time";
-  expect(found(save, `${late}, and \`a/b\` "Late save"`)).toEqual([]);
-  // What a part builds ends with its own task.
-  expect(found(`${late}; part of \`a/b\` "Late save"`, save)).toEqual([
-    "openspec/specs/a/b/spec.md:4",
-  ]);
-  expect(found(`${save} "Saved" and "Late save"`)).toEqual([
-    "openspec/specs/a/b/spec.md:2",
-  ]);
-});
-
 test("a design decision cited by a title no design has is found, also in a list", () => {
   // Apart, so that the check does not read this test as a citation.
   const cited = ["design", "decision"].join(" ");
@@ -249,16 +171,11 @@ test("one fault of each kind in a repository is found, and nothing else", () => 
     "#### Scenario: Ended",
     "#### Scenario: Ended",
   ].join("\n");
-  const tasks = [
-    '- [x] 1.1 Save; verify `a/b` "Save"',
-    '- [x] 1.1 End; part of `a/b` "End"',
-  ].join("\n");
   // Apart, so that the check does not read these texts as references.
   const scenario = (title: string) => `// ${["a/b", title].join("#")}`;
   const decision = ["design", "decision"].join(" ");
   const files = [
     { path: "openspec/specs/a/b/spec.md", text: spec },
-    { path: "openspec/changes/archive/c/tasks.md", text: tasks },
     { path: "openspec/changes/archive/c/design.md", text: "#### Layout" },
     { path: "a.rs", text: `${scenario("Saved")}\n${scenario("Ended")}` },
     { path: "b.rs", text: scenario("Gone") },
@@ -270,10 +187,8 @@ test("one fault of each kind in a repository is found, and nothing else", () => 
     "a/b#Saved twice",
     "b.rs:1",
     "c.rs:1",
-    "openspec/specs/a/b/spec.md:4",
     "d.md:1",
     "e.md:1",
     "openspec/specs/a/b/spec.md:6",
-    "openspec/changes/archive/c/tasks.md:2",
   ]);
 });

@@ -26,6 +26,8 @@ How Provatia is versioned, what a release may change in each surface clients dep
 
 Nothing is released. Every crate and npm package is marked private, so a registry refuses it.
 
+Open before the first release: the questions to a lawyer under [Licences](#licences), and every budget measured on the state to release ([Making a release](#making-a-release)). [`baseline.md`](../performance/baseline.md) holds the times of 18 December 2026, measured on one computer; a national examination, and the servers that would hold it, nobody has tried.
+
 ## Licences
 
 The [README](../README.md#licence) says which part carries which licence. What carries Apache-2.0 depends on nothing under AGPL-3.0, its tests aside; `pnpm check-licences` fails otherwise.
@@ -54,12 +56,12 @@ Every crate and npm package carries the same version, set in `Cargo.toml` under 
 
 ## Compatibility
 
-Before the first release there is no installed base to upgrade, so every surface changes whenever a better design is found, and migrations and the stored forms of attempt state and results are edited in place: each stored form stays at version 1, which the first release is the first to read, and a test pins its JSON as it now is.
+Before the first release there is no installed base to upgrade, so every surface changes whenever a better design is found, and migrations and the stored forms of attempt state and results are edited in place: each stored form stays at version 1, which the first release is the first to read.
 
 | Surface | What a release may change, from the first release |
 |---|---|
 | HTTP API under `/v1` | Frozen. A release may add endpoints, optional request members, response members, event types, and error codes. A change that would make a working client fail is made under a new path prefix. Clients ignore response members and event types they do not know |
-| Database schema and stored attempt state | The upgrade rules of the [design](../openspec/changes/archive/2026-12-25-provatia/design.md), "Upgrades replace instances one at a time", which keep attempts running while instances are replaced (`specs/kernel/operations`) |
+| Database schema and stored attempt state | Two consecutive releases serve one database, so that instances are replaced one at a time and no attempt is interrupted (`specs/kernel/operations` "Upgrades without interrupting attempts"). A migration therefore only adds, as the kernel's [migrations](../crates/provatia-kernel/migrations/README.md) say, and a later one removes what no supported release uses. A stored form that the release before cannot read is read by one release, and written from the next on |
 | JSON the assessment platform stores in the form its API returns, such as the assembly of a test | It may gain an optional member. It never loses or renames one, since what customers have stored holds it |
 | [Test templates](platform-api/item-bank.md#test-templates) | It may add one, and change the parts, times, points, and scoring of one. It never drops or renames one, nor changes which outcomes its cohort scores name: an examination of a test made from it by an earlier release takes these scores, whose outcomes that test must have. Another form is another template |
 | Crates and npm packages | Semantic Versioning, applied to their documented public items |
@@ -70,6 +72,8 @@ Two things that no job of CI does come before a release, on the current version,
 
 - Measure the budgets, on a computer set up as [Measuring](../performance/README.md#measuring) says. `node performance/measure.ts --short` shows in 15 minutes that every check works, and `node performance/measure.ts` then takes about two hours. Commit the rows it writes to [`baseline.md`](../performance/baseline.md): each names its processor, and a budget met there says nothing of a slower one. Release nothing that misses a budget.
 - Make a dry run: steps 3 and 4, without committing or tagging.
+
+Before the first release, also commit saved sessions that together hold every member of the saved form, such as those that runtime fixtures leave halfway and at their end, with a test of `provatia-qti-runtime` that restores each and saves it unchanged. They guard the attempts open while an installation is upgraded, which every later release restores (`specs/qti/test-processing` "Saved and restored sessions").
 
 Then make the release:
 

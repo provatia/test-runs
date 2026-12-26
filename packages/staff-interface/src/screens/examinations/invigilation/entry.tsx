@@ -262,7 +262,7 @@ function Services({
       )}
       {entry.state === "waiting" ||
       entry.state === "withdrawn" ||
-      !scopes.includes("examinations:write") ? null : (
+      !scopes.includes("entries:write") ? null : (
         <ActionLink to={move}>{areaStrings.moves.toAnother}</ActionLink>
       )}
     </div>

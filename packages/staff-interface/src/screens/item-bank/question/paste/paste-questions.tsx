@@ -1,11 +1,9 @@
 /**
  * The page of pasted questions: what was read of them is shown before any is
- * saved, and each is saved on its own, under a key that its words give it, so
- * that saving again after an interruption repeats none.
+ * saved.
  */
 import { focusHeading } from "../../../../heading.ts";
 import "../question.css";
-import type { Question, StoredQuestion } from "@provatia/platform-client";
 import { directionOf } from "@provatia/player-components/direction";
 import {
   type ReactNode,
@@ -13,18 +11,11 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
-import { useOperation } from "../../../../api/operation.ts";
 import { RefusalNotice } from "../../../../api/refusal.tsx";
-import {
-  Button,
-  Notice,
-  Row,
-  TextField,
-} from "../../../../components/index.ts";
+import { Notice, Row, TextField } from "../../../../components/index.ts";
 import { useDrafts } from "../../../../forms/draft-store.tsx";
 import { Restorable, useDraft } from "../../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../../forms/form.tsx";
@@ -39,75 +30,32 @@ import { ActionLink, Link, useQuery } from "../../../../navigation/routing.tsx";
 import { areAlike, useMustGive } from "../../answer-points.ts";
 import type { Chosen } from "../../new-test/filled.ts";
 import { useNamedSection } from "../../new-test/named-section.ts";
-import { fileUnder, isTooLong, TopicField } from "../../topic.tsx";
-import {
-  LanguageField,
-  rememberLanguage,
-  useFirstLanguage,
-} from "../language-field.tsx";
+import { isTooLong, TopicField } from "../../topic.tsx";
+import { LanguageField, useFirstLanguage } from "../language-field.tsx";
 import { isPoints, pointsOf } from "../answers/asked.ts";
 import { FilesOf, useStoring } from "../files.tsx";
 import { useNamedPassage } from "../named-passage.ts";
 import { pastedFrom } from "./clipboard.ts";
 import {
   answersOf,
-  costOf,
-  type Entered,
   type Found,
   FoundNote,
   foundOf,
   FoundRow,
   isUnfinished,
-  LeftOutNote,
   twinsOf,
 } from "./found.tsx";
+import { endLoss, Losses, lossesIn } from "./losses.tsx";
 import {
-  numbersOfPictures,
   type PastedPicture,
   type PastedPictures,
   PICTURE,
-  questionOf,
 } from "./plain-question.ts";
-import { blocksOf, type LeftOut, MAX_BLOCKS } from "./reading.ts";
+import { blocksOf, MAX_BLOCKS } from "./reading.ts";
+import { type Pasted, Saving } from "./saving.tsx";
 
 /** The lines shown of the text. */
 const LINES = 12;
-
-/** The key under which the questions saved without what they had are kept. */
-const LOSSES = "pasted losses";
-
-/** A question that was saved without something its document had. */
-interface Loss {
-  readonly item: string;
-  readonly language: string;
-  readonly text: string;
-  readonly leftOut: readonly LeftOut[];
-}
-
-/** Those `drafts` holds. */
-function lossesIn(drafts: ReturnType<typeof useDrafts>): readonly Loss[] {
-  return (drafts.read(LOSSES) as readonly Loss[] | undefined) ?? [];
-}
-
-/** What is entered on the page. */
-interface Pasted extends Entered {
-  /** Tells the questions of this text from the same ones pasted another day. */
-  readonly batch: string;
-  readonly text: string;
-  /** The topic all of them are filed under, empty for none. */
-  readonly topic: string;
-}
-
-/** The idempotency key of `question` in the text `batch`. */
-async function keyOf(batch: string, question: Question): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(batch + JSON.stringify(question)),
-  );
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
 
 /**
  * The question `found`, once it is saved, as it is chosen for a section. It
@@ -124,59 +72,6 @@ function chosenOf({ name, question, points, item = "" }: Found): Chosen {
     questions: 1,
     points: points === undefined ? Math.max(...given) : pointsOf(points),
   };
-}
-
-/**
- * The questions saved without something, which a candidate reads as whole:
- * each stays here until it was opened or put aside.
- */
-function Losses({
-  losses,
-  onEnd,
-}: {
-  readonly losses: readonly Loss[];
-  /** Takes the question of `item` out of the list. */
-  readonly onEnd: (item: string) => void;
-}): ReactNode {
-  const { paste: words } = questionStrings.useStrings();
-  return losses.length === 0 ? null : (
-    <section className="staff-section">
-      <h2>{words.losses}</h2>
-      <p>{words.lossesPurpose}</p>
-      <ul className="provatia-rows">
-        {losses.map(({ item, language, text, leftOut }) => (
-          <Row
-            key={item}
-            title={
-              <Link
-                to={`/item-bank/${item}/revision`}
-                onFollow={() => onEnd(item)}
-              >
-                <span lang={language} dir={directionOf(language)}>
-                  {text}
-                </span>
-              </Link>
-            }
-            actions={
-              <Button
-                variant="text"
-                label={words.putAsideOf(text)}
-                onPress={() => {
-                  onEnd(item);
-                  // The button that had the focus goes with its row.
-                  focusHeading();
-                }}
-              >
-                {words.putAside}
-              </Button>
-            }
-          >
-            <LeftOutNote leftOut={leftOut} />
-          </Row>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 /**
@@ -320,17 +215,15 @@ function PasteForm({
   draftKey,
   passage,
   home,
-  onLoss,
-  onSaved,
+  onEnd,
 }: {
   readonly draftKey: string;
   /** The passage that every question is about, if they are about one. */
   readonly passage: string | undefined;
   /** The root of that passage, where the pictures of its questions lie. */
   readonly home: string | undefined;
-  /** Keeps a question that was saved without something. */
-  readonly onLoss: (loss: Loss) => void;
-  readonly onSaved: (found: readonly Found[]) => void;
+  /** Takes the questions, each with its item once it has one, as a saving ends. */
+  readonly onEnd: (found: readonly Found[]) => void;
 }): ReactNode {
   const editor = questionStrings.useStrings();
   const { paste: words, rules } = editor;
@@ -362,21 +255,13 @@ function PasteForm({
       [first, query, least],
     ),
   );
-  const saving = useOperation();
   const [isSaving, setIsSaving] = useState(false);
   const [isStoring, setIsStoring] = useState(false);
   /** That a press found something to correct: another object for each. */
   const [fault, setFault] = useState<object>();
   const isChecked = fault !== undefined;
   const form = useRefusalFocus<HTMLDivElement>(fault);
-  const isLeft = useRef(false);
-  useEffect(() => {
-    isLeft.current = false;
-    return () => {
-      isLeft.current = true;
-    };
-  }, []);
-  const { batch, language, text, topic, points, wrongCosts } = pasted;
+  const { language, text, topic, points, wrongCosts } = pasted;
   const { root = home, pictures } = pasted;
   // A long text is read once the browser has time for it, and not again for
   // each picture while more are on their way.
@@ -406,69 +291,21 @@ function PasteForm({
     wrongCosts.trim() !== "" &&
     !isPoints(wrongCosts);
 
-  const save = async () => {
-    if (
-      others.some(isUnfinished) ||
-      ![points, ...others.map((each) => each.points ?? points)].every(
+  /** Whether the questions can be saved; what stands in the way says so. */
+  const begin = () => {
+    const isWhole =
+      !others.some(isUnfinished) &&
+      [points, ...others.map((each) => each.points ?? points)].every(
         isPoints,
-      ) ||
-      costRefused ||
-      isTooLong(topic)
-    ) {
+      ) &&
+      !costRefused &&
+      !isTooLong(topic);
+    if (isWhole) {
+      setIsSaving(true);
+    } else {
       setFault({});
-      return;
     }
-    setIsSaving(true);
-    const items = new Map<string, string>();
-    for (const { words: named, name, block, content, ...each } of others) {
-      const { [named]: earlier } = pasted.saved;
-      const cost = costOf(each, wrongCosts);
-      const question = {
-        ...questionOf(each.question, pictures, language),
-        ...(each.points !== undefined && { points: pointsOf(each.points) }),
-        ...(cost !== undefined && { wrong_costs: pointsOf(cost) }),
-        // One about a passage lies where the passage does.
-        ...(earlier !== undefined
-          ? { version: earlier.version }
-          : passage !== undefined
-            ? { passage }
-            : numbersOfPictures(each.question).length > 0 && { root }),
-      };
-      const stored = await saving.send<StoredQuestion>(
-        "POST",
-        earlier === undefined
-          ? "/v1/questions"
-          : `/v1/questions/${earlier.item}/versions`,
-        { body: question, key: await keyOf(batch, question) },
-      );
-      const isStored =
-        stored !== undefined &&
-        (topic.trim() === "" ||
-          (await fileUnder(saving, stored.value.id, topic)));
-      if (!isStored || isLeft.current) {
-        // The operation shows why, and what is saved stays saved. A page that
-        // was left keeps no more of it, and so saves no more: the question
-        // just sent is sent again under its key.
-        setIsSaving(false);
-        return;
-      }
-      const { id, version } = stored.value;
-      items.set(named, id);
-      if (block.leftOut.length > 0) {
-        onLoss({ item: id, language, text: name, leftOut: block.leftOut });
-      }
-      setPasted((before) => ({
-        ...before,
-        saved: { ...before.saved, [named]: { item: id, version, content } },
-      }));
-    }
-    rememberLanguage(language);
-    onSaved(
-      found.map((each) => ({
-        ...each,
-        item: each.item ?? items.get(each.words),
-      })),
-    );
+    return isWhole;
   };
 
   return (
@@ -607,29 +444,21 @@ function PasteForm({
       {blocks.length > MAX_BLOCKS ? (
         <Notice>{words.tooMany(MAX_BLOCKS)}</Notice>
       ) : null}
-      <RefusalNotice refusal={saving.refusal} />
-      {isSaving ? <Notice>{editor.saving}</Notice> : null}
       {found.length === 0 ? null : (
-        <div className="staff-actions">
-          <Button
-            variant="primary"
-            isDisabled={!isRead || isStoring}
-            onPress={async () => {
-              if (!isSaving) {
-                await save();
-              }
-            }}
-          >
-            {others.length === found.length
-              ? words.save(found.length)
-              : words.saveOthers(others.length)}
-          </Button>
-          <p role="status">
-            {others.length === found.length
-              ? null
-              : words.keptOf(found.length - others.length, found.length)}
-          </p>
-        </div>
+        <Saving
+          draftKey={draftKey}
+          pasted={pasted}
+          found={found}
+          passage={passage}
+          isReady={isRead && !isStoring}
+          onBegin={begin}
+          onEnd={(saved) => {
+            const kept = { ...pasted, saved };
+            setIsSaving(false);
+            setPasted(kept);
+            onEnd(foundOf(read, kept));
+          }}
+        />
       )}
     </div>
   );
@@ -646,15 +475,6 @@ export function PasteQuestions(): ReactNode {
   // What the opener states is of its place, and so is the text pasted there.
   const draftKey = `pasted ${useQuery().toString()}`.trim();
   const [losses, setLosses] = useState(() => lossesIn(drafts));
-  // They are kept at once: a link that is followed takes the page with it.
-  const keepLosses = (kept: readonly Loss[]) => {
-    if (kept.length === 0) {
-      drafts.discard(LOSSES);
-    } else {
-      drafts.keep(LOSSES, kept);
-    }
-    setLosses(kept);
-  };
   const whole = saved?.filter(({ block }) => block.leftOut.length === 0);
   const { parent } = section === undefined ? namedPassage : namedSection;
   const next =
@@ -691,7 +511,8 @@ export function PasteQuestions(): ReactNode {
       <Losses
         losses={losses}
         onEnd={(item) => {
-          keepLosses(lossesIn(drafts).filter((loss) => loss.item !== item));
+          endLoss(drafts, item);
+          setLosses(lossesIn(drafts));
         }}
       />
       {whole === undefined ? (
@@ -700,16 +521,13 @@ export function PasteQuestions(): ReactNode {
             draftKey={draftKey}
             passage={passage}
             home={about?.root}
-            onLoss={(loss) => {
-              const others = lossesIn(drafts).filter(
-                ({ item }) => item !== loss.item,
-              );
-              keepLosses([...others, loss]);
-            }}
-            onSaved={(found) => {
-              choose(found.map(chosenOf));
-              setSaved(found);
-              focusHeading();
+            onEnd={(found) => {
+              setLosses(lossesIn(drafts));
+              if (found.every(({ item }) => item !== undefined)) {
+                choose(found.map(chosenOf));
+                setSaved(found);
+                focusHeading();
+              }
             }}
           />
         </Restorable>

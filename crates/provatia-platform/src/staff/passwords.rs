@@ -36,7 +36,9 @@ const MIN_CHARACTERS: usize = 15;
 /// The code points a password has at most.
 const MAX_CHARACTERS: usize = 128;
 
-/// The memory a hash is computed with, in KiB: 19 MiB.
+/// The memory a hash is computed with, in KiB: 19 MiB, with the passes and the
+/// lanes that the OWASP Password Storage Cheat Sheet, "Introduction", gives
+/// for it.
 const MEMORY_KIB: u32 = 19 * 1024;
 /// The passes a hash makes over its memory.
 const ITERATIONS: u32 = 2;

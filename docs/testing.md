@@ -47,7 +47,7 @@ A task names these checks by their names:
 | Check | Of | Shows |
 |---|---|---|
 | Input | An interaction | Its [rendering fixtures](../conformance/README.md#rendering-fixtures) pass by pointer, by touch, by keyboard, and through its equivalent without dragging where it has one |
-| Component | A component | Its gallery entry shows each of its states, or says why it lacks one that `specs/player/design-system` "Component gallery" names for all; its visual test passes in the light, dark, and high-contrast themes; axe-core finds no violation; and `pnpm check-component-styles` and `pnpm check-gallery` pass |
+| Component | A component | Its gallery entry shows each of its states, or says why it lacks one that `specs/player/design-system` "Component gallery" names for all; its visual test passes; axe-core finds no violation in the light, dark, and high-contrast themes; and `pnpm check-component-styles` and `pnpm check-gallery` pass |
 | Screen | A screen | Playwright performs each of its operations by keyboard alone; axe-core finds no violation of WCAG 2.2 level A or AA in the three themes; nothing scrolls sideways at 320 CSS pixels; every string shows in English and in Indonesian; and every request is one the API description names |
 | Growth | An operation | On collections of two sizes, the larger sends no more statements and no more requests to another service; and an element of a list takes no more than its texts and 512 bytes |
 | API | An operation of the assessment platform | Every response its tests receive validates against the API description, and its page of `docs/platform-api/` shows it with a request and a response that run in CI |
@@ -189,13 +189,13 @@ git diff main > /tmp/changes.diff
 cargo mutants --in-diff /tmp/changes.diff --package provatia-qti-runtime
 ```
 
-A change that survives gets a test, or shows code that nothing needs. One that changes nothing a caller can see is left, and the commit says why. TypeScript is broken by hand.
+Read first that the unbroken code passed in the same place: where it fails, for a source not fetched or an option its tests refuse, every break counts as caught. A change that survives gets a test, or shows code that nothing needs. One that changes nothing a caller can see is left, and the commit says why. TypeScript is broken by hand.
 
 ## Tests that name what they cover
 
 | A test of | Names it | Checked by |
 |---|---|---|
-| A scenario of a spec | `<spec path>#<scenario title>`, at the end of a line of a comment, or as a test's name | `pnpm check-scenario-coverage`, which asks for no scenario that only unticked tasks of its change quote |
+| A scenario of a spec | `<spec path>#<scenario title>`, at the end of a line of a comment, or as a test's name | `pnpm check-scenario-coverage`, which asks for those of a change once it is archived |
 | A reading of the standard ([interpretations](../conformance/interpretations.md)) | The identifier of the interpretation in a comment, such as `/// The test of interpretation INT-001 of the conformance suite.`, or in the `interpretations` of a fixture | `cargo run --package provatia-conformance -- check` |
 
 ## Generated files
@@ -207,7 +207,6 @@ A test or a check compares each with what its command writes:
 | `crates/provatia-authoring/src/templates/written/`, `programmes/coverage-matrix.md` | `cargo run --package provatia-programmes -- write` |
 | `docs/kernel-api/openapi.json` | `cargo run --package provatia-kernel -- openapi > docs/kernel-api/openapi.json` |
 | `docs/platform-api/openapi.json` | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
-| `crates/provatia-qti-runtime/tests/qti_runtime/corpus/` | `PROVATIA_WRITE_CORPUS=<fixture> cargo test --package provatia-qti-runtime corpus`, such as `submission/individual` |
 | The screenshots of a gallery, `packages/*/test/gallery/screenshots/` | `scripts/test-gallery.sh packages/<package> --update-snapshots`, after looking at what changed |
 | The pictures of an interface's pages, `packages/*/test/pictures/screenshots/` | `scripts/test-gallery.sh packages/<package> --config test/pictures --update-snapshots`, after looking at what changed |
 | `content/sample/`, and the media of the fixtures | `pnpm generate-sample-items`, and `pnpm generate-media` |

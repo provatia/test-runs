@@ -15,8 +15,7 @@
  *   installing leaves out one that a service reads;
  * - a log record is quoted that no service writes;
  * - a title in quotes behind the path of a document is none of its headings;
- * - a decision of a design names no alternative, or the proposals list other
- *   capabilities than there are specs, as `openspec/config.yaml` asks;
+ * - a decision of a design names no alternative, as `openspec/config.yaml` asks;
  * - a guide in Indonesian lacks a section, a row, a step, or a paragraph of the
  *   English one, or has one more;
  * - no page of `docs/platform-api/` names an operation of its description;
@@ -130,40 +129,6 @@ export function withoutAlternative(design: RepositoryFile): Finding[] {
       place: placeOf(design, index),
       message: `"${title}" names no alternative`,
     }));
-}
-
-/**
- * The capabilities that `proposals` list and none of `specs`, the paths of the
- * specs, defines, and the specs that no proposal lists.
- */
-export function unmatchedCapabilities(
-  proposals: readonly RepositoryFile[],
-  specs: readonly string[],
-): Finding[] {
-  const defined = new Map(
-    specs.map((path) => [path.replace(/^.*\/specs\/|\/spec\.md$/g, ""), path]),
-  );
-  const listed = proposals.flatMap((proposal) =>
-    Array.from(
-      proposal.text.matchAll(/^[|-] `([\w-]+(?:\/[\w-]+)+)`/gm),
-      ({ index, 1: name = "" }) => ({ name, place: placeOf(proposal, index) }),
-    ),
-  );
-  const names = new Set(listed.map(({ name }) => name));
-  return [
-    ...listed
-      .filter(({ name }) => !defined.has(name))
-      .map(({ name, place }) => ({
-        place,
-        message: `no spec defines the capability ${name}`,
-      })),
-    ...Array.from(defined)
-      .filter(([name]) => !names.has(name))
-      .map(([, place]) => ({
-        place,
-        message: "no proposal lists the spec as a capability",
-      })),
-  ];
 }
 
 /** The terms of several words that `glossary` rules out in every context. */
@@ -520,10 +485,6 @@ if (import.meta.main) {
     ),
     ...repositoryFiles(/^openspec\/changes\/.+\/design\.md$/).flatMap(
       withoutAlternative,
-    ),
-    ...unmatchedCapabilities(
-      repositoryFiles(/^openspec\/changes\/.+\/proposal\.md$/),
-      repositoryPaths().filter((path) => /^openspec\/.+\/spec\.md$/.test(path)),
     ),
   ]);
 }

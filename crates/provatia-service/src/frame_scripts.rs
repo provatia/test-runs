@@ -120,4 +120,29 @@ mod tests {
             assert!(!is_sha256_source(&source), "{source}");
         }
     }
+
+    #[test]
+    fn a_file_that_holds_anything_but_hash_sources_gives_none() {
+        const HASH: &str = "'sha256-MTNVHnvhlTK7xn5Qnw/i4+ADAoIGxB/RUqyE7FXDPZw='";
+        let read = |file: &str| parse(Ok(file.as_bytes().to_vec()));
+        let list = read(&format!(r#"["{HASH}","{HASH}"]"#)).expect("a list of hash sources");
+        assert_eq!(list.sources(), format!("{HASH} {HASH}"));
+        for file in ["[]", &format!(r#"["{HASH}","'unsafe-inline'"]"#)] {
+            let refused = read(file).expect_err(file);
+            assert!(matches!(refused, FrameScriptsError::NotHashes), "{refused}");
+        }
+    }
+
+    #[test]
+    fn the_asset_route_lies_below_the_kernel_and_ends_no_directive() {
+        let route = |kernel: &str| asset_route(&kernel.parse().expect("a URL"));
+        assert_eq!(
+            route("https://kernel.example.org/"),
+            "https://kernel.example.org/v1/assets/"
+        );
+        assert_eq!(
+            route("https://example.org/a;b,c/"),
+            "https://example.org/a%3Bb%2Cc/v1/assets/"
+        );
+    }
 }

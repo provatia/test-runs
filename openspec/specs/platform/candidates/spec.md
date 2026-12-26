@@ -347,7 +347,7 @@ An observed entry that waits (`specs/platform/invigilation` "Observing an examin
 - **THEN** neither entry says whether its candidate record holds a photo
 
 #### Scenario: Slips of candidates with and without a photo
-- **WHEN** an invigilator enters a candidate whose record holds a photo in a published examination that has an entry of one without, and reads the access codes, as a platform credential with `examinations:write` alone does after them
+- **WHEN** an invigilator enters a candidate whose record holds a photo in a published examination that has an entry of one without, and reads the access codes, as a platform credential with `entries:write` alone does after them
 - **THEN** the answer that adds the entry and the invigilator's list say of each code whether there is a photo for its slip, and the list of the credential says nothing of photos
 
 ### Requirement: Removing a photo

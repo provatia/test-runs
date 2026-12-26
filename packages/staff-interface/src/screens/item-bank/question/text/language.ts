@@ -201,7 +201,11 @@ export function chooseLanguage(language: string, question: string): Command {
   };
 }
 
-/** What words in Arabic letters are guessed to state. */
+/**
+ * What words in Arabic letters are guessed to state: of the languages written
+ * in them, Arabic alone is examined by a testing programme of `programmes/`.
+ * The author corrects a wrong guess in the field that gives words a language.
+ */
 const ARABIC = stating("ar");
 
 /** Whether `language` is written in Arabic letters. */
