@@ -848,9 +848,13 @@ fn the_chosen_and_the_correct_labels_follow_the_order_the_session_presents_the_c
         .respond(&item, choices(&["C3", "C1"]))
         .expect("the choices are offered");
     assert_eq!(session.chosen_labels(&item), Some(chosen));
-    assert_eq!(session.correct_labels(&item), None, "the session is open");
+    assert_eq!(
+        session.correct_labels(&item, &item),
+        None,
+        "the session is open"
+    );
     session.submit(&item, at(1)).expect("the attempt ends");
-    assert_eq!(session.correct_labels(&item), Some(correct));
+    assert_eq!(session.correct_labels(&item, &item), Some(correct));
 }
 
 #[test]

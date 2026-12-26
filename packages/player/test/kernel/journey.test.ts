@@ -387,6 +387,38 @@ test("a question answered after the page that says it is not answered is left at
   ).toBeUndefined();
 });
 
+/** player/shell#Answer the kernel refuses */
+test("a question whose answer the kernel refused is not passed over as answered", async () => {
+  interceptRequests(
+    (request) => isForItem(request) || request.url.endsWith("/responses"),
+    async (send, request) =>
+      isForItem(request)
+        ? jsonResponse(await linearView(send))
+        : jsonResponse(
+            {
+              type: "about:blank",
+              title: "Unprocessable Content",
+              status: 422,
+              code: "invalid_request",
+              detail: "the response is refused",
+            },
+            422,
+            "application/problem+json",
+          ),
+  );
+  const player = await openPlayer(PLANETS);
+  await press(player, '[data-choice-identifier="ChoiceB"]');
+  await expect
+    .poll(() => noticesOf(player))
+    .toContain(STRINGS.notices.unsaved.other({ first: 1, last: 1 }));
+  await press(player, '[part="next"]');
+  const page = await whenShown(
+    player,
+    '[part="check"] > provatia-answer-check',
+  );
+  expect(textOf(page, "h2")).toBe(ENGLISH_LATER.check.lastUnanswered);
+});
+
 /** player/shell#Next past a default in a linear part */
 test("a question that holds its author's default is asked about, until the candidate chooses the same", async () => {
   interceptRequests(isForItem, async (send) =>

@@ -1,9 +1,8 @@
 //! What an administrator sets for their whole organisation, by the endpoint
-//! `/v1/organization`: the retention of its candidates'
-//! [photos], and that of its closed
-//! [examinations](crate::examinations::retention). Each has its audit
-//! action, so that the audit trail says which was changed. The module owns
-//! no table.
+//! `/v1/organization`: the retention of its candidates' [photos], and that
+//! of its closed [examinations](crate::examinations::retention). Each has
+//! its audit action, so that the audit trail says which was changed. The
+//! module owns no table.
 
 use axum::extract::State;
 use provatia_api::{EntityTag, IfMatch, MergePatch, Tagged, member};
@@ -12,8 +11,10 @@ use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, authorized_administrator, change};
-use crate::api::problem::{ApiError, Code, NO_ADMINISTRATOR};
+use crate::api::change::{
+    Access, Changed, administrator_required, authorized_administrator, change,
+};
+use crate::api::problem::{ApiError, NO_ADMINISTRATOR};
 use crate::candidates::photos;
 use crate::database::Database;
 use crate::examinations::retention::{self, NextExaminationDeletion};
@@ -146,10 +147,7 @@ pub(crate) async fn update_organization(
         Access::Administration,
         async |transaction| {
             let StaffActor::StaffMember(administrator) = authenticated.staff_actor() else {
-                return Err(ApiError::new(
-                    Code::AdministratorRequired,
-                    "the operation is an administrator's",
-                ));
+                return Err(administrator_required());
             };
             sqlx::query("SELECT FROM organizations FOR NO KEY UPDATE")
                 .execute(&mut *transaction)

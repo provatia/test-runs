@@ -7,14 +7,15 @@
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
-use provatia_api::{Members, MergePatch, Page, PageQuery, fingerprint, member};
-use serde::Serialize;
+use provatia_api::{
+    EntityTag, IfMatch, Members, MergePatch, Page, PageQuery, Tagged, fingerprint, member,
+};
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use utoipa::ToSchema;
 
 use super::assignments::{self, Assignment, MAX_ASSIGNMENTS, Room};
-use super::links::{self};
+use super::links;
 use super::{
     ChangeError, DisplayName, EmailAddress, NewStaffMember, StaffMember, StaffMemberChange,
     StorageError,
@@ -25,12 +26,12 @@ use crate::api::change::{Access, Changed, authorized_administrator, change, chan
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR};
-use crate::api::{Created, created};
+use crate::api::{Created, created, filter_text};
 use crate::database::Database;
 use crate::id::{ExaminationId, OrganizationId, StaffMemberId};
 use crate::records::AuditRecord;
 use crate::state::PublicUrl;
-use provatia_api::{EntityTag, IfMatch, Tagged};
+use crate::text::deserialize_composed;
 
 /// A staff member just created, with their invitation link.
 #[derive(Serialize, ToSchema)]
@@ -198,15 +199,10 @@ pub(crate) async fn create(
             Ok((
                 id.to_string(),
                 Changed::recorded(
-                    (
-                        StatusCode::CREATED,
-                        Json(InvitedStaffMember {
-                            staff_member,
-                            invitation_link: Some(
-                                links::invitation_url(&public_url, &secret).into(),
-                            ),
-                        }),
-                    ),
+                    InvitedStaffMember {
+                        staff_member,
+                        invitation_link: Some(links::invitation_url(&public_url, &secret).into()),
+                    },
                     AuditRecord::new("staff.create", &id),
                 ),
             ))
@@ -216,22 +212,30 @@ pub(crate) async fn create(
             let created = super::load(transaction, staff_member)
                 .await?
                 .ok_or_else(|| ApiError::not_found(format!("no staff member is {staff_member}")))?;
-            Ok((
-                StatusCode::CREATED,
-                Json(InvitedStaffMember {
-                    staff_member: created,
-                    invitation_link: None,
-                }),
-            ))
+            Ok(InvitedStaffMember {
+                staff_member: created,
+                invitation_link: None,
+            })
         },
     )
     .await
-    .map(|(_, Json(value))| {
+    .map(|invited| {
         created(
-            format!("/v1/staff-members/{}", value.staff_member.id),
-            value,
+            format!("/v1/staff-members/{}", invited.staff_member.id),
+            invited,
         )
     })
+}
+
+/// The staff members a list is limited to.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct StaffMemberFilter {
+    /// Only the staff members whose display name or email address starts
+    /// with this text, compared without regard to case.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    starts_with: Option<String>,
 }
 
 #[utoipa::path(
@@ -240,25 +244,30 @@ pub(crate) async fn create(
     operation_id = "list_staff_members",
     tag = "staff-members",
     summary = "List staff members",
-    description = "The organisation's staff members, oldest first, a page at a time.",
-    params(PageQuery),
+    description = "The organisation's staff members, oldest first, a page at a time, limited to those whose \
+                   display name or email address starts with a text, when given.",
+    params(StaffMemberFilter, PageQuery),
     responses(
         (status = 200, description = "A page of staff members", body = Page<StaffMember>),
         (status = 403, description = NO_ADMINISTRATOR),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
+        (status = 422, description = "`starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
 pub(crate) async fn list(
     State(pool): State<PgPool>,
     authenticated: Authenticated,
+    filter: Result<Query<StaffMemberFilter>, QueryRejection>,
     page: Result<Query<PageQuery>, QueryRejection>,
 ) -> Result<Json<Page<StaffMember>>, ApiError> {
-    let page = page?.0.validate()?;
+    let Query(filter) = filter?;
+    let starting = filter.starts_with.as_deref();
+    let checked = filter_text("starts_with", starting).map_err(|invalid| vec![invalid]);
+    let (page, ()) = page?.0.validate_with(checked)?;
     let organization = authenticated.organization();
     let mut transaction =
         authorized_administrator(&pool, organization, authenticated.actor()).await?;
-    let rows = super::list(&mut transaction, page).await?;
+    let rows = super::list(&mut transaction, starting, page).await?;
     transaction.commit().await?;
     let page = page.page(rows, |member| member.id.uuid().as_u128());
     Ok(Json(page))
@@ -270,6 +279,8 @@ pub(crate) async fn list(
     operation_id = "get_staff_member",
     tag = "staff-members",
     summary = "Retrieve a staff member",
+    description = "A staff member of the organisation, active or not, with whether a sign-in link of theirs awaits \
+                   use, and never the link itself.",
     params(("staff_member" = StaffMemberId, Path, description = "The staff member")),
     responses(
         (status = 200, description = "The staff member", body = StaffMember, headers(
@@ -486,7 +497,7 @@ pub(crate) async fn deactivate(
     params(("staff_member" = StaffMemberId, Path, description = "The staff member"), IdempotencyKey),
     responses(
         (status = 200, description = "The staff member, active", body = StaffMember),
-        (status = 403, description = NO_ADMINISTRATOR),
+        (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
         (status = 409, description = "The staff member's name is removed: `former_staff_member`"),
     ),
     security(("staff_session" = [])),
@@ -525,8 +536,12 @@ async fn set_deactivated(
         Access::Administration,
         &once,
         async |transaction| {
-            if !deactivated {
-                to_change(transaction, organization, staff_member).await?;
+            if !deactivated
+                && !to_change(transaction, organization, staff_member)
+                    .await?
+                    .active
+            {
+                authenticated.require_confirmation(transaction).await?;
             }
             let (member, changed) =
                 super::update_deactivated(transaction, organization, staff_member, deactivated)

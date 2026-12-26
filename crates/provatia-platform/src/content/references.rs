@@ -109,7 +109,7 @@ pub(crate) async fn list(
         .data
         .into_iter()
         .filter(|referring| !previews::is_name(&referring.qti_identifier))
-        .filter_map(|referring| Some((ContentKind::from_kernel(referring.kind)?, referring)))
+        .filter_map(|referring| Some((ContentKind::of_kernel(referring.kind)?, referring)))
         .collect();
     let tests: Vec<&str> = referring
         .iter()
@@ -153,7 +153,11 @@ pub(crate) async fn list(
 
 /// How many examinations of the organisation `transaction` acts for offer
 /// each of `tests` that at least one offers.
-async fn count_offering(
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(super) async fn count_offering(
     transaction: &mut PgConnection,
     tests: &[&str],
 ) -> Result<HashMap<String, i64>, sqlx::Error> {

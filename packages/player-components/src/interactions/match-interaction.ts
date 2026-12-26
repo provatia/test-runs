@@ -173,6 +173,7 @@ class ProvatiaMatchInteraction extends InteractionElement {
       <div class="rows">
         ${this.#sources.map((source, row) => {
           const label = `source-label-${String(row)}`;
+          const name = this.nameOf?.(source.element);
           const isOneOf = source.matchMax === 1;
           const matched = this.#targets.findIndex((target) =>
             associations.has(source, target),
@@ -188,9 +189,10 @@ class ProvatiaMatchInteraction extends InteractionElement {
               }
             })}
           >
-            <div id=${label} class="source">
+            <div id=${name ? nothing : label} class="source">
               <slot name=${`source-${String(row)}`}></slot>
             </div>
+            ${name && html`<span id=${label} hidden>${name}</span>`}
             <div class="targets">
               ${this.#targets.map((target, column) => {
                 const isMatched = associations.has(source, target);
@@ -200,6 +202,7 @@ class ProvatiaMatchInteraction extends InteractionElement {
                 return html`<button
                   class="provatia-pick"
                   data-pair=${`${source.identifier} ${target.identifier}`}
+                  aria-label=${this.nameOf?.(target.element) ?? nothing}
                   role=${isOneOf ? "radio" : nothing}
                   aria-checked=${isOneOf ? String(isMatched) : nothing}
                   aria-pressed=${isOneOf ? nothing : String(isMatched)}

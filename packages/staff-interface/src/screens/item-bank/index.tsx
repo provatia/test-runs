@@ -4,14 +4,16 @@
  * template or assembling one, and the screen of a content object, from which a
  * version is read, changed, previewed, exported, and deleted.
  */
+import type { ComponentType } from "react";
+
 import type { Language } from "../../locales/locale.ts";
 import {
   newTestStrings,
   questionStrings,
   textEditorStrings,
 } from "../../locales/part-strings.ts";
-import { part } from "../../navigation/parts.tsx";
-import { screenAt } from "../../navigation/paths.ts";
+import { part, type Part } from "../../navigation/parts.tsx";
+import { screenAt, type ScreenPath } from "../../navigation/paths.ts";
 import { preloadWhenNeared } from "../../navigation/routing.tsx";
 import type { PathsOf, Screens } from "../screens.ts";
 import { ChangedTest, NewAssembly } from "./assembly/screens.tsx";
@@ -20,160 +22,98 @@ import { ImportPackage } from "./import.tsx";
 import "./item-bank.css";
 import { ItemBank } from "./list.tsx";
 
-/** The preview, which loads the player. */
+/** The part `load` imports, once the strings of `words` are loaded too. */
+function partWith<Props extends object>(
+  words: readonly { readonly load: (language: Language) => Promise<unknown> }[],
+  load: () => Promise<ComponentType<Props>>,
+): Part<Props> {
+  return part(async (language) => {
+    const [loaded] = await Promise.all([
+      load(),
+      ...words.map((strings) => strings.load(language)),
+    ]);
+    return loaded;
+  });
+}
+
+/** The strings of the editor of a question or a passage. */
+const EDITOR_WORDS = [questionStrings, textEditorStrings];
+
+// The previews load the player.
 const PreviewScreen = part(
   async () => (await import("./preview.tsx")).PreviewScreen,
 );
+const QuestionPreviewScreen = partWith(
+  [questionStrings],
+  async () => (await import("./preview.tsx")).QuestionPreviewScreen,
+);
+const ChangePreviewScreen = partWith(
+  [questionStrings],
+  async () => (await import("./preview.tsx")).ChangePreviewScreen,
+);
 
-/** The preview of a question that is not saved. */
-const QuestionPreviewScreen = part(async (language) => {
-  const [{ QuestionPreviewScreen: Loaded }] = await Promise.all([
-    import("./preview.tsx"),
-    questionStrings.load(language),
-  ]);
-  return Loaded;
-});
+const NewQuestion = partWith(
+  EDITOR_WORDS,
+  async () => (await import("./question/editor.tsx")).NewQuestion,
+);
+const ChangedQuestion = partWith(
+  EDITOR_WORDS,
+  async () => (await import("./question/editor.tsx")).ChangedQuestion,
+);
+const NewPassage = partWith(
+  EDITOR_WORDS,
+  async () => (await import("./question/passage.tsx")).NewPassage,
+);
+const ChangedPassage = partWith(
+  EDITOR_WORDS,
+  async () => (await import("./question/passage.tsx")).ChangedPassage,
+);
+const PasteQuestions = partWith(
+  [...EDITOR_WORDS, newTestStrings],
+  async () =>
+    (await import("./question/paste/paste-questions.tsx")).PasteQuestions,
+);
 
-/** The preview of a change of a question. */
-const ChangePreviewScreen = part(async (language) => {
-  const [{ ChangePreviewScreen: Loaded }] = await Promise.all([
-    import("./preview.tsx"),
-    questionStrings.load(language),
-  ]);
-  return Loaded;
-});
-
-/** Loads the words of the editor in `language`. */
-function loadEditorWords(language: Language): Promise<unknown> {
-  return Promise.all([
-    questionStrings.load(language),
-    textEditorStrings.load(language),
-  ]);
-}
-
-/** The screen of a new question, which loads the editor. */
-const NewQuestion = part(async (language) => {
-  const [{ NewQuestion: Loaded }] = await Promise.all([
-    import("./question/editor.tsx"),
-    loadEditorWords(language),
-  ]);
-  return Loaded;
-});
-
-/** The screen that changes a question. */
-const ChangedQuestion = part(async (language) => {
-  const [{ ChangedQuestion: Loaded }] = await Promise.all([
-    import("./question/editor.tsx"),
-    loadEditorWords(language),
-  ]);
-  return Loaded;
-});
-
-/** The screen of a new passage. */
-const NewPassage = part(async (language) => {
-  const [{ NewPassage: Loaded }] = await Promise.all([
-    import("./question/passage.tsx"),
-    loadEditorWords(language),
-  ]);
-  return Loaded;
-});
-
-/** The screen that changes a passage. */
-const ChangedPassage = part(async (language) => {
-  const [{ ChangedPassage: Loaded }] = await Promise.all([
-    import("./question/passage.tsx"),
-    loadEditorWords(language),
-  ]);
-  return Loaded;
-});
-
-/** The screen of a new question set. */
 const NewQuestionSet = part(
   async () => (await import("./assembly/question-set.tsx")).NewQuestionSet,
 );
-
-/** The screen that changes a question set. */
 const ChangedQuestionSet = part(
   async () => (await import("./assembly/question-set.tsx")).ChangedQuestionSet,
 );
 
-/** The choice between the ways to a new test. */
-const NewTest = part(async (language) => {
-  const [{ NewTest: Loaded }] = await Promise.all([
-    import("./new-test/ways.tsx"),
-    newTestStrings.load(language),
-  ]);
-  return Loaded;
-});
+const NewTest = partWith(
+  [newTestStrings],
+  async () => (await import("./new-test/ways.tsx")).NewTest,
+);
+const Templates = partWith(
+  [newTestStrings],
+  async () => (await import("./new-test/templates.tsx")).Templates,
+);
+const Template = partWith(
+  [newTestStrings],
+  async () => (await import("./new-test/template.tsx")).Template,
+);
+const SectionScreen = partWith(
+  [newTestStrings],
+  async () => (await import("./new-test/section.tsx")).SectionScreen,
+);
 
-/** The list of the test templates. */
-const Templates = part(async (language) => {
-  const [{ Templates: Loaded }] = await Promise.all([
-    import("./new-test/templates.tsx"),
-    newTestStrings.load(language),
-  ]);
-  return Loaded;
-});
-
-/** The test of a template. */
-const Template = part(async (language) => {
-  const [{ Template: Loaded }] = await Promise.all([
-    import("./new-test/template.tsx"),
-    newTestStrings.load(language),
-  ]);
-  return Loaded;
-});
-
-/** A section of the test of a template. */
-const SectionScreen = part(async (language) => {
-  const [{ SectionScreen: Loaded }] = await Promise.all([
-    import("./new-test/section.tsx"),
-    newTestStrings.load(language),
-  ]);
-  return Loaded;
-});
-
-/** The page of pasted questions. */
-const PasteQuestions = part(async (language) => {
-  const [{ PasteQuestions: Loaded }] = await Promise.all([
-    import("./question/paste/paste-questions.tsx"),
-    loadEditorWords(language),
-    newTestStrings.load(language),
-  ]);
-  return Loaded;
-});
+/** What loads as soon as a link to its screen is pointed at or focused. */
+const NEARED: Partial<Record<ScreenPath, Pick<Part<object>, "preload">>> = {
+  "/item-bank/:content/versions/:version/preview": PreviewScreen,
+  "/item-bank/questions/new": NewQuestion,
+  "/item-bank/passages/new": NewPassage,
+  "/item-bank/question-sets/new": NewQuestionSet,
+  "/item-bank/questions/paste": PasteQuestions,
+  "/item-bank/new-test": NewTest,
+  "/item-bank/templates": Templates,
+  "/item-bank/templates/:template": Template,
+  "/item-bank/templates/:template/sections/:section": SectionScreen,
+};
 
 preloadWhenNeared((path, language) => {
-  switch (screenAt(path)?.screen) {
-    case "/item-bank/:content/versions/:version/preview":
-      void PreviewScreen.preload(language);
-      break;
-    case "/item-bank/questions/new":
-      void NewQuestion.preload(language);
-      break;
-    case "/item-bank/passages/new":
-      void NewPassage.preload(language);
-      break;
-    case "/item-bank/question-sets/new":
-      void NewQuestionSet.preload(language);
-      break;
-    case "/item-bank/questions/paste":
-      void PasteQuestions.preload(language);
-      break;
-    case "/item-bank/new-test":
-      void NewTest.preload(language);
-      break;
-    case "/item-bank/templates":
-      void Templates.preload(language);
-      break;
-    case "/item-bank/templates/:template":
-      void Template.preload(language);
-      break;
-    case "/item-bank/templates/:template/sections/:section":
-      void SectionScreen.preload(language);
-      break;
-    default:
-  }
+  const screen = screenAt(path)?.screen;
+  void (screen && NEARED[screen])?.preload(language);
 });
 
 /** The number of a version that a segment of a path names, if it does. */

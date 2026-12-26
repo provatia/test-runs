@@ -4,7 +4,7 @@ import {
   MODALITIES,
 } from "@provatia/player-testing/modalities";
 import { expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
@@ -243,6 +243,22 @@ test("a choice takes a touch as a drag from its handle alone, so that a touch el
     handle === null ? undefined : getComputedStyle(handle).touchAction,
   ).toBe("none");
   expect(getComputedStyle(part("G1")).touchAction).toBe("auto");
+});
+
+test("in forced colours a touch drags a choice that is picked by its handle, through the edge that marks it", async () => {
+  await cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "forced-colors", value: "active" }],
+  });
+  try {
+    const { part, reported } = await placeGaps();
+    await userEvent.click(part("G1"));
+    await drag(handleOf(part("G1")), part("GAP2"), "touch");
+    expect(reported.get("RESPONSE")).toEqual({
+      list: { directedPair: [["G1", "GAP2"]] },
+    });
+  } finally {
+    await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+  }
 });
 
 test("a choice that is used up says so, and a gap the content names is described by what it holds", async () => {

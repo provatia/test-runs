@@ -90,8 +90,7 @@
   },
   "total": {
     "rule": "sum",
-    "maximum": 145,
-    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the five subjects a candidate takes into SCORE, which staff read."
+    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the subjects a candidate takes into SCORE, which staff read. It has no maximum, since each choice of subjects has another."
   },
   "reported": [
     {
@@ -441,14 +440,17 @@
             },
             {
               "interaction": "multipleChoice",
+              "choices": 5,
               "cites": [
                 {
                   "document": "KA45",
                   "at": "p. 8",
                   "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
+                },
+                { "document": "KA45", "at": "pp. 97 to 172" }
               ],
-              "demands": ["kinds-of-question"]
+              "demands": ["kinds-of-question"],
+              "note": "The samples of KA45 give a question of several answers five options, and four in Arabic, German, French, Japanese, Korean, and Mandarin."
             },
             {
               "interaction": "match",
@@ -622,7 +624,7 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
+              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -811,7 +813,7 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
+              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -853,7 +855,7 @@
                   "quote": "Teks untuk soal nomor 1 s.d. 3!"
                 }
               ],
-              "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
+              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -1129,7 +1131,23 @@
           "identifier": "ARB",
           "title": "Bahasa Arab",
           "questions": { "$ref": "#/parts/7/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "questionKinds": [
+            { "$ref": "#/parts/0/sections/0/questionKinds/0" },
+            {
+              "interaction": "multipleChoice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "KA45",
+                  "at": "p. 8",
+                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
+                },
+                { "document": "KA45", "at": "pp. 174 to 196" }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            { "$ref": "#/parts/0/sections/0/questionKinds/2" }
+          ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
@@ -1155,7 +1173,7 @@
           "identifier": "JER",
           "title": "Bahasa Jerman",
           "questions": { "$ref": "#/parts/7/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
@@ -1181,7 +1199,7 @@
           "identifier": "PRA",
           "title": "Bahasa Prancis",
           "questions": { "$ref": "#/parts/7/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
@@ -1207,7 +1225,7 @@
           "identifier": "JEP",
           "title": "Bahasa Jepang",
           "questions": { "$ref": "#/parts/7/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
@@ -1233,7 +1251,7 @@
           "identifier": "KOR",
           "title": "Bahasa Korea",
           "questions": { "$ref": "#/parts/7/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
@@ -1259,7 +1277,7 @@
           "identifier": "MAN",
           "title": "Bahasa Mandarin",
           "questions": { "$ref": "#/parts/7/sections/0/questions" },
-          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
         }
@@ -1350,17 +1368,7 @@
               "demands": ["kinds-of-question"],
               "note": "The samples of KA45 give a question of one answer the options A to E; KA1 frames the same three forms for the programmes of SMK/MAK."
             },
-            {
-              "interaction": "multipleChoice",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 8",
-                  "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar. Peserta diminta memilih lebih dari satu pilihan yang dianggap benar."
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            },
+            { "$ref": "#/parts/0/sections/0/questionKinds/1" },
             {
               "interaction": "match",
               "choices": 2,

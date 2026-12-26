@@ -373,13 +373,16 @@ mod tests {
 
     #[test]
     fn an_outcome_without_a_value_or_a_base_type_is_null() {
-        let outcomes = [json!({ "identifier": "THETA", "cardinality": "single" })];
+        let outcomes = [
+            json!({ "identifier": "THETA", "cardinality": "single" }),
+            json!({ "identifier": "SE", "cardinality": "single", "value": null }),
+        ];
         assert_eq!(
             outcome_values(&outcomes),
-            Some(BTreeMap::from([(
-                Identifier::from_static("THETA"),
-                VariableValue::Null
-            )]))
+            Some(BTreeMap::from([
+                (Identifier::from_static("SE"), VariableValue::Null),
+                (Identifier::from_static("THETA"), VariableValue::Null),
+            ]))
         );
     }
 

@@ -11,6 +11,7 @@ use sqlx::{PgConnection, Postgres, QueryBuilder};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::entries::unreleased;
 use super::{ExaminationState, entries};
 use crate::access::Scope;
 use crate::cohort_scoring;
@@ -60,7 +61,7 @@ pub(crate) async fn count(
         held.contains(&Scope::ResultsRead),
     );
     let responses = if marks {
-        marking::count_unsettled(transaction, examinations).await?
+        marking::count_awaiting(transaction, examinations).await?
     } else {
         HashMap::new()
     };
@@ -99,35 +100,25 @@ pub(crate) struct Awaiting {
     pub(crate) results: bool,
 }
 
-/// The condition on an examination named `examination` that it is closed,
-/// shows its candidates something of their results, and has a completed
-/// entry that is not released, not every one of whose results is cancelled.
-/// The entry's attempts are read once, through their index: an OR of two
-/// subqueries would be read as a hash of every attempt of the organisation.
-macro_rules! unreleased {
-    () => {
-        "examination.state = 'closed' AND examination.candidates_read <> 'nothing'
-         AND EXISTS (SELECT FROM entries
-                     WHERE entries.examination_id = examination.examination_id
-                       AND entries.state = 'completed' AND entries.released_at IS NULL
-                       AND (SELECT NOT coalesce(bool_or(chosen = 'cancelled'), false)
-                                   OR coalesce(bool_or(completed_at IS NOT NULL
-                                                       AND chosen IS DISTINCT FROM 'cancelled'),
-                                               false)
-                            FROM entry_attempts AS attempt
-                            WHERE attempt.organization_id = entries.organization_id
-                              AND attempt.entry_id = entries.entry_id))"
-    };
-}
-
 /// The condition on an examination named `examination` that an entry of it
 /// waits for admission.
 const WAITING: &str = "EXISTS (SELECT FROM entries AS waiting
                                WHERE waiting.examination_id = examination.examination_id
                                  AND waiting.state = 'waiting')";
 
-/// The condition that it awaits a release.
-const UNRELEASED: &str = unreleased!();
+/// The condition that it awaits a release: it is closed, shows its candidates
+/// something of their results, and has an entry to release.
+macro_rules! awaits_release {
+    () => {
+        concat!(
+            "examination.state = 'closed' AND examination.candidates_read <> 'nothing'
+             AND EXISTS (SELECT FROM entries
+                         WHERE entries.examination_id = examination.examination_id AND ",
+            unreleased!(),
+            ")"
+        )
+    };
+}
 
 /// The condition that the last computation of its cohort scores was refused.
 const REFUSED: &str = "EXISTS (SELECT FROM cohort_computations AS computation
@@ -135,9 +126,12 @@ const REFUSED: &str = "EXISTS (SELECT FROM cohort_computations AS computation
                                  AND computation.refusal IS NOT NULL)";
 
 /// The condition that a response of it awaits a mark or an adjudication.
-const TO_MARK: &str = "EXISTS (SELECT FROM responses AS response
-                               WHERE response.examination_id = examination.examination_id
-                                 AND response.state <> 'settled')";
+const TO_MARK: &str = concat!(
+    "EXISTS (SELECT FROM responses AS response
+             WHERE response.examination_id = examination.examination_id AND ",
+    marking::awaits_mark!(),
+    ")"
+);
 
 impl Awaiting {
     /// Those that await something the scopes `held` read, or those that
@@ -167,7 +161,7 @@ impl Awaiting {
         if !self.something {
             for (counts, condition) in [
                 (true, WAITING),
-                (self.results, UNRELEASED),
+                (self.results, awaits_release!()),
                 (self.results, REFUSED),
                 (self.marks, TO_MARK),
             ] {
@@ -187,8 +181,8 @@ impl Awaiting {
             ),
             (
                 self.marks,
-                "awaiting",
-                "responses AS awaiting WHERE awaiting.state <> 'settled'",
+                "response",
+                concat!("responses AS response WHERE ", marking::awaits_mark!()),
             ),
             (
                 self.results,
@@ -198,7 +192,7 @@ impl Awaiting {
             (
                 self.results,
                 "examination",
-                concat!("examinations AS examination WHERE ", unreleased!()),
+                concat!("examinations AS examination WHERE ", awaits_release!()),
             ),
         ];
         let counted = sources.iter().filter(|(counts, _, _)| *counts);

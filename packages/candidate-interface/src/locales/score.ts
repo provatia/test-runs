@@ -6,8 +6,9 @@ import type { Language } from "./locale.ts";
 
 /** The English strings of a score. */
 const ENGLISH = {
-  /** Names the score of a test that declares no outcome for candidates. */
+  /** Name an outcome to which the test gives no label. */
   score: "Score",
+  passed: "Passed",
   of: (maximum: string) => `of ${maximum}`,
   yes: "Yes",
   no: "No",
@@ -18,6 +19,7 @@ export const SCORE_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
   en: ENGLISH,
   id: {
     score: "Skor",
+    passed: "Lulus",
     of: (maximum) => `dari ${maximum}`,
     yes: "Ya",
     no: "Tidak",

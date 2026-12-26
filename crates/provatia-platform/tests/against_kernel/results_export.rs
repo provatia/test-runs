@@ -54,16 +54,16 @@ async fn an_export_has_a_row_for_each_attempt_and_a_column_for_each_outcome() {
     for (entry, _) in &published.codes[..3] {
         published.started(*entry).await;
     }
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
     let examination = format!("/v1/examinations/{}", published.examination);
     let entry = format!("{examination}/entries/{}", published.codes[1].0);
     let placed = published
         .instance
-        .patch(&entry, &published.session, &json!({ "room": "Lab 1" }))
+        .patch(&entry, &administrator, &json!({ "room": "Lab 1" }))
         .await;
     assert_eq!(placed.status(), StatusCode::OK, "{}", placed.text());
-    let administrator = published
-        .staff_session("ani@example.org", &[Role::Administrator])
-        .await;
     let path = format!("{examination}/results/export");
     let export = async |session: &str| published.instance.get(&path, session).await;
     let refused = export(&published.session).await;

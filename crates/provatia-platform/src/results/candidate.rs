@@ -2,12 +2,11 @@
 //! the outcomes its test names for candidates, and the review of one.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
 use provatia_kernel_client::{
-    AttemptId, Cardinality, Client, ContentDescription, EarlierTokens, QtiIdentifier,
+    AttemptId, BaseType, Cardinality, ContentDescription, EarlierTokens, QtiIdentifier,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,17 +15,17 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ranks::{self, DecidingAttempt, Placed};
-use super::{Results, Standing, Values};
+use super::{Results, ScoringVersions, Standing, Values, read_described};
 use crate::admission;
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::candidate::AttemptAccess;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::content::test_assembly::qti_document::PASS;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry};
-use crate::examinations::offered_test::described_scoring;
 use crate::examinations::{self, Examination, ExaminationState, SolutionsShown};
-use crate::id::{self, EntryId, OrganizationId};
+use crate::id::{self, EntryId};
 use crate::marking::marks;
 use crate::safe_exam_browser::Hashes;
 use crate::score_reports::{self, endpoints::ReportAbsence};
@@ -62,11 +61,15 @@ pub(crate) struct CandidateResults {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     cut_label: Option<String>,
+    /// Whether the entry's rank is still to come, in an examination whose
+    /// candidates read theirs: its result is not final or not yet compared
+    /// with the others, or a rescoring goes on. `false` where the attempt
+    /// that decides the rank was terminated, which leaves the entry without
+    /// one.
+    rank_to_come: bool,
     /// When the rank is given for good, the examination's `closes_at`, in one
     /// whose candidates read their rank, before its close: until then `rank`
-    /// is the one so far or, where it is absent, still to come. Absent where
-    /// the attempt that decides the rank was terminated, which leaves the
-    /// entry without one.
+    /// is the one so far. Absent where the entry is left without one.
     #[serde(
         with = "time::serde::rfc3339::option",
         skip_serializing_if = "Option::is_none"
@@ -90,8 +93,9 @@ pub(crate) struct CandidateResults {
                    the candidate may review the attempts, and with the solutions; how many attempts they may still \
                    make; and, in an examination whose candidates read their rank, the entry's rank and the number \
                    ranked, before the close so far and with the time of the close, and from it with whether it is \
-                   within the rank's cut and the cut's label where the rank states one. Ranks are computed within 30 \
-                   seconds of a result; a terminated attempt leaves the entry without one.",
+                   within the rank's cut and the cut's label where the rank states one, or whether the rank is \
+                   still to come. Ranks are computed within 30 seconds of a result, and returned again once a \
+                   rescoring has ended; a terminated attempt leaves the entry without one.",
     responses(
         (status = 200, description = "The results", body = CandidateResults),
         (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`"),
@@ -118,14 +122,16 @@ pub(crate) async fn results(
         .filter(|rank| rank.shown_to_candidates);
     let closed = examination.state == ExaminationState::Closed;
     let deciding = DecidingAttempt::of(examination.settings.solutions_shown);
-    let is_unranked = deciding
-        .among(&admitted)
-        .is_some_and(|attempt| attempt.terminated);
-    let rank = match read_rank {
-        Some(_) => ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
+    let is_ranked = read_rank.is_some()
+        && deciding
+            .among(&admitted)
+            .is_some_and(|attempt| !attempt.terminated);
+    let rank = if is_ranked {
+        ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
             .await?
-            .remove(&entry.id),
-        None => None,
+            .remove(&entry.id)
+    } else {
+        None
     };
     let reported = if examination.settings.score_reports {
         Some(score_reports::endpoints::load_of_entry(&mut transaction, entry.id).await?)
@@ -147,8 +153,9 @@ pub(crate) async fn results(
     }
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let (description, results) =
-        read_results((&state, &client), organization, &examination, &admitted).await?;
+    let reader = (&state, &client);
+    let (results, versions) =
+        read_described(reader, organization, &examination, admitted.iter()).await?;
     let mut rank = rank.and_then(|computed| computed.beside(read_rank, &results));
     if let Some(rank) = rank.as_mut().filter(|_| !closed) {
         rank.cut = None;
@@ -159,15 +166,14 @@ pub(crate) async fn results(
         .and(read_rank)
         .and_then(|read| read.cut.as_ref())
         .map(|cut| cut.label.clone());
-    let attempts_left =
-        if admission::admission_closed(&examination, &entry, OffsetDateTime::now_utc()) {
-            0
-        } else {
-            i64::from(examination.settings.attempt_limit) - entry.attempts
-        };
+    let attempts_left = if admission::admission_closed(&examination, &entry) {
+        0
+    } else {
+        i64::from(examination.settings.attempt_limit) - entry.attempts
+    };
     let mut results = candidate_results(
         &examination,
-        (&description, results),
+        (&versions, results),
         (admitted, reported.as_ref()),
     );
     for result in &mut results {
@@ -181,14 +187,15 @@ pub(crate) async fn results(
             Some(SolutionsShown::AtCompletion) => true,
         },
         attempts_left: attempts_left.max(0),
+        rank_to_come: is_ranked && rank.is_none(),
         rank,
         ranked_attempt: read_rank
             .filter(|_| examination.settings.attempt_limit > 1)
             .map(|_| deciding),
         cut_label,
-        rank_given_at: read_rank
-            .filter(|_| !closed && !is_unranked)
-            .map(|_| examination.settings.window.closes_at()),
+        rank_given_at: is_ranked
+            .then(|| examination.settings.window.closes_at())
+            .filter(|_| !closed),
         results,
     }))
 }
@@ -343,9 +350,9 @@ pub(crate) struct CandidateOutcome {
     /// The outcome's identifier, such as `SCORE`.
     pub(crate) identifier: String,
     /// The label the test gives it, its `interpretation`, in the language
-    /// its author writes in; absent for the `SCORE` of a test that names no
-    /// outcome for candidates, which the candidate's interface labels in its
-    /// own language.
+    /// its author writes in; absent for what the candidate's interface labels
+    /// in its own language: the `SCORE` of a test that names no outcome for
+    /// candidates, and a boolean `PASS` that the test gives none.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) label: Option<String>,
@@ -375,7 +382,8 @@ const CANDIDATE: &str = "candidate";
 /// candidates read"): those of single cardinality whose `view` names
 /// `candidate`, each labelled by its `interpretation` or its identifier, or
 /// else its `SCORE`, if it declares one, as interpretation INT-102 of the
-/// conformance suite reads QTI.
+/// conformance suite reads QTI. That `SCORE`, and a boolean [`PASS`] without
+/// an `interpretation`, have no label.
 pub(crate) fn outcomes_for_candidates(
     described: &ContentDescription,
 ) -> Vec<(QtiIdentifier, Option<String>)> {
@@ -390,11 +398,11 @@ pub(crate) fn outcomes_for_candidates(
                     .is_some_and(|views| views.iter().any(|view| view == CANDIDATE))
         })
         .map(|outcome| {
-            let label = outcome
-                .interpretation
-                .clone()
-                .unwrap_or_else(|| outcome.identifier.to_string());
-            (outcome.identifier.clone(), Some(label))
+            let says_passed =
+                outcome.identifier.as_str() == PASS && outcome.base_type == Some(BaseType::Boolean);
+            let identifier = (!says_passed).then(|| outcome.identifier.to_string());
+            let label = outcome.interpretation.clone().or(identifier);
+            (outcome.identifier.clone(), label)
         })
         .collect();
     if !for_candidates.is_empty() {
@@ -431,30 +439,14 @@ pub(crate) fn outcomes_read(
         .collect()
 }
 
-/// The description that says how `examination` is scored, and the results of
-/// `admitted`, attempts of an entry of it, as the kernel holds them now, read
-/// with `client`.
-pub(crate) async fn read_results(
-    (state, client): (&ApiState, &Client),
-    organization: OrganizationId,
-    examination: &Examination,
-    admitted: &[AdmittedAttempt],
-) -> Result<(Arc<ContentDescription>, Results), ApiError> {
-    tokio::try_join!(
-        described_scoring(state, client, organization, examination),
-        super::read(client, examination, admitted.iter()),
-    )
-    .map_err(|error| kernel::failure(&error))
-}
-
 /// The results a candidate reads, of `examination`: each completed attempt
 /// of `admitted`, those their entry was admitted to, whose result, as
-/// [`read_results`] gave it with the description, is not cancelled, and,
-/// where the examination issues score reports, the number of its issued one
-/// in `reported`, by attempt.
+/// [`read_described`] gave it with the versions that scored it, is not
+/// cancelled, and, where the examination issues score reports, the number of
+/// its issued one in `reported`, by attempt.
 pub(crate) fn candidate_results(
     examination: &Examination,
-    (description, mut results): (&ContentDescription, Results),
+    (versions, mut results): (&ScoringVersions, Results),
     (admitted, reported): (Vec<AdmittedAttempt>, Option<&BTreeMap<AttemptId, String>>),
 ) -> Vec<CandidateResult> {
     super::numbered(admitted, &mut results)
@@ -477,7 +469,7 @@ pub(crate) fn candidate_results(
                 Standing::AwaitingOutcome => Standing::AwaitingMarking,
                 standing => standing,
             },
-            outcomes: outcomes_read(description, &result.outcomes, &result.unsettled),
+            outcomes: outcomes_read(versions.of(&result), &result.outcomes, &result.unsettled),
             marker_comments: Vec::new(),
         })
         .collect()

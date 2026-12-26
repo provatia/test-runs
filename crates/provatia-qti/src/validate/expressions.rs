@@ -1,10 +1,10 @@
 //! The references of expressions and processing rules, the variables they
-//! read and set and in a test the sections they name, and the type of the
-//! value a rule sets. A weight needs no
+//! read and set and in a test the sections they name, and the types of the
+//! values that rules, conditions, and operators are given. A weight needs no
 //! declaration: one that no item reference declares weighs 1 (QTI 3.0.1
 //! information model, section 7.47.2).
 
-use super::{AreaMappingTable, Report, Variable, VariableKind, differ, misfit, value_type};
+use super::{AreaMappingTable, Report, Taken, Variable, VariableKind, differ, misfit, value_type};
 use crate::diagnostics::{Location, excerpt};
 use crate::expression::{
     BinaryOperator, Equal, Expression, Index, Inside, OutcomeBound, PatternMatch, Repeat,
@@ -87,7 +87,7 @@ impl Wanted {
     /// wanted, completing "... a response variable ...".
     fn lacks(self, declared: &Variable) -> Option<&'static str> {
         match self {
-            Wanted::OutcomeWithLookupTable if !declared.tables.lookup => {
+            Wanted::OutcomeWithLookupTable if declared.tables.lookup.is_none() => {
                 Some(" without a lookup table")
             }
             Wanted::ResponseWithMapping if !declared.tables.mapping => Some(" without a mapping"),
@@ -139,8 +139,8 @@ pub(super) trait Scope {
     fn resolve(&self, identifier: &Identifier) -> Resolution<'_>;
 
     /// Whether an image anchors the percentages of the areas of the
-    /// variable `identifier` names, as the image of the graphic interaction
-    /// a response variable is bound to does.
+    /// variable `identifier` names, as the image on which a candidate gives
+    /// the points of a response variable does.
     fn anchored(&self, identifier: &Identifier) -> bool;
 
     /// Reports `section`, which `element` at `location` names, unless it is
@@ -207,6 +207,7 @@ pub(super) fn variable<S: Scope>(
 pub(super) fn expression(scope: &impl Scope, report: &mut Report<'_>, expression: &Expression) {
     let name = expression.name();
     sections_and_areas(scope, report, expression);
+    operand_types(scope, report, expression);
     let mut reference = |identifier: &Identifier, wanted: Wanted, location: &Location| {
         variable(scope, report, name, identifier, wanted, location);
     };
@@ -291,10 +292,98 @@ pub(super) fn expression(scope: &impl Scope, report: &mut Report<'_>, expression
     }
 }
 
+/// Checks `condition` as [`expression`] does any, and that it may be true: it
+/// "must have an effective base-type of boolean and single cardinality" (QTI
+/// 3.0.1 information model, section 5.121).
+pub(super) fn condition(scope: &impl Scope, report: &mut Report<'_>, condition: &Expression) {
+    let location = place(condition).unwrap_or(&Location::NOWHERE);
+    given_to(
+        "a condition",
+        Taken::BOOLEAN,
+        scope,
+        report,
+        condition,
+        location,
+    );
+    expression(scope, report, condition);
+}
+
+/// Reports each operand of `expression` that is never of a type the operator
+/// takes, which gives NULL for it whatever the candidate answers, and the
+/// operands of a container that are of two base types: "they must all be of
+/// the same base-type" (QTI 3.0.1 information model, sections 2.11.3.8,
+/// 2.11.3.9, and 2.11.3.42).
+fn operand_types(scope: &impl Scope, report: &mut Report<'_>, expression: &Expression) {
+    let Some(taken) = Taken::by(expression) else {
+        return;
+    };
+    let location = place(expression).unwrap_or(&Location::NOWHERE);
+    let (name, operands) = (expression.name(), expression.operands());
+    for operand in operands {
+        let location = place(operand).unwrap_or(location);
+        given_to(name, taken, scope, report, operand, location);
+    }
+    if !matches!(
+        expression,
+        Expression::Container(..) | Expression::Repeat(_)
+    ) {
+        return;
+    }
+    let mut base_types = operands
+        .iter()
+        .filter_map(|operand| type_of(scope, operand).base_type);
+    if let Some(first) = base_types.next()
+        && let Some(other) = base_types.find(|base_type| *base_type != first)
+    {
+        report.at(
+            location,
+            format!(
+                "{name} holds a value of base type {first} and one of base type {other}; all its \
+                 values must be of one"
+            ),
+        );
+    }
+}
+
+/// Reports `expression` at `location` where `receiver`, which takes `taken`,
+/// takes none of its values.
+fn given_to(
+    receiver: &str,
+    taken: Taken,
+    scope: &impl Scope,
+    report: &mut Report<'_>,
+    expression: &Expression,
+    location: &Location,
+) {
+    let given = type_of(scope, expression);
+    if !taken.admits(given) {
+        report.at(
+            location,
+            format!(
+                "{receiver} takes {taken}, and {} gives one of type {given}",
+                expression.name()
+            ),
+        );
+    }
+}
+
+/// Where `expression` was read from, or the first of its operands that knows.
+fn place(expression: &Expression) -> Option<&Location> {
+    match expression {
+        Expression::Variable(read) => Some(&read.location),
+        Expression::Correct(read)
+        | Expression::Default(read)
+        | Expression::MapResponse(read)
+        | Expression::MapResponsePoint(read) => Some(&read.location),
+        Expression::Binary(_, _, location) => Some(location),
+        _ => expression.operands().iter().find_map(place),
+    }
+}
+
 /// The diagnostic of percentages that no image anchors, completing "..., in
 /// percentages, ".
 pub(super) const UNANCHORED: &str = "which no image anchors: a percentage is of the \
-     image of the graphic interaction the area's variable is bound to (interpretation INT-091)";
+     image on which a candidate gives the points of the area's variable (interpretation INT-091)";
 
 /// Reports the section `expression` names, unless it is a section of the
 /// document, and its areas in percentages that no image anchors.
@@ -469,26 +558,42 @@ fn pattern_match(scope: &impl Scope, report: &mut Report<'_>, pattern_match: &Pa
 /// hold, and that each rule can give the variable it sets a value.
 pub(super) fn rules<R: Rule>(scope: &impl Scope, report: &mut Report<'_>, rules: &[R]) {
     each_rule(rules, &mut |rule| {
-        if let Some((element, set)) = rule.set() {
-            let wanted = match element {
-                SetElement::OutcomeValue => Wanted::Outcome,
-                SetElement::LookupOutcomeValue => Wanted::OutcomeWithLookupTable,
-                SetElement::TemplateValue => Wanted::Template,
-                SetElement::CorrectResponse => Wanted::Response,
-                SetElement::DefaultValue => Wanted::ResponseOrOutcome,
-            };
-            let (identifier, location) = (&set.identifier, &set.location);
-            variable(scope, report, element.token(), identifier, wanted, location);
-            // The lookup table, and not the expression, gives the value of a
-            // qti-lookup-outcome-value.
-            if element != SetElement::LookupOutcomeValue {
-                value_set(scope, report, element, set);
+        let Some((element, set)) = rule.set() else {
+            for condition in rule.expressions() {
+                self::condition(scope, report, condition);
             }
+            return;
+        };
+        let wanted = match element {
+            SetElement::OutcomeValue => Wanted::Outcome,
+            SetElement::LookupOutcomeValue => Wanted::OutcomeWithLookupTable,
+            SetElement::TemplateValue => Wanted::Template,
+            SetElement::CorrectResponse => Wanted::Response,
+            SetElement::DefaultValue => Wanted::ResponseOrOutcome,
+        };
+        let (identifier, location) = (&set.identifier, &set.location);
+        variable(scope, report, element.token(), identifier, wanted, location);
+        // The lookup table, and not the expression, gives the value of a
+        // qti-lookup-outcome-value.
+        if element == SetElement::LookupOutcomeValue {
+            looked_up(scope, report, set);
+        } else {
+            value_set(scope, report, element, set);
         }
-        for held in rule.expressions() {
-            expression(scope, report, held);
-        }
+        expression(scope, &mut report.within(location), &set.expression);
     });
+}
+
+/// Reports `set`, by which `qti-lookup-outcome-value` looks a value up that
+/// the table of its outcome never takes, so that every candidate gets the
+/// default of the table.
+fn looked_up(scope: &impl Scope, report: &mut Report<'_>, set: &SetValue) {
+    if let Resolution::Declared(outcome) = scope.resolve(&set.identifier)
+        && let Some(taken) = outcome.tables.lookup
+    {
+        let table = format!("the lookup table of {}", set.identifier);
+        given_to(&table, taken, scope, report, &set.expression, &set.location);
+    }
 }
 
 /// Reports `set`, by which `element` sets a variable, where every value of
@@ -498,11 +603,23 @@ pub(super) fn rules<R: Rule>(scope: &impl Scope, report: &mut Report<'_>, rules:
 /// and cardinality of the outcome variable being set" (QTI 3.0.1 information
 /// model, section 5.130.2).
 fn value_set(scope: &impl Scope, report: &mut Report<'_>, element: SetElement, set: &SetValue) {
-    let identifier = &set.identifier;
-    let Some(declared) = declared_type(scope, identifier) else {
-        return;
-    };
-    let given = value_type(&set.expression, &|read| declared_type(scope, read));
+    if let Some(declared) = declared_type(scope, &set.identifier) {
+        let variable = (&set.identifier, declared);
+        let given = type_of(scope, &set.expression);
+        value_given(report, element.token(), variable, given, &set.location);
+    }
+}
+
+/// Reports `element` at `location`, which gives the variable `identifier`, of
+/// the type `declared`, a value of the type `given`, where the variable holds
+/// none of that type.
+pub(super) fn value_given(
+    report: &mut Report<'_>,
+    element: &str,
+    (identifier, declared): (&Identifier, ValueType),
+    given: ValueType,
+    location: &Location,
+) {
     if !misfit(declared, given) {
         return;
     }
@@ -522,12 +639,17 @@ fn value_set(scope: &impl Scope, report: &mut Report<'_>, element: SetElement, s
         _ => "the two must be the same",
     };
     report.at(
-        &set.location,
+        location,
         format!(
             "{element} gives {identifier} a value of type {given}, and {identifier} is of type \
              {declared}; {remedy}"
         ),
     );
+}
+
+/// The type of what `expression` gives, as far as `scope` tells it.
+pub(super) fn type_of(scope: &impl Scope, expression: &Expression) -> ValueType {
+    value_type(expression, &|read| declared_type(scope, read))
 }
 
 /// The type of the variable that `identifier` names in `scope`, if it names
@@ -551,9 +673,7 @@ fn comparison(
     operands: &[Expression; 2],
     location: &Location,
 ) {
-    let [first, second] = operands
-        .each_ref()
-        .map(|operand| value_type(operand, &|read| declared_type(scope, read)));
+    let [first, second] = operands.each_ref().map(|operand| type_of(scope, operand));
     let (Some(one), Some(other)) = (first.cardinality, second.cardinality) else {
         return;
     };

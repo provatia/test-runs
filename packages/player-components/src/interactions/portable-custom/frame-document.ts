@@ -3,6 +3,7 @@
  * content security policy that limits what it loads to the delivery's
  * assets.
  */
+import { LANGUAGE_FONTS } from "../../content/language-fonts.js";
 import { InteractionConstructionError } from "../../errors.js";
 import { FRAME_SCRIPT, FRAME_SCRIPT_HASH } from "./built-frame-scripts.js";
 
@@ -69,7 +70,7 @@ function contentSecurityPolicy(prefix: string): string {
 
 /** What the frame's document is written in. */
 export interface Writing {
-  /** Its language, a BCP 47 language tag, where content states one. */
+  /** Its language, a BCP 47 language tag, where content or the page states one. */
   readonly language: string | undefined;
   /** Its direction, `ltr` or `rtl`, as a browser computes it. */
   readonly direction: string;
@@ -110,7 +111,8 @@ export function frameDocument(
     // vertical scroll bar of its own, and the content starts at its edge;
     // content wider than the frame scrolls across. Its text and surface
     // take the theme's tokens the page passes in.
-    "<style>html { overflow-y: hidden; background: var(--provatia-semantic-color-surface-default); color: var(--provatia-semantic-color-text-default); font-family: var(--provatia-semantic-font-family-body); line-height: var(--provatia-semantic-font-line-height-body); } body { margin: 0; }</style>",
+    "<style>:where(html) { overflow-y: hidden; background: var(--provatia-semantic-color-surface-default); color: var(--provatia-semantic-color-text-default); font-family: var(--provatia-semantic-font-family-body); line-height: var(--provatia-semantic-font-line-height-body); } body { margin: 0; }",
+    `${LANGUAGE_FONTS.cssText}</style>`,
     `<script>${FRAME_SCRIPT}</script>`,
   ].join("\n");
 }

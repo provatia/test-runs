@@ -4,7 +4,6 @@
 //! and sent an attempt at a time.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::header::CONTENT_TYPE;
@@ -12,7 +11,7 @@ use axum::response::IntoResponse;
 use futures_util::stream;
 use provatia_kernel_client::{
     AttemptId, Client, ContentDescription, OutcomeDescription, QtiIdentifier, QtiValue,
-    RecordedItem, ResourceId,
+    RecordedItem, ResourceId, TestId,
 };
 use provatia_qti::results::{
     AssessmentResult, ItemResult, OutcomeVariable, SessionIdentifier, SessionStatus, TestResult,
@@ -25,6 +24,7 @@ use provatia_qti::{
 use serde_json::{Map, Value, json};
 
 use super::endpoints::{completed, held_attempt, is_cancelled, published_or_closed};
+use super::reference_of;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change, held_scopes};
@@ -33,7 +33,6 @@ use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::archive::archive;
 use crate::examinations::entries;
-use crate::examinations::offered_test::described_scoring;
 use crate::id::{self, CandidateRecordId, ExaminationId, OrganizationId};
 use crate::records::AuditRecord;
 use crate::state::ApiState;
@@ -86,9 +85,7 @@ pub(crate) async fn get(
         return Err(ApiError::new(Code::ResultCancelled, detail));
     }
     let mut documents = Documents {
-        test: described_scoring(&state, &client, organization, &examination)
-            .await
-            .map_err(|error| kernel::failure(&error))?,
+        test: examination.settings.tested().0,
         client,
         organization,
         with_items: held.contains(&Scope::ContentRead),
@@ -136,9 +133,7 @@ pub(crate) async fn export(
     transaction.commit().await?;
     let database = state.database.clone();
     let documents = Documents {
-        test: described_scoring(&state, &client, organization, &found)
-            .await
-            .map_err(|error| kernel::failure(&error))?,
+        test: found.settings.tested().0,
         client,
         organization,
         with_items: held.contains(&Scope::ContentRead),
@@ -173,8 +168,8 @@ struct Documents {
     state: ApiState,
     client: Client,
     organization: OrganizationId,
-    /// The description of the test.
-    test: Arc<ContentDescription>,
+    /// The test.
+    test: TestId,
     /// Whether the items are written.
     with_items: bool,
     /// The variables that each item version read so far declares ordered.
@@ -193,19 +188,25 @@ impl Documents {
         let read = if self.with_items {
             let read = completed(self.client.get_result(attempt).await)?;
             read.map(|read| {
-                let scores = (read.test_outcomes, read.unsettled_outcomes);
-                (read.revised_at, scores, read.items)
+                let revision = (read.scored_test_version, read.revised_at);
+                let outcomes = (read.test_outcomes, read.unsettled_outcomes);
+                (revision, outcomes, read.items)
             })
         } else {
             let read = completed(self.client.get_result_scores(attempt).await)?;
             read.map(|read| {
-                let scores = (read.test_outcomes, read.unsettled_outcomes);
-                (read.revised_at, scores, Vec::new())
+                let revision = (read.scored_test_version, read.revised_at);
+                let outcomes = (read.test_outcomes, read.unsettled_outcomes);
+                (revision, outcomes, Vec::new())
             })
         };
-        let Some((revised_at, (values, unsettled), items)) = read else {
+        let Some(((version, revised_at), (values, unsettled), items)) = read else {
             return Ok(None);
         };
+        let test = (self.state.descriptions)
+            .of_test(&self.client, self.organization, (&self.test, version))
+            .await
+            .map_err(|error| kernel::failure(&error))?;
         let datestamp = time(revised_at);
         Ok(Some(AssessmentResult {
             sourced_id: Some(identifier(&record.to_string())?),
@@ -214,9 +215,9 @@ impl Documents {
                 identifier: identifier(attempt.as_str())?,
             }],
             test: Some(TestResult {
-                identifier: identifier(self.test.qti_identifier.as_str())?,
+                identifier: identifier(test.qti_identifier.as_str())?,
                 datestamp: datestamp.clone(),
-                outcomes: outcomes(&self.test, (&values, &unsettled), attempt)?,
+                outcomes: outcomes(&test, (&values, &unsettled), attempt)?,
             }),
             items: self.items(attempt, &datestamp, &items).await?,
         }))
@@ -245,11 +246,8 @@ impl Documents {
                 counted("duration", Single::Duration(item.duration)),
             ];
             responses.extend(variables(&item.responses, &ordered, attempt)?);
-            // A key tells the instances of a reference presented more than
-            // once apart by a number in brackets, which no identifier holds.
-            let reference = item.key.split('[').next().unwrap_or_default();
             written.push(ItemResult {
-                identifier: identifier(reference)?,
+                identifier: identifier(reference_of(&item.key))?,
                 sequence_index: Some(index + 1),
                 datestamp: datestamp.to_owned(),
                 session_status: if item.awaiting_scores.is_empty() {
@@ -259,7 +257,11 @@ impl Documents {
                 },
                 responses,
                 templates: variables(&item.template_values, &ordered, attempt)?,
-                outcomes: outcomes(&described, (&item.outcomes, &item.awaiting_scores), attempt)?,
+                outcomes: outcomes(
+                    &described,
+                    (&item.outcomes, &item.unsettled_outcomes),
+                    attempt,
+                )?,
             });
         }
         Ok(written)

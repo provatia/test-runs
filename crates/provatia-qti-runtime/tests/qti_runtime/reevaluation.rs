@@ -753,7 +753,7 @@ fn re_evaluation_keeps_the_outcome_of_an_engine_only_when_the_version_declares_i
         (declared, Some(engine)),
         (r#"base-type="float""#, None),
         (
-            r#"base-type="string" external-scored="externalMachine""#,
+            r#"base-type="integer" external-scored="externalMachine""#,
             None,
         ),
     ] {

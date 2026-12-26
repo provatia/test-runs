@@ -1,0 +1,57 @@
+{
+  "title": "When the maximum time of a test elapses before that of the test part the candidate is in, the session ends, though time of the part remains",
+  "features": ["T-2", "T-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40 TimeLimits Class Description",
+      "quote": "In the context of a specific qti-assessment-test an item, or group of items, may be subject to a time constraint."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.2 \"max-time\" Characteristic Description",
+      "quote": "This is the maximum duration, in seconds, allocated to the test."
+    }
+  ],
+  "interpretations": ["INT-036"],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      },
+      "expect": {
+        "test": {
+          "remaining": { "time-limits-test-maximum-first": 30, "P1": 60 }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:35Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": { "RESPONSE": { "base": { "identifier": "B" } } }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

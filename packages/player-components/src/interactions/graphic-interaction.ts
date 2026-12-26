@@ -8,6 +8,7 @@ import {
   imageOf,
   imageSize,
   type ImageSize,
+  pictureBox,
   type Point,
   pointAt,
 } from "./graphic.js";
@@ -74,6 +75,8 @@ export abstract class GraphicInteraction extends InteractionElement {
   #naturalSize: ImageSize | undefined;
   /** Whether the item renderer shows the image by an `img` that can load. */
   #isShown = false;
+  /** Draws the overlay anew as the image or the stage changes its size. */
+  readonly #resizes = new ResizeObserver(() => this.requestUpdate());
 
   /**
    * The coordinate space of the image, once known, and only while an `img`
@@ -101,6 +104,7 @@ export abstract class GraphicInteraction extends InteractionElement {
     const shown = slot.querySelector("img");
     this.#isShown = shown !== null;
     if (shown !== null) {
+      this.#resizes.observe(shown);
       this.measure(shown, (size) => {
         this.#naturalSize = size;
         this.#isShown = true;
@@ -209,6 +213,20 @@ export abstract class GraphicInteraction extends InteractionElement {
     );
   }
 
+  protected override firstUpdated(): void {
+    const stage = this.renderRoot.querySelector(".stage");
+    if (stage !== null) {
+      this.#resizes.observe(stage);
+    }
+  }
+
+  /** The box in the viewport that the image is drawn in, once it is shown. */
+  protected imageBox(): DOMRect | undefined {
+    const image = this.querySelector<HTMLElement>('[slot="image"] img');
+    const box = image === null ? undefined : pictureBox(image);
+    return box?.width ? box : undefined;
+  }
+
   /**
    * The point of the image the pointer at `event` marks on the overlay, in
    * the image's coordinate space.
@@ -217,16 +235,33 @@ export abstract class GraphicInteraction extends InteractionElement {
     clientX: number;
     clientY: number;
   }): Point | undefined {
-    const overlay = this.renderRoot.querySelector(".overlay");
+    const box = this.imageBox();
     const size = this.size;
-    return overlay === null || size === undefined
+    return box === undefined || size === undefined
       ? undefined
-      : pointAt(
-          event.clientX,
-          event.clientY,
-          overlay.getBoundingClientRect(),
-          size,
-        );
+      : pointAt(event.clientX, event.clientY, box, size);
+  }
+
+  /**
+   * The `viewBox` of the overlay, which covers the stage, for an image of
+   * `size`: it lays the image's coordinates over the image, which a margin or
+   * a width of the content's stylesheet may set apart from the stage.
+   */
+  #viewOf({ width, height }: ImageSize): string {
+    const box = this.imageBox();
+    const stage = this.renderRoot
+      .querySelector(".stage")
+      ?.getBoundingClientRect();
+    return (
+      box === undefined || stage === undefined
+        ? [0, 0, width, height]
+        : [
+            ((stage.left - box.left) / box.width) * width,
+            ((stage.top - box.top) / box.height) * height,
+            (stage.width / box.width) * width,
+            (stage.height / box.height) * height,
+          ]
+    ).join(" ");
   }
 
   /**
@@ -243,7 +278,7 @@ export abstract class GraphicInteraction extends InteractionElement {
             ? nothing
             : html`<svg
                 class="overlay"
-                viewBox=${`0 0 ${String(size.width)} ${String(size.height)}`}
+                viewBox=${this.#viewOf(size)}
                 preserveAspectRatio="none"
               >
                 ${overlay}

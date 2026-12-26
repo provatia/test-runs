@@ -34,10 +34,12 @@ import {
 const COMMENT = /\/\*[\s\S]*?\*\//g;
 
 /**
- * The modules of the shared CSS classes of QTI 3, and of the presentation a
- * candidate's PNP document asks for.
+ * The modules of the shared CSS classes of QTI 3, of the lines and alignments
+ * that a formula states, and of the presentation a candidate's PNP document
+ * asks for.
  */
-const DOCUMENT_STYLES = /\/(?:shared-css|accessibility\/pnp-presentation)\.ts$/;
+const DOCUMENT_STYLES =
+  /\/(?:shared-css|drawn-mathml|accessibility\/pnp-presentation)\.ts$/;
 
 /** A reference to a semantic or component token; its name is the group. */
 const TOKEN = /var\(\s*(--provatia-(?:semantic|component)-[a-z0-9-]+)\s*\)/g;
@@ -46,11 +48,19 @@ const TOKEN = /var\(\s*(--provatia-(?:semantic|component)-[a-z0-9-]+)\s*\)/g;
 const RINGS =
   /^packages\/(?:tokens\/src\/parts\/(?:focus|frame)\.css|player-components\/src\/highlights\/highlights\.ts)$/;
 
-/**
- * The component whose frame is as high as the page's viewport, by which the
- * content in it is to size itself, and which no token gives.
- */
-const VIEWPORT_FRAME = "/portable-custom-interaction.ts";
+/** What one file alone may hold, by the end of its path, and no token gives. */
+const HELD_BY_ONE: readonly (readonly [string, string | RegExp])[] = [
+  // The frame is as high as the viewport, by which its content sizes itself.
+  ["/portable-custom-interaction.ts", "100vh"],
+  // The form of a mark is at most as high, beside an essay that is higher.
+  ["/examinations/examinations.css", "100vh"],
+  // What stays in place as a page scrolls is as high as the rows that its words
+  // need, which `in-place.ts` measures.
+  [
+    "/staff-interface/src/staff.css",
+    /var\(--staff-(?:bar|refusal|sum)(?:, 0%)?\)/g,
+  ],
+];
 
 /**
  * What a value may not hold once its tokens are taken out. `currentColor` is
@@ -118,6 +128,8 @@ export function styleFindings(
   tokens: ReadonlySet<string>,
 ): Finding[] {
   const css = without(COMMENT, stylesheets(file));
+  const [, held = ""] =
+    HELD_BY_ONE.find(([path]) => file.path.endsWith(path)) ?? [];
   const declarations = css.matchAll(
     /(?<=[{;]\s*)([a-z-]+)\s*:\s*([^;{}]+)(?=[;}])/g,
   );
@@ -127,7 +139,7 @@ export function styleFindings(
         .replace(TOKEN, (reference, name: string) =>
           tokens.has(name) ? "" : reference,
         )
-        .replace(file.path.endsWith(VIEWPORT_FRAME) ? "100vh" : "", "");
+        .replaceAll(held, "");
       const literal =
         LITERAL.exec(rest)?.[0] ??
         (/^(?:font|font-size|line-height)$/.exec(property) &&

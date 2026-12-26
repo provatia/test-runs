@@ -1,27 +1,33 @@
 //! Results: the kernel's results of the attempts entries were admitted to.
-//! The module owns the tables of `ranks` and `rescorings`, and no other.
+//! The module owns the tables of `ranks`, `rescorings`, `rescoring_changes`,
+//! and `right_answers`, and no other.
 
+pub(crate) mod annulments;
 pub(crate) mod candidate;
-pub mod choices;
+pub(crate) mod choices;
 pub(crate) mod corrected_content;
 pub(crate) mod documents;
 pub(crate) mod endpoints;
 pub(crate) mod export;
 pub(crate) mod outcomes;
 pub mod ranks;
-pub(crate) mod releases;
+pub mod releases;
+pub mod rescoring_changes;
 pub mod rescorings;
 mod revisions;
+pub mod right_answers;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
-    AttemptId, AttemptResult, Client, DeliveryId, ProblemCode, QtiIdentifier, QtiValue,
-    RequestError, ResultQuery, ResultStatus,
+    AttemptId, AttemptResult, Client, ContentDescription, DeliveryId, ProblemCode, QtiIdentifier,
+    QtiValue, RequestError, ResultQuery, ResultStatus,
 };
 use time::OffsetDateTime;
 
+use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::examinations::Examination;
 use crate::examinations::entries::AdmittedAttempt;
@@ -98,6 +104,13 @@ pub(crate) fn left_out<'r, Items>(
         .awaiting_scores
         .iter()
         .filter(|outcome| !is_target(outcome.as_str(), scores))
+}
+
+/// The identifier of the item reference that `key`, of an item in a result,
+/// names: a number in brackets, as in `I1[2]`, tells the times apart that a
+/// section with replacement selected it.
+pub(crate) fn reference_of(key: &str) -> &str {
+    key.split_once('[').map_or(key, |(reference, _)| reference)
 }
 
 /// Whether one of `scores` targets the test outcome `outcome`.
@@ -252,6 +265,42 @@ pub(crate) async fn read(
         .map(|attempt| attempt.id.clone())
         .collect();
     read_named(client, examination, &completed, |values| values).await
+}
+
+/// The versions of a test that scored results, each as the kernel describes
+/// it: two while a rescoring goes on, or once it has skipped an attempt
+/// (`specs/platform/rescoring` "Results while a rescoring goes on").
+#[derive(Debug)]
+pub(crate) struct ScoringVersions(HashMap<u32, Arc<ContentDescription>>);
+
+impl ScoringVersions {
+    /// The one that scored `result`.
+    pub(crate) fn of<Outcomes>(&self, result: &TestResult<Outcomes>) -> &ContentDescription {
+        &self.0[&result.scored_test_version]
+    }
+}
+
+/// The results of `admitted`, as [`read`] gives them, with the versions of the
+/// test that scored them.
+pub(crate) async fn read_described(
+    (state, client): (&ApiState, &Client),
+    organization: OrganizationId,
+    examination: &Examination,
+    admitted: impl Iterator<Item = &AdmittedAttempt>,
+) -> Result<(Results, ScoringVersions), ApiError> {
+    let failed = |error| kernel::failure(&error);
+    let results = read(client, examination, admitted).await.map_err(failed)?;
+    let (test, _) = examination.settings.tested();
+    let scored_by: BTreeSet<u32> = results
+        .values()
+        .map(|result| result.scored_test_version)
+        .collect();
+    let mut versions = HashMap::new();
+    for version in scored_by {
+        let described = (state.descriptions).of_test(client, organization, (&test, version));
+        versions.insert(version, described.await.map_err(failed)?);
+    }
+    Ok((results, ScoringVersions(versions)))
 }
 
 /// The result of each of `named`, attempts of `examination`, that has one, as

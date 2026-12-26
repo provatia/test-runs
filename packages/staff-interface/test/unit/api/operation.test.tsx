@@ -1,8 +1,16 @@
 import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
-import { useChanging, useLoaded } from "../../../src/api/loading.ts";
-import { type Operation, useOperation } from "../../../src/api/operation.ts";
+import {
+  type Changing,
+  useChanging,
+  useLoaded,
+} from "../../../src/api/loading.ts";
+import {
+  type Operation,
+  type Read,
+  useOperation,
+} from "../../../src/api/operation.ts";
 import { RefusalNotice } from "../../../src/api/refusal.tsx";
 import { ENGLISH } from "../../../src/locales/english.ts";
 import { drawn, showScreen } from "../../support.tsx";
@@ -217,4 +225,188 @@ test("a change refused since a colleague's came first is told of once theirs is 
   await expect.poll(() => held.operation?.refusal?.status).toBe(412);
   await held.change?.();
   expect(tags).toEqual(['"1"', '"2"']);
+});
+
+/**
+ * The form of a topic, on a platform that keeps it: `save` gives what the
+ * press answers, and with `fate` the request is lost before it was carried out
+ * or after, or the proxy gives up waiting for its answer.
+ */
+async function topicForm() {
+  const path = `/v1/content/itm_${crypto.randomUUID()}`;
+  const kept = { topic: "Optics", title: "Lenses", version: 1 };
+  const requests: string[] = [];
+  let fate: "answered" | "not carried out" | "not answered" | "timed out" =
+    "answered";
+  const fetching = vi
+    .spyOn(window, "fetch")
+    .mockImplementation(async (input, init) => {
+      const request = new Request(
+        input instanceof Request ? input : new URL(input, window.location.href),
+        init,
+      );
+      requests.push(request.method);
+      const tag = `"${String(kept.version)}"`;
+      if (request.method === "PATCH") {
+        const lost = new TypeError("Failed to fetch");
+        if (fate === "not carried out") {
+          throw lost;
+        }
+        if (request.headers.get("if-match") !== tag) {
+          return Response.json(
+            { status: 412, code: "precondition_failed" },
+            { status: 412 },
+          );
+        }
+        Object.assign(kept, await request.json());
+        kept.version += 1;
+        if (fate === "not answered") {
+          throw lost;
+        }
+        if (fate === "timed out") {
+          return new Response("Gateway Timeout", { status: 504 });
+        }
+      }
+      return Response.json(
+        { topic: kept.topic },
+        { headers: { etag: `"${String(kept.version)}"` } },
+      );
+    });
+  onTestFinished(() => fetching.mockRestore());
+  const forms: Record<string, (topic: string) => Promise<unknown>> = {};
+  const refusals: Record<string, number | undefined> = {};
+  const held: { read?: Read } = {};
+  function TopicForm({
+    name,
+    changing,
+  }: {
+    readonly name: string;
+    readonly changing: Changing<{ readonly topic: string }>;
+  }): ReactNode {
+    const saving = useOperation();
+    refusals[name] = saving.refusal?.status;
+    forms[name] = async (topic) => {
+      const saved = await saving.send<{ readonly topic: string }>(
+        "PATCH",
+        path,
+        { body: { topic, note: undefined }, changes: changing.read },
+      );
+      if (saved !== undefined) {
+        changing.onChanged(saved.value, saved.tag);
+      }
+      return saved?.value.topic;
+    };
+    return null;
+  }
+  function Topic(): ReactNode {
+    const changing = useChanging(useLoaded<{ readonly topic: string }>(path));
+    held.read = changing.read;
+    return (
+      <>
+        <output>{changing.value?.topic}</output>
+        <TopicForm name="first" changing={changing} />
+        <TopicForm name="second" changing={changing} />
+      </>
+    );
+  }
+  const { host } = showScreen(<Topic />);
+  const shown = () => host.querySelector("output")?.textContent;
+  await expect.poll(shown).toBe("Optics");
+  return {
+    kept,
+    shown,
+    readAgain: () => held.read?.renew(),
+    save: async (
+      topic: string,
+      as: typeof fate = "answered",
+      name = "first",
+    ) => {
+      fate = as;
+      requests.length = 0;
+      const saved = await forms[name]?.(topic);
+      await drawn();
+      return { saved, refusal: refusals[name], requests: [...requests] };
+    },
+  };
+}
+
+/** platform/staff-interface/actions#Topic saved, and the answer lost */
+test.for([
+  ["not answered", 0],
+  ["timed out", 504],
+] as const)(
+  "a change that was %s is found saved at the next press, and what is entered since is saved on it",
+  async ([fate, refusal]) => {
+    const { kept, shown, save } = await topicForm();
+    expect(await save("Waves", fate)).toMatchObject({ refusal });
+    expect(await save("Waves")).toEqual({
+      saved: "Waves",
+      refusal: undefined,
+      requests: ["GET"],
+    });
+    expect(shown()).toBe("Waves");
+
+    await save("Sound", fate);
+    expect(await save("Light")).toEqual({
+      saved: "Light",
+      refusal: undefined,
+      requests: ["GET", "PATCH"],
+    });
+    expect(kept.topic).toBe("Light");
+  },
+);
+
+test("another form of the same finds a change whose answer was lost too", async () => {
+  const { save } = await topicForm();
+  await save("Waves", "not answered");
+  expect(await save("Light", "answered", "second")).toMatchObject({
+    saved: "Light",
+    refusal: undefined,
+  });
+});
+
+test("a change that was lost on its way is sent again as it was, and nothing is read before any other", async () => {
+  const { save } = await topicForm();
+  await save("Waves", "not carried out");
+  expect(await save("Waves")).toMatchObject({
+    saved: "Waves",
+    requests: ["GET", "PATCH"],
+  });
+  expect(await save("Light")).toMatchObject({
+    saved: "Light",
+    requests: ["PATCH"],
+  });
+});
+
+test("a change lost on its way after one whose answer was lost is sent again as it was", async () => {
+  const { kept, save } = await topicForm();
+  await save("Waves", "not answered");
+  await save("Sound", "not carried out");
+  expect(kept.topic).toBe("Waves");
+  expect(await save("Sound")).toEqual({
+    saved: "Sound",
+    refusal: undefined,
+    requests: ["GET", "PATCH"],
+  });
+});
+
+/** platform/staff-interface/actions#Colleague's change after a lost answer */
+test("what a colleague changed after a change was lost is told, and not written over unseen", async () => {
+  const { kept, shown, save } = await topicForm();
+  await save("Waves", "not carried out");
+  Object.assign(kept, { topic: "Heat", version: 2 });
+  expect(await save("Waves")).toMatchObject({ saved: undefined, refusal: 412 });
+  expect(kept.topic).toBe("Heat");
+  await expect.poll(shown).toBe("Heat");
+  expect(await save("Waves")).toMatchObject({ saved: "Waves" });
+});
+
+test("a colleague's change is told once the screen has shown what became of the lost one", async () => {
+  const { kept, readAgain, save } = await topicForm();
+  await save("Waves", "not answered");
+  await readAgain();
+  await drawn();
+  Object.assign(kept, { title: "Prisms", version: 3 });
+  expect(await save("Light")).toMatchObject({ saved: undefined, refusal: 412 });
+  expect(kept.topic).toBe("Waves");
 });

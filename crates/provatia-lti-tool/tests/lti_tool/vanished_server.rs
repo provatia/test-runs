@@ -10,7 +10,8 @@ use provatia_kernel_client::{AttemptId, EventPosition};
 use provatia_lti_tool::database::DATABASE;
 use provatia_lti_tool::score_publication;
 use provatia_lti_tool::score_publication::Unrecorded;
-use provatia_lti_tool::score_publication::queue::{self, ResultRevision};
+use provatia_lti_tool::score_publication::queue;
+use provatia_lti_tool::score_publication::results::ResultRevision;
 use provatia_lti_tool::state::ToolState;
 use provatia_lti_tool_testing::Installation;
 use provatia_service_testing::{

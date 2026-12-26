@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use provatia_platform::access::Role;
 use provatia_platform::id::OrganizationId;
+use provatia_service_testing::database_now;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -126,7 +127,7 @@ async fn what_was_asked_of_the_kernel_and_not_answered_is_recorded_as_it_was_ask
     let recorded_at = record["recorded_at"].as_str().expect("a time");
     let recorded_at = OffsetDateTime::parse(recorded_at, &Rfc3339).expect("an RFC 3339 time");
     assert!(
-        recorded_at <= OffsetDateTime::now_utc() - time::Duration::minutes(2),
+        recorded_at <= database_now(&instance.database.pool).await - time::Duration::minutes(2),
         "the record has the time of the request"
     );
 }

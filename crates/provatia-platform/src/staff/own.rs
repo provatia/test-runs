@@ -11,7 +11,7 @@ use axum::extract::{Query, State};
 use axum::http::header::SET_COOKIE;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use provatia_api::{Members, MergePatch, Page, PageQuery, member};
+use provatia_api::{EntityTag, IfMatch, Members, MergePatch, Page, PageQuery, Tagged, member};
 use provatia_service::log;
 use provatia_service::sealing::SealingKeys;
 use serde::Serialize;
@@ -33,7 +33,6 @@ use crate::candidates::photos;
 use crate::database::{Database, organization_transaction};
 use crate::id::{StaffMemberId, StaffSessionId};
 use crate::records::{Actor, AuditRecord};
-use provatia_api::{EntityTag, IfMatch, Tagged};
 
 /// A staff member as they read themselves.
 #[derive(Debug, Serialize, ToSchema)]
@@ -268,11 +267,10 @@ pub(crate) async fn change_password(
         &hashing,
         signed_in,
         &credentials,
-        totp::current_step(),
+        totp::current_step(database.pool()).await?,
         request.password,
     )
-    .await
-    .map_err(refusal)?;
+    .await?;
     change(
         &database,
         signed_in.organization,
@@ -286,8 +284,7 @@ pub(crate) async fn change_password(
                 &hash,
                 session.id,
             )
-            .await
-            .map_err(refusal)?;
+            .await?;
             Ok(Changed::recorded(
                 (StatusCode::NO_CONTENT, [(SET_COOKIE, set_cookie(&secret))]).into_response(),
                 AuditRecord::new("staff.change_password", &signed_in.staff_member),
@@ -297,18 +294,20 @@ pub(crate) async fn change_password(
     .await
 }
 
-/// The problem a change of password or a confirmation that failed is answered
-/// with.
-fn refusal(error: SignInError) -> ApiError {
-    match error {
-        SignInError::Failed => ApiError::new(
-            Code::ReauthenticationFailed,
-            "the password and the one-time password do not identify the staff member",
-        ),
-        SignInError::Database(error) => error.into(),
-        SignInError::Hash(error) => error.into(),
-        SignInError::Sealed(_) | SignInError::Unreadable => {
-            ApiError::internal(&error.to_string(), [("error", json!(log::chain(&error)))])
+impl From<SignInError> for ApiError {
+    /// A change of password or a confirmation is refused alike, whichever of
+    /// the two was wrong. A sign-in has a code of its own for that.
+    fn from(error: SignInError) -> Self {
+        match error {
+            SignInError::Failed => Self::new(
+                Code::ReauthenticationFailed,
+                "the password and the one-time password do not identify the staff member",
+            ),
+            SignInError::Database(error) => error.into(),
+            SignInError::Hash(error) => error.into(),
+            SignInError::Sealed(_) | SignInError::Unreadable => {
+                Self::internal(&error.to_string(), [("error", json!(log::chain(&error)))])
+            }
         }
     }
 }
@@ -381,10 +380,9 @@ pub(crate) async fn confirm(
         &hashing,
         signed_in,
         &credentials,
-        totp::current_step(),
+        totp::current_step(database.pool()).await?,
     )
-    .await
-    .map_err(refusal)?;
+    .await?;
     change(
         &database,
         signed_in.organization,
@@ -393,8 +391,7 @@ pub(crate) async fn confirm(
         async |transaction| {
             let secret =
                 sessions::confirm(transaction, signed_in.organization, &checked, session.id)
-                    .await
-                    .map_err(refusal)?;
+                    .await?;
             Ok(Changed::recorded(
                 (StatusCode::NO_CONTENT, [(SET_COOKIE, set_cookie(&secret))]).into_response(),
                 AuditRecord::new("staff.confirm", &signed_in.staff_member),

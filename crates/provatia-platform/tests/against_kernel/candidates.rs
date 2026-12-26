@@ -312,8 +312,5 @@ async fn the_kernel_starts_no_attempt_with_a_document_the_platform_holds_back() 
             "{} bytes: {started:?}",
             document.len()
         );
-        if let Err(error) = started {
-            println!("{} bytes: {error}", document.len());
-        }
     }
 }

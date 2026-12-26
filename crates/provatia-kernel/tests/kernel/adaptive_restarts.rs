@@ -1,5 +1,7 @@
 //! Calls to CAT engines that an instance claimed and did not finish.
 
+use std::time::Duration;
+
 use provatia_test_cat_engine::{Operation, Received, TestCatEngine};
 use reqwest::{Method, StatusCode};
 use serde_json::json;
@@ -111,41 +113,6 @@ async fn a_claim_takes_one_call_however_many_are_due() {
     assert_eq!(claimed, 1);
 }
 
-/// An instance that stops while it sends a call releases the call once its
-/// grace period ends, so that a worker of another instance claims it at
-/// once rather than when its lease would have ended.
-#[tokio::test]
-async fn a_call_still_sent_when_its_instance_stops_is_released_unclaimed() {
-    let engine = TestCatEngine::start().await;
-    // Held past the 25 s the stopping instance waits for its work.
-    engine.hold(Operation::CreateSession);
-    let mut kernel = CatKernel::start().await;
-    let pool = ["Q1", "Q2"];
-    let sections = [adaptive_section("S1", engine.url().as_str(), &pool)];
-    let delivery = adaptive_delivery(&kernel.client, &[&engine], &sections).await;
-    kernel
-        .client
-        .start_attempt_with(&delivery, &json!({ "candidate": CANDIDATE }))
-        .await;
-    let database = kernel.database();
-    let claimed = async || {
-        sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS (SELECT FROM cat_engine_calls WHERE claimed_until IS NOT NULL)",
-        )
-        .fetch_one(&database)
-        .await
-        .expect("the call is read")
-    };
-    assert!(
-        poll(claimed, |claimed| *claimed).await,
-        "a worker claims the call"
-    );
-
-    kernel.stop().await;
-
-    assert!(!claimed().await, "the call is released");
-}
-
 /// The instance that creates a delivery is killed once the engine has
 /// created the section, while it reads the section's item pool: nothing lets
 /// go of its claim on the End Section, which ends with its lease.
@@ -252,6 +219,37 @@ async fn a_create_session_repeated_after_a_stop_leaves_the_first_session_to_end_
         "End Section ended the first session"
     );
     engine.release(Operation::CreateSession);
+}
+
+/// An answer changes nothing while another claim holds its call, whose own
+/// answer gives the stage: were both taken, the second would stand for the
+/// stage after it.
+#[tokio::test]
+async fn an_answer_that_comes_while_another_claim_holds_the_call_gives_no_stage() {
+    let engine = TestCatEngine::start().await;
+    engine.hold(Operation::CreateSession);
+    let pool = ["Q1", "Q2", "Q3"];
+    let sections = [adaptive_section("S1", engine.url().as_str(), &pool)];
+    let attempt = adaptive_attempt(&[&engine], &sections, None).await;
+    let database = attempt.tenant.database();
+    engine.received_until(Operation::CreateSession, 1).await;
+    engine.clear(Operation::CreateSession);
+    let claim_until = async |later: Duration| {
+        sqlx::query("UPDATE cat_engine_calls SET claimed_until = $1 WHERE attempt_id = $2")
+            .bind(OffsetDateTime::now_utc() + later)
+            .bind(attempt_uuid(&attempt.id))
+            .execute(&database)
+            .await
+            .expect("the claim is another's");
+    };
+    claim_until(Duration::from_hours(1)).await;
+    engine.release(Operation::CreateSession);
+    let ended = engine.received_until(Operation::EndSession, 1).await;
+    assert_eq!(ended.len(), 1, "the session it created is not used");
+    assert_eq!(attempt.follow(None, 0).await["awaiting_stage"], true);
+
+    claim_until(Duration::ZERO).await;
+    assert_eq!(presented(&attempt, None).await["position"], "Q1");
 }
 
 /// kernel/adaptive-delivery#Claim lost while Create Session is in flight

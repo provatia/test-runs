@@ -10,7 +10,7 @@ use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 
 use super::navigation::shared_length;
-use super::{Phase, TestContent, TestSession};
+use super::{ItemKey, Phase, TestContent, TestSession};
 use crate::time::Timestamp;
 
 /// The positions of the items given to the candidate, in the order given, as
@@ -105,6 +105,15 @@ impl TestSession {
             }
         }
         numbers
+    }
+
+    /// The keys of the items annulled ([`crate::ItemContent::annulled`]) that
+    /// the session has given the candidate, whose points they have.
+    pub fn annulled_items(&self, content: &TestContent) -> impl Iterator<Item = &ItemKey> {
+        self.given.positions().filter_map(|position| {
+            let is_annulled = self.place_at(content, position)?.item.is_annulled();
+            self.key_at(position).filter(|_| is_annulled)
+        })
     }
 
     /// The number of the last question of the candidate's test part, where

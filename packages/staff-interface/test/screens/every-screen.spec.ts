@@ -204,7 +204,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       baseURL,
     }) => {
       // Each of the screens is loaded and analysed three times.
-      test.setTimeout(600_000);
+      test.setTimeout(400_000);
       const values = await parameters(baseURL ?? "");
       const ofTemplates = await templateTexts(TEMPLATE);
       const failures: Record<string, unknown> = {};
@@ -263,7 +263,6 @@ for (const role of [
     page,
     baseURL,
   }) => {
-    test.setTimeout(300_000);
     const values = await parameters(baseURL ?? "");
     await signInAs(page, baseURL ?? "", await enrolledMember(role));
     const refused: string[] = [];
@@ -332,7 +331,6 @@ test("every screen whose data is slow says that it is loading, one that gets non
   page,
   baseURL,
 }) => {
-  test.setTimeout(600_000);
   const values = await parameters(baseURL ?? "");
   const loading = page
     .getByRole("status")

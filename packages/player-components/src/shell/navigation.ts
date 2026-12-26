@@ -3,6 +3,7 @@ import { ICON } from "@provatia/tokens/parts/icon";
 import type { AvailableMoves } from "@provatia/kernel-client";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
+import { ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, nothing } from "lit";
 
 import { CheckAnswersEvent, NavigateEvent } from "../events.js";
@@ -162,6 +163,7 @@ export class ProvatiaNavigation extends LocalizedElement {
   #ask(event: Event): void {
     if (!this.busy) {
       this.dispatchEvent(event);
+      ignoreSecondPress();
     }
   }
 

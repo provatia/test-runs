@@ -8,6 +8,7 @@ import type { ListedContent, PlacedQuestion } from "@provatia/platform-client";
 import { type ReactNode, useCallback } from "react";
 
 import { useLoaded } from "../../api/loading.ts";
+import { ReadInPlace } from "../../api/reads.tsx";
 import { Button, Modal, Notice } from "../../components/index.ts";
 import { ItemSearch } from "../../lists/item-search.tsx";
 import { QuestionNote } from "../../lists/question-note.tsx";
@@ -98,7 +99,13 @@ export function ReplacementPicker({
       <div className="provatia-dialog-actions">
         <Button onPress={onCancel}>{strings.cancel}</Button>
       </div>
-      {listed.value === undefined && listed.refusal === undefined ? null : (
+      {listed.value === undefined ? (
+        <ReadInPlace
+          isAwaited={listed.refusal === undefined}
+          refusal={listed.refusal}
+          onRetry={listed.retry}
+        />
+      ) : (
         <div className="staff-section">
           {latest === undefined || latest.version <= held.version ? null : (
             <Notice>

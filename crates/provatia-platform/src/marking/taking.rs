@@ -170,7 +170,7 @@ async fn marks_to_adjudicate(
     if held.state != ResponseState::AwaitingAdjudication || !held.is_reserved_to(marker) {
         return Ok(None);
     }
-    let marks = marks::list(transaction, &[held.id]).await?;
+    let marks = marks::list_counted(transaction, held.id).await?;
     Ok(Some(
         marks
             .into_iter()

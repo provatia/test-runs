@@ -21,12 +21,27 @@ An examination SHALL state as `score_reports` whether its released results are i
 - **WHEN** a staff member holding only the invigilator role creates an examination with `score_reports` true
 - **THEN** the assessment platform refuses with 403 and names `results:release`, and creates no examination
 
+### Requirement: Reports turned off
+Once `score_reports` is set to `false`, the assessment platform SHALL issue no further report of the examination, and SHALL keep each one issued until "Report withdrawn when its values change" withdraws it.
+
+#### Scenario: Reports turned off
+- **WHEN** an administrator sets `score_reports` to `false` in an examination whose only report is issued, and corrects the name of its candidate a day later
+- **THEN** the report stays issued for the day, is withdrawn within 60 seconds of the correction, and none is issued in its place
+
 ### Requirement: Issuing a report
-In an examination whose `score_reports` is true, the assessment platform SHALL issue one report for each completed attempt of a released entry that is not withdrawn, whose result is `final` and not cancelled, within 60 seconds of the latest of the release, the result becoming `final`, and the entry's reinstatement, except for an attempt of "No report of a terminated attempt".
+In an examination whose `score_reports` is true, the assessment platform SHALL issue one report for each completed attempt of a released entry that is not withdrawn, whose result is `final` and neither cancelled nor open to a choice to cancel it (`specs/platform/results-release` "Cancelling a result"), within 60 seconds of the latest of the release, the result becoming `final`, the end of that choice, and the entry's reinstatement, except for an attempt of "No report of a terminated attempt".
 
 #### Scenario: Result released before its mark
 - **WHEN** an entry is released at completion while its essay awaits a mark, and the essay is marked 2 hours later
 - **THEN** no report exists for the 2 hours, and one is issued within 60 seconds of the mark
+
+#### Scenario: Second attempt before its choice
+- **WHEN** a candidate of an examination whose candidates may cancel a result, released with the result they kept of a first attempt, ends a second one whose result is `final`, and keeps it 10 minutes later
+- **THEN** the report of the first attempt is the only one for the 10 minutes, and one of the second is issued within 60 seconds of the choice
+
+#### Scenario: Second attempt not chosen by the close
+- **WHEN** that candidate chooses nothing, and the examination closes at 12:00, which keeps the result
+- **THEN** no report of the second attempt exists before 12:00, and one is issued by 12:01
 
 ### Requirement: What a report holds
 A report SHALL hold its number, the organisation's name, the examination's title, the candidate's name and reference, the entry number, the date the attempt was completed, the outcomes a candidate reads of the result (`specs/platform/results-release` "Scores without a value") with their values, and with the labels and maxima of the version of the test that scored it, and the time it was issued, and nothing else of the result.
@@ -119,7 +134,7 @@ An operator SHALL revoke an organisation's earlier report key by the command of 
 - **THEN** the key set no longer holds the earlier key, the 300 reports keep their numbers and verify under the current key, and a statement forged under the earlier key verifies under no published key
 
 ### Requirement: Report withdrawn when its values change
-When a value, a label, or a range that an issued report holds changes, by a mark, a correction of `specs/platform/marking` "Correcting a score", a rescoring, a change of its candidate record's name or reference, or a change of the examination's title, the assessment platform SHALL withdraw that report and issue another with a new number within 60 seconds. A withdrawn report SHALL keep its number and the time of its withdrawal, and nothing else.
+When a value, a label, or a range that an issued report holds changes, by a mark, a correction of `specs/platform/marking` "Correcting a score", a rescoring, a change of its candidate record's name or reference, or a change of the examination's title, the assessment platform SHALL withdraw that report and issue another with a new number within 60 seconds. A withdrawn report SHALL keep its number and the times of its issue and of its withdrawal, and nothing else.
 
 #### Scenario: Score corrected after the report
 - **WHEN** an administrator corrects a score of a released result whose report shows `SCORE` 32, so that it becomes 33
@@ -128,6 +143,10 @@ When a value, a label, or a range that an issued report holds changes, by a mark
 #### Scenario: Name corrected after the report
 - **WHEN** an administrator corrects the name "Budi Santosa" of a candidate record to "Budi Santoso", whose report is issued
 - **THEN** within 60 seconds the report shows as withdrawn, and a new report with another number holds "Budi Santoso"
+
+#### Scenario: Name corrected while its report is made
+- **WHEN** the assessment platform is asking the kernel for the result of the first report of a candidate record named "Budi Santosa" as the name is corrected to "Budi Santoso"
+- **THEN** within 60 seconds a report holding "Budi Santoso" is issued, and none holding "Budi Santosa" stays issued
 
 #### Scenario: Label corrected
 - **WHEN** an examination is rescored with a version of its test that labels the outcome `SCALED` "Skor TOEFL ITP" in place of "Skor", and changes no score
@@ -214,12 +233,23 @@ The PDF document of a report SHALL be tagged, with its text as text, its reading
 - **WHEN** a candidate whose browser prefers Indonesian and whose time zone is `Asia/Jakarta` downloads the report of an attempt completed at 2027-03-14T17:30:00Z, and reads it with a screen reader
 - **THEN** the screen reader reads the report's strings in Indonesian, in the order printed, with the completion date 15 March 2027 and the time zone `Asia/Jakarta`
 
+#### Scenario: Report downloaded on a device set to an offset
+- **WHEN** that candidate downloads it in a browser that names its time zone `+07:00`
+- **THEN** the document prints the completion date 15 March 2027 and the time zone `+07:00`
+
+#### Scenario: Report of an examination titled in Arabic
+- **WHEN** the report of an examination titled "اختبار TOEFL" is downloaded
+- **THEN** the document prints the title in the order it is read from the right, "TOEFL" at the left of "اختبار"
+
 ### Requirement: Accessibility of the lookup page
-The lookup page SHALL conform to WCAG 2.2 level AA, SHALL be operable with a keyboard alone, SHALL need no horizontal scrolling in a viewport 320 CSS pixels wide, SHALL take its strings from the locale the browser prefers among those of `specs/platform/candidate-interface` "Language of the candidate pages", otherwise English, and SHALL stand the text that staff write and the candidate's name in elements whose language is stated as unknown, by an empty `lang` attribute.
+The lookup page SHALL conform to WCAG 2.2 level AA, SHALL be operable with a keyboard alone, and SHALL need no horizontal scrolling in a viewport 320 CSS pixels wide.
 
 #### Scenario: Lookup read by a screen reader
 - **WHEN** a person using a screen reader and a keyboard alone types a report's number into the lookup page and moves through the result
 - **THEN** the screen reader announces whether the report is issued, then each outcome with its label, value, and maximum
+
+### Requirement: Language of the lookup page
+The lookup page SHALL take its strings from the locale chosen in its tab (`specs/platform/candidate-interface` "Language chosen by the candidate"), otherwise from the first the browser prefers, otherwise from English, and SHALL stand the text that staff write and the candidate's name in elements whose language is stated as unknown, by an empty `lang` attribute.
 
 #### Scenario: Lookup in Indonesian
 - **WHEN** a person whose browser prefers Indonesian looks up a report of the examination titled "Tryout SKD 3"

@@ -14,6 +14,7 @@
   <qti-outcome-declaration identifier="MEMBER" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="NOT_MEMBER" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="CONTAINS_ANY_ORDER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="CONTAINS_ANOTHER" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="CONTAINS_ONE_OF_TWO" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="CONTAINS_BOTH" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="CONTAINS_RUN" cardinality="single" base-type="boolean"/>
@@ -22,7 +23,6 @@
   <qti-outcome-declaration identifier="CONTAINS_WITH_GAP" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="BESIDE_NAN" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="MEMBER_BESIDE_NAN" cardinality="single" base-type="boolean"/>
-  <qti-outcome-declaration identifier="NAN_IN_NAN" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="MATCH_ANY_ORDER" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="MATCH_COUNTS" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="MATCH_ORDERED" cardinality="single" base-type="boolean"/>
@@ -101,6 +101,19 @@
         <qti-multiple>
           <qti-base-value base-type="identifier">C</qti-base-value>
           <qti-base-value base-type="identifier">A</qti-base-value>
+        </qti-multiple>
+      </qti-contains>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CONTAINS_ANOTHER">
+      <qti-contains>
+        <qti-multiple>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-multiple>
+        <qti-multiple>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">D</qti-base-value>
         </qti-multiple>
       </qti-contains>
     </qti-set-outcome-value>
@@ -200,15 +213,6 @@
           <qti-base-value base-type="float">2</qti-base-value>
         </qti-ordered>
       </qti-member>
-    </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="NAN_IN_NAN">
-      <qti-contains>
-        <qti-multiple>
-          <qti-base-value base-type="float">NaN</qti-base-value>
-          <qti-base-value base-type="float">1</qti-base-value>
-        </qti-multiple>
-        <qti-multiple><qti-base-value base-type="float">NaN</qti-base-value></qti-multiple>
-      </qti-contains>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="MATCH_ANY_ORDER">
       <qti-match>

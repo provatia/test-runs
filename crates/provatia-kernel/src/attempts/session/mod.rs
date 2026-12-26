@@ -4,7 +4,7 @@
 //! written back ([`writes`]).
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future;
 use std::sync::Arc;
 
@@ -16,6 +16,7 @@ use provatia_qti_runtime::{
 use provatia_service::log;
 use serde_json::json;
 use time::OffsetDateTime;
+use uuid::Uuid;
 
 mod stored;
 mod writes;
@@ -42,7 +43,7 @@ use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::content::test_content::{self, Replacements};
 use crate::database::{Opening, Transaction};
-use crate::deliveries::{ReviewPolicy, rescorings};
+use crate::deliveries::ReviewPolicy;
 use crate::events::EventActor;
 use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
 use crate::timestamps::{moment, timestamp};
@@ -290,22 +291,22 @@ impl AttemptSession {
     /// found, so that the attempt's time runs from the limit.
     async fn of_stored(
         transaction: &mut Transaction,
-        stored: StoredAttempt,
+        mut stored: StoredAttempt,
         restore: Restore<'_>,
     ) -> Result<Self, ApiError> {
-        let record = &stored.record;
-        let now = record.now;
-        let ended = record
-            .ends_at
-            .filter(|ends_at| *ends_at <= now && record.state != AttemptState::Completed);
         if stored.is_due() {
             // What is due writes the attempt's deadline and may then lock the
             // delivery, as a completion does, and as PostgreSQL does to check
             // the foreign key of a row that one transaction writes twice.
             // Applying the delivery's end locks the delivery and then the
             // deadlines, so the delivery is locked first here too.
-            rescorings::load_latest_rescoring(transaction, record.delivery_id).await?;
+            stored.lock_delivery(transaction).await?;
         }
+        let record = &stored.record;
+        let now = record.now;
+        let ended = record
+            .ends_at
+            .filter(|ends_at| *ends_at <= now && record.state != AttemptState::Completed);
         let (restore, now) = match (ended, restore) {
             (Some(ends_at), _) => (Restore::Ending, ends_at),
             (None, Restore::Ending) => (restore, now),
@@ -329,6 +330,7 @@ impl AttemptSession {
         if limit.is_some() {
             attempt.end_break_at_limit(transaction).await?;
             attempt.record.now = now;
+            attempt.record.change = PositionChange::TimeLimitElapsed;
         }
         let elapsed = elapsed
             || (limit.is_some() && attempt.deadline().is_some_and(|deadline| deadline <= now));
@@ -378,36 +380,52 @@ impl AttemptSession {
 
     /// Ends each timed unit whose maximum time has elapsed, every item
     /// restored, and writes what that changes: the attempt completed by the
-    /// kernel when the test has ended, and otherwise the record and the
-    /// item sessions closed.
+    /// kernel when the test has ended, as of the moment it did, and
+    /// otherwise the record and the item sessions closed.
     async fn end_elapsed(&mut self, transaction: &mut Transaction) -> Result<(), ApiError> {
         let presented = self.presented();
         let before = self.item_sessions();
-        let awaited = self.session.awaited_opening().is_some();
         let left = self
             .session
             .position(&self.record.content)
             .map(|position| (position.key.clone(), position.test_part.clone()));
-        let elapsed = self
+        let now = timestamp(self.record.now);
+        let mut elapsed = Vec::new();
+        // Each moment by itself, since the trail gives it, however late the
+        // kernel comes to it.
+        while let Some(reached) = self
             .session
-            .end_elapsed(&self.record.content, timestamp(self.record.now))
-            .map_err(|error| ApiError::unusable_stored("attempt", &log::chain(&error)))?;
-        for unit in &elapsed {
-            let action = Action::of(
-                TrailKind::TimeLimitElapsed,
-                EventActor::Kernel,
-                self.record.now,
-            );
-            self.append_to_trail(transaction, action.on_unit(unit, None))
-                .await?;
+            .next_expiry(&self.record.content)
+            .filter(|reached| *reached <= now)
+        {
+            let (awaited, position) = (self.session.awaited_opening().is_some(), self.position());
+            let ended = self
+                .session
+                .end_elapsed(&self.record.content, reached)
+                .map_err(|error| ApiError::unusable_stored("attempt", &log::chain(&error)))?;
+            let reached = moment(reached).unwrap_or(self.record.now);
+            for unit in &ended {
+                let action = Action::of(TrailKind::TimeLimitElapsed, EventActor::Kernel, reached);
+                self.append_to_trail(transaction, action.on_unit(unit, None))
+                    .await?;
+            }
+            elapsed.extend(ended);
+            // The last moment that moved the candidate gives the reason.
+            if self.position() != position {
+                self.record.change = if awaited {
+                    PositionChange::TestPartOpened
+                } else {
+                    PositionChange::TimeLimitElapsed
+                };
+            }
+            if self.session.state() == TestState::Closed {
+                self.record.now = reached;
+            }
         }
         // The end of a unit closes its items also where the candidate stays
         // at one of them, as in a nonlinear test part.
         if !elapsed.is_empty() {
             self.change_limits();
-        }
-        if awaited && self.session.awaited_opening().is_none() {
-            self.record.change = PositionChange::TestPartOpened;
         }
         self.move_on(transaction, left.as_ref(), &elapsed).await?;
         completion::write(transaction, self, EventActor::Kernel, (&presented, &before)).await
@@ -498,12 +516,19 @@ impl AttemptSession {
     }
 
     /// Resumes the attempt, suspended, which ends a break of its candidate.
+    /// It goes on past an adaptive section, or into a scheduled test part,
+    /// whose wait ended meanwhile.
     pub(super) fn resume(&mut self) -> Result<(), ApiError> {
+        let awaited = self.session.awaited_opening().is_some();
         self.session
             .resume(&self.record.content, timestamp(self.record.now))
             .map_err(|rejection| {
                 interventions::rejected("a suspended attempt cannot be resumed", &rejection)
             })?;
+        self.record.end_wait();
+        if awaited && self.session.awaited_opening().is_none() {
+            self.record.change = PositionChange::TestPartOpened;
+        }
         self.record.breaks.end(self.record.now);
         self.record.state = AttemptState::InProgress;
         Ok(())
@@ -520,6 +545,15 @@ impl AttemptSession {
     /// Counts the current item as presented, when it first is.
     pub(super) fn count_presented(&mut self) {
         self.record.items_presented += 1;
+    }
+
+    /// The items annulled whose points the candidate has, those they never
+    /// opened too.
+    pub(super) fn annulled_items(&self) -> BTreeSet<Uuid> {
+        let keys = self.session.annulled_items(&self.record.content);
+        keys.filter_map(|key| self.plan.get(&self.index_of(key)?))
+            .map(|planned| planned.item.uuid())
+            .collect()
     }
 }
 
@@ -800,12 +834,8 @@ impl<P: Following> AttemptSession<P> {
     /// its session's outcomes: the replacement its session was re-evaluated
     /// against, or else the version delivered.
     pub(super) fn scored_version(&self, planned: &DeliveredItem) -> i32 {
-        self.record
-            .replacements
-            .reevaluated()
-            .iter()
-            .find(|(item, _)| *item == planned.item)
-            .map_or(planned.version, |(_, version)| *version)
+        let replacement = self.record.replacements.of(planned.item);
+        replacement.version.unwrap_or(planned.version)
     }
 
     /// The number of the test version whose scoring gives the test's

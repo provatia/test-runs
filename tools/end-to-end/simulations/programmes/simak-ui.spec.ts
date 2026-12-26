@@ -298,9 +298,9 @@ test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring
   }
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
+  await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
     await expectResult(ani, codeOf(ANI), "4 of 490");

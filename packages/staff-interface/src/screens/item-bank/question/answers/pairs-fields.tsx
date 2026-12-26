@@ -18,7 +18,7 @@ import {
   withPair,
 } from "./pairs.ts";
 import type { AnswersProps, RowsProps } from "./props.ts";
-import { Choose, PointsFor, Shown, Used } from "./rows.tsx";
+import { Choose, PointsForField, Shown, Used } from "./rows.tsx";
 
 /** The pairs of `draft`, and the matches that belong to no entry. */
 export function Pairs({
@@ -148,7 +148,7 @@ export function Pairs({
 /** How often the matches of `draft` are used, their order, and the points. */
 export function PairRows(props: RowsProps): ReactNode {
   const {
-    draft: { pairs },
+    draft: { language, pairs },
     onChange,
   } = props;
   const words = questionStrings.useStrings();
@@ -156,6 +156,7 @@ export function PairRows(props: RowsProps): ReactNode {
     <>
       <Shown
         label={words.shown}
+        language={language}
         lines={shownMatches(pairs)}
         shown={pairs.shown}
         onOrder={(shown) => onChange({ pairs: { ...pairs, shown } })}
@@ -165,7 +166,7 @@ export function PairRows(props: RowsProps): ReactNode {
         lines={pairs.matches}
         onChange={(matches) => onChange({ pairs: { ...pairs, matches } })}
       />
-      <PointsFor {...props} />
+      <PointsForField {...props} />
       <Choose {...props} />
     </>
   );

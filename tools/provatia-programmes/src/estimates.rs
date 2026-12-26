@@ -164,10 +164,14 @@ mod tests {
         format["reported"][0]["read"] = json!([{ "outcome": "PASS", "label": "Passed" }]);
         let problems_of = |format: &Value| problems("format.json", &sheet(format));
         assert_eq!(problems_of(&format), Vec::<String>::new());
-        format["parts"][0]["sections"][0]["threshold"] = cited(json!({ "minimum": 19 }));
-        assert_eq!(
-            problems_of(&format),
-            [unnamed("/reported/0/read/0", "PASS")]
-        );
+        for score in ["/parts/0/sections/0", "/total"] {
+            let mut format = format.clone();
+            let score = format.pointer_mut(score).expect("the score");
+            score["threshold"] = cited(json!({ "minimum": 19 }));
+            assert_eq!(
+                problems_of(&format),
+                [unnamed("/reported/0/read/0", "PASS")]
+            );
+        }
     }
 }

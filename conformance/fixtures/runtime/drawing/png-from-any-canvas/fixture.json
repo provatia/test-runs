@@ -1,0 +1,44 @@
+{
+  "title": "A drawing interaction takes a PNG file though its canvas is an SVG image, since every browser writes one and none writes SVG",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.4.3 Drawing Interaction",
+      "quote": "The result is a file in the same format as the original image."
+    }
+  ],
+  "interpretations": ["INT-035"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "iVBORw0KGgo=",
+                "mime": "image/png",
+                "name": "triangle.png"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "file": { "mime": "image/png", "name": "triangle.png" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,5 +1,3 @@
-import { asError } from "@provatia/attempt-controller";
-import type { CatalogCard } from "@provatia/kernel-client";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { DIALOG } from "@provatia/tokens/parts/dialog";
 import { FLOATING } from "@provatia/tokens/parts/floating";
@@ -7,26 +5,11 @@ import { FOCUS } from "@provatia/tokens/parts/focus";
 import { moveFocus } from "@provatia/tokens/presses";
 import { css, html, nothing, type PropertyValues } from "lit";
 
-import {
-  type ActiveSupports,
-  NO_SUPPORTS,
-} from "../accessibility/active-supports.js";
-import { AppliedPresentation } from "../accessibility/applied-presentation.js";
-import { DocumentCards } from "../accessibility/card-documents.js";
 import { declaredLanguage } from "../accessibility/languages.js";
-import { ReadAloudControl } from "../accessibility/read-aloud-control.js";
-import {
-  contentChange,
-  isContentChanged,
-  renewAssets,
-} from "../content/content-changes.js";
-import { qtiElement } from "../content/content-document.js";
-import { defaultRegistry } from "../item/default-registry.js";
-import { RenderingFailedEvent } from "../events.js";
-import { contentPart } from "../content/content-part.js";
-import { copyLanguage } from "../content/html-subset.js";
-import type { Registry } from "../content/registry.js";
-import { LaterElement } from "./later-element.js";
+import { contentChange, withoutGrants } from "../content/content-changes.js";
+import { childrenNamed, qtiElement } from "../content/content-document.js";
+import { modalFeedbackParts } from "../item/item-rendering.js";
+import { FeedbackElement } from "./feedback-element.js";
 
 /**
  * What a description, which is words alone, does not say as it reads: a
@@ -82,13 +65,9 @@ function isOneParagraph(content: readonly Node[]): boolean {
  * document.body.append(feedback);
  * ```
  */
-export class ProvatiaModalFeedback extends LaterElement {
+export class ProvatiaModalFeedback extends FeedbackElement {
   static override properties = {
     markup: { attribute: false },
-    catalogCards: { attribute: false, hasChanged: isContentChanged },
-    supports: { attribute: false },
-    base: { attribute: false },
-    registry: { attribute: false },
     submissions: { attribute: false },
   };
 
@@ -122,181 +101,66 @@ export class ProvatiaModalFeedback extends LaterElement {
   declare markup: string | undefined;
 
   /**
-   * The catalog cards of the item view, as it gives them, of which those of
-   * the item are presented; none unless the host gives them.
-   */
-  declare catalogCards: readonly CatalogCard[];
-
-  /**
-   * The supports turned on for the candidate, with the parameters the PNP
-   * document gives them; none unless the host gives them.
-   */
-  declare supports: ActiveSupports;
-
-  /**
-   * The kernel's base URL, against which the path-absolute asset URLs of
-   * the feedback resolve.
-   */
-  declare base: string | undefined;
-
-  /** The renderers of the feedback's content. */
-  declare registry: Registry;
-
-  /**
    * How often the candidate has submitted the item, where the host counts it:
    * each time, the feedback opens anew, though its markup is the same.
    */
   declare submissions: number;
 
+  /** The title of the first feedback shown, where it has one. */
+  #heading: HTMLElement | undefined;
+  /** Whether the feedback says one paragraph, which describes the dialog. */
+  #isParagraph = false;
   /**
-   * The sections of the item's modal feedback, in the element that holds
-   * them, and their roots; none for an item without modal feedback.
-   */
-  #feedback:
-    | {
-        readonly sections: HTMLElement;
-        readonly roots: readonly ShadowRoot[];
-        /** The title of the first, where it has one. */
-        readonly heading: HTMLElement | undefined;
-        /** Whether they say one paragraph, which describes the dialog. */
-        readonly isParagraph: boolean;
-        readonly styled: Promise<unknown>;
-      }
-    | undefined;
-  readonly #readAloud = new ReadAloudControl(
-    this,
-    () => this.#feedback?.roots ?? [],
-  );
-  /** The catalog cards of the feedback. */
-  #cards: DocumentCards | undefined;
-  /** The feedback and supports whose presentation was last applied. */
-  #presented:
-    | {
-        readonly roots: readonly ShadowRoot[];
-        readonly supports: ActiveSupports;
-      }
-    | undefined;
-  /** The presentation applied to the dialog and its content. */
-  readonly #presentation = new AppliedPresentation(this);
-  /** Settles once the presentation last asked for is applied. */
-  #presenting: Promise<void> = Promise.resolve();
-  /**
-   * The markup the dialog has been opened for, which the feedback rendered
-   * again for another locale or registry keeps.
+   * The markup the dialog has been opened for, without the grants of its asset
+   * URLs, which the feedback rendered again for another locale or registry
+   * keeps.
    */
   #openedFor: string | undefined;
   /** The submissions counted as the dialog was last opened. */
   #openedAt = 0;
-  /** The language of the item, where it declares one. */
-  #language: string | undefined;
 
   constructor() {
     super();
     this.markup = undefined;
-    this.catalogCards = [];
-    this.supports = NO_SUPPORTS;
-    this.base = undefined;
-    this.registry = defaultRegistry;
     this.submissions = 0;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    const change = contentChange(this, changed, ["markup", "catalogCards"]);
-    if (change === undefined) {
-      return;
-    }
-    if (change === "renewed") {
-      // The dialog the candidate has closed does not open again.
-      this.#openedFor = this.markup;
-      for (const root of this.#feedback?.roots ?? []) {
-        renewAssets(root, [this.markup, this.catalogCards]);
-      }
-      return;
-    }
-    this.#readAloud.stop();
-    this.#feedback = undefined;
-    this.#cards = undefined;
-    if (this.markup === undefined || this.base === undefined) {
-      return;
-    }
-    try {
-      const setting = {
-        registry: this.registry,
-        base: new URL(this.base),
-        locale: this.locale,
-        unloaded: (error: unknown) =>
-          this.dispatchEvent(new RenderingFailedEvent(asError(error))),
-      };
-      const item = qtiElement(this.markup, "qti-assessment-item", "the markup");
-      const feedback = [...item.children].filter(
-        (child) => child.localName === "qti-modal-feedback",
-      );
-      if (feedback.length > 0) {
-        const sections = feedback.map((shown) =>
-          contentPart(
-            document.createElement("div"),
-            [shown],
-            [item, shown],
-            setting,
-          ),
-        );
-        const host = document.createElement("div");
-        host.className = "sections";
-        host.id = "sections";
-        host.append(...sections.map((section) => section.host));
-        copyLanguage(item, host);
-        this.#language = declaredLanguage(item);
-        const roots = sections.map(({ root }) => root);
-        const section = roots[0]?.querySelector("section");
-        const heading = feedback[0]?.hasAttribute("title")
+    const { markup, catalogCards } = this;
+    this.follow(
+      contentChange(this, changed, ["markup", "catalogCards"]),
+      [markup, catalogCards],
+      (setting) => {
+        if (markup === undefined) {
+          return [];
+        }
+        const item = qtiElement(markup, "qti-assessment-item", "the markup");
+        const feedback = childrenNamed(item, "qti-modal-feedback");
+        const parts = modalFeedbackParts(item, feedback, setting);
+        const section = parts[0]?.root.querySelector("section");
+        this.#heading = feedback[0]?.hasAttribute("title")
           ? (section?.querySelector("h2") ?? undefined)
           : undefined;
-        this.#feedback = {
-          sections: host,
-          roots,
-          heading,
-          isParagraph:
-            feedback.length === 1 &&
-            isOneParagraph(
-              [...(section?.childNodes ?? [])].filter(
-                (node) => node !== heading,
-              ),
+        this.#isParagraph =
+          feedback.length === 1 &&
+          isOneParagraph(
+            [...(section?.childNodes ?? [])].filter(
+              (node) => node !== this.#heading,
             ),
-          styled: Promise.all(sections.map(({ styled }) => styled)),
-        };
-        this.#cards = new DocumentCards(
-          this,
-          roots.map((root) => [root, { kind: "item" }]),
-          () => this.#feedback?.roots === roots,
-        );
-      }
-    } catch (error) {
-      this.dispatchEvent(new RenderingFailedEvent(asError(error)));
-    }
-  }
-
-  /**
-   * Resolves once the feedback is rendered, its stylesheets have loaded or
-   * failed to, its catalog cards are presented, and the presentation the supports ask for is applied.
-   */
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.#feedback?.styled;
-    await this.#cards?.shown;
-    await this.#presenting;
-    return complete;
+          );
+        this.language = declaredLanguage(item);
+        return parts;
+      },
+    );
   }
 
   /**
    * Opens the dialog once for each markup and submission, so that an update
-   * that keeps both does not open it again after the candidate closed it;
-   * applies the
-   * presentation the supports ask for, and shows each catalog card while
-   * the supports turn its support on.
+   * that keeps both does not open it again after the candidate closed it.
    */
-  protected override updated(): void {
-    const feedback = this.#feedback;
-    if (feedback === undefined) {
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (this.parts.length === 0) {
       this.#openedFor = undefined;
       return;
     }
@@ -305,56 +169,27 @@ export class ProvatiaModalFeedback extends LaterElement {
       // It opens once its words have loaded, unless the item has left.
       return;
     }
-    if (
-      this.#openedFor !== this.markup ||
-      this.#openedAt !== this.submissions
-    ) {
-      this.#openedFor = this.markup;
-      this.#openedAt = this.submissions;
-      if (!dialog.open) {
-        dialog.showModal();
-        // A control below a long feedback would take the focus out of sight.
-        const heading = feedback.heading ?? dialog.querySelector("h2");
-        if (heading !== null) {
-          heading.tabIndex = -1;
-          heading.focus();
-        }
-        dialog.scrollTop = 0;
+    const openedFor = withoutGrants(this.markup ?? "");
+    if (this.#openedFor === openedFor && this.#openedAt === this.submissions) {
+      return;
+    }
+    this.#openedFor = openedFor;
+    this.#openedAt = this.submissions;
+    if (!dialog.open) {
+      dialog.showModal();
+      // A control below a long feedback would take the focus out of sight.
+      const heading = this.#heading ?? dialog.querySelector("h2");
+      if (heading !== null) {
+        heading.tabIndex = -1;
+        heading.focus();
       }
-    }
-    const { supports } = this;
-    if (
-      this.#presented?.roots !== feedback.roots ||
-      this.#presented.supports !== supports
-    ) {
-      const presented = { roots: feedback.roots, supports };
-      this.#presented = presented;
-      this.#presenting = this.#applyPresentation(presented);
-    }
-    this.#cards?.show(supports);
-  }
-
-  /** Applies the presentation that the supports of `presented` ask for. */
-  async #applyPresentation({
-    roots,
-    supports,
-  }: {
-    readonly roots: readonly ShadowRoot[];
-    readonly supports: ActiveSupports;
-  }): Promise<void> {
-    try {
-      await this.#presentation.apply(supports, roots, this.#language);
-    } catch (error) {
-      this.dispatchEvent(new RenderingFailedEvent(asError(error)));
+      dialog.scrollTop = 0;
     }
   }
 
   protected override render() {
-    if (this.#feedback === undefined) {
-      return nothing;
-    }
     const locale = this.localeShown;
-    if (locale === undefined) {
+    if (this.parts.length === 0 || locale === undefined) {
       return nothing;
     }
     const { language, strings } = locale;
@@ -363,19 +198,21 @@ export class ProvatiaModalFeedback extends LaterElement {
       part="feedback"
       class="provatia-floating provatia-dialog"
       aria-labelledby="feedback-label"
-      aria-describedby=${this.#feedback.isParagraph ? "sections" : nothing}
-      @close=${() => this.#readAloud.stop()}
+      aria-describedby=${this.#isParagraph ? "sections" : nothing}
+      @close=${() => this.readAloud.stop()}
     >
       <h2
         id="feedback-label"
         class="provatia-dialog-title"
         lang=${language}
-        ?hidden=${this.#feedback.heading !== undefined}
+        ?hidden=${this.#heading !== undefined}
       >
         ${label}
       </h2>
-      ${this.#readAloud.button(strings.readAloud.startFeedback)}
-      ${this.#feedback.sections}
+      ${this.readAloud.button(strings.readAloud.startFeedback)}
+      <div id="sections" class="sections">
+        ${this.parts.map(({ host }) => host)}
+      </div>
       <div class="provatia-dialog-actions">
         <button
           part="feedback-close"

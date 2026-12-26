@@ -12,12 +12,14 @@ use provatia_platform::id::ExaminationId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::following::attempt_of_no_entry;
 use crate::instance::{PlatformDatabase, SendChecked};
 use crate::release_at_completion::answer;
 use crate::rescoring::rescore_with;
 use crate::support::{
-    Published, Unserved, answer_deleted, attempts, end, essay_package, open_window,
-    second_follower, signed_in, taken_attempt, the_attempt, within, work_due, write_essay_and_end,
+    Published, Unserved, answer_deleted, attempts, end, essay_package, hold_next_page, open_window,
+    second_follower, signed_in, taken_attempt, the_attempt, within, work_done, work_due,
+    write_essay_and_end,
 };
 
 /// How soon a computation due ends: the 60 seconds
@@ -230,6 +232,57 @@ async fn cohort_scores_are_written_after_the_close_and_computed_again_on_request
     assert_eq!(released["released"].as_array().map(Vec::len), Some(4));
 }
 
+/// The close ends the third attempt in the kernel, and the platform hears of
+/// it only after its queue has looked for the cohort scores that are due.
+/// platform/cohort-scoring#End known after the close
+#[tokio::test]
+async fn an_attempt_the_close_ended_is_scored_with_the_others_once_its_end_is_known() {
+    let proxy = RecordingProxy::start().await;
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let published = Published::on(instance, (&cohort_package(PU_STD), 3), &members).await;
+    for (entry, correct) in [(0, 0), (1, 1)] {
+        take(&published, entry, correct).await;
+    }
+    published.completed(2).await;
+    let (entry, _) = published.codes[2];
+    let entry_token = published.enter(entry).await;
+    assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    for (key, choice) in &CORRECT {
+        answer(&token, &attempt, key, choice).await;
+    }
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let of_none = attempt_of_no_entry(&published).await;
+    let page = hold_next_page(&proxy).await;
+    let ended = published.kernel.terminate_attempt(&of_none, "none").await;
+    ended.expect("the attempt ends");
+    page.arrived().await;
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    work_done(&published.instance, "cohort_scores").await;
+    let path = format!("/v1/examinations/{}", published.examination);
+    let before = published.instance.read(&path, &administrator).await;
+    let early: Value = published.release(&administrator, None).await.json();
+    page.release();
+    published.completed(3).await;
+    computed(&published, &administrator).await;
+
+    assert_eq!(
+        before["cohort_scoring"],
+        json!({ "computing": false }),
+        "{before}"
+    );
+    assert_eq!(early["released"], json!([]), "{early}");
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[393.1, 473.27, 633.63])
+    );
+}
+
 /// platform/cohort-scoring#Several scores of an attempt
 #[tokio::test]
 async fn two_cohort_scores_of_an_attempt_make_one_revision_of_its_result() {
@@ -392,7 +445,7 @@ async fn an_entry_reinstated_after_the_first_computation_is_released_only_with_i
 // platform/cohort-scoring#Target that is not externally scored
 // platform/cohort-scoring#Part the test does not hold
 // platform/cohort-scoring#Ability over one subject
-// platform/cohort-scoring#Twenty-one cohort scores
+// platform/cohort-scoring#Two scores of one outcome
 // platform/access#Cohort scores stated by an invigilator
 #[tokio::test]
 async fn cohort_scores_are_checked_against_the_test_and_need_content_read() {
@@ -526,8 +579,9 @@ async fn an_examination_is_published_with_a_score_from_elsewhere_and_not_with_a_
 // platform/cohort-scoring#Examination no one took
 // platform/cohort-scoring#Refusal read by staff
 // platform/cohort-scoring#Cohort scores refused
+// platform/cohort-scoring#Nothing to compute
 #[tokio::test]
-async fn a_refused_computation_is_reported_and_one_is_not_asked_while_a_mark_is_awaited() {
+async fn a_refused_computation_is_reported_and_none_is_asked_before_the_close() {
     let published = published(1, &json!([standardised(500.0)])).await;
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
@@ -747,10 +801,71 @@ async fn cohort_scores_wait_for_no_mark_of_a_cancelled_result() {
     );
 }
 
+/// The planets package, whose candidates read `PU_STD`, and the members of an
+/// examination of it that ranks them by it, standardised.
+fn ranked_by_cohort_score() -> (Vec<(String, Vec<u8>)>, Value) {
+    let read = PU_STD.replace("cardinality", r#"view="candidate" cardinality"#);
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    members["rank"] = json!({ "outcomes": ["PU_STD"], "shown_to_candidates": false });
+    (cohort_package(&read), members)
+}
+
+/// `files` with the red planet's key corrected to a choice that no candidate
+/// of [`take`] makes.
+fn with_corrected_key(files: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
+    files
+        .into_iter()
+        .map(|(path, bytes)| {
+            if path != "items/item-1.xml" {
+                return (path, bytes);
+            }
+            let item = String::from_utf8(bytes).expect("the item is UTF-8");
+            let corrected = item.replace("ChoiceB</qti-value>", "ChoiceA</qti-value>");
+            assert_ne!(corrected, item, "the key is corrected");
+            (path, corrected.into_bytes())
+        })
+        .collect()
+}
+
+/// What the last rescoring of `published` changed, as `session` reads it once
+/// the queue has computed the cohort scores: how many scores and ranks, and of
+/// each result `PU_STD` before and after, and the ranks.
+async fn rescoring_changes(published: &Published, session: &str) -> Value {
+    let path = format!("/v1/examinations/{}", published.examination);
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        let examination = published.instance.read(&path, session).await;
+        examination.get("last_rescoring").is_some()
+    })
+    .await;
+    let examination = published.instance.read(&path, session).await;
+    let last = &examination["last_rescoring"];
+    let listed = published
+        .instance
+        .read(&format!("{path}/rescoring/changes"), session)
+        .await;
+    let rows: Vec<Value> = listed["data"]
+        .as_array()
+        .expect("the changes")
+        .iter()
+        .map(|row| {
+            let scores = row["scores"].as_array().expect("the scores");
+            let of = |score: &&Value| score["identifier"] == "PU_STD";
+            let score = scores.iter().find(of).expect("the cohort score");
+            let value = |when: &str| score[when]["base"]["float"].clone();
+            json!([value("before"), value("after"), row["rank"]])
+        })
+        .collect();
+    json!([last["scores_changed"], last["ranks_changed"], rows])
+}
+
 // platform/cohort-scoring#Computed again by a rescoring
+// platform/rescoring#Examination with cohort scores
 #[tokio::test]
 async fn cohort_scores_are_computed_again_once_a_rescoring_ends() {
-    let published = published(2, &json!([standardised(500.0)])).await;
+    let (files, members) = ranked_by_cohort_score();
+    let published = Published::of_members((&files, 2), &members).await;
     take(&published, 0, 1).await;
     take(&published, 1, 0).await;
     published.completed(2).await;
@@ -764,47 +879,111 @@ async fn cohort_scores_are_computed_again_once_a_rescoring_ends() {
         written(&[600.0, 400.0])
     );
 
-    // The red planet's key becomes a choice the first candidate did not make.
-    let files: Vec<(String, Vec<u8>)> = cohort_package(PU_STD)
-        .into_iter()
-        .map(|(path, bytes)| {
-            if path != "items/item-1.xml" {
-                return (path, bytes);
-            }
-            let item = String::from_utf8(bytes).expect("the item is UTF-8");
-            let corrected = item.replace("ChoiceB</qti-value>", "ChoiceA</qti-value>");
-            assert_ne!(corrected, item, "the key is corrected");
-            (path, corrected.into_bytes())
-        })
-        .collect();
-    let imported =
-        crate::support::import_package(&published.instance, &published.session, &files).await;
-    let imported: Value = imported.json();
-    let corrected = imported["content"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|content| content["qti_identifier"] == "red-planet")
-        .expect("the red planet item");
-    let rescored = published
-        .instance
-        .post(
-            &format!("/v1/examinations/{}/rescoring", published.examination),
-            &administrator,
-            &json!({ "item": corrected["id"], "version": corrected["version"] }),
-        )
-        .await;
+    let corrected = with_corrected_key(files);
+    rescore_with(&published, &administrator, &corrected, "red-planet").await;
+
     assert_eq!(
-        rescored.status(),
-        StatusCode::ACCEPTED,
-        "{}",
-        rescored.text()
+        rescoring_changes(&published, &administrator).await,
+        json!([
+            2,
+            1,
+            [
+                [400.0, 500.0, { "before": 2, "after": 1 }],
+                [600.0, 500.0, null],
+            ]
+        ])
     );
-    within(COMPUTATION_DEADLINE, || async {
-        work_due(&published.instance, "cohort_scores").await;
-        results(&published, &administrator).await == written(&[500.0, 500.0])
-    })
-    .await;
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[500.0, 500.0])
+    );
+}
+
+/// The computation after a rescoring has asked for the results as a candidate
+/// is erased, and the kernel fails once it has written the scores: the one
+/// after it finds nothing to write, and compares.
+///
+/// platform/rescoring#Examination with cohort scores
+/// platform/rescoring#Candidates gone since
+#[tokio::test]
+async fn a_rescoring_is_compared_by_a_computation_cut_off_as_a_candidate_is_erased() {
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::on(PlatformDatabase::create().await, proxy.url().as_str());
+    let (files, members) = ranked_by_cohort_score();
+    let published = Published::on(instance, (&files, 3), &members).await;
+    without_count(&published).await;
+    for (entry, correct) in [1, 0, 0].into_iter().enumerate() {
+        take(&published, entry, correct).await;
+    }
+    published.completed(3).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &administrator).await;
+    let reading = proxy.hold("/results");
+    let corrected = with_corrected_key(files);
+    rescore_with(&published, &administrator, &corrected, "red-planet").await;
+    let arrived = async |held: &Held| {
+        within(COMPUTATION_DEADLINE, || async {
+            work_due(&published.instance, "cohort_scores").await;
+            tokio::time::timeout(Duration::from_millis(250), held.arrived())
+                .await
+                .is_ok()
+        })
+        .await;
+    };
+
+    arrived(&reading).await;
+    let path = format!("/v1/examinations/{}", published.examination);
+    let examination = published.instance.read(&path, &administrator).await;
+    assert_eq!(examination["cohort_scoring"]["computing"], json!(true));
+    assert!(examination.get("last_rescoring").is_none(), "{examination}");
+    let entries = published.entries().await;
+    let record = entries[2]["candidate_record"].as_str().expect("a record");
+    let erased = published
+        .instance
+        .with_session(
+            Method::DELETE,
+            &format!("/v1/candidate-records/{record}"),
+            &administrator,
+        )
+        .send_checked()
+        .await;
+    assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
+    let reading_again = proxy.hold("/results");
+    reading.release();
+    reading_again.arrived().await;
+    reading_again.refuse_once(json!({
+        "type": "about:blank", "title": "Internal Server Error", "status": 500,
+        "code": "internal_error", "detail": "the kernel failed",
+    }));
+
+    assert_eq!(
+        rescoring_changes(&published, &administrator).await,
+        json!([
+            2,
+            1,
+            [
+                [429.29, 500.0, { "before": 2, "after": 1 }],
+                [641.42, 500.0, null],
+            ]
+        ])
+    );
+}
+
+/// Keeps `published` from counting its right answers, which reads the results
+/// as well, so that the request for them that a test holds is a computation's.
+async fn without_count(published: &Published) {
+    sqlx::raw_sql(
+        "CREATE FUNCTION discard() RETURNS trigger LANGUAGE plpgsql
+         AS 'BEGIN RETURN NULL; END';
+         CREATE TRIGGER discard BEFORE INSERT ON right_answers
+         FOR EACH ROW EXECUTE FUNCTION discard()",
+    )
+    .execute(&published.instance.database.pool)
+    .await
+    .expect("the count is discarded");
 }
 
 /// The rescoring ends, and the kernel deletes the events of it before the
@@ -825,7 +1004,7 @@ async fn cohort_scores_are_computed_again_after_a_rescoring_whose_events_are_del
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
     // Whose erasure ends the read that waits.
-    let of_none = crate::following::attempt_of_no_entry(&published).await;
+    let of_none = attempt_of_no_entry(&published).await;
     let kernel = &published.kernel;
     assert_eq!(published.close().await.status(), StatusCode::OK);
     computed(&published, &administrator).await;
@@ -834,19 +1013,7 @@ async fn cohort_scores_are_computed_again_after_a_rescoring_whose_events_are_del
         written(&[600.0, 400.0])
     );
 
-    // The red planet's key becomes a choice the first candidate did not make.
-    let files: Vec<(String, Vec<u8>)> = cohort_package(PU_STD)
-        .into_iter()
-        .map(|(path, bytes)| {
-            if path != "items/item-1.xml" {
-                return (path, bytes);
-            }
-            let item = String::from_utf8(bytes).expect("the item is UTF-8");
-            let corrected = item.replace("ChoiceB</qti-value>", "ChoiceA</qti-value>");
-            assert_ne!(corrected, item, "the key is corrected");
-            (path, corrected.into_bytes())
-        })
-        .collect();
+    let files = with_corrected_key(cohort_package(PU_STD));
     let imported =
         crate::support::import_package(&published.instance, &published.session, &files).await;
     let imported: Value = imported.json();
@@ -856,7 +1023,7 @@ async fn cohort_scores_are_computed_again_after_a_rescoring_whose_events_are_del
         .flatten()
         .find(|content| content["qti_identifier"] == "red-planet")
         .expect("the red planet item");
-    let page = crate::support::hold_next_page(&proxy).await;
+    let page = hold_next_page(&proxy).await;
     let of_none = kernel.get_attempt(&of_none).await.expect("the attempt");
     let erased = kernel
         .erase_candidate(&of_none.candidate, "of-no-entry")
@@ -922,6 +1089,7 @@ pub(crate) async fn computation_at_work(
     let mut members = open_window();
     members["cohort_scores"] = json!([standardised(500.0)]);
     let published = Published::on(instance, (&cohort_package(PU_STD), 2), &members).await;
+    without_count(&published).await;
     take(&published, 0, 1).await;
     take(&published, 1, 0).await;
     published.completed(2).await;
@@ -930,6 +1098,15 @@ pub(crate) async fn computation_at_work(
     work_due(&published.instance, "cohort_scores").await;
     first.arrived().await;
     (proxy, published, first)
+}
+
+/// How many computations have read the results through `proxy`.
+fn computations(proxy: &RecordingProxy) -> usize {
+    proxy
+        .recorded()
+        .iter()
+        .filter(|request| request.path.ends_with("/results"))
+        .count()
 }
 
 /// A computation made due while one is at work, as by a score corrected
@@ -953,16 +1130,9 @@ async fn a_computation_made_due_while_one_is_at_work_is_made_after_it() {
     transaction.commit().await.expect("committed");
     first.release();
 
-    let computations = || {
-        proxy
-            .recorded()
-            .iter()
-            .filter(|request| request.path.ends_with("/results"))
-            .count()
-    };
     within(COMPUTATION_DEADLINE, || async {
         work_due(&published.instance, "cohort_scores").await;
-        computations() == 2
+        computations(&proxy) == 2
     })
     .await;
 }
@@ -1012,6 +1182,48 @@ async fn scores_changed_while_a_computation_is_at_work_are_awaited_until_compute
         results(&published, &administrator).await,
         written(&[150.0, -50.0])
     );
+}
+
+/// A computation whose claim on the queue ended before it has written its
+/// scores writes one after another worker has written those of settings
+/// corrected since: the kernel takes the later request, and the scores are
+/// computed once more.
+///
+/// platform/cohort-scoring#Computed again after a correction of the settings
+#[tokio::test]
+async fn a_score_written_after_those_of_a_later_computation_is_written_over() {
+    let (proxy, published, first) = computation_at_work(PlatformDatabase::create().await).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let late = proxy.hold_change("/result/scores");
+    first.release();
+    late.arrived().await;
+    let corrected = published
+        .instance
+        .patch(
+            &format!("/v1/examinations/{}", published.examination),
+            &administrator,
+            &json!({ "cohort_scores": [standardised(50.0)] }),
+        )
+        .await;
+    assert_eq!(corrected.status(), StatusCode::OK, "{}", corrected.text());
+    let another = published.tenant().await;
+    cohort_scoring::compute_due(&another)
+        .await
+        .expect("the later computation");
+    let as_corrected = written(&[150.0, -50.0]);
+    assert_eq!(results(&published, &administrator).await, as_corrected);
+    late.release();
+
+    // Of the third, which follows the first once that has ended.
+    within(COMPUTATION_DEADLINE, || async {
+        work_due(&published.instance, "cohort_scores").await;
+        computations(&proxy) == 3
+    })
+    .await;
+    computed(&published, &administrator).await;
+    assert_eq!(results(&published, &administrator).await, as_corrected);
 }
 
 /// How soon an ability is written once its attempt is completed, its last
@@ -1208,11 +1420,25 @@ async fn an_ability_is_written_again_once_a_rescoring_changes_its_score() {
             .is_some_and(|ability| ability < 541.29)
     })
     .await;
+    let path = format!(
+        "/v1/examinations/{}/rescoring/changes",
+        published.examination
+    );
+    let changes = published.instance.read(&path, &published.session).await;
+    let scores = &changes["data"][0]["scores"];
+    let read = first_read(&published, &entry_token).await;
+    let holds_ability = scores.as_array().into_iter().flatten().any(|score| {
+        score["before"]["base"]["float"] == json!(541.29)
+            && score["after"]["base"]["float"] == ability_read(&read)
+    });
+    assert!(holds_ability, "{changes}");
 }
 
 /// Two attempts completed at once, whose events two instances read, each
 /// gain their ability once: each completion reads its own attempt's result
 /// alone, and a completion applied again writes none that the result holds.
+/// The second never opened the question the first answers wrongly, and gains
+/// the same ability.
 #[tokio::test]
 async fn two_attempts_completed_at_once_under_two_instances_each_gain_their_ability_once() {
     let files = planets_with_parameters();
@@ -1223,7 +1449,13 @@ async fn two_attempts_completed_at_once_under_two_instances_each_gain_their_abil
         let entry_token = published.enter(*entry).await;
         assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
         let (token, attempt) = taken_attempt(&published, &entry_token).await;
-        answer_two_of_three(&token, &attempt).await;
+        if attempts.is_empty() {
+            answer_two_of_three(&token, &attempt).await;
+        } else {
+            for (key, choice) in &CORRECT[..2] {
+                answer(&token, &attempt, key, choice).await;
+            }
+        }
         attempts.push((entry_token, token, attempt));
     }
 

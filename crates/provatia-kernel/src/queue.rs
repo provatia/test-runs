@@ -57,12 +57,13 @@ const FIRST_WAIT: time::Duration = time::Duration::seconds(1);
 /// fails is processed 15 times an hour.
 const MAX_WAIT: time::Duration = time::Duration::minutes(4);
 
-/// The rows whose processing failed, by queue.
+/// The failures of background work, by queue: of the processing of a row, and
+/// of a claim, without which no row is processed.
 static FAILURES: LazyLock<Counter<u64>> = LazyLock::new(|| {
     global::meter(SCOPE)
         .u64_counter("provatia.queue.failures")
         .with_unit("{failure}")
-        .with_description("Queued rows whose processing failed")
+        .with_description("Queued rows whose processing failed, and claims of rows that failed")
         .build()
 });
 
@@ -75,6 +76,13 @@ pub(crate) struct QueueTable {
     pub(crate) name: &'static str,
     /// The column that identifies a row.
     pub(crate) id: &'static str,
+}
+
+impl QueueTable {
+    /// Counts a failure of the queue.
+    fn count_failure(self) {
+        FAILURES.add(1, &[KeyValue::new("provatia.queue", self.name)]);
+    }
 }
 
 /// A queue of background work, whose rows a [`Worker`] claims and processes.
@@ -259,13 +267,16 @@ impl Worker {
                             running.keys.insert(task.id(), key);
                         }
                     }
-                    Err(error) => log::warning(
-                        "a queue's rows were not claimed",
-                        [
-                            ("queue", json!(Q::TABLE.name)),
-                            ("error", json!(log::chain(&error))),
-                        ],
-                    ),
+                    Err(error) => {
+                        Q::TABLE.count_failure();
+                        log::warning(
+                            "a queue's rows were not claimed",
+                            [
+                                ("queue", json!(Q::TABLE.name)),
+                                ("error", json!(log::chain(&error))),
+                            ],
+                        );
+                    }
                 }
                 // A row that ends lets the next of its key be claimed at once.
                 tokio::select! {
@@ -436,7 +447,7 @@ fn report(lease: &Lease, failure: &ProcessingFailure, failures: Option<i32>) {
         "a queued row was not processed",
         [("failures", json!(failures))].into_iter().chain(cause),
     );
-    FAILURES.add(1, &[KeyValue::new("provatia.queue", lease.table.name)]);
+    lease.table.count_failure();
 }
 
 /// Holds back the row `lease` holds on `database`, and returns its failures

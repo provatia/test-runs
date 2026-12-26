@@ -11,11 +11,13 @@ import {
   shownDate,
   shownTime,
 } from "../../../../src/time/shown.ts";
+import { localTimeZone } from "../../../../src/time/time-zone.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
   buttonOf,
   press,
+  refused,
   showScreen,
 } from "../../../support.tsx";
 
@@ -52,35 +54,48 @@ test("signing the report says that it is signed", async () => {
     .toContain(WORDS.isSigned);
 });
 
-test("time given is said in minutes of the right number", async () => {
-  answerRequests((path) =>
-    path.endsWith("/report")
-      ? {
-          ...REPORT,
-          attendance: [
-            {
-              entry: "ent_1",
-              name: "Ani",
-              state: "completed",
-              room: null,
-              attempts: [],
-            },
-          ],
-          happenings: [
-            {
-              type: "attempt.time_granted",
-              occurred_at: "2027-01-11T08:30:00Z",
-              entry: "ent_1",
-              seconds: 60,
-            },
-          ],
-        }
-      : { id: "exm_1", title: "Mars", state: "closed" },
+/** platform/staff-interface/invigilation#Incident recorded while the report is read */
+test("a report that changed since it was read is shown as it is, and signed at the next press alone", async () => {
+  const incident = {
+    type: "incident.recorded",
+    actor: "stf_budi",
+    occurred_at: "2027-01-16T03:10:00Z",
+    entry: "ent_1",
+    incident: { text: "Left without signing out" },
+  };
+  let happenings: readonly object[] = [];
+  let signatures = 0;
+  answerRequests((path, _, headers) => {
+    const tag = `"${String(happenings.length)}"`;
+    if (path.endsWith("/signatures")) {
+      if (headers.get("if-match") !== tag) {
+        return refused(412, "precondition_failed");
+      }
+      signatures += 1;
+      return {};
+    }
+    return path.endsWith("/report")
+      ? Response.json({ ...REPORT, happenings }, { headers: { etag: tag } })
+      : { id: "exm_1", title: "Mars", state: "closed" };
+  });
+  const { host } = showScreen(
+    <Toasts>
+      <ReportScreen id="exm_1" maySign />
+    </Toasts>,
   );
-  const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
+  await expect.poll(() => host.textContent).toContain(WORDS.nothingHappened);
+
+  happenings = [incident];
+  press(buttonOf(host, WORDS.sign));
   await expect
-    .poll(() => host.textContent)
-    .toContain("Ani was given 1 minute.");
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(WORDS.notSigned);
+  await expect.poll(() => host.textContent).toContain(incident.incident.text);
+  expect(signatures).toBe(0);
+
+  press(buttonOf(host, WORDS.sign));
+  await expect.poll(() => host.querySelector("[role=alert]")).toBeNull();
+  expect(signatures).toBe(1);
 });
 
 /** platform/staff-interface/examinations#Breaks read afterwards */
@@ -147,7 +162,12 @@ test("the report says when each break ended and what ended it, and the record ca
   };
   answerRequests(() => record);
   function Shown() {
-    return <EntryRecordSection loaded={useLoaded<EntryRecord>("/record")} />;
+    return (
+      <EntryRecordSection
+        loaded={useLoaded<EntryRecord>("/record")}
+        unitName={(unit) => unit}
+      />
+    );
   }
   show(<Shown />);
   await expect
@@ -170,7 +190,12 @@ async function recordAndReport(happenings: readonly object[]) {
         : { id: "exm_1", title: "Mars", state: "closed" },
   );
   function Record() {
-    return <EntryRecordSection loaded={useLoaded<EntryRecord>("/record")} />;
+    return (
+      <EntryRecordSection
+        loaded={useLoaded<EntryRecord>("/record")}
+        unitName={(unit) => unit}
+      />
+    );
   }
   const { host: record } = showScreen(<Record />);
   const { host: report } = showScreen(
@@ -180,6 +205,28 @@ async function recordAndReport(happenings: readonly object[]) {
   await expect.poll(() => report.textContent).toContain("Ani was");
   return { record: record.textContent, report: report.textContent };
 }
+
+/** platform/staff-interface/invigilation#Time of seven minutes and a half */
+test("the record of an entry and the report say alike how much time was given", async () => {
+  for (const [seconds, time] of [
+    [60, "1 minute"],
+    [450, "7.5 minutes"],
+  ] as const) {
+    const { record, report } = await recordAndReport([
+      {
+        type: "attempt.time_granted",
+        occurred_at: "2027-01-11T08:30:00Z",
+        actor: "assessment_platform",
+        entry: "ent_1",
+        seconds,
+      },
+    ]);
+
+    // The time it happened at follows at once.
+    expect(record).toContain(`, ${time}11 Jan 2027`);
+    expect(report).toContain(`Ani was given ${time}.`);
+  }
+});
 
 /** platform/staff-interface/examinations#Move read afterwards */
 test("the record of an entry moved and the report name the examination it went to, and why", async () => {
@@ -312,18 +359,88 @@ test("the record parts who did something from what it was done to", async () => 
     ],
   }));
   function Record() {
-    return <EntryRecordSection loaded={useLoaded<EntryRecord>("/record")} />;
+    return (
+      <EntryRecordSection
+        loaded={useLoaded<EntryRecord>("/record")}
+        unitName={(unit) => unit}
+      />
+    );
   }
   const { host } = showScreen(<Record />);
   const { actors } = ENGLISH;
-  const { incidents, marking } = EXAMINATIONS;
+  const { marking } = EXAMINATIONS;
   await expect
     .poll(() => host.textContent)
     .toContain(`${actors.candidate}, ${marking.question(3)}`);
   expect(host.textContent).toContain(
-    `${actors.candidate}, mechanics, ${incidents.minutesGiven("5")}`,
+    `${actors.candidate}, mechanics, 5 minutes`,
   );
 });
+
+/** platform/staff-interface/invigilation#Candidate withdrawn before the examination */
+test("the report counts who was withdrawn before they began neither among who took it nor who did not", async () => {
+  const attempt = {
+    attempt: "att_1",
+    started_at: "2027-01-16T01:00:00Z",
+    completed_at: "2027-01-16T03:04:00Z",
+  };
+  const attended = [
+    { entry: "ent_1", name: "Ani", state: "completed", attempts: [attempt] },
+    { entry: "ent_2", name: "Budi", state: "withdrawn", attempts: [attempt] },
+    { entry: "ent_3", name: "Citra", state: "withdrawn", attempts: [] },
+  ];
+  answerRequests((path) =>
+    path.endsWith("/report")
+      ? { ...REPORT, attendance: attended }
+      : { id: "exm_1", title: "Mars", state: "closed" },
+  );
+  const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
+
+  await expect
+    .poll(() => host.querySelector("h2")?.textContent)
+    .toBe("2 of 2 took it");
+  expect(host.querySelectorAll("tbody tr")).toHaveLength(3);
+});
+
+/** platform/staff-interface/examinations#Room to which nobody came */
+test.each([
+  { of: "a room with hours of its own", opens: "2027-01-16T06:00:00Z" },
+  { of: "a room without", opens: undefined },
+])(
+  "the report of $of to which nobody came begins with its day and its time zone",
+  async ({ opens }) => {
+    answerRequests((path) =>
+      path.includes("/report")
+        ? { ...REPORT, room: "Bandung 1", attendance: [] }
+        : {
+            id: "exm_1",
+            title: "Mars",
+            state: "published",
+            opens_at: "2027-01-12T01:00:00Z",
+            closes_at: "2027-01-20T09:00:00Z",
+            room_hours:
+              opens === undefined
+                ? []
+                : [
+                    {
+                      room: "Bandung 1",
+                      opens_at: opens,
+                      closes_at: "2027-01-16T07:00:00Z",
+                    },
+                  ],
+          },
+    );
+    history.replaceState(null, "", "?room=Bandung+1");
+    onTestFinished(() => history.replaceState(null, "", location.pathname));
+    const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
+
+    const day = shownDate(opens ?? "2027-01-12T01:00:00Z", "en");
+    await expect
+      .poll(() => host.textContent)
+      .toContain(`${day}, ${localTimeZone()}. `);
+    expect(host.textContent).not.toContain("The last one finished");
+  },
+);
 
 /** platform/staff-interface/examinations#Room signed on a phone */
 test("the report of a room begins with who did not take it, and is signed for that room", async () => {
@@ -374,7 +491,9 @@ test("the report of a room begins with who did not take it, and is signed for th
     .poll(() => host.querySelector("h1")?.textContent)
     .toBe(WORDS.heading("Bandung 1"));
   expect(asked()).toContain("/v1/examinations/exm_1/report?room=Bandung+1");
-  expect(host.textContent).toContain(shownDate("2027-01-16T03:04:00Z", "en"));
+  expect(host.textContent).toContain(
+    `${shownDate("2027-01-16T03:04:00Z", "en")}, ${localTimeZone()}. The last one`,
+  );
   expect(host.querySelector("h2")?.textContent).toBe("2 of 3 did not take it");
   expect(
     [...host.querySelectorAll("section:first-of-type li")].map(

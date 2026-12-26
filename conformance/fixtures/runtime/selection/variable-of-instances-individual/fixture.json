@@ -13,7 +13,7 @@
       "quote": "is taken from the last instance submitted if submission is simultaneous, otherwise it is undefined."
     }
   ],
-  "interpretations": ["INT-104", "INT-108"],
+  "interpretations": ["INT-104"],
   "subject": {
     "test": "test.xml"
   },

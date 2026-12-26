@@ -2,6 +2,7 @@
 
 mod admission;
 mod advanced_level;
+mod annulment;
 mod answering_rules;
 mod assembled_tests;
 mod audit;
@@ -18,12 +19,13 @@ mod content;
 mod context;
 mod corrected_scoring;
 mod corrections;
-mod deletion;
+mod deleted_examinations;
 mod ends;
 mod entry_record;
 mod erasures;
 mod event_log;
 mod every_member;
+mod examination_reports;
 mod examinations;
 mod exchanged_questions;
 mod explanations;

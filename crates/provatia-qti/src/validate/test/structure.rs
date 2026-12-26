@@ -10,9 +10,9 @@ use crate::diagnostics::Location;
 use crate::simple_types::Identifier;
 use crate::test::{
     AssessmentItemRef, AssessmentSection, AssessmentSectionRef, Controls, SectionMember, TestPart,
-    TestPartSection,
+    TestPartSection, Weight,
 };
-use crate::validate::{IncludedDocument, Report};
+use crate::validate::{IncludedDocument, Report, Unique};
 use crate::xml::MAX_DEPTH;
 
 /// The section document a section reference includes, given the name of the
@@ -44,9 +44,10 @@ pub(super) struct Node {
     /// The number of the last node inside it, or `start` for a node with
     /// nothing inside.
     pub(super) end: usize,
-    /// Whether it is an item reference its section selects with
+    /// Whether it is an item reference that the test may present more than
+    /// once, since its section, or one around that, selects with
     /// replacement.
-    pub(super) selected_with_replacement: bool,
+    pub(super) repeated: bool,
     /// The inclusion of the section document that holds it, if one does.
     pub(super) inclusion: Option<usize>,
 }
@@ -60,7 +61,7 @@ impl Node {
             part,
             start,
             end: start,
-            selected_with_replacement: false,
+            repeated: false,
             inclusion,
         }
     }
@@ -107,8 +108,10 @@ pub(super) struct Structure<'m> {
     included: HashMap<&'m str, usize>,
     /// The number of test parts met.
     parts: usize,
-    /// The number of sections open where the walk is.
+    /// The number of sections open where the walk is, and of those that
+    /// select with replacement.
     open: usize,
+    repeating: usize,
     /// Whether every section reference met includes a section document the
     /// walk could read, and no `xi:include` was met among the members of a
     /// section, so that every node of the test is known.
@@ -131,6 +134,7 @@ impl<'m> Structure<'m> {
             included: HashMap::new(),
             parts: 0,
             open: 0,
+            repeating: 0,
             complete: true,
             next: 0,
         }
@@ -316,34 +320,44 @@ impl<'m> Structure<'m> {
             Some(document)
         });
         adaptive(&mut own, section, top);
-        let with_replacement = selects_with_replacement(section);
+        let repeating = usize::from(selects_with_replacement(section));
+        self.repeating += repeating;
         for member in &section.members {
-            self.member(report, member, part, inclusion, with_replacement);
+            self.member(report, member, part, inclusion);
         }
+        self.repeating -= repeating;
         self.open -= 1;
     }
 
     /// Records `member`, a member of a section of the section document
-    /// `inclusion`, or of the document checked for `None`, that selects its
-    /// item references with replacement when `with_replacement` is set.
+    /// `inclusion`, or of the document checked for `None`.
     fn member(
         &mut self,
         report: &mut Report<'_>,
         member: &'m SectionMember,
         part: usize,
         inclusion: Option<usize>,
-        with_replacement: bool,
     ) {
         match member {
             SectionMember::ItemRef(item_ref) => {
                 let node = Node {
-                    selected_with_replacement: with_replacement,
+                    repeated: self.repeating > 0,
                     ..Node::new(NodeKind::ItemRef, part, self.next, inclusion)
                 };
                 let (identifier, location) = (&item_ref.identifier, item_ref.location);
                 let kind = "qti-assessment-item-ref";
                 self.identify(report, identifier, kind, location, node, inclusion);
                 self.rules(NodeKind::ItemRef, identifier, &item_ref.controls, inclusion);
+                let mut own = self.report_in(report, inclusion);
+                let mut weights = Unique::new("among the weights of its item reference");
+                for Weight {
+                    identifier,
+                    location,
+                    ..
+                } in &item_ref.weights
+                {
+                    weights.record(&mut own, identifier, "qti-weight", *location);
+                }
                 self.item_refs.push((inclusion, item_ref));
             }
             SectionMember::Section(sub_section) => {
@@ -357,7 +371,7 @@ impl<'m> Structure<'m> {
             SectionMember::Include(include) => {
                 self.complete = false;
                 for member in include.fallback_contents() {
-                    self.member(report, member, part, inclusion, with_replacement);
+                    self.member(report, member, part, inclusion);
                 }
             }
         }
@@ -481,6 +495,24 @@ mod tests {
             diagnostics(AssessmentSection::read, text),
             [
                 "3:3: qti-assessment-section has the identifier I, which the qti-assessment-item-ref at 2:3 already has; it must be unique in the document"
+            ]
+        );
+    }
+
+    /// qti/content-model#Two weights of one identifier
+    #[test]
+    fn the_weights_of_an_item_reference_have_an_identifier_each() {
+        let test = |second: &str| {
+            let sections = format!(
+                "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I1\" href=\"a.xml\"><qti-weight identifier=\"W\" value=\"2\"/><qti-weight identifier=\"{second}\" value=\"3\"/></qti-assessment-item-ref>\n      <qti-assessment-item-ref identifier=\"I2\" href=\"b.xml\"><qti-weight identifier=\"W\" value=\"4\"/></qti-assessment-item-ref>\n    </qti-assessment-section>"
+            );
+            test_document("", &sections, "")
+        };
+        AssessmentTest::read(&test("V")).expect("each item reference has a W of its own");
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &test("W")),
+            [
+                "5:99: qti-weight has the identifier W, which the qti-weight at 5:61 already has; it must be unique among the weights of its item reference"
             ]
         );
     }

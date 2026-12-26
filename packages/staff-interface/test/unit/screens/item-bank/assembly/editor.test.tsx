@@ -3,6 +3,7 @@ import "@provatia/tokens/tokens.css";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { ReadsOfScreen } from "../../../../../src/api/reads.tsx";
 import "../../../../../src/components/components.css";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
@@ -12,14 +13,22 @@ import {
   type DraftSection,
   newDraft,
   sectionOf,
+  sectionOfSet,
 } from "../../../../../src/screens/item-bank/assembly/draft.ts";
 import { AssemblyEditor } from "../../../../../src/screens/item-bank/assembly/editor.tsx";
+import { NewAssembly } from "../../../../../src/screens/item-bank/assembly/screens.tsx";
 import "../../../../../src/screens/item-bank/item-bank.css";
+import type { Contents } from "../../../../../src/screens/item-bank/listed.ts";
 import "../../../../../src/staff.css";
+import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
   buttonOf,
   drawn,
+  heldAnswer,
+  press,
+  refused,
+  shownButton,
   showScreen,
 } from "../../../../support.tsx";
 
@@ -43,6 +52,33 @@ function draftOf(count: number, settings: Partial<DraftSection> = {}): Draft {
     navigation: "linear",
     scale: "points",
   };
+}
+
+/**
+ * The questions of `draft`, each of `versions` versions, as they are listed
+ * with `points`, 1.5 where they are not stated.
+ */
+function knownOf(
+  draft: Draft,
+  versions = 1,
+  points: readonly number[] = [],
+): Contents {
+  return new Map(
+    draft.sections
+      .flatMap(({ items }) => items)
+      .map(({ item }, index) => [
+        item,
+        {
+          id: item,
+          kind: "item",
+          title: `Item ${item}`,
+          qti_identifier: item,
+          version: versions,
+          created_at: "2026-12-05T09:00:00Z",
+          points: points[index] ?? 1.5,
+        },
+      ]),
+  );
 }
 
 /**
@@ -76,17 +112,7 @@ function showEditor(
     <AssemblyEditor
       draftKey={crypto.randomUUID()}
       initial={initial}
-      known={initial.sections
-        .flatMap(({ items }) => items)
-        .map(({ item }, index) => ({
-          id: item,
-          kind: "item",
-          title: `Item ${item}`,
-          qti_identifier: item,
-          version: versions,
-          created_at: "2026-12-05T09:00:00Z",
-          points: points[index] ?? 1.5,
-        }))}
+      known={knownOf(initial, versions, points)}
       submitLabel={ITEM_BANK.assembly.submitNew}
     />,
   );
@@ -103,7 +129,7 @@ function rowsOf(host: HTMLElement, label: string): HTMLDetailsElement[] {
 /** What the rows of `host` called `label` say they hold. */
 function saidBy(host: HTMLElement, label: string): (string | undefined)[] {
   return rowsOf(host, label).map(
-    (row) => row.querySelector("summary span")?.textContent,
+    (row) => row.querySelector("summary > span:last-child")?.textContent,
   );
 }
 
@@ -163,7 +189,7 @@ test("moving, removing, and changing an item of an assembly of 100 renders no en
     <AssemblyEditor
       draftKey="test"
       initial={draftOf(100)}
-      known={[]}
+      known={new Map()}
       submitLabel={words.assemble}
     />,
   );
@@ -207,7 +233,9 @@ test("what the settings hold is read without opening them", async () => {
     "2 of 3 questions, shuffled",
   ]);
   const said = () => saidBy(host, words.testSettings)[0];
-  expect(said()).toBe("Questions in order, score in points");
+  expect(said()).toBe(
+    "Questions in order, score in points, candidates see the total",
+  );
   expect(host.textContent).toContain(words.itemsHeld(3, 4.5));
 
   const [row] = rowsOf(host, words.testSettings);
@@ -215,7 +243,32 @@ test("what the settings hold is read without opening them", async () => {
   await userEvent.fill(host.querySelector("[name=pass_score]") ?? host, "60");
   await userEvent.click(row?.querySelector("summary") ?? host);
   expect(row?.open).toBe(false);
-  expect(said()).toBe("Questions in order, score out of 100, pass mark 60");
+  expect(said()).toBe(
+    "Questions in order, score out of 100, pass mark 60, candidates see the total",
+  );
+});
+
+test("question sets that candidates move through together say and take the same answers", async () => {
+  const { assembly: words } = ITEM_BANK;
+  const set = (id: string, rules: DraftSection["rules"]) => ({
+    ...sectionOfSet({ id, version: 1 }, id),
+    rules,
+  });
+  const { host } = showEditor(
+    newDraft(PROPOSED, [
+      set("sec_1", {}),
+      set("sec_2", { may_comment: true }),
+      { ...set("sec_3", { may_comment: true }), closesBefore: true },
+    ]),
+    [],
+  );
+  const comment = "Comments allowed";
+  const said = () =>
+    saidBy(host, words.sectionSettings).map((row) => row?.includes(comment));
+  await expect.poll(said).toEqual([false, false, true]);
+  const [, second] = rowsOf(host, words.sectionSettings);
+  await choose(second, words.answering.mayComment);
+  await expect.poll(said).toEqual([true, true, true]);
 });
 
 /** platform/staff-interface/tests#Class test */
@@ -292,7 +345,41 @@ test("a second section asks both for what a test of one has for itself, and its 
   expect(fieldOf(host, words.sectionTitle)).toBeDefined();
 });
 
-test("the labels of a pass mark and of what has no topic are asked for once they are needed, each proposed", async () => {
+test("a removal is not taken back while the test is saved without what was removed", async () => {
+  const { assembly: words } = ITEM_BANK;
+  const saved = heldAnswer();
+  answerRequests((path) =>
+    path === "/v1/tests" ? saved.answer : { data: [] },
+  );
+  const { host } = showScreen(
+    <Toasts>
+      <AssemblyEditor
+        draftKey={crypto.randomUUID()}
+        initial={draftOf(2)}
+        known={knownOf(draftOf(2))}
+        submitLabel={words.submitNew}
+      />
+    </Toasts>,
+  );
+  press(buttonOf(host, words.removeItem("Item itm_0")));
+  await shownButton(host, ENGLISH.undo);
+  buttonOf(host, words.submitNew).click();
+  await expect.poll(() => host.textContent).toContain(words.sending);
+  expect(() => buttonOf(host, ENGLISH.undo)).toThrow();
+});
+
+test("the last question removed while others are sought gives the focus to the search", async () => {
+  const { assembly: words } = ITEM_BANK;
+  const { host } = showEditor(draftOf(1), []);
+  await userEvent.click(buttonOf(host, words.addItemsTo(words.thisTest)));
+  await userEvent.click(buttonOf(host, words.removeItem("Item itm_0")));
+  await drawn();
+  expect(document.activeElement).toBe(
+    fieldOf(host, ENGLISH.content.titleContains),
+  );
+});
+
+test("the labels of a pass mark and of what has no topic are asked for once they are needed, and the second is proposed", async () => {
   const { assembly: words } = ITEM_BANK;
   const known = ["Ratios", "Ratios", undefined].map((topic, index) => ({
     id: `itm_${String(index)}`,
@@ -333,7 +420,7 @@ test("the labels of a pass mark and of what has no topic are asked for once they
     <AssemblyEditor
       draftKey="passing"
       initial={draftOf(3, { title: "Moons" })}
-      known={known}
+      known={new Map(known.map((item) => [item.id, item]))}
       submitLabel={words.submitNew}
     />,
   );
@@ -347,8 +434,9 @@ test("the labels of a pass mark and of what has no topic are asked for once they
   await userEvent.click(row ?? host);
   await userEvent.fill(labelled(words.sectionPassScore) ?? host, "2,5");
   expect(row?.textContent).toContain(words.said.passScore("2,5"));
-  await expect.poll(() => labelled(words.passLabel)?.value).toBe("Passed");
+  await expect.poll(() => labelled(words.passLabel)?.value).toBe("");
   await choose(rowsOf(host, words.testSettings)[0], words.scoresOf.topic);
+  await userEvent.fill(labelled(words.passLabel) ?? host, "Reached");
   await expect
     .poll(() => labelled(words.withoutTopicLabel)?.value)
     .toBe("Other");
@@ -358,11 +446,11 @@ test("the labels of a pass mark and of what has no topic are asked for once they
     .poll(() => errorsIn(host))
     .toEqual([
       words.rules.sectionPassScore,
-      words.rules.settings["/scores_shown"],
       words.rules.settings["/pass_score"],
+      words.rules.settings["/scores_shown"],
     ]);
   expect(sent).toMatchObject({
-    pass_label: "Passed",
+    pass_label: "Reached",
     scores_shown: {
       total_label: "Total",
       each: "topic",
@@ -515,6 +603,42 @@ test("a refusal of what the form does not ask is said beside the button that sav
     .toContain("is taken");
 });
 
+/** platform/staff-interface/tests#Only whether they passed */
+test("that they passed alone can be what candidates see of a test with a pass mark, and is the total once it has none", async () => {
+  const { assembly: words } = ITEM_BANK;
+  const { host, sent } = showEditor(draftOf(1), []);
+  const submit = () => buttonOf(host, words.submitNew).click();
+  const choice = (name: string) =>
+    page.getByRole("radio", { name, exact: true });
+  const passed = choice(words.scoresOf.passed);
+  const passScore = page.getByRole("textbox", { name: words.passScore });
+  const [row] = rowsOf(host, words.testSettings);
+  await userEvent.click(row?.querySelector("summary") ?? host);
+  expect(passed.query()).toBeNull();
+
+  await passScore.fill("1");
+  await expect.element(choice(words.scoresOf.total)).toBeChecked();
+  await passed.click();
+  expect(saidBy(host, words.testSettings)[0]).toContain(
+    words.said.scoresOf.passed,
+  );
+  submit();
+  await expect.poll(sent).toHaveProperty("pass_score", 1);
+  expect(sent()).not.toHaveProperty("scores_shown");
+
+  await passScore.fill("");
+  await expect.element(choice(words.scoresOf.total)).toBeChecked();
+  expect(passed.query()).toBeNull();
+  // The row says it too, as the pass mark taken away may be of a section.
+  expect(saidBy(host, words.testSettings)[0]).toContain(
+    words.said.scoresOf.total,
+  );
+  submit();
+  await expect
+    .poll(sent)
+    .toHaveProperty("scores_shown", { total_label: "Total" });
+});
+
 /** platform/staff-interface/tests#Essays of unequal points */
 test("an author is told that a draw of unequal questions gives unequal papers, until the score is out of 100", async () => {
   const { unequalPapers: words } = ENGLISH;
@@ -617,12 +741,14 @@ test("a test whose saving was not answered is changed once it is known to be sto
   });
   const { submitNew, title } = ITEM_BANK.assembly;
   const { host } = showScreen(
-    <AssemblyEditor
-      draftKey={crypto.randomUUID()}
-      initial={draftOf(1)}
-      known={[]}
-      submitLabel={submitNew}
-    />,
+    <Toasts>
+      <AssemblyEditor
+        draftKey={crypto.randomUUID()}
+        initial={draftOf(1)}
+        known={knownOf(draftOf(1))}
+        submitLabel={submitNew}
+      />
+    </Toasts>,
   );
   buttonOf(host, submitNew).click();
   await expect.poll(() => host.querySelector("[role=alert]")).not.toBeNull();
@@ -634,6 +760,7 @@ test("a test whose saving was not answered is changed once it is known to be sto
   await expect
     .poll(() => window.location.pathname)
     .toBe("/item-bank/tst_1/versions/2");
+  expect(host.textContent).toContain(ITEM_BANK.assembly.saved);
   expect(sent).toEqual(["/v1/tests", "/v1/tests", "/v1/tests/tst_1/versions"]);
 });
 
@@ -659,6 +786,16 @@ test("what finds no room beside the name of a question stands under it at the en
   );
 });
 
+test("the first control of a question takes no press beside it on its name", async () => {
+  await page.viewport(1280, 720);
+  const { host } = showEditor(draftOf(2), []);
+  const [name, control] = host.querySelector(".staff-entry")?.children ?? [];
+  expect(control?.localName).toBe("button");
+  expect(control?.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    name?.getBoundingClientRect().right ?? Infinity,
+  );
+});
+
 /** platform/staff-interface/actions#Removal by a key pressed twice */
 test("Enter pressed twice on the control that removes a question removes that one, and not the next", async () => {
   const { host } = showEditor(draftOf(3), []);
@@ -671,4 +808,73 @@ test("Enter pressed twice on the control that removes a question removes that on
   pressEnterAt(start);
   await drawn();
   expect(document.activeElement).toBe(removing(1));
+});
+
+/** platform/staff-interface/loading#Slow or lost connection */
+test("a test returned to whose questions are not read says why, and names them once they are asked for again", async () => {
+  const { assembly: words } = ITEM_BANK;
+  const [mars] = knownOf(draftOf(1)).values();
+  let isBusy = false;
+  answerRequests((path) =>
+    path.startsWith("/v1/content?ids=")
+      ? isBusy
+        ? refused(503, "temporarily_unavailable")
+        : { data: [mars] }
+      : { data: path.includes("kind=item") ? [mars] : [] },
+  );
+  const screen = (
+    <>
+      <NewAssembly />
+      <ReadsOfScreen />
+    </>
+  );
+  const shown = showScreen(screen);
+  const { host } = shown;
+  (await shownButton(host, words.addItem("Item itm_0"))).click();
+  await expect.poll(() => host.textContent).toContain(words.itemsHeld(1, 1.5));
+  await drawn();
+  shown.show(null);
+
+  isBusy = true;
+  shown.show(screen);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ENGLISH.problems.temporarily_unavailable);
+  isBusy = false;
+  press(buttonOf(host, ENGLISH.retry));
+  await expect.poll(() => host.textContent).toContain(words.itemsHeld(1, 1.5));
+});
+
+/** platform/staff-interface/tests#Question of an unfinished test deleted */
+test("a question deleted since it was added is called that, and can be removed", async () => {
+  const { assembly: words } = ITEM_BANK;
+  answerRequests(() => ({ data: [] }));
+  const { host } = showScreen(
+    <AssemblyEditor
+      draftKey={crypto.randomUUID()}
+      initial={draftOf(2)}
+      known={knownOf(draftOf(1))}
+      submitLabel={words.submitNew}
+    />,
+  );
+  const names = () =>
+    [...host.querySelectorAll(".staff-entry-name p")].map(
+      ({ textContent }) => textContent,
+    );
+  await expect.poll(names).toEqual(["Item itm_0", words.deletedItem]);
+  press(buttonOf(host, words.removeItem(words.deletedItem)));
+  await expect.poll(names).toEqual(["Item itm_0"]);
+});
+
+test("the points of a section are said where those of the version of each question are known", () => {
+  const { assembly: words } = ITEM_BANK;
+  const [item] = draftOf(1).sections[0]?.items ?? [];
+  const taking = (version: number) =>
+    showEditor(
+      draftOf(1, { items: item === undefined ? [] : [{ ...item, version }] }),
+      [],
+      2,
+    ).host.textContent;
+  expect(taking(2)).toContain(words.itemsHeld(1, 1.5));
+  expect(taking(1)).not.toContain(words.itemsHeld(1, 1.5));
 });

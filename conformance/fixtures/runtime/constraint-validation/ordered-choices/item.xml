@@ -16,8 +16,8 @@
     <qti-graphic-order-interaction response-identifier="PLANETS" max-choices="1">
       <qti-prompt>Order the planets from the smallest.</qti-prompt>
       <img src="planets.png" width="400" height="200" alt="Earth and Saturn side by side"/>
-      <qti-hotspot-choice identifier="Earth" shape="circle" coords="100,100,60"/>
-      <qti-hotspot-choice identifier="Saturn" shape="circle" coords="300,100,80"/>
+      <qti-hotspot-choice identifier="Earth" shape="circle" coords="100,100,60" hotspot-label="Earth"/>
+      <qti-hotspot-choice identifier="Saturn" shape="circle" coords="300,100,80" hotspot-label="Saturn"/>
     </qti-graphic-order-interaction>
     <qti-order-interaction response-identifier="HIGHEST" min-choices="2" max-choices="3">
       <qti-prompt>Which are the two highest mountains, the highest first?</qti-prompt>
@@ -28,9 +28,9 @@
     <qti-graphic-order-interaction response-identifier="NEAREST" min-choices="2" max-choices="3">
       <qti-prompt>Order two planets or more by their distance from the Sun, the nearest first.</qti-prompt>
       <img src="planets.png" width="400" height="200" alt="Venus, Jupiter, and Neptune in a row"/>
-      <qti-hotspot-choice identifier="Venus" shape="circle" coords="60,100,20"/>
-      <qti-hotspot-choice identifier="Jupiter" shape="circle" coords="200,100,60"/>
-      <qti-hotspot-choice identifier="Neptune" shape="circle" coords="340,100,40"/>
+      <qti-hotspot-choice identifier="Venus" shape="circle" coords="60,100,20" hotspot-label="Venus"/>
+      <qti-hotspot-choice identifier="Jupiter" shape="circle" coords="200,100,60" hotspot-label="Jupiter"/>
+      <qti-hotspot-choice identifier="Neptune" shape="circle" coords="340,100,40" hotspot-label="Neptune"/>
     </qti-graphic-order-interaction>
   </qti-item-body>
 </qti-assessment-item>

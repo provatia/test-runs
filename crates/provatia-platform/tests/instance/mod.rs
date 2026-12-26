@@ -4,9 +4,9 @@
 //! executable run on it; an instance served on a local port as a client of
 //! a kernel, with the bundles of `bundles/` as its interfaces; the
 //! executable served as a process of its own, and what it exports to a
-//! collector; staff members invited,
-//! enrolled, and signed in to it; a stand-in kernel that holds results; and
-//! the answers of its API, each checked against its description.
+//! collector; staff members invited, enrolled, and signed in to it; a stand-in
+//! kernel that holds results; and the answers of its API, each checked against
+//! its description.
 
 mod answer;
 pub(crate) mod exports;
@@ -19,7 +19,10 @@ mod statements;
 pub(crate) use answer::{Answer, SendChecked};
 pub(crate) use provatia_service_testing::wait_for_locks;
 pub(crate) use served::{Served, readiness_once};
-pub(crate) use staff::{Enrolled, PASSWORD, clear_of_step_end, code_now, disclosed, session_of};
+pub(crate) use staff::{
+    DEVICE_COOKIE, Enrolled, PASSWORD, SESSION_COOKIE, clear_of_step_end, code_now, cookie_of,
+    disclosed, session_of,
+};
 
 use std::process::Command;
 use std::time::Duration;
@@ -35,8 +38,7 @@ use provatia_platform::organizations::{self, OrganizationName};
 use provatia_platform::pages::Pages;
 use provatia_platform::score_reports::document::ReportFonts;
 use provatia_platform::state::ApiState;
-use provatia_service::sealing::SealingKey;
-use provatia_service::sealing::SealingKeys;
+use provatia_service::sealing::{SealingKey, SealingKeys};
 use provatia_service::{Configured, Variables};
 use provatia_service_testing::{LocalServer, StatementLog, TestDatabase};
 use reqwest::Url;
@@ -106,55 +108,42 @@ pub(crate) fn command(executable: &str, url: &str, kernel_url: &str) -> Command 
 impl PlatformDatabase {
     /// `organization` with its tenant in the kernel at `kernel_url`, as the
     /// worker of another instance reaches both.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `kernel_url` is not a kernel's base URL, or the database
-    /// cannot be reached.
     pub(crate) async fn tenant(&self, organization: OrganizationId, kernel_url: &str) -> Tenant {
         let database = Database::open(self.pool.clone()).await.expect("an outbox");
         Tenant::new(database, kernel_at(kernel_url), organization)
     }
 
     /// Creates a database and applies the assessment platform's migrations.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the database cannot be created or migrated.
     pub(crate) async fn create() -> Self {
         Self::on(TestDatabase::create().await, None).await
     }
 
     /// [`create`](Self::create), with a clock that is `shift`, as
     /// [`TestDatabase::create_with_clock_off`] takes it, off the instance's.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the database cannot be created or migrated.
     pub(crate) async fn create_with_clock_off(shift: &str) -> Self {
         Self::on(TestDatabase::create_with_clock_off(shift).await, None).await
     }
 
     /// [`create`](Self::create), as the user of an installation, who is no
     /// superuser.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the database cannot be created or migrated.
     pub(crate) async fn create_as_installed() -> Self {
         // The server has the platform's roles from here on.
         drop(Self::create().await);
         Self::on(TestDatabase::create_as_installed().await, None).await
     }
 
-    /// Creates a database, whose statements
-    /// [`statements_of`](Self::statements_of) reads, and applies the
-    /// assessment platform's migrations.
+    /// [`create`](Self::create), in the locale `C`.
     ///
     /// # Panics
     ///
-    /// Panics if the database cannot be created or migrated, or the server's
-    /// log cannot be read.
+    /// Panics if the database cannot be created or migrated.
+    pub(crate) async fn create_in_locale_c() -> Self {
+        Self::on(TestDatabase::create_with_encoding("UTF8").await, None).await
+    }
+
+    /// Creates a database, whose statements
+    /// [`statements_of`](Self::statements_of) reads, and applies the
+    /// assessment platform's migrations.
     pub(crate) async fn create_logged() -> Self {
         let database = TestDatabase::create().await;
         let log = StatementLog::start(&database).await;
@@ -179,10 +168,6 @@ impl PlatformDatabase {
     }
 
     /// The database its backup restores.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the database cannot be dumped, restored, or reached.
     pub(crate) async fn restored(&self) -> Self {
         let database = self.database.restored().await;
         Self {
@@ -196,13 +181,11 @@ impl PlatformDatabase {
     }
 
     /// The database's URL.
-    #[must_use]
     pub(crate) fn url(&self) -> &str {
         self.database.url()
     }
 
     /// The database's name.
-    #[must_use]
     pub(crate) fn name(&self) -> &str {
         self.database.name()
     }
@@ -211,11 +194,6 @@ impl PlatformDatabase {
     /// that no kernel holds, for a test whose requests do not reach the
     /// kernel, as `organization create` stores one, and returns its
     /// identifier.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `name` is not an organisation's name, or the organisation
-    /// cannot be stored.
     pub(crate) async fn store_organization(&self, name: &str) -> OrganizationId {
         let tenant = provatia_api::Id::<UnheldTenant>::generate();
         self.bind_organization(name, &format!("pvk_{tenant}_{}", "0f".repeat(32)))
@@ -225,11 +203,6 @@ impl PlatformDatabase {
     /// Stores an organisation named `name`, bound to the tenant of the API
     /// credential `credential` without asking the kernel, as `organization
     /// create` stores one, and returns its identifier.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `name` is not an organisation's name, `credential` is not
-    /// an API credential, or the organisation cannot be stored.
     pub(crate) async fn bind_organization(&self, name: &str, credential: &str) -> OrganizationId {
         let credential = ApiCredential::new(credential.to_owned()).expect("an API credential");
         organizations::create(
@@ -246,7 +219,6 @@ impl PlatformDatabase {
     }
 
     /// As [`command`], on this database.
-    #[must_use]
     pub(crate) fn command(&self, executable: &str, kernel_url: &str) -> Command {
         command(executable, self.url(), kernel_url)
     }
@@ -263,11 +235,6 @@ impl PlatformDatabase {
     /// fails between the kernel's answer and its commit. A constraint
     /// trigger deferred to the commit raises the failure, so the statements
     /// before it succeed, as they do when the commit itself fails.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `table` is not a table of the database, or the trigger
-    /// cannot be created.
     pub(crate) async fn fail_commits_writing(&self, table: &str) {
         let mut connection = self.database.connect().await;
         sqlx::query(
@@ -297,10 +264,6 @@ impl PlatformDatabase {
 
     /// Lets the transactions that write `table` commit again, after
     /// [`Self::fail_commits_writing`].
-    ///
-    /// # Panics
-    ///
-    /// Panics if the commits writing `table` were not made to fail.
     pub(crate) async fn allow_commits_writing(&self, table: &str) {
         let mut connection = self.database.connect().await;
         sqlx::query(AssertSqlSafe(format!(
@@ -314,21 +277,12 @@ impl PlatformDatabase {
 }
 
 /// The kernel at `url`, as an instance reaches it.
-///
-/// # Panics
-///
-/// Panics if `url` is not a kernel's base URL.
 pub(crate) fn kernel_at(url: &str) -> Kernel {
     let url = KernelUrl::new(url.parse().expect("a URL")).expect("a kernel's base URL");
     Kernel::new(url, sealing_key())
 }
 
 /// The key of [`SECRET_KEY`], with which an instance seals and digests.
-///
-/// # Panics
-///
-/// Panics if `SECRET_KEY` does not hold 32 bytes in base64.
-#[must_use]
 pub(crate) fn sealing_key() -> SealingKeys {
     SealingKey::new(
         BASE64
@@ -357,21 +311,12 @@ pub(crate) struct Instance {
 impl Instance {
     /// Serves the assessment platform on a database of its own as a client
     /// of the kernel at `kernel_url`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `kernel_url` is not a kernel's base URL, or the database or
-    /// a local port cannot be set up.
     pub(crate) async fn start(kernel_url: &str) -> Self {
         Self::on(PlatformDatabase::create().await, kernel_url).await
     }
 
     /// [`Self::start`], with a clock that moves only by [`Self::advance`]
     /// ([`LocalServer::serve_with_test_clock`]).
-    ///
-    /// # Panics
-    ///
-    /// As [`Self::start`].
     pub(crate) async fn start_with_test_clock(kernel_url: &str) -> Self {
         Self::on_with_test_clock(PlatformDatabase::create().await, kernel_url).await
     }
@@ -389,10 +334,6 @@ impl Instance {
 
     /// Serves the assessment platform on `database` as a client of the
     /// kernel at `kernel_url`.
-    ///
-    /// # Panics
-    ///
-    /// As [`Self::start`].
     pub(crate) async fn on(database: PlatformDatabase, kernel_url: &str) -> Self {
         Self::serve(database, kernel_url, false).await
     }
@@ -459,14 +400,12 @@ impl Instance {
     }
 
     /// The instance's base URL: `http://`, its address, and the path `/`.
-    #[must_use]
     pub(crate) fn url(&self) -> &Url {
         self.server.url()
     }
 
     /// Stops the instance, its follower and its workers with it, and keeps
     /// its database, as when an installation's every instance is stopped.
-    #[must_use]
     pub(crate) fn into_database(self) -> PlatformDatabase {
         let Self {
             server, database, ..

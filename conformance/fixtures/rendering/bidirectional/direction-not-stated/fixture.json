@@ -1,0 +1,44 @@
+{
+  "title": "The body of an Arabic item, and those of an Arabic and an Indonesian stimulus, that declare no dir are laid out in the direction of their language, whichever script their first word is in",
+  "features": ["A-4a", "I-4", "I-8", "I-7"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.79.5 \"dir\" Characteristic Description",
+      "quote": "Specifies the directionality of the text within the itemBody as a whole."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.19 DIR Vocabulary Description",
+      "quote": "\"auto\" - allow the rendering system to determine the text layout direction."
+    }
+  ],
+  "interpretations": ["INT-139"],
+  "scenarios": [
+    "player/rendering#Arabic question that begins with a Latin word",
+    "player/rendering#Passage in another language than its item"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "DNA هو الحمض النووي.",
+        "direction": "rtl"
+      },
+      {
+        "text": "المريخ هو الكوكب الرابع.",
+        "direction": "rtl"
+      },
+      {
+        "text": "كتاب artinya buku.",
+        "direction": "ltr"
+      },
+      {
+        "text": "RNA هو الحمض النووي الريبي.",
+        "direction": "rtl"
+      }
+    ]
+  }
+}

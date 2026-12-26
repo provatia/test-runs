@@ -8,7 +8,7 @@ use provatia_service_testing::wait_for_locks;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::support::documents::{QTI, item, item_ref, section, stimulus, test};
+use crate::support::documents::{QTI, item, item_of, item_ref, section, stimulus, test};
 use crate::support::{Tenant, TenantClient, lock_table};
 
 /// The scopes of the credential of each test.
@@ -331,45 +331,138 @@ async fn an_item_with_150_diagnostics_is_refused_listing_100_and_counting_the_re
     );
 }
 
+/// Each reference is refused once, where it is first written: an absolute URL,
+/// one that is no reference to a file, one that leaves the root, and one to a
+/// file yet to be uploaded.
+///
 /// kernel/content-repository#Item created with an image of another host
 #[tokio::test]
-async fn an_item_that_names_an_asset_of_another_host_is_refused_where_it_does() {
+async fn an_item_is_refused_where_it_names_what_is_no_asset_of_its_root() {
     let tenant = Tenant::new(&SCOPES).await;
     let client = &tenant.client;
     let root = client.create_root().await;
-    let item = RED_PLANET.replace(
-        "<qti-item-body>",
-        r#"<qti-item-body>
-<p><a href="https://other.example/">Mars</a></p>
-<p><img src="https://other.example/mars.png" alt="Mars"/></p>"#,
+    let absent = [
+        "https://other.example/mars.png",
+        "%",
+        "../../mars.png",
+        "../images/a b.png",
+    ];
+    let shown = absent.map(|file| format!("<p><img src=\"{file}\" alt=\"Mars\"/></p>\n"));
+    let body = format!(
+        "\n<p><a href=\"https://other.example/\">Mars</a></p>\n{}{}",
+        shown.concat(),
+        shown[0]
     );
-    let line = item
-        .lines()
-        .position(|line| line.contains("mars.png"))
-        .expect("the item shows the image")
-        + 1;
     let refused = client
-        .create_content(&root, "items/item-1.xml", &item, None)
+        .create_content(&root, "items/q1.xml", &item_of("q1", "", &body), None)
         .await;
     assert_eq!(
         (refused.status, refused.code()),
         (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content"))
     );
     let errors = &refused.json()["errors"];
-    assert_eq!(errors.as_array().map(Vec::len), Some(1), "{errors}");
-    assert_eq!(
-        (&errors[0]["line"], &errors[0]["column"]),
-        (&json!(line), &json!(9))
-    );
-    let detail = errors[0]["detail"].as_str().expect("an error has a detail");
-    assert!(
-        detail.contains("https://other.example/mars.png"),
-        "{detail}"
-    );
+    assert_eq!(errors.as_array().map(Vec::len), Some(4), "{errors}");
+    let first = errors[0]["line"].as_u64().expect("an error has a line");
+    for (error, (line, file)) in errors
+        .as_array()
+        .into_iter()
+        .flatten()
+        .zip((first..).zip(absent))
+    {
+        assert_eq!(
+            (&error["line"], &error["column"]),
+            (&json!(line), &json!(9))
+        );
+        let detail = error["detail"].as_str().expect("an error has a detail");
+        assert!(
+            detail.starts_with(&format!("{file} names no asset")),
+            "{detail}"
+        );
+    }
     assert_eq!(
         client.get("/v1/content").await.json(),
         json!({ "data": [] })
     );
+}
+
+/// kernel/content-repository#Item created before its stimulus
+#[tokio::test]
+async fn a_document_that_refers_to_content_its_root_does_not_hold_is_refused() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let absent = "../stimuli/passage.xml";
+    for (path, document, detail) in [
+        (
+            "items/q1.xml",
+            item("q1", "Red planet", Some(absent)),
+            format!(
+                "stimulus reference passage names {absent}, which is not a stimulus of the root"
+            ),
+        ),
+        (
+            "sections/set.xml",
+            section("S1", "Planets", &item_ref("I1", absent)),
+            format!("item reference I1 names {absent}, which is not an item of the root"),
+        ),
+    ] {
+        let refused = client.create_content(&root, path, &document, None).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+            "{path}"
+        );
+        assert_eq!(
+            refused.json()["errors"],
+            json!([{ "file": path, "detail": detail }])
+        );
+    }
+    assert_eq!(client.content().await, json!({ "data": [] }));
+}
+
+/// kernel/content-repository#Document created before its image
+#[tokio::test]
+async fn a_document_of_each_kind_is_created_once_its_root_holds_the_files_it_names() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    create_q1(client, &root).await;
+    let image = r#"<p><img src="../images/mars.png" alt="Mars"/></p>"#;
+    let rubric = format!(
+        r#"<qti-rubric-block use="instructions" view="candidate"><qti-content-body>{image}</qti-content-body></qti-rubric-block>"#
+    );
+    let members = format!("{rubric}{}", item_ref("I1", "../items/q1.xml"));
+    let documents = [
+        ("items/a.xml", item_of("a", "", image)),
+        ("sections/a.xml", section("a", "A", &rubric)),
+        ("tests/a.xml", test("a", &members)),
+        (
+            "stimuli/a.xml",
+            stimulus("a", "A").replace("<p>Mars has", &format!("{image}<p>Mars has")),
+        ),
+    ];
+    for (path, document) in &documents {
+        let refused = client.create_content(&root, path, document, None).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+            "{path}"
+        );
+        let errors = &refused.json()["errors"];
+        assert_eq!(errors.as_array().map(Vec::len), Some(1), "{path}: {errors}");
+        let detail = errors[0]["detail"].as_str().expect("an error has a detail");
+        assert!(
+            detail.starts_with("../images/mars.png "),
+            "{path}: {detail}"
+        );
+    }
+    let uploaded = client
+        .upload(&root, "images/mars.png", "image/png", b"mars", None)
+        .await;
+    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    client
+        .create_each(&root, documents.map(|(path, document)| (path, document)))
+        .await;
 }
 
 /// A creation repeated once what it created is deleted creates nothing.

@@ -16,7 +16,24 @@ echo "$created"
 { "id": "rot_01m92q11dze3f9qng39zqa6e48", "created_at": "2026-12-05T09:02:11.903554Z", "items": [], "sections": [] }
 ```
 
-A path is relative, uses `/` between segments, and is canonical: no empty, `.`, or `..` segments, no `\`, `:`, or ASCII control character, and no leading `/`. The rule is that of a path in a content package, so a package's documents keep their paths when it is imported. A path holds the versions of one content object, one item version of another root, one [part](#parts), or one asset, so a reference resolves to one thing; a document or an asset created at a path that holds another is refused with `path_in_use`, and one created without a root or a path is refused with `invalid_request`, naming each.
+A path is relative, uses `/` between segments, holds at most 1,024 bytes, and is canonical: no empty, `.`, or `..` segments, no `\`, `:`, ASCII control character, U+FFFE, or U+FFFF, and no leading `/`. It is kept in Unicode Normalization Form C, whatever form it is sent in. The rule is that of a path in a content package, so a package's documents keep their paths when it is imported. A path holds the versions of one content object, one item version of another root, one [part](#parts), or one asset, so a reference resolves to one thing; a document or an asset created at a path that holds another is refused with `path_in_use`, and one created without a root or a path is refused with `invalid_request`, naming each.
+
+## Assets
+
+An asset is created from its bytes at a root and path, served in the media type the request declares, which the kernel records with its type and subtype in lower case, as RFC 9110 compares them without regard to case, and its parameters as written. The answer is `201 Created`, with the asset:
+
+```sh
+api "$PROVATIA_URL/v1/assets?root=$root&path=images/practice.png" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
+  --header "Content-Type: image/png" \
+  --data-binary @content/planets/images/mars.png
+```
+
+```json
+{ "id": "ast_01m92q2gjbe1hs7n0zcrf5wy3k", "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "images/practice.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:02:52.104377Z" }
+```
+
+An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires. A body without a media type is refused with `unsupported_media_type`.
 
 ## Documents
 
@@ -84,12 +101,15 @@ A refusal names what is at fault:
 | Document | Refused with |
 |---|---|
 | One that does not validate | `invalid_content`, its violations in `errors` |
-| One that names an asset, such as an image, by an absolute URL: upload the file to the root, and name it from the document | `invalid_content`, each URL in `errors` with its line and column |
+| One that names a file that is no [asset](#assets) of its root, or names it by an absolute URL: upload the file first, and name it by its path from the document | `invalid_content`, each reference in `errors` as it is written, with its line and column |
 | One whose QTI identifier content of its kind has | `qti_identifier_in_use` |
 | One whose parts hold more than 16 MiB | `invalid_content` |
-| A test whose section documents and items take more than 128 MiB of memory, read | `invalid_content`, naming the document that passed the limit: divide them among tests ([Limits](../kernel.md#limits)) |
+| A test that takes more than 128 MiB of memory, read with the section documents, items, and stimuli it pins, or a section document with those its references lead to | `invalid_content`, naming the test or the section document, and what it takes: divide it ([Limits](../kernel.md#limits)) |
 | An item whose area in percentages lies on an image without a width and height, neither declared nor given by its file (interpretation INT-091) | `invalid_content` |
 | An item whose drawing interaction has no canvas a browser shows, of a stated format or a file of the root (INT-035) | `invalid_content` |
+| An item, a section document, or a test that refers to content its root does not hold: create the stimulus, the item, or the section document first | `invalid_content`, each reference in `errors` |
+| A test that leads to more than 100,000 items, section documents, and stimuli, each counted for every reference and path that leads to it | `invalid_content`: divide the test |
+| An item that holds more than 8 MiB of text with that of its stimuli, each counted at every reference to it, or a test that would pin one | `invalid_content`, naming the item: shorten them, or refer to them fewer times |
 | A test that is invalid with the documents it refers to | `invalid_content` ([Tests](#tests)) |
 | A test whose adaptive section names a file that is no asset of its root, or is larger than 16 MiB | `invalid_content` ([Tests](#tests)) |
 
@@ -138,7 +158,7 @@ The modules of an item's portable custom interactions are assets of its root. Wh
 
 Upload an item's resolution files and modules before the item. The [item view](candidate.md#portable-custom-interactions) carries the asset URL of each file.
 
-An item naming a module with no location among the assets of its root, or whose resolution file is no JSON object of `paths` with a `waitSeconds` of a whole number from 0 where it has one, is refused with `invalid_content`, and `errors` names the file at fault. So is an item created through the API whose resolution file is larger than 1 MiB, which is not read:
+An item naming a module with no location among the assets of its root, or whose resolution file is no JSON object of `paths` with a `waitSeconds` of a whole number from 0 where it has one, is refused with `invalid_content`, and `errors` names the file at fault. So is an item created through the API that names resolution files of more than 1 MiB together:
 
 ```json
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the item's portable custom interactions name modules that do not resolve within its root; errors lists each problem by file", "errors": [ { "file": "items/graph.xml", "detail": "module graph has no location that is a file of the package, only the absolute URLs https://cdn.example/graph.js" } ] }
@@ -158,7 +178,7 @@ An item naming a module with no location among the assets of its root, or whose 
 | `interactions_except` | Items that hold an interaction of any other kind than those given, which finds what a client that knows some kinds cannot show |
 | `topic` | Items of the [topic](#topics), compared without regard to case |
 
-`order=newest_first` has the object created last lead, in the place of the first. An item whose latest version declares a maximum for its outcome variable `SCORE` has it as `maximum_score`. A test names in `external_scored` who, other than processing, scores an outcome of its latest version or of an item it pins: `human`, `externalMachine`, both, or nobody.
+`order=newest_first` has the object created last lead, in the place of the first. The items of one package come in the order of their paths. An item whose latest version declares a maximum for its outcome variable `SCORE` has it as `maximum_score`. A test names in `external_scored` who, other than processing, scores an outcome of its latest version or of an item it pins: `human`, `externalMachine`, both, or nobody.
 
 ```sh
 api "$PROVATIA_URL/v1/content?kind=item&title=red%20planet&interactions=qti-choice-interaction&order=newest_first" \
@@ -191,23 +211,6 @@ api "$PROVATIA_URL/v1/topics" --header "Authorization: Bearer $PROVATIA_CREDENTI
 
 `GET /v1/topics` lists each topic that an item has, a page at a time, in the order in which they were first written. A package carries them: an [export](#exports) states the topic of an item, and an import gives an item without one the first entry of the first classification of the purpose `discipline` of its resource, when that is a topic, and changes no topic an item has.
 
-## Assets
-
-An asset is created from its bytes at a root and path, served in the media type the request declares, which the kernel records with its type and subtype in lower case, as RFC 9110 compares them without regard to case, and its parameters as written. The answer is `201 Created`, with the asset:
-
-```sh
-api "$PROVATIA_URL/v1/assets?root=$root&path=images/practice.png" \
-  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
-  --header "Content-Type: image/png" \
-  --data-binary @content/planets/images/mars.png
-```
-
-```json
-{ "id": "ast_01m92q2gjbe1hs7n0zcrf5wy3k", "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "images/practice.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:02:52.104377Z" }
-```
-
-An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires. A body without a media type is refused with `unsupported_media_type`.
-
 ## Tests
 
 A test version pins, when it is created, the latest version stored at the path each of its references names within its root, or the version of an [item or a section of another root](#items-and-sections-of-other-roots) placed there: the section documents of its section references, at any depth, the items of its item references and of those of its section documents, and the stimuli those items present. A later version at one of those paths leaves the test version as it was:
@@ -239,7 +242,7 @@ A test is represented with what its version pins: the item version of each item 
 A test with a reference that names no path within the root, or a path that holds no document of the kind it names, is refused with `invalid_content`, and `errors` names each such reference by the path of the document that holds it:
 
 ```json
-{ "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the test has references that resolve to nothing in its root; errors lists each", "errors": [ { "file": "test.xml", "detail": "item reference I2 names items/absent.xml, which is not an item of the root" } ] }
+{ "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the document has references that resolve to nothing in its root; errors lists each", "errors": [ { "file": "test.xml", "detail": "item reference I2 names items/absent.xml, which is not an item of the root" } ] }
 ```
 
 The test is then read with the section documents and the items its references resolve to, and refused with `invalid_content`, each violation at its line and column in `errors`, where it reads a variable its item does not declare as the expression needs, maps a response that declares no mapping, reads the `duration` of an item that is not time-dependent, or names in a template default no template variable of its item:
@@ -274,7 +277,7 @@ api "$PROVATIA_URL/v1/content/$practice_id/references" --header "Authorization: 
 { "data": [ { "id": "tst_01m92q2x7gf6pvd3m1c0rhz8sa", "kind": "test", "qti_identifier": "practice-planets", "title": "Planets, practice", "version": 1, "referenced_versions": [ 2 ] } ] }
 ```
 
-`GET /v1/content/{item}/deliveries`, with `deliveries:read`, lists the deliveries whose test version pins a version of an item, the latest first, each with the `versions` of the item that score its attempts: the one its last [rescoring](deliveries.md#rescoring-a-delivery) with the item put in place, or else those the test version pins.
+`GET /v1/content/{item}/deliveries`, with `deliveries:read`, lists the deliveries whose test version pins a version of an item, the latest first, each with the `versions` of the item that score its attempts: the one its last [rescoring](deliveries.md#rescoring-a-delivery) with the item put in place, or else those the test version pins, and whether the item is [`annulled`](deliveries.md#annulling-an-item) there.
 
 ### Items and sections of other roots
 
@@ -336,6 +339,7 @@ The manifest is kept as the package holds it, so that an [export](#exports) decl
 |---|---|
 | Longer than 128 MiB | `body_too_large` |
 | Expanding past 500 MB, or holding a file past 100 MB | `invalid_content` |
+| Whose tests lead to more than 100,000 items, section documents, and stimuli together, each counted for every test, reference, and path that leads to it | `invalid_content`: send fewer tests at once |
 | Whose documents, read, take more than 256 MiB of memory less the package's length | `invalid_content`, naming the document that passed the limit: split the package. It takes [5,000 items and more](../kernel.md#limits) |
 | Unreadable, or holding a resource of another type than these and `webcontent` | `invalid_content` |
 | Of QTI 1 or 2 | `invalid_content`, naming the version: convert the package to QTI 3 |
@@ -344,7 +348,7 @@ The manifest is kept as the package holds it, so that an [export](#exports) decl
 
 ## Exports
 
-A test version, with the sections, items, and stimuli it pins, or a set of up to 100 item versions, with the stimuli they refer to, is exported as a content package, as "Package export" in `specs/kernel/content-repository` requires. Exporting the planets test and importing the export again gives each of its documents a second version:
+A test version, with the sections, items, and stimuli it pins, or a set of up to 1,000 item versions, with the stimuli they refer to, is exported as a content package, as "Package export" in `specs/kernel/content-repository` requires. Exporting the planets test and importing the export again gives each of its documents a second version:
 
 ```sh
 api "$PROVATIA_URL/v1/exports" \
@@ -368,7 +372,7 @@ A set of item versions is exported as `{ "items": [ { "item": "itm_01m92q1x32e5a
 | An item's [topic](#topics) | In the LOM metadata of its resource, as a classification of the purpose `discipline`, in place of the first of that purpose the package was imported with |
 | The package's identifier and metadata | Those of the import that stored every version exported, if one did |
 
-An item version pins no stimulus, so each is exported in the version that a test created now would pin. An export is refused with `invalid_request`, naming `/items` or `/test_version`, when no import would take it: the root of an item lacks a stimulus the item refers to, two roots hold different bytes at one path, two versions of one item, section, or stimulus are among the documents, the files or the package are longer than 128 MiB, or the documents, with their metadata, take more memory than an import may: export fewer versions at once. The refusal of two versions names both, and where the test has each: refer to one of them, since an import knows content by its QTI identifier. The refusal of two files at one path names the path and a document of each root:
+An item version pins no stimulus, so each is exported in the version that a test created now would pin. An export is refused with `invalid_request`, naming `/items` or `/test_version`, when no import would take it: the root of an item lacks a stimulus the item refers to, two roots hold different bytes at one path, a file of the root of a placed item has a path of more than 1,024 bytes with its directory, two versions of one item, section, or stimulus are among the documents, the files or the package are longer than 128 MiB, or the documents, with their metadata, take more memory than an import may: export fewer versions at once. The refusal of two versions names both, and where the test has each: refer to one of them, since an import knows content by its QTI identifier. The refusal of two files at one path names the path and a document of each root:
 
 | Exported | Its files are at one path when | Do |
 |---|---|---|
@@ -398,7 +402,7 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 ```
 
 ```json
-{ "kind": "test", "qti_identifier": "planets", "title": "Planets", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "unmatched_keys": [], "companion_materials": [], "outcomes": [ { "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 3.0 } ], "interactions": ["qti-choice-interaction"], "context_variables": [], "plays_sound": false, "adaptive_sections": [], "features": ["T-1", "T-4", "T-7", "T-9", "S-7"], "vendor_extensions": [], "misfit_rules": [], "structure": { "time_limits": {}, "parts": [ { "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual", "time_limits": {}, "sections": [ { "depth": 0, "identifier": "S1", "title": "Planets", "time_limits": {}, "item_references": ["I1", "I2", "I3"] } ] } ] }, "items": [ { "qti_identifier": "largest-planet", "title": "Largest planet" }, { "qti_identifier": "morning-star", "title": "Morning star" }, { "qti_identifier": "red-planet", "title": "Red planet" } ] }
+{ "kind": "test", "qti_identifier": "planets", "title": "Planets", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "unmatched_keys": [], "companion_materials": [], "outcomes": [ { "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 3.0 } ], "interactions": ["qti-choice-interaction"], "context_variables": [], "plays_sound": false, "adaptive_sections": [], "features": ["T-1", "T-4", "T-7", "T-9", "S-7"], "vendor_extensions": [], "structure": { "time_limits": {}, "parts": [ { "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual", "time_limits": {}, "sections": [ { "depth": 0, "identifier": "S1", "title": "Planets", "time_limits": {}, "item_references": ["I1", "I2", "I3"] } ] } ] }, "items": [ { "qti_identifier": "largest-planet", "title": "Largest planet" }, { "qti_identifier": "morning-star", "title": "Morning star" }, { "qti_identifier": "red-planet", "title": "Red planet" } ] }
 ```
 
 | Member | Holds |
@@ -412,9 +416,8 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 | `adaptive_sections` | Each section whose items a CAT engine chooses, by `identifier`, with the `engine` its `qti-adaptive-engine-ref` names, those of the section documents a test version pins, or a section document's references name, included |
 | `features` | The identifiers of the features of the QTI 3 Conformance Certification Guide the version's own document uses |
 | `vendor_extensions` | Each element of the version's own document whose behaviour a vendor defines, by `kind`, at its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace |
-| `misfit_rules` | Each rule of the processing of an item's or a test's own document that never gives its `variable` a value, since its expression gives another cardinality or base type than the variable declares, as `integer` to a `float`: the types as `declared` and `given`, such as `single float`, and the rule's `line` and `column` |
 | `key_fault` | As [above](#documents), of an item |
-| `unmatched_keys` | Each response variable of an item, as `variable`, whose correct response, or whose mapping where it gives points, no candidate can give: the `values` that are none of its `options`, such as `C`, or a pair that its interaction does not make, such as `T1 G3` without a gap `G3`, or `G1 T1` for `T1 G1`; `most`, the number a candidate can give, where `match_correct` asks for more; the `options`; and the `line` and `column` of its declaration |
+| `unmatched_keys` | Each response variable of an item, as `variable`, whose correct response, or whose mapping where it gives points, no candidate can give: the `values` that are none of its `options`, such as `C`, or a pair that its interaction does not make, such as `T1 G3` without a gap `G3`, or `G1 T1` for `T1 G1`; `most`, how many values of the correct response a candidate can give, where `match_correct` asks for more; the `options`; and the `line` and `column` of its declaration |
 | `companion_materials` | Each companion material an item declares, by its `kind`, with the label of a file, or the description of any other, as `title` |
 | `structure` | A test's alone: its own `time_limits`, and its `parts` in order, each with its `identifier`, its `title` when it has one, its `navigation_mode`, `submission_mode`, and `time_limits`, the context variable that chooses it for a candidate as `chosen_by`, where its only `qti-pre-condition` asks whether that holds its identifier, and its `sections` in document order, those of the section documents its version pins included. A section has its `depth`, 0 for one the test part holds and one more for each section around it, which stands before it; its `identifier`, `title`, and `time_limits`; the `identifier` of each item reference it holds itself, in document order, as `item_references`; and, when it selects, how many members it `presented`. Each `time_limits` gives `minimum_seconds` and `maximum_seconds` where its `qti-time-limits` declares them |
 | `items` | A test's: each item its version pins, by its `qti_identifier` and its `title`, those of the section documents it pins included, in the order of the identifiers, each once, by which a client finds the tests that can present an item, whatever their test; empty for another kind |
@@ -422,13 +425,13 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 
 ## Deletion
 
-`DELETE /v1/content/<id>` deletes a content object and every version of it, permanently, and answers `204 No Content`. Content that a delivery or a test version references is refused with `content_in_use`, whose `referenced_by` lists up to 100 deliveries and 100 test versions, `detail` counting the rest. A [deleted delivery](deliveries.md#deleting-a-delivery) references the content until `delivery.removed` is recorded. It is not listed: when only such deliveries are left, `referenced_by` is empty and `detail` says that their removal is in progress:
+`DELETE /v1/content/<id>` deletes a content object and every version of it, permanently, and answers `204 No Content`. Content that a delivery or a test version references, or to which the latest version of other content refers, as an item does to the stimulus it presents, is refused with `content_in_use`, whose `referenced_by` lists up to 100 deliveries, 100 test versions, and 100 other contents, each with the number of its latest version, `detail` counting the rest. A [deleted delivery](deliveries.md#deleting-a-delivery) references the content until `delivery.removed` is recorded. It is not listed: when only such deliveries are left, `referenced_by` is empty and `detail` says that their removal is in progress:
 
 ```json
-{ "type": "about:blank", "title": "Conflict", "status": 409, "code": "content_in_use", "detail": "the item itm_01m92px12tetsrnqd61a3davm3 is referenced by the deliveries and test versions referenced_by lists, so it stays", "referenced_by": { "deliveries": ["dlv_01m92q79rwft48nwwxbdjt2j29"], "test_versions": [ { "test": "tst_01m92px12yf8qvgv88322cfnjs", "version": 1 } ] } }
+{ "type": "about:blank", "title": "Conflict", "status": 409, "code": "content_in_use", "detail": "the item itm_01m92px12tetsrnqd61a3davm3 is referenced by the deliveries, test versions, and content referenced_by lists, so it stays", "referenced_by": { "deliveries": ["dlv_01m92q79rwft48nwwxbdjt2j29"], "test_versions": [ { "test": "tst_01m92px12yf8qvgv88322cfnjs", "version": 1 } ], "content": [] } }
 ```
 
-A deletion and a request that adds a version of the object, or a test version or a delivery that references one, are made one after the other, so the deletion either sees the reference and is refused or removes the object before the other request finds it. A test is deleted with what its versions pin, and an item it pinned can then be deleted. The paths that held the object, and its QTI identifier, are free again; the parts and assets of its roots stay, since other documents may use them. A root that holds no version of any content object is deleted with its parts and assets once 30 days have passed since it and its last asset were created:
+A deletion and a request that adds a version of the object, or a version or a delivery that references one, are made one after the other, so the deletion either sees the reference and is refused or removes the object before the other request finds it. A test is deleted with what its versions pin, and an item it pinned can then be deleted; a stimulus can once each item that presents it is deleted or has a later version that does not. The paths that held the object, and its QTI identifier, are free again; the parts and assets of its roots stay, since other documents may use them. A root that holds no version of any content object is deleted with its parts and assets once 30 days have passed since it and its last asset were created:
 
 ```sh
 for content in "$practice_test_id" "$combined_test_id" "$practice_id"; do

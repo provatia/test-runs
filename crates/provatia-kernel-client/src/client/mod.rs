@@ -40,28 +40,28 @@ pub use self::attempts::{
 };
 pub use self::content::{
     AdaptiveSectionDescription, BaseType, Cardinality, CompanionMaterialDescription,
-    CompanionMaterialKind, ContentDescription, ContentKind, ContentObject, ContentOrder,
-    ContentQuery, ContentSummary, ContextVariableDescription, DeliveryOfItem, DescribedItem,
-    ExportContent, ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, ListQuery,
-    MisfitRuleDescription, NavigationMode, OutcomeDescription, PartStructure, PinnedItem,
-    PlacedItem, PlacedSection, ReferringContent, ReferringSection, Root, SectionStructure,
-    SectionToPlace, SubmissionMode, TestQuery, TestStructure, TestSummary, TimeLimits, Topic,
-    UnmatchedKeyDescription, VendorExtensionDescription,
+    CompanionMaterialKind, ContentDescription, ContentKind, ContentObject, ContentQuery,
+    ContentSummary, ContextVariableDescription, DeliveryOfItem, DescribedItem, ExportContent,
+    ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, ListQuery, NavigationMode,
+    OutcomeDescription, PartStructure, PinnedItem, PlacedItem, PlacedSection, ReferringContent,
+    ReferringSection, Root, SectionStructure, SectionToPlace, SubmissionMode, TestQuery,
+    TestStructure, TestSummary, TimeLimits, Topic, UnmatchedKeyDescription,
+    VendorExtensionDescription,
 };
 pub use self::credential::{RequestCredential, Scope};
 pub use self::deliveries::{
-    CatEngineCredentials, ContentDifference, ContentDifferenceKind, CorrectedContent,
-    CorrectedScoring, CreateDelivery, Delivery, DeliveryEnd, DeliveryQuery, DeliveryState,
-    ItemVersion, Rescoring, RescoringProgress, ReviewPolicy, SafeExamBrowserKeys, ScheduledPart,
-    UpdateDelivery,
+    Annulment, AnnulmentRefusal, CatEngineCredentials, ContentDifference, ContentDifferenceKind,
+    CorrectedContent, CorrectedScoring, CreateDelivery, Delivery, DeliveryEnd, DeliveryQuery,
+    DeliveryState, ItemVersion, Rescoring, RescoringProgress, ReviewPolicy, SafeExamBrowserKeys,
+    ScheduledPart, UpdateDelivery,
 };
 pub use self::events::{
     Event, EventActor, EventPage, EventQuery, EventResource, EventState, EventType, EventWait,
 };
 use self::repeats::Repeats;
 pub use self::results::{
-    AttemptResult, ItemAnswer, ItemProcessing, LeftOut, LeftOutReason, OutcomeScore,
-    PresentedStimulus, QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus,
+    AttemptResult, Choice, ChosenItem, ItemAnswer, ItemProcessing, LeftOut, LeftOutReason,
+    OutcomeScore, PresentedStimulus, QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus,
     RevisionChange, RevisionReason, RoleView, ScoredItem, ScoredOutcome, SupplyScores,
 };
 use crate::connection::{ApiCredential, KernelUrl};
@@ -109,6 +109,7 @@ static REQUESTS: LazyLock<Counter<u64>> = LazyLock::new(|| {
     global::meter("provatia")
         .u64_counter("provatia.kernel.requests")
         .with_description("Requests to the kernel, by outcome")
+        .with_unit("{request}")
         .build()
 });
 

@@ -13,16 +13,13 @@ import {
 
 import { type Hand, keyboard, touch } from "../steps/hands.ts";
 import {
-  givePnp,
   KEYWORDS_IN_INDONESIAN,
   newPage,
   publishExamination,
-  TIME_ZONE,
 } from "../steps/simulation.ts";
-import { giveNeeded, type Needed } from "../steps/staff.ts";
+import { giveAccessNeeds, giveNeeded, type Needed } from "../steps/staff.ts";
 import { kindsOfPackage, take } from "../steps/take.ts";
 
-test.use({ timezoneId: TIME_ZONE });
 test.describe.configure({ mode: "parallel" });
 
 /** What an entry holds beyond its candidate. */
@@ -167,7 +164,7 @@ for (const { programme, test: title, settings, entries = [{}] } of PROGRAMMES) {
         await giveNeeded(administrator, id, candidate, entry.needed);
       }
       if (entry.pnp !== undefined) {
-        await givePnp(administrator, candidate.reference, entry.pnp);
+        await giveAccessNeeds(administrator, candidate, entry.pnp);
       }
     }
     const wanted = kindsOfPackage(programme);

@@ -4,7 +4,9 @@
  * name, by which a screen reader calls it.
  */
 import { useStableCallback } from "../../../../stable-callback.ts";
+import "../question.css";
 import "./picture-places.css";
+import { directionOf } from "@provatia/player-components/direction";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -36,7 +38,6 @@ import {
 } from "../../../../locales/part-strings.ts";
 import type { Faults } from "../faults.ts";
 import { useAddressOf, useStoring } from "../files.tsx";
-import { directionOf } from "../text/direction.ts";
 import {
   type DraftPicture,
   type DraftPlace,
@@ -395,6 +396,8 @@ export function PicturePlaces({
             <div
               ref={frame}
               className="staff-picture"
+              // What is drawn on the picture is seen on its white ground.
+              data-provatia-variant="light"
               role="application"
               aria-labelledby={ids.control}
               aria-describedby={ids.description}
@@ -500,7 +503,6 @@ export function PicturePlaces({
               places.length === 0 ? onPicture.taken : onPicture.placesStay
             }
             acceptedFileTypes={PICTURES}
-            isDisabled={isPending}
             onSelect={(chosen) => store(chosen, take)}
             {...(pictureRule === undefined
               ? {}

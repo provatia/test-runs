@@ -136,15 +136,15 @@ The screen that creates an examination SHALL propose the device check that fits 
 - **THEN** the examination is created without a check
 
 ### Requirement: Another like an examination
-The page of an examination SHALL offer to make another like it, which opens the creation with its settings, cohort scores included, and asks for its time and who takes it anew. It SHALL copy no entry, no access code, and no time, and SHALL leave as usual what the staff member's roles do not let them state. Given another test, it SHALL state no cohort scores, since those it had name the outcomes of the first.
+The page of an examination SHALL offer to make another like it, which opens the creation with its settings, cohort scores included, and asks for its time and who takes it anew. It SHALL copy no entry, no access code, and no time, and SHALL leave as usual what the staff member's roles do not let them state. Given another test, it SHALL state no cohort scores and no `context_values`, since those it had name the outcomes and the variables of the first.
 
 #### Scenario: Make-up examination after a wrong setting
 - **WHEN** a coordinator closes an examination published with a wrong attempt limit, presses Make another like this, corrects the limit, chooses the group, and creates it
 - **THEN** the draft has every other setting of the first, and none of its entries, codes, or times
 
 #### Scenario: Another examination of another test
-- **WHEN** an author who may create examinations makes another like an examination that states a cohort score, and chooses another test
-- **THEN** the creation states every other setting and no cohort scores, and the examination holds those of that test's template, if it has one
+- **WHEN** an author who may create examinations makes another like an examination that states a cohort score and a context value, and chooses another test
+- **THEN** the creation states every other setting and neither of these, and the examination holds the cohort scores of that test's template, if it has one
 
 ### Requirement: Cohort scores read, and taken from a file
 The screen of an examination's cohort scores SHALL show where each is written, how and from what it is computed, and its scale. Until the first release it SHALL take a JSON file that lists them from a staff member who may state them, and SHALL show its scores, with those that they change, add, and leave out, before anything is saved. Of a file that is refused it SHALL say what whoever wrote it has to mend.
@@ -161,12 +161,12 @@ The screen of an examination's cohort scores SHALL show where each is written, h
 - **WHEN** the administrator chooses a file that lists no scores
 - **THEN** the field says what file it takes, and the scores stated stay shown
 
-### Requirement: Cohort scores that go with their test
-Where another test is chosen for a draft that holds cohort scores, or for an examination made like one whose cohort scores it was to state, the staff interface SHALL say beside the test, before anything is saved, how many cohort scores the examination loses, and that it takes those of the template of the test chosen, if there are any. It SHALL say so no more once the first test is chosen again.
+### Requirement: What goes with the test of an examination
+Where another test is chosen for a draft, or for an examination made like one, that holds cohort scores or `context_values`, the staff interface SHALL say beside the test, before anything is saved, how many cohort scores the examination loses, that it takes those of the template of the test chosen, if there are any, and that the values go. It SHALL say so no more once the first test is chosen again.
 
 #### Scenario: Another test for a draft whose cohort scores were changed
-- **WHEN** a coordinator chooses another test in the settings of a draft whose seven cohort scores an author changed
-- **THEN** the settings say that the examination loses the seven with this test, and nothing is changed until the coordinator presses Save
+- **WHEN** a coordinator chooses another test in the settings of a draft whose seven cohort scores an author changed and whose `context_values` another system stated
+- **THEN** the settings say that the examination loses the seven and the values with this test, and nothing is changed until the coordinator presses Save, which leaves it with the other test and none of them
 
 ### Requirement: Examinations told apart
 Where a staff member chooses one of several examinations, as for a move or an assignment, the staff interface SHALL give when each opens beside its title, which a make-up examination may share. For a candidate who goes on to another examination, it SHALL name the test of each too, SHALL offer those of the same test first, and SHALL leave out those that are closed or whose hours have passed.
@@ -180,7 +180,7 @@ Where a staff member chooses one of several examinations, as for a move or an as
 - **THEN** the choice offers the two of the same test in order of their days, then the physics examination, each with its test, and not the one of 4 January
 
 ### Requirement: Settings of an examination by when they act
-The staff interface SHALL show the settings of an examination in groups, in the order in which they act on a candidate: where it is taken; admission, with the start code and the device check; the question screen, its supports, schedule, and final answers; forms; results, rank, cancelling, and reports; cohort scores and their recomputation; and the score board. A setting that may no longer change SHALL be shown with the reason (`specs/platform/examinations` "Changes to a published examination").
+The staff interface SHALL show the settings of an examination in groups, in the order in which they act on a candidate: where it is taken; admission; the question screen; marking; results; cohort scores; and the score board. Those that the publication or the close fixed (`specs/platform/examinations` "Changes to a published examination") SHALL stand together after them, each with its value, and any other that the staff member may not change in its place, with the reason.
 
 #### Scenario: Score board switch
 - **WHEN** an administrator opens the score board of an examination whose results are released at completion
@@ -198,6 +198,10 @@ The staff interface SHALL show the settings of an examination in groups, in the 
 - **WHEN** an administrator opens the settings of a published examination
 - **THEN** its admission is shown with the reason that it cannot change after the publication, and its title can be changed
 
+#### Scenario: Settings of a published and of a closed examination
+- **WHEN** a coordinator looks up in the settings of a published examination how often each candidate may take it and who marks it, and after its close also when it opened and closed
+- **THEN** each is said with its value, and no control offers to change it
+
 #### Scenario: Support offered through the API
 - **WHEN** a coordinator turns high contrast on in the settings of a draft examination whose `offered_supports`, stated through the API, offer larger text at 24 points and a line reader
 - **THEN** the examination offers the three, the text still at 24 points, and another made like it does too
@@ -205,6 +209,25 @@ The staff interface SHALL show the settings of an examination in groups, in the 
 #### Scenario: Settings after the first release
 - **WHEN** an administrator opens the settings of a closed examination one of whose results is released
 - **THEN** what its candidates read, its rank, and its cohort scores are shown with the reason that results are released, and no control changes them
+
+#### Scenario: Published while its settings are changed
+- **WHEN** a coordinator changes the title of a draft and how often each candidate may take it, a colleague publishes it, and the coordinator saves twice
+- **THEN** the interface says that the examination is published, shows how often each may take it among what no longer changes, and saves the title
+
+#### Scenario: Solutions shown after all
+- **WHEN** an administrator lets the candidates of a published examination, who read their score, read the solutions too
+- **THEN** the change is saved, and they read the solutions once the examination is closed and their results are released
+
+### Requirement: Choice changed back where it was made
+Until the settings of an examination are saved, each choice made in them SHALL be able to be changed back where it was made, which SHALL give back what was entered under it and what it changed of the other settings. Making a choice SHALL leave the focus on it.
+
+#### Scenario: Setting changed and changed back
+- **WHEN** an administrator unticks the score board of a published examination and ticks it again, and turns the times of the parts of a draft off and on
+- **THEN** each check box keeps the focus, the board is on, and each part has the times it had
+
+#### Scenario: Admission changed and changed back
+- **WHEN** a coordinator who may not release results has an invigilator admit in a draft whose results are released as each attempt ends, and then chooses the access code alone again
+- **THEN** the results are released as each attempt ends
 
 ### Requirement: What depends on the test shown with the rest
 The form of an examination SHALL be shown once the test is read or refused, with all that depends on it, so that nothing moves what is about to be pressed; a refusal SHALL be said where the scores to rank by would stand. The sections of a result that were cut short SHALL take their place before their titles are read.
@@ -243,11 +266,11 @@ Beside the limit of breaks, the form of an examination SHALL say, while none is 
 - **THEN** the text says instead that the test goes on by itself after 10 minutes of breaks in all
 
 ### Requirement: Scores of a rank by their labels
-The settings of an examination SHALL name each score a rank compares, and the outcome its cut asks for, by the label the test gives it, or, where it has none, by the title of the test part or section whose identifier it has; with its identifier where two have the same name, and by its identifier alone where it has neither.
+The settings of an examination SHALL name each score a rank compares, and the outcome its cut asks for, by the label the test gives it, or, where it has none, by the title of the test part or section whose identifier it has; with its identifier where two have the same name, and by its identifier alone where it has neither, but a boolean `PASS` as whether the candidate passed.
 
 #### Scenario: Outcomes of a rank by their labels
-- **WHEN** a test declares `TOTAL` labelled "Total score", `MATH_1` and `MATH_2` both labelled "Mathematics", and `SCORE` without a label
-- **THEN** the settings offer "Total score", "Mathematics (MATH_1)", "Mathematics (MATH_2)", and "SCORE"
+- **WHEN** a test declares `TOTAL` labelled "Total score", `MATH_1` and `MATH_2` both labelled "Mathematics", and `SCORE` and the boolean `PASS` without a label
+- **THEN** the settings offer "Total score", "Mathematics (MATH_1)", "Mathematics (MATH_2)", "SCORE", and "Passed"
 
 #### Scenario: Scores that candidates do not read
 - **WHEN** an author assembles a test of the sections "Reading" and "Listening" without scores for candidates, and it is offered
@@ -272,7 +295,7 @@ Before Publish, the page of a draft SHALL name with its value each setting that 
 - **THEN** the list above Publish says that a code alone lets candidates in, and a link beside it opens the settings
 
 ### Requirement: Shared items before the publication
-The page of a draft examination, and the confirmation of its publication, SHALL name each examination with which it shares items (`specs/platform/examinations` "Items shared with another examination"): one that offers the same version of the same test as such, and any other with the number of those items and, to a staff member who reads the item bank, the titles of the first of them.
+The page of a draft examination, and the confirmation of its publication, SHALL name each examination that the assessment platform returns as sharing items with it (`specs/platform/examinations` "Items shared with another examination"): one that offers the same version of the same test as such, and any other with the number of those items and, to a staff member who reads the item bank, the titles of the first of them. Where they are 20, it SHALL say that these are the ones that open last.
 
 #### Scenario: Afternoon examination about to be published
 - **WHEN** an administrator publishes the afternoon examination that shares 2 items with the morning examination
@@ -281,6 +304,10 @@ The page of a draft examination, and the confirmation of its publication, SHALL 
 #### Scenario: Second session about to be published
 - **WHEN** a coordinator opens the page of the draft "Tryout UTBK, session B", which offers the same test as the published "Tryout UTBK, session A"
 - **THEN** the page names "The same test as Tryout UTBK, session A", and no question
+
+#### Scenario: Questions that many examinations can show
+- **WHEN** a coordinator opens the page of a draft whose questions 30 other examinations can show
+- **THEN** the page names 20 of them, and says that these open last
 
 ### Requirement: Papers of unequal worth before the publication
 The page of a draft examination SHALL say from how many to how many points the papers of its candidates are worth, where they differ, and which sections make the difference. It SHALL offer a staff member who may change the draft and write content to score it out of 100, which stores the next version of the test and gives it to the draft, or, where the test has a later version already or a pass mark in points, opens the change of the test.
@@ -331,7 +358,7 @@ Beside each access code, the staff interface SHALL offer to copy the link that e
 - **THEN** the message holds the address that the QR code of Budi's slip holds
 
 ### Requirement: Photo on the slip
-Where the organisation holds photos, a slip printed by a staff member whose roles give `admission:write`, in the time of `specs/platform/candidates` "When a photo is shown", SHALL hold the candidate's photo, and one printed otherwise SHALL say from when the photo is printed.
+Where the organisation holds photos, a slip printed by a staff member whose roles give `admission:write`, in the time of `specs/platform/candidates` "When a photo is shown", SHALL hold the candidate's photo, and one printed otherwise SHALL say from when the photo is printed. Since each read of a photo is recorded, the staff interface SHALL read them only as slips are printed, and SHALL print once all have come, or none has for 10 seconds, leaving off those that have not.
 
 #### Scenario: Slips the day before
 - **WHEN** an invigilator prints at 15:00 the slips of an examination that opens at 07:00 the next day, in an organisation that holds photos
@@ -341,12 +368,24 @@ Where the organisation holds photos, a slip printed by a staff member whose role
 - **WHEN** an invigilator prints the same slips two days before
 - **THEN** each slip says that the photo is printed from 07:00 the day before the examination, and holds none
 
+#### Scenario: Code looked up on the day
+- **WHEN** an invigilator opens the access codes of that examination on its day, and copies the link of one candidate
+- **THEN** no photo is read
+
+#### Scenario: Photos that come slowly
+- **WHEN** an invigilator prints 3 slips, whose photos come after 6 seconds, after 12, and not at all
+- **THEN** the slips are printed 10 seconds after the second has come, with the first two photos
+
 ### Requirement: Room of those who are added
-The list of the candidates of an examination SHALL ask for a room where a group, or a candidate found, is chosen to be entered, and SHALL keep it for those entered next, so that a staff member who is assigned to one room sees whom they enter.
+The list of the candidates of an examination SHALL ask for a room where a group, or a candidate found, is chosen to be entered, and SHALL keep it for those entered next. For a staff member who is assigned to rooms of the examination and not to the whole of it, that SHALL be the first of theirs until they choose another, and SHALL be the room of each candidate they enter by a list that names none, which the interface says before it enters them, so that they see whom they enter.
 
 #### Scenario: Group and one more in a room
 - **WHEN** an invigilator assigned to "Lab 2" enters that room where they choose a group, and then finds one more candidate and adds them
 - **THEN** the group and the candidate are entered in "Lab 2"
+
+#### Scenario: Room of one's own not chosen
+- **WHEN** an invigilator assigned to "Lab 2" alone finds a candidate and adds them, and enters a list of 3 others that names no room
+- **THEN** the interface says before the list is entered that those without a room go to "Lab 2", and all 4 are entered there, and stand among the candidates entered
 
 ### Requirement: What a test needs is said beforehand
 Of a test that needs scores from elsewhere of each candidate, or lets each choose parts of it, the staff interface SHALL say so, with the label and the range of each score, on the screen of the test where it was imported, where an examination of it is made, and above the candidates of one. It SHALL say nothing of a test that needs neither.
@@ -356,11 +395,15 @@ Of a test that needs scores from elsewhere of each candidate, or lets each choos
 - **THEN** the screen reads "Each candidate needs Nilai SKD, from 0 to 550. Each candidate chooses the parts they take."
 
 ### Requirement: Candidates of an examination from a list
-The list of the candidates of an examination SHALL be saved as a file with the number, name, and room of each candidate it shows, each score from elsewhere that the staff member may enter, and the parts chosen by their titles; while it is empty, as one to fill in. It SHALL take the file back as `specs/platform/staff-interface/actions` "Lists entered from a file" states, and SHALL show each value that would change, from what to what, and how many the button enters and changes.
+The candidates of an examination SHALL be saved as a file with the number, name, and room of each shown, the scores from elsewhere that the staff member may enter, and the parts chosen, named as the test does, or by identifier where it names two alike; while there are none, as a list to fill in. It SHALL be taken back as `specs/platform/staff-interface/actions` "Lists entered from a file" states, with each value that would change, from what to what, and how many the button enters and changes.
 
 #### Scenario: List saved, corrected, and entered
 - **WHEN** an administrator saves the list of 3 candidates, writes 387 in the place of 377 for Budi, and 366 for Citra, who has no "Nilai SKD", and enters the file
 - **THEN** the screen shows "377 becomes 387" for Budi and "Nothing becomes 366" for Citra, says that 1 line says what is there already, and enters the list once "Change 2 scores" is pressed
+
+#### Scenario: Scores and parts of one name in a list
+- **WHEN** the test calls two scores from elsewhere "Nilai SKD" and two of its parts "Fisika", and an administrator saves the list of a candidate who chose the second part, and enters it as it is
+- **THEN** both scores and the second part are entered as they were
 
 #### Scenario: List of candidates with faults
 - **WHEN** an administrator enters a list with 4000 as "Nilai SKD", from 0 to 550, a part "Psikotest" where the test has "Psikotes", the number P001 twice, and another name than is registered for P002
@@ -470,6 +513,10 @@ The page of a room SHALL change its hours, saying when the last of its candidate
 - **WHEN** an administrator adds a room by the name "Bandung 1", which the examination has
 - **THEN** the page refuses it beside the name, and "Bandung 1" keeps its hours and its invigilators
 
+#### Scenario: Room of a name alone
+- **WHEN** a coordinator adds a room by the name "Bandung 3", with no hours and nobody to watch over it
+- **THEN** the page refuses it beside the name, and says that such a room begins with its first candidate, and not that it is saved
+
 ### Requirement: Rooms that move with their examination
 Where the settings of an examination move its opening and its closing by the same time, the hours of its rooms SHALL move by as much. Where they leave out a time of a room otherwise, the field SHALL name that room, and nothing SHALL be saved.
 
@@ -493,7 +540,7 @@ The page of a room with candidates SHALL offer to give all of them another room 
 - **THEN** the page does not offer to move the candidates of "Bandung 2"
 
 ### Requirement: Report of a room on the screens
-The invigilation screen SHALL lead to the report of a room once everyone in it has finished, and the page of an examination SHALL lead a staff member who covers rooms alone to the report of each. That report SHALL begin with its date and, by name, who did not come and who was refused, SHALL open the whole attendance list on request and as it is printed, and SHALL say that a signature is for that room alone.
+The invigilation screen SHALL lead to the report of a room once everyone in it has finished, and the page of an examination SHALL lead a staff member who covers rooms alone to the report of each. That report SHALL begin with its date, the time zone of its times, and, by name, who did not come and who was refused, SHALL open the whole attendance list on request and as it is printed, and SHALL say that a signature is for that room alone.
 
 #### Scenario: Room over before the others
 - **WHEN** the last candidate of "Bandung 1" finishes after the end of its hours, while "Bandung 2" still writes
@@ -502,6 +549,10 @@ The invigilation screen SHALL lead to the report of a room once everyone in it h
 #### Scenario: Room signed on a phone
 - **WHEN** the invigilator of "Bandung 1" opens its report once its last candidate has finished, 2 of 180 not having come
 - **THEN** it begins with the date and the names of those 2, opens the list of 180 on request and as it is printed, and its one filled button signs the report of "Bandung 1"
+
+#### Scenario: Room to which nobody came
+- **WHEN** the invigilator of "Bandung 1", which opened at 13:00 on 16 January 2027, prints its report after nobody came
+- **THEN** the paper begins with that day and with the time zone of the times on it, and names no last one to finish
 
 ### Requirement: Rooms offered where one is asked for
 Where it asks for the room of a candidate, of those who are added, or of an assignment, the staff interface SHALL offer the rooms the examination has, each with its hours once one has hours of its own, beside none, which for an assignment is every room, and another that is typed, and is refused without its name. While the examination has no room, it SHALL ask for the name alone. Of a list that is to be entered, it SHALL name the rooms the examination does not have yet, where it has others.
@@ -570,8 +621,12 @@ Of several candidates moved at once, whoever has ended the test before their tur
 Where the examination that a candidate goes on to has several rooms, the staff interface SHALL ask for the room before it enters or moves anybody, and SHALL take its only room without asking.
 
 #### Scenario: Make-up examination in two rooms
-- **WHEN** a coordinator enters the absent in a make-up examination with the rooms "Lab 2" and "Lab 3"
-- **THEN** the screen asks which of the two, and enters nobody until one is chosen
+- **WHEN** a coordinator enters the absent in a make-up examination that nobody else is in, with the hours 08:00 to 08:30 for "Lab 2" and 13:00 to 13:30 for "Lab 3"
+- **THEN** the screen asks which of the two, each with its hours, and enters nobody until one is chosen
+
+#### Scenario: Room that nobody is in yet
+- **WHEN** a coordinator moves a candidate to a make-up examination that has one candidate in "Lab 2" and nobody yet in "Lab 3", which has the hours 13:00 to 14:00
+- **THEN** the screen asks which of the two, each with its hours, and moves nobody until one is chosen
 
 ### Requirement: New codes shown at once
 After candidates are entered in or moved to another examination from the first, the staff interface SHALL show from when they may enter, and the new access code of each, to be copied as a link or printed as a slip, and the slips of these alone. Where the answer holds no code, since the examination is a draft or the request was sent again after its answer was lost, it SHALL say so, naming whose is missing among others, and SHALL lead to the examination that has it.

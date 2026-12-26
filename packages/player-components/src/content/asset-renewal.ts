@@ -4,7 +4,7 @@
  */
 import type { InteractionComponent } from "../interactions/renderer.js";
 import { ASSET_GRANT } from "./content-changes.js";
-import { hasFailed } from "./play-media.js";
+import { hasFailed, loadAnew } from "./play-media.js";
 
 /**
  * Gives the asset URLs of `element` the grant of `granted`, an asset URL, and
@@ -36,11 +36,31 @@ function imagesToLoad(root: ParentNode): HTMLImageElement[] {
   );
 }
 
-/** Asks again for each image of `root` that failed to load. */
-export function loadImagesAgain(root: ParentNode): void {
+/** The audio and the videos of `root`. */
+function mediaOf(root: ParentNode): HTMLMediaElement[] {
+  return [...root.querySelectorAll<HTMLMediaElement>("audio, video")];
+}
+
+/**
+ * Asks again for each image, audio, video, and text track of `root` that
+ * failed to load.
+ */
+export function loadFilesAgain(root: ParentNode): void {
   for (const image of imagesToLoad(root).filter(({ complete }) => complete)) {
     // Set again, the address is asked for again.
     image.setAttribute("src", image.getAttribute("src") ?? "");
+  }
+  for (const media of mediaOf(root).filter(hasFailed)) {
+    loadAnew(media);
+  }
+  for (const track of root.querySelectorAll("track")) {
+    if (track.readyState === HTMLTrackElement.ERROR) {
+      // A browser asks again only for another address: a fragment makes one,
+      // and is not sent.
+      const url = new URL(track.src);
+      url.hash = url.hash === "" ? "again" : "";
+      track.src = url.href;
+    }
   }
 }
 
@@ -63,18 +83,14 @@ export function renewAssets(root: ParentNode, content: unknown): void {
     }
     renewUrls(image, granted);
   }
-  for (const media of root.querySelectorAll<HTMLMediaElement>("audio, video")) {
-    const reached = media.currentTime;
+  for (const media of mediaOf(root)) {
     if (
       (media.paused || hasFailed(media)) &&
       // What plays once and has ended is not played again.
       (media.controls || !media.ended) &&
       renewAllUrls(media, granted)
     ) {
-      // Loaded anew, media that has begun would start by itself again.
-      media.autoplay &&= reached === 0;
-      media.load();
-      media.currentTime = reached;
+      loadAnew(media);
     }
   }
   for (const control of root.querySelectorAll("[data-download]")) {

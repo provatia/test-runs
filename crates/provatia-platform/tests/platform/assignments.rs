@@ -14,7 +14,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
-use crate::examinations::algebra;
+use crate::examinations::draft;
 use crate::instance::staff_operations::{body, filled, identifier_of_none, with_body};
 use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
 use crate::operations::{Operation, staff_operations};
@@ -283,17 +283,8 @@ async fn an_assignment_to_an_unknown_examination_is_named_by_its_place_in_the_re
 #[tokio::test]
 async fn an_assignment_to_an_examination_deleted_meanwhile_is_refused_naming_it() {
     let rooms = Rooms::open().await;
-    let draft: ExaminationId = rooms
-        .instance
-        .post(
-            "/v1/examinations",
-            &rooms.administrator,
-            &algebra(&json!({})),
-        )
+    let deleted: ExaminationId = draft(&rooms.instance, &rooms.administrator)
         .await
-        .json::<Value>()["id"]
-        .as_str()
-        .expect("an identifier")
         .parse()
         .expect("an examination");
     let mut deletion = rooms
@@ -304,12 +295,12 @@ async fn an_assignment_to_an_examination_deleted_meanwhile_is_refused_naming_it(
         .await
         .expect("a transaction");
     sqlx::query("DELETE FROM examinations WHERE examination_id = $1")
-        .bind(draft.uuid())
+        .bind(deleted.uuid())
         .execute(&mut *deletion)
         .await
         .expect("the draft deleted");
 
-    let assignments = json!([{ "examination": draft, "room": null }]);
+    let assignments = json!([{ "examination": deleted, "room": null }]);
     let (refused, ()) = tokio::join!(rooms.assign("sari@example.org", &assignments), async {
         wait_for_locks(&rooms.instance.database.pool, 1).await;
         deletion.commit().await.expect("the deletion commits");
@@ -356,20 +347,12 @@ async fn a_room_s_coordinator_releases_and_reads_the_start_code_of_their_examina
         .instance
         .staff_session(rooms.organization, "dewi@example.org", &[Role::Coordinator])
         .await;
-    let other = rooms
-        .instance
-        .post(
-            "/v1/examinations",
-            &rooms.administrator,
-            &algebra(&json!({})),
-        )
-        .await;
-    assert_eq!(other.status(), StatusCode::CREATED, "{}", other.text());
+    let other = draft(&rooms.instance, &rooms.administrator).await;
     let path = format!("/v1/examinations/{}/start-code", rooms.examination);
     let assigned = rooms
         .assign(
             "dewi@example.org",
-            &json!([{ "examination": other.json::<Value>()["id"], "room": "Lab 2" }]),
+            &json!([{ "examination": other, "room": "Lab 2" }]),
         )
         .await;
     assert_eq!(assigned.status(), StatusCode::OK, "{}", assigned.text());
@@ -1046,6 +1029,67 @@ async fn a_room_is_given_within_the_assignments_and_its_bounds() {
     assert_eq!(into_hers.json::<Value>()["added"][0]["room"], "Lab 2");
 }
 
+/// platform/assignments#First room of an examination
+/// platform/assignments#First room given by who is assigned to the examination
+#[tokio::test]
+async fn the_first_room_of_an_examination_is_given_by_who_is_assigned_to_it() {
+    let rooms = Rooms::open().await;
+    let own = draft(&rooms.instance, &rooms.sari).await;
+    let examination = format!("/v1/examinations/{own}");
+    let entries = format!("{examination}/entries");
+    let record = rooms.record_in("Lab 2").await;
+    let (waiting, _) = &rooms.entries[1];
+    let moved = format!(
+        "/v1/examinations/{}/entries/{waiting}/move",
+        rooms.examination
+    );
+    let post = async |path: &str, body: Value| rooms.instance.post(path, &rooms.sari, &body).await;
+    let patch =
+        async |path: &str, change: Value| rooms.instance.patch(path, &rooms.sari, &change).await;
+
+    let in_a_room = json!({ "candidate_records": [record], "room": "Lab 9" });
+    let entering = post(&entries, in_a_room).await;
+    let entered: Value = post(&entries, json!({ "candidate_records": [record] }))
+        .await
+        .json_with(StatusCode::OK);
+    let entry = entered["added"][0]["id"].as_str().expect("an identifier");
+    let entry = format!("{entries}/{entry}");
+    let listed = json!({ "reference": "2027-0100", "name": "Eko Prasetyo", "room": "Lab 9" });
+    let moving = json!({ "examination": own, "reason": "Taken ill, 09:20", "room": "Lab 9" });
+    for refused in [
+        entering,
+        post(
+            &format!("{entries}/import"),
+            json!({ "candidates": [listed] }),
+        )
+        .await,
+        post(&moved, moving).await,
+        patch(&entry, json!({ "room": "Lab 9" })).await,
+    ] {
+        assert_eq!(
+            refused.status(),
+            StatusCode::FORBIDDEN,
+            "{}",
+            refused.text()
+        );
+        assert_eq!(refused.json::<Value>()["code"], "not_assigned");
+    }
+    let changed = patch(&examination, json!({ "title": "Algebra 1" })).await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+
+    let assigned = rooms
+        .assign(
+            "sari@example.org",
+            &json!([{ "examination": own, "room": null }]),
+        )
+        .await;
+    assert_eq!(assigned.status(), StatusCode::OK, "{}", assigned.text());
+    let given = patch(&entry, json!({ "room": "Lab 9" })).await;
+    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    let changed = patch(&examination, json!({ "title": "Algebra 2" })).await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+}
+
 /// Each request of a room's invigilator on an entry waits for the change of
 /// its room that is under way, and is refused once the entry sits in
 /// another.
@@ -1307,6 +1351,52 @@ async fn two_removals_at_once_do_not_remove_every_room() {
     assert_eq!(statuses, [StatusCode::OK, StatusCode::FORBIDDEN]);
 }
 
+/// platform/assignments#First rooms given at once
+#[tokio::test]
+async fn a_candidate_given_the_first_rooms_of_two_examinations_at_once_is_read_in_them_alone() {
+    let rooms = Rooms::open().await;
+    let administrator = &rooms.administrator;
+    let post = async |path: &str, body: Value| -> Value {
+        let answer = rooms.instance.post(path, administrator, &body).await;
+        assert!(answer.status().is_success(), "{}", answer.text());
+        answer.json()
+    };
+    let citra = json!({ "name": "Citra Dewi", "reference": "2027-0142" });
+    let citra = post("/v1/candidate-records", citra).await["id"].clone();
+    let mut entries = Vec::new();
+    for _ in 0..2 {
+        let examination = draft(&rooms.instance, administrator).await;
+        let path = format!("/v1/examinations/{examination}/entries");
+        let added = post(&path, json!({ "candidate_records": [citra] })).await;
+        let entry = added["added"][0]["id"].as_str().expect("an entry");
+        entries.push(format!("{path}/{entry}"));
+    }
+    let listed = async || {
+        let path = "/v1/candidate-records?starts_with=citra";
+        rooms.read(&rooms.sari, path).await["data"][0]["id"].clone()
+    };
+    assert_eq!(listed().await, citra);
+
+    // Each has given its entry the room before either is done.
+    let pool = &rooms.instance.database.pool;
+    let mut held = pool.begin().await.expect("a transaction");
+    sqlx::query("LOCK TABLE audit_records IN EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("the audit trail held");
+    let room = json!({ "room": "Lab 3" });
+    let (one, other, ()) = tokio::join!(
+        rooms.instance.patch(&entries[0], administrator, &room),
+        rooms.instance.patch(&entries[1], administrator, &room),
+        async {
+            wait_for_locks(pool, 2).await;
+            held.commit().await.expect("the audit trail is let go");
+        }
+    );
+    assert_eq!([one.status(), other.status()], [StatusCode::OK; 2]);
+    assert_eq!(listed().await, Value::Null);
+}
+
 /// platform/entries#Session cancelled
 #[tokio::test]
 async fn everyone_of_a_room_is_given_another_but_who_has_begun_there() {
@@ -1408,11 +1498,7 @@ async fn a_room_that_is_over_is_signed_by_its_staff_whatever_happens_in_another(
     let sign = async |session: &str, room: &str| {
         rooms
             .instance
-            .post(
-                &format!("{report}/signatures"),
-                session,
-                &json!({ "room": room }),
-            )
+            .sign_report(rooms.examination, session, Some(room))
             .await
     };
     let incident_in = async |place: usize| {
@@ -1516,8 +1602,8 @@ enum Reach {
     Covered,
     /// It is bound by no assignment.
     Unbound,
-    /// Its scope is an administrator's alone, whom no assignment binds.
-    Administrator,
+    /// No role of [`BOUND`] gives its scope.
+    Lacking,
 }
 
 /// The reach of each operation whose path names an examination.
@@ -1591,7 +1677,7 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
         ],
     ),
     (
-        Reach::Administrator,
+        Reach::Lacking,
         &[
             ("GET", "/results"),
             ("GET", "/results/documents"),
@@ -1599,7 +1685,9 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
             ("GET", "/release"),
             ("POST", "/release"),
             ("GET", "/corrected-content"),
+            ("GET", "/annulments/{item}"),
             ("POST", "/rescoring"),
+            ("GET", "/rescoring/changes"),
             ("POST", "/cohort-scoring"),
             ("PUT", "/entries/{entry}/outcomes/{outcome}"),
         ],
@@ -1647,18 +1735,6 @@ struct On<'a> {
     moved_to: &'a str,
 }
 
-/// The identifier of a draft `session` creates.
-async fn draft(instance: &Instance, session: &str) -> String {
-    let created = instance
-        .post("/v1/examinations", session, &algebra(&json!({})))
-        .await;
-    assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
-    created.json::<Value>()["id"]
-        .as_str()
-        .expect("an identifier")
-        .to_owned()
-}
-
 /// The `code` of the answer to `operation` on `on` with `session`, null when
 /// it is no refusal, and its text.
 async fn code_and_text(
@@ -1687,10 +1763,9 @@ async fn code_and_text(
             body["examination"] = json!(on.moved_to);
         }
     }
-    let mut request = instance.with_session(method.clone(), &path, session);
-    if *method == Method::PATCH {
-        request = request.header(IF_MATCH, "*");
-    }
+    let request = instance
+        .with_session(method.clone(), &path, session)
+        .header(IF_MATCH, "*");
     let answer = with_body(request, method, body.as_ref())
         .send_checked()
         .await;
@@ -1700,7 +1775,8 @@ async fn code_and_text(
     (code, text)
 }
 
-/// Every role but the administrator's.
+/// The roles that assignments bind, and those that give nothing of the whole
+/// of an examination.
 const BOUND: [Role; 4] = [
     Role::Author,
     Role::Coordinator,
@@ -1768,14 +1844,14 @@ async fn each_operation_on_an_examination_with_rooms_reaches_what_the_assignment
             match reach {
                 Reach::Whole | Reach::Entry => (true, true),
                 Reach::AnyEntry => (true, false),
-                Reach::Covered | Reach::Unbound | Reach::Administrator => (false, false),
+                Reach::Covered | Reach::Unbound | Reach::Lacking => (false, false),
             },
             "{named}: {in_none}, {in_another}"
         );
         for code in [in_none, in_another] {
             assert_eq!(
                 code == "missing_scope",
-                reach == Reach::Administrator,
+                reach == Reach::Lacking,
                 "{named}: {code}"
             );
         }
@@ -1846,7 +1922,7 @@ const REACHES_OF_CANDIDATES: [(Reach, &[(&str, &str)]); 4] = [
         ],
     ),
     (
-        Reach::Administrator,
+        Reach::Lacking,
         &[
             ("DELETE", "/v1/candidate-records/{record}"),
             ("GET", "/v1/candidate-records/{record}/export"),
@@ -1972,7 +2048,7 @@ async fn each_operation_sent_a_candidate_of_another_room_reaches_what_the_assign
         for (code, text) in codes_and_texts(instance, &session, operation, of_another).await {
             let expected = match reach {
                 Reach::Entry => json!("not_assigned"),
-                Reach::Administrator => json!("missing_scope"),
+                Reach::Lacking => json!("missing_scope"),
                 _ => Value::Null,
             };
             assert_eq!(code, expected, "{named:?}: {text}");

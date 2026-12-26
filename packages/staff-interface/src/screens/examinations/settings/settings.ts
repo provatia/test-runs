@@ -8,11 +8,13 @@ import type {
   CohortScore,
   DeviceCheck,
   Examination,
+  ExaminationInFull,
   Rank,
   Resolution,
   ResultsReleased,
   Scope,
   SolutionsShown,
+  Test,
 } from "@provatia/platform-client";
 
 import { type Members, mergePatch } from "../../../api/merge-patch.ts";
@@ -250,6 +252,66 @@ export function settingsOf(examination: Examination): Settings {
 }
 
 /**
+ * What a publication, a close, and the first release of a result each fix
+ * (`docs/platform-api/examinations.md` "Changing an examination").
+ */
+const FIXED_BY = {
+  publication: [
+    "test",
+    "version",
+    "contextValues",
+    "attemptLimit",
+    "admittedBy",
+    "startCodeMinutes",
+    "deviceCheck",
+    "endWaits",
+    "finalWhenChosen",
+    "warningMinutes",
+    "breakMinutes",
+    "released",
+    "solutions",
+    "mayCancel",
+    "safeExamBrowser",
+    "marking",
+  ],
+  close: [
+    "opensAt",
+    "closesAt",
+    "endsAt",
+    "schedule",
+    "supports",
+    "browserExamKeys",
+  ],
+  release: ["reads", "rankedBy", "rankShown", "rankCut"],
+} as const satisfies Record<string, readonly (keyof Settings)[]>;
+
+/**
+ * `settings` as `examination` still lets them be changed: what it has fixed
+ * since they were entered is as it holds it, and would have the rest refused.
+ */
+export function withFixed(
+  settings: Settings,
+  examination: ExaminationInFull,
+): Settings {
+  const { state, first_released_at: released } = examination;
+  if (state === "draft") {
+    return settings;
+  }
+  const held = settingsOf(examination);
+  const fixed = [
+    ...FIXED_BY.publication,
+    ...(state === "closed" ? FIXED_BY.close : []),
+    ...(released === undefined ? [] : FIXED_BY.release),
+  ];
+  return {
+    ...settings,
+    ...Object.fromEntries(fixed.map((name) => [name, held[name]])),
+    // It may still be turned off.
+    scoreBoard: settings.scoreBoard && held.scoreBoard,
+  };
+}
+
+/**
  * Whether a staff member with `scopes` may have the results of the
  * examination `settings` make released as each attempt ends
  * (`specs/platform/examinations` "Practice examination").
@@ -267,20 +329,39 @@ export function mayRelease(
 }
 
 /**
+ * `settings` with `test`, and with the cohort scores and context values of
+ * `before`, which name the outcomes and the variables of its own test, for
+ * that one alone.
+ */
+export function withTest(
+  settings: Settings,
+  before: Settings,
+  { id, version }: Pick<Test, "id" | "version">,
+): Settings {
+  const { cohortScores, contextValues } =
+    id === before.test ? before : NEW_SETTINGS;
+  return { ...settings, test: id, version, cohortScores, contextValues };
+}
+
+/**
  * The settings `changed` of a draft from `before`, as a staff member with
  * `scopes` may give them: where they may no longer have its results released
  * as each attempt ends, staff release them again, and its solutions wait for
- * the close.
+ * the close, and where they may again, both are as in `last`, the last
+ * settings with which they might.
  */
 export function asPermitted(
   changed: Settings,
   before: Settings,
+  last: Settings,
   scopes: readonly Scope[],
 ): Settings {
-  const { released, solutions } = NEW_SETTINGS;
-  return mayRelease(before, scopes) && !mayRelease(changed, scopes)
-    ? { ...changed, released, solutions }
-    : changed;
+  const isPermitted = mayRelease(changed, scopes);
+  if (isPermitted === mayRelease(before, scopes)) {
+    return changed;
+  }
+  const { released, solutions } = isPermitted ? last : NEW_SETTINGS;
+  return { ...changed, released, solutions };
 }
 
 /**
@@ -394,7 +475,7 @@ function markingMembers({
  * What `settings` state, in the members of the API. What is missing is
  * `undefined`, which a request leaves out for the API to ask for.
  */
-function membersOf(settings: Settings) {
+export function membersOf(settings: Settings) {
   const isRead = settings.reads !== "nothing";
   const hasTest = settings.test !== "";
   return {
@@ -483,12 +564,17 @@ export function changeOf(
   settings: Settings,
   examination: Examination,
 ): Members {
-  const held = membersOf(settingsOf(examination));
+  const before = settingsOf(examination);
+  const held = membersOf(before);
   const given = membersOf(settings);
+  const isOtherTime = settings.solutions !== before.solutions;
   const { rank, ...changes } = mergePatch(held, {
     ...given,
-    // Both go with what they belong to, and neither is removed by itself.
-    solutions_shown: given.solutions_shown ?? held.solutions_shown,
+    // Both go with what they belong to, and neither is removed by itself. The
+    // time of the solutions is not stated by itself either: a publication
+    // fixes it, and not whether candidates read them.
+    solutions_shown:
+      (isOtherTime ? given.solutions_shown : undefined) ?? held.solutions_shown,
     browser_exam_keys: given.browser_exam_keys ?? held.browser_exam_keys,
   });
   return {

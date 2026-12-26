@@ -17,6 +17,7 @@ import {
 } from "prosemirror-state";
 import { isInTable, tableEditing } from "prosemirror-tables";
 
+import { languageAt } from "./language.ts";
 import { LINE_SCHEMA, TEXT_SCHEMA } from "./markup.ts";
 import { PLACES_APART } from "./places.ts";
 
@@ -28,6 +29,10 @@ export type ListKind = "bullet_list" | "ordered_list";
 
 /** What is on where the text is being written. */
 export interface Writing {
+  /** The language of the words chosen, or else the paragraph, if stated. */
+  readonly language: string | undefined;
+  /** Whether words are chosen. */
+  readonly hasChosen: boolean;
   readonly styles: Readonly<Record<CharacterStyle, boolean>>;
   /** The kind of the innermost list, if it is in one. */
   readonly list: ListKind | undefined;
@@ -71,6 +76,8 @@ function listAround({
 /** What is on where `state` is being written. */
 export function writingOf(state: EditorState): Writing {
   return {
+    language: languageAt(state),
+    hasChosen: !state.selection.empty,
     styles: {
       strong: isOn(state, "strong"),
       em: isOn(state, "em"),
@@ -177,12 +184,10 @@ export function putFormula(markup: string): Command {
 export function putPicture(src: string): Command {
   return ({ schema, selection: { $to }, tr }, dispatch) => {
     const { picture, paragraph } = schema.nodes;
-    if (picture !== undefined) {
+    if (picture !== undefined && paragraph !== undefined) {
       const drawn = picture.create({ src });
       dispatch?.(
-        paragraph !== undefined &&
-          $to.depth === 1 &&
-          $to.parent.content.size > 0
+        schema === TEXT_SCHEMA && $to.depth === 1 && $to.parent.content.size > 0
           ? tr.insert($to.after(), paragraph.create(null, drawn))
           : tr.replaceSelectionWith(drawn),
       );

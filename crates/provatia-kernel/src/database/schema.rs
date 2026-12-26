@@ -9,7 +9,7 @@
 
 use provatia_service::schema;
 use sqlx::PgPool;
-use sqlx::migrate::{MigrateError, Migrator};
+use sqlx::migrate::Migrator;
 use thiserror::Error;
 
 use crate::configuration::DatabaseName;
@@ -18,8 +18,13 @@ use crate::configuration::DatabaseName;
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 /// Applies to the database of `pool` the migrations it lacks.
-pub(super) async fn migrate(pool: &PgPool) -> Result<(), MigrateError> {
-    MIGRATOR.run(pool).await
+pub(super) async fn migrate(pool: &PgPool) -> Result<(), schema::MigrationError> {
+    schema::migrate(pool, &MIGRATOR).await
+}
+
+/// Checks that the database of `pool` takes the kernel's migrations.
+pub(super) async fn check_migratable(pool: &PgPool) -> Result<(), schema::MigrationError> {
+    schema::check_migratable(pool, &MIGRATOR).await
 }
 
 /// Checks that this kernel may serve the database of `pool`.
@@ -43,17 +48,25 @@ pub(super) async fn check(pool: &PgPool) -> Result<(), SchemaFailure> {
     }
 }
 
-/// A configured database whose migration failed, or that holds a migration
-/// edited since it was applied. The migrations applied before the failure
-/// stay applied.
+/// A configured database that `migrate` did not bring to the release, and why.
+/// The migrations applied before a failure stay applied.
 #[derive(Debug, Error)]
-#[error("the migration of database {database} failed")]
+#[error("database {database}")]
 pub struct MigrationError {
     /// The configured name of the database.
     pub database: DatabaseName,
-    /// What failed.
+    /// Why the database is refused, or what failed.
     #[source]
-    pub error: MigrateError,
+    pub error: schema::MigrationError,
+}
+
+impl MigrationError {
+    /// Whether the database was refused, unchanged, and so must change before
+    /// the command can succeed.
+    #[must_use]
+    pub const fn is_refusal(&self) -> bool {
+        self.error.is_refusal()
+    }
 }
 
 /// A configured database that this kernel may not serve, which stops a

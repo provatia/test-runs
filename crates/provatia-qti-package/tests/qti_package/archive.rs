@@ -33,21 +33,24 @@ fn a_directory_entry_outside_the_package_is_rejected() {
 }
 
 /// What is said of an entry whose name a file system may refuse.
-const REFUSED_NAME: &str = "the entry's name holds a colon, a backslash, or a control character, or is longer than 1024 bytes, which a file system may refuse";
+const REFUSED_NAME: &str = "the entry's name holds a colon, a backslash, a control character, U+FFFE, or U+FFFF, or is longer than 1024 bytes, which a file system may refuse";
 
 /// qti/content-packages#Entry name with a colon or a backslash
 /// qti/content-packages#Entry name with a control character
+/// qti/content-packages#Entry name with a character that XML has none of
 #[test]
 fn an_entry_whose_name_a_file_system_may_refuse_is_rejected() {
     let mut files = provatia_service_testing::content::files();
     files.push(("images/ratio 1:2.png".to_owned(), b"x".to_vec()));
     files.push((r"images\mars.png".to_owned(), b"x".to_vec()));
     files.push(("images/a\nb.png".to_owned(), b"x".to_vec()));
+    files.push(("images/a\u{ffff}b.png".to_owned(), b"x".to_vec()));
     let archive = support::archive_with_directories(&files, &["images\t/"]);
     let named = [
         "images/ratio 1:2.png",
         r"images\mars.png",
         r"images/a\u{a}b.png",
+        r"images/a\u{ffff}b.png",
         r"images\u{9}/",
     ];
     assert_eq!(

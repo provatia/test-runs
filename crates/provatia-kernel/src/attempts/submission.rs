@@ -242,27 +242,28 @@ pub(super) fn answer_final_once_chosen<P: Following>(
     attempt.record.answers_final_when_chosen && content.single_choice().is_some()
 }
 
-/// Makes the answer just given to the item of `item` final: its attempt
-/// ends where its test part submits individually and it holds no media
-/// interaction, whose recording still plays until the item is submitted
-/// (interpretation INT-101); otherwise the answer, once given, is refused
-/// any change.
+/// Makes the answer just given to the item of `item` final, and returns
+/// whether that submitted the item: its attempt ends where its test part
+/// submits individually and it holds no media interaction, whose recording
+/// still plays until the item is submitted (interpretation INT-101);
+/// otherwise the answer, once given, is refused any change.
 pub(super) fn make_final(
     attempt: &mut AttemptSession,
     item: &ItemKey,
     at: OffsetDateTime,
-) -> Result<(), ApiError> {
+) -> Result<bool, ApiError> {
     let (content, session) = attempt.item(item)?;
     if !session.answered(content)
         || content.holds_media()
         || submission_mode(attempt)? != SubmissionMode::Individual
     {
-        return Ok(());
+        return Ok(false);
     }
     attempt
         .session
         .submit(&attempt.record.content, timestamp(at), item)
-        .map_err(|rejection| input_rejected(Input::Submission(item), &rejection))
+        .map_err(|rejection| input_rejected(Input::Submission(item), &rejection))?;
+    Ok(true)
 }
 
 /// The refusal of a change to the item of `key`, whose answer is final.

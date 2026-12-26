@@ -38,9 +38,9 @@ GRANT SELECT, INSERT, DELETE ON template_tests TO provatia_platform_organization
 
 -- What each version of a question set was made of, in the form the API
 -- returns it, by the section's identifier in the kernel, with the version of
--- each of its items that it holds, in order, and the points they give
--- together, none where it presents only some of them or one declares no
--- maximum. It goes with the section.
+-- each of its items that it holds, in order, and the most points to reach in
+-- it, none where they are not the same for every candidate or an item declares
+-- no maximum. It goes with the section.
 CREATE TABLE question_sets (
     organization_id uuid             NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     section_id      text             NOT NULL,

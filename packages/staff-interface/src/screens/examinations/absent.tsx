@@ -15,7 +15,7 @@ import { type ReactNode, useState } from "react";
 import { useEvery } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
-import { RefusalNotice } from "../../api/refusal.tsx";
+import { OfRows, RefusalNotice } from "../../api/refusal.tsx";
 import { Button, Row, Rows } from "../../components/index.ts";
 import { focusHeading } from "../../heading.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
@@ -30,6 +30,7 @@ import { isOf, LeftOutNotice, useLeftOut } from "./left-out.tsx";
 import { partsOf } from "./named.ts";
 import { NewCodes } from "./new-codes.tsx";
 import { describedBy, useOthers } from "./others.ts";
+import { roomsOf, shownHours } from "./rooms/rooms.ts";
 
 /** What entering the absent has come to. */
 interface Entered {
@@ -124,7 +125,7 @@ export function AbsentCandidates({
       return;
     }
     const examination = read.value;
-    const [only, ...more] = examination.rooms;
+    const [only, ...more] = roomsOf(examination, []);
     if (inRoom === undefined && more.length > 0) {
       setWithRooms(examination);
       focusHeading();
@@ -158,9 +159,9 @@ export function AbsentCandidates({
   // Told of others, once somebody else is chosen.
   const notice =
     told !== undefined && isOf(told, { to: told.to, records: chosen }) ? (
-      <div className="staff-refusal-of-rows">
+      <OfRows>
         <LeftOutNotice told={told} from={first.value} />
-      </div>
+      </OfRows>
     ) : null;
   /** The button that enters those chosen in what is called `name`. */
   const button = (
@@ -179,6 +180,7 @@ export function AbsentCandidates({
   );
 
   if (withRooms !== undefined) {
+    const rooms = roomsOf(withRooms, []);
     return (
       <Page
         title={words.title}
@@ -187,18 +189,18 @@ export function AbsentCandidates({
       >
         <RefusalNotice refusal={entering.refusal} isOfRows />
         {notice}
-        <Rows
-          label={words.rooms}
-          rows={withRooms.rooms}
-          rowKey={({ name }) => name}
-        >
-          {({ name }) => (
+        <Rows label={words.rooms} rows={rooms} rowKey={({ name }) => name}>
+          {(room) => (
             <Row
-              title={name}
-              actions={button(name, name === withRooms.rooms[0]?.name, () =>
-                enter(withRooms.id, name),
+              title={room.name}
+              actions={button(room.name, room === rooms[0], () =>
+                enter(withRooms.id, room.name),
               )}
-            />
+            >
+              {(withRooms.room_hours ?? []).length === 0
+                ? null
+                : shownHours(room, withRooms, language)}
+            </Row>
           )}
         </Rows>
         <div className="staff-actions">

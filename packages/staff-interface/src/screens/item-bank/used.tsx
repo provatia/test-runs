@@ -15,6 +15,8 @@ import type {
 import type { ReactNode } from "react";
 
 import { usePages } from "../../api/lists.ts";
+import { useOperation } from "../../api/operation.ts";
+import { RefusalNotice } from "../../api/refusal.tsx";
 import { Row } from "../../components/index.ts";
 import { Listing } from "../../lists/listing.tsx";
 import type { Language } from "../../locales/locale.ts";
@@ -25,6 +27,7 @@ import {
 } from "../../locales/part-strings.ts";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 import { shownMoment } from "../../time/shown.ts";
+import { AnnulmentButton } from "./annulment.tsx";
 
 /** Whether one of `versions` is earlier than the latest of `content`. */
 function isEarlier(
@@ -79,25 +82,30 @@ function Examinations({
   const pages = usePages<ExaminationOfQuestion>(
     `/v1/content/${content.id}/examinations`,
   );
+  const reading = useOperation({ isOfRows: true });
   const mayRescore = scopes.includes("results:write");
   const isShown = scopes.includes("examinations:read");
-  const isCorrected = pages.rows?.some(({ versions }) =>
-    isEarlier(versions, content),
-  );
+  const rows = pages.rows ?? [];
+  const isCorrected = rows.some(({ versions }) => isEarlier(versions, content));
+  const givesPoints = ({ started, annulled }: ExaminationOfQuestion) =>
+    mayRescore && started > 0 && !annulled;
   if (pages.rows?.length === 0 && !pages.hasOthers) {
     return null;
   }
-  const heading =
-    isCorrected === true ? words.useCorrected : words.examinationsOf;
+  const heading = isCorrected ? words.useCorrected : words.examinationsOf;
   return (
     <section className="staff-section">
       <h2>{heading}</h2>
-      {isCorrected === true ? (
+      {isCorrected ? (
         <p>
-          {words.reachesExaminations(content.version)}
-          {mayRescore ? null : ` ${words.byAdministrator}`}
+          {[
+            words.reachesExaminations(content.version),
+            ...(mayRescore ? [] : [words.byAdministrator]),
+            ...(rows.some(givesPoints) ? [words.withoutRightAnswer] : []),
+          ].join(" ")}
         </p>
       ) : null}
+      <RefusalNotice refusal={reading.refusal} isOfRows />
       <Listing
         label={heading}
         pages={pages}
@@ -106,7 +114,8 @@ function Examinations({
         emptyText={words.noneOnPage}
       >
         {(examination) => {
-          const { id, title, versions, started } = examination;
+          const { id, title, versions, started, annulled } = examination;
+          const isLatest = !isEarlier(versions, content);
           return (
             <Row
               title={
@@ -117,18 +126,32 @@ function Examinations({
                 )
               }
               actions={
-                mayRescore && isEarlier(versions, content) ? (
-                  <ActionLink to={`/examinations/${id}/results/rescoring`}>
-                    {started === 0
-                      ? words.useVersion(content.version)
-                      : words.rescore}
-                  </ActionLink>
+                mayRescore ? (
+                  <>
+                    {givesPoints(examination) ? (
+                      <AnnulmentButton
+                        question={content.id}
+                        examination={examination}
+                        isLatest={isLatest}
+                        reading={reading}
+                        onAnnulled={pages.reload}
+                      />
+                    ) : null}
+                    {isLatest ? null : (
+                      <ActionLink to={`/examinations/${id}/results/rescoring`}>
+                        {started === 0
+                          ? words.useVersion(content.version)
+                          : words.rescore}
+                      </ActionLink>
+                    )}
+                  </>
                 ) : undefined
               }
             >
               {sentences([
                 words.holds(versions.join(", ")),
                 ...standing(examination, words, language),
+                annulled ? words.annulled : undefined,
               ])}
             </Row>
           );

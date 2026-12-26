@@ -29,17 +29,16 @@ use utoipa::ToSchema;
 use utoipa::openapi::schema::Object;
 
 use super::context::{ContextError, values_patch_schema};
-use super::endpoints::{
-    ExaminationView, attempt_limit, break_minutes, closed, found, misplaced, no_context,
-    offered_supports, start_code_minutes, too_many_needs, unknown, warning_minutes,
-};
+use super::endpoints::{ExaminationView, closed, found, unknown};
 use super::held;
 use super::kernel_requests::{self, Asked, KernelRequest};
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
 use super::rank::{self, Rank};
 use super::room_hours::{self, RoomHours};
-use super::settings::{FaultMembers, set};
+use super::settings::{
+    FaultMembers, attempt_limit, break_minutes, set, start_code_minutes, warning_minutes,
+};
 use super::supports::{OfferedSupports, OfferedSupportsError};
 use super::window::{Window, WindowError};
 use super::{
@@ -58,7 +57,7 @@ use crate::content::deletion;
 use crate::content::test_templates::made_tests;
 use crate::database::organization_transaction;
 use crate::id::{ExaminationId, KernelRequestId, OrganizationId, TestId};
-use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
+use crate::kernel::{Tenant, TenantError};
 use crate::marking::settings::{self, SettingsChange, SettingsError};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
@@ -225,10 +224,11 @@ pub(crate) struct ExaminationChange {
 
 impl ExaminationChange {
     /// Whether the kernel makes the change of the published `examination`
-    /// first: it names its end or, of one taken in Safe Exam Browser, its
-    /// Browser Exam Keys, or gives another schedule.
+    /// first: it gives another end or schedule or, of one taken in Safe Exam
+    /// Browser, names its Browser Exam Keys.
     fn asks_kernel(&self, examination: &Examination) -> bool {
-        self.ends_at.is_some()
+        let held = end(examination.settings.window.ends_at());
+        self.ends_at.is_some_and(|given| given != held)
             || (self.browser_exam_keys.is_some() && examination.config_key.is_some())
             || self
                 .part_schedule
@@ -273,8 +273,10 @@ impl ExaminationChange {
             part_schedule: part_schedule::read_change(&mut members),
             room_hours: room_hours::read(&mut members),
             time_warning_minutes: members.optional("time_warning_minutes", warning_minutes),
-            offered_supports: members
-                .optional("offered_supports", member::removable(offered_supports)),
+            offered_supports: members.optional(
+                "offered_supports",
+                member::removable(OfferedSupports::of_member),
+            ),
             offered_needs: access_needs::offered(&mut members, "offered_needs"),
             results_released: members.optional("results_released", member::enumerated),
             solutions_shown: members.optional("solutions_shown", member::enumerated),
@@ -414,18 +416,16 @@ pub(crate) async fn record(
     super::update(transaction, examination, given).await
 }
 
-/// Settles each change of the end of an examination of `tenant` asked for
-/// [`SETTLING_TIME`] ago or earlier, whose request is no longer at work.
+/// Settles each change of the end of an examination of `tenant` whose request
+/// is no longer at work.
 ///
 /// # Errors
 ///
 /// As [`Tenant::each`].
 pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
-    let asked_by = OffsetDateTime::now_utc() - SETTLING_TIME;
-    let mut requests = tenant
-        .read(async |transaction| kernel_requests::list(transaction, Asked::End).await)
+    let requests = tenant
+        .read(async |transaction| kernel_requests::list_due(transaction, &[Asked::End]).await)
         .await?;
-    requests.retain(|request| request.asked_at <= asked_by);
     let named = |request: &KernelRequest| request.examination.to_string();
     tenant.each(Kind::Ends, requests, named, settle).await
 }
@@ -827,18 +827,16 @@ async fn check_with_test(
     states_scores: bool,
 ) -> Result<(), ApiError> {
     let test_changed = change.test.is_some() || change.test_version.is_some();
-    // Values taken away leave the others as they were checked.
-    let gives_values = change
+    // What is taken away leaves the rest as it was checked.
+    let gives_value = change
         .context_values
         .as_ref()
         .and_then(Value::as_object)
         .is_some_and(|values| values.values().any(|value| !value.is_null()));
-    // A schedule taken away is none to check.
-    let gives_schedule = change
-        .part_schedule
-        .as_ref()
-        .is_some_and(|schedule| !schedule.is_empty());
-    if !(test_changed || gives_values || gives_schedule || states_scores || change.rank.is_some()) {
+    let gives_schedule =
+        (change.part_schedule.as_ref()).is_some_and(|schedule| !schedule.is_empty());
+    let gives_rank = matches!(change.rank, Some(member::Change::To(_)));
+    if !(test_changed || gives_value || gives_schedule || gives_rank || states_scores) {
         return Ok(());
     }
     let mut transaction = organization_transaction(state.pool(), organization).await?;
@@ -850,24 +848,12 @@ async fn check_with_test(
         // `permitted` refuses it, naming each fault.
         _ => return Ok(()),
     };
-    let (test, version) = given.tested();
-    let tested = (&test, version);
     // The publication checks that a test outcome scored outside the kernel
     // has a score.
     if states_scores || test_changed && !given.cohort_scores.is_empty() {
-        let scores = (given.cohort_scores.as_slice(), states_scores);
-        cohort_settings::check(state, organization, tested, scores).await?;
+        cohort_settings::check(state, organization, &given, states_scores).await?;
     }
-    if change.rank.is_some() || test_changed {
-        rank::check(state, organization, tested, given.rank.as_ref()).await?;
-    }
-    if gives_values || test_changed {
-        held::check_context(state, organization, tested, &given.context_values).await?;
-    }
-    if gives_schedule || test_changed {
-        part_schedule::check(state, organization, tested, &given.part_schedule).await?;
-    }
-    Ok(())
+    held::check(state, organization, &given).await
 }
 
 /// A change of a delivery the kernel has made and the examination does not
@@ -1034,15 +1020,15 @@ async fn permitted(
         RequestError::Invalid(match error {
             ChangeError::Window(error) => {
                 vec![InvalidField::new(
-                    json_pointer(&[misplaced(error)]),
+                    json_pointer(&[error.member()]),
                     error.to_string(),
                 )]
             }
             ChangeError::Marking(error) => settings::refused(&error),
-            ChangeError::Context(error) => vec![no_context(&error)],
+            ChangeError::Context(error) => vec![error.field()],
             ChangeError::Supports(error) => vec![InvalidField::new(
                 json_pointer(&["offered_needs"]),
-                too_many_needs(&error),
+                error.of_needs(),
             )],
         })
     })?;

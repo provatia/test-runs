@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use axum::Router;
 use axum::body::Bytes;
@@ -31,6 +30,10 @@ const SESSION_STATUSES: [&str; 4] = [
     "pendingResponseProcessing",
     "pendingSubmission",
 ];
+
+/// The `expires_in` of an access token, in seconds: the lifetime the binding's
+/// section 4.2 recommends.
+const ACCESS_TOKEN_SECONDS: u32 = 3_600;
 
 /// The number of random bytes of an access token or a session state: 256
 /// bits.
@@ -298,14 +301,11 @@ async fn grant_access_token(
             );
         }
         let token = random_hex();
-        let lifetime = ledger.token_lifetime;
-        ledger
-            .access_tokens
-            .insert(token.clone(), Instant::now().checked_add(lifetime));
+        ledger.access_tokens.insert(token.clone());
         let mut granted = json!({
             "access_token": token,
             "token_type": "bearer",
-            "expires_in": lifetime.as_secs(),
+            "expires_in": ACCESS_TOKEN_SECONDS,
         });
         if let Some(scope) = parameters.get("scope") {
             granted["scope"] = json!(scope);
@@ -638,12 +638,11 @@ fn authenticated(headers: &HeaderMap, client_secret: &str) -> bool {
     decode(id) == CLIENT_ID && decode(secret) == client_secret
 }
 
-/// `None` when `headers` carry a bearer access token the engine issued that
-/// has not expired; otherwise the refusal of the binding's section 2.4.
+/// `None` when `headers` carry a bearer access token the engine issued and
+/// has not forgotten; otherwise the refusal of the binding's section 2.4.
 fn authorized(ledger: &Ledger, headers: &HeaderMap) -> Option<Answer> {
-    let valid = credentials(headers, "Bearer")
-        .and_then(|token| ledger.access_tokens.get(token))
-        .is_some_and(|expires| expires.is_none_or(|expires| Instant::now() < expires));
+    let valid =
+        credentials(headers, "Bearer").is_some_and(|token| ledger.access_tokens.contains(token));
     (!valid).then(|| {
         Answer::failure(
             StatusCode::UNAUTHORIZED,

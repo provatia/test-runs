@@ -53,8 +53,23 @@
   .provatia-pick[aria-disabled="true"] {
     color: GrayText;
   }
+
+  /*
+   * An edge marks what is selected, and no background: the content may give its
+   * words a colour, which could not be read on that of a selected item, and
+   * behind words whose colour it forces, Chromium paints the page's.
+   */
   .provatia-pick:is([aria-pressed="true"], [aria-checked="true"]) {
-    background: SelectedItem;
-    color: SelectedItemText;
+    position: relative;
+  }
+  .provatia-pick:is([aria-pressed="true"], [aria-checked="true"])::after {
+    position: absolute;
+    inset: 0;
+    border: calc(2 * var(--provatia-semantic-size-border-selected)) solid
+      SelectedItem;
+    border-radius: inherit;
+    content: "";
+    /* A touch on the handle of a choice reaches it through the edge. */
+    pointer-events: none;
   }
 }

@@ -12,7 +12,7 @@ use provatia_platform::examinations::deletion;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::deletion::{admitted_and_closed, refused};
+use crate::deleted_examinations::{admitted_and_closed, refused};
 use crate::support::{
     Published, erasure_completed, examination_members, open_window, within, work_done, work_due,
 };

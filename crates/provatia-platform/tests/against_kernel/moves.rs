@@ -1,18 +1,17 @@
 //! Moves against a kernel: an entry moved to a make-up examination with its
 //! reason, its open attempt completed by the move with no termination, the
-//! refusals of a move, of the moved entry's access code and reinstatement,
-//! and the report of the examination, signed by its staff.
+//! refusals of a move, of the moved entry's access code and reinstatement, and
+//! the ranks without it.
 
 use provatia_kernel_client::AttemptState;
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use std::time::Duration;
 
-use crate::instance::{Answer, SendChecked, wait_for_locks};
+use crate::instance::{Answer, SendChecked};
 use crate::support::{
     Published, access_codes, end, examination_members, from_now, open_window, publish, run_queue,
     taken_attempt, within,
@@ -265,6 +264,64 @@ async fn a_move_outlives_the_entry_it_added_and_is_never_read_as_a_termination()
     assert_eq!(terminations, 0);
 }
 
+/// platform/entries#Moved to the wrong examination
+#[tokio::test]
+async fn a_move_is_taken_back_once_the_entry_it_led_to_is_withdrawn() {
+    let published = Published::with_entries(1).await;
+    let (instance, session) = (&published.instance, &published.session);
+    let act = async |(examination, entry): (&str, &str), action: &str, body: &Value| {
+        let path = format!("/v1/examinations/{examination}/entries/{entry}/{action}");
+        instance.post(&path, session, body).await
+    };
+    // The entry added to a published examination titled `title`.
+    let moved = async |from: (&str, &str), title: &str| -> (String, String) {
+        let to = make_up(&published).await;
+        let path = format!("/v1/examinations/{to}");
+        let named = instance
+            .patch(&path, session, &json!({ "title": title }))
+            .await;
+        assert_eq!(named.status(), StatusCode::OK, "{}", named.text());
+        let to_there = json!({ "examination": to, "reason": "Power cut" });
+        let moved = act(from, "move", &to_there).await;
+        let moved = moved.json_with(StatusCode::OK);
+        let open = publish(instance, session, &to).await;
+        assert_eq!(open.status(), StatusCode::OK, "{}", open.text());
+        let added = moved["added"]["id"].as_str().expect("the entry added");
+        (to, added.to_owned())
+    };
+    let withdraw = async |(examination, entry): &(String, String)| {
+        let withdrawn = act((examination, entry), "withdrawal", &json!({})).await;
+        assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
+    };
+    // The refusal of the first entry's access code.
+    let refused = async || {
+        let entered = instance.enter(&published.codes[0].1).await;
+        let refused = entered.json_with(StatusCode::CONFLICT);
+        (
+            refused["code"].clone(),
+            refused["examination_title"].clone(),
+        )
+    };
+    let entry = published.entry().to_string();
+    let first = (published.examination.as_str(), entry.as_str());
+
+    let wrong = moved(first, "Hall A").await;
+    withdraw(&wrong).await;
+    assert_eq!(refused().await, (json!("entry_withdrawn"), Value::Null));
+    let right = moved(first, "Hall B").await;
+    assert_eq!(refused().await, (json!("entry_moved"), json!("Hall B")));
+
+    // Moved on, its candidate is entered in another examination still.
+    let last = moved((&right.0, &right.1), "Hall C").await;
+    assert_eq!(refused().await, (json!("entry_moved"), json!("Hall C")));
+    let reinstated = act(first, "reinstatement", &json!({})).await;
+    let refusal = reinstated.json_with(StatusCode::CONFLICT);
+    assert_eq!(refusal["code"], "entry_moved");
+    withdraw(&last).await;
+    let reinstated = act(first, "reinstatement", &json!({})).await;
+    assert_eq!(reinstated.json_with(StatusCode::OK)["state"], "absent");
+}
+
 /// platform/score-reports#Attempt completed by a move that was undone
 #[tokio::test]
 async fn an_attempt_a_move_completed_is_reported_once_its_entry_is_reinstated() {
@@ -392,8 +449,7 @@ async fn an_entry_moved_while_the_kernel_is_unreachable_has_its_attempt_complete
     assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
     proxy.restart();
     assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
-    sqlx::query("UPDATE interventions SET asked_at = $1 - interval '121 seconds'")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE interventions SET asked_at = now() - interval '121 seconds'")
         .execute(&published.instance.database.pool)
         .await
         .expect("the completion asked for earlier");
@@ -425,38 +481,6 @@ async fn a_move_into_an_unknown_examination_names_the_member() {
         refused.json::<Value>()["errors"][0]["field"],
         "/examination"
     );
-}
-
-/// platform/invigilation#Second signature of one staff member
-#[tokio::test]
-async fn two_signatures_of_one_staff_member_at_once_leave_one() {
-    let published = Published::with_entries(1).await;
-    assert_eq!(published.close().await.status(), StatusCode::OK);
-    let pool = &published.instance.database.pool;
-    // Both read the report before either writes its signature.
-    let mut writing = pool.begin().await.expect("a transaction");
-    sqlx::query("LOCK TABLE report_signatures IN SHARE MODE")
-        .execute(&mut *writing)
-        .await
-        .expect("the lock");
-    let release = async {
-        wait_for_locks(pool, 2).await;
-        writing.commit().await.expect("the lock released");
-    };
-
-    let (first, second, ()) = tokio::join!(
-        sign(&published, &published.session),
-        sign(&published, &published.session),
-        release
-    );
-
-    assert_eq!(first.status(), StatusCode::OK);
-    assert_eq!(second.status(), StatusCode::OK);
-    let signatures: i64 = sqlx::query_scalar("SELECT count(*) FROM report_signatures")
-        .fetch_one(pool)
-        .await
-        .expect("the signatures");
-    assert_eq!(signatures, 1);
 }
 
 /// platform/admission#Code entered again after a termination
@@ -524,197 +548,6 @@ async fn a_move_is_refused_for_a_waiting_entry_and_into_an_examination_of_the_re
     assert_eq!(entered_there["data"].as_array().map(Vec::len), Some(1));
     let attempts = published.attempts(None).await;
     assert_eq!(attempts[0], AttemptState::InProgress);
-}
-
-/// Records the incident `text` of `entry` of `published`.
-async fn record_incident(published: &Published, entry: &str, text: &str) {
-    published
-        .instance
-        .post(
-            &format!(
-                "/v1/examinations/{}/entries/{entry}/incidents",
-                published.examination
-            ),
-            &published.session,
-            &json!({ "text": text }),
-        )
-        .await
-        .json_with(StatusCode::CREATED);
-}
-
-/// The answer to the signature of the report of `published` with `session`.
-pub(crate) async fn sign(published: &Published, session: &str) -> Answer {
-    published
-        .instance
-        .post(
-            &format!(
-                "/v1/examinations/{}/report/signatures",
-                published.examination
-            ),
-            session,
-            None,
-        )
-        .await
-}
-
-/// platform/invigilation#Report before the close
-/// platform/invigilation#Report signed by the invigilator and the coordinator
-/// platform/invigilation#Second signature of one staff member
-/// platform/invigilation#Signed again after a change
-/// platform/invigilation#Incident recorded after the signatures
-/// platform/invigilation#Examination of 40 candidates
-/// platform/invigilation#Attendance list
-/// platform/invigilation#Signing the report
-/// platform/invigilation#Signatures of the report
-/// platform/invigilation#Report of an examination
-/// platform/results-release#Entry moved before the release
-#[tokio::test]
-async fn a_closed_examination_s_report_lists_its_entries_and_events_and_holds_each_signature() {
-    let published = Published::with_entries(3).await;
-    let entries = published.entries().await;
-    let ids: Vec<&str> = entries
-        .iter()
-        .map(|entry| entry["id"].as_str().expect("an entry"))
-        .collect();
-    for id in &ids[..2] {
-        published.started(id.parse().expect("an entry")).await;
-    }
-    let make_up = make_up(&published).await;
-    let moved = move_entry(
-        &published,
-        &published.session,
-        (ids[1], &make_up),
-        "Taken ill",
-    )
-    .await;
-    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
-    let before = published
-        .instance
-        .get(
-            &format!("/v1/examinations/{}/report", published.examination),
-            &published.session,
-        )
-        .await;
-    assert_eq!(before.status(), StatusCode::CONFLICT);
-    assert_eq!(before.json::<Value>()["code"], "examination_not_closed");
-    record_incident(&published, ids[0], "Fire alarm at 09:10").await;
-    assert_eq!(published.close().await.status(), StatusCode::OK);
-    published.completed(1).await;
-    let coordinator = published
-        .staff_session("dewi@example.org", &[Role::Coordinator])
-        .await;
-
-    let first = sign(&published, &published.session).await;
-    sign(&published, &coordinator).await;
-    let again: Value = sign(&published, &published.session).await.json();
-
-    assert_eq!(first.status(), StatusCode::OK, "{}", first.text());
-    let attendance = again["attendance"].as_array().expect("an attendance list");
-    assert_eq!(attendance.len(), 3);
-    let states: Vec<&Value> = attendance
-        .iter()
-        .map(|attended| &attended["state"])
-        .collect();
-    assert!(states.contains(&&json!("completed")) && states.contains(&&json!("absent")));
-    let moved = attendance
-        .iter()
-        .find(|attended| attended["entry"] == ids[1])
-        .expect("the moved entry");
-    assert_eq!(moved["state"], "withdrawn");
-    assert_eq!(moved["moved_to"]["title"], "TKA susulan");
-    assert!(moved["name"].is_string() && moved["attempts"][0]["started_at"].is_string());
-    let kinds: Vec<&str> = again["happenings"]
-        .as_array()
-        .expect("happenings")
-        .iter()
-        .filter_map(|happening| happening["type"].as_str())
-        .collect();
-    assert!(kinds.contains(&"entry.moved") && kinds.contains(&"incident.recorded"));
-    assert!(!kinds.contains(&"attempt.terminated"), "{kinds:?}");
-    let signatures = again["signatures"].as_array().expect("signatures");
-    assert_eq!(signatures.len(), 2, "{signatures:?}");
-    assert!(
-        signatures
-            .iter()
-            .all(|signature| signature["current"] == true)
-    );
-
-    record_incident(&published, ids[2], "A phone found under a desk").await;
-    let changed: Value = published
-        .instance
-        .read(
-            &format!("/v1/examinations/{}/report", published.examination),
-            &published.session,
-        )
-        .await;
-    assert!(
-        changed["signatures"]
-            .as_array()
-            .expect("signatures")
-            .iter()
-            .all(|signature| signature["current"] == false)
-    );
-    let signed_again: Value = sign(&published, &published.session).await.json();
-    let currents: Vec<&Value> = signed_again["signatures"]
-        .as_array()
-        .expect("signatures")
-        .iter()
-        .map(|signature| &signature["current"])
-        .collect();
-    assert_eq!(currents, [&json!(false), &json!(false), &json!(true)]);
-
-    let administrator = published
-        .staff_session("rina.halim@example.org", &[Role::Administrator])
-        .await;
-    let released = published.release(&administrator, None).await;
-    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
-    assert!(!released.text().contains(ids[1]));
-}
-
-/// platform/invigilation#Signature by a platform credential
-/// platform/invigilation#Report read by a proctoring service
-#[tokio::test]
-async fn a_platform_credential_reads_the_report_without_names_and_signs_none() {
-    let published = Published::with_entries(1).await;
-    assert_eq!(published.close().await.status(), StatusCode::OK);
-    let administrator = published
-        .staff_session("rina.halim@example.org", &[Role::Administrator])
-        .await;
-    let issued = published
-        .instance
-        .platform_credential(&administrator, &["invigilation:read", "invigilation:write"])
-        .await;
-    let credential = issued["secret"].as_str().expect("a secret");
-    let by_credential = published
-        .instance
-        .request(
-            Method::POST,
-            &format!(
-                "/v1/examinations/{}/report/signatures",
-                published.examination
-            ),
-        )
-        .bearer_auth(credential)
-        .send_checked()
-        .await;
-    assert_eq!(by_credential.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        by_credential.json::<Value>()["code"],
-        "staff_member_required"
-    );
-    let read_by_credential: Value = published
-        .instance
-        .request(
-            Method::GET,
-            &format!("/v1/examinations/{}/report", published.examination),
-        )
-        .bearer_auth(credential)
-        .send_checked()
-        .await
-        .json();
-    let unnamed = &read_by_credential["attendance"][0];
-    assert!(unnamed.get("name").is_none() && unnamed.get("reference").is_none());
-    assert!(unnamed["number"].is_number());
 }
 
 /// How many entries of `published` are ranked, once the results of `count`

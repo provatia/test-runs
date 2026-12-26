@@ -155,6 +155,17 @@ On a valid resource link launch of a link bound to no delivery, whatever the use
 - **WHEN** an instructor launches a resource link that neither deep linking nor the binding command has bound
 - **THEN** the tool answers 404 with that page, and no request reaches the kernel
 
+### Requirement: Latest choice for a link
+A launch SHALL lead to the delivery chosen last for its link, by an instructor in the picker or by an operator with the binding command, in the order of the times that the tool's database gave the choices, so that none is lost to an earlier one by the clock of the computer that took it.
+
+#### Scenario: Assessment chosen again
+- **WHEN** an instructor chooses delivery `dlv_01` for a link, an operator then binds it to `dlv_02`, an instructor then chooses `dlv_03` for it, and a learner launches it after each
+- **THEN** the launches lead to `dlv_01`, `dlv_02`, and `dlv_03`
+
+#### Scenario: Computers whose clocks differ
+- **WHEN** an instance of the tool on a computer whose clock is an hour ahead takes an instructor's choice for a link, another instance takes a later choice for it, and a learner launches it
+- **THEN** the launch leads to the later choice
+
 ### Requirement: Launch of a link whose choice the tool does not hold
 A resource link returned by deep linking SHALL name its choice by an identifier that the tool, restored from a backup too, gives to no other. On a valid launch naming a choice made after the link was bound, or never bound, that the tool does not hold, as one made after the backup it is restored from, the tool SHALL start no attempt, whatever the user's roles, and SHALL answer 404 with a page saying that a teacher can choose the assessment again.
 
@@ -201,8 +212,8 @@ A page of the tool that refuses a login, a launch, a deep linking request, or a 
 - **THEN** the tool refuses with 404, and the page says that a teacher can choose it again
 
 #### Scenario: Picker of a tenant without tests
-- **WHEN** an instructor opens the picker of a tenant that holds no test, and then searches for a title
-- **THEN** the picker first says that there is no test yet, and whom to ask, and then that no test matches
+- **WHEN** an instructor opens the picker of a tenant that holds no test and no delivery, and then searches for a title
+- **THEN** the picker first says that no assessment is open, that there is no test yet, and whom to ask, and then that no title matches
 
 ### Requirement: Language of the pages
 The tool SHALL show its pages, the player included, in English or Indonesian, with the language stated in the page: the one that the `locale` of the launch presentation claim names (LTI 1.3 Core section 5.4.4); else, as before the ID token is validated, the one of the two that the browser's `Accept-Language` prefers; else English.

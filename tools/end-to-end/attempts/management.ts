@@ -9,7 +9,6 @@ import {
   manage,
   pages,
 } from "@provatia/kernel-testing/management";
-import { packageArchive } from "@provatia/kernel-testing/package-archive";
 
 /** An item of a result, as `docs/kernel-api/results.md` lists its members. */
 interface ResultItem {
@@ -55,9 +54,6 @@ export interface AttemptResult {
   readonly items: readonly ResultItem[];
 }
 
-/** The content objects a tenant holds, by identifier, with their kind. */
-type HeldContent = ReadonlyMap<string, string>;
-
 /** The result of `attempt`, as of its current revision. */
 export async function result(attempt: string): Promise<AttemptResult> {
   return (await attemptResult(attempt)) as unknown as AttemptResult;
@@ -81,27 +77,6 @@ export async function activityTrail(attempt: string): Promise<TrailEntry[]> {
 /** Retrieves `attempt`, which throws once the attempt is erased. */
 export async function retrieveAttempt(attempt: string): Promise<void> {
   await manage("GET", `/v1/attempts/${attempt}`);
-}
-
-/** Every content object of the tenant, read a page at a time. */
-export async function heldContent(): Promise<HeldContent> {
-  const held = new Map<string, string>();
-  for await (const page of pages<{ id: string; kind: string }>("/v1/content")) {
-    for (const content of page) {
-      held.set(content.id, content.kind);
-    }
-  }
-  return held;
-}
-
-/** The test `test` as of its latest version, with what it pins. */
-export function retrieveTest(test: string): Promise<Record<string, unknown>> {
-  return manage("GET", `/v1/content/${test}`);
-}
-
-/** Imports the content package in `directory`. */
-export async function importPackage(directory: string | URL): Promise<void> {
-  await manage("POST", "/v1/packages", packageArchive(directory));
 }
 
 /**

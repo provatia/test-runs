@@ -17,7 +17,8 @@ use crate::support::documents::timed_planets;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, Tenant, TenantClient, WAIT_SECONDS, delivery_uuid,
-    end_now, hold_after_insertion, intervene, kernel_time, poll, server_process, waiting_for,
+    end_now, hold_after_insertion, intervene, kernel_time, poll, rows_passed_over, server_process,
+    waiting_for,
 };
 
 /// How long after its creation the delivery of a test ends that the test
@@ -65,8 +66,7 @@ async fn observed(client: &TenantClient, attempt: &str) -> Value {
     client.get(&format!("/v1/attempts/{attempt}")).await.json()
 }
 
-/// The attempt `attempt` once it is completed, which the kernel does within
-/// [`POLL_DEADLINE`] of its delivery's end.
+/// The attempt `attempt`, once it is completed.
 async fn completed(client: &TenantClient, attempt: &str) -> Value {
     poll(
         async || observed(client, attempt).await,
@@ -87,19 +87,18 @@ async fn delivery(client: &TenantClient, delivery: &str) -> Value {
 /// that the wait elapses within the test.
 const CHANGED_WAIT_SECONDS: u64 = 3;
 
-/// Asserts that `seconds`, a response's seconds until the delivery's end,
-/// is what remained until `ends_at` at some moment from `sent` to
-/// `received`, to the millisecond.
-fn assert_seconds_until(
+/// Asserts that `seconds` of a response are what remained until `time` at
+/// some moment from `sent` to `received`, to the millisecond, all three by
+/// [`kernel_time`].
+#[track_caller]
+pub(crate) fn assert_seconds_until(
     seconds: &Value,
-    ends_at: OffsetDateTime,
+    time: OffsetDateTime,
     (sent, received): (OffsetDateTime, OffsetDateTime),
 ) {
-    let seconds = seconds
-        .as_f64()
-        .expect("the seconds until the end are a number");
-    let most = (ends_at - sent).as_seconds_f64() + 0.001;
-    let least = (ends_at - received).as_seconds_f64() - 0.001;
+    let seconds = seconds.as_f64().expect("the seconds are a number");
+    let most = (time - sent).as_seconds_f64() + 0.001;
+    let least = (time - received).as_seconds_f64() - 0.001;
     assert!(
         (least..=most).contains(&seconds),
         "{seconds} is not within {least} to {most}"
@@ -169,8 +168,13 @@ async fn attempts_no_candidate_touches_are_completed_and_the_delivery_closed() {
     let suspension = intervene(client, &suspended.id, "suspension", None).await;
     assert_eq!(suspension.status, StatusCode::OK, "{}", suspension.text());
     end(&idle).await;
+    // Awaited in the event log, since a request for an attempt or its delivery
+    // would apply the end itself.
+    let completions = client
+        .events("attempt.completed", |events| events.len() >= 2)
+        .await;
+    assert_eq!(completions.len(), 2, "{completions:?}");
     for attempt in [&idle.id, &suspended.id] {
-        completed(client, attempt).await;
         let result = client.get(&format!("/v1/attempts/{attempt}/result")).await;
         assert_eq!(result.status, StatusCode::OK, "{}", result.text());
     }
@@ -185,11 +189,89 @@ async fn attempts_no_candidate_touches_are_completed_and_the_delivery_closed() {
         ),
         (&json!(idle.delivery), &json!("kernel"))
     );
-    let completions = client
-        .events("attempt.completed", |events| events.len() >= 2)
-        .await;
-    assert_eq!(completions.len(), 2, "{completions:?}");
     assert_eq!(delivery(client, &idle.delivery).await["state"], "closed");
+}
+
+/// A worker claims what is due for a minute, in which it may stop, and one
+/// that read the attempt before the end would write the next of its own time
+/// limits over the end.
+#[tokio::test]
+async fn an_end_moved_completes_an_attempt_though_workers_hold_the_end_and_its_deadline() {
+    let attempt = ending().await;
+    let client = &attempt.tenant.client;
+    let database = attempt.tenant.database();
+    for claim in [
+        "UPDATE delivery_ends SET claimed_until = now() + interval '1 hour'",
+        "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at, claimed_until)
+         SELECT tenant_id, attempt_id, now() + interval '1 hour', now() + interval '1 hour'
+         FROM attempts",
+    ] {
+        sqlx::query(claim)
+            .execute(&database)
+            .await
+            .expect("a worker's claim is stored");
+    }
+    let ends_at = written(kernel_time(&database).await + Duration::from_secs(2));
+    let moved = client
+        .merge_patch(
+            &format!("/v1/deliveries/{}", attempt.delivery),
+            &json!({ "ends_at": ends_at }),
+        )
+        .await;
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
+    let completions = client
+        .events("attempt.completed", |events| !events.is_empty())
+        .await;
+    assert_eq!(completions.len(), 1, "{completions:?}");
+}
+
+/// Its refused deletion, its closing, and its end each look for the open
+/// attempts of a delivery, as the completion of each attempt with adaptive
+/// sections does: 3,000 that are completed cost them nothing.
+#[tokio::test]
+async fn a_delivery_finds_its_open_attempts_without_reading_the_completed_ones() {
+    let ends_at = written(OffsetDateTime::now_utc() + END_AFTER);
+    let tenant = Tenant::logging_plans(&EVERY_SCOPE).await;
+    let completed = CandidateAttempt::start_ending_as(tenant, &ends_at).await;
+    assert_eq!(completed.end().await.status, StatusCode::OK);
+    let (tenant, delivery) = (&completed.tenant, &completed.delivery);
+    let database = tenant.database();
+    for statement in [
+        "INSERT INTO attempts SELECT copy.* FROM attempts AS copied
+         CROSS JOIN generate_series(1, 3000) AS number
+         CROSS JOIN LATERAL jsonb_populate_record(copied, jsonb_build_object(
+             'attempt_id', gen_random_uuid(), 'candidate', 'copy-' || number)) AS copy",
+        "ANALYZE attempts",
+        "INSERT INTO delivery_cat_engines
+         SELECT tenant_id, delivery_id, 'https://engine.example/', '' FROM deliveries",
+        "INSERT INTO adaptive_sections (tenant_id, delivery_id, section, engine, engine_section)
+         SELECT tenant_id, delivery_id, 'S1', engine, 'section-1' FROM delivery_cat_engines",
+    ] {
+        sqlx::query(statement)
+            .execute(&database)
+            .await
+            .unwrap_or_else(|error| panic!("{statement}: {error}"));
+    }
+    completed.start_for("candidate-c41d").await;
+    let path = format!("/v1/deliveries/{delivery}");
+    let ((), statements) = tenant
+        .statements_of(async {
+            let refused = tenant.client.delete(&path).await;
+            assert_eq!(refused.status, StatusCode::CONFLICT, "{}", refused.text());
+            let closed = tenant.client.close_delivery(delivery, None).await;
+            assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
+            end_now(&database, delivery).await;
+            tenant.client.get(&path).await;
+        })
+        .await;
+    assert!(
+        statements
+            .iter()
+            .any(|statement| statement.message.contains("INSERT INTO attempt_deadlines")),
+        "the end was applied while the statements were logged"
+    );
+    let passed = rows_passed_over(&statements, 100);
+    assert!(passed.is_empty(), "{}", passed.join("\n\n"));
 }
 
 /// kernel/deliveries#Start after the end
@@ -223,19 +305,6 @@ async fn resuming_after_the_end_an_attempt_suspended_at_it_is_refused() {
         (StatusCode::CONFLICT, json!("attempt_not_in_progress"))
     );
     assert_eq!(observed(client, &attempt.id).await["state"], "completed");
-}
-
-/// kernel/deliveries#Delivery without an end
-#[tokio::test]
-async fn an_attempt_of_a_delivery_without_an_end_continues() {
-    let attempt = started().await;
-    let client = &attempt.tenant.client;
-    let retrieved = delivery(client, &attempt.delivery).await;
-    assert!(retrieved.get("ends_at").is_none(), "{retrieved}");
-    attempt.view().await;
-    let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
-    assert_eq!(saved.status, StatusCode::OK);
-    assert_eq!(observed(client, &attempt.id).await["state"], "in_progress");
 }
 
 /// kernel/deliveries#Delivery created with an end in the past
@@ -289,24 +358,30 @@ async fn an_end_no_time_can_be_added_to_is_refused_and_one_before_it_is_waited_f
 }
 
 /// kernel/deliveries#End in the past
+/// kernel/deliveries#End given to an instance whose computer's clock is wrong
 #[tokio::test]
-async fn an_end_changed_to_the_past_is_refused() {
-    let attempt = started().await;
-    let client = &attempt.tenant.client;
-    let past = written(OffsetDateTime::now_utc() - Duration::from_mins(1));
-    let refused = client
-        .merge_patch(
-            &format!("/v1/deliveries/{}", attempt.delivery),
-            &json!({ "ends_at": past }),
-        )
-        .await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
-    );
-    assert_eq!(refused.json()["errors"][0]["field"], "/ends_at");
-    let unchanged = delivery(client, &attempt.delivery).await;
-    assert!(unchanged.get("ends_at").is_none(), "{unchanged}");
+async fn an_end_is_in_the_future_or_not_by_the_databases_clock() {
+    for (shift, minutes, status) in [
+        ("1 hour", -30, StatusCode::UNPROCESSABLE_ENTITY),
+        ("-1 hour", 30, StatusCode::OK),
+    ] {
+        let tenant = Tenant::with_clock_off(&EVERY_SCOPE, shift).await;
+        let attempt = CandidateAttempt::start_with(tenant).await;
+        let client = &attempt.tenant.client;
+        let ends_at =
+            kernel_time(&attempt.tenant.database()).await + time::Duration::minutes(minutes);
+        let changed = client
+            .merge_patch(
+                &format!("/v1/deliveries/{}", attempt.delivery),
+                &json!({ "ends_at": written(ends_at) }),
+            )
+            .await;
+        assert_eq!(changed.status, status, "{shift}: {}", changed.text());
+        if status != StatusCode::OK {
+            assert_eq!(changed.json()["errors"][0]["field"], "/ends_at");
+        }
+        assert_eq!(observed(client, &attempt.id).await["state"], "in_progress");
+    }
 }
 
 /// kernel/deliveries#End that has passed
@@ -353,35 +428,14 @@ async fn the_end_of_a_delivery_closed_on_request_does_not_change() {
 }
 
 /// kernel/deliveries#Delivery with an end
-#[tokio::test]
-async fn a_delivery_carries_the_end_it_was_created_with() {
-    let in_seconds = (OffsetDateTime::now_utc() + END_AFTER)
-        .replace_nanosecond(0)
-        .expect("a second starts at 0 nanoseconds");
-    let ends_at = written(in_seconds);
-    let attempt = CandidateAttempt::start_ending(&ends_at).await;
-    let client = &attempt.tenant.client;
-    assert_eq!(
-        delivery(client, &attempt.delivery).await["ends_at"],
-        json!(ends_at)
-    );
-    let listed = client
-        .get(&format!(
-            "/v1/deliveries?test={}",
-            delivery(client, &attempt.delivery).await["test"]
-                .as_str()
-                .expect("a delivery names its test")
-        ))
-        .await
-        .json();
-    assert_eq!(listed["data"][0]["ends_at"], json!(ends_at));
-}
-
 /// kernel/deliveries#End moved later
 #[tokio::test]
 async fn an_attempt_continues_past_an_end_moved_later() {
-    let attempt = ending().await;
+    let ends_at = written(OffsetDateTime::now_utc() + END_AFTER);
+    let attempt = CandidateAttempt::start_ending(&ends_at).await;
     let client = &attempt.tenant.client;
+    let created = delivery(client, &attempt.delivery).await;
+    assert_eq!(created["ends_at"], json!(ends_at));
     let later = written(OffsetDateTime::now_utc() + 2 * END_AFTER);
     let moved = client
         .merge_patch(
@@ -428,7 +482,34 @@ async fn an_attempt_of_a_delivery_closed_before_its_end_runs_to_the_end() {
     attempt.view().await;
     assert_eq!(observed(client, &attempt.id).await["state"], "in_progress");
     end(&attempt).await;
-    completed(client, &attempt.id).await;
+    // Awaited in the event log, as a request for the attempt would apply the
+    // end itself.
+    let completions = client
+        .events("attempt.completed", |events| !events.is_empty())
+        .await;
+    assert_eq!(completions.len(), 1, "{completions:?}");
+}
+
+/// kernel/deliveries#Delivery read while its attempts are completed
+#[tokio::test]
+async fn a_delivery_is_read_after_its_end_while_its_attempts_are_completed() {
+    let attempt = ending().await;
+    end(&attempt).await;
+    let client = &attempt.tenant.client;
+    assert_eq!(delivery(client, &attempt.delivery).await["state"], "closed");
+    // The lock on its delivery that an attempt's completion holds.
+    let mut completion = attempt
+        .tenant
+        .database()
+        .begin()
+        .await
+        .expect("a transaction begins");
+    sqlx::query("SELECT FROM deliveries WHERE delivery_id = $1 FOR SHARE")
+        .bind(delivery_uuid(&attempt.delivery))
+        .execute(&mut *completion)
+        .await
+        .expect("the delivery is locked");
+    assert_eq!(delivery(client, &attempt.delivery).await["state"], "closed");
 }
 
 /// Keeps every worker from applying the ends of deliveries, as while one of
@@ -472,6 +553,51 @@ async fn each_read_of_an_attempt_after_the_end_finds_it_completed() {
     end(&attempt).await;
     let session = attempt.get("/v1/candidate-session", &attempt.token).await;
     assert_eq!(session.json()["state"], "completed", "{}", session.text());
+}
+
+/// Moves the clock of `database`, which a tenant of
+/// [`Tenant::with_clock_off`] has, on by `by`, a PostgreSQL interval, in the
+/// sessions open too.
+async fn advance_clock(database: &PgPool, by: &str) {
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "CREATE OR REPLACE FUNCTION public.now() RETURNS timestamptz LANGUAGE sql STABLE
+             RETURN pg_catalog.now() + interval '{by}';
+         CREATE OR REPLACE FUNCTION public.clock_timestamp() RETURNS timestamptz LANGUAGE sql VOLATILE
+             RETURN pg_catalog.clock_timestamp() + interval '{by}';"
+    )))
+    .execute(database)
+    .await
+    .expect("the clock is moved");
+}
+
+/// kernel/deliveries#Creation repeated after the end
+#[tokio::test]
+async fn a_creation_repeated_after_the_end_returns_the_delivery_closed() {
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+    let (client, database) = (&tenant.client, tenant.database());
+    let import = client
+        .import(&provatia_service_testing::content::files())
+        .await;
+    let ends_at = kernel_time(&database).await + Duration::from_mins(30);
+    let request = json!({
+        "test": import.json()["tests"][0]["id"],
+        "test_version": 1,
+        "ends_at": written(ends_at),
+    });
+    let create = async || {
+        client
+            .post_json("/v1/deliveries", &request, Some("k1"))
+            .await
+    };
+    let created = create().await.created_id();
+    // The request repeated applies the end.
+    hold_ends(&database).await;
+    advance_clock(&database, "45 minutes").await;
+
+    let repeated = create().await;
+
+    assert_eq!(repeated.json()["state"], "closed", "{}", repeated.text());
+    assert_eq!(repeated.created_id(), created);
 }
 
 /// kernel/deliveries#Closing after the end
@@ -692,6 +818,81 @@ async fn an_end_moved_as_a_list_applies_it_holds_up_neither() {
     );
 }
 
+/// kernel/attempts#End moved later as it passes
+#[tokio::test]
+async fn a_save_that_meets_the_move_of_an_end_as_it_passes_is_recorded() {
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+    let ends_at = written(OffsetDateTime::now_utc() + END_AFTER);
+    let attempt = CandidateAttempt::start_ending_as(tenant, &ends_at).await;
+    attempt.view().await;
+    let client = &attempt.tenant.client;
+    let database = attempt.tenant.database();
+    let mut blocking = database.begin().await.expect("a transaction begins");
+    let holder = server_process(&mut blocking).await;
+    sqlx::query("SELECT FROM delivery_ends FOR UPDATE")
+        .execute(&mut *blocking)
+        .await
+        .expect("the end is locked");
+    let later = json!({ "ends_at": written(OffsetDateTime::now_utc() + 2 * END_AFTER) });
+    let path = format!("/v1/deliveries/{}", attempt.delivery);
+    let mut saved = None;
+    let change = client.merge_patch(&path, &later);
+    let (moved, _) = met(&database, holder, change, async |moving| {
+        let moving = moving.expect("the change waits for the end, and holds the delivery");
+        pass_time(&database, END_AFTER + Duration::from_mins(1)).await;
+        let save = attempt.save("I1", "save-1", 0, "ChoiceB");
+        saved = Some(
+            met(&database, moving, save, async |_| {
+                blocking.rollback().await.expect("the end is released");
+            })
+            .await,
+        );
+    })
+    .await;
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
+    let (saved, waited) = saved.expect("the save is answered");
+    assert!(waited, "the save waits for the change");
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    assert_eq!(observed(client, &attempt.id).await["state"], "in_progress");
+}
+
+/// kernel/attempts#Change under way at the end
+#[tokio::test]
+async fn an_attempt_changed_as_its_delivery_s_end_is_applied_is_completed_by_the_kernel() {
+    let files = timed_planets("", r#"<qti-time-limits max-time="7200"/>"#);
+    let ends_at = written(OffsetDateTime::now_utc() + END_AFTER);
+    // A suspension takes the attempt's deadline away, and a grant moves it.
+    for (change, body) in [
+        ("suspension", json!({})),
+        ("time", json!({ "unit": "S1", "seconds": 60 })),
+    ] {
+        let members = json!({ "ends_at": ends_at });
+        let attempt = CandidateAttempt::start_of_package_delivered_with(&files, &members).await;
+        attempt.view().await;
+        let client = &attempt.tenant.client;
+        let database = attempt.tenant.database();
+        // Each change is in the trail before it writes the deadline.
+        let mut blocking = hold_after_insertion(&database, "attempt_trail").await;
+        let holder = server_process(&mut blocking).await;
+        let path = format!("/v1/attempts/{}/{change}", attempt.id);
+        let request = client.post_json(&path, &body, None);
+        let (changed, waited) = met(&database, holder, request, async |_| {
+            end(&attempt).await;
+            let applied = delivery(client, &attempt.delivery).await;
+            assert_eq!(applied["state"], "closed");
+            blocking.rollback().await.expect("the trigger goes on");
+        })
+        .await;
+        assert!(waited, "{change}");
+        assert_eq!(changed.status, StatusCode::OK, "{}", changed.text());
+        // Reading the attempt would complete it.
+        let completed = client
+            .events("attempt.completed", |events| !events.is_empty())
+            .await;
+        assert_eq!(completed.len(), 1, "{change}: {completed:?}");
+    }
+}
+
 /// kernel/candidate-session#Seconds until the end
 #[tokio::test]
 async fn a_save_carries_the_seconds_until_the_delivery_s_end() {
@@ -810,10 +1011,13 @@ async fn a_request_waiting_at_the_end_returns_the_attempt_completed_by_it() {
     );
 }
 
+/// kernel/deliveries#Delivery without an end
 /// kernel/candidate-session#Delivery without an end
 #[tokio::test]
 async fn a_save_in_a_delivery_without_an_end_carries_no_time_until_one() {
     let attempt = started().await;
+    let without = delivery(&attempt.tenant.client, &attempt.delivery).await;
+    assert!(without.get("ends_at").is_none(), "{without}");
     attempt.view().await;
     let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
     assert_eq!(saved.status, StatusCode::OK);

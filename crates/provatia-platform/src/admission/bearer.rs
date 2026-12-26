@@ -18,8 +18,9 @@ use crate::database::organization_transaction;
 use crate::examinations::entries::{self, Entry, EntryState};
 use crate::examinations::{self, Examination};
 use crate::id::OrganizationId;
-use crate::invigilation::interventions::PersistentIntervention;
+use crate::invigilation::interventions::{self, Cause};
 use crate::kernel::TenantError;
+use crate::records::Actor;
 use crate::safe_exam_browser::Hashes;
 use crate::state::ApiState;
 
@@ -192,9 +193,10 @@ pub(super) async fn refuse_outside_safe_exam_browser(
     };
     let suspended = async {
         let mut transaction = organization_transaction(state.pool(), organization).await?;
-        let of = (examination.id, entry.id, attempt);
+        let of = (entry.id, attempt);
+        let (cause, actor) = (Cause::OutsideSafeExamBrowser, Actor::AssessmentPlatform);
         let suspension =
-            PersistentIntervention::suspension(&mut transaction, organization, of).await?;
+            interventions::insert_for(&mut transaction, organization, of, cause, actor).await?;
         transaction.commit().await?;
         suspension.carry_out(&state.tenant(organization)).await
     }

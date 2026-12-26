@@ -288,6 +288,25 @@ async fn an_exchanged_question_gives_the_points_of_the_one_before_where_these_ar
     }
 }
 
+/// The version of an exchange stays its answer once a colleague has exchanged
+/// another question.
+#[tokio::test]
+async fn an_exchange_repeated_after_a_colleagues_is_answered_with_its_own_version() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let test = imported(&instance, &session, &package("")).await;
+    let new = item(&instance, &session, "Question 3").await;
+    for (place, version, key) in [
+        ("I1", 1, "first"),
+        ("I2", 2, "colleague"),
+        ("I1", 1, "first"),
+    ] {
+        let stated = json!([{ "place": place, "item": new }]);
+        let answer = exchange(&instance, &session, (&test, version), &stated, key).await;
+        let exchanged: Value = answer.json_with(StatusCode::CREATED);
+        assert_eq!(exchanged["version"], version + 1, "{key}");
+    }
+}
+
 /// An exchange that failed as it was recorded, repeated, is the version that
 /// the kernel stored first, though another request began from it meanwhile.
 #[tokio::test]

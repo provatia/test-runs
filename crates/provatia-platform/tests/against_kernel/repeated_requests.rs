@@ -68,7 +68,8 @@ impl Repeated {
         let ask = async || {
             let request = instance
                 .with_session(Method::POST, &path, session)
-                .header("Idempotency-Key", &key);
+                .header("Idempotency-Key", &key)
+                .header("If-Match", "*");
             let answer = match &body {
                 Some(body) => request.json(body),
                 None => request,

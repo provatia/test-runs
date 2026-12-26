@@ -3,11 +3,11 @@
 use std::cmp::Ordering;
 
 use provatia_qti::expression::{Equal, ToleranceMode, ToleranceValue};
-use provatia_qti::{Single, VariableValue, decimal};
+use provatia_qti::{Identifier, Single, VariableValue, decimal};
 
 use super::number::Number;
 use super::rounding::Rounding;
-use super::{Parameter, Scope, Variables, boolean};
+use super::{Parameter, Scope, Variables, boolean, parameter};
 use crate::unsupported::ItemSupportError;
 
 /// `qti-and` or `qti-or`.
@@ -149,6 +149,16 @@ impl Tolerance<Parameter<f64>> {
         } else {
             Tolerance::Relative(range)
         })
+    }
+
+    /// The variables that the `tolerance` names.
+    pub(super) fn variables(&self) -> Vec<&Identifier> {
+        match self {
+            Tolerance::Exact => vec![],
+            Tolerance::Absolute(range) | Tolerance::Relative(range) => {
+                parameter::variables([&range.lower, &range.upper])
+            }
+        }
     }
 
     /// The tolerance with its parameters' values, or `None` when a variable

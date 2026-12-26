@@ -333,6 +333,58 @@ test("the end of a part's time is told by its title until the candidate moves on
   ).toEqual([]);
 });
 
+/** player/shell#Question closed by the end of a time */
+test("the end of a time that leaves the candidate at a question it closed is told while that question is on screen", async () => {
+  const at = (item: string, state: ItemView["item_state"], seconds: number) =>
+    snapshotAt(item, {
+      item: { item, item_state: state, moves: movesWith({}) } as ItemView,
+      timers: [left(1800), left(seconds, "section")],
+    });
+  const ended = [STRINGS.ended("Warm-up")];
+  const notices = await placed(at("I1", "interacting", 1));
+  // The time runs out on the device before the kernel has said so.
+  expect(await after(notices, at("I1", "interacting", 0))).toEqual([]);
+  expect(await after(notices, at("I1", "closed", 0))).toEqual(ended);
+  expect(await after(notices, snapshotAt("I3"))).toEqual([]);
+  expect(await after(notices, at("I2", "closed", 0))).toEqual(ended);
+  // A question closed by its last submission has had time enough.
+  expect(await after(notices, at("I4", "closed", 900))).toEqual([]);
+});
+
+test("the minutes and the end of a question's own time are told by its number, in the locale's words", async () => {
+  const at = (number: number, ...timers: readonly RemainingTime[]) =>
+    snapshotAt(`I${String(number)}`, {
+      item: {
+        item: `I${String(number)}`,
+        number,
+        moves: movesWith({}),
+      } as ItemView,
+      timers,
+    });
+  const own = (identifier: string): RemainingTime => ({
+    unit: "item",
+    identifier,
+    title: "Answer: Mars",
+    seconds: 45,
+  });
+  const notices = await placed(at(1, own("I1")));
+  expect(told(notices)).toEqual(["1 minute left for question 1."]);
+  const next = {
+    ...at(2, own("I2")),
+    positionChange: "time_limit_elapsed",
+  } as const;
+  expect(await after(notices, next)).toEqual([
+    "The time for question 1 is up. What you had saved there is kept.",
+    "1 minute left for question 2.",
+  ]);
+  notices.locale = INDONESIAN;
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([
+    "Waktu untuk soal 1 habis. Jawaban Anda yang sudah tersimpan di sana tetap ada.",
+    "Tinggal 1 menit untuk soal 2.",
+  ]);
+});
+
 test("an answer refused to a question the candidate has left is told by its place until they move on", async () => {
   const notices = await placed();
   await after(notices, snapshotAt("I2"));
@@ -465,6 +517,69 @@ test.each([
     expect(told(notices).join()).toMatch(new RegExp(`^${text}`, "u"));
   },
 );
+
+/**
+ * player/shell#Move allowed once the minimum time has passed
+ * player/shell#End and next part allowed once the minimum time has passed
+ */
+test.each([
+  [
+    "move",
+    "You can go on in 45 seconds, not before.",
+    "You can go on now.",
+    "Sekarang Anda sudah bisa lanjut.",
+  ],
+  [
+    "test_part_end",
+    "You can go to the next part in 45 seconds, not before. Until then, you can go on with your answers.",
+    "You can go to the next part now.",
+    "Sekarang bagian berikutnya sudah bisa dibuka.",
+  ],
+  [
+    "test_end",
+    "You can end the test in 45 seconds, not before. Until then, you can go on with your answers.",
+    "You can end the test now.",
+    "Sekarang tes sudah bisa diakhiri.",
+  ],
+] as const)(
+  "%s: what a minimum time held back is told as allowed in the same notice once the seconds told have passed, and not before",
+  async (holds, until, now, nowInIndonesian) => {
+    const notices = await placed();
+    notices.minimumTimeHold = { holds, seconds: 44.2 };
+    await notices.updateComplete;
+    const [notice] = notices.shadowRoot?.querySelectorAll("p") ?? [];
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(told(notices)).toEqual([until]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(told(notices)).toEqual([now]);
+    expect(notices.shadowRoot?.querySelector("p")).toBe(notice);
+    notices.locale = INDONESIAN;
+    await notices.updateComplete;
+    expect(told(notices)).toEqual([nowInIndonesian]);
+    notices.minimumTimeHold = { holds, seconds: 44.2 };
+    notices.locale = ENGLISH;
+    await notices.updateComplete;
+    expect(told(notices)).toEqual([until]);
+  },
+);
+
+/** player/shell#Attempt suspended while a minimum time holds */
+test("a minimum time stands still while the attempt is suspended, and one that has passed stays so", async () => {
+  const notices = await placed();
+  notices.minimumTimeHold = { holds: "move", seconds: 45 };
+  await notices.updateComplete;
+  await vi.advanceTimersByTimeAsync(40_000);
+  await after(notices, snapshotAt("I1", { state: "suspended" }));
+  await vi.advanceTimersByTimeAsync(60_000);
+  const until = STRINGS.moveAfterMinimumTime(45, "second");
+  expect(await after(notices, snapshotAt("I1"))).toEqual([until]);
+  await vi.advanceTimersByTimeAsync(45_000);
+  expect(told(notices)).toEqual([until]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(told(notices)).toEqual([STRINGS.moveAllowed]);
+  await after(notices, snapshotAt("I1", { state: "suspended" }));
+  expect(await after(notices, snapshotAt("I1"))).toEqual([STRINGS.moveAllowed]);
+});
 
 /** player/shell#First question of a linear part */
 test("the candidate is told that they cannot come back to a question, in both languages", async () => {

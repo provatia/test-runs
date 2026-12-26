@@ -51,8 +51,17 @@ pub(crate) fn rules(
 /// next (section 2.5). A rule sets an outcome to its expression's value when
 /// that value has the outcome's declared cardinality and base type, and to
 /// NULL otherwise. A run that spends its work ([`Work`]) leaves the session
-/// as it was, but for saying that it stopped (interpretation INT-054).
+/// as it was, but for saying that it stopped (interpretation INT-054). An
+/// annulled item runs none of its rules, and its scores rest on no processing
+/// that stopped.
 pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
+    if let Some(scores) = content.annulled_scores() {
+        session.outcomes = session.outcome_defaults(content);
+        session.outcomes.extend(scores.clone());
+        session.completion_status = session.starting_status();
+        session.stopped_processing = None;
+        return;
+    }
     let (outcomes, completion_status) = (session.outcomes.clone(), session.completion_status);
     if !content.item().is_adaptive() {
         session.outcomes = session.outcome_defaults(content);
@@ -140,7 +149,7 @@ fn add(
             Rule::LookupOutcomeValue {
                 identifier: declaration.identifier.clone(),
                 expression: expression(&lookup.expression)?,
-                table: LookupTable::of(declaration)?,
+                table: item.tables.lookups.of(declaration, LookupTable::of)?,
             }
         }
         ResponseRule::ExitResponse => Rule::Exit,
@@ -162,9 +171,6 @@ fn outcome<'i>(
     item: &ItemScope<'i>,
     identifier: &Identifier,
 ) -> Result<&'i OutcomeDeclaration, ItemSupportError> {
-    if *identifier == *COMPLETION_STATUS {
-        return Err(ItemSupportError::NoLookupTable(identifier.clone()));
-    }
     item.outcome(identifier)
         .ok_or_else(|| ItemSupportError::UndeclaredVariable(identifier.clone()))
 }

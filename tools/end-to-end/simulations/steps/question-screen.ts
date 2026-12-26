@@ -17,14 +17,14 @@ export async function detailsRun(
   page: Page,
   details: readonly string[],
 ): Promise<void> {
+  const start = page.getByRole("button", { name: "Start" });
   await runs.run("details before start", async () => {
-    const start = page.getByRole("button", { name: "Start" });
     await expect(start).toBeVisible();
     for (const detail of details) {
       await expect(page.getByText(detail).first()).toBeVisible();
     }
-    await start.click();
   });
+  await start.click();
 }
 
 /**
@@ -101,16 +101,45 @@ export async function answerStatements(
 
 /**
  * The run "recording plays once": the recording of the question shown, which
- * starts by itself, offers no second play once it has ended.
+ * starts by itself, may be paused, and offers no second play once it has ended.
  */
 export async function playsOnceRun(runs: Runs, page: Page): Promise<void> {
   await runs.run("recording plays once", async () => {
     await expect(page.getByText(/Plays\s*1\s*\/\s*1/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute(
       "aria-disabled",
       "true",
       { timeout: 20_000 },
     );
+  });
+}
+
+/** The run "volume": the recording of the question shown has a volume to set. */
+export async function volumeRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("volume", () =>
+    expect(page.getByRole("slider", { name: /^Volume/ })).toBeVisible(),
+  );
+}
+
+/**
+ * The run "flag a question": the question shown, the one of `number`, is
+ * flagged, and the list of the questions says so.
+ */
+export async function flagRun(
+  runs: Runs,
+  page: Page,
+  number: number,
+): Promise<void> {
+  await runs.run("flag a question", async () => {
+    await page.getByRole("button", { name: "Flag" }).click();
+    await place(page).click();
+    await expect(
+      page.getByRole("button", {
+        name: new RegExp(`^Question ${String(number)}, .*\\bflagged\\b`),
+      }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 }
 
@@ -167,6 +196,17 @@ export async function beforeEndRuns(
     await expect(endControl(page)).toHaveCount(0);
   });
   await page.getByRole("button", { name: "Back to the questions" }).click();
+}
+
+/**
+ * The run "word count": the box of the question shown, in which the candidate
+ * writes "Mars has  two moons", counts its 4 words.
+ */
+export async function wordCountRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("word count", async () => {
+    await page.getByRole("textbox").fill("Mars has  two moons");
+    await expect(page.getByText(/\b4 words\b/).first()).toBeVisible();
+  });
 }
 
 /**

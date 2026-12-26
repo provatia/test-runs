@@ -11,7 +11,6 @@ use provatia_platform::marking::{self, NewResponse, ResponseState};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
-use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, wait_for_locks};
@@ -80,6 +79,14 @@ async fn compute(instance: &Instance, session: &str, examination: &str) -> Answe
 #[tokio::test]
 async fn cohort_scores_are_not_computed_again_while_an_attempt_awaits_a_mark() {
     let (instance, session, examination) = closed_awaiting_marks().await;
+    // The one is marked, and the kernel does not hold its scores yet.
+    sqlx::query(
+        "UPDATE responses SET state = 'settling', scores_due_at = now() WHERE attempt_id = $1",
+    )
+    .bind(ATTEMPTS[0])
+    .execute(&instance.database.pool)
+    .await
+    .expect("the scores of one wait");
     let refused = compute(&instance, &session, &examination).await;
     let problem: Value = refused.json();
     assert_eq!(
@@ -107,9 +114,8 @@ async fn cohort_scores_are_not_computed_again_while_a_computation_is_at_work() {
         .expect("the responses are settled");
     sqlx::query(
         "INSERT INTO cohort_computations (organization_id, examination_id, running_until)
-         SELECT organization_id, examination_id, $1 + interval '1 minute' FROM examinations",
+         SELECT organization_id, examination_id, now() + interval '1 minute' FROM examinations",
     )
-    .bind(OffsetDateTime::now_utc())
     .execute(pool)
     .await
     .expect("a computation at work");
@@ -120,8 +126,7 @@ async fn cohort_scores_are_not_computed_again_while_a_computation_is_at_work() {
         (StatusCode::CONFLICT, &json!("cohort_scoring_in_progress"))
     );
 
-    sqlx::query("UPDATE cohort_computations SET running_until = $1 - interval '1 second'")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE cohort_computations SET running_until = now() - interval '1 second'")
         .execute(pool)
         .await
         .expect("the computation ended without its instance");
@@ -137,6 +142,7 @@ async fn cohort_scores_are_not_computed_again_while_a_computation_is_at_work() {
     assert_eq!(queued, 1);
 }
 
+// platform/cohort-scoring#Nothing to compute
 #[tokio::test]
 async fn cohort_scores_are_not_computed_for_an_examination_that_states_none() {
     let (instance, session, examination) = closed_awaiting_marks().await;

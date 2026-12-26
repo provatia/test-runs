@@ -21,7 +21,7 @@ packages/kernel-client 1
 packages/attempt-controller 1
 packages/player-components 1
 packages/player 1
-packages/candidate-interface 2
+packages/candidate-interface 1
 packages/staff-interface 10
 crates/provatia-kernel-client 1
 crates/provatia-lti-tool 1

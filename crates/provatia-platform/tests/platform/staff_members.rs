@@ -6,7 +6,6 @@
 
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
-use provatia_platform::id::OrganizationId;
 use provatia_platform::staff::totp::{self, DIGITS};
 use provatia_platform::staff::{self, ChangeError, StaffMemberChange};
 use reqwest::header::{SET_COOKIE, WWW_AUTHENTICATE};
@@ -18,16 +17,8 @@ use crate::instance::{
 };
 use crate::support::{
     KERNEL, audit_trail, move_codes_back, signed_in, staff_member_id, stored_hash,
+    transaction_of_the_organization,
 };
-
-/// The one organisation of `instance`.
-async fn organization_of(instance: &Instance) -> OrganizationId {
-    let organization: uuid::Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
-        .fetch_one(&instance.database.pool)
-        .await
-        .expect("the organisation");
-    OrganizationId::from(organization)
-}
 
 /// The answer to the creation by the staff session `session` of the staff
 /// member `email_address`, an invigilator.
@@ -180,6 +171,51 @@ async fn an_administrator_creates_lists_retrieves_and_changes_a_staff_member() {
     );
 }
 
+/// platform/staff#Search by email address and by name
+#[tokio::test]
+async fn staff_members_are_listed_by_the_start_of_their_name_or_address_a_page_at_a_time() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    for (display_name, email_address) in [
+        ("Sari Dewi", "s.dewi@example.org"),
+        ("Budi Santoso", "sari.b@example.org"),
+        ("Ani Sari", "ani@example.org"),
+    ] {
+        let created = instance
+            .post(
+                "/v1/staff-members",
+                &session,
+                &json!({
+                    "email_address": email_address,
+                    "display_name": display_name,
+                    "roles": ["marker"],
+                }),
+            )
+            .await;
+        assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
+    }
+    let list = async |page: &str| {
+        let path = format!("/v1/staff-members?starts_with=SARI{page}");
+        instance.get(&path, &session).await.json::<Value>()
+    };
+
+    let whole = list("").await;
+    let first = list("&limit=1").await;
+    let cursor = first["next_cursor"].as_str().expect("a second page");
+    let second = list(&format!("&limit=1&cursor={cursor}")).await;
+
+    let names = |page: &Value| -> Vec<Value> {
+        let members = page["data"].as_array().expect("a page");
+        members
+            .iter()
+            .map(|member| member["display_name"].clone())
+            .collect()
+    };
+    assert_eq!(names(&whole), ["Sari Dewi", "Budi Santoso"]);
+    assert_eq!(names(&first), ["Sari Dewi"]);
+    assert_eq!(names(&second), ["Budi Santoso"]);
+    assert_eq!(second["next_cursor"], Value::Null);
+}
+
 #[tokio::test]
 async fn a_patch_that_gives_what_is_held_changes_nothing_and_leaves_no_record() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -262,7 +298,7 @@ async fn an_email_address_another_organization_has_in_another_case_is_refused() 
 #[tokio::test]
 async fn a_changed_email_address_ends_the_sessions_and_signs_in_with_the_same_password() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
-    let organization = organization_of(&instance).await;
+    let (_, organization) = transaction_of_the_organization(&instance).await;
     let invitation = instance
         .invite(organization, "ani@example.org", &[Role::Marker])
         .await;
@@ -305,6 +341,48 @@ async fn a_changed_email_address_ends_the_sessions_and_signs_in_with_the_same_pa
     assert_eq!(earlier.status(), StatusCode::UNAUTHORIZED);
     ani.email_address = "ani.w@example.org".to_owned();
     instance.signed_in(&ani).await;
+}
+
+/// platform/staff#Sign-in under way as the address changes
+#[tokio::test]
+async fn a_sign_in_that_a_change_of_its_address_overtakes_is_refused() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let (_, organization) = transaction_of_the_organization(&instance).await;
+    let invitation = instance
+        .invite(organization, "ani@example.org", &[Role::Marker])
+        .await;
+    let ani = instance.enroll(&invitation, "ani@example.org").await;
+    move_codes_back(&instance, "ani@example.org").await;
+    let id = staff_member_id(&instance, "ani@example.org").await;
+    let pool = &instance.database.pool;
+    // The change waits for the staff member first. The sign-in, which found
+    // them by the address they still have, waits behind it.
+    let mut held = pool.begin().await.expect("a transaction");
+    sqlx::query(
+        "SELECT FROM staff_members WHERE email_address = 'ani@example.org' FOR NO KEY UPDATE",
+    )
+    .execute(&mut *held)
+    .await
+    .expect("the staff member is locked");
+
+    let path = format!("/v1/staff-members/{id}");
+    let address = json!({ "email_address": "ani.w@example.org" });
+    let code = ani.code(0);
+    let (changed, (overtaken, ())) =
+        tokio::join!(instance.patch(&path, &session, &address), async {
+            wait_for_locks(pool, 1).await;
+            tokio::join!(
+                instance.sign_in("ani@example.org", PASSWORD, &code),
+                async {
+                    wait_for_locks(pool, 2).await;
+                    held.commit().await.expect("the lock is given back");
+                }
+            )
+        });
+
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    assert_eq!(overtaken.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(overtaken.json::<Value>()["code"], "sign_in_failed");
 }
 
 /// platform/staff#Address mistyped in an invitation
@@ -408,6 +486,37 @@ async fn an_invitation_used_72_hours_and_1_minute_after_it_was_issued_is_refused
         r#"Bearer realm="sign_in_link", error="invalid_token""#
     );
     assert!(stored_hash(&instance, "ani@example.org").await.is_none());
+}
+
+/// Each locks the staff member first, so that neither is ended for the other.
+#[tokio::test]
+async fn a_link_used_while_a_reset_takes_it_back_waits_and_is_refused() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let created: Value = create(&instance, &session, "ani@example.org").await.json();
+    let secret = invitation_secret(&created);
+    let id = created["staff_member"]["id"].as_str().expect("an id");
+    let pool = &instance.database.pool;
+    // The reset has changed the staff member, and waits before the link.
+    let mut counts = pool.begin().await.expect("a transaction");
+    sqlx::query("LOCK TABLE sign_in_counts IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *counts)
+        .await
+        .expect("the counts are locked");
+
+    let path = format!("/v1/staff-members/{id}/reset");
+    let (reset, (used, ())) = tokio::join!(instance.post(&path, &session, None), async {
+        wait_for_locks(pool, 1).await;
+        tokio::join!(
+            instance.set_password(&secret, "lima belas huruf saja"),
+            async {
+                wait_for_locks(pool, 2).await;
+                counts.commit().await.expect("the lock is given back");
+            }
+        )
+    });
+
+    assert_eq!(reset.status(), StatusCode::OK, "{}", reset.text());
+    assert_eq!(used.status(), StatusCode::UNAUTHORIZED, "{}", used.text());
 }
 
 /// platform/staff#Administrator with another telephone
@@ -766,12 +875,9 @@ async fn a_removal_and_an_activation_at_once_leave_one_of_them_whole() {
     for removal_first in [true, false] {
         let (instance, session) = signed_in(&[Role::Administrator]).await;
         let ani = deactivated(&instance, &session).await;
-        let organization = organization_of(&instance).await;
+        let (mut first, organization) = transaction_of_the_organization(&instance).await;
         let id = ani.parse().expect("an identifier");
         let pool = &instance.database.pool;
-        let mut first = organization_transaction(pool, organization)
-            .await
-            .expect("a transaction of the organisation");
         let changed = if removal_first {
             staff::remove_name(&mut first, organization, id)
                 .await

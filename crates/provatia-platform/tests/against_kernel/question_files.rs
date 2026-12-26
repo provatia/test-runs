@@ -10,6 +10,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, Instance, SendChecked};
+use crate::questions::{created, red_planet};
 use crate::support::{SCOPES, Unserved, signed_in, signed_in_to};
 
 /// The content security policy of every answer of the API.
@@ -97,6 +98,19 @@ async fn files_stored_in_one_root_are_read_as_what_they_are_and_by_no_other_orga
     let refused = store(&instance, &other, &query, MARS, "picture").await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(refused.json::<Value>()["errors"][0]["field"], "/root");
+}
+
+/// platform/audit#Document of a question asked for as a file
+#[tokio::test]
+async fn the_document_of_a_question_is_no_file() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let question = created(&instance, &session, &red_planet()).await;
+    let member = |name: &str| question[name].as_str().expect("a text").to_owned();
+
+    let document = file(&instance, &session, &member("root"), &member("path")).await;
+
+    assert_eq!(document.status(), StatusCode::NOT_FOUND);
+    assert_eq!(document.json::<Value>()["code"], "not_found");
 }
 
 /// An imported package may hold a drawing with a script, or a page: a browser

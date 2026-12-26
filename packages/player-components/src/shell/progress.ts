@@ -4,7 +4,7 @@ import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { FLOATING } from "@provatia/tokens/parts/floating";
 import { FOCUS } from "@provatia/tokens/parts/focus";
-import { moveFocus } from "@provatia/tokens/presses";
+import { ignoreSecondPress, moveFocus } from "@provatia/tokens/presses";
 import { adoptStyles, css, html, nothing, type PropertyValues } from "lit";
 
 import { FlagItemEvent } from "../events.js";
@@ -129,6 +129,9 @@ export class ProvatiaProgress extends LocalizedElement {
         min-width: 0;
         overflow-wrap: anywhere;
         text-wrap: balance;
+      }
+      [part="flag"] {
+        flex: none;
       }
       [part="tally"] {
         font-weight: var(--provatia-semantic-font-weight-body);
@@ -388,6 +391,8 @@ export class ProvatiaProgress extends LocalizedElement {
     } else if (!this.busy) {
       this.#close();
       this.dispatchEvent(event);
+      // The list stood over the question, on a choice of which it would fall.
+      ignoreSecondPress();
     }
   }
 
@@ -483,6 +488,7 @@ export class ProvatiaProgress extends LocalizedElement {
         aria-pressed=${isFlagged ? "true" : "false"}
         @click=${() => {
           this.dispatchEvent(new FlagItemEvent(position, !isFlagged));
+          ignoreSecondPress();
         }}
       >
         <svg class="provatia-icon" viewBox="0 0 20 20" aria-hidden="true">

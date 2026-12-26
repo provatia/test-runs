@@ -13,8 +13,8 @@ use serde_json::Value;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::ContentKind;
 use super::endpoints::{Content, content_object, missing};
-use super::{ContentKind, previews};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
@@ -92,11 +92,6 @@ pub(crate) async fn update(
         .get_tagged_content(&content)
         .await
         .map_err(|error| missing(&error, &content))?;
-    if previews::is_name(&held.value.qti_identifier) {
-        return Err(ApiError::not_found(format!(
-            "{content} is the item of a preview"
-        )));
-    }
     let read = Content::new(kind, held.value);
     if_match.check(&EntityTag::of::<UpdateContent>(&read))?;
     let topic = match topic {

@@ -1,7 +1,8 @@
 //! The release of results to candidates: which entries of a closed
-//! examination a release takes, and what the kernel is asked before the
-//! first, after which candidates review their attempts. The module owns no
-//! table.
+//! examination a release takes, what the kernel is asked before the first,
+//! after which candidates review their attempts, and which entries the
+//! assessment platform releases as work of the kind [`Kind::Releases`]. The
+//! module owns no table.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -10,15 +11,18 @@ use axum::extract::State;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{InvalidField, Members, json_pointer, member};
 use provatia_kernel_client::{
-    AttemptId, Client, DeliveryId, ProblemCode, RequestError, ReviewPolicy, UpdateDelivery,
+    AttemptId, Client, DeliveryId, DeliveryState, ProblemCode, RequestError, ReviewPolicy,
+    UpdateDelivery,
 };
 use serde::Serialize;
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::endpoints::published_or_closed;
 use super::ranks;
+use super::right_answers::{self, RightAnswers};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorized};
@@ -26,15 +30,18 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::cohort_scoring;
+use crate::content::readings;
+use crate::database::read_time;
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
 use crate::examinations::{self, CandidatesRead, ExaminationState};
-use crate::id::{EntryId, ExaminationId};
-use crate::kernel::REQUESTS_AT_ONCE;
-use crate::kernel::{Tenant, TenantError};
+use crate::id::{EntryId, ExaminationId, OrganizationId};
+use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
 use crate::marking;
+use crate::notifications::Subject;
+use crate::queue::Kind;
 use crate::records::event_type::EventType;
-use crate::records::{AuditRecord, Event};
+use crate::records::{self, Actor, AuditRecord, Event};
 use crate::state::ApiState;
 
 /// The entries of an examination that have made an attempt, but those whose
@@ -48,8 +55,8 @@ struct Attempted {
     /// How many attempts of the entries that are not withdrawn are completed
     /// and have a result that is not cancelled.
     results: usize,
-    /// How many such results, those of withdrawn entries among them, have an
-    /// item that was not rescored.
+    /// How many such results, those of withdrawn entries among them, a
+    /// rescoring could not score again, or an item of them.
     not_rescored: usize,
 }
 
@@ -73,7 +80,8 @@ async fn attempted(
         },
     )
     .await?;
-    let every = entries::list_attempts_of_examination(transaction, examination).await?;
+    let ids: Vec<EntryId> = entries.iter().map(|entry| entry.id).collect();
+    let every = entries::list_attempts_of_each(transaction, &ids).await?;
     // A withdrawn entry, as one moved to a make-up examination, is neither
     // released nor named (`specs/platform/results-release` "Release").
     let withdrawn: HashSet<EntryId> = entries
@@ -129,7 +137,8 @@ async fn attempted(
 /// names, of `tenant`, does not release: revokes the candidate session tokens
 /// of each of `attempts`, all those of its delivery, and then gives the
 /// delivery its review policy as [`open_review_policy`] does, so that a review
-/// needs a token issued after the release.
+/// needs a token issued after the release. An attempt that the kernel no
+/// longer holds has none.
 ///
 /// # Errors
 ///
@@ -137,14 +146,14 @@ async fn attempted(
 /// request to it. Asked again, the kernel does what it did not do.
 async fn open_reviews(
     tenant: &Tenant,
-    of: (ExaminationId, &DeliveryId, bool),
+    of: (ExaminationId, &DeliveryId),
     attempts: Vec<AttemptId>,
 ) -> Result<Option<CandidatesRead>, TenantError> {
     let client = tenant.client().await?;
     stream::iter(attempts)
-        .map(async |attempt| client.revoke_candidate_session_tokens(&attempt).await)
+        .map(async |attempt| if_held(client.revoke_candidate_session_tokens(&attempt).await))
         .buffer_unordered(REQUESTS_AT_ONCE)
-        .try_collect::<()>()
+        .try_for_each(async |_| Ok(()))
         .await?;
     open_review_policy(tenant, of).await
 }
@@ -159,9 +168,9 @@ async fn open_reviews(
 /// read, so that one that arrives after the other, its answer lost, changes
 /// nothing. A release commits only while its candidates still read what this
 /// returned, under a lock of the examination, and calls this again when they
-/// do not: the policy it gave may be the last the kernel took. `closed` says
-/// that the delivery is closed, though the examination may not be recorded
-/// as closed yet.
+/// do not: the policy it gave may be the last the kernel took. The kernel says
+/// whether the delivery is closed, since the examination is recorded as closed
+/// only later. A delivery deleted since has no attempt left to review.
 ///
 /// # Errors
 ///
@@ -169,21 +178,24 @@ async fn open_reviews(
 /// request to it.
 pub(crate) async fn open_review_policy(
     tenant: &Tenant,
-    (examination, delivery, closed): (ExaminationId, &DeliveryId, bool),
+    (examination, delivery): (ExaminationId, &DeliveryId),
 ) -> Result<Option<CandidatesRead>, TenantError> {
     let client = tenant.client().await?;
     loop {
-        let tag = client.get_tagged_delivery(delivery).await?.tag;
+        let held = if_held(client.get_tagged_delivery(delivery).await)?;
         let found = tenant
             .read(async |transaction| examinations::load(transaction, examination).await)
             .await?;
         let Some(found) = found else {
             return Ok(None);
         };
-        let closed = closed || found.state == ExaminationState::Closed;
-        let policy = review_policy(found.settings.candidates_read, closed);
-        match set_review_policy(client, delivery, policy, &tag).await {
-            Ok(()) => return Ok(Some(found.settings.candidates_read)),
+        let read = found.settings.candidates_read;
+        let Some(held) = held else {
+            return Ok(Some(read));
+        };
+        let policy = review_policy(read, held.value.state == DeliveryState::Closed);
+        match if_held(set_review_policy(client, delivery, policy, &held.tag).await) {
+            Ok(_) => return Ok(Some(read)),
             // Changed since, as by another release.
             Err(error) if error.is_refused_with(&ProblemCode::PreconditionFailed) => {}
             Err(error) => return Err(error.into()),
@@ -196,7 +208,7 @@ pub(crate) async fn open_review_policy(
 /// it is `closed`, so that no candidate still answering learns them from one
 /// who has finished (`specs/platform/results-release` "Solutions after the
 /// close").
-pub(crate) const fn review_policy(candidates_read: CandidatesRead, closed: bool) -> ReviewPolicy {
+const fn review_policy(candidates_read: CandidatesRead, closed: bool) -> ReviewPolicy {
     match candidates_read {
         CandidatesRead::Nothing | CandidatesRead::Score => ReviewPolicy::None,
         CandidatesRead::ScoreResponsesAndSolutions if closed => ReviewPolicy::ResponsesAndSolutions,
@@ -206,9 +218,8 @@ pub(crate) const fn review_policy(candidates_read: CandidatesRead, closed: bool)
     }
 }
 
-/// Gives `delivery`, as it was at the tag `if_match`, or whatever it is with
-/// [`ANY_TAG`](provatia_kernel_client::ANY_TAG), the review policy `policy`.
-pub(crate) async fn set_review_policy(
+/// Gives `delivery`, as it was at the tag `if_match`, the review policy `policy`.
+async fn set_review_policy(
     client: &Client,
     delivery: &DeliveryId,
     policy: ReviewPolicy,
@@ -222,6 +233,106 @@ pub(crate) async fn set_review_policy(
         .update_delivery(delivery, &update, if_match)
         .await
         .map(drop)
+}
+
+/// Releases the entries of `tenant` that await it of the assessment platform:
+/// of an examination whose results are released as each attempt is completed,
+/// those that were withdrawn then and are no longer, and of one whose
+/// candidates may cancel a result, those not chosen by its close.
+///
+/// # Errors
+///
+/// As [`Tenant::each`].
+pub async fn release_due(tenant: &Tenant) -> Result<(), TenantError> {
+    let awaiting = tenant.read(examinations::list_awaiting_release).await?;
+    tenant
+        .each(
+            Kind::Releases,
+            awaiting,
+            ToString::to_string,
+            release_awaiting,
+        )
+        .await
+}
+
+/// Releases the entries of `examination` that await it, once the kernel has
+/// given its delivery the review policy of a first release. A change of what
+/// its candidates read meanwhile leaves them to the next run.
+async fn release_awaiting(tenant: &Tenant, examination: &ExaminationId) -> Result<(), TenantError> {
+    let (organization, examination) = (tenant.organization, *examination);
+    let mut transaction = tenant.begin().await?;
+    let first = entries::load_first_release(&mut transaction, examination)
+        .await?
+        .is_none();
+    let found = examinations::load(&mut transaction, examination).await?;
+    transaction.commit().await?;
+    let Some(found) = found else {
+        return Ok(());
+    };
+    let of = found
+        .delivery
+        .as_ref()
+        .filter(|_| first)
+        .map(|delivery| (examination, delivery));
+    let opened = match of {
+        Some(of) => open_review_policy(tenant, of).await?,
+        None => None,
+    };
+    let mut transaction = tenant.begin().await?;
+    let locked = examinations::lock(&mut transaction, examination).await?;
+    if let Some(of) = of
+        && locked.map(|locked| locked.settings.candidates_read) != opened
+    {
+        transaction.commit().await?;
+        open_review_policy(tenant, of).await?;
+        return Ok(());
+    }
+    let awaiting = entries::list_unreleased(&mut transaction, examination).await?;
+    let released = entries::update_released(&mut transaction, &awaiting, None).await?;
+    write(&mut transaction, organization, examination, &released).await?;
+    ranks::update_due(&mut transaction, examination).await?;
+    transaction.commit().await?;
+    let released = released.into_iter().map(Subject::Entry).collect();
+    tenant.database.notify_committed(released);
+    Ok(())
+}
+
+/// When [`release_due`] is due for the organisation `transaction` acts for:
+/// now, while an entry awaits it.
+pub(crate) async fn load_due(
+    transaction: &mut PgConnection,
+) -> Result<Option<OffsetDateTime>, sqlx::Error> {
+    if examinations::load_any_awaiting_release(&mut *transaction).await? {
+        read_time(transaction).await.map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+/// Records that the assessment platform released `released`, entries of
+/// `examination`, of `organization`.
+pub(super) async fn write(
+    transaction: &mut PgConnection,
+    organization: OrganizationId,
+    examination: ExaminationId,
+    released: &[EntryId],
+) -> Result<(), sqlx::Error> {
+    if released.is_empty() {
+        return Ok(());
+    }
+    let event = Event {
+        kind: EventType::ResultsReleased,
+        resource: examination.to_string(),
+        state: json!({ "entries": released }),
+    };
+    records::write(
+        transaction,
+        organization,
+        Actor::AssessmentPlatform,
+        &[],
+        &[event],
+    )
+    .await
 }
 
 /// The entries one request names at most.
@@ -407,11 +518,17 @@ pub(crate) struct ReleaseCounts {
     /// documents holds.
     #[schema(minimum = 0)]
     results: usize,
-    /// The results, but those cancelled, with an item that kept its score in a
-    /// rescoring that could not score it again, which the list of results
-    /// names with `not_rescored`.
+    /// The results, but those cancelled, that a rescoring could not score
+    /// again, or an item of them, which the list of results names with
+    /// `not_rescored`.
     #[schema(minimum = 0)]
     not_rescored: usize,
+    /// The questions of the closed examination answered right least often, the
+    /// least first, whose keys staff check before they release the results:
+    /// none once every result is released, nor until they are counted, a while
+    /// after the close and after each rescoring.
+    #[schema(max_items = 3)]
+    least_right: Vec<RightAnswers>,
 }
 
 #[utoipa::path(
@@ -422,8 +539,11 @@ pub(crate) struct ReleaseCounts {
     summary = "Count what a release would release",
     description = "How many entries of the examination a release of every entry whose results are final would \
                    release, and which, how many it would leave out, and how many are released already, of those \
-                   that have made an attempt; how many results the examination has; and in how many of them a \
-                   rescoring left the score of an item as it was.",
+                   that have made an attempt; how many results the examination has; in how many of them a \
+                   rescoring left the score of an item as it was; and, while a result is not released, the three \
+                   questions answered right least often. The answer to a request with `content:read` as well names \
+                   each of these and, where it has one right option, that one and the wrong one chosen most, and \
+                   is then recorded as `content.read` of the version of the test.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The counts", body = ReleaseCounts),
@@ -431,20 +551,19 @@ pub(crate) struct ReleaseCounts {
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
 )]
 pub(crate) async fn count(
-    State(pool): State<PgPool>,
+    State(state): State<ApiState>,
     authenticated: Authenticated,
     PathId(examination): PathId<ExaminationId>,
 ) -> Result<Json<ReleaseCounts>, ApiError> {
-    let (mut transaction, _) = authorized(
-        &pool,
+    let (mut transaction, held) = authorized(
+        state.pool(),
         authenticated.organization(),
         authenticated.actor(),
         Scope::ResultsRead,
     )
     .await?;
-    found(&mut transaction, examination).await?;
+    let found = found(&mut transaction, examination).await?;
     let attempted = attempted(&mut transaction, examination).await?;
-    transaction.commit().await?;
     let unreleased = |entries: &[Entry]| {
         entries
             .iter()
@@ -458,6 +577,21 @@ pub(crate) async fn count(
         .map(|entry| entry.id)
         .collect();
     let (releasable, not_final) = (releasable_entries.len(), unreleased(&attempted.not_final));
+    let mut least_right = Vec::new();
+    if releasable + not_final > 0 {
+        least_right = right_answers::list_least_right(&mut transaction, examination).await?;
+    }
+    transaction.commit().await?;
+    if !held.contains(&Scope::ContentRead) {
+        least_right = least_right
+            .into_iter()
+            .filter_map(RightAnswers::without_question)
+            .collect();
+    }
+    if least_right.iter().any(RightAnswers::names_key) {
+        let (test, version) = found.settings.tested();
+        readings::record(&state, &authenticated, Scope::ResultsRead, (&test, version)).await?;
+    }
     Ok(Json(ReleaseCounts {
         releasable,
         releasable_entries,
@@ -465,6 +599,7 @@ pub(crate) async fn count(
         released: attempted.releasable.len() + attempted.not_final.len() - releasable - not_final,
         results: attempted.results,
         not_rescored: attempted.not_rescored,
+        least_right,
     }))
 }
 
@@ -535,7 +670,7 @@ pub(crate) async fn release(
         tenant.client_in(&mut transaction).await?;
     }
     transaction.commit().await?;
-    let of = (examination, &delivery, true);
+    let of = (examination, &delivery);
     let opened = if first {
         open_reviews(&tenant, of, attempts).await?
     } else {

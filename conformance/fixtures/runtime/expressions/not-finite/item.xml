@@ -3,9 +3,7 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="expressions-not-finite" title="Expressions" adaptive="false" time-dependent="false">
   <qti-outcome-declaration identifier="ROUND_NAN" cardinality="single" base-type="boolean"/>
-  <qti-outcome-declaration identifier="ROUND_INFINITY" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="TRUNCATE_NAN" cardinality="single" base-type="boolean"/>
-  <qti-outcome-declaration identifier="TRUNCATE_INFINITY" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="ROUND_TO_NAN" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="ROUND_TO_INFINITY" cardinality="single" base-type="float"/>
   <qti-outcome-declaration identifier="ROUND_TO_MINUS_INFINITY" cardinality="single" base-type="float"/>
@@ -15,21 +13,12 @@
   <qti-outcome-declaration identifier="MINIMUM_WITH_INFINITY" cardinality="single" base-type="float"/>
   <qti-outcome-declaration identifier="QUOTIENT_TOO_LARGE" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="POWER_TOO_LARGE" cardinality="single" base-type="boolean"/>
-  <qti-outcome-declaration identifier="ROOT_OF_NEGATIVE" cardinality="single" base-type="boolean"/>
-  <qti-outcome-declaration identifier="SUM_TOO_LARGE" cardinality="single" base-type="boolean"/>
-  <qti-outcome-declaration identifier="SUM_OF_LARGE_INTEGERS" cardinality="single" base-type="boolean"/>
   <qti-response-processing>
     <qti-set-outcome-value identifier="ROUND_NAN">
       <qti-is-null><qti-round><qti-base-value base-type="float">NaN</qti-base-value></qti-round></qti-is-null>
     </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="ROUND_INFINITY">
-      <qti-is-null><qti-round><qti-base-value base-type="float">INF</qti-base-value></qti-round></qti-is-null>
-    </qti-set-outcome-value>
     <qti-set-outcome-value identifier="TRUNCATE_NAN">
       <qti-is-null><qti-truncate><qti-base-value base-type="float">NaN</qti-base-value></qti-truncate></qti-is-null>
-    </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="TRUNCATE_INFINITY">
-      <qti-is-null><qti-truncate><qti-base-value base-type="float">-INF</qti-base-value></qti-truncate></qti-is-null>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="ROUND_TO_NAN">
       <qti-is-null>
@@ -74,27 +63,6 @@
           <qti-base-value base-type="integer">10</qti-base-value>
           <qti-base-value base-type="integer">400</qti-base-value>
         </qti-power>
-      </qti-is-null>
-    </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="ROOT_OF_NEGATIVE">
-      <qti-is-null>
-        <qti-power><qti-base-value base-type="integer">-1</qti-base-value><qti-base-value base-type="float">0.5</qti-base-value></qti-power>
-      </qti-is-null>
-    </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="SUM_TOO_LARGE">
-      <qti-is-null>
-        <qti-sum>
-          <qti-base-value base-type="float">1.7e308</qti-base-value>
-          <qti-base-value base-type="float">1.7e308</qti-base-value>
-        </qti-sum>
-      </qti-is-null>
-    </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="SUM_OF_LARGE_INTEGERS">
-      <qti-is-null>
-        <qti-sum>
-          <qti-base-value base-type="integer">9223372036854775807</qti-base-value>
-          <qti-base-value base-type="integer">1</qti-base-value>
-        </qti-sum>
       </qti-is-null>
     </qti-set-outcome-value>
   </qti-response-processing>

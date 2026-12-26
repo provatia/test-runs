@@ -36,7 +36,9 @@ use crate::text::{CellError, cell};
 const MAX_NAME_CHARACTERS: usize = 200;
 
 /// A group's name: 1 to 200 characters, none a control character, not
-/// starting as a formula, since an export of results writes it in a cell.
+/// starting as a formula, since an export of results writes it in a cell, and
+/// none the semicolon that stands between two groups there and in a file of
+/// candidate records.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct GroupName(String);
 
@@ -48,11 +50,27 @@ impl GroupName {
 }
 
 impl FromStr for GroupName {
-    type Err = CellError;
+    type Err = GroupNameError;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
-        cell(name, MAX_NAME_CHARACTERS).map(Self)
+        let name = cell(name, MAX_NAME_CHARACTERS)?;
+        if name.contains(';') {
+            Err(GroupNameError::Semicolon)
+        } else {
+            Ok(Self(name))
+        }
     }
+}
+
+/// Why a text is not a group's name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum GroupNameError {
+    /// No cell holds it.
+    #[error(transparent)]
+    Cell(#[from] CellError),
+    /// It holds a semicolon.
+    #[error("must not hold a semicolon, which stands between two groups in a file")]
+    Semicolon,
 }
 
 /// A group of candidate records, as the API writes it.
@@ -421,7 +439,7 @@ impl UpdateGroup {
     responses(
         (status = 201, description = "The group", body = Group, headers(("Location" = String, description = "The path of the group"))),
         (status = 409, description = "Another group of the organisation has the name: `group_name_in_use`"),
-        (status = 422, description = "The name is missing, of a length outside its bounds, or holds a control character: `invalid_request`"),
+        (status = 422, description = "The name is missing, of a length outside its bounds, holds a control character or a semicolon, or starts as a spreadsheet's formula: `invalid_request`"),
     ),
     security(("staff_session" = ["candidates:write"]), ("platform_credential" = ["candidates:write"])),
 )]
@@ -463,6 +481,8 @@ pub(crate) async fn create(
     operation_id = "get_group",
     tag = "candidates",
     summary = "Retrieve a group",
+    description = "Returns the name of the group and when it was created. `GET /v1/candidate-records?group=` lists \
+                   its members.",
     params(("group" = GroupId, Path, description = "The group")),
     responses(
         (status = 200, description = "The group", body = Group, headers(
@@ -504,7 +524,7 @@ pub(crate) async fn get(
             ("ETag" = String, description = "The entity tag of what a change of the group changes"),
         )),
         (status = 409, description = "Another group of the organisation has the name: `group_name_in_use`"),
-        (status = 422, description = "A member is unknown, or the name is of a length outside its bounds or holds a control character: `invalid_request`"),
+        (status = 422, description = "A member is unknown, or the name is of a length outside its bounds, holds a control character or a semicolon, or starts as a spreadsheet's formula: `invalid_request`"),
     ),
     security(("staff_session" = ["candidates:write"]), ("platform_credential" = ["candidates:write"])),
 )]
@@ -724,6 +744,8 @@ pub(crate) async fn add_members(
     operation_id = "remove_group_member",
     tag = "candidates",
     summary = "Remove a member from a group",
+    description = "Ends the membership of the candidate record in the group, and leaves the record and its entries as \
+                   they are.",
     params(
         ("group" = GroupId, Path, description = "The group"),
         ("record" = CandidateRecordId, Path, description = "The candidate record"),

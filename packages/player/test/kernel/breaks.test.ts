@@ -1,5 +1,4 @@
 import {
-  allThroughShadowRoots,
   findThroughShadowRoots,
   focusedElement,
   whenShown,
@@ -21,6 +20,7 @@ import { commands, userEvent } from "vitest/browser";
 import "../../src/index.ts";
 import {
   candidateClient,
+  held,
   interceptRequests,
   isForItem,
   moveTo,
@@ -36,17 +36,6 @@ import {
 const ANSWER = "Twenty-two kilometres";
 
 const ON_BREAK = "You are on a break. Your time stands still.";
-
-/** All that the shadow roots of `element` hold, markup and values. */
-function held(element: HTMLElement): string {
-  return allThroughShadowRoots(element.shadowRoot ?? element, "*")
-    .map(
-      (part) =>
-        `${part.shadowRoot?.innerHTML ?? ""}${part instanceof HTMLTextAreaElement ? part.value : ""}`,
-    )
-    .concat(element.shadowRoot?.innerHTML ?? "")
-    .join("\n");
-}
 
 /** Presses the control of `element` that takes a break, once it is shown. */
 async function takeBreak(element: HTMLElement): Promise<void> {

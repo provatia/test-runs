@@ -4,7 +4,7 @@ import {
 } from "@provatia/browser-testing/shadow-roots";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { PLANETS, TIMING } from "@provatia/kernel-testing/test-packages";
-import { ProvatiaItem } from "@provatia/player-components";
+import { loadLaterComponents, ProvatiaItem } from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -62,16 +62,26 @@ test("when the attempt controller's requests get no answer and later get one, th
     .poll(() => noticesOf(element))
     .toEqual([ENGLISH.strings.notices.offline]);
   expect(findThroughShadowRoots(element, "dialog[open]")).toBeUndefined();
-  const item = await whenShown(element, "provatia-item");
-  if (!(item instanceof ProvatiaItem)) {
-    throw new Error("the player shows no item renderer of its own");
-  }
-  const asking = vi.spyOn(item, "loadAgain");
+  const { ProvatiaModalFeedback, ProvatiaTestFeedback } =
+    await loadLaterComponents(ENGLISH);
+  const asked = await Promise.all(
+    [
+      ["provatia-item", ProvatiaItem] as const,
+      ["provatia-test-feedback", ProvatiaTestFeedback] as const,
+      ["provatia-modal-feedback", ProvatiaModalFeedback] as const,
+    ].map(async ([name, component]) => {
+      const shown = await whenShown(element, name);
+      if (!(shown instanceof component)) {
+        throw new Error(`the player shows no ${name} of its own`);
+      }
+      return vi.spyOn(shown, "loadAgain");
+    }),
+  );
   isOffline = false;
   await expect
     .poll(() => noticesOf(element))
     .toEqual([ENGLISH.strings.notices.online]);
   expect(status()).toBe(ENGLISH.strings.save.saved);
-  expect(asking).toHaveBeenCalledTimes(1);
+  expect(asked.map(({ mock }) => mock.calls.length)).toEqual([1, 1, 1]);
   expect(findThroughShadowRoots(element, "dialog[open]")).toBeUndefined();
 });

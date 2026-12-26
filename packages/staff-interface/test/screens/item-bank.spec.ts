@@ -319,7 +319,7 @@ test("an export of more items than one takes is refused with the greatest number
   await importFile(page, markedPackage(mark));
   await chooseItems(page, mark);
   await page.getByRole("checkbox").first().check();
-  // The answer to 101 items, without an item bank that holds as many.
+  // The answer to 1,001 items, without an item bank that holds as many.
   await page.route("**/v1/exports", (route) =>
     route.fulfill({
       status: 422,
@@ -330,7 +330,7 @@ test("an export of more items than one takes is refused with the greatest number
         status: 422,
         code: "invalid_request",
         detail: "a member is invalid",
-        errors: [{ field: "/items", detail: "must have 1 to 100 entries" }],
+        errors: [{ field: "/items", detail: "must have 1 to 1000 entries" }],
       },
     }),
   );

@@ -20,19 +20,19 @@ use provatia_qti_runtime::image_files;
 use provatia_service::transactions::uninterrupted;
 use serde::Deserialize;
 
-use super::documents::Document;
+use super::documents::{Document, Measure};
 use super::item_summary::ItemSummary;
-use super::objects::{self, ContentObject};
+use super::objects::{self, ContentObject, Hold};
+use super::parts::Resolved;
 use super::pins::{self, Pins, TestVersion};
 use super::versions::{self, NewDocument, NewVersion, version_number};
 use super::{
-    Location, LocationQuery, modules, not_found, parts, references, roots, section_files,
+    Location, LocationQuery, assets, modules, not_found, parts, references, roots, section_files,
     test_content,
 };
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiError, Code, ContentTurnProblems, Problem};
-use crate::database::locks::{self, LockMode};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, TenantId, TestId};
 use crate::storage::Storage;
@@ -49,7 +49,7 @@ const MAX_HELD_DOCUMENT_BYTES: usize = 8 * MAX_DOCUMENT_BYTES;
 /// of which it holds the models of one at a time, and at most
 /// [`MAX_HELD_DOCUMENT_BYTES`] of those that wait.
 #[derive(Debug, Clone)]
-pub(crate) struct DocumentTurns(Turns);
+pub(crate) struct DocumentTurns(pub(super) Turns);
 
 impl Default for DocumentTurns {
     fn default() -> Self {
@@ -191,6 +191,8 @@ struct Submitted {
     document: Document,
     /// The document's tree, its inclusions resolved.
     tree: Element,
+    /// What the document takes.
+    measure: Measure,
     /// The locations of each module its portable custom interactions name,
     /// among the assets of its root; none unless it is an item.
     modules: BTreeMap<Identifier, ModuleLocations>,
@@ -246,8 +248,8 @@ async fn submit(
 /// # Errors
 ///
 /// Refuses a root the tenant does not have, a document that does not read
-/// with its parts, and an item naming a module that does not resolve within
-/// its root.
+/// with its parts, one that names a file its root does not hold, and an item
+/// naming a module that does not resolve within its root.
 async fn read(
     (credential, storage): (&Credential, &Storage),
     existing: Option<Existing>,
@@ -276,7 +278,13 @@ async fn read(
         Ok((text.to_owned(), fingerprint))
     })
     .await?;
-    let resolved = parts::read_submitted(credential, &location, &text).await?;
+    let keep = |resolved: Resolved| {
+        let measure = resolved.document.measure();
+        (measure, assets::references(&resolved.tree), resolved)
+    };
+    let (measure, named, resolved) =
+        parts::read_submitted(credential, &location, &text, keep).await?;
+    assets::require_assets(credential, &location, &named).await?;
     let modules = match &resolved.document {
         Document::Item(item) => {
             refuse_image_problem(credential, &location, item).await?;
@@ -289,6 +297,7 @@ async fn read(
         text,
         document: resolved.document,
         tree: resolved.tree,
+        measure,
         modules,
         fingerprint,
     })
@@ -313,7 +322,7 @@ async fn refuse_image_problem(
     transaction.commit().await?;
     let (path, item) = (location.path.clone(), item.clone());
     let problem =
-        blocking::run(move || Ok(test_content::image_problem(&path, item, &images))).await?;
+        blocking::run(move || Ok(test_content::image_problem(&path, &item, &images))).await?;
     match problem {
         None => Ok(()),
         Some(problem) => Err(ApiError::new(
@@ -334,7 +343,7 @@ async fn refuse_image_problem(
 ///
 /// Refuses a root the tenant does not have, a QTI identifier in use, a path
 /// that holds something else, a version of another kind or QTI identifier
-/// than its object's, a reused idempotency key, and a test of which a
+/// than its object's, a reused idempotency key, and a document of which a
 /// reference resolves to nothing; answers 404 when the tenant has no object
 /// `existing`, or no longer has the object a repeated request created.
 async fn store(
@@ -358,21 +367,27 @@ async fn store(
         .await?;
     let (id, version) = match claim {
         Claim::New => {
-            let version = match existing {
-                None => insert_new(&mut transaction, credential, id, submitted).await?,
-                Some(existing) => {
-                    insert_next(&mut transaction, credential, existing, submitted).await?
-                }
-            };
+            let version = insert(&mut transaction, credential, (id, existing), submitted).await?;
             let tenant = credential.tenant;
             let modules = submitted
                 .modules
                 .iter()
                 .map(|module| ((id.uuid, version), module));
             modules::insert(&mut transaction, tenant, modules).await?;
-            if let Document::Test(test) = &submitted.document {
-                let pinning = (TestId::from(id.uuid), version);
-                pin(&mut transaction, tenant, pinning, submitted, test).await?;
+            match &submitted.document {
+                Document::Test(test) => {
+                    let pinning = (TestId::from(id.uuid), version);
+                    pin(&mut transaction, tenant, pinning, submitted, test).await?;
+                }
+                Document::Section(section) => {
+                    let document = (&submitted.location, submitted.measure.memory);
+                    references::require_of_section(&mut transaction, document, section).await?;
+                }
+                Document::Item(item) => {
+                    let document = (&submitted.location, submitted.measure);
+                    references::require_of_item(&mut transaction, document, item).await?;
+                }
+                Document::Stimulus(_) => {}
             }
             idempotency_key
                 .keep_version(&mut transaction, version)
@@ -399,14 +414,25 @@ async fn store(
         .into_response())
 }
 
-/// Stores `submitted` as version 1 of the new content object `id`,
-/// returning the version's number.
-async fn insert_new(
+/// Stores `submitted` as the next version of the content object `id`, the
+/// first of a new object unless it is `existing`, returning the version's
+/// number.
+///
+/// # Errors
+///
+/// Refuses a root the tenant does not have, a path that holds something
+/// else, a QTI identifier that another object of the kind has, and, for an
+/// object that exists, what [`require_object`] refuses and a version that is
+/// to follow one which is not the latest.
+async fn insert(
     transaction: &mut Transaction,
     credential: &Credential,
-    id: ContentId,
+    (id, existing): (ContentId, Option<Existing>),
     submitted: &Submitted,
 ) -> Result<i32, ApiError> {
+    if existing.is_some() {
+        require_object(transaction, id, &submitted.document).await?;
+    }
     roots::hold_roots(transaction, credential.tenant).await?;
     roots::require_root(transaction, submitted.location.root).await?;
     let new = NewDocument {
@@ -414,59 +440,48 @@ async fn insert_new(
         qti_identifier: submitted.document.qti_identifier(),
         version: submitted_version(submitted),
     };
-    versions::insert(transaction, credential.tenant, &submitted.location, new).await?;
-    Ok(1)
-}
-
-/// Stores `submitted` as the next version of the content object `id`,
-/// returning the version's number.
-///
-/// # Errors
-///
-/// Answers 404 when the tenant has no such content object, and refuses a
-/// root the tenant does not have, a document of another kind or QTI
-/// identifier than the object's, a path that holds something else, and a
-/// version that is to follow one which is not the latest.
-async fn insert_next(
-    transaction: &mut Transaction,
-    credential: &Credential,
-    Existing { id, follows }: Existing,
-    submitted: &Submitted,
-) -> Result<i32, ApiError> {
-    locks::lock_content_objects(transaction, &[id.uuid], LockMode::Shared).await?;
-    let held = versions::load_qti_identifier(transaction, id)
-        .await?
-        .ok_or_else(|| not_found(id))?;
-    let kind = submitted.document.kind();
-    let declared = submitted.document.qti_identifier();
-    if kind != id.kind || held != declared.as_str() {
-        return Err(ApiError::new(
-            Code::InvalidContent,
-            format!(
-                "the document is of the {} {declared}, and {id} is the {} {held}",
-                kind.noun(),
-                id.kind.noun()
-            ),
-        ));
-    }
-    roots::hold_roots(transaction, credential.tenant).await?;
-    roots::require_root(transaction, submitted.location.root).await?;
-    let version = versions::insert_next(
-        transaction,
-        credential.tenant,
-        id.uuid,
-        &submitted.location,
-        submitted_version(submitted),
-    )
-    .await?;
+    let version =
+        versions::insert(transaction, credential.tenant, &submitted.location, new).await?;
     let latest = version - 1;
-    if follows.is_some_and(|follows| follows != latest) {
+    if existing
+        .and_then(|existing| existing.follows)
+        .is_some_and(|follows| follows != latest)
+    {
         return Err(ApiError::new(
             Code::StaleVersion,
-            format!("the latest version of the {} is {latest}", kind.noun()),
+            format!("the latest version of the {} is {latest}", id.kind.noun()),
         ));
     }
     Ok(version)
+}
+
+/// Holds the content object `id`, of which `document` is to be a version.
+///
+/// # Errors
+///
+/// Answers 404 when the tenant has no such object, and refuses a document of
+/// another kind or QTI identifier than the object's.
+async fn require_object(
+    transaction: &mut Transaction,
+    id: ContentId,
+    document: &Document,
+) -> Result<(), ApiError> {
+    objects::hold(transaction, &[id.uuid], Hold::Changed).await?;
+    let held = versions::load_qti_identifier(transaction, id)
+        .await?
+        .ok_or_else(|| not_found(id))?;
+    let (kind, declared) = (document.kind(), document.qti_identifier());
+    if kind == id.kind && held == declared.as_str() {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        Code::InvalidContent,
+        format!(
+            "the document is of the {} {declared}, and {id} is the {} {held}",
+            kind.noun(),
+            id.kind.noun()
+        ),
+    ))
 }
 
 /// The version `submitted` stores: the document as submitted, which no
@@ -480,6 +495,7 @@ fn submitted_version(submitted: &Submitted) -> NewVersion<'_> {
         },
         scorers: versions::scorers(submitted.document.outcomes()),
         document: &submitted.text,
+        measure: submitted.measure,
         references: submitted
             .document
             .references()
@@ -505,9 +521,9 @@ async fn pin(
     submitted: &Submitted,
     test: &AssessmentTest,
 ) -> Result<(), ApiError> {
-    let Submitted { location, tree, .. } = submitted;
+    let document = (&submitted.location, submitted.measure.memory);
     let (Pins { items, documents }, adaptive) =
-        references::resolve(transaction, location, test, tree).await?;
+        references::resolve(transaction, document, test, &submitted.tree).await?;
     let items: Vec<_> = items.into_iter().map(|item| (version, item)).collect();
     pins::insert_items(transaction, tenant, &items).await?;
     let documents: Vec<_> = documents

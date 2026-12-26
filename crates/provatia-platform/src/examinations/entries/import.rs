@@ -5,6 +5,7 @@
 //! in one transaction.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::State;
@@ -14,26 +15,26 @@ use provatia_kernel_client::ContentDescription;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use sqlx::PgConnection;
-use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::endpoints::MAX_RECORDS_ENTERED;
 use super::given_scores::{self, GivenScore, GivenScores};
 use super::{Entry, EntryQuery};
 use crate::access::Scope;
+use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorize, authorized, change, preview};
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED, KernelProblems};
+use crate::api::problem::{ApiError, ENTRY_OR_ROOM_NOT_ASSIGNED, KernelProblems};
 use crate::candidates::endpoints::require_records;
 use crate::candidates::{
     self, CandidateName, CandidateRecord, CandidateReference, NewCandidateRecord,
 };
 use crate::examinations::context::{self, ContextValues};
-use crate::examinations::endpoints::{no_context, refuse_closed, unknown};
-use crate::examinations::offered_test::tested;
+use crate::examinations::endpoints::{refuse_closed, unknown};
+use crate::examinations::offered_test::read_description;
 use crate::examinations::publication::issue_codes;
-use crate::examinations::{self, Examination, ExaminationState, held, needs};
+use crate::examinations::{self, Examination, ExaminationState, closing, held, needs};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::marking::corrections;
 use crate::records::event_type::EventType;
@@ -201,7 +202,7 @@ fn refuse(faults: Vec<InvalidField>) -> Result<(), ApiError> {
     request_body(content = CandidateList, content_type = "application/json"),
     responses(
         (status = 200, description = "What the list did, or would do", body = TakenList),
-        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`; or another request created a candidate record with a reference of the list meanwhile: `reference_in_use`, which may be repeated"),
         (status = 422, description = "The list names a reference twice, a candidate by another name than their candidate record holds, or one without a candidate record by none, or gives a value that a change of the entry is refused for, one of a context variable once an attempt of the entry has started included, each named by its place, such as `/candidates/2/outcomes/SKD`; or it replaces a score of an entry whose results are released, and states no reason: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
@@ -233,11 +234,19 @@ pub(crate) async fn import(
     if gives_scores {
         authorize(state.pool(), organization, actor, Scope::ResultsWrite).await?;
     }
+    if gives_values {
+        let references = list.references();
+        let listed = (state.tenant(organization))
+            .read(async |transaction| {
+                super::list_by_references(transaction, examination, &references).await
+            })
+            .await?;
+        unanswered_starts::settle(&state, organization, &listed).await?;
+    }
     // Read before the change, which holds no transaction while the kernel is
     // asked; a draft's test changed meanwhile is checked when it is published.
     let scores = if gives_scores || gives_values {
-        let (test, version) = tested(&read);
-        let described = held::described(&state, organization, (&test, version)).await?;
+        let described = read_description(&state, organization, &read.settings).await?;
         let given_by = authenticated.staff_actor().to_string();
         list.check(&described, &read.settings.cohort_scores, &given_by)?
     } else {
@@ -263,6 +272,13 @@ pub(crate) async fn import(
 }
 
 impl CandidateList {
+    /// The reference of each candidate.
+    fn references(&self) -> Vec<&str> {
+        (self.candidates.iter())
+            .map(|listed| listed.reference.as_str())
+            .collect()
+    }
+
     /// The scores of each candidate as the test `described`, of an examination
     /// that states `cohort_scores`, takes them, given by `given_by`; refuses
     /// each score and value of a context variable that it does not take.
@@ -282,7 +298,7 @@ impl CandidateList {
             for values in values {
                 let refused = match values {
                     Ok(values) => held::undeclared(described, &values, &[]),
-                    Err(error) => vec![no_context(&error)],
+                    Err(error) => vec![error.field()],
                 };
                 faults.extend(refused.iter().map(|field| within(place, field)));
             }
@@ -336,9 +352,7 @@ async fn enter(
     examination: &Examination,
     list: &CandidateList,
 ) -> Result<Entered, ApiError> {
-    let references: Vec<&str> = (list.candidates.iter())
-        .map(|listed| listed.reference.as_str())
-        .collect();
+    let references = list.references();
     // Before the candidate records, as an erasure locks them (docs/platform.md,
     // "Locks").
     super::lock_by_references(transaction, examination.id, &references).await?;
@@ -355,6 +369,11 @@ async fn enter(
         .filter(|record| !entered.contains(record))
         .collect();
     require_records(transaction, actor, &others).await?;
+    let seated: HashSet<CandidateRecordId> = (entries.iter())
+        .filter(|entry| entry.room.is_some())
+        .map(|entry| entry.candidate_record)
+        .collect();
+    let given = assignments::rooms_to_give(transaction, actor, examination.id).await?;
 
     let by_reference: HashMap<&str, &CandidateRecord> = (records.iter())
         .map(|record| (record.reference.as_str(), record))
@@ -381,9 +400,9 @@ async fn enter(
         }
         if let (Some(room), false) = (
             &listed.room,
-            record.is_some_and(|record| entered.contains(&record.id)),
+            record.is_some_and(|record| seated.contains(&record.id)),
         ) {
-            covered.require(Some(room.as_str()))?;
+            given.require(Some(room.as_str()))?;
         }
     }
     refuse(faults)?;
@@ -486,7 +505,7 @@ async fn take(
         {
             Ok(values) => values,
             Err(error) => {
-                faults.push(within(place, &no_context(&error)));
+                faults.push(within(place, &error.field()));
                 continue;
             }
         };
@@ -522,7 +541,9 @@ async fn take(
         refuse(vec![given_scores::no_reason()])?;
     }
     super::update_settings(transaction, &settings).await?;
-    super::update_given_scores(transaction, &given, OffsetDateTime::now_utc()).await?;
+    super::update_given_scores(transaction, &given, Duration::ZERO).await?;
+    let rooms = settings.iter().map(|(_, room, _)| *room);
+    closing::queue_after_rooms_given(transaction, &examination, rooms).await?;
     let trail = (!added.is_empty())
         .then(|| AuditRecord::new("entry.add", &examination.id))
         .into_iter()

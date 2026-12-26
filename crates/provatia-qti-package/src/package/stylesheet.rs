@@ -5,55 +5,81 @@
 use std::str::Chars;
 
 use bytes::Bytes;
+use provatia_qti::excerpt;
 
 use crate::path::as_browsers_read;
+use crate::rejection::PackageFailure;
 
-/// Passes to `found` each URL in the stylesheet `bytes` by which a browser may
-/// request something from another host, its escapes resolved: that of each
-/// `url()`, and that of each string, by which an `@import` or a function
+/// Passes to `reject` each URL in the stylesheet `bytes` by which a browser
+/// may request something from another host, its escapes resolved: that of
+/// each `url()`, and that of each string, by which an `@import` or a function
 /// such as `image-set()` names a file. A string counts wherever it stands,
 /// since a custom property may carry it into such a function; those of
 /// `@namespace`, whose URL names no file, are left out.
-pub(super) fn urls_of_other_hosts(bytes: &Bytes, mut found: impl FnMut(&str)) {
+pub(super) fn check_urls(bytes: &Bytes, mut reject: impl FnMut(PackageFailure)) {
     let text = decoded(bytes);
     let mut stylesheet = Tokens(text.chars());
-    let mut in_namespace = false;
+    // The property, or the at-rule with its `@`, whose value comes next.
+    let mut property = String::new();
     while let Some(character) = stylesheet.0.next() {
-        let url = match character {
+        let (url, opens_part) = match character {
             '/' if stylesheet.skip("*") => {
                 stylesheet.skip_comment();
                 continue;
             }
             // The `<!--` a stylesheet may hold is no part of the name after it.
             '<' if stylesheet.skip("!--") => continue,
-            ';' | '{' => {
-                in_namespace = false;
+            ';' | '{' | '}' => {
+                property.clear();
                 continue;
             }
             '@' => {
-                in_namespace = stylesheet.name().eq_ignore_ascii_case("namespace");
+                property = format!("@{}", stylesheet.name().to_ascii_lowercase());
                 continue;
             }
-            '"' | '\'' => stylesheet.string(character),
+            // `image-set()` takes a string for a URL.
+            '"' | '\'' => (
+                stylesheet.string(character),
+                property.starts_with("--") || property.contains("mask"),
+            ),
             _ => {
                 let Some(first) = stylesheet.name_character(character) else {
                     continue;
                 };
-                let name = format!("{first}{}", stylesheet.name());
-                if !name.eq_ignore_ascii_case("url") || !stylesheet.skip("(") {
+                let name = format!("{first}{}", stylesheet.name()).to_ascii_lowercase();
+                if name != "url" || !stylesheet.skip("(") {
+                    if property.is_empty() {
+                        property = name;
+                    }
                     continue;
                 }
-                stylesheet.skip_whitespace();
-                if stylesheet.0.as_str().starts_with(['"', '\'']) {
-                    continue;
-                }
-                stylesheet.unquoted_url()
+                (stylesheet.url(), opens_parts(&property))
             }
         };
-        if !in_namespace && reaches_another_host(&url) {
-            found(&url);
+        if property == "@namespace" {
+            continue;
+        }
+        let read = as_browsers_read(&url);
+        // The name of a file has a dot, written or escaped, and a `data:` URL
+        // a colon, unlike a string such as `Question #1`.
+        let of_a_file = |(file, _): (&str, &str)| file.contains(['.', '%', ':']);
+        if reaches_another_host(&read) {
+            reject(PackageFailure::ExternalAsset { url: excerpt(&url) });
+        } else if opens_part && read.split_once('#').is_some_and(of_a_file) {
+            reject(PackageFailure::PartOfImage { url: excerpt(&url) });
         }
     }
+}
+
+/// Whether a browser may open the file as a document of which `property`
+/// names a part, as `filter: url(halo.svg#soft)` does. Firefox does so for a
+/// filter, a mask, or a shape, and follows the imports of the stylesheets
+/// that the file holds. An at-rule and the properties here take an image, a
+/// font, or a stylesheet, which loads nothing itself.
+fn opens_parts(property: &str) -> bool {
+    let shows = ["@", "background", "border-image", "list-style"];
+    !shows.iter().any(|start| property.starts_with(start))
+        && !matches!(property, "content" | "cursor" | "src")
 }
 
 /// The encoding that the `@charset` of the stylesheet `bytes` names, unless
@@ -88,19 +114,26 @@ fn decoded(bytes: &Bytes) -> String {
         .collect()
 }
 
-/// Whether `url` may make a browser request something from another host than
-/// the one it loaded the stylesheet from. A `data:` URL does when it is
-/// itself a stylesheet, whose imports a browser follows, and which counts as
-/// one whatever they name.
+/// Whether `url`, as a browser reads it, may make it request something from
+/// another host than the one it loaded the stylesheet from. A `data:` URL
+/// does when it is itself a stylesheet, whose imports a browser follows.
+/// Browsers take other types than `text/css` for one, such as `*/*`, so every
+/// type counts but those of images and fonts, and the plain text that a URL
+/// without a type is.
 fn reaches_another_host(url: &str) -> bool {
-    let url = as_browsers_read(url);
     let (scheme, rest) = url.split_once(':').unwrap_or_default();
     match scheme.to_ascii_lowercase().as_str() {
         "http" | "https" | "ftp" => true,
-        "data" => rest
-            .split([';', ','])
-            .next()
-            .is_some_and(|media_type| media_type.trim().eq_ignore_ascii_case("text/css")),
+        "data" => {
+            let media_type = rest.split([';', ',']).next().unwrap_or_default();
+            let media_type = media_type.trim().to_ascii_lowercase();
+            media_type.split_once('/').is_some_and(|(kind, name)| {
+                // Fonts had such names before they had a kind of their own.
+                let is_font =
+                    kind == "application" && (name.contains("font") || name == "octet-stream");
+                !(is_font || matches!(kind, "image" | "font"))
+            })
+        }
         _ => url.strip_prefix("//").is_some_and(|host| !host.is_empty()),
     }
 }
@@ -126,10 +159,6 @@ impl Tokens<'_> {
             self.0 = rest.chars();
         }
         rest.is_some()
-    }
-
-    fn skip_whitespace(&mut self) {
-        self.0 = self.0.as_str().trim_start_matches(is_whitespace).chars();
     }
 
     /// Passes over the rest of a comment, to the end of a stylesheet that does
@@ -203,8 +232,15 @@ impl Tokens<'_> {
         value
     }
 
-    /// The URL of a `url(` written without quotes, up to its `)`.
-    fn unquoted_url(&mut self) -> String {
+    /// The URL of the `url(` just read, up to the quote or the `)` that ends
+    /// it.
+    fn url(&mut self) -> String {
+        self.0 = self.0.as_str().trim_start_matches(is_whitespace).chars();
+        for (quote, written) in [('"', "\""), ('\'', "'")] {
+            if self.skip(written) {
+                return self.string(quote);
+            }
+        }
         let mut url = String::new();
         while let Some(character) = self.0.next() {
             match character {
@@ -221,11 +257,15 @@ impl Tokens<'_> {
 mod tests {
     use super::*;
 
-    /// The URLs found in the stylesheet `bytes`.
+    /// The URLs for which the stylesheet `bytes` is rejected.
     fn found(bytes: impl AsRef<[u8]>) -> Vec<String> {
         let mut urls = Vec::new();
         let bytes = Bytes::copy_from_slice(bytes.as_ref());
-        urls_of_other_hosts(&bytes, |url| urls.push(url.to_owned()));
+        check_urls(&bytes, |failure| match failure {
+            PackageFailure::ExternalAsset { url } => urls.push(url),
+            PackageFailure::PartOfImage { url } => urls.push(format!("part {url}")),
+            other => panic!("{other} is no failure of a URL"),
+        });
         urls
     }
 
@@ -249,13 +289,22 @@ mod tests {
             "p { background: \\000075rl(https://other.example/a.css) }",
             "p { background: \\\nurl(https://other.example/a.css) }",
             "p { background: url('ht\\\r\ntps://other.example/a.css') }",
+            "p { background: url(\t\"https://other.example/a.css\"\t) }",
+            "p { background: url(\n\"https://other.example/a.css\"\n) }",
+            "p { background: \\75\trl(https://other.example/a.css) }",
+            "p { content: \"a\x0c} p { background: url(https://other.example/a.css) }",
             "@namespace url(http://www.w3.org/1999/xhtml); p { background: url(https://other.example/a.css) }",
             "@namespace svg url(http://www.w3.org/2000/svg); @import 'https://other.example/a.css';",
+            "p { & b { @namespace } background: url(https://other.example/a.css) }",
         ] {
             assert_eq!(found(text), ["https://other.example/a.css"], "{text}");
         }
         for (text, url) in [
             ("@import '//other.example/a.css';", "//other.example/a.css"),
+            (
+                "@import 'ftp://other.example/a.css';",
+                "ftp://other.example/a.css",
+            ),
             (
                 r"p { background: url('\\\\other.example/a.png') }",
                 r"\\other.example/a.png",
@@ -263,6 +312,14 @@ mod tests {
             (
                 "p { background: url('/\\9 /other.example/a.png') }",
                 "/\t/other.example/a.png",
+            ),
+            (
+                "p { background: url('/\\d /other.example/a.png') }",
+                "/\r/other.example/a.png",
+            ),
+            (
+                "p { background: url('\\1 https://other.example/a.png') }",
+                "\u{1}https://other.example/a.png",
             ),
             (
                 "p { background: url(' HTTP:other.example') }",
@@ -276,9 +333,34 @@ mod tests {
                 "@import ' DATA: Text/CSS ;charset=utf-8,p{}';",
                 " DATA: Text/CSS ;charset=utf-8,p{}",
             ),
+            ("@import 'data:text/\\9 css,p{}';", "data:text/\tcss,p{}"),
+            ("@import 'data:*/*,p{}';", "data:*/*,p{}"),
+            (
+                "@import 'data:application/x-unknown-content-type,p{}';",
+                "data:application/x-unknown-content-type,p{}",
+            ),
         ] {
             assert_eq!(found(text), [url], "{text}");
         }
+    }
+
+    #[test]
+    fn a_part_of_an_image_is_found_where_a_browser_opens_the_image() {
+        for text in [
+            "p { filter: url(halo.svg#soft) }",
+            "p { color: red; -webkit-mask-image: linear-gradient(red, blue), url( 'halo.svg#soft' ) }",
+            "p { background: red } p { clip-path: url(halo.svg#soft) }",
+            "p { & b { @media print { } } Offset-Path: url(halo.svg#soft) }",
+            "p { --halo: url(halo.svg#soft); filter: var(--halo) }",
+            "p { mask-image: image-set('halo.svg#soft' 1x) }",
+            "p { --halo: 'halo.svg#soft'; mask-image: image-set(var(--halo) 1x) }",
+        ] {
+            assert_eq!(found(text), ["part halo.svg#soft"], "{text}");
+        }
+        assert_eq!(
+            found("p { mask: url(\"data:image/svg+xml,%3Csvg/%3E#soft\") }"),
+            ["part data:image/svg+xml,%3Csvg/%3E#soft"]
+        );
     }
 
     #[test]
@@ -287,7 +369,17 @@ mod tests {
             "p { background: url(../images/mars.png) }",
             "p { background: url(data:image/png;base64,AAAA) }",
             "@import 'data:,@import%20url(https://other.example/a.css)';",
-            "p { background: url(#halo) }",
+            "p { background: url(data:font/woff2;base64,AAAA) }",
+            "p { background: url(data:application/x-font-ttf;base64,AAAA) }",
+            "p { background: url(data:application/octet-stream;base64,AAAA) }",
+            "p { filter: url(#halo) }",
+            "p { filter: url( '#halo' ) }",
+            "p { mask: url(halo.svg) }",
+            "p { background: url(planets.svg#mars) }",
+            "li { list-style-image: url(planets.svg#mars) }",
+            "@font-face { src: url(planets.svg#planets) format('svg') }",
+            "a[href='planets.html#mars'] { color: red }",
+            "p { --label: 'Question #1' }",
             "@import 'planets.css';",
             "@namespace url(http://www.w3.org/1999/xhtml);",
             "@namespace svg 'http://www.w3.org/2000/svg';",

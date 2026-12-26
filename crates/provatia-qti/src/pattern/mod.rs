@@ -29,6 +29,7 @@ use regex_automata::meta::Regex;
 use regex_syntax::hir::{Hir, Look};
 use thiserror::Error;
 
+pub(crate) use parse::check;
 use parse::{MAX_CHARACTERS, MAX_NESTING};
 
 /// A regular expression of Appendix F, which matches whole strings:
@@ -161,13 +162,17 @@ mod tests {
     use super::*;
 
     fn read(source: &str) -> RegularExpression {
+        assert_eq!(check(source), Ok(()), "{source}");
         source.parse().expect("the pattern is read")
     }
 
     fn failure(source: &str) -> RegularExpressionError {
         match source.parse::<RegularExpression>() {
             Ok(_) => panic!("{source} is rejected"),
-            Err(error) => error,
+            Err(error) => {
+                assert_eq!(check(source), Err(error), "{source}");
+                error
+            }
         }
     }
 

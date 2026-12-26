@@ -4,7 +4,7 @@
     identifier="rendering-graphic-gap-match" title="Saturn" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>
   <qti-item-body>
-    <qti-graphic-gap-match-interaction response-identifier="RESPONSE" max-associations="1">
+    <qti-graphic-gap-match-interaction response-identifier="RESPONSE">
       <qti-prompt>Place the ringed planet on the blue planet.</qti-prompt>
       <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
       <qti-gap-img identifier="IMG1" match-max="1">

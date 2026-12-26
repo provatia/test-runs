@@ -81,6 +81,21 @@ test("the frame of a portable custom interaction alone is as high as the viewpor
   expect(styles("src/a.ts")).toHaveLength(1);
 });
 
+/** player/design-system#Component styles */
+test.each([
+  ["src/staff.css", "var(--staff-bar)"],
+  ["src/staff.css", "var(--staff-refusal)"],
+  ["src/staff.css", "var(--staff-sum, 0%)"],
+  ["src/screens/examinations/examinations.css", "100vh"],
+])("%s of the staff interface alone takes the height %s", (file, height) => {
+  const styles = (path: string, held: string) =>
+    styleFindings({ path, text: `.a { inset: calc(${held} + 0) }` }, TOKENS);
+  const sheet = `packages/staff-interface/${file}`;
+  expect(styles(sheet, height)).toEqual([]);
+  expect(styles(sheet, "var(--staff-other)")).toHaveLength(1);
+  expect(styles("packages/player/src/a.css", height)).toHaveLength(1);
+});
+
 test.each([
   '<p style="color: red">',
   "element.style.color = x",

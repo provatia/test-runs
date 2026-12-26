@@ -4,12 +4,13 @@
 //! never for a time step at or before the last one accepted.
 
 use std::fmt;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use aws_lc_rs::hmac::{HMAC_SHA1_FOR_LEGACY_USE_ONLY, Key, sign};
 use data_encoding::BASE32_NOPAD;
 use reqwest::Url;
+use sqlx::PgExecutor;
 
+use crate::database::read_time;
 use crate::id::{OrganizationId, StaffMemberId};
 
 /// The digits of a code.
@@ -142,12 +143,10 @@ pub fn sealing_context(organization: OrganizationId, staff_member: StaffMemberId
 ///
 /// # Panics
 ///
-/// Panics if the clock reads a time before 1970.
-pub(crate) fn current_step() -> u64 {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock reads a time after 1970");
-    step_at(now.as_secs())
+/// Panics if the database's clock reads a time before 1970.
+pub(crate) async fn current_step(executor: impl PgExecutor<'_>) -> Result<u64, sqlx::Error> {
+    let now = read_time(executor).await?.unix_timestamp();
+    Ok(step_at(now.try_into().expect("a time after 1970")))
 }
 
 /// The time step of `unix_seconds`, counted from the Unix epoch.

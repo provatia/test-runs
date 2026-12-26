@@ -164,6 +164,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
         [
           said.navigations.linear.slice(1),
           said.scoreScales.points,
+          said.scoresOf.total,
           said.explained,
         ].join(", "),
       );
@@ -537,7 +538,7 @@ test("the score of a new test is out of 100, and a candidate with 27 of 35 right
             value: { base: { float: 77.14 } },
             maximum: 100,
           },
-          { label: words.proposed.passed, value: { base: { boolean: true } } },
+          { identifier: "PASS", value: { base: { boolean: true } } },
         ],
       },
     ],
@@ -795,6 +796,6 @@ test("the screen that revises an assembly makes the same requests for a test of 
     page.off("request", listen);
     requested.push(paths.sort());
   }
-  expect(requested[0]).toContain("/v1/tests/{test}/assembly/items");
+  expect(requested[0]).toContain("/v1/content");
   expect(requested[1]).toEqual(requested[0]);
 });

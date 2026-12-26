@@ -33,7 +33,7 @@ GRANT SELECT, INSERT, UPDATE (private_key, revoked_at) ON report_keys
 -- A withdrawn report keeps its number and its times alone.
 CREATE TABLE score_reports (
     organization_id uuid        NOT NULL,
-    report_number   text        NOT NULL UNIQUE CHECK (report_number ~ '^[0-9A-HJKMNP-TV-Z]{16}$'),
+    report_number   text        PRIMARY KEY CHECK (report_number ~ '^[0-9A-HJKMNP-TV-Z]{16}$'),
     entry_id        uuid        NOT NULL,
     attempt_id      text        NOT NULL,
     held            jsonb       CHECK (jsonb_typeof(held) = 'object'),
@@ -42,9 +42,8 @@ CREATE TABLE score_reports (
     issued_at       timestamptz NOT NULL,
     signed_again_at timestamptz,
     withdrawn_at    timestamptz,
-    PRIMARY KEY (organization_id, report_number),
     FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE,
-    FOREIGN KEY (organization_id, report_key_id) REFERENCES report_keys,
+    FOREIGN KEY (organization_id, report_key_id) REFERENCES report_keys ON DELETE CASCADE,
     CHECK ((withdrawn_at IS NULL) = (held IS NOT NULL)
            AND (held IS NULL) = (statement IS NULL)
            AND (statement IS NULL) = (report_key_id IS NULL))

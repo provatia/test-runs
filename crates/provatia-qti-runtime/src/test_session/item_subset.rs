@@ -28,7 +28,10 @@ pub(super) fn value(
     match expression {
         ItemSubsetExpression::Count(count, items) => {
             let counted = selected(session, content, items)
-                .filter(|(item, place)| counts(*count, item, place))
+                .filter(|(position, item, place)| {
+                    let annulled = place.item.is_annulled() && session.given.holds(*position);
+                    counts(*count, item, place, annulled)
+                })
                 .count();
             VariableValue::Single(Single::Integer(i64::try_from(counted).unwrap_or(i64::MAX)))
         }
@@ -80,14 +83,14 @@ pub(super) fn mapped<'p>(place: &'p Place, variable: &'p Identifier) -> &'p Iden
 }
 
 /// The items of `session` in the subset `items`, in the order presented, each
-/// with its session, derived where the item holds none, and its place: those
-/// in the section it names, its sub-sections included, in one of the
-/// categories it includes, and in none it excludes.
+/// with its position, its session, derived where the item holds none, and its
+/// place: those in the section it names, its sub-sections included, in one of
+/// the categories it includes, and in none it excludes.
 fn selected<'s>(
     session: &'s TestSession,
     content: &'s TestContent,
     items: &'s ItemSubset,
-) -> impl Iterator<Item = (Cow<'s, ItemSession>, &'s Place)> {
+) -> impl Iterator<Item = (usize, Cow<'s, ItemSession>, &'s Place)> {
     let include = categories(items.include_category.as_ref());
     let exclude = categories(items.exclude_category.as_ref());
     let section = items.section_identifier.as_ref();
@@ -112,9 +115,9 @@ fn selected<'s>(
             }
             let item = match &instance.session {
                 Some(item) => Cow::Borrowed(item),
-                None => Cow::Owned(session.derived_session(content, place, instance)),
+                None => Cow::Owned(session.derived_session(content, place, (position, instance))),
             };
-            Some((item, place))
+            Some((position, item, place))
         })
 }
 
@@ -123,15 +126,16 @@ fn categories(categories: Option<&Identifiers>) -> Option<BTreeSet<&Identifier>>
     categories.map(|categories| categories.0.iter().collect())
 }
 
-/// Whether `count` counts the item of `place`, whose session is `item`.
-fn counts(count: Count, item: &ItemSession, place: &Place) -> bool {
+/// Whether `count` counts the item of `place`, whose session is `item`, and
+/// which is `annulled` for the candidate, so that any answer is right.
+fn counts(count: Count, item: &ItemSession, place: &Place, annulled: bool) -> bool {
     let attempted = item.num_attempts() > 0;
     match count {
         Count::Selected => true,
         Count::Presented => attempted,
         Count::Responded => attempted && item.responded(&place.item),
-        Count::Correct => correctness(item, place) == Some(true),
-        Count::Incorrect => attempted && correctness(item, place) == Some(false),
+        Count::Correct => annulled || correctness(item, place) == Some(true),
+        Count::Incorrect => attempted && !annulled && correctness(item, place) == Some(false),
     }
 }
 
@@ -169,7 +173,7 @@ fn bounds(
     maximum: bool,
 ) -> VariableValue {
     let mut bounds = Vec::new();
-    for (_, place) in selected(session, content, items) {
+    for (_, _, place) in selected(session, content, items) {
         let declaration = place.item.outcome_declaration(mapped(place, outcome));
         let Some(declaration) =
             declaration.filter(|declaration| declaration.cardinality == Cardinality::Single)
@@ -209,7 +213,7 @@ fn values(
     reads_unsettled: &Cell<bool>,
 ) -> VariableValue {
     let mut values: Vec<Single> = selected(session, content, items)
-        .filter_map(|(item, place)| {
+        .filter_map(|(_, item, place)| {
             let variable = mapped(place, variable);
             if item.unsettled_outcomes(&place.item).contains(variable) {
                 reads_unsettled.set(true);

@@ -142,8 +142,8 @@ fn qti_metadata_that_its_schema_does_not_admit_is_rejected_where_it_is() {
     assert_eq!(
         read_qti_metadata(item_metadata),
         Err([
-            "13:21: imsqti:qtiMetadata holds elements only, not text",
-            "14:53: imsqti:portableCustomInteractionContext holds elements only, not text",
+            "13:21: imsqti:qtiMetadata does not allow text content",
+            "14:53: imsqti:portableCustomInteractionContext does not allow text content",
             "16:14: imsqti:customTypeIdentifier is not allowed here in imsqti:portableCustomInteractionContext",
         ]
         .join("\n"))

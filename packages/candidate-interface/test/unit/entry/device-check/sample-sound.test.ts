@@ -5,7 +5,7 @@ import {
   sampleSound,
 } from "../../../../src/entry/device-check/sample-sound.ts";
 
-test("the sample sound is a WAVE file of three notes, which starts and ends in silence at 40% of the full scale", async () => {
+test("the sample sound is a WAVE file of three notes, which starts and ends in silence, at 20% of the full scale", async () => {
   const file = new DataView(await sampleSound().arrayBuffer());
   const text = (offset: number) =>
     String.fromCharCode(
@@ -40,5 +40,5 @@ test("the sample sound is a WAVE file of three notes, which starts and ends in s
   expect(samples.at(0)).toBe(0);
   expect(samples.at(-1)).toBe(0);
   const loudest = samples.reduce((most, one) => Math.max(most, one), 0);
-  expect(loudest / 0x7fff).toBeCloseTo(0.4, 2);
+  expect(loudest / 0x7fff).toBeCloseTo(0.2, 2);
 });

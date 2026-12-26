@@ -21,10 +21,10 @@ Fixtures, written from public 1EdTech documents only, against which any QTI 3.0.
 | Of | Rule |
 |---|---|
 | A fixture's format | It matches the JSON Schema in `schemas/` that the first component of its identifier names |
-| Its sources | It cites one or more, each a document of [Public sources](#public-sources) with a section. One of the information model has the number and title of the section, and quotes what the section says, with `...` where it leaves text out |
-| Its documents | Each reads, unless the creation of the fixture's session must be rejected, and is named by the fixture's file or another of its documents, but in a package. No identifier is a choice's of two interactions, unless the fixture names INT-016, by which it may be |
+| Its sources | It cites one or more, each a document of [Public sources](#public-sources) with a section. One of the information model has the number and title of the section, and quotes what the section says; a quotation of another stands in its page. Each has `...` where it leaves text out, and one piece long enough to look up |
+| Its documents | Each reads, unless the creation of the fixture's session must be rejected, and is named by the fixture's file or another of its documents, but in a package. No identifier is a choice's of two interactions, unless the fixture names INT-016, by which it may be. In a runtime fixture each interaction that may hold a prompt has one, and each hotspot a label. In a rendering fixture a text it expects hidden or unspoken stands in one of them |
 | Its features | Appendix A of the Conformance Certification Guide lists each, and one that a document can use is used by a document of the fixture, as INT-024 reads it. None of its documents uses a feature that the level at which the fixture [counts](#conformance-report) does not require |
-| All fixtures | Each document stands in the directory of one. One of them lists each feature that the guide requires at a level or for Elevated Accessibility, and a document of one holds each element and attribute of the QTI XSD, but for the [coverage exclusions](#coverage-exclusions) |
+| All fixtures | Each document stands in the directory of one, and no two fixtures give one identifier to documents that differ, those of packages aside. One of them lists each feature of the guide, and a document of one holds each element and attribute of the QTI XSD, but for the [coverage exclusions](#coverage-exclusions), which excuse no feature that the guide requires at a level or for Elevated Accessibility |
 | The [interpretation record](interpretations.md) | Its citations of the information model hold as those of a fixture do, each entry is relied on by a fixture, a test, or a source, and each name of an entry in the repository has one |
 | The model of `provatia-qti` | It reads each element and attribute of the QTI XSD, and of the PNP profile's below `access-for-all-pnp`, the document of one candidate: no client sends the records of several |
 
@@ -96,10 +96,10 @@ flowchart LR
 | Source | Note |
 |---|---|
 | The QTI 3.0.1 XSD, the PNP profile's, and the content package manifest's, with every schema they import | A schema's absolute `schemaLocation` maps to its local file by prefix |
-| The QTI 3.0.1 information model, the QTI 3 Conformance Certification Guide, the three CAT 1.0 documents, the AccessForAll PNP 3.0 information model, XInclude 1.0, XML Schema Parts 1 and 2, the Second and Fifth Editions of XML 1.0, Namespaces in XML 1.0, and XML Base | A page of HTML each, those the site renders under `www.imsglobal.org/spec/` without the line of the token that changes with each request. The other specifications are cited and not fetched |
+| The QTI 3.0.1 information model, the QTI 3 Best Practices and Implementation Guide, Conformance Certification Guide, and shared vocabulary, the three CAT 1.0 documents, the AccessForAll PNP 3.0 information model, XInclude 1.0, XML Schema Parts 1 and 2, the Second and Fifth Editions of XML 1.0, Namespaces in XML 1.0, and XML Base | A page of HTML each, those the site renders under `www.imsglobal.org/spec/` without the line of the token that changes with each request. The other specifications are cited and not fetched |
 | The six standard response processing templates | |
 | `1EdTech/qti-examples` | Also unpacked to `sources/qti-examples/`, with its commit in `.commit` |
-| The PNP examples of the Best Practices guide, extracted from its page into `sources/pnp-examples/` | The page itself changes with each request, so each example has the checksum. The no-break spaces that indent them become spaces, since XML does not read them as whitespace |
+| The PNP examples of the Best Practices guide, extracted from its page into `sources/pnp-examples/` | The no-break spaces that indent them become spaces, since XML does not read them as whitespace |
 
 To add a source, or move to another commit of `qti-examples`:
 
@@ -145,6 +145,19 @@ An item may carry these beside what QTI defines. Each is an extension the XSD ad
 | Card `ext:tests-listening` | The catalog an `audio` refers to | Empty | Shows the same | INT-120 |
 | Card `ext:says-nothing` | The catalog a `video` refers to | Empty | Shows the same | INT-120 |
 | `data-preparation-seconds`, `data-response-seconds` | `qti-portable-custom-interaction` of the type `urn:provatia:interaction:recording` | Seconds | Runs the module the package holds | [The recording interaction](../docs/player.md#the-recording-interaction) |
+
+Provatia also answers otherwise, in these cases, than an engine or a player that keeps to the letter of the standard, or that computes as most do. The fixtures that show them list no feature, so that neither fails a feature by them:
+
+| Provatia | The other | Fixtures | Entry |
+|---|---|---|---|
+| Gives NULL for a result that its base type cannot hold: an infinity rounded to an integer, an integer beyond 64 bits, a sum beyond the floats, the logarithm of 0 | Gives the infinity, or the larger integer | `runtime/expressions/outside-the-value-space` | INT-033 |
+| Finds a NaN to be the same value as no other | Finds two NaN to be the same, as XML Schema does | `runtime/expressions/nan-beside-nan` | INT-116 |
+| Computes with decimals as they are written, so that 0.1 and 0.2 make 0.3 | Computes with binary floats, and gives 0.30000000000000004 | `runtime/expressions/decimals`, `runtime/outcome-processing/weighted-tenths` | INT-119 |
+| Takes a letter and its accent, typed as two characters, for the one character that looks the same | Finds two strings that differ | `runtime/text-entry/composed-letters` | INT-122 |
+| Leaves out the white space around the text typed into a text entry | Keeps it, so that a right answer with a space after it is wrong | `rendering/text-entry/white-space-around` | INT-121 |
+| Shows no feedback that rests on a score still awaited | Shows the feedback that the initial value of the outcome gives | `runtime/feedback/awaited-score`, `runtime/test-feedback/awaited-score` | INT-044, INT-151 |
+| Processes the responses of an item never attempted when its session closes | Leaves the outcomes at their defaults | `runtime/completion/never-attempted` | INT-108 |
+| Takes a drawing as a PNG file whatever its canvas is | Takes the format of the canvas alone | `runtime/drawing/png-from-any-canvas`, `rendering/drawing/svg-canvas` | INT-035 |
 
 ## Runtime fixtures
 
@@ -206,10 +219,10 @@ What may be expected of an item session (`item`, and each entry of a test's `ite
 | `state` | `initial`, `interacting`, `suspended`, or `closed` |
 | `variables` | Values by variable identifier, including the built-in `numAttempts`, `duration`, and `completionStatus` |
 | `feedback` | The visible modal feedback, feedback blocks, and inline feedback, each as an object of its `element` (`qti-modal-feedback`, `qti-feedback-block`, or `qti-feedback-inline`) and of its attributes `outcome-identifier`, `identifier`, and `show-hide`, as `outcome`, `identifier`, and `showHide`; a feedback that declares no `show-hide` has its default, `show` |
-| `awaitingExternalScore` | Each outcome awaiting an external score, as `outcome` and `kind` (`human` or `externalMachine`) |
+| `awaitingExternalScore` | Once the session is closed, each outcome awaiting an external score, as `outcome` and `kind` (`human` or `externalMachine`) |
 | `comment` | The candidate's comment held with the item session, or `null` where none is attached |
 | `order` | The presented order of the choices of each shuffled interaction, by its response identifier; for a match interaction, the choices of its first set and then those of its second |
-| `solution` | Once the session is closed, its response variables in the solution state, by response identifier: the correct responses of the session, or NULL where none is declared |
+| `solution` | Once the session is closed, its response variables in the solution state, by response identifier: the correct responses of the session, or NULL where none is declared. Before, `null` |
 | `solutionAvailable` | In a test, whether the candidate may enter the solution state: the session is closed and the item's effective `show-solution` is true |
 | `presented` | The item as presented with its feedback, by the `id` of each element of the item's body, modal feedback, and catalogs that carries one: `null` where the item as presented holds no element with that `id`, as when its template content or feedback is hidden, and otherwise an object of `element`, its local name; `text`, its text, that of the elements inside it included, with each run of whitespace read as one space and the text trimmed; and, for an `object`, `parameters`, the `value` of each `param` by its `name` |
 
@@ -242,12 +255,12 @@ Where an outcome depends on a random choice, an implementation may choose differ
 | Matcher | Matches |
 |---|---|
 | `{"$permutationOf": [...], "$fixed": [...], "$reordered": true}` | A permutation of the listed identifiers in which each identifier in `$fixed` keeps its position in the list. With `$reordered`, the order must differ from the listed one: a valid shuffle of ten identifiers draws the listed order once in 3,628,800 times, so a fixture asks for it where at least ten may move |
-| `{"$subsetOf": [...], "$size": n, "$includes": [...]}` | Distinct identifiers drawn from the list, `$size` of them, including every one in `$includes` |
+| `{"$subsetOf": [...], "$size": n, "$includes": [...]}` | Distinct identifiers drawn from the list, `$size` of them, including every one in `$includes`, in the order of the list, which a section keeps that no `qti-ordering` shuffles |
 | `{"$range": [min, max]}` | A single numeric value from `min` to `max` inclusive |
 | `{"$capture": "<name>"}` | Anything, and records the reported value under the name; it may be added to any of the matchers above |
 | `{"$captured": "<name>"}` | A value equal to the one recorded under the name: each matches the other by these rules, so neither holds a member the other lacks. In an input, it is replaced by that value before the input is sent |
 
-`$permutationOf` and `$subsetOf` apply to a list of identifiers and to the identifiers of a `list` value.
+`$permutationOf` and `$subsetOf` apply to a list of identifiers, such as `presented` and the members of `order`.
 
 ## Rendering fixtures
 
@@ -281,6 +294,7 @@ Members of `expect`:
 | Member | Contents |
 |---|---|
 | `responses` | The responses held, by response identifier, in the JSON binding of [Values](#values): those the candidate's actions recorded, and those of `subject` they left alone |
+| `drawn` | The drawing interactions, each by its response, whose recorded file must show every line drawn: at each point of a `draw` action it has another colour than the canvas's image |
 | `submitted` | Whether the actions end the attempt at the item, as an end-attempt interaction does |
 | `spoken` | Texts the player must read aloud, in this order, each whole, whatever it reads before, between, and after them |
 | `unspoken` | Texts it must not read aloud |
@@ -296,10 +310,10 @@ An action names an interaction by the identifier of the response it is bound to:
 | `select` | `interaction`; `choice`: a choice identifier | The candidate selects the choice. A choice already selected is left as it is |
 | `deselect` | `interaction`; `choice` | The candidate clears the selection of the choice. A choice not selected is left as it is |
 | `read` | `interaction`; `choice` | The candidate moves the marker of the line reader to the line of the choice, by whatever means the player gives |
-| `type` | `interaction`; `text`, in which a line feed starts a new line | The candidate types the text into a text entry or an extended text interaction, or into the field a portable custom interaction shows |
+| `type` | `interaction`; `text`, in which a line feed starts a new line; `string`, in an extended text interaction bound to a container, which of its strings the text is, from 1 | The candidate types the text into a text entry or an extended text interaction, or into the field a portable custom interaction shows |
 | `order` | `interaction`; `choices`: choice identifiers | The candidate arranges these choices of an order or a graphic order interaction in this order |
 | `associate` | `interaction`; `pair`: two choice identifiers | The candidate associates the two choices: of an associate or a graphic associate interaction, either way round; or, in this order, a choice of the first set of a match interaction with one of its second, a choice of a gap match interaction with a gap, or a gap image of a graphic gap match interaction with a hotspot |
-| `point` | `interaction`; `point`: x from the left and y from the top, in the coordinates of the image (INT-061) | The candidate marks the point of the image of a select point interaction, or places the object of a position object interaction with its centre at the point of the stage |
+| `point` | `interaction`; `point`: x from the left and y from the top, in the coordinates of the image (INT-061) | The candidate marks the point of the image of a select point interaction, presses the image of a hotspot interaction there, or places the object of a position object interaction with its centre at the point of the stage |
 | `slide` | `interaction`; `value` | The candidate moves a slider to the value |
 | `play` | `interaction` | The candidate plays the media of a media interaction to its end |
 | `upload` | `interaction`; `file`: `name`, `mime`, and `data`, the file's bytes in base64, as the JSON binding writes a file | The candidate chooses the file for an upload interaction |
@@ -310,8 +324,10 @@ An action names an interaction by the identifier of the response it is bound to:
 | `pause` | | The candidate, whose PNP document grants breaks, pauses the assessment by the control of the player |
 | `return` | | The candidate returns to the assessment they paused, by the control of the player. The delivery system gives the player the item again, with the responses its session holds |
 | `open` | `support`, as a card's `support` names it; `text`, the text of the element that refers to the catalog | The candidate opens, at that element, the content of the support's card that the player shows on request, as the definition of a glossary term |
+| `magnify` | `size` | The candidate chooses, by the control of the player, to see the content this many times its size |
+| `recolor` | | The candidate chooses, by the control of the player, another colour for the text and another for its background, whichever the player offers |
 
-An action the interaction does not allow, such as selecting a choice beyond `max-choices`, is still performed: the candidate tries it, and the expected responses show that it had no effect. A response matches as a runtime fixture's value does ([Expectations](#expectations)); a `file` states the members that are checked, as a file the player names itself states its `mime` alone; otherwise a response matches exactly.
+An action the player does not allow, such as selecting a choice beyond `max-choices` or opening the card of a support that is not on, is still performed: the candidate tries it, and what the fixture expects shows that it had no effect. A response matches as a runtime fixture's value does ([Expectations](#expectations)); a `file` states the members that are checked, as a file the player names itself states its `mime` alone; otherwise a response matches exactly.
 
 An observation finds what the player shows by one of these members:
 
@@ -331,6 +347,7 @@ It holds when one element found, visible to the candidate, as an option of a lis
 | `level` | Is a heading of this level |
 | `characters` | Is a text field sized to show this many characters: its content box is from three quarters to one and a half times as wide as that many zeros of its font, since a browser sizes a field by the average width of its font's characters |
 | `lines` | Is a text field sized to show this many lines: its content box is from three quarters to one and a half times as high |
+| `value` | Holds this value: the text of a field, the text of the option a list has selected, or the number a slider stands at |
 | `language` | Has text in this language, a BCP 47 language tag, or the empty string where content declares it unknown; the page around the player declares none |
 | `direction` | Is laid out in this direction, `ltr` or `rtl` |
 | `style` | Has these computed values of CSS properties, by property name, serialised as CSS Object Model serialises computed values |
@@ -349,6 +366,7 @@ It holds when one element found, visible to the candidate, as an option of a lis
 | `showing` | Is media showing the caption track in this language, whose file has loaded |
 | `description` | Has this accessible description, as Accessible Name and Description Computation 1.2 computes it |
 | `magnified` | Is shown this many times as large as the player shows it without the PNP document: its text by the size of its font, times the zoom of the element and of every element around it, or, for an element that shows no text, by the width of its box |
+| `recolored` | Shows its text in another colour, and on another background, than the player shows them without the PNP document |
 | `background` | Is shown on this colour: its own background colour, or else that of the nearest element around it that has one |
 | `lightOnDark` | Shows text of a higher relative luminance, as WCAG 2.2 defines it, than the colour it is shown on |
 | `lineHeight` | Has lines this many times as far apart, for the size of its font, as the player shows them without the PNP document |
@@ -359,14 +377,16 @@ A colour is written as CSS Object Model serialises a computed colour, as `rgb(25
 
 ### Provatia's driver
 
-`packages/player-components/test/rendering/` runs the fixtures against Provatia's player in Chromium, and `tools/player-testing/src/actions.ts` says how it performs each action. A fixture without actions runs once; one with actions runs once in each modality:
+`packages/player-components/test/rendering/` runs the fixtures against Provatia's player in Chromium. `tools/player-testing/src/actions.ts` performs an action on the item, and `driver.test.ts` one on a control beside it, such as that for a break. A fixture without actions runs once; one with actions runs once in each modality:
 
 | Modality | Runs | How the candidate acts |
 |---|---|---|
 | Pointer | Every fixture with actions | With the pointer of a mouse |
 | Touch | Every fixture with actions | By touch, which the Chrome DevTools Protocol emulates |
-| Keyboard | Every fixture with actions | With the keyboard alone, moving the focus with Tab and, in a group of radio buttons, the arrow keys |
+| Keyboard | Every fixture with actions but one that presses a point of a hotspot, which no key does | With the keyboard alone, moving the focus with Tab and, in a group of radio buttons, the arrow keys |
 | Tapping | A fixture with an action on an interaction whose component drags: an order, a gap match, a graphic gap match, a position object, or a drawing interaction | By touch that never drags, through the equivalent the component offers without dragging |
+
+The driver does the kernel's part as well: it selects the catalog cards of the PNP document and the rubric blocks for candidates. A rendering fixture that expects another card or block to be withheld, such as `catalog/dormant`, therefore shows nothing of Provatia's kernel. The tests in `crates/provatia-qti/tests/qti/catalog_cards.rs` and the runtime fixture `rubric-blocks/by-view` hold it to that.
 
 ## Package fixtures
 
@@ -455,22 +475,20 @@ A fixture counts at the lowest level that requires every feature it carries, and
 
 `report` writes the same report of a player's verdicts on the rendering fixtures, with no pending fixture. The rendering fixtures' run writes the verdicts with the reporter `packages/player-components/test/rendering/conformance-verdicts.ts`, beside Vitest's default reporter, which shows each failure in full: a line for each rendering fixture, as passed, or as failed with the first line of the first failure of its tests in any modality.
 
-CI writes both reports of Provatia's own, and fails unless every fixture passed. That they pass is not the whole of the Advanced level, which Provatia does not claim while no fixture shows three features the guide requires at it in full:
+CI writes both reports of Provatia's own, and fails unless every fixture passed. That is not the whole of the Advanced level, which Provatia does not claim: the level requires `I-19`, the shared interaction vocabulary, in full, and the player shows neither a match interaction as a table nor a horizontal order interaction ([Shared vocabulary](../docs/player.md#shared-vocabulary)). No fixture asks for either. Nor does one show the labels of choices, such as those of `qti-labels-upper-alpha`: a browser draws them from a CSS counter, and tells no page their text.
 
-| Feature | What is missing |
-|---|---|
-| `I-19`, shared interaction vocabulary | A match interaction as a table and a horizontal order interaction, among what the [player's guide](../docs/player.md#shared-vocabulary) says it leaves out |
-| `A-30a`, magnification by the amount the candidate gives | The candidate turns the magnification of their PNP document off and on, and chooses no other amount; where the document gives no `zoom-amount`, they are offered none |
-| `A-42a`, colours of the text that the candidate changes | The candidate turns the colours of their PNP document off and on, and chooses no others |
+`S-0`, which the Basic level requires, counts at the Advanced one, since a section document reaches a session through a reference, `S-9`. `P-7`, which the Advanced level requires, counts at none, since the fields of its metadata are elective, `M-1` to `M-10`.
+
+No fixture asks for what the information model leaves open: the direction of a slider whose `reverse` is true, "a hint to rendering systems" (5.134.6); the refusal of a file that an upload interaction does not name among "The expected set of mime-types" (5.165.1); and that a section draws its items at random, of which `select`, "The number of child elements to be selected" (5.129.1), says nothing.
 
 ## Coverage exclusions
 
-`coverage-exclusions.tsv` lists the elements and attributes of the QTI XSD that no document of a fixture holds, in the order of their names:
+`coverage-exclusions.tsv` lists the elements and attributes of the QTI XSD that no document of a fixture holds, and the features the certification guide leaves elective that no fixture lists, in the order of their names:
 
 | Column | Holds |
 |---|---|
-| `entries` | One or more, with a space between them: an element by the name the XSD writes, such as `qti-rule` or `m3:math`, or an attribute of one, such as `qti-gap-img/@top`. A `*` stands for every element, or for every attribute whose name begins with what is before it: `*/@label`, `track/@aria-*` |
-| `reason` | Why no fixture shows them: they have no behaviour of their own, a vendor gives it, or the player leaves the hint out |
+| `entries` | One or more, with a space between them: an element by the name the XSD writes, such as `qti-rule` or `m3:math`, or an attribute of one, such as `qti-gap-img/@top`. A `*` stands for every element, or for every attribute whose name begins with what is before it: `*/@label`, `track/@aria-*`. Or a feature by its identifier: `A-25` |
+| `reason` | Why no fixture shows them: they have no behaviour of their own, a vendor gives it, the player leaves them out, or no observation can state it |
 
 `check` fails for an entry that nothing without a fixture matches, so a new fixture takes the line of what it shows away.
 

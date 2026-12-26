@@ -9,13 +9,19 @@ import {
   testStaffSession,
 } from "@provatia/platform-testing/staff-session";
 
-import { END_SECONDS, ENTRY } from "../k6/budgets.ts";
+import { ENTRY, MAX_END_SECONDS } from "../k6/budgets.ts";
 import type { Room } from "../k6/script-input.ts";
 import type { Check } from "../lib/check.ts";
 import { ADDRESSES, query } from "../lib/environment.ts";
 import { counted, describe, met, runK6, valueOf } from "../lib/k6.ts";
 import { entryTokens, publishExamination } from "../lib/platform.ts";
-import { answered, holdWaiting, median, WAIT_SECONDS } from "../lib/waits.ts";
+import {
+  answered,
+  delay,
+  holdWaiting,
+  median,
+  WAIT_SECONDS,
+} from "../lib/waits.ts";
 
 /** The path that waits for a change to a waiting entry. */
 const WAITING = `/v1/entry?seen=waiting&wait=${String(WAIT_SECONDS)}`;
@@ -92,7 +98,7 @@ async function recordedEnd(
     );
     if (
       Number(recorded) === count ||
-      Date.now() / 1000 > endsAt + END_SECONDS
+      Date.now() / 1000 > endsAt + MAX_END_SECONDS
     ) {
       return { seconds: Number(last) - endsAt, recorded: Number(recorded) };
     }
@@ -130,7 +136,7 @@ async function finishRoom(short: boolean, closed: boolean) {
     met:
       met(metrics) &&
       recorded === room.entryTokens.length &&
-      seconds <= END_SECONDS,
+      seconds <= MAX_END_SECONDS,
   };
 }
 
@@ -183,31 +189,31 @@ function decision(index: number): Decision {
  * The milliseconds from `act` on an entry, through the first instance, to
  * the answer of its candidate's waiting request on `waitingOn`.
  */
-async function decide(
+function decide(
   examination: string,
   { entry: id }: Entry,
   token: string,
   { act, waitingOn }: Decision,
 ): Promise<number> {
-  const waiting = fetch(`${ADDRESSES[waitingOn]}${WAITING}`, {
-    headers: { authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout((WAIT_SECONDS + 10) * 1000),
-  }).then(async (answer) => {
-    const { state, ended } = (await answer.json()) as {
-      state?: string;
-      ended?: string;
-    };
-    if (act === "refusal" ? ended !== "refused" : state !== "admitted") {
-      throw new Error(
-        `the waiting request after the ${act} returned the state ${String(state)}, ended ${String(ended)}`,
-      );
-    }
-    return performance.now();
-  });
-  await sleep(500);
-  await asStaff("POST", `/v1/examinations/${examination}/entries/${id}/${act}`);
-  const decided = performance.now();
-  return Math.max(0, (await waiting) - decided);
+  return delay(
+    async () => {
+      const answer = await fetch(`${ADDRESSES[waitingOn]}${WAITING}`, {
+        headers: { authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout((WAIT_SECONDS + 10) * 1000),
+      });
+      const { state, ended } = (await answer.json()) as {
+        state?: string;
+        ended?: string;
+      };
+      if (act === "refusal" ? ended !== "refused" : state !== "admitted") {
+        throw new Error(
+          `the waiting request after the ${act} returned the state ${String(state)}, ended ${String(ended)}`,
+        );
+      }
+    },
+    () =>
+      asStaff("POST", `/v1/examinations/${examination}/entries/${id}/${act}`),
+  );
 }
 
 export const platformWaits: Check = {
@@ -220,27 +226,31 @@ export const platformWaits: Check = {
     // Read on both sides of the wait, so that a load of the host that comes
     // or goes meanwhile is among them.
     const before = await staffReads(path, reads);
-    const holding = holdWaiting(
-      "`platform/performance#More waiting requests than connections`",
-      "platform",
-      tokens
-        .slice(admissions)
-        .map((bearerToken) => ({ path: WAITING, bearerToken })),
-    );
-    await sleep(10_000);
-    const meanwhile = await staffReads(path, reads);
     const decided: (Decision & { readonly time: number })[] = [];
-    for (const [index, entryToDecide] of entries
-      .slice(0, admissions)
-      .entries()) {
-      const made = decision(index);
-      const time = await decide(id, entryToDecide, tokens[index] ?? "", made);
-      decided.push({ ...made, time });
-    }
+    const work = async () => {
+      // By then the waiting requests are open.
+      await sleep(10_000);
+      const readTimes = await staffReads(path, reads);
+      for (const [index, entry] of entries.slice(0, admissions).entries()) {
+        const made = decision(index);
+        const time = await decide(id, entry, tokens[index] ?? "", made);
+        decided.push({ ...made, time });
+      }
+      return readTimes;
+    };
+    const [waits, meanwhile] = await Promise.all([
+      holdWaiting(
+        "`platform/performance#More waiting requests than connections`",
+        "platform",
+        tokens
+          .slice(admissions)
+          .map((bearerToken) => ({ path: WAITING, bearerToken })),
+      ),
+      work(),
+    ]);
+    const slowest = Math.max(...before, ...(await staffReads(path, reads)));
     const times = (keep: (made: Decision) => boolean) =>
       decided.filter(keep).map(({ time }) => time);
-    const waits = await holding;
-    const slowest = Math.max(...before, ...(await staffReads(path, reads)));
     const typical = median(meanwhile);
     return [
       {

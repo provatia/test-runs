@@ -145,6 +145,16 @@ test("a candidate highlights words with the keyboard alone, and a screen reader 
   );
 });
 
+/** player/shell#Highlight in a language that only a school knows */
+test("the keyboard chooses the words of content whose language no browser knows", async () => {
+  const item = await placeHighlighting(
+    MARS.replace("<qti-item-body", '$& xml:lang="x-school"'),
+  );
+  await item.highlight();
+  await userEvent.keyboard("{ArrowRight}{Enter}");
+  await expect.poll(() => highlighted(bodyRoot(item))).toEqual(["has"]);
+});
+
 test("text the candidate selected is highlighted, but for what a highlight holds already", async () => {
   const item = await placeHighlighting();
   item.highlights = [{ ...TWO_MOONS, start: 13, end: 18, text: "moons" }];

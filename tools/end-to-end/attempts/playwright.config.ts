@@ -14,9 +14,7 @@ const hostPagePort = await runPort("PROVATIA_HOST_PAGE_PORT");
  * package.
  */
 export default defineConfig(SUITE_CONFIGURATION, {
-  timeout: 180_000,
   globalSetup: "./setup.ts",
-  expect: { timeout: 60_000 },
   use: {
     browserName: "chromium",
     baseURL: `http://127.0.0.1:${hostPagePort}`,

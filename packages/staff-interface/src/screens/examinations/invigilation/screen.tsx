@@ -42,12 +42,14 @@ import { TimeChoice } from "./give-time.tsx";
 import { type Abilities, Needs, Reason } from "./needs.tsx";
 import {
   areAllPaused as areEveryonePaused,
+  everyoneIn,
   nameOf,
   OBSERVED_AFTER_MILLISECONDS,
   type ObservedRoom,
   useObservedRoom,
 } from "./observation.ts";
 import { StartCodePanel } from "./start-code.tsx";
+import { useUnitNames } from "./units.ts";
 import { WrittenDown } from "./written-down.tsx";
 
 /** No entry left out. */
@@ -95,6 +97,7 @@ function NotDone({
 function Room({
   examination,
   observed,
+  isAwaited,
   unread,
   me,
   arePhotosHeld,
@@ -104,7 +107,9 @@ function Room({
 }: {
   readonly examination: ExaminationInFull;
   readonly observed: ObservedRoom;
-  /** Why the last reading of it did not succeed, if it did not. */
+  /** Whether that is another room, since the one chosen is not read yet. */
+  readonly isAwaited: boolean;
+  /** Why the last reading of the one chosen did not succeed, if so. */
   readonly unread: Refusal | undefined;
   readonly me: Reach;
   /** Whether the organisation holds its candidates' photos. */
@@ -138,25 +143,29 @@ function Room({
       isOpen && arePhotosHeld && scopes.includes("admission:write"),
   };
   const { counts, waiting, suspended } = observed;
-  const { writing, on_break: onBreak, suspended: paused } = counts;
+  const {
+    writing,
+    on_break: onBreak,
+    suspended: paused,
+    examination_suspended: isPaused,
+  } = counts;
+  const unitName = useUnitNames(examination, counts.timed_units.length > 1);
   // Pausing everyone holds those on a break too, until they are resumed.
   const pausable = writing + onBreak;
   const areAllPaused = areEveryonePaused(counts);
   const needing = counts.waiting + (areAllPaused ? 0 : paused);
-  const total =
-    counts.waiting +
-    paused +
-    writing +
-    onBreak +
-    counts.not_started +
-    counts.absent +
-    counts.refused +
-    counts.completed +
-    counts.withdrawn;
+  const total = everyoneIn(counts);
   const needs = useMemo(() => [...suspended, ...waiting], [suspended, waiting]);
+  /** Whether anybody waits, may be paused, or is paused, and the whole is. */
+  const standing = [counts.waiting, pausable, paused, isPaused]
+    .map(Boolean)
+    .join();
+  /** What that was as something was last done for everyone. */
+  const [servedAt, setServedAt] = useState(standing);
 
   /** Admits `shown` alone: nobody is let in whom the invigilator has not seen. */
   const admitEveryone = async (shown: readonly ObservedEntry[]) => {
+    setServedAt(standing);
     let count = 0;
     const refused: EntryRefusal[] = [];
     for (const part of partsOf(shown.map(({ id }) => id))) {
@@ -164,7 +173,7 @@ function Room({
         "POST",
         `${path}/admission`,
         {
-          body: { entries: part, ...(room === "" ? {} : { room }) },
+          body: { entries: part },
           isAnew: true,
         },
       );
@@ -178,14 +187,22 @@ function Room({
     setLeft(refused);
     onChanged();
   };
-  /** Acts on every attempt of the room chosen, or of every room. */
+  /** Acts on every attempt of the room `of`, or `""` for every room. */
   const intervene = async (
     operation: "suspension" | "resumption" | "time",
     said: (count: number) => string,
-    body?: object,
-    undo?: Act,
+    {
+      body,
+      undo,
+      of = room,
+    }: {
+      readonly body?: object;
+      readonly undo?: Act | undefined;
+      readonly of?: string;
+    } = {},
   ) => {
-    const within = { ...body, ...(room === "" ? {} : { room }) };
+    setServedAt(standing);
+    const within = { ...body, ...(of === "" ? {} : { room: of }) };
     const done = await everyone.send<Intervened>(
       "POST",
       `${path}/${operation}`,
@@ -202,6 +219,9 @@ function Room({
     onChanged();
   };
   const resumeEveryone = () => intervene("resumption", words.resumedCount);
+  /** Whether they may end a pause of the whole examination. */
+  const mayResumeWhole =
+    abilities.isIntervening && coversWhole(me, examination);
   const haveAllFinished =
     counts.completed > 0 && counts.completed + counts.withdrawn === total;
   const [highlighted, rest] = words.needYou(needing);
@@ -223,12 +243,36 @@ function Room({
     inView !== undefined &&
     Date.parse(hours.closes_at) <= Date.now() &&
     needing + pausable + paused + counts.not_started === 0;
+  const parent = { to: `/examinations/${id}`, title: examination.title };
+  const choice =
+    examination.rooms.length === 0 ? null : (
+      <Select
+        label={words.room}
+        options={[
+          { value: "", label: words.everyRoom },
+          ...examination.rooms.map(({ name }) => ({
+            value: name,
+            label: name,
+          })),
+        ]}
+        value={room}
+        onChange={onRoomChosen}
+      />
+    );
 
+  if (isAwaited && unread !== undefined) {
+    return (
+      <Page title={words.title} parent={parent}>
+        {choice}
+        <Behind refusal={unread} />
+      </Page>
+    );
+  }
   return (
     <Page
       title={words.title}
       heading={
-        !isOpen ? (
+        !isOpen || isAwaited ? (
           words.title
         ) : isUnassigned ? (
           words.nobodyYours
@@ -239,6 +283,8 @@ function Room({
             words.allPaused(paused)
           ) : haveAllFinished ? (
             words.allFinished
+          ) : isPaused ? (
+            words.wholePaused
           ) : (
             words.allIsWell
           )
@@ -248,7 +294,7 @@ function Room({
           </>
         )
       }
-      parent={{ to: `/examinations/${id}`, title: examination.title }}
+      parent={parent}
       lead={
         // That the room is over is said as it comes; the counts, which change
         // with every reading, are not.
@@ -292,19 +338,16 @@ function Room({
         </>
       }
       actions={
-        abilities.isIntervening && pausable + paused > 0 ? (
+        abilities.isIntervening && !isAwaited && pausable + paused > 0 ? (
           <Popover look="text" label={words.wholeRoom} isFinal>
             {pausable === 0 ? null : (
               <Button
                 variant="text"
                 onPress={() =>
-                  intervene(
-                    "suspension",
-                    words.pausedCount,
-                    undefined,
+                  intervene("suspension", words.pausedCount, {
                     // It would let one go on who was paused, or on a break.
-                    paused + onBreak === 0 ? resumeEveryone : undefined,
-                  )
+                    undo: paused + onBreak === 0 ? resumeEveryone : undefined,
+                  })
                 }
               >
                 {words.pauseEveryone(pausable)}
@@ -321,11 +364,12 @@ function Room({
                 <TimeChoice
                   label={words.timeForEveryone}
                   units={counts.timed_units}
-                  onGive={(body, minutes) =>
+                  unitName={unitName}
+                  onGive={(body, time) =>
                     intervene(
                       "time",
-                      (count) => words.gaveEveryone(String(minutes), count),
-                      body,
+                      (count) => words.gaveEveryone(time, count),
+                      { body },
                     )
                   }
                 />
@@ -346,28 +390,35 @@ function Room({
         ) : undefined
       }
     >
-      {examination.rooms.length === 0 ? null : (
-        <Select
-          label={words.room}
-          options={[
-            { value: "", label: words.everyRoom },
-            ...examination.rooms.map(({ name }) => ({
-              value: name,
-              label: name,
-            })),
-          ]}
-          value={room}
-          onChange={onRoomChosen}
+      {choice}
+      <Behind refusal={unread} />
+      {/* What was done though its answer was lost is not to be tried again. */}
+      {everyone.refusal?.status === 0 && standing !== servedAt ? null : (
+        <RefusalNotice
+          refusal={everyone.refusal}
+          rules={words.timeRules}
+          isAlone
+          isOfRows
         />
       )}
-      <Behind refusal={unread} />
-      <RefusalNotice
-        refusal={everyone.refusal}
-        rules={words.timeRules}
-        isAlone
-        isOfRows
-      />
       {unchanged.length === 0 ? null : <NotDone id={id} refusals={unchanged} />}
+      {isOpen && isPaused ? (
+        <Notice>
+          <p>{words.nobodyStarts}</p>
+          {mayResumeWhole ? (
+            <Button
+              variant="primary"
+              onPress={() =>
+                intervene("resumption", () => words.wholeResumed, { of: "" })
+              }
+            >
+              {words.resumeWhole}
+            </Button>
+          ) : (
+            <p>{words.whoResumesWhole}</p>
+          )}
+        </Notice>
+      ) : null}
       {isOpen && examination.start_code_minutes !== undefined ? (
         <StartCodePanel
           id={id}
@@ -375,8 +426,10 @@ function Room({
         />
       ) : null}
       {isOpen ? (
-        <div className="staff-section">
-          {areAllPaused && abilities.isIntervening ? (
+        <div className="staff-section" inert={isAwaited}>
+          {areAllPaused &&
+          abilities.isIntervening &&
+          !(isPaused && mayResumeWhole) ? (
             <div>
               <Button variant="primary" onPress={resumeEveryone}>
                 {words.resumeEveryone(paused)}
@@ -384,6 +437,8 @@ function Room({
             </div>
           ) : null}
           <Needs
+            // Who waits in another room has not just come.
+            key={observed.room ?? ""}
             id={id}
             entries={needs}
             left={left}
@@ -459,13 +514,10 @@ export function Invigilation({
   });
   const [chosen, setChosen] = useRoomChosen(id);
   // A room that no entry is in any more is not one to choose.
-  const isHeld = examination.value?.rooms.some(({ name }) => name === chosen);
-  const room = isHeld === true ? chosen : "";
-  const { value, refusal, reload } = useObservedRoom(
-    id,
-    room === "" ? undefined : room,
-  );
-  if (examination.value === undefined || value === undefined) {
+  const isGone = examination.value?.rooms.every(({ name }) => name !== chosen);
+  const room = isGone === true ? "" : chosen;
+  const observed = useObservedRoom(id, room === "" ? undefined : room);
+  if (examination.value === undefined || observed.value === undefined) {
     return (
       <UnreadPage
         title={areaStrings.invigilation.title}
@@ -473,20 +525,21 @@ export function Invigilation({
           to: `/examinations/${id}`,
           title: examination.value?.title ?? strings.areas.examinations,
         }}
-        refusal={examination.refusal ?? refusal}
+        refusal={examination.refusal ?? observed.refusal}
       />
     );
   }
   return (
     <Room
       examination={examination.value}
-      observed={value}
-      unread={refusal}
+      observed={observed.value}
+      isAwaited={observed.isEarlier}
+      unread={observed.refusal}
       me={me}
       arePhotosHeld={arePhotosHeld}
       room={room}
       onRoomChosen={setChosen}
-      onChanged={reload}
+      onChanged={observed.reload}
     />
   );
 }

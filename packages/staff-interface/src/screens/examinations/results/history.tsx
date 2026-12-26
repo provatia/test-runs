@@ -1,8 +1,9 @@
 /**
  * How a result came about, for whoever answers a candidate or their parents:
  * who gave each mark and who corrected it, who gave or changed a score from
- * outside the test, what computed scores again, who released the result, and
- * who withdrew the candidate or reinstated them, the latest first.
+ * outside the test, who annulled a question, what computed scores again, who
+ * released the result, and who withdrew the candidate or reinstated them, the
+ * latest first.
  */
 import type { ResultOfOneAttempt, Scope } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -45,9 +46,10 @@ type Revision = ResultOfOneAttempt["revisions"][number];
 function stepsOfRevision(
   revision: Revision,
   result: ResultOfOneAttempt,
-  words: ExaminationsStrings["results"],
+  strings: ExaminationsStrings,
   language: Language,
 ): readonly Step[] {
+  const { results: words } = strings;
   const { kind, given_by: actor, reason } = revision;
   if (kind === "mark" || kind === "correction") {
     return [];
@@ -62,7 +64,30 @@ function stepsOfRevision(
       shownValue(after, language, words),
     );
   const given = revision.given.map((change) => said(change, words.scoreGiven));
+  const changed = revision.changed.map((change) =>
+    said(change, words.scoreBecame),
+  );
+  const annulled = revision.annulled.map((annulment, place) => {
+    const question = result.items.find(({ item }) => item === annulment.item);
+    return {
+      id: `${String(revision.number)} ${annulment.item}`,
+      at: annulment.annulled_at,
+      title: words.annulledQuestion(
+        question === undefined
+          ? annulment.item
+          : questionName(question, strings) || question.key,
+      ),
+      actor: annulment.annulled_by,
+      reason: annulment.reason,
+      // A result completed afterwards has the points from its start.
+      changes: kind === "rescored" && place === 0 ? changed : [],
+    };
+  });
+  if (kind === "rescored" && annulled.length > 0) {
+    return annulled;
+  }
   return [
+    ...annulled,
     {
       id: String(revision.number),
       at: revision.revised_at,
@@ -77,7 +102,7 @@ function stepsOfRevision(
           ? [words.withTest(result.test_title, result.test_version)]
           : []),
         ...(kind === "outcome_given" ? [] : given),
-        ...revision.changed.map((change) => said(change, words.scoreBecame)),
+        ...changed,
       ],
     },
   ];
@@ -91,9 +116,11 @@ function stepsOf(
 ): readonly Step[] {
   const words = strings.results;
   const number = new Intl.NumberFormat(language);
+  const refusal = ({ refused }: { readonly refused?: string }) =>
+    refused === undefined ? [] : [words.doesNotCount, words.outsideRange];
   return [
     ...result.revisions.flatMap((revision) =>
-      stepsOfRevision(revision, result, words, language),
+      stepsOfRevision(revision, result, strings, language),
     ),
     ...result.items.flatMap((item) => {
       const question = questionName(item, strings);
@@ -108,6 +135,7 @@ function stepsOf(
             question,
           ),
           actor: mark.marker,
+          changes: refusal(mark),
         })),
         ...(item.marks?.corrections ?? []).map((correction) => ({
           id: correction.id,
@@ -115,6 +143,7 @@ function stepsOf(
           title: words.correctedTo(number.format(correction.value), question),
           actor: correction.corrected_by,
           reason: correction.reason,
+          changes: refusal(correction),
         })),
       ];
     }),

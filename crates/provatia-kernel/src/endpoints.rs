@@ -11,7 +11,7 @@ use axum::http::{HeaderValue, Uri, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Router, middleware};
-use provatia_api::{cors, refuse_method, refuse_null_characters};
+use provatia_api::{cors, refuse_invalid_query, refuse_method};
 use provatia_service::transactions::end_silent;
 use provatia_service::{headers, telemetry};
 use utoipa::openapi::OpenApi as Description;
@@ -134,6 +134,7 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::result::scoring::supply))
         .routes(routes!(attempts::rescoring::rescore))
         .routes(routes!(attempts::corrected_content::list))
+        .routes(routes!(attempts::annulment::get))
         .routes(routes!(attempts::erasure::erase))
         .routes(routes!(
             tenancy::tenants::list_tenants,
@@ -170,7 +171,7 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(tenancy::credentials::revoke_credential))
         .routes(routes!(openapi_document))
         .route_layer(middleware::from_fn(end_silence))
-        .route_layer(middleware::from_fn(refuse_null_characters::<ApiError>))
+        .route_layer(middleware::from_fn(refuse_invalid_query::<ApiError>))
         .merge(asset_endpoint())
         .merge(candidate_endpoints())
         .route_layer(middleware::from_fn(telemetry::record_route))
@@ -236,7 +237,7 @@ fn candidate_endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::review::review))
         .routes(routes!(attempts::following::state))
         .route_layer(middleware::from_fn(end_silence))
-        .route_layer(middleware::from_fn(refuse_null_characters::<ApiError>))
+        .route_layer(middleware::from_fn(refuse_invalid_query::<ApiError>))
         // A candidate endpoint may take a JSON body, and the hashes of Safe
         // Exam Browser a page read.
         .route_layer(middleware::from_fn_with_state(

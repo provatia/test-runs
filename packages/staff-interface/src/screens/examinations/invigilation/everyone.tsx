@@ -21,6 +21,7 @@ import { Link } from "../../../navigation/routing.tsx";
 import { shownRemaining } from "../../../time/shown.ts";
 import {
   type EntryStanding,
+  everyoneIn,
   isOnBreak,
   nameOf,
   OBSERVED_AFTER_MILLISECONDS,
@@ -84,16 +85,6 @@ export function Everyone({
     `/v1/examinations/${id}/observation${query === "" ? "" : `?${query}`}`,
     { followedAfter: OBSERVED_AFTER_MILLISECONDS },
   );
-  const everyone =
-    counts.waiting +
-    counts.suspended +
-    counts.on_break +
-    counts.writing +
-    counts.not_started +
-    counts.absent +
-    counts.refused +
-    counts.completed +
-    counts.withdrawn;
   const row = useCallback(
     (entry: ObservedEntry) => {
       const { attempt } = entry;
@@ -132,7 +123,7 @@ export function Everyone({
   return (
     <section className="staff-section">
       <h2>{words.everyone}</h2>
-      {everyone < GLANCE ? null : (
+      {everyoneIn(counts) < GLANCE ? null : (
         <>
           <SearchField
             label={strings.findPerson}

@@ -1,8 +1,12 @@
+import "@provatia/tokens/tokens.css";
 import { expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { type Refusal, RefusalNotice } from "../../../src/api/refusal.tsx";
+import "../../../src/components/components.css";
 import { ENGLISH } from "../../../src/locales/english.ts";
-import { showScreen } from "../../support.tsx";
+import "../../../src/staff.css";
+import { arrived, drawn, enlargeText, showScreen } from "../../support.tsx";
 
 /** platform/organisations#Staff of a suspended organisation */
 test("a staff member of a suspended organisation reads that its service is suspended, and whom to ask", () => {
@@ -52,3 +56,46 @@ test.each([
   );
   expect(host.textContent).toBe(said);
 });
+
+/** platform/staff-interface/accessibility#Long refusal of a list */
+test.each([
+  ["100%", 640],
+  ["200%", 640],
+  ["100%", 256],
+])(
+  "with the text at %s in a window %i pixels high, what a list refuses hides no control that has the focus, and at most a third of the window",
+  async (size, height) => {
+    await page.viewport(320, height);
+    enlargeText(size);
+    const problem = {
+      status: 412,
+      code: "precondition_failed",
+    } as Refusal["problem"];
+    const { host } = showScreen(
+      <main className="staff-main">
+        <RefusalNotice refusal={{ ok: false, status: 412, problem }} isOfRows />
+        {Array.from({ length: 30 }, (_, row) => (
+          <button key={row} className="provatia-button">
+            Withdraw
+          </button>
+        ))}
+      </main>,
+    );
+    await drawn();
+    await arrived();
+    const refused = () =>
+      host.querySelector(".staff-refusal-of-rows")?.getBoundingClientRect()
+        .bottom ?? NaN;
+    const buttons = [...host.querySelectorAll("button")].reverse();
+    buttons[0]?.focus();
+    expect(refused()).toBeGreaterThan(0);
+    expect(refused()).toBeLessThanOrEqual(height / 3);
+    for (const button of buttons.slice(1)) {
+      await userEvent.tab({ shift: true });
+      expect(document.activeElement).toBe(button);
+      expect(button.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        refused(),
+      );
+    }
+  },
+);

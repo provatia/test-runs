@@ -1,16 +1,19 @@
 //! The addresses the kernel refuses to call a CAT engine or its token
 //! endpoint at, unless its operator allows insecure and internal ones: a URL
 //! without HTTPS, and a host that is, or resolves to, an address of the
-//! kernel's own host or network. A name is checked once resolved before
-//! any request, and again as each connection is made, so a name that
-//! resolves to another address later is refused too; a redirect is never
-//! followed.
+//! kernel's own host or network. A name is checked as each connection to it
+//! is made, before a request is sent, so one that resolves to another address
+//! later is refused too, and an engine's also before its access token is asked
+//! for. A redirect is never followed.
 
+use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use reqwest::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use thiserror::Error;
+
+use super::CONNECT_TIMEOUT;
 
 /// Whether the kernel allows insecure and internal addresses, as its
 /// operator configured it.
@@ -28,10 +31,9 @@ impl Addresses {
 
     /// Refuses `url` unless it uses HTTPS, or HTTP where insecure
     /// addresses are allowed, carries no user information, and, unless
-    /// internal addresses are allowed, its host is not, and does not
-    /// resolve to, an internal address. A name that does not resolve is
-    /// left to the connection, which fails without sending a request.
-    pub(super) async fn check(self, url: &Url) -> Result<(), AddressCheckError> {
+    /// internal addresses are allowed, its host is not an internal address. A
+    /// name is left to the connection, whose [`Self::resolver`] checks it.
+    pub(super) fn check(self, url: &Url) -> Result<(), AddressCheckError> {
         let schemes: &[&str] = if self.allow_insecure {
             &["https", "http"]
         } else {
@@ -43,20 +45,23 @@ impl Addresses {
         if !url.username().is_empty() || url.password().is_some() {
             return Err(AddressCheckError::UserInformation);
         }
-        if self.allow_insecure {
+        match address(url) {
+            Some(address) if !self.allow_insecure => refuse_internal(address),
+            _ => Ok(()),
+        }
+    }
+
+    /// [`Self::check`], and refuses a name that resolves to an internal
+    /// address: for an engine whose access token is asked for elsewhere
+    /// first. A name that does not resolve is left to the connection, which
+    /// fails without sending a request.
+    pub(super) async fn check_resolved(self, url: &Url) -> Result<(), AddressCheckError> {
+        self.check(url)?;
+        if self.allow_insecure || address(url).is_some() {
             return Ok(());
         }
-        // An IPv6 address is written in brackets in a URL's host.
         let host = url.host_str().unwrap_or_default();
-        match host.trim_start_matches('[').trim_end_matches(']').parse() {
-            Ok(address) => refuse_internal(address),
-            Err(_) => match tokio::net::lookup_host((host, 0)).await {
-                Ok(mut resolved) => resolved.try_for_each(|address| refuse_internal(address.ip())),
-                // The connection resolves the name again and fails the
-                // same way, before any request is sent.
-                Err(_) => Ok(()),
-            },
-        }
+        refuse_resolved(tokio::net::lookup_host((host, 0))).await
     }
 
     /// The resolver of the kernel's HTTP client for CAT engines: the
@@ -65,6 +70,16 @@ impl Addresses {
     pub(super) fn resolver(self) -> RestrictedResolver {
         RestrictedResolver(self)
     }
+}
+
+/// The address that the host of `url` is, unless it is a name.
+fn address(url: &Url) -> Option<IpAddr> {
+    // An IPv6 address is written in brackets in a URL's host.
+    let host = url.host_str()?;
+    host.trim_start_matches('[')
+        .trim_end_matches(']')
+        .parse()
+        .ok()
 }
 
 /// A URL the kernel does not call.
@@ -143,11 +158,11 @@ const GLOBAL_V4: [Ipv4Addr; 2] = [Ipv4Addr::new(192, 0, 0, 9), Ipv4Addr::new(192
 /// globally reachable, each as its first address and prefix length, Teredo
 /// (`2001::/32`) and benchmarking (`2001:2::/48`) inside `2001::/23`, and the
 /// multicast block `ff00::/8` (`Ipv6Addr::is_multicast`). `2001::/23` holds
-/// blocks the registry marks globally reachable, [`GLOBAL_V6`]. The
-/// IPv4-mapped block is checked as the IPv4 address it embeds.
-const NOT_GLOBAL_V6: [(Ipv6Addr, u32); 12] = [
+/// blocks the registry marks globally reachable, [`GLOBAL_V6`].
+const NOT_GLOBAL_V6: [(Ipv6Addr, u32); 13] = [
     (Ipv6Addr::UNSPECIFIED, 128),
     (Ipv6Addr::LOCALHOST, 128),
+    (Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0, 0), 96),
     (Ipv6Addr::new(0x64, 0xff9b, 1, 0, 0, 0, 0, 0), 48),
     (Ipv6Addr::new(0x100, 0, 0, 0, 0, 0, 0, 0), 64),
     (Ipv6Addr::new(0x100, 0, 0, 1, 0, 0, 0, 0), 64),
@@ -171,14 +186,26 @@ const GLOBAL_V6: [(Ipv6Addr, u32); 7] = [
     (Ipv6Addr::new(0x2001, 0x30, 0, 0, 0, 0, 0, 0), 28),
 ];
 
+/// Refuses a name that `lookup` resolves to an internal address within the
+/// time a connection has.
+async fn refuse_resolved(
+    lookup: impl Future<Output = io::Result<impl Iterator<Item = SocketAddr>>>,
+) -> Result<(), AddressCheckError> {
+    match tokio::time::timeout(CONNECT_TIMEOUT, lookup).await {
+        Ok(Ok(mut resolved)) => resolved.try_for_each(|address| refuse_internal(address.ip())),
+        // The connection resolves the name again and fails the same way,
+        // before any request is sent.
+        Ok(Err(_)) | Err(_) => Ok(()),
+    }
+}
+
 /// Refuses `address` when it is not globally reachable, as the IANA IPv4
 /// and IPv6 Special-Purpose Address Registries mark the blocks of
 /// [`NOT_GLOBAL_V4`] and [`NOT_GLOBAL_V6`], or a multicast address. An IPv6
 /// address that embeds an IPv4 address is checked as that address too: one
-/// mapped (RFC 4291, section 2.5.5.2) or compatible (section 2.5.5.1), one
-/// of the NAT64 prefix `64:ff9b::/96` (RFC 6052, sections 2.1 and 2.2), and
-/// one of the 6to4 prefix `2002::/16`, which the next 32 bits follow (RFC
-/// 3056, section 2).
+/// compatible with it (RFC 4291, section 2.5.5.1), one of the NAT64 prefix
+/// `64:ff9b::/96` (RFC 6052, sections 2.1 and 2.2), and one of the 6to4
+/// prefix `2002::/16`, which the next 32 bits follow (RFC 3056, section 2).
 fn refuse_internal(address: IpAddr) -> Result<(), AddressCheckError> {
     let internal = match address {
         IpAddr::V4(v4) => internal_v4(v4),
@@ -210,7 +237,7 @@ fn internal_v4(v4: Ipv4Addr) -> bool {
 fn embedded_v4(v6: Ipv6Addr) -> Option<Ipv4Addr> {
     let v4 = |high: u16, low: u16| Ipv4Addr::from_bits((u32::from(high) << 16) | u32::from(low));
     match v6.segments() {
-        [0, 0, 0, 0, 0, 0 | 0xffff, high, low] | [0x64, 0xff9b, 0, 0, 0, 0, high, low] => {
+        [0, 0, 0, 0, 0, 0, high, low] | [0x64, 0xff9b, 0, 0, 0, 0, high, low] => {
             Some(v4(high, low))
         }
         [0x2002, high, low, ..] => Some(v4(high, low)),
@@ -223,7 +250,19 @@ mod tests {
     use super::*;
 
     use std::net::{Ipv4Addr, Ipv6Addr};
+    use std::time::Duration;
 
+    /// kernel/adaptive-delivery#Name server that does not answer
+    #[tokio::test(start_paused = true)]
+    async fn a_lookup_no_name_server_answers_is_given_up_with_the_time_of_a_connection() {
+        let started = tokio::time::Instant::now();
+        let lookup = std::future::pending::<io::Result<std::iter::Empty<SocketAddr>>>();
+        let checked = tokio::time::timeout(Duration::from_hours(1), refuse_resolved(lookup)).await;
+        assert_eq!(checked, Ok(Ok(())));
+        assert_eq!(started.elapsed(), CONNECT_TIMEOUT);
+    }
+
+    /// kernel/adaptive-delivery#Engine on a benchmarking address
     #[test]
     fn internal_addresses_are_refused_and_public_ones_called() {
         let refused = [
@@ -237,6 +276,7 @@ mod tests {
             IpAddr::V6(Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1)),
             IpAddr::V6(Ipv6Addr::new(0xfd12, 0x3456, 0, 0, 0, 0, 0, 1)),
             IpAddr::V6(Ipv4Addr::new(10, 0, 0, 5).to_ipv6_mapped()),
+            IpAddr::V6(Ipv4Addr::new(93, 184, 215, 14).to_ipv6_mapped()),
             IpAddr::V4(Ipv4Addr::new(100, 64, 0, 1)),
             IpAddr::V4(Ipv4Addr::new(100, 127, 255, 254)),
             IpAddr::V4(Ipv4Addr::new(0, 1, 2, 3)),
@@ -278,17 +318,20 @@ mod tests {
         }
     }
 
+    /// kernel/adaptive-delivery#Engine without HTTPS
     /// kernel/adaptive-delivery#Engine on an internal address
     #[tokio::test]
     async fn a_url_without_https_or_with_an_internal_address_is_refused_unless_allowed() {
         let url = |text: &str| Url::parse(text).expect("a URL");
         let restricted = Addresses::new(false);
         assert_eq!(
-            restricted.check(&url("http://cat.example/engine")).await,
+            restricted
+                .check_resolved(&url("http://cat.example/engine"))
+                .await,
             Err(AddressCheckError::NotHttps)
         );
         let refusal = restricted
-            .check(&url("https://10.0.0.5/engine"))
+            .check_resolved(&url("https://10.0.0.5/engine"))
             .await
             .expect_err("an internal address is refused");
         assert_eq!(refusal, AddressCheckError::Internal);
@@ -297,25 +340,38 @@ mod tests {
             "a refusal names no address"
         );
         assert_eq!(
-            restricted.check(&url("https://[::1]/engine")).await,
+            restricted
+                .check_resolved(&url("https://[::1]/engine"))
+                .await,
             Err(AddressCheckError::Internal)
         );
         assert_eq!(
-            restricted.check(&url("https://localhost/engine")).await,
+            restricted
+                .check_resolved(&url("https://localhost/engine"))
+                .await,
             Err(AddressCheckError::Internal)
         );
         assert_eq!(
-            restricted.check(&url("https://cat.example/engine")).await,
+            restricted
+                .check_resolved(&url("https://cat.example/engine"))
+                .await,
             Ok(())
         );
         let allowed = Addresses::new(true);
-        assert_eq!(allowed.check(&url("http://10.0.0.5/engine")).await, Ok(()));
+        assert_eq!(
+            allowed.check_resolved(&url("http://10.0.0.5/engine")).await,
+            Ok(())
+        );
         for refused in [
             "urn:example:engine",
-            "https://user:secret@cat.example/engine",
+            "https://user@cat.example/engine",
+            "https://:secret@cat.example/engine",
         ] {
             for addresses in [restricted, allowed] {
-                assert!(addresses.check(&url(refused)).await.is_err(), "{refused}");
+                assert!(
+                    addresses.check_resolved(&url(refused)).await.is_err(),
+                    "{refused}"
+                );
             }
         }
     }

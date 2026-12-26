@@ -9,6 +9,7 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::closing;
 use provatia_platform::id::{EntryId, ExaminationId, OrganizationId};
 use provatia_platform::results::ranks;
+use provatia_service_testing::database_now;
 use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -493,22 +494,28 @@ async fn a_move_ends_the_entry_token_that_reads_the_entry() {
 /// platform/entries#Withdrawn by mistake
 #[tokio::test]
 async fn a_reinstated_entry_is_absent_and_its_access_code_is_accepted_again() {
-    let room = Room::new().await;
-    room.act("withdrawal").await;
-    let while_withdrawn = room.enter().await;
+    for refused_before in [false, true] {
+        let room = Room::new().await;
+        if refused_before {
+            room.waits().await;
+            room.act("refusal").await;
+        }
+        room.act("withdrawal").await;
+        let while_withdrawn = room.enter().await;
 
-    let reinstated = room.act("reinstatement").await;
-    let repeated = room.act("reinstatement").await;
+        let reinstated = room.act("reinstatement").await;
+        let repeated = room.act("reinstatement").await;
 
-    assert_eq!(conflict(&while_withdrawn), "entry_withdrawn");
-    assert_eq!(reinstated.status(), StatusCode::OK);
-    assert_eq!(reinstated.json::<Value>()["state"], "absent");
-    assert_eq!(repeated.json::<Value>()["state"], "absent");
-    assert_eq!(
-        room.recorded("entry.reinstate", "entry.reinstated").await,
-        (1, vec!["absent".to_owned()])
-    );
-    assert_eq!(room.enter().await.status(), StatusCode::CREATED);
+        assert_eq!(conflict(&while_withdrawn), "entry_withdrawn");
+        assert_eq!(reinstated.status(), StatusCode::OK);
+        assert_eq!(reinstated.json::<Value>()["state"], "absent");
+        assert_eq!(repeated.json::<Value>()["state"], "absent");
+        assert_eq!(
+            room.recorded("entry.reinstate", "entry.reinstated").await,
+            (1, vec!["absent".to_owned()])
+        );
+        assert_eq!(room.enter().await.status(), StatusCode::CREATED);
+    }
 }
 
 /// platform/entries#Reinstated after an attempt
@@ -816,7 +823,7 @@ async fn a_withdrawn_and_a_terminated_entry_have_no_rank_and_one_a_move_complete
     ranks::compute_due(
         pool,
         organization,
-        OffsetDateTime::now_utc() + time::Duration::minutes(1),
+        database_now(pool).await + time::Duration::minutes(1),
     )
     .await
     .expect("the ranks are computed");
@@ -875,7 +882,7 @@ async fn changes_in_a_short_time_are_ranked_together_15_seconds_after_the_last_c
             .expect("the ranks")
     };
     withdraw(0).await;
-    let (ranked, last) = computed(OffsetDateTime::now_utc()).await;
+    let (ranked, last) = computed(database_now(pool).await).await;
     assert_eq!(ranked, 3);
 
     withdraw(1).await;
@@ -887,4 +894,28 @@ async fn changes_in_a_short_time_are_ranked_together_15_seconds_after_the_last_c
     assert_eq!(ranked, 1);
     let again = computed(next + time::Duration::minutes(1)).await;
     assert_eq!(again, (1, next));
+}
+
+/// The erasure ends after the entry was read and before the intervention is
+/// stored.
+///
+/// platform/candidates#Requests at the moment of an erasure
+#[tokio::test]
+async fn an_intervention_in_an_entry_erased_meanwhile_is_refused_as_in_no_entry() {
+    let room = Room::new().await;
+    room.admitted(false).await;
+    let pool = &room.instance.database.pool;
+    let mut erasure = pool.begin().await.expect("a transaction");
+    sqlx::query("DELETE FROM entries")
+        .execute(&mut *erasure)
+        .await
+        .expect("the entry is erased");
+
+    let (suspended, ()) = tokio::join!(room.act("suspension"), async {
+        wait_for_locks(pool, 1).await;
+        erasure.commit().await.expect("the erasure ends");
+    });
+
+    let refused = suspended.json_with(StatusCode::NOT_FOUND);
+    assert_eq!(refused["code"], "not_found");
 }

@@ -1,6 +1,8 @@
 import { expect, test, vi } from "vitest";
 
+import { Link } from "../../../../src/navigation/routing.tsx";
 import { ContentScreen } from "../../../../src/screens/item-bank/content.tsx";
+import "../../../../src/screens/item-bank/index.tsx";
 import { answerRequests, drawn, showScreen } from "../../../support.tsx";
 
 const player = vi.hoisted(() => Promise.withResolvers<undefined>());
@@ -23,7 +25,6 @@ test("a question's page stays, with its heading and what is done with it, while 
           outcomes: [],
           vendor_extensions: [],
           companion_materials: [],
-          misfit_rules: [],
         }
       : path.startsWith("/v1/questions/")
         ? {
@@ -66,4 +67,20 @@ test("a question's page stays, with its heading and what is done with it, while 
   expect(host.querySelector("h1")?.checkVisibility()).toBe(true);
   player.resolve(undefined);
   await expect.poll(() => host.querySelector("provatia-item")).not.toBeNull();
+});
+
+/** platform/staff-interface/loading#Area opened once its link is neared */
+test("the code of a screen of the item bank begins to load as a link to it has the focus", async () => {
+  const isAskedFor = () =>
+    performance
+      .getEntriesByType("resource")
+      .some(({ name }) =>
+        name.includes("/item-bank/assembly/question-set.tsx"),
+      );
+  const { host } = showScreen(
+    <Link to="/item-bank/question-sets/new">New</Link>,
+  );
+  expect(isAskedFor()).toBe(false);
+  host.querySelector("a")?.focus();
+  await expect.poll(isAskedFor).toBe(true);
 });

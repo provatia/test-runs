@@ -21,13 +21,15 @@ pub fn info(message: &str, fields: impl IntoIterator<Item = (&'static str, Value
     write(Level::Info, message, fields);
 }
 
-/// Writes a record of a failure that may pass without an operator, such as
-/// a request to another service that will be repeated.
+/// Writes a record of a failure that passes by itself, such as that of a
+/// request to another service that is repeated, or that a metric counts.
 pub fn warning(message: &str, fields: impl IntoIterator<Item = (&'static str, Value)>) {
     write(Level::Warning, message, fields);
 }
 
-/// Writes a record of a failure.
+/// Writes a record of a failure that no metric counts, of which an operator
+/// learns by the records of this level alone (`docs/operating.md`, "What to
+/// watch").
 pub fn error(message: &str, fields: impl IntoIterator<Item = (&'static str, Value)>) {
     write(Level::Error, message, fields);
 }
@@ -51,14 +53,11 @@ pub fn chain(error: &dyn Error) -> String {
     text
 }
 
-/// How serious a record is.
+/// How serious a record is, as [`info`], [`warning`], and [`error`] say.
 #[derive(Clone, Copy)]
 enum Level {
-    /// An event of normal operation.
     Info,
-    /// A failure that may pass without an operator.
     Warning,
-    /// A failure that was answered or recovered from.
     Error,
 }
 

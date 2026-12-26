@@ -8,6 +8,8 @@
 //! their identifiers, writing a result revision for each attempt whose
 //! outcomes, the versions that gave them, or the items left out of it change,
 //! and skipping one whose stored state cannot be re-evaluated.
+//! An item found faulty is annulled so: every candidate given it has the points
+//! of the version that scores the delivery, whatever they answered.
 //! Neither the items an attempt presented nor its plan change.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +27,7 @@ use serde_json::json;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::annulment;
 use super::corrected_content::{self, Difference};
 use super::result::scoring::outside_range;
 use super::result::{self, Change};
@@ -36,7 +39,8 @@ use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
-use crate::content::test_content::{self, Replacements};
+use crate::content::pins::PinnedItem;
+use crate::content::test_content::{self, ItemReplacement, Replacements};
 use crate::database::{Database, Transaction, tenant_transaction};
 use crate::deliveries::rescorings::{self, Replaced, Replacement, RunningRescoring};
 use crate::deliveries::{self, Delivery, Rescoring};
@@ -80,16 +84,23 @@ pub(super) type Refused = BTreeMap<i32, LeftOutReason>;
 
 /// What a request to rescore a delivery puts in place: the version of what is
 /// replaced, an item the delivery's test version pins or the scoring of the
-/// test.
-fn read_request(body: Result<Members, ApiError>) -> Result<(Replaced, i32), ApiError> {
+/// test; or the points of an item it annuls, which names no version.
+fn read_request(body: Result<Members, ApiError>) -> Result<(Replaced, Option<i32>), ApiError> {
     let mut members = body?;
     let test_version = members.optional("test_version", member::positive_integer);
     if test_version.is_some() || members.has_faults() {
-        return members.finish(test_version.map(|version| (Replaced::Scoring, version)));
+        return members.finish(test_version.map(|version| (Replaced::Scoring, Some(version))));
     }
     let item = members.required("item", member::identifier::<ItemId>);
+    let annulled = members.optional("annulled", |value| match value.as_bool() {
+        Some(true) => Ok(()),
+        _ => Err("must be true".to_owned()),
+    });
+    if annulled.is_some() || members.has_faults() {
+        return members.finish(item.map(|item| (Replaced::Annulled(item), None)));
+    }
     let version = members.required("version", member::positive_integer);
-    members.finish(item.map(Replaced::Item).zip(version))
+    members.finish(item.map(Replaced::Item).zip(version.map(Some)))
 }
 
 #[utoipa::path(
@@ -108,7 +119,11 @@ fn read_request(body: Result<Members, ApiError>) -> Result<(Replaced, i32), ApiE
                    own. Or replaces the scoring of the delivery's test with that of another version of it, \
                    `test_version`: its outcome declarations, its outcome processing, and the weights, variable \
                    mappings, and categories of its item references, together with the later versions of its items \
-                   that it pins, each of which the kernel accepts as it does one alone. The kernel accepts a version \
+                   that it pins, each of which the kernel accepts as it does one alone. Or annuls an item found \
+                   faulty, `annulled`: every candidate given it has the points of the version that scores it, \
+                   whatever they answered, until a rescoring with a version of the item takes the place of that; an \
+                   item with an externally scored outcome is not annulled, and neither is one that says no highest \
+                   score. The kernel accepts a version \
                    that differs in nothing else from the version delivered but titles and tool names, and that \
                    declares every outcome of that one, with its cardinality, base type, and `external-scored` value, \
                    and no further externally scored one. In the background, the recorded responses to the item, if \
@@ -156,9 +171,10 @@ pub(crate) async fn rescore(
                     match replaced {
                         Replaced::Item(item) => item.to_string(),
                         Replaced::Scoring => "scoring".to_owned(),
+                        Replaced::Annulled(item) => format!("annulled {item}"),
                     }
                     .as_bytes(),
-                    &version.to_be_bytes(),
+                    &version.unwrap_or_default().to_be_bytes(),
                 ],
             ),
             id.uuid(),
@@ -217,11 +233,11 @@ pub(super) async fn reevaluate(
     let mut refused = attempt.record.refused_rescorings.clone();
     let (replacements, left_out, applied, target) = loop {
         let (replacements, left_out) = split(&recorded, attempt.record.pinned_rescoring, &refused);
-        let applied = latest_replacements(
-            recorded
-                .iter()
-                .filter(|made| made.rescoring > scored && !refused.contains_key(&made.rescoring)),
-        );
+        let applied: BTreeSet<ItemId> = recorded
+            .iter()
+            .filter(|made| made.rescoring > scored && !refused.contains_key(&made.rescoring))
+            .filter_map(|made| made.replaced.item())
+            .collect();
         let target = test_content::replaced(
             transaction,
             &cache,
@@ -231,11 +247,16 @@ pub(super) async fn reevaluate(
         )
         .await?;
         let before = refused.len();
-        for (item, replacement) in &applied {
-            let version = &target.item_version(*item, replacement.version)?.content;
-            if let Some(reason) = refusal(attempt, *item, version)? {
-                refused.insert(replacement.rescoring, reason);
-            }
+        for item in &applied {
+            let Some(reason) = refusal(attempt, *item, &target)? else {
+                continue;
+            };
+            // It is the version that cannot score the attempt, whether or not
+            // the item was annulled since.
+            let made = recorded.iter().rfind(|made| {
+                made.replaced == Replaced::Item(*item) && !refused.contains_key(&made.rescoring)
+            });
+            refused.extend(made.map(|made| (made.rescoring, reason)));
         }
         // Where one was refused, the rescoring of its item before it is tried.
         if refused.len() == before {
@@ -247,12 +268,10 @@ pub(super) async fn reevaluate(
     let at = timestamp(attempt.record.now);
     let mut content = TestContent::clone(&attempt.record.content);
     for pinned in target.pins().values() {
-        let Some(replacement) = applied.get(&pinned.item) else {
+        if !applied.contains(&pinned.item) {
             continue;
-        };
-        let version = &target
-            .item_version(pinned.item, replacement.version)?
-            .content;
+        }
+        let version = target.item_at(&pinned.reference)?;
         let keys: Vec<ItemKey> = attempt
             .plan
             .values()
@@ -281,7 +300,9 @@ pub(super) async fn reevaluate(
                 .map_err(|error| unusable(&error))?;
         }
     }
-    let is_scored_otherwise = replacements.scoring() != attempt.record.replacements.scoring();
+    let replaced = &attempt.record.replacements;
+    let is_scored_otherwise = replacements.scoring() != replaced.scoring();
+    let items = versions_in_place(applied, replaced, &replacements);
     if is_scored_otherwise {
         attempt
             .session
@@ -294,7 +315,7 @@ pub(super) async fn reevaluate(
     attempt.record.replacements = replacements;
     attempt.record.left_out = left_out;
     Ok(Some(Change::Rescoring {
-        items: versions(&applied),
+        items,
         test_version: attempt
             .record
             .replacements
@@ -303,17 +324,36 @@ pub(super) async fn reevaluate(
     }))
 }
 
-/// Why `version` cannot score the sessions of `item` in `attempt`, for the
-/// first that it cannot: that session refuses it
+/// The version that rescorings put in place for each item of `applied`, which
+/// `before` scored and `after` scores: none for one that they only annulled.
+fn versions_in_place(
+    applied: BTreeSet<ItemId>,
+    before: &Replacements,
+    after: &Replacements,
+) -> Vec<(ItemId, i32)> {
+    applied
+        .into_iter()
+        .filter_map(|item| {
+            let (before, after) = (before.of(item), after.of(item));
+            let is_corrected = before.annulled.is_some() && after.annulled.is_none();
+            let is_in_place = is_corrected || before.version != after.version;
+            Some((item, after.version.filter(|_| is_in_place)?))
+        })
+        .collect()
+}
+
+/// Why the version of `item` in `target` cannot score its sessions in
+/// `attempt`, for the first that it cannot: that session refuses it
 /// ([`provatia_qti_runtime::ItemSession::check_version`]), or holds a score
-/// of an external scorer that `version` lets none give; `None` when it can
+/// of an external scorer that the version lets none give; `None` when it can
 /// score each.
 fn refusal(
     attempt: &AttemptSession,
     item: ItemId,
-    version: &ItemContent,
+    target: &CachedTest,
 ) -> Result<Option<LeftOutReason>, ApiError> {
     for planned in attempt.plan.values().filter(|planned| planned.item == item) {
+        let version = target.item_at(&planned.key.reference)?;
         let (content, session) = attempt.item(&planned.key)?;
         let delivered = attempt
             .record
@@ -425,18 +465,18 @@ pub(crate) async fn rescore_attempt(
 }
 
 /// Records on the delivery of `tenant` the rescoring that puts version
-/// `version` of what is `replaced` in place, with the content of `cache`,
-/// and queues its job unless one runs.
+/// `version` of what is `replaced` in place, or annuls an item, with the
+/// content of `cache`, and queues its job unless one runs.
 ///
 /// # Errors
 ///
-/// Answers 404 for no such delivery, and refuses what [`require_item`] and
-/// [`require_scoring`] refuse.
+/// Answers 404 for no such delivery, and refuses what [`require_item`],
+/// [`require_scoring`], and [`annulment::points_of`] refuse.
 async fn record(
     transaction: &mut Transaction,
     cache: &ContentCache,
     (tenant, id): (TenantId, DeliveryId),
-    (replaced, version): (Replaced, i32),
+    (replaced, version): (Replaced, Option<i32>),
 ) -> Result<(), ApiError> {
     // Counted before the delivery's row is locked, which would keep every
     // start and completion of it waiting for the count. An attempt completed
@@ -450,6 +490,10 @@ async fn record(
     let (in_force, _) = split(&made, latest, &Refused::new());
     let test = (delivery.test, delivery.test_version);
     let current = test_content::replaced(transaction, cache, tenant, test, &in_force).await?;
+    let version = match replaced {
+        Replaced::Annulled(item) => annulment::points_of(&current, item)?.version,
+        Replaced::Item(_) | Replaced::Scoring => version.unwrap_or_default(),
+    };
     let items = match replaced {
         Replaced::Item(item) => {
             require_item(transaction, (test, &current), (item, version)).await?;
@@ -458,6 +502,7 @@ async fn record(
         Replaced::Scoring => {
             require_scoring(transaction, (id, &delivery), &current, version).await?
         }
+        Replaced::Annulled(_) => BTreeMap::new(),
     };
     let mut next = latest;
     let mut replacement = |replaced, version| {
@@ -496,7 +541,8 @@ async fn record(
 /// # Errors
 ///
 /// Refuses an item the delivery's test version does not pin, a version the
-/// item lacks, the one the delivery delivers, and each difference that
+/// item lacks, the one the delivery delivers, unless the item is annulled,
+/// which that version takes the place of, and each difference that
 /// [`corrected_content::ComparedItem::refused_alone`] names
 /// (`invalid_request`); and a version the kernel does not deliver
 /// (`content_not_deliverable`).
@@ -505,13 +551,16 @@ async fn require_item(
     (test, current): ((TestId, i32), &CachedTest),
     (item, version): (ItemId, i32),
 ) -> Result<(), ApiError> {
-    let pins = current.pins().values().filter(|pinned| pinned.item == item);
-    let pinned: BTreeSet<i32> = pins.map(|pinned| pinned.version).collect();
+    let pins = || current.pins().values().filter(|pinned| pinned.item == item);
+    let pinned: BTreeSet<i32> = pins().map(|pinned| pinned.version).collect();
     if pinned.is_empty() {
-        let detail = "the test version the delivery delivers pins no version of this item";
-        return Err(invalid("item", [detail.to_owned()]));
+        return Err(not_pinned());
     }
-    if pinned == BTreeSet::from([version]) {
+    let is_annulled = |pinned: &PinnedItem| {
+        let content = current.item(&pinned.reference);
+        content.is_some_and(ItemContent::is_annulled)
+    };
+    if pinned == BTreeSet::from([version]) && !pins().any(is_annulled) {
         let detail = "is the version of the item the delivery delivers";
         return Err(invalid("version", [detail.to_owned()]));
     }
@@ -571,8 +620,15 @@ fn refuse(member: &str, differences: impl IntoIterator<Item = Difference>) -> Re
     }
 }
 
+/// The refusal of an item that the test version a delivery delivers does not
+/// pin.
+pub(super) fn not_pinned() -> ApiError {
+    let detail = "the test version the delivery delivers pins no version of this item";
+    invalid("item", [detail.to_owned()])
+}
+
 /// The refusal of a request for its member `member`, for each of `details`.
-fn invalid(member: &str, details: impl IntoIterator<Item = String>) -> ApiError {
+pub(super) fn invalid(member: &str, details: impl IntoIterator<Item = String>) -> ApiError {
     let pointer = provatia_api::json_pointer(&[member]);
     let faults = details
         .into_iter()
@@ -647,11 +703,21 @@ fn split(
     pinned: i32,
     refused: &Refused,
 ) -> (Replacements, Vec<(ItemId, LeftOut)>) {
-    let (before, after): (Vec<&Replacement>, Vec<&Replacement>) = recorded
+    let made = || {
+        let made = recorded.iter();
+        made.filter(|made| !refused.contains_key(&made.rescoring))
+    };
+    let later: BTreeSet<ItemId> = made()
+        .filter(|made| made.rescoring > pinned)
+        .filter_map(|made| made.replaced.item())
+        .collect();
+    let mut after = in_place(made());
+    after.retain(|item, _| later.contains(item));
+    let last: BTreeMap<ItemId, &Replacement> = recorded
         .iter()
-        .filter(|made| !refused.contains_key(&made.rescoring))
-        .partition(|made| made.rescoring <= pinned);
-    let left_out = latest_replacements(recorded)
+        .filter_map(|made| Some((made.replaced.item()?, made)))
+        .collect();
+    let left_out = last
         .into_iter()
         .filter_map(|(item, made)| {
             let reason = *refused.get(&made.rescoring)?;
@@ -664,31 +730,32 @@ fn split(
         .rfind(|made| made.replaced == Replaced::Scoring);
     (
         Replacements::new(
-            versions(&latest_replacements(before)),
-            versions(&latest_replacements(after)),
+            in_place(made().filter(|made| made.rescoring <= pinned)),
+            after,
         )
         .scored_by(scoring.map(|made| made.version)),
         left_out,
     )
 }
 
-/// The latest rescoring of each item of `recorded`, rescorings in order.
-fn latest_replacements<'r>(
-    recorded: impl IntoIterator<Item = &'r Replacement>,
-) -> BTreeMap<ItemId, Replacement> {
-    recorded
-        .into_iter()
-        .filter_map(|made| match made.replaced {
-            Replaced::Item(item) => Some((item, *made)),
-            Replaced::Scoring => None,
-        })
-        .collect()
-}
-
-/// The version of each item of `replacements`.
-fn versions(replacements: &BTreeMap<ItemId, Replacement>) -> Vec<(ItemId, i32)> {
-    replacements
-        .iter()
-        .map(|(item, made)| (*item, made.version))
-        .collect()
+/// What scores each item that one of `made`, rescorings in order, replaces: the
+/// last version, and the points of the item where it was annulled since.
+fn in_place<'r>(
+    made: impl IntoIterator<Item = &'r Replacement>,
+) -> BTreeMap<ItemId, ItemReplacement> {
+    let mut items: BTreeMap<ItemId, ItemReplacement> = BTreeMap::new();
+    for made in made {
+        match made.replaced {
+            Replaced::Item(item) => {
+                let version = Some(made.version);
+                let annulled = None;
+                items.insert(item, ItemReplacement { version, annulled });
+            }
+            Replaced::Annulled(item) => {
+                items.entry(item).or_default().annulled = Some(made.version);
+            }
+            Replaced::Scoring => {}
+        }
+    }
+    items
 }

@@ -11,6 +11,8 @@ use provatia_kernel_client::{
     Attempt, AttemptId, AttemptQuery, AttemptState, Client, DeliveryId, RequestError,
 };
 
+use super::every_page;
+
 /// How long a reading answers the requests that follow it. A screen that reads
 /// again 2 seconds after it has read shows a change within the 5 seconds
 /// `specs/platform/staff-interface/invigilation` "Invigilation follows the
@@ -126,25 +128,19 @@ pub(crate) async fn list_to_resume(
         .collect())
 }
 
-/// The attempts of `delivery` in `state`, every page of them.
-async fn list_in_state(
+/// The attempts of `delivery` in `state`.
+pub(crate) async fn list_in_state(
     client: &Client,
     delivery: &DeliveryId,
     state: AttemptState,
 ) -> Result<Vec<Attempt>, RequestError> {
-    let mut attempts = Vec::new();
-    let mut cursor = None;
-    loop {
+    every_page(|cursor| async move {
         let query = AttemptQuery {
             candidate: None,
             state: Some(state),
             cursor: cursor.as_ref(),
         };
-        let page = client.list_attempts(delivery, &query).await?;
-        attempts.extend(page.data);
-        cursor = page.next_cursor;
-        if cursor.is_none() {
-            return Ok(attempts);
-        }
-    }
+        client.list_attempts(delivery, &query).await
+    })
+    .await
 }

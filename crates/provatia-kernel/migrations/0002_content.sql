@@ -1,5 +1,5 @@
--- Content: roots, content objects and their immutable versions, assets, the
--- parts of documents, the paths that place documents, assets, and parts in a
+-- Content: roots, content objects and their immutable versions, the topics of
+-- items, assets, the parts of documents, the paths that place documents, assets, and parts in a
 -- root, the module locations of each item version, the item, section, and
 -- stimulus versions each test version pins, the paths each item and section
 -- refers to, and the manifest of the package each import created its root
@@ -78,6 +78,12 @@ CREATE TABLE content_versions (
     path       text    NOT NULL,
     title      text    NOT NULL,
     document   text    NOT NULL,
+    -- The memory that the document takes once read with its parts, in bytes:
+    -- a test takes that of each version it pins with its own.
+    memory     bigint  NOT NULL CHECK (memory > 0),
+    -- The bytes of the document with its parts in place, which a candidate is
+    -- sent at each reference to it.
+    text_bytes bigint  NOT NULL CHECK (text_bytes > 0),
     -- Who, other than processing, scores an outcome that the document itself
     -- declares, as external-scored names them.
     external_scored text[] NOT NULL,
@@ -342,13 +348,13 @@ CREATE POLICY tenant_isolation ON package_imports
     USING (tenant_id = (SELECT provatia_current_tenant()))
     WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
 
--- Content is never updated but for the title, the kinds of interaction, and
--- the references an object takes from a new version, and for the topic of an
--- item: a change is a new version, and a part, an asset,
--- or an import's manifest is replaced by none. A content object is deleted,
--- with its versions, their module locations, its references, the paths that
--- hold it, and what its test versions pin, once no delivery or test version
--- references it.
+-- Content is never updated but for what an object takes from a new version,
+-- its title, its kinds of interaction, its maximum score, who scores it, and
+-- its references, and for the topic of an item: a change is a new version, and
+-- a part, an asset, or an import's manifest is replaced by none. A content
+-- object is deleted, with its versions, their module locations, its
+-- references, the paths that hold it, and what its test versions pin, once no
+-- delivery or test version references it.
 GRANT SELECT, INSERT ON content_roots, content_objects, content_versions, assets, root_paths, parts,
     item_modules, test_version_items, test_version_documents, content_references, topics, package_imports
     TO provatia_tenant;

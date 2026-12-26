@@ -185,19 +185,24 @@ impl Databases {
         })
     }
 
-    /// Applies to every database the migrations it lacks.
+    /// Applies to every database the migrations it lacks, or changes none when
+    /// one is refused.
     ///
     /// # Errors
     ///
-    /// Returns which database a migration failed on, and why.
+    /// Returns which database is refused, or failed a migration, and why.
     pub async fn migrate(&self) -> Result<(), MigrationError> {
+        let at = |database: &DatabaseName| {
+            let database = database.clone();
+            move |error| MigrationError { database, error }
+        };
         for (name, database) in self.with_names() {
-            schema::migrate(&database.pool)
+            schema::check_migratable(&database.pool)
                 .await
-                .map_err(|error| MigrationError {
-                    database: name.clone(),
-                    error,
-                })?;
+                .map_err(at(name))?;
+        }
+        for (name, database) in self.with_names() {
+            schema::migrate(&database.pool).await.map_err(at(name))?;
         }
         Ok(())
     }
@@ -481,16 +486,6 @@ impl<'a> From<&'a Database> for Opening<'a> {
 /// Returns the database's error when the transaction cannot be opened.
 pub async fn directory_transaction(database: &Database) -> Result<Transaction, sqlx::Error> {
     Transaction::begin(database, "BEGIN", Role::Directory, None).await
-}
-
-/// The name of the unique constraint `error` violates, if it is such a
-/// violation.
-#[must_use]
-pub(crate) fn violated_unique_constraint(error: &sqlx::Error) -> Option<&str> {
-    match error {
-        sqlx::Error::Database(database) if database.is_unique_violation() => database.constraint(),
-        _ => None,
-    }
 }
 
 /// A configured database that cannot be connected to, which stops the

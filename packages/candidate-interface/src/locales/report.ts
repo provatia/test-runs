@@ -19,7 +19,6 @@ const ENGLISH = {
   completed: "Completed on",
   issued: "Issued on",
   scores: "Scores",
-  inZone: (time: string, zone: string) => `${time} (${zone})`,
   qrCode: "QR code of this report",
   verified:
     "Its QR code holds a signed statement of what it shows, which a reader verifies without a connection, or on its page.",
@@ -65,7 +64,6 @@ export const REPORT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     completed: "Selesai pada",
     issued: "Diterbitkan pada",
     scores: "Skor",
-    inZone: (time, zone) => `${time} (${zone})`,
     qrCode: "Kode QR laporan ini",
     verified:
       "Kode QR-nya memuat pernyataan bertanda tangan atas isinya, yang dapat diverifikasi tanpa koneksi atau di halamannya.",

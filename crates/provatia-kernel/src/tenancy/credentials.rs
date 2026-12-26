@@ -170,7 +170,7 @@ pub async fn issue(
     if scopes.contains(&Scope::AttemptsWrite) && !even_if_another_starts_attempts {
         lock(
             &mut transaction,
-            &[LockKey::StartingCredentials(tenant)],
+            LockKey::StartingCredentials(tenant),
             LockMode::Exclusive,
         )
         .await?;

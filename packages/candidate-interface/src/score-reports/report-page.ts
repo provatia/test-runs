@@ -6,24 +6,19 @@
  * the strings of this page. Loaded as a candidate opens a report, so that
  * no other page loads it.
  */
-import {
-  type ReportDocumentRequest,
-  requestFile,
-} from "@provatia/platform-client";
+import type { ReportDocumentRequest } from "@provatia/platform-client";
 import { type Bitmap2D, correction, generate } from "lean-qr";
 import { toSvgDataURL } from "lean-qr/extras/svg";
-import { css, html, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 
+import { loading } from "../entry/pages.ts";
 import type { ReportView } from "../entry/views.ts";
 import type { Language, Locale } from "../locales/locale.ts";
 import { REPORT_STRINGS } from "../locales/report.ts";
 import { refusalNotice } from "../page/refusal-notice.ts";
 import { grouped } from "../page/symbols.ts";
 import { valueList } from "../page/value-list.ts";
-import { reportValues, zone } from "./report-values.ts";
-
-/** The modules of white around a QR code, as the staff interface draws them. */
-const QUIET_ZONE = 4;
+import { reportValues } from "./report-values.ts";
 
 /**
  * The styles of the report: its QR code beside how it is verified, and, on
@@ -70,20 +65,11 @@ export function reportTitle(language: Language): string {
  * which lean-qr's `generate` takes as both its least and its greatest
  * level (its `GenerateOptions`, in `index.d.ts`).
  */
-export function qrCodeOf(text: string): Bitmap2D {
+function qrCodeOf(text: string): Bitmap2D {
   return generate(text, {
     minCorrectionLevel: correction.M,
     maxCorrectionLevel: correction.M,
   });
-}
-
-/**
- * What the PDF document of a report asks of the platform, which prints it
- * in its own words: the language of these pages, and the browser's time
- * zone, in which its two dates are printed.
- */
-export function documentRequest(language: Language): ReportDocumentRequest {
-  return { language, time_zone: zone() };
 }
 
 /** Saves `document` as the file `name`, which the browser downloads. */
@@ -97,42 +83,47 @@ function save(document: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(address));
 }
 
+/** What the controls of the page of a report do. */
+interface ReportActions {
+  /** Asks for the PDF document, and answers none that is not downloaded. */
+  readonly onDownload: (
+    printed: ReportDocumentRequest,
+  ) => Promise<Blob | undefined>;
+  /** Goes back to the result. */
+  readonly onBack: () => void;
+}
+
 /**
  * The page of the report of `view`, which prints on one sheet, with the
  * controls that download its PDF document, print it, and go back to the
- * result, which `back` names and `onBack` shows, and, where the document
- * was not downloaded, that it was not.
+ * result, which `back` names, and with what became of the document.
  */
 export function reportPage(
   locale: Locale,
-  { report, download: downloaded, isDownloadFailed }: ReportView,
+  { report, document }: ReportView,
   back: string,
-  onBack: () => void,
+  { onDownload, onBack }: ReportActions,
 ): TemplateResult {
-  const { language } = locale;
+  const { language, strings } = locale;
   const words = REPORT_STRINGS[language];
+  const { number } = report;
+  // The assessment platform prints the document in its own words, in the
+  // language of the pages, with its dates in the browser's time zone.
   const download = async () => {
-    const printed = documentRequest(language);
-    const document = await downloaded((entryToken, signal) =>
-      requestFile("POST", `/v1/entry/reports/${report.number}/document`, {
-        bearer: entryToken,
-        body: printed,
-        signal,
-      }),
-    );
-    if (document !== undefined) {
-      save(document, `${words.file(report.number)}.pdf`);
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    const downloaded = await onDownload({ language, time_zone: timeZone });
+    if (downloaded !== undefined) {
+      save(downloaded, `${words.file(number)}.pdf`);
     }
   };
   return html`<h1 tabindex="-1">${words.title}</h1>
-    <p>${`${words.number}: ${grouped(report.number)}`}</p>
+    <p>${`${words.number}: ${grouped(number)}`}</p>
     ${reportValues(language, report)}
     <figure>
       <img
         src=${toSvgDataURL(qrCodeOf(report.qr_code), {
           on: "black",
           off: "white",
-          pad: QUIET_ZONE,
         })}
         alt=${words.qrCode}
       />
@@ -146,7 +137,8 @@ export function reportPage(
         ])}
       </figcaption>
     </figure>
-    ${refusalNotice(isDownloadFailed ? words.downloadFailed : undefined)}
+    ${refusalNotice(document === "failed" ? words.downloadFailed : undefined)}
+    ${document === "awaited" ? loading(strings) : nothing}
     <div class="actions">
       <button
         class="provatia-button"

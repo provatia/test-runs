@@ -13,6 +13,13 @@ Where the staff interface names a staff member whose name is removed, it SHALL c
 - **WHEN** an administrator removes the name of a staff member and opens the audit trail of what they did
 - **THEN** each record names the former staff member as the list of staff members does, and leads to a screen that offers what they did and nothing to change
 
+### Requirement: Staff member found by name or address
+The list of staff members SHALL offer a search by the start of a display name or an email address, and SHALL say when it finds nobody.
+
+#### Scenario: Staff member of a large organisation
+- **WHEN** an administrator of an organisation with 300 staff members enters "sit" in the search of their list
+- **THEN** the list shows Siti Aminah and whoever else has a name or an address that starts so, and nobody else
+
 ### Requirement: File of invitation links
 After an import of staff members, the staff interface SHALL save the file of their invitation links to the staff member's computer, SHALL say how many staff members it holds, that each link works once and until when, and that the file is not given again, and SHALL offer to save it once more until they leave that screen. An import that gives no link SHALL save no file, and say so.
 

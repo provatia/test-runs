@@ -28,7 +28,7 @@ import {
 import { useToast } from "../../../toast.tsx";
 import { fileUnder } from "../topic.tsx";
 import { type Kind, PLAIN_KINDS } from "./answers/asked.ts";
-import { withKind } from "./answers/marking.ts";
+import { withKind } from "./answers/kind-change.ts";
 import { MoreKinds } from "./answers/more-kinds.tsx";
 import {
   asChangeOf,
@@ -104,9 +104,11 @@ function KindChoice({
             field.current?.querySelector("select")?.focus();
           }}
         />
-      ) : (
-        children
-      )}
+      ) : null}
+      {/* They stay, as a file may be on its way to one of them. */}
+      <div className="staff-form staff-question-fields" hidden={isLooking}>
+        {children}
+      </div>
     </>
   );
 }

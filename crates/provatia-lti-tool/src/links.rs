@@ -23,9 +23,8 @@ pub struct Link<'a> {
 
 /// Binds `link` to `binding`, which a deep link chose at `chosen_at`, in place
 /// of a binding made earlier; one made later stays, as the command's after the
-/// deep link was created. `None` is the command's, made now, which replaces
-/// any: one later than now was timed by a clock ahead of this one. Times are
-/// the tool's, which times a deep link by its identifier too.
+/// deep link was created. `None` is the command's, made now. Every time is the
+/// database's, whichever instance or machine it was asked from.
 ///
 /// # Errors
 ///
@@ -42,19 +41,18 @@ pub async fn insert(
     sqlx::query(
         "INSERT INTO links (registration_id, deployment_id, resource_link_id, delivery_id,
                             attempt_limit, bound_at)
-         VALUES ($1, $2, $3, $4, $5, $6)
+         VALUES ($1, $2, $3, $4, $5, coalesce($6, now()))
          ON CONFLICT (registration_id, deployment_id, resource_link_id) DO UPDATE
          SET delivery_id = excluded.delivery_id, attempt_limit = excluded.attempt_limit,
-             bound_at = greatest(links.bound_at, excluded.bound_at)
-         WHERE $7 OR links.bound_at < excluded.bound_at",
+             bound_at = excluded.bound_at
+         WHERE links.bound_at < excluded.bound_at",
     )
     .bind(link.registration_id.0)
     .bind(link.deployment_id)
     .bind(link.resource_link_id)
     .bind(binding.delivery.as_str())
     .bind(attempt_limit)
-    .bind(chosen_at.unwrap_or_else(OffsetDateTime::now_utc))
-    .bind(chosen_at.is_none())
+    .bind(chosen_at)
     .execute(&mut *transaction)
     .await
     .map_err(|error| match &error {

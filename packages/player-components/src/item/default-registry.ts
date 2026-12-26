@@ -31,6 +31,20 @@ function container(tagName: "div" | "span"): Renderer {
 }
 
 /**
+ * The body of an item or a stimulus. Where that states a language and the body
+ * `auto` alone, the body has the direction of the region around it, which is
+ * that of the language (INT-139).
+ */
+function body(element: Element, context: RenderContext): HTMLElement {
+  const shown = containerOf("div", element, context.renderChildren(element));
+  const holder = element.parentElement;
+  if (shown.dir === "auto" && holder?.getAttribute("xml:lang")) {
+    shown.removeAttribute("dir");
+  }
+  return shown;
+}
+
+/**
  * The span that shows `element`, a hottext or a gap, and holds `content`: it
  * carries the element's identifier as `data-choice-identifier`, by which the
  * interaction's component makes the hottext selectable, or fills the gap with
@@ -168,8 +182,8 @@ const COMPONENTS: Readonly<Record<string, () => Promise<unknown>>> = {
  * reach it are those the kernel presents, so each is shown.
  */
 export const defaultRegistry = new Registry();
-defaultRegistry.define("qti-item-body", container("div"));
-defaultRegistry.define("qti-stimulus-body", container("div"));
+defaultRegistry.define("qti-item-body", body);
+defaultRegistry.define("qti-stimulus-body", body);
 defaultRegistry.define("qti-modal-feedback", feedback);
 defaultRegistry.define("qti-test-feedback", feedback);
 defaultRegistry.define("qti-prompt", container("div"));

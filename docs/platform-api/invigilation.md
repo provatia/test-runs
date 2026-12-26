@@ -28,7 +28,6 @@ api --request POST "$PROVATIA_PLATFORM_URL/v1/entry/attempts" --header "Authoriz
 | `not_started` | Admitted, with no open attempt |
 | `absent`, `refused`, `completed`, `withdrawn` | In that state |
 
-
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/observation" | jq '.data[0]'
 ```
@@ -124,7 +123,7 @@ A grant repeated without an [idempotency key](conventions.md#idempotency) adds i
 
 ## Intervening in every attempt
 
-`POST /v1/examinations/{examination}/suspension` suspends every attempt in progress, as at a fire alarm, `POST /v1/examinations/{examination}/resumption` resumes every suspended one, one suspended before the examination was included, but none whose candidate is on a break, whose time would run while they are away, and `POST /v1/examinations/{examination}/time` grants time to every open attempt. A body that names a `room`, such as `{"room": "Lab 2"}`, acts on the attempts of that room alone, and a staff member [bound to rooms](staff.md#assignments) acts on those of their rooms alone. Each acts on the attempts as they stand when it is carried out, one opened since a screen last counted them included. Only a suspension of every room holds each [start](admission.md#starting-the-attempt) until its resumption; an attempt whose start the kernel is making meanwhile is suspended with the others, before its candidate reaches a question. The answer holds the number of attempts changed and each entry whose attempt could not be, with the code and the detail of the problem an intervention in it alone would have been answered with; an attempt that stands so already, as one suspended before, is in neither:
+`POST /v1/examinations/{examination}/suspension` suspends every attempt in progress, as at a fire alarm, `POST /v1/examinations/{examination}/resumption` resumes every suspended one, one suspended before the examination was included, but none whose candidate is on a break, whose time would run while they are away, and `POST /v1/examinations/{examination}/time` grants time to every open attempt. A body that names a `room`, such as `{"room": "Lab 2"}`, acts on the attempts of that room alone, and a staff member [bound to rooms](staff.md#assignments) acts on those of their rooms alone. Each acts on the attempts as they stand when it is carried out, one opened since a screen last counted them included. Only a suspension of every room holds each [start](admission.md#starting-the-attempt), until the resumption of every room, also where each attempt was resumed by itself before, and the counts of the observation say so as `examination_suspended`; an attempt whose start the kernel is making meanwhile is suspended with the others, before its candidate reaches a question. The answer holds the number of attempts changed and each entry whose attempt could not be, with the code and the detail of the problem an intervention in it alone would have been answered with; an attempt that stands so already, as one suspended before, is in neither:
 
 ```sh
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/suspension"
@@ -145,7 +144,7 @@ Once the kernel does not answer for one attempt, those not yet asked for are giv
 | Member | Holds |
 |---|---|
 | `text` | 1 to 2,000 characters |
-| `occurred_at` | When it occurred, not later than the request, whose time it is when omitted |
+| `occurred_at` | When it occurred: the time of the request when omitted, and when it is up to a minute later, as by a clock that is ahead; a later one is refused |
 | `severity` | From 0 to 1, when the recorder rates it |
 | `code` | At most 100 characters, such as a proctoring service's |
 
@@ -204,7 +203,7 @@ From the close, `GET /v1/examinations/{examination}/report`, with `invigilation:
 | `happenings` | The releases of its [start code](admission.md#start-codes), the refusals, `entry.refused`, of an invigilator and of the end of admission, the suspensions, resumptions, grants of time, terminations, incidents, moves, [withdrawals](examinations.md#withdrawal), reinstatements, and [breaks](../kernel-api/candidate.md#taking-a-break), in the order of time, each with its `actor`; a break, `break.taken`, stands at the time it started, with its `ended_at` and who `ended_by` names: the `candidate`, the `kernel` at the limit or at an end of the attempt, or who resumed, suspended, or terminated the attempt; the completion of an attempt by a move is the move's |
 | `signatures` | Each signature, with the `name` its staff member had as they signed, which stays when theirs is changed or [removed](staff.md#removing-a-name), `signed_at`, and `current`, whether the report still holds what was signed |
 
-`POST /v1/examinations/{examination}/report/signatures`, with `invigilation:write`, signs the report as the staff member of the staff session, and returns it: the signature records the SHA-256 digest of the report as it stands, without its names and its signatures. A staff member signs again only once the report has changed since their last signature, which stays: a signature of an unchanged report records nothing. A platform credential is refused with 403 and `staff_member_required`, and no operation removes a signature. An incident recorded, or an entry withdrawn, after the close changes the report, so each signature made before reads as `current` false.
+`POST /v1/examinations/{examination}/report/signatures`, with `invigilation:write`, signs the report as the staff member of the staff session read it, which its `ETag` names in `If-Match` as for a [change](conventions.md#changes), and returns it: one that has changed since is refused with 412 and `precondition_failed`. The signature records the SHA-256 digest of the report, the names and references of its candidates included, without its signatures and the `to_entry` of its moves. A staff member signs again only once the report has changed since their last signature, which stays: a signature of an unchanged report records nothing. A platform credential is refused with 403 and `staff_member_required`, and no operation removes a signature. An incident recorded, an entry withdrawn, or a candidate renamed after the close changes the report, so each signature made before reads as `current` false.
 
 The report of one [room](examinations.md#rooms) alone, with `?room=`, is there as soon as the room is over: its hours have ended, and none of its entries waits or writes. Until then it is refused with 409 and `room_not_finished`. It holds the room's entries and what happened to them, and is signed with the `room` in the body, so that nothing that happens elsewhere changes what was signed:
 

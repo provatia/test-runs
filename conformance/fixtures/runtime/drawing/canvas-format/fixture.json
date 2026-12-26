@@ -1,5 +1,5 @@
 {
-  "title": "A drawing interaction takes a file in the format of its canvas, and a PNG file whatever the canvas is, since every browser writes one",
+  "title": "A drawing interaction takes a file in the format of its canvas, which its file or its type tells, and refuses one of another format",
   "features": ["Q-3"],
   "sources": [
     {
@@ -71,15 +71,6 @@
                 "name": "triangle.png"
               }
             }
-          },
-          "ON_SVG": {
-            "base": {
-              "file": {
-                "data": "iVBORw0KGgo=",
-                "mime": "image/png",
-                "name": "triangle.png"
-              }
-            }
           }
         }
       },
@@ -87,11 +78,6 @@
         "item": {
           "variables": {
             "ON_PNG": {
-              "base": {
-                "file": { "mime": "image/png", "name": "triangle.png" }
-              }
-            },
-            "ON_SVG": {
               "base": {
                 "file": { "mime": "image/png", "name": "triangle.png" }
               }

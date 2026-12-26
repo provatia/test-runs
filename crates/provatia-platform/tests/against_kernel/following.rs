@@ -498,17 +498,20 @@ async fn a_completion_the_kernel_is_slow_to_serve_holds_back_no_other_of_its_pag
     let slow = proxy.hold("/candidate-session-tokens");
     page.release();
 
-    slow.arrived().await;
-    within(COMPLETION_DEADLINE, async || {
-        let requests = proxy.recorded();
+    let results_read = || {
         let is_read = |request: &&Recorded| request.path.ends_with("/result");
-        // That of the first completion, and those of two of the page's three.
-        requests.iter().filter(is_read).count() == 3
-    })
-    .await;
+        proxy.recorded().iter().filter(is_read).count()
+    };
+
+    slow.arrived().await;
+    // That of the first completion, and those of two of the page's three.
+    within(COMPLETION_DEADLINE, async || results_read() == 3).await;
     slow.release();
 
     within(COMPLETION_DEADLINE, || all_completed(&published)).await;
+    // That each result is final stands in the page of its completion, and
+    // reads it no second time.
+    assert_eq!(results_read(), 4);
 }
 
 /// The kernel stops once it has said whose attempt the first event of a page

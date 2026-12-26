@@ -2,20 +2,17 @@
 //! stay at least, and the instructions they read, from its assembly to an
 //! attempt.
 
-use std::time::Duration;
-
 use provatia_kernel_testing::candidate_request;
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use tokio::time::sleep;
 
 use crate::assembled_tests::{assembled, imported_items};
 use crate::support::{PreviewAttempt, numbered_package, signed_in};
 
 /// An attempt at the test assembled from `stated`, whose titles are missing
 /// and whose items are named by their numbers, 1 to 4; nonlinear where it
-/// states nothing else.
+/// states nothing else. A section that `is_set` is stored as a question set.
 async fn attempt_at(stated: &Value) -> PreviewAttempt {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let items = imported_items(&instance, &session, &numbered_package("rules", 1..=4)).await;
@@ -32,6 +29,14 @@ async fn attempt_at(stated: &Value) -> PreviewAttempt {
                 let number = item["item"].as_u64().expect("a number");
                 let place = usize::try_from(number - 1).expect("a place");
                 item["item"] = json!(items[place]);
+            }
+            let members = section.as_object_mut().expect("a section");
+            if members.remove("is_set").is_some() {
+                let set = instance
+                    .post("/v1/question-sets", &session, &*section)
+                    .await;
+                let set = set.json_with(StatusCode::CREATED);
+                *section = json!({ "question_set": set["id"] });
             }
         }
     }
@@ -108,11 +113,12 @@ async fn a_section_whose_items_must_be_answered_is_not_passed_without_an_answer(
 /// platform/test-assembly#Thirty minutes at least
 ///
 /// The least time is that of the test, in whichever of its test parts the
-/// candidate is.
+/// candidate is. That a test may end once it has passed is a test of
+/// `provatia-qti-runtime`.
 #[tokio::test]
-async fn a_test_is_ended_once_its_least_time_has_passed() {
+async fn a_test_is_not_ended_before_its_least_time_has_passed() {
     let preview = attempt_at(&json!({
-        "least_time_seconds": 12,
+        "least_time_seconds": 1800,
         "parts": [
             { "sections": [{ "items": [{ "item": 1 }] }] },
             { "sections": [{ "items": [{ "item": 2 }] }] },
@@ -130,32 +136,42 @@ async fn a_test_is_ended_once_its_least_time_has_passed() {
     assert_eq!(status, StatusCode::CONFLICT, "{refused}");
     assert_eq!(refused["code"], "minimum_time_not_elapsed");
     let left = refused["seconds_until_allowed"].as_f64().expect("a time");
-    assert!(left > 0.0 && left <= 12.0, "{left}");
-    sleep(Duration::from_secs_f64(left)).await;
-    let (status, ended) = sent(&preview, &["end"], &json!({})).await;
-    assert_eq!(status, StatusCode::OK, "{ended}");
+    assert!((1700.0..=1800.0).contains(&left), "{left}");
 }
 
 /// platform/test-assembly#Instructions of a section
 #[tokio::test]
-async fn instructions_are_read_with_each_item_of_what_states_them() {
-    let once = "<p>You hear each recording <strong>once</strong>.</p>";
+async fn instructions_are_read_with_each_item_of_what_states_them_in_their_language() {
+    let of_test = r#"<p xml:lang="ar" dir="rtl">اعمل وحدك.</p>"#;
+    let of_section = r#"<p>You hear it once, <em xml:lang="id">sekali saja</em>.</p>"#;
+    let of_set = r#"<p xml:lang="ur" dir="rtl">غور سے پڑھیں۔</p>"#;
     let preview = attempt_at(&json!({
         "navigation_mode": "linear",
-        "instructions": "<p>Work alone.</p>",
+        "instructions": of_test,
         "parts": [{ "sections": [
-            { "items": [{ "item": 1 }, { "item": 2 }], "instructions": once },
-            { "items": [{ "item": 3 }] },
+            { "items": [{ "item": 1 }, { "item": 2 }], "instructions": of_section },
+            { "items": [{ "item": 3 }], "instructions": of_set, "is_set": true },
+            { "items": [{ "item": 4 }] },
         ] }],
     }))
     .await;
 
     let mut read = Vec::new();
-    for _ in 0..3 {
-        let blocks = preview.item().await["rubric_blocks"].to_string();
-        read.push(["Work alone.", "You hear each recording"].map(|text| blocks.contains(text)));
+    for _ in 0..4 {
+        let shown = preview.item().await["rubric_blocks"].clone();
+        let shown: Vec<String> = serde_json::from_value(shown).expect("the blocks");
+        let shown = shown.concat();
+        read.push([of_test, of_section, of_set].map(|text| shown.contains(text)));
         moves_on(&preview, &format!("move-{}", read.len())).await;
     }
 
-    assert_eq!(read, [[true, true], [true, true], [true, false]]);
+    assert_eq!(
+        read,
+        [
+            [true, true, false],
+            [true, true, false],
+            [true, false, true],
+            [true, false, false],
+        ]
+    );
 }

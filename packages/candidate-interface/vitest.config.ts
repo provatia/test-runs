@@ -1,9 +1,7 @@
-import { TEST_WAITS } from "@provatia/kernel-testing/waits";
 import { defineConfig } from "vitest/config";
 
-// The unit tests of the candidate interface, in Node.js: those of what its
-// pages show run in a browser, against a kernel and the assessment platform
-// (`playwright.config.ts`).
+// The unit tests of the candidate interface, in Node.js. What its pages show is
+// tested in a browser, in `test/pictures/` and `test/pages/`.
 export default defineConfig({
-  test: { ...TEST_WAITS, include: ["test/unit/**/*.test.ts"] },
+  test: { include: ["test/unit/**/*.test.ts"] },
 });

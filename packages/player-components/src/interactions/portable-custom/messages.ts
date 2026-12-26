@@ -4,7 +4,6 @@
  * and how the component reads those of the frame, where the content's code
  * runs.
  */
-import { isQtiValue } from "@provatia/attempt-controller";
 import { MAX_STATE_BYTES, type QtiValue } from "@provatia/kernel-client";
 
 import type { ItemStatus } from "../renderer.js";
@@ -260,6 +259,14 @@ function keptState(state: string | undefined): string | undefined {
   return state === undefined || utf8Length(state) > MAX_STATE_BYTES
     ? undefined
     : state;
+}
+
+/** Whether `value` has the form of a QTI value in its JSON binding. */
+function isQtiValue(value: unknown): value is QtiValue {
+  return (
+    !Array.isArray(value) &&
+    /^(?:base|list|record)$/.test(Object.keys(Object(value) as object).join())
+  );
 }
 
 /**

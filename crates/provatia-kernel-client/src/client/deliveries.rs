@@ -10,7 +10,7 @@ use super::content::{ContentKind, ListQuery};
 use super::{Client, MAX_ATTEMPT_PAGE_BYTES, MERGE_PATCH_MEDIA_TYPE, Tagged};
 use crate::error::RequestError;
 use crate::identifiers::{
-    Cursor, DeliveryId, ItemId, Page, QtiIdentifier, ResourceId, RootId, TestId,
+    Cursor, DeliveryId, ItemId, ListOrder, Page, QtiIdentifier, ResourceId, RootId, TestId,
 };
 
 /// A delivery: one test version made available to candidates.
@@ -102,6 +102,41 @@ pub enum Rescoring {
         /// The number of the version.
         test_version: u32,
     },
+    /// The points of an item for everyone who was given it.
+    Annulment {
+        /// The item.
+        item: ItemId,
+        /// Always `true`.
+        annulled: bool,
+    },
+}
+
+/// What annulling an item of a delivery would do.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Annulment {
+    /// How many candidates were given the item, but in a preview.
+    pub candidates: u64,
+    /// How many of them were given it in an attempt that is open still.
+    pub candidates_open: u64,
+    /// The `SCORE` each of them has then, where the item declares a greatest.
+    #[serde(default)]
+    pub maximum_score: Option<f64>,
+    /// Why the kernel would refuse to annul the item, if it would.
+    #[serde(default)]
+    pub refusal: Option<AnnulmentRefusal>,
+}
+
+/// Why an item cannot be annulled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AnnulmentRefusal {
+    /// It is annulled already.
+    Annulled,
+    /// Its score comes from outside the kernel.
+    ScoredExternally,
+    /// It does not say how many points it gives at most.
+    NoHighestScore,
 }
 
 /// Something corrected since a delivery was created: an item it delivers, or
@@ -401,14 +436,19 @@ pub struct DeliveryQuery<'a> {
     pub test: Option<&'a TestId>,
     /// The state of the deliveries to list, or `None` for every state.
     pub state: Option<DeliveryState>,
+    /// Text the title of a delivery contains, compared without regard to
+    /// case, or `None` for any.
+    pub title: Option<&'a str>,
+    /// Which delivery leads.
+    pub order: ListOrder,
     /// Where the list goes on, as a previous page's `next_cursor` gives
     /// it; `None` starts at the first delivery.
     pub cursor: Option<&'a Cursor>,
 }
 
 impl Client {
-    /// A page of the tenant's deliveries that `query` asks for, oldest
-    /// first. Needs the scope `deliveries:read`.
+    /// A page of the tenant's deliveries that `query` asks for. Needs the
+    /// scope `deliveries:read`.
     pub async fn list_deliveries(
         &self,
         query: &DeliveryQuery<'_>,
@@ -506,6 +546,22 @@ impl Client {
     ) -> Result<Page<CorrectedContent>, RequestError> {
         let request = self.get(&["deliveries", delivery.as_str(), "corrected-content"]);
         self.send(request.query(query)).await
+    }
+
+    /// How many candidates annulling `item` in `delivery` would give how many
+    /// points. Needs the scope `deliveries:read`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the kernel's refusal, such as `not_found` for an item the
+    /// delivery does not present, or the failure of the request.
+    pub async fn get_annulment(
+        &self,
+        delivery: &DeliveryId,
+        item: &ItemId,
+    ) -> Result<Annulment, RequestError> {
+        let path = ["deliveries", delivery.as_str(), "annulments", item.as_str()];
+        self.send(self.get(&path)).await
     }
 
     /// Puts what `rescoring` names in the place of what `delivery` scores

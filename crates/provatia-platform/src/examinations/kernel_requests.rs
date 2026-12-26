@@ -50,16 +50,18 @@ pub(crate) struct KernelRequest {
     /// The examination.
     #[sqlx(rename = "examination_id")]
     pub(crate) examination: ExaminationId,
+    /// What the kernel is asked for.
+    pub(crate) asked: Asked,
     /// In whose name the change was asked for: a staff member's, a platform
     /// credential's, or the assessment platform's own.
     #[sqlx(flatten)]
     pub(crate) actor: Actor,
-    /// When it was asked for.
-    pub(crate) asked_at: OffsetDateTime,
 }
 
 /// Records that `actor` asks the kernel for `asked` of `examination`, of
-/// the organisation `organization`, which `transaction` acts for.
+/// the organisation `organization`, which `transaction` acts for. The queue's
+/// worker settles it once no request can be at work on it: after
+/// [`SETTLING_TIME`], and at once what the worker itself asks for.
 ///
 /// # Errors
 ///
@@ -72,11 +74,16 @@ pub async fn insert(
     actor: Actor,
 ) -> Result<KernelRequestId, sqlx::Error> {
     let id = KernelRequestId::generate();
-    let asked_at = OffsetDateTime::now_utc();
-    sqlx::query(
+    let settling = if actor == Actor::AssessmentPlatform || asked == Asked::Expiry {
+        time::Duration::ZERO
+    } else {
+        SETTLING_TIME
+    };
+    let due_at = sqlx::query_scalar(
         "INSERT INTO kernel_requests
-           (organization_id, kernel_request_id, examination_id, asked, actor, actor_id, asked_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+           (organization_id, kernel_request_id, examination_id, asked, actor, actor_id, due_at)
+         VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp() + make_interval(secs => $7))
+         RETURNING due_at",
     )
     .bind(organization)
     .bind(id)
@@ -84,45 +91,34 @@ pub async fn insert(
     .bind(asked)
     .bind(actor.kind())
     .bind(actor.id())
-    .bind(asked_at)
-    .execute(&mut *transaction)
+    .bind(settling.as_seconds_f64())
+    .fetch_one(&mut *transaction)
     .await?;
-    // What the worker itself asks for, no request is at work on.
-    let settled_from = if actor == Actor::AssessmentPlatform || asked == Asked::Expiry {
-        asked_at
-    } else {
-        asked_at + SETTLING_TIME
-    };
-    queue::insert(transaction, asked.work(), settled_from).await?;
+    queue::insert(transaction, asked.work(), due_at).await?;
     Ok(id)
 }
 
-/// When the first of the requests for `asked` of the organisation
+/// When the first of the requests for one of `asked` of the organisation
 /// `transaction` acts for is to be settled, or `None` when it has none.
 pub(crate) async fn load_due(
     transaction: &mut PgConnection,
-    asked: Asked,
+    asked: &[Asked],
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT min(CASE WHEN actor = 'assessment_platform' OR asked = 'expiry' THEN asked_at
-                         ELSE asked_at + make_interval(secs => $2) END)
-         FROM kernel_requests WHERE asked = $1",
-    )
-    .bind(asked)
-    .bind(SETTLING_TIME.as_seconds_f64())
-    .fetch_one(transaction)
-    .await
+    sqlx::query_scalar("SELECT min(due_at) FROM kernel_requests WHERE asked = ANY($1)")
+        .bind(asked)
+        .fetch_one(transaction)
+        .await
 }
 
-/// The requests for `asked` of the organisation `transaction` acts for that
-/// are not settled, in the order they were made.
-pub(crate) async fn list(
+/// The requests for one of `asked` of the organisation `transaction` acts for
+/// that are to be settled now, in the order they were made.
+pub(crate) async fn list_due(
     transaction: &mut PgConnection,
-    asked: Asked,
+    asked: &[Asked],
 ) -> Result<Vec<KernelRequest>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT kernel_request_id, examination_id, actor, actor_id, asked_at
-         FROM kernel_requests WHERE asked = $1 ORDER BY kernel_request_id",
+        "SELECT kernel_request_id, examination_id, asked, actor, actor_id FROM kernel_requests
+         WHERE asked = ANY($1) AND due_at <= clock_timestamp() ORDER BY kernel_request_id",
     )
     .bind(asked)
     .fetch_all(transaction)

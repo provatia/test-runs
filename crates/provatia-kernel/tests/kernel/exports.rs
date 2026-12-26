@@ -538,7 +538,37 @@ async fn an_import_gives_a_topic_to_an_item_without_one_and_changes_no_other() {
     assert_eq!(item_metadata(&unchanged), item_metadata(&imported));
 }
 
-/// kernel/content-repository#Export of 101 item versions
+/// kernel/content-repository#Export of 1,000 item versions
+#[tokio::test]
+async fn a_thousand_item_versions_are_exported_in_one_package_and_no_more() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let resources: Vec<_> = (0..1_000)
+        .map(|number| {
+            let document = item(&format!("q{number}"), "Mars", None);
+            (ITEM_TYPE, format!("items/q{number}.xml"), document)
+        })
+        .collect();
+    let imported = import(client, &package(&resources)).await;
+    let items = imported["items"].as_array().expect("the items");
+    let mut set: Vec<Value> = items
+        .iter()
+        .map(|item| json!({ "item": item["id"], "version": 1 }))
+        .collect();
+
+    let package = exported(&export(client, &json!({ "items": set })).await);
+
+    assert_eq!(package.items().len(), 1_000);
+    set.push(set[0].clone());
+    let refused = export(client, &json!({ "items": set })).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        refused.json()["errors"],
+        json!([{ "field": "/items", "detail": "must be an array of 1 to 1000 objects" }]),
+        "the one member at fault"
+    );
+}
+
 #[tokio::test]
 async fn item_versions_are_exported_and_versions_at_one_path_of_an_export_are_refused() {
     let tenant = Tenant::new(&SCOPES).await;
@@ -593,14 +623,6 @@ async fn item_versions_are_exported_and_versions_at_one_path_of_an_export_are_re
             "{both}"
         );
     }
-    let many = vec![json!({ "item": items[0], "version": 1 }); 101];
-    let refused = export(client, &json!({ "items": many })).await;
-    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(
-        refused.json()["errors"],
-        json!([{ "field": "/items", "detail": "must be an array of 1 to 100 objects" }]),
-        "the one member at fault"
-    );
     for body in [
         json!({ "items": [{ "item": items[0], "version": 3 }] }),
         json!({ "items": [] }),
@@ -654,6 +676,17 @@ async fn items_are_exported_with_the_stimulus_they_refer_to() {
         assert_eq!((held("items"), held("stimuli")), (Some(count), Some(1)));
     }
 
+    // Only earlier versions refer to the passage once it is deleted.
+    let root = imported["root"]
+        .as_str()
+        .expect("the import names its root");
+    for (version, identifier) in versions.iter().zip(["mars", "moons"]) {
+        let id = version["item"].as_str().expect("its id");
+        let path = format!("items/{identifier}.xml");
+        let later = item(identifier, identifier, None);
+        let stored = client.create_version(id, root, &path, &later, None).await;
+        assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+    }
     let passage = imported["stimuli"][0]["id"].as_str().expect("its id");
     let deleted = client.delete(&format!("/v1/content/{passage}")).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
@@ -808,16 +841,22 @@ async fn an_export_whose_package_is_longer_than_an_import_takes_is_refused() {
 
 /// kernel/content-repository#Export whose documents take too much memory
 ///
-/// The item's text counts three times in the memory of both, and once more
-/// among the files of an export, which hold it expanded.
+/// The item's text counts six times in the memory, and once more among the
+/// files of the export, which hold it expanded. No request stores an item as
+/// long, so the test writes it in the place of one that is stored.
 #[tokio::test]
 async fn an_export_whose_documents_take_too_much_memory_is_refused() {
     let tenant = Tenant::new(&SCOPES).await;
     let client = &tenant.client;
-    let text = format!("<qti-item-body><p>{}</p>", "a".repeat(75_000_000));
-    let document = item("q1", "Red planet", None).replace("<qti-item-body>", &text);
-    let files = package(&[(ITEM_TYPE, "items/q1.xml".to_owned(), document)]);
+    let document = item("q1", "Red planet", None);
+    let files = package(&[(ITEM_TYPE, "items/q1.xml".to_owned(), document.clone())]);
     let import = import(client, &files).await;
+    let text = format!("<qti-item-body><p>{}</p>", "a".repeat(41_000_000));
+    sqlx::query("UPDATE content_versions SET document = $1")
+        .bind(document.replace("<qti-item-body>", &text))
+        .execute(&tenant.database())
+        .await
+        .expect("the document is replaced");
     let body = json!({ "items": [{ "item": import["items"][0]["id"], "version": 1 }] });
     let response = export(client, &body).await;
     assert_invalid_request(&response);

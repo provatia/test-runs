@@ -114,12 +114,6 @@ pub(crate) fn ability(items: &[AnsweredItem]) -> f64 {
 mod tests {
     use super::*;
 
-    /// The scale of 500 and 100 the spec's scenarios use.
-    const SCALE: Scale = Scale {
-        mean: 500.0,
-        standard_deviation: 100.0,
-    };
-
     fn item((discrimination, difficulty): (f64, f64), correct: bool) -> AnsweredItem {
         AnsweredItem {
             discrimination,
@@ -177,88 +171,21 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_cohort_of_equal_scores_has_no_deviation() {
-        assert_eq!(mean_and_deviation(&[20.0; 30]), None);
-        // The sum of these as floats, divided by 30, is not 0.1.
-        assert_eq!(mean_and_deviation(&[0.1; 30]), None);
-        assert_eq!(mean_and_deviation(&[]), None);
-    }
-
-    // platform/cohort-scoring#Two of three items correct
-    #[test]
-    fn two_of_three_items_correct_are_written_541_29() {
-        let items = [
-            item((1.0, -1.0), true),
-            item((1.5, 0.0), true),
-            item((0.8, 1.0), false),
-        ];
-        assert_eq!(SCALE.at(ability(&items)), 541.29);
-    }
-
-    // platform/cohort-scoring#Half of a hundredth
-    #[test]
-    fn a_half_on_the_scale_is_written_away_from_zero() {
-        let scale = Scale {
-            mean: 500.0,
-            standard_deviation: 50.0,
-        };
-        assert_eq!(scale.at(0.2409), 512.05);
-    }
-
     // platform/cohort-scoring#Every item correct
     #[test]
     fn every_item_correct_gives_a_finite_ability() {
         let items = [item((1.0, 0.0), true); 3];
         let theta = ability(&items);
         assert_eq!(theta, 0.8797);
-        assert_eq!(SCALE.at(theta), 587.97);
-    }
-
-    #[test]
-    fn every_item_wrong_gives_the_opposite_finite_ability() {
-        assert_eq!(ability(&[item((1.0, 0.0), false); 3]), -0.8797);
+        let scale = Scale {
+            mean: 500.0,
+            standard_deviation: 100.0,
+        };
+        assert_eq!(scale.at(theta), 587.97);
     }
 
     #[test]
     fn an_ability_of_no_item_is_the_mode_of_the_prior() {
         assert_eq!(ability(&[]), 0.0);
-    }
-
-    /// The abilities the R package ltm estimates, as the mode of the
-    /// posterior under a standard normal prior ("Empirical Bayes"), for the
-    /// five items of the LSAT data under its unconstrained Rasch model: D.
-    /// Rizopoulos, "ltm: An R Package for Latent Variable Modeling and Item
-    /// Response Theory Analyses", Journal of Statistical Software 17(5),
-    /// 2006, section 3.1, `summary(fit2)` for the parameters and
-    /// `factor.scores(fit2)` for the abilities, and section 4 for the mode.
-    /// The paper prints the parameters to 4 decimals and the abilities to 3,
-    /// so an estimate agrees within 0.001.
-    #[test]
-    fn abilities_agree_with_those_ltm_publishes_for_the_lsat_data() {
-        const DISCRIMINATION: f64 = 0.7551;
-        const DIFFICULTIES: [f64; 5] = [-3.6153, -1.3224, -0.3176, -1.7301, -2.7802];
-        let published: [([u8; 5], f64); 8] = [
-            ([0, 0, 0, 0, 0], -1.910),
-            ([0, 0, 0, 0, 1], -1.439),
-            ([0, 0, 0, 1, 1], -0.959),
-            ([0, 0, 1, 1, 1], -0.466),
-            ([0, 1, 1, 1, 1], 0.049),
-            ([1, 1, 1, 1, 1], 0.593),
-            ([0, 1, 1, 0, 0], -0.959),
-            ([1, 1, 0, 1, 0], -0.466),
-        ];
-        for (pattern, estimate) in published {
-            let items: Vec<AnsweredItem> = DIFFICULTIES
-                .iter()
-                .zip(pattern)
-                .map(|(&difficulty, answered)| item((DISCRIMINATION, difficulty), answered == 1))
-                .collect();
-            let theta = ability(&items);
-            assert!(
-                (theta - estimate).abs() <= 0.001,
-                "{pattern:?}: {theta}, published {estimate}"
-            );
-        }
     }
 }

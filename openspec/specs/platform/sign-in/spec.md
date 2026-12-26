@@ -40,11 +40,15 @@ The assessment platform SHALL count a staff member's consecutive failed sign-ins
 - **THEN** every later sign-in for that staff member from such a browser is refused until an administrator issues a reset link
 
 ### Requirement: Device cookies
-A successful sign-in, and the use of an invitation link or a reset link, SHALL give the browser a device cookie of that staff member: a random secret in a cookie with the attributes of "Staff session cookie", valid for 90 days. A device cookie SHALL authorise no request, and issuing a reset link SHALL end the staff member's device cookies.
+A successful sign-in, and the use of an invitation link or a reset link, SHALL give the browser a device cookie of that staff member: a random secret in a cookie with the attributes of "Staff session cookie", valid for 90 days. A browser SHALL keep those of the 10 staff members who signed in there last. A device cookie SHALL authorise no request, and issuing a reset link SHALL end the staff member's device cookies.
 
 #### Scenario: Device cookie without a staff session
 - **WHEN** a request lists examinations with a device cookie and no staff session
 - **THEN** the assessment platform refuses with 401
+
+#### Scenario: Colleague at the same computer
+- **WHEN** Budi signs in from the browser that Ani signed in from the day before, and 10 sign-ins for Ani then fail from a browser with no device cookie
+- **THEN** the assessment platform accepts the correct password and code of Ani from the browser they share
 
 #### Scenario: Lost computer
 - **WHEN** an administrator issues a reset link for a staff member whose computer was stolen
@@ -150,6 +154,10 @@ A staff session SHALL end 1 hour after the staff member's last request and 12 ho
 - **WHEN** a staff member makes a request 58 minutes after their previous one, and another 58 minutes after that
 - **THEN** the assessment platform accepts both
 
+#### Scenario: Two sign-outs at once
+- **WHEN** two requests sign out of one staff session at once
+- **THEN** both are answered as signed out, and the audit trail holds one sign-out
+
 #### Scenario: Second sign-in from a browser
 - **WHEN** a staff member signs in from the browser that holds the staff session of another
 - **THEN** the other staff session is refused with 401, and the audit trail holds its sign-out
@@ -192,7 +200,7 @@ The assessment platform SHALL list a staff member's own staff sessions, each wit
 - **THEN** the next requests of the first and the third are refused with 401, the second goes on, and the audit trail names the two that ended
 
 ### Requirement: Confirming who one is
-The assessment platform SHALL refuse with 403 and the code `confirmation_required`, changing nothing, a request of a staff session that creates or imports staff members, changes one's email address or roles, resets one's sign-in, or issues a platform credential, unless the staff member signed in with that staff session, or confirmed with their password and a one-time password in it, within the last 10 minutes. A wrong confirmation SHALL count as "Failed password changes" says.
+The assessment platform SHALL refuse with 403 and the code `confirmation_required`, changing nothing, a request of a staff session that creates or imports staff members, changes one's email address or roles, resets one's sign-in, activates one, or issues a platform credential, unless the staff member signed in with that staff session, or confirmed with their password and a one-time password in it, within the last 10 minutes. A wrong confirmation SHALL count as "Failed password changes" says.
 
 #### Scenario: Ten colleagues added
 - **WHEN** an administrator who signed in an hour ago confirms with their password and code, and creates ten staff members and imports a file of two more within the next 10 minutes
@@ -209,6 +217,10 @@ The assessment platform SHALL refuse with 403 and the code `confirmation_require
 #### Scenario: Unattended screen
 - **WHEN** somebody at the screen an administrator left an hour ago makes a colleague an administrator, and gives a wrong password for the confirmation
 - **THEN** the colleague's roles stay as they were, and the audit trail holds the failed confirmation
+
+#### Scenario: Deactivated colleague activated
+- **WHEN** an administrator who signed in an hour ago activates a deactivated staff member, and deactivates another
+- **THEN** the assessment platform refuses the activation with the code `confirmation_required`, the first still cannot sign in, and the second is deactivated
 
 #### Scenario: Colleague renamed
 - **WHEN** an administrator who signed in an hour ago changes a staff member's display name, in a request that repeats the email address and the roles they have

@@ -1,6 +1,6 @@
 //! The images of an item's interactions that the runtime reads the files
-//! of: the image of each graphic interaction, in whose coordinate space
-//! its areas and points lie, and the canvas of each drawing interaction,
+//! of: each on which a candidate gives points, in whose coordinate space
+//! they and their areas lie, and the canvas of each drawing interaction,
 //! whose format its drawing takes.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,10 +12,9 @@ use crate::expression::Space;
 use crate::image::{ImageFile, ItemImages};
 
 /// The URLs, as the item writes them, of the image files the runtime reads
-/// for `item`: the file of the image of each hotspot, select point,
-/// graphic order, graphic associate, and graphic gap match interaction and
-/// of each position object stage, and the file of the canvas of each
-/// drawing interaction, the `img` of a `picture`. Their files, given to
+/// for `item`: the file of the image of each select point interaction and of
+/// each position object stage, and the file of the canvas of each drawing
+/// interaction, the `img` of a `picture`. Their files, given to
 /// [`ItemContent::with_images`](crate::ItemContent::with_images), resolve
 /// the percentages of the item's areas and the format of its drawings.
 #[must_use]
@@ -25,10 +24,9 @@ pub fn image_files(item: &AssessmentItem) -> BTreeSet<&str> {
         body.visit(|part| {
             let graphic = match part {
                 BodyPart::DrawingInteraction(interaction) => &interaction.graphic,
-                part => match placed(part) {
-                    Some((_, graphic)) => graphic,
-                    None => return,
-                },
+                BodyPart::SelectPointInteraction(interaction) => &interaction.graphic,
+                BodyPart::PositionObjectStage(stage) => &stage.graphic,
+                _ => return,
             };
             files.insert(image(graphic).0);
         });
@@ -36,24 +34,26 @@ pub fn image_files(item: &AssessmentItem) -> BTreeSet<&str> {
     files
 }
 
-/// The coordinate space of the image of each interaction of `item` whose
-/// areas and points lie in one, by the response variable it is bound to,
-/// where `images` gives what the space needs.
+/// The coordinate space of each image on which a candidate gives points, by
+/// the response variable that takes them, where `images` gives what the space
+/// needs.
 pub(crate) fn spaces(item: &AssessmentItem, images: &ItemImages) -> BTreeMap<Identifier, Space> {
     let mut spaces = BTreeMap::new();
     if let Some(body) = &item.item_body {
-        body.visit(|part| {
-            if let BodyPart::PositionObjectStage(stage) = part {
+        body.visit(|part| match part {
+            BodyPart::SelectPointInteraction(interaction) => {
+                if let Some(space) = space(&interaction.graphic, images) {
+                    spaces.insert(interaction.response_identifier.clone(), space);
+                }
+            }
+            BodyPart::PositionObjectStage(stage) => {
                 if let Some(space) = space(&stage.graphic, images) {
                     for interaction in &stage.interactions {
                         spaces.insert(interaction.response_identifier.clone(), space);
                     }
                 }
-            } else if let Some((response, graphic)) = placed(part)
-                && let Some(space) = space(graphic, images)
-            {
-                spaces.insert(response.clone(), space);
             }
+            _ => {}
         });
     }
     spaces
@@ -63,35 +63,6 @@ pub(crate) fn spaces(item: &AssessmentItem, images: &ItemImages) -> BTreeMap<Ide
 /// it gives it.
 pub(crate) fn file<'i>(graphic: &Graphic, images: &'i ItemImages) -> Option<&'i ImageFile> {
     images.get(image(graphic).0)
-}
-
-/// The response variable and the image of `part`, a graphic interaction;
-/// or, for a position object stage, the image of the stage with the
-/// response variable of its first interaction.
-fn placed(part: BodyPart<'_>) -> Option<(&Identifier, &Graphic)> {
-    let placed = match part {
-        BodyPart::HotspotInteraction(interaction) => {
-            (&interaction.response_identifier, &interaction.graphic)
-        }
-        BodyPart::SelectPointInteraction(interaction) => {
-            (&interaction.response_identifier, &interaction.graphic)
-        }
-        BodyPart::GraphicOrderInteraction(interaction) => {
-            (&interaction.response_identifier, &interaction.graphic)
-        }
-        BodyPart::GraphicAssociateInteraction(interaction) => {
-            (&interaction.response_identifier, &interaction.graphic)
-        }
-        BodyPart::GraphicGapMatchInteraction(interaction) => {
-            (&interaction.response_identifier, &interaction.graphic)
-        }
-        BodyPart::PositionObjectStage(stage) => {
-            let first = stage.interactions.first()?;
-            (&first.response_identifier, &stage.graphic)
-        }
-        _ => return None,
-    };
-    Some(placed)
 }
 
 /// The URL of the file of `graphic`, the `img` of a `picture`, with the

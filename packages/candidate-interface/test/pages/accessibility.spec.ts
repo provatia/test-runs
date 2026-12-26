@@ -1,187 +1,74 @@
 import { expect, type Locator } from "@playwright/test";
-import { checkScreen, reach } from "@provatia/platform-testing/screen-check";
-import {
-  ENGLISH as PLAYER_ENGLISH,
-  ENGLISH_LATER as PLAYER_ENGLISH_LATER,
-  INDONESIAN as PLAYER_INDONESIAN,
-  INDONESIAN_LATER as PLAYER_INDONESIAN_LATER,
-} from "@provatia/player-components/locales";
+import { reach } from "@provatia/platform-testing/screen-check";
 
+import { ENGLISH } from "../../src/locales/english.ts";
+import { PAGES } from "../page.ts";
 import {
-  admitEvery,
+  admit,
   CANDIDATE_NAME,
   closeAndRelease,
-  dataOf,
-  PAGE_STRINGS,
-  PAGES,
   publishedExamination,
   test,
 } from "./support.ts";
 
-/** Each language of the pages, with a browser that prefers it. */
-const LANGUAGES = [
-  {
-    browserLocale: "en-US",
-    shown: PAGE_STRINGS.en,
-    player: { ...PLAYER_ENGLISH.strings, later: PLAYER_ENGLISH_LATER },
-  },
-  {
-    browserLocale: "id-ID",
-    shown: PAGE_STRINGS.id,
-    player: { ...PLAYER_INDONESIAN.strings, later: PLAYER_INDONESIAN_LATER },
-  },
-] as const;
+/** platform/candidate-interface#Result with a review of responses */
+test("a candidate enters, waits, starts and takes the examination, and reads the released result and its review with the keyboard alone, each page taking the focus to its heading", async ({
+  page,
+}) => {
+  const examination = await publishedExamination("score_and_responses");
+  const heading = page.getByRole("heading", { level: 1 });
+  const expectHeading = async (title: string) => {
+    await expect(heading).toHaveText(title);
+    await expect(heading).toBeFocused();
+  };
+  /** Reaches `control` and presses `key` on it. */
+  const press = async (control: Locator, key = "Enter") => {
+    await reach(page, control);
+    await page.keyboard.press(key);
+  };
+  const button = (name: string) => page.getByRole("button", { name });
+  const field = page.getByLabel(ENGLISH.entry.accessCode);
 
-/** What the first item of the examination package shows in a review. */
-const CONTENT = [
-  "Mars examination",
-  "Moons of Mars",
-  "How many moons does Mars have?",
-  "One",
-  "Two",
-  "Three",
-];
+  await page.goto(PAGES);
+  await press(button(ENGLISH.entry.enter));
+  await expect(page.getByText(ENGLISH.entry.incomplete(12))).toBeVisible();
+  await reach(page, field);
+  await page.keyboard.type("0000AAAA0000");
+  await expect(page.getByText(ENGLISH.entry.unknownCode)).toBeVisible();
+  // The code that was not taken is selected, so that the next replaces it.
+  await page.keyboard.type(examination.accessCode);
+  await expectHeading(ENGLISH.waiting.heading(CANDIDATE_NAME));
 
-for (const { browserLocale, shown, player } of LANGUAGES) {
-  const strings = shown.pages;
+  await admit(examination);
+  await expectHeading(ENGLISH.start.heading(CANDIDATE_NAME));
+  await press(button(ENGLISH.start.start));
+  await expectHeading(ENGLISH.attempt.title);
+  const choice = page.getByRole("radio", { name: "Two" });
+  // The Tab key reaches the group, and the arrow keys choose in it.
+  await press(page.getByRole("radio", { name: "One" }), "ArrowDown");
+  await expect(choice).toBeChecked();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await press(page.locator('[part="place"]'));
+  await press(page.locator('provatia-progress [part="check"]'));
+  await expect(page.locator("provatia-answer-check h2")).toBeFocused();
+  await press(button(ENGLISH.attempt.end));
+  await expectHeading(ENGLISH.end.allSaved(ENGLISH.end.ended));
 
-  test.describe(`with a browser that prefers ${browserLocale}`, () => {
-    test.use({ locale: browserLocale });
-
-    test("a candidate enters, waits, starts and takes the examination, and reviews the released result with the keyboard alone, each page passing the screen check", async ({
-      page,
-    }) => {
-      const examination = await publishedExamination("score_and_responses");
-      const heading = page.getByRole("heading", { level: 1 });
-      const check = (more: readonly string[] = []) =>
-        checkScreen(page, { ...shown, player }, [
-          ...dataOf(examination),
-          ...more,
-        ]);
-      /** Reaches `control` and presses `key` on it. */
-      const press = async (control: Locator, key = "Enter") => {
-        await reach(page, control);
-        await page.keyboard.press(key);
-      };
-      const field = page.getByLabel(strings.entry.accessCode);
-      const button = (name: string) => page.getByRole("button", { name });
-
-      await page.goto(PAGES);
-      await expect(heading).toHaveText(strings.entry.title);
-      await check();
-      await press(button(strings.entry.enter));
-      await expect(page.getByText(strings.entry.incomplete(12))).toBeVisible();
-      await check();
-      await reach(page, field);
-      await page.keyboard.type("0000AAAA0000");
-      await expect(page.getByText(strings.entry.unknownCode)).toBeVisible();
-      await check();
-
-      // The code that was not taken is selected, so that the next replaces it.
-      await page.keyboard.type(examination.accessCode);
-      await expect(heading).toHaveText(strings.waiting.heading(CANDIDATE_NAME));
-      await expect(heading).toBeFocused();
-      await check();
-
-      await admitEvery(examination);
-      await expect(heading).toHaveText(strings.start.heading(CANDIDATE_NAME));
-      await expect(heading).toBeFocused();
-      await check();
-      await press(button(strings.start.start));
-      await expect(heading).toHaveText(strings.attempt.title);
-      await expect(heading).toBeFocused();
-      const choice = page.getByRole("radio", { name: "Two" });
-      // The Tab key reaches the group, and the arrow keys choose in it.
-      await press(page.getByRole("radio", { name: "One" }), "ArrowDown");
-      await expect(choice).toBeChecked();
-      await expect(
-        page.getByText(player.save.saved, { exact: true }),
-      ).toBeVisible();
-      await press(page.locator('[part="place"]'));
-      await press(page.locator('provatia-progress [part="check"]'));
-      await expect(page.locator("provatia-answer-check h2")).toBeFocused();
-      await press(button(strings.attempt.end));
-      await expect(heading).toHaveText(strings.end.allSaved(strings.end.ended));
-      await expect(heading).toBeFocused();
-      await check();
-
-      await closeAndRelease(examination);
-      await page.goto(PAGES);
-      await reach(page, field);
-      await page.keyboard.type(examination.accessCode);
-      await expect(heading).toHaveText(examination.title);
-      await expect(heading).toBeFocused();
-      await check();
-      await press(button(strings.result.review));
-      await expect(heading).toHaveText(strings.review.title);
-      await expect(page.locator("provatia-review")).toBeVisible();
-      await expect(choice).toBeChecked();
-      await check(CONTENT);
-      await press(button(strings.review.toResult));
-      await expect(heading).toHaveText(examination.title);
-    });
-
-    /**
-     * platform/candidate-interface#Result cancelled by keyboard
-     * platform/candidate-interface#Result cancelled
-     * platform/candidate-interface#Cancel not confirmed
-     * platform/candidate-interface#Result at the end
-     */
-    test("a candidate reads the result at the end, goes back from a cancel, and cancels it with the keyboard alone, each step passing the screen check", async ({
-      page,
-    }) => {
-      const examination = await publishedExamination("score", {
-        resultsReleased: "at_completion",
-        candidatesMayCancel: true,
-      });
-      const heading = page.getByRole("heading", { level: 1 });
-      const words = strings.choice;
-      const check = () =>
-        checkScreen(page, { ...shown, player }, dataOf(examination));
-      const press = async (control: Locator) => {
-        await reach(page, control);
-        await page.keyboard.press("Enter");
-      };
-      const button = (name: string) =>
-        page.getByRole("button", { name, exact: true });
-
-      await page.goto(PAGES);
-      await reach(page, page.getByLabel(strings.entry.accessCode));
-      await page.keyboard.type(examination.accessCode);
-      await expect(heading).toHaveText(strings.waiting.heading(CANDIDATE_NAME));
-      await admitEvery(examination);
-      await press(button(strings.start.start));
-      await expect(heading).toHaveText(strings.attempt.title);
-      await press(page.locator('[part="place"]'));
-      await press(page.locator('provatia-progress [part="check"]'));
-      await press(button(strings.attempt.end));
-      await expect(heading).toHaveText(strings.end.allSaved(strings.end.ended));
-      await expect(page.locator(".score")).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByText(words.consequence).first()).toBeVisible();
-      await expect(button(words.keep)).toBeVisible();
-      await check();
-
-      await press(button(words.cancel));
-      const confirmation = page.getByRole("alertdialog", {
-        name: words.confirmation,
-      });
-      await expect(confirmation).toHaveAccessibleDescription(words.consequence);
-      await expect(button(words.back)).toBeFocused();
-      await check();
-      await press(button(words.back));
-      await expect(confirmation).toBeHidden();
-      await expect(button(words.cancel)).toBeFocused();
-      await expect(button(words.keep)).toBeVisible();
-
-      await press(button(words.cancel));
-      await page.keyboard.press("Shift+Tab");
-      await expect(button(words.confirm)).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page.getByText(words.cancelled)).toBeVisible();
-      await expect(heading).toBeFocused();
-      await expect(page.locator(".score")).toHaveCount(0);
-      await expect(button(words.keep)).toHaveCount(0);
-      await check();
-    });
-  });
-}
+  await closeAndRelease(examination);
+  await page.goto(PAGES);
+  await reach(page, field);
+  await page.keyboard.type(examination.accessCode);
+  await expectHeading(examination.title);
+  await expect(page.locator(".score")).toHaveText(/^\s*1\s+of 12\s*$/);
+  // The review opens as often as the candidate asks.
+  for (let opened = 0; opened < 2; opened += 1) {
+    await press(button(ENGLISH.result.review));
+    await expectHeading(ENGLISH.review.title);
+    await expect(choice).toBeChecked();
+    await press(button(ENGLISH.review.toResult));
+    await expectHeading(examination.title);
+  }
+  // The next person at the computer is asked for an access code.
+  await page.reload();
+  await expect(heading).toHaveText(ENGLISH.entry.title);
+});

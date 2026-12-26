@@ -6,6 +6,7 @@ import { page, userEvent } from "vitest/browser";
 import { ENGLISH as CANDIDATES } from "../../../../src/locales/candidates/english.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { keep } from "../../../../src/navigation/kept.ts";
 import { ExaminationCandidates } from "../../../../src/screens/examinations/candidates.tsx";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
 import { Toasts } from "../../../../src/toast.tsx";
@@ -14,11 +15,13 @@ import {
   buttonOf,
   drawn,
   groupOfOtherRooms,
+  heldAnswer,
   press,
+  settle,
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { COORDINATOR, DRAFT, INVIGILATOR_OF_LAB_2 } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -71,7 +74,7 @@ test("a row leads to the screen of its candidate, and says their room, the parts
           },
   );
   const { host } = showScreen(
-    <ExaminationCandidates id="exm_1" scopes={["examinations:write"]} />,
+    <ExaminationCandidates id="exm_1" me={COORDINATOR} />,
   );
   const rows = () => [...host.querySelectorAll("li")];
   await expect.poll(() => rows().length).toBe(4);
@@ -105,7 +108,7 @@ test("a candidate who never came is said to be still to come only until the clos
   );
   const shown = () => {
     const { host } = showScreen(
-      <ExaminationCandidates id="exm_1" scopes={["examinations:write"]} />,
+      <ExaminationCandidates id="exm_1" me={COORDINATOR} />,
     );
     return () => [...host.querySelectorAll("li")].map((row) => row.textContent);
   };
@@ -117,10 +120,28 @@ test("a candidate who never came is said to be still to come only until the clos
   await expect.poll(shown()).toEqual(["AniAni, absent", "BudiBudi, finished"]);
 });
 
+test("a closed examination says that nobody has the name sought, beside its field, which a shorter list has too", async () => {
+  keep("sought", "Zul");
+  onTestFinished(() => {
+    window.history.replaceState(null, "");
+  });
+  answerRequests((path) =>
+    path.includes("/entries")
+      ? { data: [entryOf("Ani", "completed", 1)] }
+      : { ...DRAFT, state: "closed", entries: 1 },
+  );
+  const { host } = showScreen(
+    <ExaminationCandidates id="exm_1" me={COORDINATOR} />,
+  );
+  await expect.poll(() => host.textContent).toContain(ENGLISH.nobodyFound);
+  expect(host.querySelector("input")?.value).toBe("Zul");
+});
+
 /** The candidates of a draft that says `says` of itself, with one entry. */
 function draftOf(
   answer: (path: string, body?: string) => unknown,
   says: Partial<ExaminationInFull> = {},
+  me = COORDINATOR,
 ) {
   answerRequests(
     (path, body) =>
@@ -131,10 +152,37 @@ function draftOf(
   );
   return showScreen(
     <Toasts>
-      <ExaminationCandidates id="exm_1" scopes={["examinations:write"]} />
+      <main>
+        <ExaminationCandidates id="exm_1" me={me} />
+      </main>
     </Toasts>,
   );
 }
+
+/** platform/staff-interface/loading#List read in part */
+test("the candidates are counted, sought, and saved as a list once all of them are read", async () => {
+  const last = heldAnswer();
+  let isLastAsked = false;
+  const { host } = draftOf(
+    (path) => {
+      isLastAsked ||= path.includes("cursor=");
+      return isLastAsked && path.includes("/entries")
+        ? last.answer
+        : path.includes("/entries")
+          ? { data: [entryOf("Ani", "absent")], next_cursor: "2" }
+          : undefined;
+    },
+    { entries: 2 },
+  );
+  await expect.poll(() => isLastAsked).toBe(true);
+  await drawn();
+  expect(host.textContent).not.toContain(WORDS.enteredCount(1));
+  expect(host.querySelector("button, input")).toBeNull();
+
+  await last.give({ data: [entryOf("Budi", "absent")] });
+  await shownButton(host, WORDS.list.download);
+  expect(host.textContent).toContain(WORDS.enteredCount(2));
+});
 
 const YEAR_12 = { id: "grp_1", name: "Year 12" };
 
@@ -326,6 +374,93 @@ test("a group and one candidate are entered in the first room of an examination,
     .toEqual({ candidate_records: ["rec_1"], room: "Lab 2" });
 });
 
+test("a press meant for a candidate found before adds nobody of those who have just come in their place", async () => {
+  settle(0);
+  const budi = { id: "rec_budi", name: "Budi", reference: "P002" };
+  const buana = { id: "rec_buana", name: "Buana", reference: "P003" };
+  const found = heldAnswer();
+  const sent: unknown[] = [];
+  const { host } = draftOf((path, body) => {
+    if (body !== undefined) {
+      sent.push(JSON.parse(body));
+    }
+    return path.endsWith("starts_with=Bu")
+      ? { data: [buana, budi] }
+      : path.startsWith("/v1/candidate-records")
+        ? found.answer
+        : path.includes("/entries")
+          ? { data: [], added: [] }
+          : undefined;
+  });
+  await expect.poll(() => host.querySelector("[type=search]")).not.toBeNull();
+  const field = host.querySelector("[type=search]") ?? host;
+  await userEvent.fill(field, "Bu");
+  const button = await shownButton(host, CANDIDATES.addMember("Budi"));
+  await userEvent.fill(field, "Bud");
+  await expect.poll(() => button.closest("ul")?.inert).toBe(true);
+  await found.give({ data: [budi] });
+  await expect.poll(() => button.closest("ul")?.inert).toBe(false);
+
+  // Budi stands where Buana did.
+  press(button);
+  await drawn();
+  expect(sent).toEqual([]);
+  settle();
+  press(button);
+  await expect.poll(() => sent).toEqual([{ candidate_records: [budi.id] }]);
+});
+
+test("adding a candidate who was found gives the focus to the heading, since the button pressed goes with their row", async () => {
+  const entered: Entry[] = [];
+  const { host } = draftOf((path, body) => {
+    if (body !== undefined) {
+      entered.push(entryOf("Budi", "absent"));
+      return { data: [], added: entered };
+    }
+    return path.startsWith("/v1/candidate-records")
+      ? { data: [{ id: "Budi", name: "Budi", reference: "Budi" }] }
+      : path.includes("/entries")
+        ? { data: entered }
+        : undefined;
+  });
+  await expect.poll(() => host.querySelector("[type=search]")).not.toBeNull();
+  await userEvent.fill(host.querySelector("[type=search]") ?? host, "Bu");
+  const add = await shownButton(host, CANDIDATES.addMember("Budi"));
+  add.focus();
+  press(add);
+  await expect.poll(() => add.isConnected).toBe(false);
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(host.querySelector("h1"));
+});
+
+/** platform/staff-interface/examinations#Room of one's own not chosen */
+test("a candidate is entered in the room of the invigilator who finds and adds them, whether anybody sits there yet or not", async () => {
+  for (const rooms of [[], [{ name: "Lab 2", entries: 20 }]]) {
+    const sent: unknown[] = [];
+    const { host } = draftOf(
+      (path, body) => {
+        if (body !== undefined) {
+          sent.push(JSON.parse(body));
+        }
+        return path.startsWith("/v1/candidate-records")
+          ? { data: [{ id: "rec_1", name: "Budi", reference: "P002" }] }
+          : path.includes("/entries")
+            ? { data: [], added: [] }
+            : undefined;
+      },
+      { rooms },
+      INVIGILATOR_OF_LAB_2,
+    );
+    await expect.poll(() => host.querySelector("[type=search]")).not.toBeNull();
+    await userEvent.fill(host.querySelector("[type=search]") ?? host, "Bu");
+    press(await shownButton(host, CANDIDATES.addMember("Budi")));
+    await expect
+      .poll(() => sent)
+      .toEqual([{ candidate_records: ["rec_1"], room: "Lab 2" }]);
+  }
+});
+
 /** platform/staff-interface/examinations#Another room without its name */
 test("a group is entered in a room of the examination that is chosen, and in none while another is chosen and not typed", async () => {
   const sent: unknown[] = [];
@@ -346,12 +481,14 @@ test("a group is entered in a room of the examination that is chosen, and in non
   const room = page.getByRole("combobox", { name: WORDS.room });
   await room.selectOptions(WORDS.otherRoom);
   const group = await shownButton(host, YEAR_12.name);
+  settle();
   press(group);
   const other = page.getByRole("textbox", { name: WORDS.otherRoom });
   await expect.element(other).toHaveAttribute("aria-invalid", "true");
   expect(sent).toEqual([]);
 
   await room.selectOptions("Lab 2");
+  settle();
   press(group);
   await expect.poll(() => sent).toEqual([{ group: "grp_1", room: "Lab 2" }]);
 });

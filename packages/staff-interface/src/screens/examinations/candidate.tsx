@@ -98,14 +98,17 @@ function CandidateForm({
     ),
   );
   const [reason, setReason] = useState("");
-  const chosenBefore = chosenParts(needs, entry, examination).map(
-    ({ identifier }) => identifier,
+  const partsBefore = chosenParts(needs, entry, examination);
+  const chosenTitles = partsBefore.map(calledOf);
+  const chosenBefore = partsBefore.map(({ identifier }) => identifier);
+  const [chosen, setChosen, changedParts] = useEntered<readonly string[]>(
+    chosenBefore,
+    () => list.format(chosenTitles),
   );
-  const [chosen, setChosen] = useEntered<readonly string[]>(chosenBefore);
-  const [room, setRoom] = useEntered<ChosenRoom>({
-    room: entry.room ?? "",
-    isOther: false,
-  });
+  const [room, setRoom, changedRoom] = useEntered<ChosenRoom>(
+    { room: entry.room ?? "", isOther: false },
+    (now) => now.room,
+  );
   const seconds = entry.additional_seconds ?? {};
   const timesBefore = Object.fromEntries(
     Object.entries(seconds).map(([unit, time]) => [unit, writtenSeconds(time)]),
@@ -193,7 +196,6 @@ function CandidateForm({
     }
     await onSaved();
   };
-  const chosenTitles = chosenParts(needs, entry, examination).map(calledOf);
   const heldTimes = Object.values(timesBefore);
   return (
     <Form operation={saving} rules={rules} onSubmit={save}>
@@ -241,6 +243,7 @@ function CandidateForm({
           }))}
           value={chosen}
           onChange={setChosen}
+          {...errorAt(saving.refusal, rules, "/context_values", changedParts)}
         />
       ) : (
         <p>
@@ -256,7 +259,7 @@ function CandidateForm({
           examination={examination}
           chosen={room}
           onChange={setRoom}
-          {...errorAt(saving.refusal, rules, ROOM)}
+          {...errorAt(saving.refusal, rules, ROOM, changedRoom)}
         />
       ) : null}
       {isUnstarted ? (
@@ -382,28 +385,37 @@ export function CandidateOfExamination({
         ...(before.room === null ? {} : { room: before.room }),
       },
     });
-    const again = added?.value.added[0]?.id;
+    if (added === undefined) {
+      return;
+    }
+    const again = added.value.added[0]?.id;
     if (again === undefined) {
+      // Somebody else has entered them since.
+      say(words.entered(0));
+      navigate(list);
       return;
     }
     const { context_values: values, additional_seconds: seconds } = before;
     // An entry takes the rest by changes alone, made on what was read.
     const read = await acting.send<Entry>("GET", `${entries}/${again}`);
+    let isWhole = read !== undefined;
     if (read !== undefined && (values ?? seconds) !== undefined) {
-      await acting.send("PATCH", `${entries}/${again}`, {
-        body: { context_values: values, additional_seconds: seconds },
-        mediaType: "application/merge-patch+json",
-        changes: { tag: read.tag, renew: () => Promise.resolve() },
-      });
+      isWhole =
+        (await acting.send("PATCH", `${entries}/${again}`, {
+          body: { context_values: values, additional_seconds: seconds },
+          mediaType: "application/merge-patch+json",
+          changes: { tag: read.tag, renew: () => Promise.resolve() },
+        })) !== undefined;
     }
     for (const [outcome, value] of Object.entries(before.outcomes ?? {})) {
-      await acting.send(
+      const given = await acting.send(
         "PUT",
         `${entries}/${again}/outcomes/${encodeURIComponent(outcome)}`,
         { body: { value } },
       );
+      isWhole &&= given !== undefined;
     }
-    say(words.entered(1));
+    say(isWhole ? words.entered(1) : words.enteredWithoutAll(name));
     navigate(`${list}/${again}`);
   };
   const isOpen = state !== "closed" && scopes.includes("examinations:write");

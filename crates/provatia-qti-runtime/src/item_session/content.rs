@@ -2,11 +2,14 @@
 //! it runs it.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use provatia_qti::{
     AssessmentItem, BaseType, Cardinality, ContextDeclaration, DefaultValue, ExternalScored,
-    Identifier, OutcomeDeclaration, ResponseDeclaration, TemplateDeclaration, VariableValue,
+    Identifier, OutcomeDeclaration, ResponseDeclaration, Single, TemplateDeclaration,
+    VariableValue,
 };
+use thiserror::Error;
 
 use provatia_qti::content::BodyPart;
 
@@ -18,7 +21,7 @@ use super::shuffle::{self, Shufflable};
 use super::template;
 use super::variables::{BuiltIn, QTI_CONTEXT};
 use super::visibility;
-use crate::expression::{ItemScope, Patterns};
+use crate::expression::{ItemScope, Patterns, Tables};
 use crate::image::ItemImages;
 use crate::processing::Rule;
 use crate::unsupported::ItemSupportError;
@@ -44,6 +47,8 @@ pub struct ItemContent {
     drawn: BTreeSet<Identifier>,
     /// The rules of its response processing, in order.
     rules: Vec<Rule>,
+    /// The bytes that the automata of its patterns take at most.
+    pattern_bytes: usize,
     /// The template variables that hold the pattern of a
     /// `qti-pattern-match`.
     pattern_variables: BTreeSet<Identifier>,
@@ -61,6 +66,31 @@ pub struct ItemContent {
     /// typed: the variable it is bound to, and the one capturing the string.
     typed_strings: Vec<(Identifier, Identifier)>,
     declarations: Declarations,
+    annulled: Option<Annulled>,
+}
+
+/// What an annulled item has besides what it holds as any item does.
+#[derive(Debug, Clone)]
+struct Annulled {
+    /// The item as it scores a candidate it was not given to.
+    item: Arc<ItemContent>,
+    /// The value of each numeric outcome that response processing sets.
+    scores: BTreeMap<Identifier, VariableValue>,
+}
+
+/// Why an item cannot be annulled ([`ItemContent::annulled`]).
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum AnnulmentError {
+    /// This outcome has its score from outside the item's processing.
+    #[error("the outcome {0} is scored externally")]
+    ScoredExternally(Identifier),
+    /// Response processing sets this outcome to a number, and the item
+    /// declares no `normal-maximum` for it.
+    #[error("the outcome {0} declares no normal-maximum")]
+    NoHighestScore(Identifier),
+    /// The item gives no points: its response processing sets no number.
+    #[error("the item's response processing sets no outcome that is a number")]
+    NoScore,
 }
 
 impl ItemContent {
@@ -125,15 +155,8 @@ impl ItemContent {
         let interactions = interaction::interactions(&item, images)?;
         let patterns = Patterns::new();
         let constraints = interaction::constraints(&item, &patterns)?;
-        let spaces = graphic::spaces(&item, images);
         let declarations = Declarations::of(&item);
-        let scope = ItemScope {
-            item: &item,
-            declarations: &declarations,
-            spaces: &spaces,
-        };
-        let template_rules = template::rules(&scope, &patterns)?;
-        let rules = processing::rules(&scope, &patterns)?;
+        let (template_rules, rules) = rules(&item, images, &declarations, &patterns)?;
         Ok(Self {
             view: item.candidate_view_with_feedback(),
             labelled_choice: LabelledChoice::of(&item, &interactions),
@@ -143,19 +166,115 @@ impl ItemContent {
             drawn: template::drawn(&template_rules),
             template_rules,
             rules,
+            pattern_bytes: patterns.cost(),
             pattern_variables: patterns.into_variables(),
             shufflables: shuffle::shufflables(&item),
             varies: visibility::varies(&item),
             typed_strings: interaction::typed_strings(&item),
             declarations,
             item,
+            annulled: None,
         })
+    }
+
+    /// The item annulled, as a question found without a right answer is: its
+    /// response processing gives each numeric outcome that the rules of
+    /// `version`, the item or another version of it, set the `normal-maximum`
+    /// declared there, whatever the candidate answered, and every other its
+    /// default, such as a difficulty that no rule sets. A test session
+    /// scores an instance that it did not give the candidate, which a
+    /// pre-condition or a branch rule passed over, by the item itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first outcome of `version`, in document order, that keeps
+    /// it from being annulled, or that its rules set no number.
+    pub fn annulled(self: &Arc<Self>, version: &Self) -> Result<Self, AnnulmentError> {
+        let declared = &version.item.outcome_declarations;
+        if let Some(external) = declared.iter().find(|it| it.external_scored.is_some()) {
+            return Err(AnnulmentError::ScoredExternally(
+                external.identifier.clone(),
+            ));
+        }
+        let set = Rule::outcomes(&version.rules);
+        let is_scored = |it: &&OutcomeDeclaration| is_number(it) && set.contains(&it.identifier);
+        let mut scores = BTreeMap::new();
+        for outcome in declared.iter().filter(is_scored) {
+            let identifier = &outcome.identifier;
+            let Some(highest) = &outcome.normal_maximum else {
+                return Err(AnnulmentError::NoHighestScore(identifier.clone()));
+            };
+            scores.insert(identifier.clone(), number(outcome, *highest.value()));
+        }
+        if scores.is_empty() {
+            return Err(AnnulmentError::NoScore);
+        }
+        scores.retain(|identifier, _| self.outcome_declaration(identifier).is_some());
+        Ok(Self {
+            annulled: Some(Annulled {
+                item: Arc::clone(self),
+                scores,
+            }),
+            ..Self::clone(self)
+        })
+    }
+
+    /// Whether the item is annulled ([`ItemContent::annulled`]).
+    #[must_use]
+    pub fn is_annulled(&self) -> bool {
+        self.annulled.is_some()
+    }
+
+    /// The value of each numeric outcome that response processing sets, where
+    /// the item is annulled.
+    pub(super) fn annulled_scores(&self) -> Option<&BTreeMap<Identifier, VariableValue>> {
+        self.annulled.as_ref().map(|annulled| &annulled.scores)
+    }
+
+    /// The item as it scores a candidate it was given to, or not, as `given`
+    /// says.
+    pub(crate) fn scoring(&self, given: bool) -> &Self {
+        match &self.annulled {
+            Some(annulled) if !given => &annulled.item,
+            _ => self,
+        }
+    }
+
+    /// What keeps this runtime from running `item` for the files `images`
+    /// gives or lacks, as [`ItemContent::with_images`] finds it:
+    /// [`ItemSupportError::Coordinates`] or [`ItemSupportError::CanvasFormat`],
+    /// or `None` when there is neither, or something else of the item is met
+    /// first that this runtime does not run. It compiles no pattern, which
+    /// may take a second for one item, so whoever stores items may ask it of
+    /// each.
+    #[must_use]
+    pub fn image_error(item: &AssessmentItem, images: &ItemImages) -> Option<ItemSupportError> {
+        let error = interaction::interactions(item, images)
+            .and_then(|_| {
+                let declarations = Declarations::of(item);
+                rules(item, images, &declarations, &Patterns::uncompiled()).map(drop)
+            })
+            .err()?;
+        matches!(
+            error,
+            ItemSupportError::Coordinates(_) | ItemSupportError::CanvasFormat(_)
+        )
+        .then_some(error)
     }
 
     /// The item the content was built from, as read.
     #[must_use]
     pub fn item(&self) -> &AssessmentItem {
         &self.item
+    }
+
+    /// The heap memory that the automata of the item's patterns take at most,
+    /// in bytes, of which the length of its document tells nothing: a pattern
+    /// of eleven characters can take 300 kB. The pattern that a template
+    /// variable holds is each session's own.
+    #[must_use]
+    pub fn pattern_bytes(&self) -> usize {
+        self.pattern_bytes
     }
 
     /// The first response variable, in the order of identifiers, that the
@@ -469,6 +588,25 @@ pub(crate) enum Kind {
     Context,
 }
 
+/// The rules of the template and of the response processing of `item`, whose
+/// variables `declarations` finds, each area in the space that `images` gives
+/// it and each pattern compiled into `patterns`.
+fn rules(
+    item: &AssessmentItem,
+    images: &ItemImages,
+    declarations: &Declarations,
+    patterns: &Patterns,
+) -> Result<(Vec<template::Rule>, Vec<Rule>), ItemSupportError> {
+    let scope = ItemScope {
+        item,
+        declarations,
+        spaces: &graphic::spaces(item, images),
+        tables: &Tables::default(),
+    };
+    let template_rules = template::rules(&scope, patterns)?;
+    Ok((template_rules, processing::rules(&scope, patterns)?))
+}
+
 /// A variable as its declaration declares it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Declared<'c> {
@@ -580,11 +718,31 @@ fn single_choice(
     (found == Some(true)).then(|| response.clone())
 }
 
+/// Whether the outcome `declaration` declares is a single number.
+fn is_number(declaration: &OutcomeDeclaration) -> bool {
+    declaration.cardinality == Cardinality::Single
+        && matches!(
+            declaration.base_type,
+            Some(BaseType::Integer | BaseType::Float)
+        )
+}
+
+/// `value` as a value of the outcome `declaration` declares, a single number.
+fn number(declaration: &OutcomeDeclaration, value: f64) -> VariableValue {
+    VariableValue::Single(if declaration.base_type == Some(BaseType::Integer) {
+        #[expect(clippy::cast_possible_truncation, reason = "a score is far below 2^53")]
+        Single::Integer(value as i64)
+    } else {
+        Single::Float(value)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use provatia_qti::ResponseProcessing;
 
     use super::*;
+    use crate::expression::Expression;
     use crate::unsupported::ItemSupportError;
 
     /// An item with a `RESPONSE` of base type `identifier` and a `SCORE`,
@@ -723,6 +881,108 @@ mod tests {
             ItemContent::new(item).map(drop),
             Err(ItemSupportError::Coordinates("50%,50%,10".to_owned()))
         );
+    }
+
+    /// kernel/content-repository#Image whose size no file gives
+    #[test]
+    fn what_is_wrong_with_the_images_of_an_item_is_found_without_compiling_its_patterns() {
+        let too_long = "a".repeat(1_025);
+        // Each of five variables that hold a pattern reserves a quarter of what
+        // the patterns of an item may cost.
+        let five = |write: fn(&str) -> String| ["A", "B", "C", "D", "E"].map(write).concat();
+        let variables = five(|name| {
+            format!(
+                r#"<qti-template-declaration identifier="{name}" cardinality="single" base-type="string"/>"#
+            )
+        });
+        let held = five(|name| {
+            format!(
+                r#"<qti-pattern-match pattern="{{{name}}}"><qti-variable identifier="NAME"/></qti-pattern-match>"#
+            )
+        });
+        let item = |image: &str| {
+            AssessmentItem::read(&format!(
+                r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
+                     <qti-response-declaration identifier="MOON" cardinality="single" base-type="point"/>
+                     <qti-response-declaration identifier="NAME" cardinality="single" base-type="string"/>
+                     <qti-outcome-declaration identifier="NEAR" cardinality="single" base-type="boolean"/>
+                     {variables}
+                     <qti-item-body>
+                       <p><qti-text-entry-interaction response-identifier="NAME" pattern-mask="{too_long}"/></p>
+                       <qti-select-point-interaction response-identifier="MOON" max-choices="1"><img src="mars.png" alt="Mars"{image}/></qti-select-point-interaction>
+                     </qti-item-body>
+                     <qti-response-processing>
+                       <qti-set-outcome-value identifier="NEAR"><qti-and>
+                         {held}
+                         <qti-pattern-match pattern="{too_long}"><qti-variable identifier="NAME"/></qti-pattern-match>
+                         <qti-inside shape="circle" coords="50%,50%,10"><qti-variable identifier="MOON"/></qti-inside>
+                       </qti-and></qti-set-outcome-value>
+                     </qti-response-processing>
+                   </qti-assessment-item>"#
+            ))
+            .expect("the item reads")
+        };
+        let images = ItemImages::new();
+        let unsized_image = item("");
+        assert_eq!(
+            ItemContent::image_error(&unsized_image, &images),
+            Some(ItemSupportError::Coordinates("50%,50%,10".to_owned()))
+        );
+        assert_eq!(
+            ItemContent::image_error(&item(r#" width="400" height="200""#), &images),
+            None
+        );
+        assert!(
+            matches!(
+                ItemContent::new(unsized_image),
+                Err(ItemSupportError::Pattern { .. })
+            ),
+            "content is not built of a pattern of 1,025 characters"
+        );
+    }
+
+    #[test]
+    fn the_expressions_that_name_a_variable_share_what_its_declaration_holds() {
+        let item = AssessmentItem::read(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
+                 <qti-response-declaration identifier="NAME" cardinality="single" base-type="string"><qti-mapping><qti-map-entry map-key="Mars" mapped-value="1"/></qti-mapping></qti-response-declaration>
+                 <qti-response-declaration identifier="MOON" cardinality="single" base-type="point"><qti-area-mapping><qti-area-map-entry shape="circle" coords="5,5,2" mapped-value="1"/></qti-area-mapping></qti-response-declaration>
+                 <qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="float"><qti-interpolation-table><qti-interpolation-table-entry source-value="1" target-value="2"/></qti-interpolation-table></qti-outcome-declaration>
+                 <qti-response-processing>
+                   <qti-lookup-outcome-value identifier="GRADE"><qti-map-response identifier="NAME"/></qti-lookup-outcome-value>
+                   <qti-lookup-outcome-value identifier="GRADE"><qti-map-response identifier="NAME"/></qti-lookup-outcome-value>
+                   <qti-lookup-outcome-value identifier="GRADE"><qti-map-response-point identifier="MOON"/></qti-lookup-outcome-value>
+                   <qti-lookup-outcome-value identifier="GRADE"><qti-map-response-point identifier="MOON"/></qti-lookup-outcome-value>
+                 </qti-response-processing>
+               </qti-assessment-item>"#,
+        )
+        .expect("the item reads");
+        let content = ItemContent::new(item).expect("the runtime runs the item");
+        let applied: Vec<_> = content
+            .rules
+            .iter()
+            .map(|rule| match rule {
+                Rule::LookupOutcomeValue {
+                    table, expression, ..
+                } => (table, expression),
+                _ => panic!("not a lookup: {rule:?}"),
+            })
+            .collect();
+        for pair in applied.chunks(2) {
+            let [(first_table, first), (second_table, second)] = pair else {
+                panic!("the rules are in pairs")
+            };
+            assert!(Arc::ptr_eq(first_table, second_table));
+            assert!(match (first, second) {
+                (Expression::MapResponse(_, first), Expression::MapResponse(_, second)) =>
+                    Arc::ptr_eq(first, second),
+                (
+                    Expression::MapResponsePoint(_, first),
+                    Expression::MapResponsePoint(_, second),
+                ) => Arc::ptr_eq(first, second),
+                _ => false,
+            });
+        }
     }
 
     #[test]

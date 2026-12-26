@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { ReadsOfScreen } from "../../../../src/api/reads.tsx";
 import { ENGLISH as CANDIDATES } from "../../../../src/locales/candidates/english.ts";
 import { INDONESIAN as CANDIDATES_ID } from "../../../../src/locales/candidates/indonesian.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -26,6 +27,7 @@ import {
   drawn,
   notEditable,
   press,
+  refused,
   showScreen,
 } from "../../../support.tsx";
 
@@ -34,13 +36,7 @@ test("a preview that no option would mend is offered again, and asks for no opti
   const requests = answerRequests((path) =>
     path.endsWith("/description")
       ? { title: "Mars" }
-      : Response.json(
-          { status: 503, code: "kernel_unavailable", detail: "none" },
-          {
-            status: 503,
-            headers: { "Content-Type": "application/problem+json" },
-          },
-        ),
+      : refused(503, "kernel_unavailable"),
   );
   const { host } = showScreen(<PreviewScreen id="tst_1" version={1} />);
   await expect
@@ -75,6 +71,31 @@ test.for([
       ITEM_BANK.itemBank.previewAgain,
       ...(declaresContext ? [ITEM_BANK.itemBank.previewOptions] : []),
     ]);
+  },
+);
+
+test.for<[string, readonly string[], boolean]>([
+  ["content_not_deliverable", [], false],
+  ["invalid_request", ["/test_version"], false],
+  ["invalid_request", ["/cat_engine_credentials"], true],
+])(
+  "a preview refused with %s at %s asks for what it can be given: %s",
+  async ([code, fields, asks]) => {
+    answerRequests((path) =>
+      path.endsWith("/description")
+        ? { title: "Mars", declares_context: false }
+        : refused(422, code, fields),
+    );
+    const { host } = showScreen(<PreviewScreen id="tst_1" version={1} />);
+    await expect
+      .poll(() => host.querySelector("[role=alert]")?.textContent)
+      .toBeTruthy();
+    expect(host.querySelector("form") !== null).toBe(asks);
+    expect(
+      [...host.querySelectorAll("button")].some(
+        ({ textContent }) => textContent === ITEM_BANK.itemBank.previewAgain,
+      ),
+    ).toBe(!asks);
   },
 );
 
@@ -266,7 +287,6 @@ test("the page of a test names the kinds of question it asks", async () => {
           title: "Planets",
           question_kinds: ["choice", "essay"],
           outcomes: [],
-          misfit_rules: [],
           vendor_extensions: [],
         }
       : path.endsWith("/assembly")
@@ -302,7 +322,6 @@ test.for([true, false])(
             companion_materials: [],
             question_kinds: ["choice"],
             outcomes: [],
-            misfit_rules: [],
             vendor_extensions: isOfAnother
               ? [{ kind: "qti-custom-operator", line: 12, column: 5 }]
               : [],
@@ -417,7 +436,6 @@ test.for([
               outcomes: [],
               vendor_extensions: [],
               companion_materials: [],
-              misfit_rules: [],
             }
           : path.startsWith("/v1/passages/")
             ? {
@@ -465,22 +483,53 @@ test.for([
   },
 );
 
+test("a test that no examination can be published with is offered to none, nor for preview", async () => {
+  answerRequests((path) =>
+    path.endsWith("/description")
+      ? {
+          title: "Planets",
+          question_kinds: ["choice"],
+          outcomes: [],
+          vendor_extensions: [
+            { kind: "qti-custom-operator", line: 12, column: 5 },
+          ],
+          misfit_rules: [],
+        }
+      : path === "/v1/tests/tst_1/questions"
+        ? refused(409, "questions_not_exchangeable")
+        : path.startsWith("/v1/tests/")
+          ? refused(409, "test_not_assembled")
+          : {
+              id: "tst_1",
+              kind: "test",
+              qti_identifier: "planets",
+              title: "Planets",
+              version: 1,
+              created_at: "2026-12-05T09:00:00Z",
+            },
+  );
+  const { host } = showScreen(
+    <ContentScreen
+      id="tst_1"
+      scopes={["content:read", "content:write", "examinations:write"]}
+    />,
+  );
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ITEM_BANK.exchange.refusals.questions_not_exchangeable);
+  expect(host.textContent).not.toContain(ITEM_BANK.itemBank.useInExamination);
+  expect(host.textContent).not.toContain(ITEM_BANK.itemBank.preview);
+});
+
 /** platform/staff-interface/tests#Question set whose last change was cut off */
 test("the page of a question set whose last change was cut off says so and leads to changing it again", async () => {
   answerRequests((path) =>
     path.startsWith("/v1/question-sets/")
-      ? Response.json(
-          { status: 404, code: "not_found", detail: "no version 2" },
-          {
-            status: 404,
-            headers: { "Content-Type": "application/problem+json" },
-          },
-        )
+      ? refused(404, "not_found")
       : path.endsWith("/description")
         ? {
             title: "Ratios",
             vendor_extensions: [],
-            misfit_rules: [],
             question_kinds: [],
             outcomes: [],
           }
@@ -509,18 +558,11 @@ test("the page of a question set whose last change was cut off says so and leads
 test("the page of a section that is no question set offers to delete it", async () => {
   answerRequests((path) =>
     path.startsWith("/v1/question-sets/")
-      ? Response.json(
-          { status: 409, code: "not_a_question_set", detail: "imported" },
-          {
-            status: 409,
-            headers: { "Content-Type": "application/problem+json" },
-          },
-        )
+      ? refused(409, "not_a_question_set")
       : path.endsWith("/description")
         ? {
             title: "Ratios",
             vendor_extensions: [],
-            misfit_rules: [],
             question_kinds: [],
             outcomes: [],
           }
@@ -541,3 +583,75 @@ test("the page of a section that is no question set offers to delete it", async 
   await drawn();
   expect(buttonOf(document.body, ITEM_BANK.itemBank.delete)).toBeDefined();
 });
+
+/** platform/staff-interface/loading#Slow or lost connection */
+test.for(["test", "section"] as const)(
+  "the page of a %s whose questions are not read says why, and names them once they are asked for again",
+  async (kind) => {
+    const listed = (id: string, title: string) => ({
+      id,
+      kind: id.startsWith("itm") ? "item" : kind,
+      title,
+      qti_identifier: id,
+      version: 1,
+      created_at: "2026-12-05T09:00:00Z",
+    });
+    const items = [{ item: "itm_1" }];
+    let isBusy = true;
+    answerRequests((path) => {
+      if (path.endsWith("/description")) {
+        return {
+          title: "Planets",
+          vendor_extensions: [],
+          misfit_rules: [],
+          question_kinds: [],
+          outcomes: [],
+        };
+      }
+      if (path === "/v1/content/any_1") {
+        return listed("any_1", "Planets");
+      }
+      if (path === "/v1/tests/any_1/assembly") {
+        return {
+          id: "any_1",
+          version: 1,
+          assembly: {
+            title: "Planets",
+            parts: [{ title: "Mars", sections: [{ title: "Mars", items }] }],
+          },
+        };
+      }
+      if (path.startsWith("/v1/question-sets/any_1?")) {
+        return {
+          id: "any_1",
+          version: 1,
+          question_set: { title: "Planets", items, shuffle: false },
+        };
+      }
+      if (path === "/v1/content?ids=itm_1") {
+        return isBusy
+          ? refused(503, "temporarily_unavailable")
+          : { data: [listed("itm_1", "The red planet")] };
+      }
+      return path.includes("/items")
+        ? refused(503, "temporarily_unavailable")
+        : { data: [] };
+    });
+    const { host } = showScreen(
+      <>
+        <ContentScreen id="any_1" scopes={["content:read"]} />
+        <ReadsOfScreen />
+      </>,
+    );
+    await expect
+      .poll(() => host.textContent)
+      .toContain(ENGLISH.problems.temporarily_unavailable);
+    isBusy = false;
+    press(buttonOf(host, ENGLISH.retry));
+    await expect
+      .poll(() =>
+        [...host.querySelectorAll("a")].map(({ textContent }) => textContent),
+      )
+      .toContain("The red planet");
+  },
+);

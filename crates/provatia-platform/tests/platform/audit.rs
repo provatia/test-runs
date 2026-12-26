@@ -1,7 +1,8 @@
-//! The audit trail, listed in the order it was recorded and limited to an
-//! actor, an action, a resource, and a range of time; the records of
-//! sign-ins, of refusals for a missing scope, and of who read a question;
-//! and no operation or role that changes or deletes a record.
+//! The audit trail: a change that is made with its record or not at all; the
+//! list, in the order it was recorded and limited to an actor, an action, a
+//! resource, and a range of time; the records of sign-ins, of refusals for a
+//! missing scope, and of who read a question; and no operation or role that
+//! changes or deletes a record.
 
 use provatia_platform::access::Role;
 use provatia_platform::id::{ExaminationId, StaffMemberId};
@@ -14,8 +15,8 @@ use uuid::Uuid;
 use crate::instance::{Instance, PASSWORD, SendChecked};
 use crate::question_changes::{Author, MISSING};
 use crate::support::{
-    KERNEL, audit_trail, description, enrolled_administrator, identifier, passage, question,
-    staff_member_id,
+    KERNEL, audit_trail, description, enrolled_administrator, identifier, invitation, passage,
+    question, staff_member_id, stored_hash,
 };
 
 /// The sign-ins a test of a refusal sends at once.
@@ -56,13 +57,43 @@ fn recorded_at<'a>(records: &'a [Value], resource: &str) -> &'a str {
 
 /// The records of `action` in the audit trail of the database of
 /// `instance`, as actor and resource.
-async fn records_of(instance: &Instance, action: &str) -> Vec<(String, String)> {
+pub(crate) async fn records_of(instance: &Instance, action: &str) -> Vec<(String, String)> {
     audit_trail(instance)
         .await
         .into_iter()
         .filter(|(_, recorded, _)| recorded == action)
         .map(|(actor, _, resource)| (actor, resource))
         .collect()
+}
+
+/// platform/audit#Failure while recording
+#[tokio::test]
+async fn a_change_is_made_with_its_audit_record_or_not_at_all() {
+    let instance = Instance::start(KERNEL).await;
+    let database = &instance.database;
+    let secret = invitation(&instance, "ani@example.org").await;
+    let before = audit_trail(&instance).await;
+
+    database.fail_commits_writing("audit_records").await;
+    let failed = instance.set_password(&secret, PASSWORD).await;
+    database.allow_commits_writing("audit_records").await;
+
+    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(stored_hash(&instance, "ani@example.org").await, None);
+    assert_eq!(audit_trail(&instance).await, before);
+
+    let set = instance.set_password(&secret, PASSWORD).await;
+    assert_eq!(set.status(), StatusCode::NO_CONTENT);
+    let ani = staff_member_id(&instance, "ani@example.org").await;
+    let record = |actor: &str, action: &str| (actor.to_owned(), action.to_owned(), ani.clone());
+    let trail = audit_trail(&instance).await;
+    assert_eq!(
+        trail[trail.len() - 2..],
+        [
+            record("operator", "staff.create"),
+            record("staff_member", "staff.set_password"),
+        ]
+    );
 }
 
 /// platform/audit#Actions of one staff member on one day

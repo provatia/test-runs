@@ -12,7 +12,12 @@
 -- again. A deactivated staff member keeps their row, so that every record
 -- naming them still does, and cannot sign in until they are activated again.
 -- One whose email address and display name an administrator removed has
--- neither, and stays deactivated.
+-- neither, and stays deactivated. name_searched and email_address_searched
+-- are what the list of staff members is searched by, as candidate records
+-- are: in lower case, in the order of their code points, in which the texts
+-- that start with one are a range. The collation gives both, whatever the
+-- database's locale is: lower() of the locale C leaves every letter outside
+-- ASCII as it is.
 CREATE TABLE staff_members (
     organization_id        uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     staff_member_id        uuid        NOT NULL,
@@ -30,6 +35,10 @@ CREATE TABLE staff_members (
     totp_last_step         bigint,
     deactivated_at         timestamptz,
     created_at             timestamptz NOT NULL DEFAULT now(),
+    name_searched          text COLLATE pg_c_utf8
+        GENERATED ALWAYS AS (lower(display_name COLLATE pg_c_utf8)) STORED,
+    email_address_searched text COLLATE pg_c_utf8
+        GENERATED ALWAYS AS (lower(email_address COLLATE pg_c_utf8)) STORED,
     PRIMARY KEY (organization_id, staff_member_id),
     CHECK ((totp_secret IS NULL) = (totp_last_step IS NULL)),
     CHECK ((email_address IS NULL) = (display_name IS NULL)),
@@ -37,8 +46,10 @@ CREATE TABLE staff_members (
 );
 
 -- An email address belongs to one staff member of the installation,
--- compared without regard to case.
-CREATE UNIQUE INDEX staff_members_email_address ON staff_members (lower(email_address));
+-- compared without regard to case. The search of an organisation's staff
+-- members reads this index too.
+CREATE UNIQUE INDEX staff_members_email_address ON staff_members (email_address_searched);
+CREATE INDEX staff_members_name ON staff_members (organization_id, name_searched);
 
 CALL provatia_isolate('staff_members');
 
@@ -52,7 +63,7 @@ GRANT SELECT, INSERT, UPDATE (
 -- them.
 CREATE POLICY email_address_lookup ON staff_members FOR SELECT TO provatia_platform_directory
     USING (true);
-GRANT SELECT (organization_id, staff_member_id, email_address) ON staff_members
+GRANT SELECT (organization_id, staff_member_id, email_address_searched) ON staff_members
     TO provatia_platform_directory;
 
 -- The sign-in link of a staff member, kept as the SHA-256 digest of its

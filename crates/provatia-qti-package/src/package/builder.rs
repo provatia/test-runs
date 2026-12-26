@@ -92,9 +92,9 @@ pub struct PackageBuilder {
     metadata: ManifestMetadata,
     /// The resources added, each by the order it was added in.
     resources: BTreeMap<usize, Added>,
-    /// The resource that declares each file added, by the order of
+    /// The resources that declare each file added, by the order of
     /// [`PackageBuilder::resources`].
-    declared_by: BTreeMap<PackagePath, usize>,
+    declared_by: BTreeMap<PackagePath, BTreeSet<usize>>,
     /// The bytes of each file added.
     files: BTreeMap<PackagePath, PackagedFile>,
 }
@@ -150,8 +150,10 @@ impl PackageBuilder {
     }
 
     /// Adds `resource`, as a manifest declares it, with the bytes of its
-    /// files that `files` gives, in place of anything added at their paths
-    /// before; building rejects a file of `files` it does not declare. Its
+    /// files that `files` gives, in place of each resource added before
+    /// whose document or first file it declares; another file that both
+    /// declare, such as a stylesheet, stays with both. Building
+    /// rejects a file of `files` it does not declare. Its
     /// type, its `href`, its metadata, and its files with their
     /// metadata are written as given, and its identifier unless a resource
     /// written before it has that identifier. A dependency or a variant
@@ -178,11 +180,17 @@ impl PackageBuilder {
         self.add(added, files)
     }
 
-    /// The metadata of the resource that declares the file at `path`, empty
-    /// when it had none, or `None` when no file was added there.
+    /// The metadata of the resource whose document or first file is at
+    /// `path`, or else of the first that declares the file there, empty when
+    /// it had none, or `None` when no file was added there.
     pub fn resource_metadata(&mut self, path: &PackagePath) -> Option<&mut ResourceMetadata> {
-        let declaring = self.resources.get_mut(self.declared_by.get(path)?)?;
-        Some(declaring.metadata.get_or_insert_default())
+        let declaring = self.declared_by.get(path)?;
+        let order = declaring
+            .iter()
+            .find(|order| self.leads(**order, path))
+            .or_else(|| declaring.first())?;
+        let resource = self.resources.get_mut(order)?;
+        Some(resource.metadata.get_or_insert_default())
     }
 
     /// The ZIP archive of the package of what was added, each document
@@ -254,9 +262,18 @@ impl PackageBuilder {
         Ok(archive)
     }
 
+    /// Whether the document or first file of the resource added as `order`
+    /// is at `path`.
+    fn leads(&self, order: usize, path: &PackagePath) -> bool {
+        self.resources
+            .get(&order)
+            .is_some_and(|resource| resource.lead() == Some(path))
+    }
+
     /// Adds `added`, with the bytes of its files, in place of each resource
-    /// added before that declares one of its files. A path of `files` that
-    /// `added` does not declare is kept in it, for building to reject.
+    /// added before whose document or first file it declares. A path of
+    /// `files` that `added` does not declare is kept in it, for building to
+    /// reject.
     fn add(
         &mut self,
         mut added: Added,
@@ -265,13 +282,25 @@ impl PackageBuilder {
         let replaced: BTreeSet<usize> = added
             .files
             .iter()
-            .filter_map(|file| self.declared_by.get(&file.path).copied())
+            .filter_map(|file| Some((&file.path, self.declared_by.get(&file.path)?)))
+            .flat_map(|(path, declaring)| {
+                declaring
+                    .iter()
+                    .copied()
+                    .filter(|order| self.leads(*order, path))
+            })
             .collect();
         for order in replaced {
             if let Some(earlier) = self.resources.remove(&order) {
                 for file in earlier.files {
-                    self.declared_by.remove(&file.path);
-                    self.files.remove(&file.path);
+                    let Some(declaring) = self.declared_by.get_mut(&file.path) else {
+                        continue;
+                    };
+                    declaring.remove(&order);
+                    if declaring.is_empty() {
+                        self.declared_by.remove(&file.path);
+                        self.files.remove(&file.path);
+                    }
                 }
             }
         }
@@ -280,7 +309,10 @@ impl PackageBuilder {
             .last_key_value()
             .map_or(0, |(order, _)| order + 1);
         for file in &added.files {
-            self.declared_by.insert(file.path.clone(), order);
+            self.declared_by
+                .entry(file.path.clone())
+                .or_default()
+                .insert(order);
         }
         let declared: BTreeSet<&PackagePath> = added.files.iter().map(|file| &file.path).collect();
         let mut undeclared = Vec::new();

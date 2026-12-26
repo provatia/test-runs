@@ -162,14 +162,17 @@
             },
             {
               "interaction": "multipleChoice",
+              "choices": 4,
               "cites": [
                 {
                   "document": "KA47",
                   "at": "p. 8",
                   "quote": "Pada soal pilihan ganda kompleks MCMA, terdapat kemungkinan lebih dari satu pilihan jawaban benar."
-                }
+                },
+                { "document": "KA47", "at": "pp. 28 and 37" }
               ],
-              "demands": ["kinds-of-question"]
+              "demands": ["kinds-of-question"],
+              "note": "The samples of KA47 give three options in SD/MI, and four in SMP/MTs."
             },
             {
               "interaction": "match",

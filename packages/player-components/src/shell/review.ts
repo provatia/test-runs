@@ -8,7 +8,10 @@ import {
 } from "../accessibility/active-supports.js";
 import type { Registry } from "../content/registry.js";
 import { defaultRegistry } from "../item/default-registry.js";
+import type { ProvatiaItem } from "../item/item.js";
 import { LaterElement } from "./later-element.js";
+import type { ProvatiaTestFeedback } from "./test-feedback.js";
+import { TEXT_STYLES } from "./text-styles.js";
 
 /**
  * The review of a completed attempt, from what the kernel returns for it:
@@ -54,14 +57,12 @@ export class ProvatiaReview extends LaterElement {
   };
 
   static override styles = [
+    TEXT_STYLES,
     NOTICE,
     css`
       :host {
-        display: block;
         color: var(--provatia-semantic-color-text-default);
-        font-family: var(--provatia-semantic-font-family-body);
         font-size: var(--provatia-semantic-font-size-body);
-        line-height: var(--provatia-semantic-font-line-height-body);
       }
       [part="review"],
       [part="item"] {
@@ -93,8 +94,7 @@ export class ProvatiaReview extends LaterElement {
           var(--provatia-semantic-space-gap-medium);
       }
       h2,
-      h3,
-      p {
+      h3 {
         margin: 0;
       }
       h2,
@@ -143,6 +143,19 @@ export class ProvatiaReview extends LaterElement {
     this.registry = defaultRegistry;
   }
 
+  /**
+   * Asks again for what of the review failed to load, as a host does once the
+   * connection is back: its code, or what its items and its test feedback show.
+   */
+  loadAgain(): void {
+    this.requestUpdate();
+    for (const shown of this.renderRoot.querySelectorAll<
+      ProvatiaItem | ProvatiaTestFeedback
+    >("provatia-item, provatia-test-feedback")) {
+      shown.loadAgain();
+    }
+  }
+
   /** Settles once the review is shown, its code loaded where it loads. */
   protected override async getUpdateComplete(): Promise<boolean> {
     await super.getUpdateComplete();
@@ -157,13 +170,9 @@ export class ProvatiaReview extends LaterElement {
           this.#content = content;
           this.requestUpdate();
         },
-        // Nothing is shown until it loads: the next update asks for it again,
-        // which is no later than the network's return.
+        // Nothing is shown until it loads: the next update asks for it again.
         () => {
           this.#loading = undefined;
-          window.addEventListener("online", () => this.requestUpdate(), {
-            once: true,
-          });
         },
       );
     }

@@ -8,6 +8,8 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -112,8 +114,54 @@ export function Fetching({
 }
 
 /**
+ * The button that reads a part again, which stands in its place once it is
+ * read, and which it hands the focus to then.
+ */
+function RetryInPlace({
+  onPress,
+}: {
+  readonly onPress: () => void;
+}): ReactNode {
+  const strings = useStrings();
+  const own = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const { current: shown } = own;
+    return () => {
+      if (shown?.contains(document.activeElement) !== true) {
+        return;
+      }
+      // What says that it is awaited stands before it, or has gone already;
+      // what was read comes next, or why it will not be.
+      const { parentElement: place, previousElementSibling: before } = shown;
+      queueMicrotask(() => {
+        const read =
+          before === null
+            ? place?.firstElementChild
+            : before.nextElementSibling;
+        if (
+          read instanceof HTMLElement &&
+          document.activeElement === document.body
+        ) {
+          if (read.tabIndex < 0) {
+            // It is no control, and takes the focus from a script alone.
+            read.tabIndex = -1;
+          }
+          read.focus({ preventScroll: true });
+        }
+      });
+    };
+  }, []);
+  return (
+    <div ref={own} data-stays-open="">
+      <Button onPress={onPress}>{strings.retry}</Button>
+    </div>
+  );
+}
+
+/**
  * What a part of a screen waits for where it would stand, such as a question
- * of a result: the same words, and why it failed with the same button.
+ * of a result: the same words, and why it failed with the same button, which
+ * stays while it is read again.
  */
 export function ReadInPlace({
   isAwaited,
@@ -125,15 +173,22 @@ export function ReadInPlace({
   readonly onRetry: () => void;
 }): ReactNode {
   const strings = useStrings();
+  const [isAgain, setIsAgain] = useState(false);
+  if (isAgain && !isAwaited) {
+    setIsAgain(false);
+  }
   return (
     <>
-      <RefusalNotice refusal={refusal} />
       <Fetching isAwaited={isAwaited} text={strings.fetching} />
-      {refusal === undefined || !mayPass(refusal) ? null : (
-        <div data-stays-open="">
-          <Button onPress={onRetry}>{strings.retry}</Button>
-        </div>
-      )}
+      <RefusalNotice refusal={refusal} />
+      {(refusal === undefined ? isAgain : mayPass(refusal)) ? (
+        <RetryInPlace
+          onPress={() => {
+            setIsAgain(true);
+            onRetry();
+          }}
+        />
+      ) : null}
     </>
   );
 }

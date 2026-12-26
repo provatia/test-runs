@@ -3,10 +3,10 @@
 //! completion of an attempt until the close, its candidate reads its outcomes
 //! and keeps or cancels it, once. A result kept in an examination whose
 //! results are released as each attempt is completed releases its entry, and
-//! those not chosen by the close are kept, and released then, as work of the
-//! kind [`Kind::Releases`]. A release changes the kernel first and records the
-//! release last (design decision "A result may be released when the attempt
-//! ends"). The module owns no table.
+//! those not chosen by the close are kept, and released then ([`releases`]). A
+//! release changes the kernel first and records the release last (design
+//! decision "A result may be released when the attempt ends"). The module owns
+//! no table.
 
 use axum::Json;
 use axum::extract::State;
@@ -16,11 +16,10 @@ use provatia_service::transactions::Transaction;
 use serde::Serialize;
 use serde_json::json;
 use sqlx::PgConnection;
-use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::candidate::{CandidateResult, candidate_results, read_results};
-use super::releases;
+use super::candidate::{CandidateResult, candidate_results};
+use super::{read_described, releases};
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::last_completed;
 use crate::api::change::{Changed, change_in};
@@ -33,11 +32,9 @@ use crate::examinations::{
     self, CandidatesRead, Examination, ExaminationState, ResultsReleased, SolutionsShown,
 };
 use crate::id::{self, EntryId, ExaminationId, OrganizationId};
-use crate::kernel::{Tenant, TenantError};
 use crate::notifications::Subject;
-use crate::queue::Kind;
 use crate::records::event_type::EventType;
-use crate::records::{self, Actor, Event};
+use crate::records::{Actor, Event};
 use crate::results::ranks;
 use crate::safe_exam_browser::Hashes;
 use crate::score_reports;
@@ -107,9 +104,9 @@ pub(crate) async fn read(
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let last = vec![last];
-    let (description, results) =
-        read_results((&state, &client), organization, &examination, &last).await?;
-    candidate_results(&examination, (&description, results), (last, None))
+    let (results, versions) =
+        read_described((&state, &client), organization, &examination, last.iter()).await?;
+    candidate_results(&examination, (&versions, results), (last, None))
         .pop()
         .map(Json)
         .ok_or_else(|| ApiError::not_found("the kernel holds the result no more"))
@@ -265,8 +262,7 @@ async fn prepare_release(
     let mut opened = None;
     if first && let Some(delivery) = &examination.delivery {
         // The choice is recorded only while they still read this.
-        let of = (examination.id, delivery, false);
-        opened = releases::open_review_policy(&tenant, of).await?;
+        opened = releases::open_review_policy(&tenant, (examination.id, delivery)).await?;
     }
     if keeps && examination.settings.solutions_shown == Some(SolutionsShown::AtCompletion) {
         client
@@ -296,33 +292,7 @@ async fn release_kept(
         return Ok(());
     }
     let released = entries::update_released(transaction, &[entry], None).await?;
-    write_release(transaction, organization, examination.id, &released).await
-}
-
-/// Records that the assessment platform released `released`, entries of
-/// `examination`.
-async fn write_release(
-    transaction: &mut PgConnection,
-    organization: OrganizationId,
-    examination: ExaminationId,
-    released: &[EntryId],
-) -> Result<(), sqlx::Error> {
-    if released.is_empty() {
-        return Ok(());
-    }
-    let event = Event {
-        kind: EventType::ResultsReleased,
-        resource: examination.to_string(),
-        state: json!({ "entries": released }),
-    };
-    records::write(
-        transaction,
-        organization,
-        Actor::AssessmentPlatform,
-        &[],
-        &[event],
-    )
-    .await
+    releases::write(transaction, organization, examination.id, &released).await
 }
 
 /// Answers a choice `asked` of a result whose candidate chose `made`: the
@@ -395,70 +365,4 @@ fn choice_closed(examination: &Examination) -> ApiError {
 /// entry is.
 fn unknown(attempt: &AttemptId) -> ApiError {
     ApiError::not_found(format!("no completed attempt of the entry is {attempt}"))
-}
-
-/// Releases, in each closed examination of `tenant` whose results are released
-/// as each attempt is completed and whose candidates may cancel them, the
-/// entries whose results were kept without a choice, once the kernel has done
-/// what a first release needs.
-///
-/// # Errors
-///
-/// As [`Tenant::each`].
-pub async fn release_at_close(tenant: &Tenant) -> Result<(), TenantError> {
-    let closed = tenant.read(examinations::list_kept_at_close).await?;
-    tenant
-        .each(Kind::Releases, closed, ToString::to_string, release_closed)
-        .await
-}
-
-/// Releases the entries of `examination`, closed, whose results were kept
-/// without a choice, once the kernel has given its delivery the review policy
-/// of a first release after the close. A change of what its candidates read
-/// meanwhile leaves them to the next run.
-async fn release_closed(tenant: &Tenant, examination: &ExaminationId) -> Result<(), TenantError> {
-    let (organization, examination) = (tenant.organization, *examination);
-    let mut transaction = tenant.begin().await?;
-    let first = entries::load_first_release(&mut transaction, examination)
-        .await?
-        .is_none();
-    let delivery = examinations::load(&mut transaction, examination)
-        .await?
-        .and_then(|found| found.delivery);
-    transaction.commit().await?;
-    let of = delivery
-        .as_ref()
-        .map(|delivery| (examination, delivery, true));
-    let opened = if first && let Some(of) = of {
-        releases::open_review_policy(tenant, of).await?
-    } else {
-        None
-    };
-    let mut transaction = tenant.begin().await?;
-    let locked = examinations::lock(&mut transaction, examination).await?;
-    if first && locked.map(|locked| locked.settings.candidates_read) != opened {
-        transaction.commit().await?;
-        if let Some(of) = of {
-            releases::open_review_policy(tenant, of).await?;
-        }
-        return Ok(());
-    }
-    let kept = entries::list_unreleased_kept(&mut transaction, examination).await?;
-    let released = entries::update_released(&mut transaction, &kept, None).await?;
-    write_release(&mut transaction, organization, examination, &released).await?;
-    ranks::update_due(&mut transaction, examination).await?;
-    transaction.commit().await?;
-    let released = released.into_iter().map(Subject::Entry).collect();
-    tenant.database.notify_committed(released);
-    Ok(())
-}
-
-/// When the release of results kept at the close of an examination of the
-/// organisation `transaction` acts for is due: now, while one is left.
-pub(crate) async fn load_due(
-    transaction: &mut PgConnection,
-) -> Result<Option<OffsetDateTime>, sqlx::Error> {
-    Ok(examinations::load_any_kept_at_close(transaction)
-        .await?
-        .then(OffsetDateTime::now_utc))
 }

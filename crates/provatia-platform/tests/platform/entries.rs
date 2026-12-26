@@ -6,6 +6,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::examinations::{algebra, draft, invalid_fields, published};
+use crate::growth::logged;
 use crate::instance::{Instance, SendChecked, wait_for_locks};
 use crate::support::{KERNEL, published_entries, signed_in};
 
@@ -155,6 +156,30 @@ async fn a_group_enters_the_members_it_has_then_and_none_that_joins_it_later() {
     assert_eq!(entered().await.len(), 31);
 }
 
+/// A list that gives an entry what it has already writes none.
+#[tokio::test]
+async fn a_list_that_changes_nothing_writes_no_entry() {
+    let (instance, session, examination) = logged(1).await;
+    let entries = format!("/v1/examinations/{examination}/entries");
+    let listed: Value = instance.get(&entries, &session).await.json();
+    let list = json!({ "candidates": [
+        { "reference": listed["data"][0]["reference"], "room": "Lab 2" },
+    ] });
+    let import = format!("{entries}/import");
+    let writes = async || {
+        let sent = instance.post(&import, &session, &list);
+        let (answer, statements) = instance.database.statements_of(sent).await;
+        assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+        let written = statements
+            .iter()
+            .filter(|sql| sql.contains("UPDATE entries"));
+        written.count()
+    };
+
+    assert_eq!(writes().await, 1);
+    assert_eq!(writes().await, 0);
+}
+
 /// platform/entries#Candidate added on the day
 #[tokio::test]
 async fn an_entry_added_to_a_published_examination_is_answered_with_its_code_once() {
@@ -212,6 +237,39 @@ async fn a_candidate_record_erased_as_it_is_entered_is_refused_by_its_position()
     assert_eq!(invalid_fields(&refused), ["/candidate_records/1"]);
 }
 
+/// platform/entries#Member erased as the group is entered
+#[tokio::test]
+async fn a_member_erased_as_its_group_is_entered_is_left_out() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let examination = draft(&instance, &session).await;
+    let records = records(&instance, &session, 2).await;
+    let post = async |path: &str, body: Value| {
+        let answer = instance.post(path, &session, &body).await;
+        assert!(answer.status().is_success(), "{}", answer.text());
+        answer.json::<Value>()
+    };
+    let group = post("/v1/groups", json!({ "name": "Year 12" })).await["id"].clone();
+    let members = format!("/v1/groups/{}/members", group.as_str().expect("a group"));
+    post(&members, json!({ "candidate_records": records })).await;
+    let pool = &instance.database.pool;
+    let mut erasure = pool.begin().await.expect("a transaction");
+    sqlx::query("DELETE FROM candidate_records WHERE reference = '2028-0002'")
+        .execute(&mut *erasure)
+        .await
+        .expect("the record erased");
+    let entries = format!("/v1/examinations/{examination}/entries");
+    let committed = async {
+        wait_for_locks(pool, 1).await;
+        erasure.commit().await.expect("the erasure");
+    };
+
+    let (answer, ()) = tokio::join!(post(&entries, json!({ "group": group })), committed);
+
+    let added = answer["added"].as_array().expect("the entries added");
+    assert_eq!(added.len(), 1, "{answer}");
+    assert_eq!(added[0]["candidate_record"], records[0]);
+}
+
 #[tokio::test]
 async fn entries_name_held_candidate_records_or_a_held_group() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
@@ -239,6 +297,42 @@ async fn entries_name_held_candidate_records_or_a_held_group() {
             .await;
         assert_eq!(invalid_fields(&refused), [field], "{body}");
     }
+}
+
+/// platform/entries#Closed as the rooms change
+#[tokio::test]
+async fn a_change_of_rooms_the_close_overtakes_is_refused() {
+    let (instance, organization, examination, _) = published_entries(KERNEL, 1).await;
+    let roles = [Role::Administrator, Role::Invigilator];
+    let session = instance
+        .staff_session(organization, "rina@example.org", &roles)
+        .await;
+    let pool = &instance.database.pool;
+    sqlx::query("UPDATE entries SET room = 'Lab 2'")
+        .execute(pool)
+        .await
+        .expect("the entry has a room");
+    let mut closing = pool.begin().await.expect("a transaction");
+    sqlx::query("UPDATE examinations SET state = 'closed'")
+        .execute(&mut *closing)
+        .await
+        .expect("the close");
+    let commit = async {
+        wait_for_locks(pool, 1).await;
+        closing.commit().await.expect("the close");
+    };
+    let path = format!("/v1/examinations/{examination}/room-change");
+    let rooms = json!({ "from": "Lab 2", "to": "Lab 3" });
+
+    let (refused, ()) = tokio::join!(instance.post(&path, &session, &rooms), commit);
+
+    let refused = refused.json_with(StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "examination_closed");
+    let room: String = sqlx::query_scalar("SELECT room FROM entries")
+        .fetch_one(pool)
+        .await
+        .expect("the entry");
+    assert_eq!(room, "Lab 2");
 }
 
 /// platform/entries#Entry read without the scope

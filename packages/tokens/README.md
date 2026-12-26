@@ -33,7 +33,7 @@ A page loads the tokens once. A part is a stylesheet of classes, given in two fo
 | `dialog` | `provatia-dialog`, with `provatia-floating`, on a `dialog` that holds `provatia-dialog-title`, what it says, and `provatia-dialog-actions`, or a form that holds the three | Over a scrim, the title above the text, and the buttons below it at the start, the filled one first |
 | `table` | `provatia-table-region` around a `table` that wears `provatia-table` | The region scrolls sideways on a narrow screen, and the table is as wide as its text on one line |
 | `icon` | `provatia-icon` on an `svg` with the view box `0 0 20 20`, whose `path` draws a constant of `@provatia/tokens/icons` | A line in the ink of the text it stands in. [When a control has one](../../docs/interface-design.md#looks) |
-| `page` | Nothing to wear: the body, the headings, and the paragraphs of a page of the two interfaces of the assessment platform | Not for the player, whose headings are its content's |
+| `page` | Nothing to wear: the body, the headings, and the paragraphs of a page of the staff interface, of the candidate interface, and of the LTI tool | Not for the player, whose headings are its content's |
 
 What a part does, such as what a press sends or a key moves, belongs to the component that wears it.
 

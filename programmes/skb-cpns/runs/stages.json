@@ -1,5 +1,6 @@
 {
-  "title": "The final score adds 40% of an SKD score of 440 out of 550, given once the test has ended, to 60% of an SKB score of 100 out of 500, for 44 out of 100",
+  "title": "The final score adds 40% of an SKD score of 440 out of 550, given once the test has ended, to 60% of an SKB score of 100 out of 500, for 44 out of 100, and an SKD score typed as 4400 gives none",
+  "scenarios": ["programmes/coverage#Stage score mistyped"],
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1
@@ -30,15 +31,27 @@
       }
     },
     {
-      "at": "2027-01-11T08:05:05+07:00",
+      "at": "2027-01-11T09:00:00+07:00",
       "input": {
         "type": "externalScore",
         "outcome": "SKD",
-        "value": {
-          "base": {
-            "float": 440
+        "value": { "base": { "float": 4400 } }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SKD": { "base": { "float": 4400 } },
+            "NILAI_AKHIR": { "base": null }
           }
         }
+      }
+    },
+    {
+      "at": "2027-01-11T09:01:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "outcome": "SKD",
+        "value": { "base": { "float": 440 } }
       },
       "expect": {
         "test": {

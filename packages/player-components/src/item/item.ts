@@ -22,9 +22,9 @@ import type { ReadAloudControl } from "../accessibility/read-aloud-control.js";
 import {
   contentChange,
   isContentChanged,
-  loadImagesAgain,
   renewAssets,
 } from "../content/content-changes.js";
+import { loadPartAgain } from "../content/content-part.js";
 import { CONTENT_STYLES } from "../content/content-styles.js";
 import { Loads } from "../content/loads.js";
 import { defaultRegistry } from "./default-registry.js";
@@ -46,7 +46,6 @@ import {
   componentsRendered,
   contentLoaded,
   contentRoots,
-  type FeedbackPart,
   framedComponents,
   type ItemPart,
   type ItemRendering,
@@ -369,7 +368,7 @@ export class ProvatiaItem extends LocalizedElement {
     | {
         readonly supports: ActiveSupports;
         readonly rendering: ItemRendering;
-        readonly feedback: FeedbackPart | undefined;
+        readonly feedback: readonly ItemPart[];
       }
     | undefined;
   /**
@@ -465,14 +464,6 @@ export class ProvatiaItem extends LocalizedElement {
   }
 
   /**
-   * The title of the item shown, by which the candidate knows it, as the
-   * item's `title` declares it; `undefined` while no markup is shown.
-   */
-  get itemTitle(): string | undefined {
-    return this.#rendering.title;
-  }
-
-  /**
    * Resolves whether the response of each portable custom interaction of
    * the item is valid, or cannot be told invalid, as the interaction
    * reports it; each interaction whose response is not shows why.
@@ -528,15 +519,15 @@ export class ProvatiaItem extends LocalizedElement {
 
   /**
    * Asks again for what of the item failed to load, as a host does once the
-   * connection is back: its images, the code of its interactions, and all else
-   * its content waits for, which takes its place in the item as it stands.
+   * connection is back: its images, its media with their captions, the code of
+   * its interactions, and all else its content waits for, which takes its place
+   * in the item as it stands.
    */
   loadAgain(): void {
     this.#isUnloaded = false;
     this.#loads.loadAgain();
     for (const part of partsOf(this.#rendering)) {
-      part.rendering.loadAgain();
-      loadImagesAgain(part.root);
+      loadPartAgain(part);
       this.#cards.get(part)?.loadAgain();
     }
     for (const component of this.#rendering.interactions) {
@@ -877,7 +868,7 @@ export class ProvatiaItem extends LocalizedElement {
           ...rubricBlocks,
           ...stimuli,
           body,
-          ...(modalFeedback.shown()?.sections ?? []),
+          ...modalFeedback.shown(),
         ].map((part) => part?.root);
       });
       this.requestUpdate();
@@ -1111,9 +1102,12 @@ export class ProvatiaItem extends LocalizedElement {
         ${
           rendering.stimuli.length === 0
             ? nothing
-            : html`<div part="stimuli">
+            : html`<section part="stimuli" aria-labelledby="stimuli">
+                <span id="stimuli" lang=${language} hidden
+                  >${strings.item.stimuli}</span
+                >
                 ${rendering.stimuli.map(({ host }) => host)}
-              </div>`
+              </section>`
         }
         ${
           rendering.body?.host ??
@@ -1125,7 +1119,9 @@ export class ProvatiaItem extends LocalizedElement {
         !rendering.modalFeedback.isHeld || !this.showsModalFeedback
           ? nothing
           : this.readOnly
-            ? rendering.modalFeedback.part().host
+            ? html`<div part="feedback">
+                ${rendering.modalFeedback.parts().map(({ host }) => host)}
+              </div>`
             : html`<provatia-modal-feedback
                 exportparts="feedback, feedback-close"
                 .markup=${this.markup}

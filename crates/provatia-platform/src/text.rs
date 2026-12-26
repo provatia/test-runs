@@ -68,9 +68,9 @@ pub(crate) fn time(time: OffsetDateTime) -> String {
         .expect("a time of the database or the kernel has a year of four digits")
 }
 
-/// `text`, [`composed`], when [`bounded`] accepts it and it does not start as a formula,
-/// as `specs/platform/candidates` "Names and references are not formulas"
-/// lists the characters one starts with.
+/// `text`, [`composed`], when [`bounded`] accepts it and it does not start as
+/// a formula, as `specs/platform/candidates` "Names and references are not
+/// formulas" lists the characters one starts with.
 ///
 /// # Errors
 ///

@@ -151,7 +151,8 @@ class ProvatiaOrderInteraction extends InteractionElement {
     `,
   ];
 
-  /** The identifiers of the choices, in the order they are presented. */
+  /** The choices, in the order they are presented, and their identifiers. */
+  #elements: readonly Element[] = [];
   #choices: readonly string[] = [];
   /** The place of each choice in the order of presentation, by identifier. */
   #places: ReadonlyMap<string, number> = new Map();
@@ -164,6 +165,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
     const choices = [...this.interaction.children].filter(
       (child) => child.localName === "qti-simple-choice",
     );
+    this.#elements = choices;
     this.#choices = choices.map(
       (choice) => choice.getAttribute("identifier") ?? "",
     );
@@ -323,6 +325,8 @@ class ProvatiaOrderInteraction extends InteractionElement {
     const strings = this.locale.strings.order;
     const choice = this.#places.get(identifier) ?? -1;
     const content = `content-${String(choice)}`;
+    const element = this.#elements[choice];
+    const name = element && this.nameOf?.(element);
     const isTarget =
       this.#target !== undefined &&
       this.#target.list === list &&
@@ -372,9 +376,10 @@ class ProvatiaOrderInteraction extends InteractionElement {
         ${GRIP_ICON}
       </span>
       ${list === "answer" ? html`<span class="choice-label" aria-hidden="true"></span>` : nothing}
-      <span id=${content} class="content">
+      <span id=${name ? nothing : content} class="content">
         <slot name=${`choice-${String(choice)}`}></slot>
       </span>
+      ${name && html`<span id=${content} hidden>${name}</span>`}
       <span class="moves">
         ${
           list === "answer"

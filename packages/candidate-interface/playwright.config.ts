@@ -18,7 +18,7 @@ export default defineConfig(SUITE_CONFIGURATION, {
   testDir: "test/pages",
   testMatch: "*.spec.ts",
   globalSetup: "./test/pages/setup.ts",
-  // A test prepares an examination through the API and takes an attempt.
+  // A test with VoiceOver waits up to 20 s for each phrase.
   timeout: 120_000,
   // The waits of the player's tests against a kernel, which these pages
   // hold, where Playwright's 5 s fails under load.
@@ -26,7 +26,8 @@ export default defineConfig(SUITE_CONFIGURATION, {
   fullyParallel: true,
   use: { baseURL: `http://127.0.0.1:${port}` },
   projects: [
-    { name: "chromium", use: { browserName: "chromium" } },
+    // The slowest took 8 s on a machine of CI, and a wait takes 12 s to fail.
+    { name: "chromium", timeout: 30_000, use: { browserName: "chromium" } },
     SCREEN_READER_PROJECT,
   ],
 });

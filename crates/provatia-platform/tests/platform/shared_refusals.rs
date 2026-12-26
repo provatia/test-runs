@@ -26,6 +26,10 @@ const DESCRIPTION: &str = "/v1/openapi.json";
 /// unknown to it before it reads the database, one that is not UTF-8 too.
 const SEALED_ADDRESS: &str = "/v1/safe-exam-browser-configurations/{address}";
 
+/// The operation that serves a file of content, to which a stylesheet may
+/// refer with a query.
+const QUESTION_FILE: &str = "/v1/question-files/{root}/{path}";
+
 /// An operation of the description.
 pub(crate) struct Operation {
     pub(crate) method: Method,
@@ -273,6 +277,37 @@ async fn every_endpoint_refuses_a_path_that_is_not_utf_8() {
             "malformed_request",
             operation,
         ));
+    }
+    assert!(departures.is_empty(), "{departures:#?}");
+}
+
+/// services/api-conventions#Misspelt filter
+/// services/api-conventions#File of content with a query
+#[tokio::test]
+async fn every_endpoint_but_that_of_a_file_refuses_a_parameter_it_does_not_take() {
+    let (instance, secrets) = Secrets::new().await;
+    let mut departures = Vec::new();
+    for operation in &operations() {
+        let request = secrets
+            .request(instance.url(), operation, none)
+            .query(&[("titel", "Mars")]);
+        let answer = with_body(request, &operation.method, body_of(operation).as_ref())
+            .send_checked()
+            .await;
+        if operation.template == QUESTION_FILE {
+            assert_eq!(answer.json::<Value>()["code"], "kernel_unavailable");
+            continue;
+        }
+        let refused = departure(
+            &answer,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid_request",
+            operation,
+        );
+        if refused.is_none() {
+            assert_eq!(answer.json::<Value>()["errors"][0]["field"], "titel");
+        }
+        departures.extend(refused);
     }
     assert!(departures.is_empty(), "{departures:#?}");
 }

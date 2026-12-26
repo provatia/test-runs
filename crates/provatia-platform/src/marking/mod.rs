@@ -1,10 +1,10 @@
 //! Marking: a marker, a staff member or a platform credential with
 //! `marks:write`, takes the next response of an item, chosen at random among
 //! those that await a mark from them, which reserves it to them for 30
-//! minutes, and records a mark, which settles it, or leaves it to another
-//! marker or to adjudication. The module owns the table `responses`, and its
-//! submodule `marks` the table `marks`; an examination's row holds its
-//! marking settings.
+//! minutes, and returns it, or records a mark, which gives it its scores or
+//! leaves it to another marker or to adjudication. The module owns the table
+//! `responses`, and its submodules `marks` and `corrections` the tables of
+//! their names; an examination's row holds its marking settings.
 
 pub mod corrections;
 pub mod marks;
@@ -26,7 +26,9 @@ use sqlx::postgres::PgRow;
 use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 
+use crate::examinations::entries::given_scores::LEFT_TO_THE_REQUEST;
 use crate::id::{EntryId, ExaminationId, OrganizationId, ResponseToMarkId};
+use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{Event, StaffActor};
 
@@ -46,8 +48,22 @@ provatia_api::named_values! {
         AwaitingSecond = "awaiting_second",
         /// Its two marks differ beyond what resolves them.
         AwaitingAdjudication = "awaiting_adjudication",
-        /// Its scores are final.
+        /// Its marks, or a correction, give its scores, which the kernel does
+        /// not hold yet.
+        Settling = "settling",
+        /// The kernel holds its scores.
         Settled = "settled",
+    }
+}
+
+impl ResponseState {
+    /// What a response awaits that has `marks` marks, which give it no score.
+    pub(crate) const fn awaiting(marks: usize) -> Self {
+        match marks {
+            0 => Self::AwaitingFirst,
+            1 => Self::AwaitingSecond,
+            _ => Self::AwaitingAdjudication,
+        }
     }
 }
 
@@ -105,6 +121,9 @@ pub struct HeldResponse {
     pub reservation: Option<(StaffActor, OffsetDateTime)>,
     /// Whether that marker is told that the candidate may read their comment.
     pub(crate) comment_shown: bool,
+    /// From when on the queue sends the kernel its scores, while it is
+    /// settling.
+    pub(crate) scores_due_at: Option<OffsetDateTime>,
 }
 
 /// The number of an item, or none, as an `integer` holds it.
@@ -142,7 +161,7 @@ macro_rules! response_columns {
     () => {
         "response_id, examination_id, entry_id, attempt_id, item_key, item_title,
          item_number, outcomes, state, reserved_by AS actor,
-         reserved_by_id AS actor_id, reserved_at, comment_shown"
+         reserved_by_id AS actor_id, reserved_at, comment_shown, scores_due_at"
     };
 }
 
@@ -151,6 +170,11 @@ impl HeldResponse {
     /// though the 30 minutes may have passed.
     pub(crate) fn is_reserved_to(&self, marker: StaffActor) -> bool {
         self.reservation.is_some_and(|(by, _)| by == marker)
+    }
+
+    /// Whether the response awaits a mark or an adjudication.
+    pub(crate) fn awaits_mark(&self) -> bool {
+        !matches!(self.state, ResponseState::Settling | ResponseState::Settled)
     }
 
     /// The event of the type `kind` that the response records when it
@@ -162,6 +186,13 @@ impl HeldResponse {
             state: json!({ "examination": self.examination, "state": state }),
         }
     }
+
+    /// The event that the response awaits adjudication, when it becomes
+    /// `state` and that is what it awaits.
+    pub(crate) fn sent_to_adjudication(&self, state: ResponseState) -> Option<Event> {
+        (state == ResponseState::AwaitingAdjudication)
+            .then(|| self.event(EventType::ResponseAwaitingAdjudication, state))
+    }
 }
 
 /// Reserves to `marker` a response of the item `key` of `examination`,
@@ -170,9 +201,9 @@ impl HeldResponse {
 /// [`RESERVATION`] or, once that is over, for all of it again; or else one
 /// chosen at random among those that await it, that are reserved to no one
 /// or were taken more than [`RESERVATION`] ago, and that `marker` has not
-/// marked; `None` when no response awaits `marker`. A response with a pending
-/// mark is given to no other marker, since the kernel may have taken the
-/// mark's scores. Two markers who take at once receive two responses.
+/// marked, one that `marker` has returned only when there is no other; `None`
+/// when no response awaits `marker`. Two markers who take at once receive two
+/// responses.
 ///
 /// Whether the candidate may read the marker's comment is what the
 /// examination states as the response passes to `marker`, who is told nothing
@@ -209,9 +240,11 @@ pub async fn update_reservation(
                     OR response.reserved_at <= now() - make_interval(secs => $5))
                AND NOT EXISTS (SELECT FROM marks AS mark
                                WHERE mark.response_id = response.response_id
-                                 AND (mark.marker = $3 AND mark.marker_id = $4) <> mark.pending)
+                                 AND mark.marker = $3 AND mark.marker_id = $4
+                                 AND mark.refusal IS NULL)
              ORDER BY (response.reserved_by = $3 AND response.reserved_by_id = $4)
                         IS TRUE DESC,
+                      $4 = ANY(response.returned_by),
                       random()
              LIMIT 1
              FOR UPDATE SKIP LOCKED)
@@ -395,16 +428,28 @@ pub(crate) struct CountedResponses {
     pub(crate) count: i64,
 }
 
-/// The condition that a response named `response` is not settled and that the
-/// marker `$1` `$2` has marked it, so that it awaits another. A mark pending
-/// counts as none. An `EXISTS` could be planned as a reading of every mark of
-/// the organisation, which a subquery of one row cannot.
+/// The condition that a response named `response` awaits a mark or an
+/// adjudication, put so that the index of those not settled serves it.
+macro_rules! awaits_mark {
+    () => {
+        "(response.state <> 'settled' AND response.state <> 'settling')"
+    };
+}
+pub(crate) use awaits_mark;
+
+/// The condition that a response named `response` awaits a mark and that the
+/// marker `$1` `$2` has marked it, so that it awaits another's. An `EXISTS`
+/// could be planned as a reading of every mark of the organisation, which a
+/// subquery of one row cannot.
 macro_rules! awaits_another {
     () => {
-        "(response.state <> 'settled'
-          AND (SELECT true FROM marks AS mark
-               WHERE mark.response_id = response.response_id AND NOT mark.pending
-                 AND mark.marker = $1 AND mark.marker_id = $2) IS NOT NULL)"
+        concat!(
+            "(",
+            awaits_mark!(),
+            " AND (SELECT true FROM marks AS mark
+                   WHERE mark.response_id = response.response_id AND mark.refusal IS NULL
+                     AND mark.marker = $1 AND mark.marker_id = $2) IS NOT NULL)"
+        )
     };
 }
 
@@ -417,8 +462,9 @@ pub(crate) async fn list_examinations_to_mark(
     page: PageRequest,
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(concat!(
-        "SELECT DISTINCT examination_id FROM responses AS response
-         WHERE state <> 'settled' AND NOT ",
+        "SELECT DISTINCT examination_id FROM responses AS response WHERE ",
+        awaits_mark!(),
+        " AND NOT ",
         awaits_another!(),
         " AND ($3::uuid IS NULL OR examination_id > $3)
          ORDER BY examination_id LIMIT $4",
@@ -431,18 +477,19 @@ pub(crate) async fn list_examinations_to_mark(
     .await
 }
 
-/// How many responses to mark of each of `examinations`, of the organisation
-/// `transaction` acts for, are not settled; an examination of none is left
-/// out.
-pub(crate) async fn count_unsettled(
+/// How many responses of each of `examinations`, of the organisation
+/// `transaction` acts for, await a mark or an adjudication; an examination of
+/// none is left out.
+pub(crate) async fn count_awaiting(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
 ) -> Result<HashMap<ExaminationId, i64>, sqlx::Error> {
-    let rows: Vec<(ExaminationId, i64)> = sqlx::query_as(
-        "SELECT examination_id, count(*) FROM responses
-         WHERE examination_id = ANY($1) AND state <> 'settled'
-         GROUP BY examination_id",
-    )
+    let rows: Vec<(ExaminationId, i64)> = sqlx::query_as(concat!(
+        "SELECT examination_id, count(*) FROM responses AS response
+         WHERE examination_id = ANY($1) AND ",
+        awaits_mark!(),
+        " GROUP BY examination_id",
+    ))
     .bind(examinations)
     .fetch_all(transaction)
     .await?;
@@ -474,34 +521,17 @@ pub(crate) async fn list_counts(
     .await
 }
 
-/// Renews the reservation of `response` to `marker` from now, when it is
-/// reserved to `marker`.
-pub(crate) async fn update_reserved_at(
-    transaction: &mut PgConnection,
-    response: ResponseToMarkId,
-    marker: StaffActor,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE responses SET reserved_at = now()
-         WHERE response_id = $1 AND reserved_by = $2 AND reserved_by_id = $3",
-    )
-    .bind(response)
-    .bind(marker.kind())
-    .bind(marker.uuid())
-    .execute(transaction)
-    .await?;
-    Ok(())
-}
-
-/// Ends the reservation of `response` to `marker`, and whether it was
-/// reserved to them.
+/// Ends the reservation of `response` to `marker`, who returns it, and
+/// whether it was reserved to them.
 pub(crate) async fn delete_reservation(
     transaction: &mut PgConnection,
     response: ResponseToMarkId,
     marker: StaffActor,
 ) -> Result<bool, sqlx::Error> {
     let ended = sqlx::query(
-        "UPDATE responses SET reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
+        "UPDATE responses
+         SET reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL,
+             returned_by = array_append(array_remove(returned_by, $3), $3)
          WHERE response_id = $1 AND reserved_by = $2 AND reserved_by_id = $3",
     )
     .bind(response)
@@ -513,7 +543,8 @@ pub(crate) async fn delete_reservation(
 }
 
 /// Gives the response `response` the state `state`, which ends its
-/// reservation.
+/// reservation. The queue sends the kernel the scores of one that is settling
+/// once the request that made it so has had time to.
 ///
 /// # Errors
 ///
@@ -523,15 +554,21 @@ pub async fn update_state(
     response: ResponseToMarkId,
     state: ResponseState,
 ) -> Result<(), sqlx::Error> {
+    let left = (state == ResponseState::Settling).then_some(LEFT_TO_THE_REQUEST);
     sqlx::query(
         "UPDATE responses
-         SET state = $2, reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
+         SET state = $2, scores_due_at = clock_timestamp() + make_interval(secs => $3),
+             reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
          WHERE response_id = $1",
     )
     .bind(response)
     .bind(state)
-    .execute(transaction)
+    .bind(left.as_ref().map(Duration::as_secs_f64))
+    .execute(&mut *transaction)
     .await?;
+    if let Some(left) = left {
+        queue::insert_after(transaction, Kind::Marks, left).await?;
+    }
     Ok(())
 }
 

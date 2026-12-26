@@ -27,7 +27,7 @@ import { shownMoment } from "../../../time/shown.ts";
 import { isOf, LeftOutNotice, useLeftOut } from "../left-out.tsx";
 import { NewCodes } from "../new-codes.tsx";
 import { describedBy, useOthers } from "../others.ts";
-import { hoursOf } from "../rooms/rooms.ts";
+import { hoursOf, roomChoices } from "../rooms/rooms.ts";
 import { nameOf } from "./observation.ts";
 
 /** The lines the reason starts with. */
@@ -77,8 +77,8 @@ export function MoveForm({
   const [reason, setReason] = useState("");
   // One read before stays until that of another examination is read.
   const chosen = target.value?.id === to ? target.value : undefined;
-  const rooms = chosen?.rooms.map(({ name }) => name);
-  const only = rooms?.length === 1 ? rooms[0] : chosenRoom;
+  const rooms = chosen === undefined ? [] : roomChoices(chosen, language);
+  const only = rooms.length === 1 ? rooms[0]?.name : chosenRoom;
   const room = only === "" ? undefined : only;
   const { told, mayGo } = useLeftOut(id, moving);
   return (
@@ -90,7 +90,7 @@ export function MoveForm({
         onSubmit={async () => {
           if (chosen === undefined) {
             moving.refuse("/examination");
-          } else if (chosen.rooms.length > 0 && room === undefined) {
+          } else if (rooms.length > 0 && room === undefined) {
             moving.refuse(ROOM);
           } else if (await mayGo({ to, title: chosen.title, room, records })) {
             await onMove(chosen, {
@@ -123,12 +123,12 @@ export function MoveForm({
           }}
           {...errorAt(moving.refusal, words.rules, "/examination")}
         />
-        {rooms === undefined || rooms.length < 2 ? null : (
+        {rooms.length < 2 ? null : (
           <Select
             label={words.room}
             options={[
               { value: "", label: words.chooseRoom },
-              ...rooms.map((each) => ({ value: each, label: each })),
+              ...rooms.map(({ name, label }) => ({ value: name, label })),
             ]}
             value={chosenRoom}
             onChange={setRoom}
@@ -153,7 +153,7 @@ export function MoveForm({
           variant="primary"
           isDisabled={
             isDisabled ||
-            (to !== "" && rooms === undefined && target.refusal === undefined)
+            (to !== "" && chosen === undefined && target.refusal === undefined)
           }
         >
           {submit(others.find((each) => each.id === to))}

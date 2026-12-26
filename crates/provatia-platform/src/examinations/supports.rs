@@ -8,6 +8,7 @@ use provatia_qti::pnp::{
     PnpDocument, PnpEntry, SetKind, SetMember, Support, SupportName, SupportSet,
 };
 use serde::Serialize;
+use serde_json::Value;
 use thiserror::Error;
 
 use crate::access_needs::{AccessNeeds, SupportNeed};
@@ -40,7 +41,23 @@ pub(crate) enum OfferedSupportsError {
     GrantsBreaks,
 }
 
+impl OfferedSupportsError {
+    /// What is wrong with the member `offered_needs`, whose needs would make
+    /// such a document.
+    pub(super) fn of_needs(&self) -> String {
+        format!("make a document of offered supports that {self}")
+    }
+}
+
 impl OfferedSupports {
+    /// Reads a member that must be the supports an examination offers.
+    pub(super) fn of_member(value: &Value) -> Result<Self, String> {
+        let text = value
+            .as_str()
+            .ok_or_else(|| "must be a PNP document as a string".to_owned())?;
+        Self::read(text.to_owned()).map_err(|error| error.to_string())
+    }
+
     /// The offered supports `text` states.
     ///
     /// # Errors

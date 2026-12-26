@@ -3,27 +3,49 @@
 //! caller gives.
 //!
 //! The estimates are upper bounds, measured in a release build on documents
-//! that repeat one construct of QTI content. A model takes at most two
-//! thirds of what reading its document takes.
+//! that repeat each element of the QTI documents and manifests of this
+//! repository, with attributes of each kind, or that make one value or text
+//! long.
 
 use provatia_qti::{AssessmentItem, Identifier};
 
-use super::{AssetReference, PackagedItem, PackagedStimulus};
+use super::{PackagedItem, PackagedStimulus};
 use crate::manifest::Manifest;
 use crate::path::PackagePath;
 
-/// The bytes that an element or an attribute of a QTI document takes while
-/// the document is read, as a tree and as a model. A table of one cell takes
-/// the most, 863.
-pub(super) const DOCUMENT_NODE: u64 = 1_000;
+/// The bytes that the parts of a document of one kind take while it is read,
+/// as a tree and as a model.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Weights {
+    element: u64,
+    attribute: u64,
+    /// What the first WAI-ARIA attribute of an element, `role` or one named
+    /// `aria-`, takes beside: the model then has a place for each.
+    aria: u64,
+}
 
-/// The bytes that an element or an attribute of a manifest takes while the
-/// manifest is read.
-pub(super) const MANIFEST_NODE: u64 = 500;
+impl Weights {
+    /// Of a QTI document. A list item with one attribute takes the most for
+    /// what is counted of it, 91 %.
+    pub(super) const DOCUMENT: Self = Self {
+        element: 1_300,
+        attribute: 250,
+        aria: 1_000,
+    };
+
+    /// Of a manifest, whose model has no place for WAI-ARIA. A resource
+    /// takes the most for what is counted of it, 91 %.
+    pub(super) const MANIFEST: Self = Self {
+        element: 500,
+        attribute: 450,
+        aria: 0,
+    };
+}
 
 /// The bytes that each byte of a document takes while the document is read:
-/// the text, the tree, and the model hold it once each.
-const TEXT_BYTE: u64 = 3;
+/// the text, the tree, the model, and what makes the one of the other hold a
+/// long value up to five times.
+const TEXT_BYTE: u64 = 6;
 
 /// The bytes that a separator of a document takes while the document is
 /// read: it may stand between two identifiers of a list, such as
@@ -67,20 +89,20 @@ impl Memory {
         }
     }
 
-    /// Counts the reading of the document `text`, each of whose elements and
-    /// attributes takes `node` bytes.
-    pub(super) fn read(&mut self, text: &str, node: u64) -> Counted {
+    /// Counts the reading of the document `text`, whose parts take `weights`.
+    pub(super) fn read(&mut self, text: &str, weights: Weights) -> Counted {
         self.reading = 0;
-        self.include(text, node)
+        self.include(text, weights)
     }
 
     /// Counts the reading of `text`, which the document being read includes.
-    pub(super) fn include(&mut self, text: &str, node: u64) -> Counted {
-        self.reading = self.reading.saturating_add(reading(text, node));
+    pub(super) fn include(&mut self, text: &str, weights: Weights) -> Counted {
+        self.reading = self.reading.saturating_add(reading(text, weights));
         self.count(0)
     }
 
-    /// Counts the model of the document read, which the package holds.
+    /// Counts the model of the document read, which the package holds: at
+    /// most two thirds of what is counted for reading it.
     pub(super) fn hold_model(&mut self) -> Counted {
         let model = self.reading / 3 * 2;
         self.reading = 0;
@@ -116,11 +138,11 @@ impl Memory {
 ///
 /// ```
 /// let item = "<qti-assessment-item identifier='mars'/>";
-/// assert!(provatia_qti_package::reading_bytes(item) > 2_000);
+/// assert!(provatia_qti_package::reading_bytes(item) > 1_500);
 /// ```
 #[must_use]
 pub fn reading_bytes(text: &str) -> u64 {
-    reading(text, DOCUMENT_NODE)
+    reading(text, Weights::DOCUMENT)
 }
 
 impl Manifest {
@@ -129,24 +151,24 @@ impl Manifest {
     /// caller that keeps resources of several manifests to build one package.
     #[must_use]
     pub fn reading_bytes(&self) -> u64 {
-        reading(&self.to_xml(), MANIFEST_NODE)
+        reading(&self.to_xml(), Weights::MANIFEST)
     }
 }
 
-/// The bytes that reading `text` takes, each of whose elements and
-/// attributes takes `node`. A start tag begins with a `<` before its name,
-/// and an attribute's value with a quote after its `=`, so that no document
-/// holds more of either than are counted, wherever else they stand.
-fn reading(text: &str, node: u64) -> u64 {
-    let mut nodes: u64 = 0;
+/// The bytes that reading `text` takes, whose parts take `weights`. A start
+/// tag begins with a `<` before its name, an attribute's value with a quote
+/// after its `=`, and an attribute is named as it is written, so that no
+/// document holds more of any than are counted, wherever else they stand.
+fn reading(text: &str, weights: Weights) -> u64 {
+    let mut elements: u64 = 0;
+    let mut attributes: u64 = 0;
     let mut separators: u64 = 0;
     // The last character that is not whitespace, and the last of all.
     let (mut written, mut last) = (b' ', b' ');
     for byte in text.bytes() {
         let space = byte.is_ascii_whitespace();
-        let tag = last == b'<' && !matches!(byte, b'/' | b'!' | b'?');
-        let value = written == b'=' && matches!(byte, b'"' | b'\'');
-        nodes += u64::from(tag || value);
+        elements += u64::from(last == b'<' && !matches!(byte, b'/' | b'!' | b'?'));
+        attributes += u64::from(written == b'=' && matches!(byte, b'"' | b'\''));
         // A reference may stand for whitespace.
         separators += u64::from(byte == b'&' || (space && !last.is_ascii_whitespace()));
         if !space {
@@ -154,10 +176,17 @@ fn reading(text: &str, node: u64) -> u64 {
         }
         last = byte;
     }
-    wide(text.len())
-        .saturating_mul(TEXT_BYTE)
-        .saturating_add(nodes.saturating_mul(node))
-        .saturating_add(separators.saturating_mul(SEPARATOR))
+    let aria = text.matches("role").count() + text.matches("aria-").count();
+    [
+        (wide(text.len()), TEXT_BYTE),
+        (elements, weights.element),
+        (attributes, weights.attribute),
+        (wide(aria), weights.aria),
+        (separators, SEPARATOR),
+    ]
+    .into_iter()
+    .map(|(parts, bytes)| parts.saturating_mul(bytes))
+    .fold(0, u64::saturating_add)
 }
 
 /// The bytes that the variables of `item` take once its model is dropped.
@@ -179,28 +208,27 @@ pub(super) fn held_by_item(item: &PackagedItem) -> u64 {
         title,
         qti_metadata,
         variables: _,
-        stimulus_paths,
-        assets,
+        // Each reference counted as it was resolved.
+        stimulus_paths: _,
+        assets: _,
         template,
         modules,
         resolution_files,
     } = item;
-    let names = stimulus_paths.keys().chain(modules.keys());
     let locations = modules
         .values()
         .flat_map(|module| [&module.primary, &module.fallback])
         .flatten();
-    let paths = stimulus_paths
-        .values()
-        .chain(template)
+    let paths = template
+        .iter()
         .chain(resolution_files)
         .chain(locations.map(|location| &location.file));
     let tool = [&qti_metadata.tool_name, &qti_metadata.tool_version];
-    let members = names
+    let members = modules
+        .keys()
         .map(Identifier::as_str)
         .chain(paths.map(PackagePath::as_str))
-        .chain(tool.into_iter().flatten().map(String::as_str))
-        .chain(texts(assets));
+        .chain(tool.into_iter().flatten().map(String::as_str));
     held(identifier, title, members)
 }
 
@@ -210,9 +238,10 @@ pub(super) fn held_by_stimulus(stimulus: &PackagedStimulus) -> u64 {
         source: _,
         identifier,
         title,
-        assets,
+        // Each counted as it was resolved.
+        assets: _,
     } = stimulus;
-    held(identifier, title, texts(assets))
+    held(identifier, title, [])
 }
 
 /// The bytes that a module resolution file of `text` holds: each location
@@ -224,16 +253,13 @@ pub(super) fn held_by_resolution_file(text: &[u8]) -> u64 {
         .saturating_add(wide(text.len()).saturating_mul(2))
 }
 
-/// The texts of `assets`.
-fn texts(assets: &[AssetReference]) -> impl Iterator<Item = &str> {
-    assets
-        .iter()
-        .flat_map(|asset| [asset.href.as_str(), asset.path.as_str()])
-}
-
 /// The bytes of a document of this `identifier` and `title`, whose lists have
 /// `members`.
-fn held<'t>(identifier: &Identifier, title: &str, members: impl Iterator<Item = &'t str>) -> u64 {
+fn held<'t>(
+    identifier: &Identifier,
+    title: &str,
+    members: impl IntoIterator<Item = &'t str>,
+) -> u64 {
     listed(members)
         .saturating_add(wide(identifier.as_str().len()))
         .saturating_add(wide(title.len()))
@@ -241,8 +267,9 @@ fn held<'t>(identifier: &Identifier, title: &str, members: impl Iterator<Item = 
 }
 
 /// The bytes that `members` take in the lists of a document.
-fn listed<'t>(members: impl Iterator<Item = &'t str>) -> u64 {
+pub(super) fn listed<'t>(members: impl IntoIterator<Item = &'t str>) -> u64 {
     members
+        .into_iter()
         .map(|member| wide(member.len()).saturating_add(MEMBER))
         .fold(0, u64::saturating_add)
 }

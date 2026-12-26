@@ -13,9 +13,9 @@
 //! instance stops, lets a worker claim the row again, so every row is
 //! processed at least once. A row whose processing fails is due again after a
 //! wait that doubles with each failure in a row, from `FIRST_WAIT` up to
-//! `MAX_WAIT`, which work queued meanwhile does not shorten. Each time is the
-//! instance's clock, never PostgreSQL's, as the kernel's queues measure
-//! theirs. The module owns the table `queued_work`.
+//! `MAX_WAIT`, which work queued meanwhile does not shorten. Each time is
+//! PostgreSQL's clock, so that all instances agree when a row is due and when
+//! its lease ends. The module owns the table `queued_work`.
 
 use std::time::Duration;
 
@@ -30,15 +30,15 @@ use crate::id::OrganizationId;
 /// 100,000 entries and asks the kernel nothing.
 const PROMPT: [Kind; 4] = [Kind::Closes, Kind::Ends, Kind::Interventions, Kind::Ranks];
 
-/// How long the processing of a row may take from its claim, past which it
-/// fails, to be repeated: less than [`LEASE`], so that two workers never
-/// process one row, and the row is still the worker's to hold back.
-pub(crate) const PROCESSING_TIMEOUT: Duration = Duration::from_secs(50);
-
 /// How long a claim holds a row, past which a worker of any instance claims
 /// it again, as the kernel's queues hold theirs (`docs/kernel.md`,
 /// "Queues").
-const LEASE: time::Duration = time::Duration::seconds(60);
+const LEASE: Duration = Duration::from_secs(60);
+
+/// How long the processing of a row may take from its claim, past which it
+/// fails, to be repeated: less than [`LEASE`], so that two workers never
+/// process one row, and the row is still the worker's to hold back.
+pub(crate) const PROCESSING_TIMEOUT: Duration = LEASE.saturating_sub(Duration::from_secs(10));
 
 /// The wait before a row whose processing failed once is claimed again: as
 /// long as a worker that finds nothing due waits before it looks again.
@@ -73,10 +73,9 @@ provatia_api::named_values! {
         Interventions = "interventions",
         /// Settling the rescorings of the organisation's examinations.
         Rescorings = "rescorings",
-        /// Settling the pending marks of the organisation's responses.
+        /// Sending the kernel the scores that the marks and the corrections
+        /// of the organisation's responses give.
         Marks = "marks",
-        /// Settling the pending corrections of the organisation's scores.
-        Corrections = "corrections",
         /// Deleting the deliveries the organisation's publications left.
         Publications = "publications",
         /// Moving into the audit trail the organisation's records of requests
@@ -87,14 +86,17 @@ provatia_api::named_values! {
         GivenScores = "given_scores",
         /// Computing the cohort scores of the organisation's examinations.
         CohortScores = "cohort_scores",
-        /// Releasing the results kept at the close of the organisation's
-        /// examinations whose candidates may cancel them.
+        /// Releasing the results of the organisation that await it of the
+        /// assessment platform, as those kept at a close.
         Releases = "releases",
         /// Checking the score reports of the organisation's queued entries
         /// against their results.
         Reports = "reports",
         /// Computing the ranks of the organisation's examinations.
         Ranks = "ranks",
+        /// Counting how often each question of the organisation's
+        /// examinations was answered right.
+        RightAnswers = "right_answers",
         /// Erasing the photos of the organisation's candidates whose
         /// retention has passed.
         Photos = "photos",
@@ -119,12 +121,6 @@ impl Claim {
     pub(crate) fn began_at(&self) -> OffsetDateTime {
         self.held - LEASE
     }
-
-    /// Until when the row may be processed: [`PROCESSING_TIMEOUT`] after it
-    /// was claimed, however long the claim took to commit.
-    pub(crate) fn ends_at(&self) -> OffsetDateTime {
-        self.began_at() + PROCESSING_TIMEOUT
-    }
 }
 
 /// Queues the work `kind` of the organisation `transaction` acts for, which
@@ -145,12 +141,36 @@ pub async fn insert(
     kind: Kind,
     due_at: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
+    insert_due(transaction, kind, Some(due_at), Duration::ZERO).await
+}
+
+/// Queues the work `kind` as [`insert`] does, due `delay` from now.
+pub(crate) async fn insert_after(
+    transaction: &mut PgConnection,
+    kind: Kind,
+    delay: Duration,
+) -> Result<(), sqlx::Error> {
+    insert_due(transaction, kind, None, delay).await
+}
+
+/// Queues the work `kind` as [`insert`] does, due at `due_at` or, without
+/// one, `delay` from now.
+async fn insert_due(
+    transaction: &mut PgConnection,
+    kind: Kind,
+    due_at: Option<OffsetDateTime>,
+    delay: Duration,
+) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "WITH queued AS (
-             SELECT FROM queued_work WHERE kind = $1 AND due_at <= $2 FOR KEY SHARE
+        "WITH due AS MATERIALIZED (
+             SELECT coalesce($2, clock_timestamp() + make_interval(secs => $3)) AS due_at
+         ), queued AS (
+             SELECT FROM queued_work, due
+             WHERE kind = $1 AND queued_work.due_at <= due.due_at FOR KEY SHARE OF queued_work
          )
          INSERT INTO queued_work (organization_id, kind, due_at)
-         SELECT provatia_current_organization(), $1, $2 WHERE NOT EXISTS (SELECT FROM queued)
+         SELECT provatia_current_organization(), $1, due_at FROM due
+         WHERE NOT EXISTS (SELECT FROM queued)
          ON CONFLICT (organization_id, kind)
          DO UPDATE SET due_at = CASE WHEN queued_work.failures = 0
              THEN least(queued_work.due_at, EXCLUDED.due_at)
@@ -158,14 +178,15 @@ pub async fn insert(
     )
     .bind(kind)
     .bind(due_at)
+    .bind(delay.as_secs_f64())
     .execute(transaction)
     .await?;
     Ok(())
 }
 
 /// Claims, in `transaction`, which acts for the organisation directory, the
-/// row due earliest at `now`, for `LEASE`, or none when no such row is due:
-/// of the kinds `PROMPT` alone when `prompt`, and never of an organisation
+/// row due earliest, for `LEASE`, or none when no such row is due: of the
+/// kinds `PROMPT` alone when `prompt`, and never of an organisation
 /// another row of which is claimed, where both are of those kinds or neither
 /// is. A row another transaction is claiming is skipped, so that two workers
 /// claim two rows. Two workers that claim at the same moment may each claim
@@ -176,27 +197,25 @@ pub async fn insert(
 /// Returns the database's error.
 pub async fn update_claim(
     transaction: &mut PgConnection,
-    now: OffsetDateTime,
     prompt: bool,
 ) -> Result<Option<Claim>, sqlx::Error> {
     sqlx::query_as(
-        "UPDATE queued_work SET claimed_until = $2
+        "UPDATE queued_work SET claimed_until = now() + make_interval(secs => $1)
          WHERE (organization_id, kind) = (
              SELECT organization_id, kind FROM queued_work due
-             WHERE due_at <= $1
-                 AND (kind = ANY($3) OR NOT $4)
+             WHERE due_at <= now()
+                 AND (kind = ANY($2) OR NOT $3)
                  AND NOT EXISTS (
                      SELECT FROM queued_work claimed
                      WHERE claimed.organization_id = due.organization_id
-                         AND claimed.claimed_until > $1
-                         AND (claimed.kind = ANY($3)) = (due.kind = ANY($3)))
+                         AND claimed.claimed_until > now()
+                         AND (claimed.kind = ANY($2)) = (due.kind = ANY($2)))
              ORDER BY due_at
              LIMIT 1
              FOR NO KEY UPDATE SKIP LOCKED)
          RETURNING organization_id, kind, claimed_until",
     )
-    .bind(now)
-    .bind(now + LEASE)
+    .bind(LEASE.as_secs_f64())
     .bind(PROMPT)
     .bind(prompt)
     .fetch_optional(transaction)
@@ -204,11 +223,17 @@ pub async fn update_claim(
 }
 
 /// Queues the row `claim` holds again, with no failure counted, at the time
-/// `load_due` gives, the next at which some of its work is due, or deletes
-/// it when none is left, while the claim holds it.
-pub(crate) async fn update_finished(
+/// `load_due` gives, the next at which some of its work is due, and `interval`
+/// from now at the earliest, or deletes it when none is left, while the claim
+/// holds it.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn update_finished(
     pool: &PgPool,
     claim: &Claim,
+    interval: time::Duration,
     load_due: impl AsyncFnOnce(&mut PgConnection) -> Result<Option<OffsetDateTime>, sqlx::Error>,
 ) -> Result<(), sqlx::Error> {
     let mut transaction = organization_transaction(pool, claim.organization).await?;
@@ -226,11 +251,15 @@ pub(crate) async fn update_finished(
     }
     if let Some(due_at) = load_due(&mut transaction).await? {
         sqlx::query(
-            "UPDATE queued_work SET due_at = $2, claimed_until = NULL, failures = 0
+            "UPDATE queued_work
+             SET due_at = greatest($2, now() + make_interval(secs => $3)),
+                 claimed_until = NULL,
+                 failures = 0
              WHERE kind = $1",
         )
         .bind(claim.kind)
         .bind(due_at)
+        .bind(interval.as_seconds_f64())
         .execute(&mut *transaction)
         .await?;
     } else {
@@ -243,41 +272,28 @@ pub(crate) async fn update_finished(
 }
 
 /// Counts in the row `claim` holds that it was not processed, ends the claim,
-/// and makes the row due after [`FIRST_WAIT`] doubled for each earlier time in
-/// a row, at most [`MAX_WAIT`], while the claim holds it.
-pub(crate) async fn update_failure(pool: &PgPool, claim: &Claim) -> Result<(), sqlx::Error> {
+/// and makes the row due after `FIRST_WAIT` doubled for each earlier time in a
+/// row, at most `MAX_WAIT`, while the claim holds it.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn update_failure(pool: &PgPool, claim: &Claim) -> Result<(), sqlx::Error> {
     let mut transaction = organization_transaction(pool, claim.organization).await?;
     sqlx::query(
         "UPDATE queued_work
          SET failures = failures + 1,
              claimed_until = NULL,
-             due_at = $3 + least(
-                 make_interval(secs => $4) * power(2, least(failures, 30)),
-                 make_interval(secs => $5))
+             due_at = now() + least(
+                 make_interval(secs => $3) * power(2, least(failures, 30)),
+                 make_interval(secs => $4))
          WHERE kind = $1 AND claimed_until = $2",
     )
     .bind(claim.kind)
     .bind(claim.held)
-    .bind(OffsetDateTime::now_utc())
     .bind(FIRST_WAIT.as_seconds_f64())
     .bind(MAX_WAIT.as_seconds_f64())
     .execute(&mut *transaction)
     .await?;
     transaction.commit().await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_row_may_be_processed_until_the_background_timeout_after_its_claim() {
-        let claimed_at = OffsetDateTime::UNIX_EPOCH;
-        let claim = Claim {
-            organization: OrganizationId::generate(),
-            kind: Kind::Photos,
-            held: claimed_at + LEASE,
-        };
-        assert_eq!(claim.ends_at(), claimed_at + PROCESSING_TIMEOUT);
-    }
 }

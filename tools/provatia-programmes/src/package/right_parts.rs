@@ -41,7 +41,6 @@ fn gapped_text(mut written: impl FnMut(usize, &Gap) -> String) -> String {
 /// A text whose gaps are each filled from a list of its own.
 pub(super) fn drop_downs(
     identifier: &str,
-    number: usize,
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
@@ -77,10 +76,7 @@ pub(super) fn drop_downs(
         processing: Some(sum_of(&responses, scoring.of_answers().0)),
         responses,
         body: vec![
-            line(
-                "p",
-                format!("Soal nomor {number}: pilih kata yang tepat untuk setiap rumpang."),
-            ),
+            line("p", "Pilih kata yang tepat untuk setiap rumpang."),
             english(text),
         ],
     })
@@ -89,7 +85,6 @@ pub(super) fn drop_downs(
 /// A text into whose gaps words are moved, some of which belong nowhere.
 pub(super) fn word_bank(
     identifier: &str,
-    number: usize,
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
@@ -107,9 +102,7 @@ pub(super) fn word_bank(
         let text = format!(r#"<span xml:lang="en">{word}</span>"#);
         (format!("W{place}"), text)
     });
-    let prompt = format!(
-        "Soal nomor {number}: pindahkan kata yang tepat ke setiap rumpang. Beberapa kata tidak terpakai."
-    );
+    let prompt = "Pindahkan kata yang tepat ke setiap rumpang. Beberapa kata tidak terpakai.";
     Ok(Question {
         responses: vec![Response::new("multiple", "directedPair", right).each(RESPONSE, scoring)],
         body: vec![gap_match(prompt, words, [english(text)])],
@@ -120,7 +113,6 @@ pub(super) fn word_bank(
 /// A text that is heard, in whose gaps the words that it lacks are typed.
 pub(super) fn typed_words(
     identifier: &str,
-    number: usize,
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
@@ -137,9 +129,7 @@ pub(super) fn typed_words(
         body: vec![
             line(
                 "p",
-                format!(
-                    "Soal nomor {number}: dengarkan, lalu ketik kata yang hilang di setiap rumpang."
-                ),
+                "Dengarkan, lalu ketik kata yang hilang di setiap rumpang.",
             ),
             english(text),
         ],
@@ -153,12 +143,7 @@ const SHOWN_PARAGRAPHS: [usize; PARAGRAPHS.len()] = [3, 1, 4, 0, 2];
 /// The paragraphs of a text, moved into an order from a list of them, with
 /// the points of a correct answer for each two that follow one another there
 /// as they do in the text.
-pub(super) fn order(
-    identifier: &str,
-    number: usize,
-    kind: &QuestionKind,
-    scoring: &Scoring,
-) -> Result<Question> {
+pub(super) fn order(identifier: &str, kind: &QuestionKind, scoring: &Scoring) -> Result<Question> {
     let paragraphs = PARAGRAPHS.len();
     as_written(identifier, kind, paragraphs - 1, Some(paragraphs))?;
     let mut right = [' '; PARAGRAPHS.len()];
@@ -171,8 +156,7 @@ pub(super) fn order(
     let tag = format!(
         r#"qti-order-interaction response-identifier="RESPONSE" min-choices="1" max-choices="{paragraphs}""#
     );
-    let prompt =
-        format!("Soal nomor {number}: susun paragraf-paragraf ini menurut urutannya dalam teks.");
+    let prompt = "Susun paragraf-paragraf ini menurut urutannya dalam teks.";
     let pairs = right.windows(2).map(|pair| {
         let pair = element("qti-ordered", pair.iter().map(processing::identifier));
         element("qti-contains", [variable(RESPONSE), pair])
@@ -194,7 +178,6 @@ pub(super) fn order(
 /// small as a short word is (success criterion 2.5.8).
 pub(super) fn wrong_words(
     identifier: &str,
-    number: usize,
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
@@ -214,9 +197,7 @@ pub(super) fn wrong_words(
         })
         .collect();
     as_written(identifier, kind, wrong.len(), None)?;
-    let prompt = format!(
-        "Soal nomor {number}: dengarkan, lalu tandai kata yang berbeda dari yang Anda dengar."
-    );
+    let prompt = "Dengarkan, lalu tandai kata yang berbeda dari yang Anda dengar.";
     Ok(Question {
         responses: vec![Response::new("multiple", "identifier", wrong).each(RESPONSE, scoring)],
         body: vec![hottext(0, prompt, words.join(" "))],
@@ -229,7 +210,6 @@ pub(super) fn wrong_words(
 /// first letter.
 pub(super) fn dictation(
     identifier: &str,
-    number: usize,
     kind: &QuestionKind,
     scoring: &Scoring,
 ) -> Result<Question> {
@@ -247,10 +227,7 @@ pub(super) fn dictation(
             "string",
             vec![format!("{}.", DICTATED.join(" "))],
         )],
-        body: vec![text_box(
-            kind,
-            format!("Soal nomor {number}: ketik kalimat yang Anda dengar."),
-        )],
+        body: vec![text_box(kind, "Ketik kalimat yang Anda dengar.")],
     })
 }
 

@@ -32,6 +32,7 @@
     <resource identifier="uranus" type="imsqti_item_xmlv3p0" href="uranus.xml">
       <metadata>
         <qti:qtiMetadata>
+          <qti:itemTemplate>false</qti:itemTemplate>
           <qti:timeDependent>false</qti:timeDependent>
           <qti:composite>false</qti:composite>
           <qti:interactionType>choiceInteraction</qti:interactionType>

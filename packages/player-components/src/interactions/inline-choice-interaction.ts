@@ -111,6 +111,8 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
     const isNamed = this.isNamed;
     const { language, strings } = this.locale;
     const label = this.#label;
+    const named = this.interaction.querySelector(":scope > qti-label");
+    const name = isNamed || named === null ? undefined : this.nameOf?.(named);
     const prompt = this.interaction.getAttribute("data-prompt");
     return html`${this.answerLabelTemplate()}<span class="line"
         ><slot name="label"></slot
@@ -118,11 +120,13 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
           ><select
             part="field"
             class="provatia-field-control"
+            aria-label=${name ?? nothing}
             aria-labelledby=${isNamed || label !== undefined ? nothing : "answer-label"}
             ${ref((field) => {
               if (field !== undefined) {
                 if (label !== undefined && !isNamed) {
-                  field.ariaLabelledByElements = [label];
+                  field.ariaLabelledByElements =
+                    name === undefined ? [label] : null;
                 }
                 exposeAria(this.interaction, field, this, FIELD_STATES);
               }

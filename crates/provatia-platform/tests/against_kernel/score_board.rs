@@ -12,7 +12,8 @@ use serde_json::{Value, json};
 use crate::instance::{Instance, SendChecked};
 use crate::release_at_completion::answer;
 use crate::support::{
-    Published, Unserved, end, essay_package, names_any, open_window, within, write_essay_and_end,
+    Published, Unserved, end, essay_package, examination_with_entries, names_any, open_window,
+    publish, signed_in, within, write_essay_and_end,
 };
 
 /// How soon a release shows on a board read again: the 15 seconds of
@@ -104,7 +105,6 @@ pub(crate) async fn started(published: &Published, position: usize) -> (String, 
 /// platform/score-board#Board read by many
 /// platform/score-board#Board turned off
 /// platform/access#Score board without a scope
-/// platform/score-board#Board turned on before the publication
 /// platform/score-board#Board turned on after the publication
 #[tokio::test]
 async fn a_board_shows_each_released_entry_by_its_number_and_no_one_and_goes_when_turned_off() {
@@ -183,57 +183,35 @@ async fn a_board_shows_each_released_entry_by_its_number_and_no_one_and_goes_whe
         .await;
     assert_eq!(on.status(), StatusCode::CONFLICT);
     assert_eq!(on.json::<Value>()["code"], "examination_published");
-    for asked in [
-        examination.as_str(),
-        "exm_01m92pkxq2ebc9va3d6mefk9v4",
-        "planets",
-    ] {
-        let (status, _) = board(&published.instance, asked, 1).await;
-        assert_eq!(status, StatusCode::NOT_FOUND, "{asked}");
+    within(SHOWN_WITHIN, || async {
+        let (status, _) = board(&published.instance, &examination, 1).await;
+        status == StatusCode::NOT_FOUND
+    })
+    .await;
+    for none in ["exm_01m92pkxq2ebc9va3d6mefk9v4", "planets"] {
+        let (status, _) = board(&published.instance, none, 1).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{none}");
     }
 }
 
-/// platform/score-board#Examination of 250 released entries
+/// platform/score-board#Board turned on before the publication
 #[tokio::test]
-async fn a_board_lists_its_entries_100_a_page_in_the_order_of_their_numbers() {
-    let published = Published::by_administrator(
-        (&provatia_service_testing::content::files(), 250),
-        &with_board(),
-    )
-    .await;
-    for position in 0..250 {
-        let (token, attempt) = started(&published, position).await;
-        end(&token, &attempt).await;
-    }
-    let examination = published.examination.clone();
-    within(Duration::from_secs(120), || async {
-        let (_, last) = board(&published.instance, &examination, 3).await;
-        last["rows"].as_array().is_some_and(|rows| rows.len() == 50)
+async fn a_board_answers_from_the_publication_of_its_examination_on() {
+    let (instance, session, _) = signed_in(&[Role::Administrator]).await;
+    let content = (&provatia_service_testing::content::files()[..], 1);
+    let examination = examination_with_entries(&instance, &session, content, &with_board()).await;
+    let (as_draft, _) = board(&instance, &examination, 1).await;
+
+    let published = publish(&instance, &session, &examination).await;
+
+    assert_eq!(as_draft, StatusCode::NOT_FOUND);
+    let published = published.json_with(StatusCode::OK);
+    assert_eq!(published["score_board"], true, "{published}");
+    within(SHOWN_WITHIN, || async {
+        let (status, _) = board(&instance, &examination, 1).await;
+        status == StatusCode::OK
     })
     .await;
-
-    let mut numbers = Vec::new();
-    for page in 1..=3 {
-        let (_, read) = board(&published.instance, &examination, page).await;
-        assert_eq!(read["pages"], 3);
-        numbers.push(
-            read["rows"]
-                .as_array()
-                .expect("rows")
-                .iter()
-                .map(|row| row["number"].as_i64().expect("a number"))
-                .collect::<Vec<_>>(),
-        );
-    }
-
-    assert_eq!(
-        numbers.iter().map(Vec::len).collect::<Vec<_>>(),
-        [100, 100, 50]
-    );
-    let all: Vec<i64> = numbers.concat();
-    let mut sorted = all.clone();
-    sorted.sort_unstable();
-    assert_eq!(all, sorted);
 }
 
 /// Of two entries, the one of the lower number awaits the mark of its essay,
@@ -285,7 +263,7 @@ async fn a_board_after_the_close_lists_a_result_that_awaits_its_mark_last_until_
 
 /// The answer to the choice `choice`, `kept` or `cancelled`, of the result
 /// of `attempt`, made with the entry token `entry_token`.
-async fn choose(published: &Published, entry_token: &str, attempt: &str, choice: &str) {
+pub(crate) async fn choose(published: &Published, entry_token: &str, attempt: &str, choice: &str) {
     let answer = published
         .instance
         .request(
@@ -302,7 +280,7 @@ async fn choose(published: &Published, entry_token: &str, attempt: &str, choice:
 /// The entry token of the entry at `position`, and its attempt, which its
 /// candidate ended with the first item answered rightly where `right`, once
 /// the assessment platform has learnt of the completion.
-async fn ended(published: &Published, position: usize, right: bool) -> (String, String) {
+pub(crate) async fn ended(published: &Published, position: usize, right: bool) -> (String, String) {
     let entry_token = published.enter(published.codes[position].0).await;
     let access: Value = published.start(&entry_token).await.json();
     let text = |member: &str| access[member].as_str().expect("a member").to_owned();

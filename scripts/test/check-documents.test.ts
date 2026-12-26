@@ -10,6 +10,7 @@ import {
   translationFindings,
   unknownControls,
   unnamedOperations,
+  unwrittenRecords,
 } from "../check-documents.ts";
 import { read } from "../lib/workspace.ts";
 
@@ -50,6 +51,31 @@ test("a control in bold that no screen has is found, with what a screen fills in
     {
       place: "docs/staff-guide.md:2",
       message: "no screen shows **Correct the mark …**",
+    },
+  ]);
+});
+
+test("a log record that no service writes is found, in a table of records", () => {
+  const text = [
+    "| Member | Holds |",
+    "|---|---|",
+    "| `time` | When |",
+    "",
+    "| Record | Means |",
+    "|---|---|",
+    "| `a row was not processed` | It is tried again |",
+    "| `the database cannot be read` | Nobody is served |",
+    "",
+  ].join("\n");
+  expect(
+    unwrittenRecords(
+      { path: "docs/operating.md", text },
+      'log::warning("a row was not processed", []);',
+    ),
+  ).toEqual([
+    {
+      place: "docs/operating.md:8",
+      message: "no service writes `the database cannot be read`",
     },
   ]);
 });

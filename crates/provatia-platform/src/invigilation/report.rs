@@ -2,17 +2,16 @@
 //! can write any more: its attendance list, what happened in it in the order
 //! of time, and the signatures of its staff, each with whether the report
 //! still holds what was signed. A signature records the SHA-256 digest of the
-//! report its signer read, without its names and its signatures, so that
-//! nothing outside a room touches what was signed of it. The module owns the
-//! table `report_signatures`.
+//! report its signer read, without its signatures and the entries that moves
+//! added to other examinations, so that nothing outside a room touches what
+//! was signed of it. The module owns the table `report_signatures`.
 
 use std::collections::{HashMap, HashSet};
 
 use aws_lc_rs::digest::{SHA256, digest};
-use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
-use provatia_api::{Members, fingerprint};
+use provatia_api::{EntityTag, IfMatch, Members, Tagged, fingerprint};
 use provatia_kernel_client::AttemptId;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -23,10 +22,10 @@ use utoipa::ToSchema;
 use super::breaks::{self, EntryBreak};
 use super::incidents::{self, Incident, IncidentQuery};
 use super::interventions::{self, Act};
-use super::observation::RoomFilter;
+use super::observation::{ROOM_INVALID, RoomFilter};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once, authorize, authorized, held_scopes};
+use crate::api::change::{Access, Changed, act_once, authorize, authorized};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code};
@@ -114,7 +113,7 @@ struct MovedTo {
 }
 
 /// Something that happened in the examination.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct Occurrence {
     /// What: `start_code.released`, `entry.refused`, `attempt.suspended`, `attempt.resumed`,
     /// `attempt.time_granted`, `attempt.terminated`, `break.taken`,
@@ -126,8 +125,8 @@ struct Occurrence {
     #[serde(with = "time::serde::rfc3339")]
     occurred_at: OffsetDateTime,
     /// Who: the identifier of a staff member or of a platform credential,
-    /// `assessment_platform` for a suspension it made itself, or `candidate`
-    /// for a break.
+    /// `assessment_platform` for what it did by itself, or `candidate` for a
+    /// break.
     actor: String,
     /// The entry it concerns, if one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -192,27 +191,36 @@ pub(crate) struct Signature {
 }
 
 impl Report {
+    /// The report with the entity tag of what a signature of it is of.
+    fn tagged(self) -> Tagged<Self> {
+        let tag = EntityTag::of_digest(&self.digest(self.room.as_deref()));
+        Tagged::new(tag, self)
+    }
+
     /// The SHA-256 digest of what the report holds of `room`, or of all it
-    /// holds, without its names and its signatures.
+    /// holds, without its signatures and the entries that moves added to other
+    /// examinations, which may be deleted there.
     fn digest(&self, room: Option<&str>) -> [u8; 32] {
         let attendance: Vec<Attended> = self
             .attendance
             .iter()
             .filter(|attended| room.is_none() || attended.room.as_deref() == room)
             .cloned()
-            .map(|attended| Attended {
-                name: None,
-                reference: None,
-                ..attended
-            })
             .collect();
         let entries: HashSet<EntryId> = attendance.iter().map(|attended| attended.entry).collect();
-        let happenings: Vec<&Occurrence> = self
+        let happenings: Vec<Occurrence> = self
             .happenings
             .iter()
             .filter(|happening| match happening.entry {
                 Some(entry) => entries.contains(&entry),
                 None => room.is_none(),
+            })
+            .cloned()
+            .map(|mut happening| {
+                if let Some(moved) = &mut happening.moved {
+                    moved.to_entry = None;
+                }
+                happening
             })
             .collect();
         let held = serde_json::to_vec(&(&attendance, &happenings))
@@ -225,14 +233,13 @@ impl Report {
 }
 
 /// The report of `examination`, or of its room `room`, of the organisation
-/// `transaction` acts for, with names where `named`, once `actor` may read
-/// and sign it.
+/// `transaction` acts for, with the names of its candidates, once `actor` may
+/// read and sign it.
 async fn load(
     transaction: &mut PgConnection,
     actor: Actor,
     examination: ExaminationId,
     room: Option<&str>,
-    named: bool,
 ) -> Result<Report, ApiError> {
     let held = found(transaction, examination).await?;
     // The whole holds the entries without a room too.
@@ -246,7 +253,7 @@ async fn load(
             format!("the examination {examination} is not closed, so it has no report yet"),
         ));
     }
-    let attendance = attendance(transaction, examination, room, named).await?;
+    let attendance = attendance(transaction, examination, room).await?;
     if let Some(room) = room {
         if attendance.is_empty() {
             return Err(ApiError::new(
@@ -254,7 +261,7 @@ async fn load(
                 format!("the examination {examination} has no entry in the room {room:?}"),
             ));
         }
-        let may_write = OffsetDateTime::now_utc() < held.settings.window_in(Some(room)).closes_at()
+        let may_write = held.read_at < held.settings.window_in(Some(room)).closes_at()
             || attendance.iter().any(|attended| {
                 matches!(attended.state, EntryState::Waiting | EntryState::Admitted)
             });
@@ -298,13 +305,11 @@ type AttendedRow = (
     Option<String>,
 );
 
-/// The attendance list of `examination`, or of its room `room` alone, with
-/// names where `named`.
+/// The attendance list of `examination`, or of its room `room` alone.
 async fn attendance(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     room: Option<&str>,
-    named: bool,
 ) -> Result<Vec<Attended>, ApiError> {
     let rows: Vec<AttendedRow> = sqlx::query_as(
         "SELECT entry.entry_id, entry.number, entry.room, entry.state, record.name,
@@ -348,8 +353,8 @@ async fn attendance(
                     moved_to: moved
                         .zip(title)
                         .map(|(examination, title)| MovedTo { examination, title }),
-                    name: named.then_some(name),
-                    reference: named.then_some(reference),
+                    name: Some(name),
+                    reference: Some(reference),
                 }
             },
         )
@@ -416,9 +421,6 @@ async fn happenings(
         });
     }
     for intervention in interventions::list_recorded(transaction, entries).await? {
-        let Some(recorded_at) = intervention.recorded_at else {
-            continue;
-        };
         let kind = match intervention.act {
             Act::Suspend => "attempt.suspended",
             Act::Resume => "attempt.resumed",
@@ -431,7 +433,7 @@ async fn happenings(
             unit: unit.map(str::to_owned),
             seconds,
             attempt: Some(intervention.attempt),
-            ..blank(kind, recorded_at, intervention.actor)
+            ..blank(kind, intervention.asked_at, intervention.actor)
         });
     }
     let rooms = room.map(|room| [room.to_owned()]);
@@ -544,9 +546,12 @@ const NOT_FINISHED: &str = "The examination is not closed: `examination_not_clos
                    coordinator who is not an administrator reads the report of a room they are assigned to.",
     params(("examination" = ExaminationId, Path, description = "The examination"), RoomFilter),
     responses(
-        (status = 200, description = "The report", body = Report),
+        (status = 200, description = "The report", body = Report, headers(
+            ("ETag" = String, description = "The entity tag of what a signature of the report is of"),
+        )),
         (status = 403, description = "No assignment of the staff member covers the room or, where none is named, every room: `not_assigned`"),
         (status = 409, description = NOT_FINISHED),
+        (status = 422, description = ROOM_INVALID),
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
 )]
@@ -555,7 +560,7 @@ pub(crate) async fn get(
     authenticated: Authenticated,
     PathId(examination): PathId<ExaminationId>,
     filter: Result<Query<RoomFilter>, QueryRejection>,
-) -> Result<Json<Report>, ApiError> {
+) -> Result<Tagged<Report>, ApiError> {
     let Query(RoomFilter { room }) = filter?;
     let actor = authenticated.actor();
     let (mut transaction, scopes) = authorized(
@@ -565,10 +570,15 @@ pub(crate) async fn get(
         Scope::InvigilationRead,
     )
     .await?;
-    let named = scopes.contains(&Scope::CandidatesRead);
-    let report = load(&mut transaction, actor, examination, room.as_deref(), named).await?;
+    let mut report = load(&mut transaction, actor, examination, room.as_deref()).await?;
     transaction.commit().await?;
-    Ok(Json(report))
+    if !scopes.contains(&Scope::CandidatesRead) {
+        for attended in &mut report.attendance {
+            attended.name = None;
+            attended.reference = None;
+        }
+    }
+    Ok(report.tagged())
 }
 
 #[utoipa::path(
@@ -578,14 +588,17 @@ pub(crate) async fn get(
     tag = "invigilation",
     summary = "Sign the report of an examination or of a room",
     description = "Signs the report of a closed examination or, where the request names one, of a room, as the staff \
-                   member of the staff session, recording the time and the SHA-256 digest of that report as it \
-                   stands, without its names and its signatures, and returns it. A staff member signs a report \
-                   again only once it has changed since their last signature of it, which stays: a signature of an \
-                   unchanged report records nothing. No operation removes a signature. A request may send no body.",
-    params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey),
+                   member of the staff session read it, recording the time and the SHA-256 digest of that report, \
+                   with the names of its candidates and without its signatures and the `to_entry` of its moves, and \
+                   returns it. A staff member signs a report again only once it has changed since their last \
+                   signature of it, which stays: a signature of an unchanged report records nothing. No operation \
+                   removes a signature. A request may send no body.",
+    params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey, IfMatch),
     request_body(content = Option<InRoom>, content_type = "application/json"),
     responses(
-        (status = 200, description = "The report, signed", body = Report),
+        (status = 200, description = "The report, signed", body = Report, headers(
+            ("ETag" = String, description = "The entity tag of what a signature of the report is of"),
+        )),
         (status = 403, description = "the request is a platform credential's: `staff_member_required`; or no assignment of the staff member covers the room or, where none is named, every room: `not_assigned`"),
         (status = 409, description = NOT_FINISHED),
     ),
@@ -595,9 +608,10 @@ pub(crate) async fn sign(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     key: IdempotencyKey,
+    if_match: IfMatch,
     PathId(examination): PathId<ExaminationId>,
     members: Result<Option<Members<ApiError>>, ApiError>,
-) -> Result<Json<Report>, ApiError> {
+) -> Result<Tagged<Report>, ApiError> {
     let actor = authenticated.actor();
     let organization = authenticated.organization();
     authorize(state.pool(), organization, actor, Scope::InvigilationWrite).await?;
@@ -616,12 +630,6 @@ pub(crate) async fn sign(
             room.unwrap_or_default().as_bytes(),
         ],
     ));
-    let read = async |transaction: &mut PgConnection| {
-        let named = held_scopes(transaction, actor)
-            .await?
-            .contains(&Scope::CandidatesRead);
-        load(transaction, actor, examination, room, named).await
-    };
     act_once(
         &state.database,
         organization,
@@ -632,7 +640,10 @@ pub(crate) async fn sign(
         async |transaction| {
             // Two signatures at once are made one after the other.
             examinations::lock(transaction, examination).await?;
-            let mut report = read(transaction).await?;
+            // Whoever may sign reads the names (`access::scopes_of`).
+            let mut report = load(transaction, actor, examination, room).await?;
+            let digest = report.digest(room);
+            if_match.check(&EntityTag::of_digest(&digest))?;
             // Signed again only once the report changed since the last
             // signature of the staff member.
             let signed = sqlx::query(
@@ -649,7 +660,7 @@ pub(crate) async fn sign(
             )
             .bind(examination)
             .bind(staff_member)
-            .bind(report.digest(room).as_slice())
+            .bind(digest.as_slice())
             .bind(room)
             .execute(&mut *transaction)
             .await?
@@ -660,11 +671,117 @@ pub(crate) async fn sign(
             }
             Ok(Changed::recorded_if(
                 signed,
-                Json(report),
+                report.tagged(),
                 AuditRecord::new("examination.sign_report", &examination),
             ))
         },
-        async |transaction| Ok(Json(read(transaction).await?)),
+        async |transaction| {
+            let report = load(transaction, actor, examination, room).await?;
+            Ok(report.tagged())
+        },
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use time::macros::datetime;
+    use uuid::Uuid;
+
+    use super::*;
+    use crate::id::IncidentId;
+
+    /// platform/invigilation#Signed before an upgrade
+    /// platform/invigilation#Make-up draft deleted after the signatures
+    #[test]
+    fn a_signature_is_of_the_same_bytes_in_every_version_and_of_no_entry_elsewhere() {
+        const SIGNED: &str = concat!(
+            r#"[[{"entry":"ent_00000000000000000000000001","number":1,"room":"Lab 2","#,
+            r#""state":"withdrawn","attempts":[{"attempt":"att_1","#,
+            r#""started_at":"2027-03-01T08:02:00Z","completed_at":"2027-03-01T09:20:00Z"}],"#,
+            r#""moved_to":{"examination":"exm_00000000000000000000000002","title":"Make-up"},"#,
+            r#""name":"Budi Santoso","reference":"2027-0042"}],"#,
+            r#"[{"type":"entry.moved","occurred_at":"2027-03-01T09:20:00Z","#,
+            r#""actor":"stf_00000000000000000000000003","#,
+            r#""entry":"ent_00000000000000000000000001","attempt":"att_1","unit":"TEST","#,
+            r#""seconds":300,"ended_at":"2027-03-01T09:20:00Z","ended_by":"candidate","#,
+            r#""stated_reason":"Absent","incident":{"id":"inc_00000000000000000000000004","#,
+            r#""entry":"ent_00000000000000000000000001","attempt":"att_1","#,
+            r#""text":"Taken ill","severity":0.5,"code":"ill","#,
+            r#""occurred_at":"2027-03-01T09:20:00Z","#,
+            r#""recorder":"stf_00000000000000000000000003","#,
+            r#""recorded_at":"2027-03-01T09:20:00Z"},"#,
+            r#""moved":{"entry":"ent_00000000000000000000000001","to_entry":null,"#,
+            r#""to_examination":"exm_00000000000000000000000002","to_title":"Make-up","#,
+            r#""reason":"Taken ill"}}]]"#,
+        );
+        let entry = EntryId::from(Uuid::from_u128(1));
+        let elsewhere = ExaminationId::from(Uuid::from_u128(2));
+        let actor = Actor::StaffMember(StaffMemberId::from(Uuid::from_u128(3)));
+        let attempt = AttemptId::from("att_1".to_owned());
+        let at = datetime!(2027-03-01 09:20 UTC);
+        let report = Report {
+            examination: ExaminationId::from(Uuid::from_u128(5)),
+            title: "Mathematics".to_owned(),
+            room: None,
+            attendance: vec![Attended {
+                entry,
+                number: Some(1),
+                room: Some("Lab 2".to_owned()),
+                state: EntryState::Withdrawn,
+                attempts: vec![AttemptTimes {
+                    attempt: attempt.clone(),
+                    started_at: datetime!(2027-03-01 08:02 UTC),
+                    completed_at: Some(at),
+                }],
+                moved_to: Some(MovedTo {
+                    examination: elsewhere,
+                    title: "Make-up".to_owned(),
+                }),
+                name: Some("Budi Santoso".to_owned()),
+                reference: Some("2027-0042".to_owned()),
+            }],
+            // Every member at once, as no happening has them.
+            happenings: vec![Occurrence {
+                entry: Some(entry),
+                attempt: Some(attempt.clone()),
+                unit: Some("TEST".to_owned()),
+                seconds: Some(300),
+                ended_at: Some(at),
+                ended_by: Some("candidate".to_owned()),
+                stated_reason: Some("Absent".to_owned()),
+                incident: Some(Incident {
+                    id: IncidentId::from(Uuid::from_u128(4)),
+                    entry,
+                    attempt: Some(attempt.clone()),
+                    text: "Taken ill".to_owned(),
+                    severity: Some(0.5),
+                    code: Some("ill".to_owned()),
+                    occurred_at: at,
+                    recorder: actor,
+                    recorded_at: at,
+                }),
+                moved: Some(Move {
+                    entry,
+                    to_entry: Some(EntryId::from(Uuid::from_u128(6))),
+                    to_examination: elsewhere,
+                    to_title: "Make-up".to_owned(),
+                    reason: "Taken ill".to_owned(),
+                    completed_attempt: Some(attempt),
+                    actor,
+                    moved_at: at,
+                }),
+                ..blank("entry.moved", at, actor)
+            }],
+            signatures: Vec::new(),
+        };
+
+        // A form that has to change keeps the digests of the signatures made
+        // of the one before.
+        assert_eq!(
+            report.digest(None),
+            digest(&SHA256, SIGNED.as_bytes()).as_ref()
+        );
+        assert_eq!(report.digest(Some("Lab 2")), report.digest(None));
+    }
 }

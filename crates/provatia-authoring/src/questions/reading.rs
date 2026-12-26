@@ -130,6 +130,29 @@ fn in_text(nodes: &[Node]) -> impl Iterator<Item = &Element> {
     every(nodes).filter(|element| gaps::IN_TEXT.contains(&element.name.as_str()))
 }
 
+/// `item`, with each interaction that asks by itself directly in its body: a
+/// block around one, by which an item from elsewhere is laid out, gives its
+/// place to what it holds.
+pub(super) fn without_blocks(mut item: Element) -> Element {
+    let mut parts = item.content.iter_mut().filter_map(Node::element_mut);
+    if let Some(body) = parts.find(|part| part.name == "qti-item-body") {
+        body.content = lifted(mem::take(&mut body.content));
+    }
+    item
+}
+
+/// `nodes`, with what each block around such an interaction holds in its place.
+fn lifted(nodes: Vec<Node>) -> Vec<Node> {
+    let asks = |element: &Element| BLOCKS.contains(&element.name.as_str());
+    let of_node = |node| match node {
+        Node::Element(block) if !asks(&block) && every(&block.content).any(asks) => {
+            lifted(block.content)
+        }
+        node => vec![node],
+    };
+    nodes.into_iter().flat_map(of_node).collect()
+}
+
 /// Whether `node`, of the end of a body, belongs to no text.
 fn is_beside(node: &Node) -> bool {
     node.is_white_space()

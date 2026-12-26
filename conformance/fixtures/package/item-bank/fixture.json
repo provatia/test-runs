@@ -1,11 +1,16 @@
 {
-  "title": "An item bank yields each item and the schema its manifest names",
-  "features": ["P-3"],
+  "title": "An item bank yields each item, with the stylesheet its items share, and the schema its manifest names",
+  "features": ["P-3", "I-6"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",
       "section": "A.7 Content Packaging, P-3 Item Banks",
       "quote": "Item bank structure."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-6 stylesheet",
+      "quote": "The stylesheet node is used to associate an external stylesheet for the item."
     },
     {
       "document": "QTI 3 content package manifest XSD, the QTI 3 profile of IMS Content Packaging 1.2",
@@ -26,13 +31,19 @@
         "resource": "ceres",
         "kind": "item",
         "path": "items/ceres.xml",
-        "identifier": "ceres"
+        "identifier": "ceres",
+        "references": {
+          "../styles/bank.css": "styles/bank.css"
+        }
       },
       {
         "resource": "vesta",
         "kind": "item",
         "path": "items/vesta.xml",
-        "identifier": "vesta"
+        "identifier": "vesta",
+        "references": {
+          "../styles/bank.css": "styles/bank.css"
+        }
       }
     ]
   }

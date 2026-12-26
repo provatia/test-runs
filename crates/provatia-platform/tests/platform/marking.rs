@@ -5,13 +5,13 @@
 use provatia_kernel_client::{AttemptId, QtiValue};
 use provatia_platform::access::Role;
 use provatia_platform::examinations::entries;
-use provatia_platform::id::{EntryId, ResponseToMarkId, StaffMemberId};
-use provatia_platform::marking::marks::{self, NewMark, OutcomeValues};
+use provatia_platform::id::{EntryId, MarkId, ResponseToMarkId, StaffMemberId};
+use provatia_platform::marking::marks::{self, Mark, OutcomeValues};
 use provatia_platform::marking::{self, NewResponse, TakenFor, settlements};
 use provatia_platform::records::StaffActor;
+use provatia_service_testing::database_now;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::instance::staff_operations::identifier_of_none;
@@ -85,7 +85,8 @@ async fn essays(
         .map(|response| response.uuid())
         .collect();
     sqlx::query(
-        "UPDATE responses SET state = given.state
+        "UPDATE responses
+         SET state = given.state, scores_due_at = CASE given.state WHEN 'settling' THEN now() END
          FROM unnest($1::uuid[], $2::text[]) AS given (response, state)
          WHERE response_id = given.response",
     )
@@ -106,18 +107,21 @@ async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMa
         QtiValue(json!({ "base": { "float": 4.0 } })),
     )]
     .into();
+    let recorded_at = database_now(&instance.database.pool).await;
     let (mut transaction, organization) = transaction_of_the_organization(instance).await;
     for response in responses {
         marks::insert(
             &mut transaction,
             organization,
-            &NewMark {
+            &Mark {
+                id: MarkId::generate(),
                 response: *response,
                 marker: StaffActor::StaffMember(marker.parse().expect("an identifier")),
-                values: &values,
+                values: values.clone(),
                 comment: None,
                 comment_shown: false,
-                pending: false,
+                recorded_at,
+                refusal: None,
             },
         )
         .await
@@ -140,6 +144,7 @@ fn counts([first, second, adjudication, others, settled]: [u32; 5]) -> Value {
 }
 
 /// platform/marking#Two markers without a resolution
+/// platform/marking#One marker with a tolerance
 #[tokio::test]
 async fn marking_settings_that_do_not_go_together_are_refused_naming_each_member() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
@@ -181,21 +186,18 @@ async fn marking_settings_that_do_not_go_together_are_refused_naming_each_member
             .iter()
             .map(|error| &error["field"])
             .collect();
-        assert!(
-            fields.iter().all(|field| named.contains(&&json!(field))),
-            "{marking}: {problem}"
-        );
+        assert_eq!(named, fields, "{marking}");
     }
     let created = create(
         &instance,
         &session,
-        &json!({ "markers": 2, "tolerance": 0.5, "resolution": "lower" }),
+        &json!({ "markers": 2, "tolerance": 0.5, "resolution": "mean" }),
     )
     .await;
     assert_eq!(created.status(), StatusCode::CREATED);
     assert_eq!(
         created.json::<Value>()["marking"],
-        json!({ "markers": 2, "tolerance": 0.5, "resolution": "lower" })
+        json!({ "markers": 2, "tolerance": 0.5, "resolution": "mean" })
     );
 }
 
@@ -274,7 +276,8 @@ async fn the_progress_of_an_item_counts_its_responses_by_where_they_stand() {
         .await;
     let examination = instance.read("/v1/examinations-to-mark", &marker).await["data"].clone();
     assert_eq!(examination, json!([]));
-    essays(&instance, entered[0].0, 30, &["settled"; 12]).await;
+    let states = [["settled"; 8].as_slice(), ["settling"; 4].as_slice()].concat();
+    essays(&instance, entered[0].0, 30, &states).await;
     let to_mark = instance.read("/v1/examinations-to-mark", &marker).await;
     let examination = to_mark["data"][0]["id"].as_str().expect("an identifier");
     let path = format!("/v1/examinations/{examination}/marking-progress");
@@ -291,7 +294,7 @@ async fn the_progress_of_an_item_counts_its_responses_by_where_they_stand() {
     .expect("the states changed");
     let of_two_markers = instance.read(&path, &marker).await;
     // A mark is recorded once a kernel, which this suite runs without, gives the item.
-    sqlx::query("UPDATE responses SET state = 'settled'")
+    sqlx::query("UPDATE responses SET state = 'settled' WHERE state <> 'settling'")
         .execute(&instance.database.pool)
         .await
         .expect("the responses settled");
@@ -438,27 +441,14 @@ async fn each_mark_of_a_deactivated_marker_still_names_them() {
 }
 
 /// The examination is deleted, and the response with it, once the queue's
-/// worker has read the response of a pending mark: the worker, which a panic
-/// would end, has nothing left to settle.
+/// worker has read the response: the worker, which a panic would end, has
+/// nothing left to send.
 #[tokio::test]
-async fn a_pending_mark_whose_examination_is_deleted_meanwhile_is_settled_by_nothing() {
+async fn the_scores_of_an_examination_deleted_meanwhile_are_sent_to_nobody() {
     let (instance, organization, _, entered) = published_entries(KERNEL, 1).await;
-    let responses = essays(&instance, entered[0].0, 1, &[]).await;
-    // The worker of the instance would settle the mark as well.
+    essays(&instance, entered[0].0, 1, &["settling"]).await;
+    // The worker of the instance would send the scores as well.
     let database = instance.into_database();
-    // A mark whose request was lost 3 minutes ago, which no request of the API leaves.
-    sqlx::query(
-        "INSERT INTO marks (organization_id, mark_id, response_id, marker, marker_id,
-                            outcome_values, pending, recorded_at)
-         VALUES ($1, gen_random_uuid(), $2, 'staff_member', gen_random_uuid(),
-                 '{\"SCORE\": {\"base\": {\"float\": 4}}}', true, $3 - interval '3 minutes')",
-    )
-    .bind(organization.uuid())
-    .bind(responses[0].uuid())
-    .bind(OffsetDateTime::now_utc())
-    .execute(&database.pool)
-    .await
-    .expect("a mark whose request was lost");
     let mut deletion = database.pool.begin().await.expect("a transaction opens");
     sqlx::query("LOCK TABLE examinations IN ACCESS EXCLUSIVE MODE")
         .execute(&mut *deletion)
@@ -466,7 +456,7 @@ async fn a_pending_mark_whose_examination_is_deleted_meanwhile_is_settled_by_not
         .expect("the examinations are locked");
     let tenant = database.tenant(organization, KERNEL).await;
 
-    let (settled, ()) = tokio::join!(settlements::settle_each(&tenant), async {
+    let (sent, ()) = tokio::join!(settlements::send_due(&tenant), async {
         wait_for_locks(&database.pool, 1).await;
         // A deletion held between the worker's reads, as no request of the API
         // holds one.
@@ -475,12 +465,7 @@ async fn a_pending_mark_whose_examination_is_deleted_meanwhile_is_settled_by_not
             .await
             .expect("the examination is deleted");
         deletion.commit().await.expect("the deletion");
-    },);
+    });
 
-    settled.expect("nothing is left to settle");
-    let marks: i64 = sqlx::query_scalar("SELECT count(*) FROM marks")
-        .fetch_one(&database.pool)
-        .await
-        .expect("the marks");
-    assert_eq!(marks, 0);
+    sent.expect("nothing is left to send");
 }

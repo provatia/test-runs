@@ -1,6 +1,5 @@
 {
   "title": "A letter whose accent the keyboard gives as a character of its own matches the same letter as one character, by value, by string, by mapping, by substring, and by pattern, however the pattern writes it",
-  "features": ["Q-20", "I-9a"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

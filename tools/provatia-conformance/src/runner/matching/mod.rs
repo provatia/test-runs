@@ -206,7 +206,7 @@ pub(crate) fn check(
 pub(crate) fn substitute(value: &Value, captures: &Captures) -> Result<Value, String> {
     match value {
         Value::Object(object) => {
-            if let Some(name) = captured_name(object) {
+            if let Some(name) = object.get("$captured").and_then(Value::as_str) {
                 return captures
                     .0
                     .get(name)
@@ -397,13 +397,6 @@ fn numbers_match(expected: &Value, actual: &Value) -> bool {
 
 fn floats_match(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-9 * 1f64.max(a.abs()).max(b.abs())
-}
-
-fn captured_name(object: &Map<String, Value>) -> Option<&str> {
-    match object.get("$captured") {
-        Some(Value::String(name)) if object.len() == 1 => Some(name),
-        _ => None,
-    }
 }
 
 fn mismatch(location: &Location, expected: &Value, actual: &Value) -> String {

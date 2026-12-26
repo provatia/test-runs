@@ -2,7 +2,7 @@
 //! description of a test version.
 
 use provatia_kernel_client::{
-    ContentKind, ContentObject, ContentOrder, ContentQuery, ItemToPlace, ListQuery, ProblemCode,
+    ContentKind, ContentObject, ContentQuery, ItemToPlace, ListOrder, ListQuery, ProblemCode,
     QtiIdentifier, SectionId, SectionToPlace, TestId, TestQuery,
 };
 
@@ -278,7 +278,7 @@ async fn an_item_is_given_a_topic_and_found_by_it_and_by_its_kind() {
         .list_content(&ContentQuery {
             interactions: &["qti-order-interaction", "qti-extended-text-interaction"],
             topic: Some(&topic.to_uppercase()),
-            order: ContentOrder::NewestFirst,
+            order: ListOrder::NewestFirst,
             ..ContentQuery::default()
         })
         .await

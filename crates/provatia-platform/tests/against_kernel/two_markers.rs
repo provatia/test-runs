@@ -1,19 +1,15 @@
-//! Two markers against a kernel: the resolution of their marks, the
-//! adjudication of the responses no resolution settles, and a settlement
-//! the kernel carried out whose commit was lost.
+//! Two markers against a kernel: the resolution of their marks, and the
+//! adjudication of the responses no resolution settles.
 
 use provatia_kernel_client::{QtiIdentifier, ResultStatus};
-use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::marking::settlements;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use crate::instance::{Answer, SendChecked};
-use crate::support::{
-    Published, essay_package, essays_written, essays_written_through, names_any, the_attempt,
-};
+use crate::rescoring::rescore_essay;
+use crate::support::{Published, essay_package, essays_written, names_any, the_attempt};
 
 /// The outcome of the essay a person scores, with its base type: `SCORE`
 /// is a float, as QTI 3.0.1 requires of it.
@@ -136,30 +132,25 @@ pub(crate) async fn recorded(published: &Published) -> (Vec<String>, i64, i64) {
     (marks, settled, adjudications)
 }
 
-/// Settles the responses with a pending mark, as the queue does, once each
-/// mark was given `minutes` minutes earlier, which no test may wait for.
-pub(crate) async fn settle(published: &Published, minutes: i32) {
-    let pool = &published.instance.database.pool;
-    sqlx::query(
-        "UPDATE marks SET recorded_at = recorded_at - make_interval(mins => $1) WHERE pending",
-    )
-    .bind(minutes)
-    .execute(pool)
-    .await
-    .expect("the marks given earlier");
-    settlements::settle_each(&published.tenant().await)
+/// Sends the kernel the scores that it was not sent, as the queue does once
+/// the request that gave them has had its time, which no test may wait for.
+pub(crate) async fn send_due(published: &Published) {
+    sqlx::query("UPDATE responses SET scores_due_at = now() WHERE scores_due_at IS NOT NULL")
+        .execute(&published.instance.database.pool)
         .await
-        .expect("the responses are settled");
+        .expect("the scores are due");
+    settlements::send_due(&published.tenant().await)
+        .await
+        .expect("the scores are sent");
 }
 
-/// The marks the database holds, recorded and pending.
+/// The marks the database holds: those that count, and those whose scores
+/// the kernel refused.
 pub(crate) async fn marks_held(published: &Published) -> (i64, i64) {
-    sqlx::query_as(
-        "SELECT count(*) FILTER (WHERE NOT pending), count(*) FILTER (WHERE pending) FROM marks",
-    )
-    .fetch_one(&published.instance.database.pool)
-    .await
-    .expect("the marks")
+    sqlx::query_as("SELECT count(*) FILTER (WHERE refusal IS NULL), count(refusal) FROM marks")
+        .fetch_one(&published.instance.database.pool)
+        .await
+        .expect("the marks")
 }
 
 /// platform/marking#First of two marks
@@ -272,6 +263,35 @@ async fn a_mean_that_is_no_whole_number_of_an_integer_outcome_awaits_adjudicatio
     take_and_mark(&published, &second, &json!(4)).await;
 
     assert_eq!(state(&published).await, "awaiting_adjudication");
+}
+
+/// platform/marking#Maximum lowered between two marks
+#[tokio::test]
+async fn two_marks_whose_score_lies_outside_the_lowered_range_await_adjudication() {
+    let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let third = published
+        .staff_session("citra@example.org", &[Role::Marker])
+        .await;
+    take_and_mark(&published, &first, &json!(5)).await;
+    rescore_essay(&published, &administrator, 4).await;
+
+    let other = take_and_mark(&published, &second, &json!(4)).await;
+
+    assert_eq!(other.status(), StatusCode::CREATED, "{}", other.text());
+    assert_eq!(other.json::<Value>()["settled"], false);
+    assert_eq!(state(&published).await, "awaiting_adjudication");
+    let taken: Value = take_adjudication(&published, &third).await.json();
+    assert_eq!(taken["outcomes"][0]["maximum"], 4.0);
+    let response = taken["id"].as_str().expect("an identifier");
+    let decided = published
+        .mark(&third, response, &json!({ "SCORE": 3 }))
+        .await;
+    assert_eq!(decided.json::<Value>()["settled"], true);
+    let (status, _, score) = result(&published).await;
+    assert_eq!((status, score), (ResultStatus::Final, Some(3.0)));
 }
 
 #[tokio::test]
@@ -402,155 +422,30 @@ async fn a_take_repeated_once_its_response_awaits_adjudication_shows_no_mark() {
     assert_eq!(repeated.get("marks"), None);
 }
 
-/// The second mark's scores reached the kernel and its commit failed: until
-/// it is recorded, no other marker is given the response, and no mark that
-/// gives other scores is taken.
+/// Two programs that name their requests alike give the same mark: the second
+/// learns that its own is not recorded, and gives it under another key.
 #[tokio::test]
-async fn a_settlement_whose_commit_was_lost_is_recorded_by_the_queue() {
-    let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
-    take_and_mark(&published, &first, &json!(3)).await;
-    let third = published
-        .staff_session("citra@example.org", &[Role::Marker])
-        .await;
-    let database = &published.instance.database;
-    let taken: Value = published.take(&second).await.json();
-    let response = taken["id"].as_str().expect("an identifier");
-    database.fail_commits_writing("audit_records").await;
+async fn the_key_of_one_markers_mark_answers_for_no_mark_of_another() {
+    let (published, [first, second]) = essay_of_two_markers(SCORE, 0.0, "higher").await;
+    let mark = async |marker: &str, key: &str| {
+        let taken: Value = published.take(marker).await.json();
+        let path = format!("/v1/responses/{}/marks", taken["id"].as_str().expect("one"));
+        published
+            .instance
+            .with_session(Method::POST, &path, marker)
+            .header("Idempotency-Key", key)
+            .json(&json!({ "values": { "SCORE": 4 } }))
+            .send_checked()
+            .await
+    };
 
-    let failed = published
-        .mark(&second, response, &json!({ "SCORE": 4 }))
-        .await;
+    let one = mark(&first, "mark-1").await;
+    let refused = mark(&second, "mark-1").await;
+    let other = mark(&second, "mark-2").await;
 
-    database.allow_commits_writing("audit_records").await;
-    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(state(&published).await, "awaiting_second");
-    assert_eq!(marks_held(&published).await, (1, 1));
-    let beyond = published
-        .mark(&second, response, &json!({ "SCORE": 1 }))
-        .await;
-    assert_eq!(beyond.status(), StatusCode::CONFLICT);
-    assert_eq!(beyond.json::<Value>()["code"], "response_scored");
-    // A reservation lapses after 30 minutes, which no test may wait for.
-    sqlx::query("UPDATE responses SET reserved_at = reserved_at - interval '31 minutes'")
-        .execute(&database.pool)
-        .await
-        .expect("the reservation lapses");
-    let withheld = published.take(&third).await;
-    assert_eq!(withheld.json::<Value>()["code"], "no_response_to_mark");
-
-    settle(&published, 0).await;
-    assert_eq!(
-        marks_held(&published).await,
-        (1, 1),
-        "its request may be at work"
-    );
-    settle(&published, 3).await;
-
-    assert_eq!(state(&published).await, "settled");
+    assert_eq!(one.status(), StatusCode::CREATED);
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refused.json::<Value>()["code"], "idempotency_key_reused");
+    assert_eq!(other.status(), StatusCode::CREATED);
     assert_eq!(marks_held(&published).await, (2, 0));
-    assert_eq!(
-        result(&published).await,
-        (ResultStatus::Final, 2, Some(4.0))
-    );
-    assert_eq!(
-        recorded(&published).await,
-        (
-            vec!["ani@example.org".to_owned(), "budi@example.org".to_owned()],
-            1,
-            0
-        )
-    );
-}
-
-/// The second marker sends two marks at once. The kernel takes the scores of
-/// the one that settles the response, whose commit is lost, after the other,
-/// beyond the tolerance, found no mark pending: the response does not await
-/// an adjudicator, whose scores the kernel would refuse.
-#[tokio::test]
-async fn a_mark_beyond_the_tolerance_waits_for_one_the_kernel_took_meanwhile() {
-    let proxy = RecordingProxy::start().await;
-    let marking = json!({ "markers": 2, "tolerance": 1, "resolution": "higher" });
-    let content = (&essay_package()[..], 1);
-    let published = essays_written_through(proxy.url().as_str(), content, &marking).await;
-    let mut markers = Vec::new();
-    for email_address in ["ani@example.org", "budi@example.org"] {
-        let marker = published.staff_session(email_address, &[Role::Marker]);
-        markers.push(marker.await);
-    }
-    take_and_mark(&published, &markers[0], &json!(3)).await;
-    let taken: Value = published.take(&markers[1]).await.json();
-    let response = taken["id"].as_str().expect("an identifier");
-    let database = &published.instance.database;
-    let held = proxy.hold("/result");
-
-    let one = json!({ "SCORE": 1 });
-    let (beyond, ()) = tokio::join!(published.mark(&markers[1], response, &one), async {
-        held.arrived().await;
-        database.fail_commits_writing("audit_records").await;
-        let settling = published
-            .mark(&markers[1], response, &json!({ "SCORE": 4 }))
-            .await;
-        assert_eq!(settling.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        database.allow_commits_writing("audit_records").await;
-        held.release();
-    });
-
-    assert_eq!(beyond.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(beyond.json::<Value>()["code"], "kernel_unavailable");
-    settle(&published, 3).await;
-    assert_eq!(state(&published).await, "settled");
-    assert_eq!(
-        result(&published).await,
-        (ResultStatus::Final, 2, Some(4.0))
-    );
-}
-
-/// A mark whose scores never reached the kernel changed nothing, so it is
-/// dropped, and the response awaits its second mark.
-#[tokio::test]
-async fn a_pending_mark_whose_scores_the_kernel_did_not_take_is_dropped() {
-    let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
-    take_and_mark(&published, &first, &json!(3)).await;
-    // A request lost on its way to the kernel, which no request can stage.
-    sqlx::query(
-        "INSERT INTO marks (organization_id, mark_id, response_id, marker, marker_id,
-                            outcome_values, pending, recorded_at)
-         SELECT organization_id, gen_random_uuid(), response_id, marker, gen_random_uuid(),
-                outcome_values, true, $1
-         FROM marks",
-    )
-    .bind(OffsetDateTime::now_utc())
-    .execute(&published.instance.database.pool)
-    .await
-    .expect("a mark whose request was lost");
-    assert_eq!(published.take(&second).await.status(), StatusCode::CONFLICT);
-
-    settle(&published, 3).await;
-
-    assert_eq!(marks_held(&published).await, (1, 0));
-    assert_eq!(state(&published).await, "awaiting_second");
-    let marked = take_and_mark(&published, &second, &json!(3)).await;
-    assert_eq!(marked.json::<Value>()["settled"], true);
-}
-
-/// Without an idempotency key, too, a mark sent again after its answer was
-/// lost is answered as it was recorded.
-#[tokio::test]
-async fn a_mark_sent_again_is_answered_as_recorded_and_another_value_refused() {
-    let (published, [first, _]) = essay_of_two_markers(SCORE, 0.0, "higher").await;
-    let taken: Value = published.take(&first).await.json();
-    let response = taken["id"].as_str().expect("an identifier");
-    let values = json!({ "SCORE": 4 });
-    let recorded: Value = published.mark(&first, response, &values).await.json();
-
-    let again = published.mark(&first, response, &values).await;
-    let otherwise = published
-        .mark(&first, response, &json!({ "SCORE": 3 }))
-        .await;
-
-    assert_eq!(again.status(), StatusCode::CREATED);
-    assert_eq!(again.json::<Value>(), recorded);
-    assert_eq!(otherwise.status(), StatusCode::CONFLICT);
-    assert_eq!(otherwise.json::<Value>()["code"], "response_not_reserved");
-    assert_eq!(marks_held(&published).await, (1, 0));
 }

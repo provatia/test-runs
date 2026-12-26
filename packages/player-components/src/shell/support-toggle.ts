@@ -1,5 +1,6 @@
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
+import { ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, LitElement, nothing } from "lit";
 
 import type { ToggledSupport } from "../accessibility/toggled-supports.js";
@@ -80,6 +81,7 @@ export class ProvatiaSupportToggle extends WordedElement<"supports"> {
       aria-pressed=${this.isOn ? "true" : "false"}
       @click=${() => {
         this.dispatchEvent(new ToggleSupportEvent(support, !this.isOn));
+        ignoreSecondPress();
       }}
     >
       ${locale.strings.supports[support]}

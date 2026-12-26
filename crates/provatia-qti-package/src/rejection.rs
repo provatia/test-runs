@@ -26,8 +26,8 @@ pub struct Rejection {
     /// archive for a problem of the entry itself, one that keeps it from
     /// being a file of the package, and the package path of the file for
     /// any other, cut as [`PackageFailure`] cuts a value. `Display` writes
-    /// each ASCII control character of it
-    /// escaped, as `\u{a}`, so that a name cannot begin a line of its own.
+    /// each ASCII control character of it, U+FFFE, and U+FFFF escaped, as
+    /// `\u{a}`, so that a name cannot begin a line of its own.
     pub file: Option<String>,
     /// What is wrong with the file, or with the package when `file` is
     /// `None`.
@@ -48,7 +48,7 @@ impl fmt::Display for Rejection {
         match &self.file {
             Some(file) => {
                 for character in file.chars() {
-                    if character.is_ascii_control() {
+                    if character.is_ascii_control() || !xml::is_char(character) {
                         write!(f, "{}", character.escape_unicode())?;
                     } else {
                         f.write_char(character)?;
@@ -101,10 +101,11 @@ pub enum PackageFailure {
     /// The entry's path leaves the package.
     #[error("the entry's path leaves the package")]
     OutsidePackage,
-    /// The entry's name holds a `:`, a `\`, or an ASCII control character, or
-    /// is longer than 1,024 bytes, which a file system may refuse.
+    /// The entry's name holds a `:`, a `\`, an ASCII control character, U+FFFE,
+    /// or U+FFFF, or is longer than 1,024 bytes, which a file system may
+    /// refuse.
     #[error(
-        "the entry's name holds a colon, a backslash, or a control character, or is longer than {} bytes, which a file system may refuse",
+        "the entry's name holds a colon, a backslash, a control character, U+FFFE, or U+FFFF, or is longer than {} bytes, which a file system may refuse",
         MAX_PATH_BYTES
     )]
     UnportableName,
@@ -218,6 +219,15 @@ pub enum PackageFailure {
     /// ("Assets are files of the package", `qti/content-packages`).
     #[error("{url} is an absolute URL, and every asset is a file of the package")]
     ExternalAsset {
+        /// The URL as written.
+        url: String,
+    },
+    /// A stylesheet names a part of an image for a filter, a mask, or a shape
+    /// ("Parts of images in stylesheets", `qti/content-packages`).
+    #[error(
+        "{url} is a part of an image, which a browser opens as a document that may load from another host; a filter, a mask, or a shape names no part of a file"
+    )]
+    PartOfImage {
         /// The URL as written.
         url: String,
     },

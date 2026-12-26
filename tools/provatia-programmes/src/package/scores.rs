@@ -34,62 +34,62 @@ pub(super) struct Outcome {
     pub(super) base_type: &'static str,
     /// Its name for whoever gives it, where it comes from outside the test.
     title: Option<String>,
-    /// The attributes of its declaration after its base type.
-    attributes: String,
+    /// Whether it comes from outside the test.
+    is_given: bool,
+    /// Its least and its greatest value, where it has one.
+    least: Option<f64>,
+    pub(super) most: Option<f64>,
     /// The table that gives its value for that of a score.
     table: Option<Element>,
 }
 
 impl Outcome {
-    /// The number `identifier`, whose declaration has `attributes` too.
-    fn float(identifier: impl Into<String>, attributes: String) -> Self {
+    /// The value `identifier` of the base type `base_type`.
+    fn new(identifier: impl Into<String>, base_type: &'static str) -> Self {
         Self {
             identifier: identifier.into(),
-            base_type: "float",
+            base_type,
             title: None,
-            attributes,
+            is_given: false,
+            least: None,
+            most: None,
             table: None,
         }
     }
 
-    /// The number `identifier`, which is `maximum` at most.
-    fn up_to(maximum: f64, identifier: impl Into<String>) -> Self {
-        Self::float(identifier, format!(r#" normal-maximum="{maximum}""#))
+    /// The number `identifier`, which is `most` at most, where it has one.
+    fn number(identifier: impl Into<String>, most: Option<f64>) -> Self {
+        Self {
+            most,
+            ..Self::new(identifier, "float")
+        }
     }
 
-    /// The number `identifier`, which comes from outside the test and has the
-    /// `ends` of its scale.
-    fn given(identifier: impl Into<String>, ends: &str) -> Self {
-        Self::float(
-            identifier,
-            format!(r#" external-scored="externalMachine"{ends}"#),
-        )
+    /// The number `identifier` on `scale`, where it has one.
+    fn on(scale: Option<&Scale>, identifier: impl Into<String>) -> Self {
+        Self {
+            least: scale.map(|scale| scale.minimum),
+            ..Self::number(identifier, scale.map(|scale| scale.maximum))
+        }
     }
 
     /// The score `score` on its scale, where a conversion places it there.
     fn scaled(score: &ComponentScore<'_>) -> Option<Self> {
         let scale = score.scale?;
         let rows = score.conversion?.rows(score.maximum, scale);
-        let scaled = Self::float(format!("{}{SCALED}", score.identifier), ends(scale));
         Some(Self {
-            table: Some(table("", rows)),
-            ..scaled
+            table: Some(table(rows)),
+            ..Self::on(Some(scale), format!("{}{SCALED}", score.identifier))
         })
     }
 
     /// The level of the score `of`, one of those of `levels`.
     fn level(of: &str, levels: &Levels) -> Self {
-        let below = levels.below.as_ref().map_or_else(String::new, |below| {
-            format!(r#" default-value="{}""#, escape(below))
-        });
         let rows = levels.table.iter();
         let rows = rows.map(|(least, level)| (*least, escape(level)));
         Self {
-            identifier: format!("{of}{LEVEL}"),
-            base_type: "string",
-            title: None,
-            attributes: String::new(),
-            table: Some(table(&below, rows)),
+            table: Some(table(rows)),
+            ..Self::new(format!("{of}{LEVEL}"), "string")
         }
     }
 
@@ -100,7 +100,9 @@ impl Outcome {
             identifier,
             base_type,
             title,
-            attributes,
+            is_given,
+            least,
+            most,
             table,
         } = self;
         let read = match (label, title) {
@@ -108,31 +110,31 @@ impl Outcome {
             (None, Some(title)) => format!(r#" interpretation="{}""#, escape(title)),
             (None, None) => String::new(),
         };
+        let given = is_given.then_some(r#" external-scored="externalMachine""#);
+        let end = |name: &str, value: &Option<f64>| {
+            value.map_or_else(String::new, |value| format!(r#" normal-{name}="{value}""#))
+        };
         element(
             format!(
-                r#"qti-outcome-declaration identifier="{identifier}"{read} cardinality="single" base-type="{base_type}"{attributes}"#
+                r#"qti-outcome-declaration identifier="{identifier}"{read} cardinality="single" base-type="{base_type}"{}{}{}"#,
+                given.unwrap_or_default(),
+                end("minimum", least),
+                end("maximum", most),
             ),
             table.clone(),
         )
     }
 }
 
-/// The attributes that state the ends of `scale`.
-fn ends(scale: &Scale) -> String {
-    let Scale { minimum, maximum } = scale;
-    format!(r#" normal-minimum="{minimum}" normal-maximum="{maximum}""#)
-}
-
-/// The table, with `attributes`, of the `rows` of a least score and what it
-/// gives.
-fn table(attributes: &str, rows: impl IntoIterator<Item = (f64, impl Display)>) -> Element {
+/// The table of the `rows` of a least score and what it gives.
+fn table(rows: impl IntoIterator<Item = (f64, impl Display)>) -> Element {
     let entry = |(least, given): (f64, _)| {
         empty(format!(
             r#"qti-interpolation-table-entry source-value="{least}" target-value="{given}""#
         ))
     };
     let entries = rows.into_iter().map(entry);
-    element(format!("qti-interpolation-table{attributes}"), entries)
+    element("qti-interpolation-table", entries)
 }
 
 /// The outcomes of the test of `sheet`: its total, `SCORE`; the score of
@@ -144,50 +146,39 @@ fn table(attributes: &str, rows: impl IntoIterator<Item = (f64, impl Display)>) 
 pub(super) fn outcomes(sheet: &FormatSheet) -> Result<Vec<Outcome>> {
     let total = sheet.total.iter();
     let mut outcomes: Vec<Outcome> = total
-        .map(|of| Outcome::up_to(of.maximum, "SCORE"))
+        .map(|of| Outcome::number("SCORE", of.maximum))
         .collect();
     let scores = sheet.component_scores();
     outcomes.extend(
         scores
             .iter()
-            .map(|of| Outcome::up_to(of.maximum, of.identifier)),
+            .map(|of| Outcome::number(of.identifier, Some(of.maximum))),
     );
     outcomes.extend(scores.iter().filter_map(Outcome::scaled));
     for levels in &sheet.levels {
         outcomes.extend(levels.of.iter().map(|of| Outcome::level(of, levels)));
     }
     if let Some(stages) = &sheet.stages {
-        outcomes.push(Outcome::up_to(
-            stages.scale.maximum.get(),
-            &stages.identifier,
-        ));
-        outcomes.extend(stages.earlier.iter().map(|stage| {
-            let scale = Scale {
-                minimum: 0.0,
-                maximum: stage.maximum.get(),
-            };
-            Outcome {
-                title: Some(stage.title.clone()),
-                ..Outcome::given(&stage.identifier, &ends(&scale))
-            }
+        let most = stages.scale.maximum.get();
+        outcomes.push(Outcome::number(&stages.identifier, Some(most)));
+        outcomes.extend(stages.earlier.iter().map(|stage| Outcome {
+            title: Some(stage.title.clone()),
+            is_given: true,
+            least: Some(0.0),
+            ..Outcome::number(&stage.identifier, Some(stage.maximum.get()))
         }));
     }
     let scale = sheet
         .cohort_score
         .as_ref()
         .and_then(|of| of.scale.as_deref());
-    let scale = scale.map_or_else(String::new, ends);
     let units = cohort_units(sheet)?.into_iter();
-    outcomes
-        .extend(units.map(|unit| Outcome::given(format!("{}{COHORT}", unit.identifier), &scale)));
+    outcomes.extend(units.map(|unit| Outcome {
+        is_given: true,
+        ..Outcome::on(scale, format!("{}{COHORT}", unit.identifier))
+    }));
     if !thresholds(sheet).is_empty() {
-        outcomes.push(Outcome {
-            identifier: "PASS".to_owned(),
-            base_type: "boolean",
-            title: None,
-            attributes: String::new(),
-            table: None,
-        });
+        outcomes.push(Outcome::new("PASS", "boolean"));
     }
     Ok(outcomes)
 }
@@ -226,12 +217,13 @@ pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
             reached.map(|(score, least)| element("qti-gte", [variable(score), float(*least)]));
         rules.push(set("PASS", element("qti-and", reached)));
     }
-    if let Some((stages, total)) = sheet.stages.as_ref().zip(sheet.total.as_ref()) {
-        rules.push(across_stages(stages, total.maximum));
+    let most = sheet.total.as_ref().and_then(|total| total.maximum);
+    if let Some((stages, most)) = sheet.stages.as_ref().zip(most) {
+        rules.push(across_stages(stages, most));
     }
+    rules.extend(untaken(sheet).iter().map(not_presented));
     let levels = sheet.levels.iter().flat_map(|levels| &levels.of);
     rules.extend(levels.map(|score| looked_up(score, LEVEL)));
-    rules.extend(untaken(sheet).iter().map(not_presented));
     Ok(element("qti-outcome-processing", rules))
 }
 
@@ -295,7 +287,7 @@ fn decided_points(section: &Section) -> Result<Vec<Element>> {
 
 /// Each least score of `sheet` with which a candidate passes, by the
 /// outcome it is of: a score's on its scale where it has one, and the total.
-fn thresholds(sheet: &FormatSheet) -> Vec<(String, f64)> {
+pub(super) fn thresholds(sheet: &FormatSheet) -> Vec<(String, f64)> {
     let scores = sheet.component_scores().into_iter();
     let scores = scores.filter_map(|score| Some((on_its_scale(&score), score.threshold?.minimum)));
     let total = sheet.total.iter();
@@ -316,8 +308,7 @@ fn on_its_scale(score: &ComponentScore<'_>) -> String {
 }
 
 /// The scores of the parts a candidate chooses, by those parts: each score
-/// of sections of those parts alone, on its scale too, and the level each of
-/// them gives.
+/// of sections of those parts alone, on its scale too.
 fn untaken(sheet: &FormatSheet) -> BTreeMap<BTreeSet<&str>, BTreeSet<String>> {
     let chosen = sheet.parts.iter().filter(|part| part.chosen.is_some());
     let part_of: BTreeMap<&str, &str> = chosen
@@ -337,23 +328,14 @@ fn untaken(sheet: &FormatSheet) -> BTreeMap<BTreeSet<&str>, BTreeSet<String>> {
             continue;
         };
         let scores = untaken.entry(parts).or_default();
-        for outcome in [score.identifier.to_owned(), on_its_scale(&score)] {
-            if sheet
-                .levels
-                .iter()
-                .any(|levels| levels.of.contains(&outcome))
-            {
-                scores.insert(format!("{outcome}{LEVEL}"));
-            }
-            scores.insert(outcome);
-        }
+        scores.extend([score.identifier.to_owned(), on_its_scale(&score)]);
     }
     untaken
 }
 
 /// The rule that leaves NULL each of `scores`, which are of `parts` alone,
-/// where the candidate chose none of these, after every other: a part that is
-/// not presented has no score, while the total of every section adds it as 0.
+/// where the candidate chose none of these, after the total of every section,
+/// which adds a part that is not presented as 0, and before the levels.
 fn not_presented((parts, scores): (&BTreeSet<&str>, &BTreeSet<String>)) -> Element {
     let taken = element("qti-or", parts.iter().map(|part| is_chosen(part)));
     let untaken = element("qti-or", [is_null(CHOSEN), element("qti-not", [taken])]);
@@ -364,8 +346,8 @@ fn not_presented((parts, scores): (&BTreeSet<&str>, &BTreeSet<String>)) -> Eleme
 
 /// The rule that sets the final score of `stages`: each earlier stage's
 /// score, and the test's total of `maximum`, as its percent of its share of
-/// its maximum, on the scale. A stage whose score is given as NULL leaves it
-/// NULL.
+/// its maximum, on the scale, or NULL where a stage's score is not given, or
+/// is none that the stage gives.
 fn across_stages(stages: &Stages, maximum: f64) -> Element {
     let share = |score: &str, percent: Positive, maximum: f64| {
         let factor = percent.get() / 100.0 * stages.scale.maximum.get() / maximum;
@@ -374,7 +356,26 @@ fn across_stages(stages: &Stages, maximum: f64) -> Element {
     let earlier = stages.earlier.iter();
     let earlier = earlier.map(|of| share(&of.identifier, of.percent, of.maximum.get()));
     let shares = earlier.chain([share("SCORE", stages.percent, maximum)]);
-    set(&stages.identifier, sum(shares))
+    let within = stages.earlier.iter().flat_map(|of| {
+        let compared =
+            |comparison: &str, end| element(comparison, [variable(&of.identifier), float(end)]);
+        [
+            compared("qti-gte", 0.0),
+            compared("qti-lte", of.maximum.get()),
+        ]
+    });
+    let case = [
+        element("qti-and", within),
+        set(&stages.identifier, sum(shares)),
+    ];
+    let none = set(&stages.identifier, empty("qti-null"));
+    element(
+        "qti-outcome-condition",
+        [
+            element("qti-outcome-if", case),
+            element("qti-outcome-else", [none]),
+        ],
+    )
 }
 
 /// The rule that sets the `total` of `sheet`, of the scores of one of the

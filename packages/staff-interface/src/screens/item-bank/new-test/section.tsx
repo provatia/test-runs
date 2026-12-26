@@ -3,7 +3,6 @@
  * it, the points that gives beside those it asks for, and where others are
  * found (`specs/platform/staff-interface/tests` "Filling a template").
  */
-import { useStableCallback } from "../../../stable-callback.ts";
 import "./new-test.css";
 import type {
   ListedContent,
@@ -30,19 +29,22 @@ import {
   Rows,
 } from "../../../components/index.ts";
 import { useDraft } from "../../../forms/drafts.tsx";
+import { measuredAs } from "../../../in-place.ts";
+import { useKindNames } from "../../../lists/kind-names.ts";
 import {
   itemBankStrings,
   newTestStrings,
 } from "../../../locales/part-strings.ts";
-import { useKindNames } from "../../../lists/kind-names.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
+import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
 import { ItemPicker, type Taking } from "../picking/item-picker.tsx";
 import { SetPicker } from "../picking/set-picker.tsx";
 import { useFacts, useKindNote, useLackWords } from "./facts.ts";
 import {
+  choose,
   type Chosen,
   chosenFor,
   chosenOf,
@@ -57,6 +59,8 @@ import {
   sectionsOf,
 } from "./filled.ts";
 import { useRenewal } from "./renewal.ts";
+
+const sumRef = measuredAs("--staff-sum");
 
 /** Why nothing is shown of a section that the template does not have. */
 const NO_SECTION: Refusal = {
@@ -108,9 +112,8 @@ function ChosenList({
       moveDownLabel={order.moveDown}
       movedText={order.movedTo}
       onMove={(from, to) => {
-        const others = chosen.filter((_, index) => index !== from);
         const moved = chosen.slice(from, from + 1);
-        onChange([...others.slice(0, to), ...moved, ...others.slice(to)]);
+        onChange(chosen.toSpliced(from, 1).toSpliced(to, 0, ...moved));
       }}
     >
       {(each, index) => {
@@ -201,9 +204,9 @@ function SectionOfTemplate({
   const chosen = chosenFor(filled, section);
   const lack = lackOf(section, chosen);
   const { places } = section;
-  const each = places?.[0]?.points;
-  const free =
-    places === undefined ? undefined : places.length - placesTaken(chosen);
+  const pointsOfPlace = places?.[0]?.points;
+  // A set may have grown past the places since it was chosen.
+  const free = places && Math.max(0, places.length - placesTaken(chosen));
 
   const change = (made: (before: readonly Chosen[]) => readonly Chosen[]) => {
     setFilled((before) => fill(before, section, made));
@@ -223,10 +226,7 @@ function SectionOfTemplate({
   }, [filled]);
   const add = (added: readonly Chosen[]) => {
     isChanged.current = true;
-    change((before) => [
-      ...before,
-      ...added.filter(({ id }) => before.every((held) => held.id !== id)),
-    ]);
+    setFilled((before) => choose(before, section, added));
   };
   const remove = useStableCallback(
     ({ id, title }: Pick<Chosen, "id" | "title">) => {
@@ -235,16 +235,12 @@ function SectionOfTemplate({
       isChanged.current = true;
       change((before) => before.filter((held) => held.id !== id));
       say(assembly.removed(title), () => {
-        change((before) => [
-          ...before.slice(0, at),
-          ...removed,
-          ...before.slice(at),
-        ]);
+        setFilled((before) => choose(before, section, removed, at));
       });
     },
   );
 
-  /** The title of the section of each content object chosen, by identifier. */
+  /** The section that each content object is chosen for, by identifier. */
   const usedIn = useMemo(
     () =>
       new Map(
@@ -254,6 +250,7 @@ function SectionOfTemplate({
       ),
     [template, filled],
   );
+  const taken = new Set(usedIn.keys());
   const takingOf = useCallback(
     ({ id, points, question_kinds: kinds }: ListedContent): Taking => {
       const user = usedIn.get(id);
@@ -268,8 +265,8 @@ function SectionOfTemplate({
       if (points === undefined) {
         return not(words.noPoints);
       }
-      if (each !== undefined && points !== each) {
-        return not(words.otherPoints(each));
+      if (pointsOfPlace !== undefined && points !== pointsOfPlace) {
+        return not(words.otherPoints(pointsOfPlace));
       }
       return user === section
         ? {
@@ -281,7 +278,7 @@ function SectionOfTemplate({
             said: joined(given, kindNote(kinds)),
           };
     },
-    [usedIn, section, words, each, free, kindNote],
+    [usedIn, section, words, pointsOfPlace, free, kindNote],
   );
   const barOf = (
     { title }: ListedContent,
@@ -293,8 +290,11 @@ function SectionOfTemplate({
     if (points === undefined) {
       return words.setWithoutPoints(title);
     }
-    if (each !== undefined && points !== each * items.length) {
-      return words.setOfOtherPoints(title, each);
+    if (
+      pointsOfPlace !== undefined &&
+      points !== pointsOfPlace * items.length
+    ) {
+      return words.setOfOtherPoints(title, pointsOfPlace);
     }
     return free !== undefined && items.length > free
       ? words.tooLongSet(title, items.length, free)
@@ -305,7 +305,7 @@ function SectionOfTemplate({
   const pasted = new URLSearchParams({
     template: template.id,
     section: section.qti_identifier,
-    points: String(each ?? section.points / section.question_count),
+    points: String(pointsOfPlace ?? section.points / section.question_count),
     ...(section.wrong_costs > 0 && {
       wrong_costs: String(section.wrong_costs),
     }),
@@ -313,7 +313,7 @@ function SectionOfTemplate({
   const last = chosen.at(-1);
   return (
     <>
-      <div className="staff-sum">
+      <div ref={sumRef} className="staff-sum">
         <div ref={sum} role="status" tabIndex={-1}>
           <span>
             {ofTemplate.points(pointsIn(section, chosen), section.points)}
@@ -358,19 +358,16 @@ function SectionOfTemplate({
           <p>{words.allTaken(places.length)}</p>
         ) : null}
         <div className="staff-actions" role="group" aria-label={words.from}>
-          {[false, true].map((ofSets) => (
-            <Button
-              key={String(ofSets)}
-              isPressed={isOfSets === ofSets}
-              onPress={() => setIsOfSets(ofSets)}
-            >
-              {ofSets ? words.sets : words.questions}
-            </Button>
-          ))}
+          <Button isPressed={!isOfSets} onPress={() => setIsOfSets(false)}>
+            {words.questions}
+          </Button>
+          <Button isPressed={isOfSets} onPress={() => setIsOfSets(true)}>
+            {words.sets}
+          </Button>
         </div>
         {isOfSets ? (
           <SetPicker
-            taken={new Set(usedIn.keys())}
+            taken={taken}
             saidOf={({ points }) =>
               points === undefined ? undefined : words.points(points)
             }
@@ -383,6 +380,7 @@ function SectionOfTemplate({
         ) : (
           <ItemPicker
             label={words.title(section.title)}
+            taken={taken}
             takingOf={takingOf}
             {...(free === undefined ? {} : { mostTogether: free })}
             onAdd={(items) => {

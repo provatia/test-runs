@@ -127,7 +127,7 @@ pub(crate) async fn save(
         (transaction, Restored::Item(attempt)) => {
             let restored = (transaction, attempt);
             record_in(&candidate, restored, item, change, |attempt, item, at| {
-                apply_save(attempt, item, at, &request)
+                apply_save(attempt, item, at, &request).map(|()| false)
             })
             .await?
         }

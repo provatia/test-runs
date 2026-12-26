@@ -5,7 +5,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::support::documents::{item, item_ref, test};
-use crate::support::{Checked, Tenant, TenantClient, lock_table};
+use crate::support::{Checked, Tenant, TenantClient, hold_after_insertion, lock_table};
 
 const SCOPES: [&str; 2] = ["content:read", "content:write"];
 
@@ -193,22 +193,29 @@ async fn items_given_a_topic_at_once_have_one_topic() {
     }
 }
 
-/// A topic that one item loses while another is given it stays: neither
-/// request finds the topic deleted under it.
+/// A topic that one item loses while another is given it stays: whoever takes
+/// it waits for whoever has found it.
 #[tokio::test]
-async fn a_topic_that_passes_from_one_item_to_another_at_once_is_kept() {
+async fn a_topic_that_an_item_loses_while_another_is_given_it_is_kept() {
     let tenant = Tenant::new(&SCOPES).await;
     let client = &tenant.client;
     let root = client.create_root().await;
-    let mut holder = created(client, &root, "q1").await;
-    let mut next = created(client, &root, "q2").await;
+    let holder = created(client, &root, "q1").await;
+    let next = created(client, &root, "q2").await;
     let (ratios, none) = (json!("Ratios"), Value::Null);
     give(client, &holder, &ratios).await;
-    for _ in 0..10 {
-        tokio::join!(give(client, &holder, &none), give(client, &next, &ratios));
-        assert_eq!(topics(client).await, ["Ratios"]);
-        std::mem::swap(&mut holder, &mut next);
-    }
+    let database = tenant.database();
+    let held = hold_after_insertion(&database, "topics").await;
+    let taken = async {
+        wait_for_locks(&database, 1).await;
+        give(client, &holder, &none).await
+    };
+    let release = async {
+        wait_for_locks(&database, 2).await;
+        held.commit().await.expect("the lock is given up");
+    };
+    tokio::join!(give(client, &next, &ratios), taken, release);
+    assert_eq!(topics(client).await, ["Ratios"]);
 }
 
 /// An import and a change of one item's topic, made at once, do not each

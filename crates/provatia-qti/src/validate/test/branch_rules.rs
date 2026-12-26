@@ -60,9 +60,9 @@ impl Structure<'_> {
                     "which does not follow the section or item reference the rule belongs to; a \
                      branch rule targets what has not been presented",
                 ),
-                Some(node) if node.selected_with_replacement => Some(
-                    "an item reference its section selects with replacement, which a branch rule \
-                     must not target",
+                Some(node) if node.repeated => Some(
+                    "an item reference that a selection with replacement may present more than \
+                     once, which a branch rule must not target",
                 ),
                 _ => None,
             };
@@ -125,18 +125,29 @@ pub(super) mod tests {
     }
 
     /// qti/content-model#Branch to an item selected with replacement
+    /// qti/content-model#Branch into a section selected with replacement
     #[test]
     fn a_branch_rule_does_not_target_an_item_selected_with_replacement() {
-        let sections = format!(
-            "    <qti-assessment-section identifier=\"S1\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I1\" href=\"a.xml\">{}</qti-assessment-item-ref>\n    </qti-assessment-section>\n    <qti-assessment-section identifier=\"S2\" title=\"s\" visible=\"true\">\n      <qti-selection select=\"3\" with-replacement=\"true\"/>\n      <qti-assessment-item-ref identifier=\"I2\" href=\"b.xml\"/>\n      <qti-assessment-item-ref identifier=\"I3\" href=\"c.xml\"/>\n    </qti-assessment-section>",
-            branch_rule("I3"),
+        let item = "<qti-assessment-item-ref identifier=\"I3\" href=\"c.xml\"/>";
+        let section = format!(
+            "<qti-assessment-section identifier=\"S3\" title=\"s\" visible=\"true\">{item}</qti-assessment-section>"
         );
-        assert_eq!(
-            diagnostics(AssessmentTest::read, &test_document("", &sections, "")),
-            [
-                "5:61: qti-branch-rule targets I3, an item reference its section selects with replacement, which a branch rule must not target"
-            ]
-        );
+        for member in [item, &section] {
+            let test = |with_replacement: bool| {
+                let sections = format!(
+                    "    <qti-assessment-section identifier=\"S1\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I1\" href=\"a.xml\">{}</qti-assessment-item-ref>\n    </qti-assessment-section>\n    <qti-assessment-section identifier=\"S2\" title=\"s\" visible=\"true\">\n      <qti-selection select=\"2\" with-replacement=\"{with_replacement}\"/>\n      <qti-assessment-item-ref identifier=\"I2\" href=\"b.xml\"/>\n      {member}\n    </qti-assessment-section>",
+                    branch_rule("I3"),
+                );
+                test_document("", &sections, "")
+            };
+            AssessmentTest::read(&test(false)).expect("each item is presented once");
+            assert_eq!(
+                diagnostics(AssessmentTest::read, &test(true)),
+                [
+                    "5:61: qti-branch-rule targets I3, an item reference that a selection with replacement may present more than once, which a branch rule must not target"
+                ]
+            );
+        }
     }
 
     /// qti/content-model#Branch into a referenced section

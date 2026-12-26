@@ -10,11 +10,17 @@ use serde_json::{Value, json};
 use zip::ZipArchive;
 
 use crate::instance::SendChecked as _;
-use crate::support::{Published, drawing_bytes, the_attempt, written_and_drawn};
+use crate::support::{
+    Published, drawing_bytes, end, open_window, taken_attempt, the_attempt, written_and_drawn,
+};
 
 /// The files of the archive `session` exports of the candidate record
 /// `record`, by their names.
-async fn exported(published: &Published, session: &str, record: &str) -> BTreeMap<String, Vec<u8>> {
+pub(crate) async fn exported(
+    published: &Published,
+    session: &str,
+    record: &str,
+) -> BTreeMap<String, Vec<u8>> {
     let path = format!("/v1/candidate-records/{record}/export");
     let answer = published.instance.get(&path, session).await;
     assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
@@ -30,7 +36,7 @@ async fn exported(published: &Published, session: &str, record: &str) -> BTreeMa
 }
 
 /// The document of the archive `files`.
-fn document(files: &BTreeMap<String, Vec<u8>>) -> Value {
+pub(crate) fn document(files: &BTreeMap<String, Vec<u8>>) -> Value {
     serde_json::from_slice(&files["candidate.json"]).expect("a document")
 }
 
@@ -148,6 +154,45 @@ async fn a_copy_holds_what_a_candidate_wrote_and_drew_once_their_results_are_rel
             .await
             .expect("the audit trail");
     assert_eq!(recorded, [record, record]);
+}
+
+/// platform/candidates#Candidates whom no release reaches
+#[tokio::test]
+async fn a_copy_waits_for_no_release_of_an_absent_candidate_or_of_a_cancelled_result() {
+    let mut members = open_window();
+    members["candidates_may_cancel"] = json!(true);
+    let files = provatia_service_testing::content::files();
+    let published = Published::by_administrator((&files, 2), &members).await;
+    let entry_token = published.started(published.entry()).await;
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    end(&token, &attempt).await;
+    published.completed(1).await;
+    let choice = format!("/v1/entry/attempts/{attempt}/choice");
+    let cancelled = published
+        .instance
+        .request(Method::POST, &choice)
+        .bearer_auth(&entry_token)
+        .json(&json!({ "choice": "cancelled" }))
+        .send_checked()
+        .await;
+    assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
+    let closed = published.close().await;
+    assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
+
+    for entry in published.entries().await {
+        let record = entry["candidate_record"].as_str().expect("a record");
+        let copy = document(&exported(&published, &published.session, record).await);
+        let held = &copy["examinations"][0];
+        assert_eq!(held["awaiting_release"], false, "{held}");
+        let statuses: Vec<&Value> = (held["attempts"].as_array().expect("the attempts").iter())
+            .map(|attempt| &attempt["status"])
+            .collect();
+        if entry["id"] == published.entry().to_string() {
+            assert_eq!(statuses, ["cancelled"]);
+        } else {
+            assert_eq!(statuses, [""; 0]);
+        }
+    }
 }
 
 /// platform/candidates#Scope for a part alone

@@ -2,9 +2,9 @@
 //! parts are sealed under the key of `PROVATIA_PLATFORM_SECRET_KEY`, the
 //! JSON Web Signatures they make (RFC 7515), their key set (RFC 7517), and
 //! their rotation and revocation, which an operator's command asks for.
-//! The newest key created at least a minute ago signs, as the
-//! LTI tool's signing key does (`specs/lti/messages` "Signing key rotation"),
-//! by the clock of the instance. The module owns the table `report_keys`.
+//! The newest key created at least a minute ago signs, as the LTI tool's
+//! signing key does (`specs/lti/messages` "Signing key rotation"). The module
+//! owns the table `report_keys`.
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
@@ -23,7 +23,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::database::organization_transaction;
+use crate::database::{organization_transaction, read_time};
 use crate::id::OrganizationId;
 use crate::kernel::TenantError;
 use crate::records::{self, Actor, AuditRecord};
@@ -269,13 +269,8 @@ pub async fn rotate(
     organization: OrganizationId,
 ) -> Result<Uuid, ReportKeyError> {
     let mut transaction = organization_transaction(pool, organization).await?;
-    let key = insert(
-        &mut transaction,
-        sealing,
-        organization,
-        OffsetDateTime::now_utc(),
-    )
-    .await?;
+    let now = read_time(&mut *transaction).await?;
+    let key = insert(&mut transaction, sealing, organization, now).await?;
     let record = AuditRecord::new("organization.rotate_report_key", &organization);
     records::write(
         &mut transaction,
@@ -306,8 +301,8 @@ pub async fn revoke(
     revoked: Uuid,
 ) -> Result<(), ReportKeyError> {
     loop {
-        let now = OffsetDateTime::now_utc();
         let mut transaction = organization_transaction(pool, organization).await?;
+        let now = read_time(&mut *transaction).await?;
         // Every key, before the reports: of two revocations at once, one
         // waits for the other.
         let keys: HashMap<Uuid, OffsetDateTime> = sqlx::query_as(

@@ -1,12 +1,18 @@
+import "@provatia/tokens/tokens.css";
+import "../../../src/components/components.css";
+import "../../../src/staff.css";
+
 import type { Me } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 import { beforeAll, beforeEach, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH } from "../../../src/locales/english.ts";
 import { preloadFirstScreen, Shell } from "../../../src/screens/shell.tsx";
 import {
   answerRequests,
   drawn,
+  enlargeText,
   press,
   shownButton,
   showScreen,
@@ -64,6 +70,53 @@ function navigation(host: HTMLElement): string[] {
 function headingOf(host: HTMLElement): string | undefined {
   return host.querySelector("h1")?.textContent;
 }
+
+/**
+ * platform/staff-interface/accessibility#Focus on a phone
+ * platform/staff-interface/accessibility#Areas on two rows at the foot of a phone
+ */
+test.for(["100%", "130%", "200%"])(
+  "with the text at %s, the areas at the foot of a phone cover neither what takes the focus, nor the end of a page, nor a notice",
+  async (size) => {
+    await page.viewport(320, 640);
+    enlargeText(size);
+    answerRequests(() => ({ data: [] }));
+    const host = show(
+      member(
+        ["administrator"],
+        [...INVIGILATOR_SCOPES, "content:read", "audit:read"],
+      ),
+    );
+    // What comes after the heading moves what stands below it.
+    await expect
+      .poll(() => host.textContent)
+      .toContain("There is no test yet.");
+    const controls = Array.from({ length: 40 }, () => {
+      const control = document.createElement("button");
+      control.className = "provatia-button";
+      control.textContent = "Withdraw";
+      return control;
+    });
+    host.querySelector("main")?.append(...controls);
+    const edge = (selector: string, side: "top" | "bottom") =>
+      host.querySelector(selector)?.getBoundingClientRect()[side] ?? NaN;
+
+    controls[0]?.focus();
+    for (const control of controls.slice(1)) {
+      await userEvent.tab();
+      expect(document.activeElement).toBe(control);
+      expect(control.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        edge("nav", "top"),
+      );
+    }
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    expect(edge("footer", "bottom")).toBeLessThanOrEqual(edge("nav", "top"));
+    expect(edge(".staff-toast", "bottom")).toBeLessThanOrEqual(
+      edge("nav", "top"),
+    );
+    expect(edge("nav", "bottom")).toBe(window.innerHeight);
+  },
+);
 
 /** platform/staff-interface/navigation#Marker signed in */
 test("a marker is shown the marking, and no navigation, since it is all there is", async () => {

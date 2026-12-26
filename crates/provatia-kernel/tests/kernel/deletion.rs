@@ -89,7 +89,6 @@ async fn a_section_and_a_stimulus_a_test_version_pins_are_deleted_only_once_the_
             ),
             (ITEM_TYPE, "items/q1.xml".to_owned(), question),
             (STIMULUS_TYPE, "stimuli/passage.xml".to_owned(), passage),
-            ("webcontent", "images/mars.png".to_owned(), String::new()),
         ]))
         .await;
     assert_eq!(import.status, StatusCode::CREATED, "{}", import.text());
@@ -98,12 +97,14 @@ async fn a_section_and_a_stimulus_a_test_version_pins_are_deleted_only_once_the_
         let id = import[kind][0]["id"].as_str().expect("an identifier");
         format!("/v1/content/{id}")
     };
-    let pinned = json!({
-        "deliveries": [],
-        "test_versions": [{ "test": import["tests"][0]["id"], "version": 1 }],
-    });
-    for kind in ["sections", "stimuli"] {
-        assert_eq!(refused(client, &path(kind)).await, pinned, "{kind}");
+    let pinning = json!([{ "test": import["tests"][0]["id"], "version": 1 }]);
+    let presenting = json!([{ "content": import["items"][0]["id"], "version": 1 }]);
+    for (kind, referring) in [("sections", json!([])), ("stimuli", presenting)] {
+        assert_eq!(
+            refused(client, &path(kind)).await,
+            json!({ "deliveries": [], "test_versions": pinning, "content": referring }),
+            "{kind}"
+        );
     }
     for kind in ["tests", "sections", "items", "stimuli"] {
         let deleted = client.delete(&path(kind)).await;
@@ -129,7 +130,11 @@ async fn an_item_a_delivery_references_is_not_deleted_and_the_delivery_is_named(
     let referenced_by = refused(client, &format!("/v1/content/{item}")).await;
     assert_eq!(
         referenced_by,
-        json!({ "deliveries": [delivery], "test_versions": [{ "test": test, "version": 1 }] })
+        json!({
+            "deliveries": [delivery],
+            "test_versions": [{ "test": test, "version": 1 }],
+            "content": [],
+        })
     );
 }
 
@@ -174,6 +179,147 @@ async fn an_item_an_attempt_delivers_is_not_deleted_once_its_delivery_is_closed(
     }
 }
 
+/// kernel/content-repository#Stimulus that an item presents
+#[tokio::test]
+async fn a_stimulus_is_deleted_only_once_no_latest_version_of_an_item_presents_it() {
+    let tenant = Tenant::new(&DELETING_CONTENT).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let presenting = item("q1", "Red planet", Some("../stimuli/passage.xml"));
+    let passage = stimulus("passage", "The red planet");
+    let created = client
+        .create_each(
+            &root,
+            [
+                ("stimuli/passage.xml", passage),
+                ("items/q1.xml", presenting),
+            ],
+        )
+        .await;
+    let passage = format!("/v1/content/{}", created[0]);
+    assert_eq!(
+        refused(client, &passage).await,
+        json!({
+            "deliveries": [],
+            "test_versions": [],
+            "content": [{ "content": created[1], "version": 1 }],
+        })
+    );
+    let alone = item("q1", "Red planet", None);
+    let revised = client
+        .create_version(&created[1], &root, "items/q1.xml", &alone, None)
+        .await;
+    assert_eq!(revised.status, StatusCode::CREATED, "{}", revised.text());
+    let deleted = client.delete(&passage).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+}
+
+/// kernel/content-repository#Item placed for a section document
+#[tokio::test]
+async fn an_item_placed_for_a_section_document_is_deleted_only_once_that_is() {
+    let tenant = Tenant::new(&DELETING_CONTENT).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let question = create_item(client, &root, "q1", None).await.created_id();
+    let placing = json!({ "items": [{ "item": question }] });
+    let root = client.post_json("/v1/roots", &placing, None).await.json();
+    let path = root["items"][0]["path"].as_str().expect("a path");
+    let set = section("S1", "Planets", &item_ref("I1", &format!("../{path}")));
+    let set = client
+        .create_content(
+            root["id"].as_str().expect("a root"),
+            "sections/set.xml",
+            &set,
+            None,
+        )
+        .await
+        .created_id();
+    let question = format!("/v1/content/{question}");
+    assert_eq!(
+        refused(client, &question).await["content"],
+        json!([{ "content": set, "version": 1 }])
+    );
+    for content in [format!("/v1/content/{set}"), question] {
+        let deleted = client.delete(&content).await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+    }
+}
+
+/// kernel/content-repository#Stimulus deleted while an item that presents it is stored
+#[tokio::test]
+async fn a_deletion_waits_for_an_item_that_presents_the_stimulus_and_then_refuses() {
+    let tenant = Tenant::new(&DELETING_CONTENT).await;
+    let client = &tenant.client;
+    let database = tenant.database();
+    let root = client.create_root().await;
+    let passages = [
+        ("stimuli/first.xml", stimulus("first", "Mars")),
+        ("stimuli/second.xml", stimulus("second", "Moons")),
+    ];
+    let first = client.create_each(&root, passages).await.remove(0);
+    let second = r#"<qti-assessment-stimulus-ref identifier="second" href="../stimuli/second.xml"/>
+  <qti-item-body>"#;
+    let presenting =
+        item("q1", "Red planet", Some("../stimuli/first.xml")).replace("<qti-item-body>", second);
+
+    // Whether by the index or through the table, the creation comes to the
+    // first passage first, so it has that one while it waits for the second.
+    let mut holder = database.begin().await.expect("a transaction begins");
+    sqlx::query("SELECT 1 FROM content_objects WHERE qti_identifier = 'second' FOR UPDATE")
+        .execute(&mut *holder)
+        .await
+        .expect("the second passage is held");
+    let (created, deleted, ()) = tokio::join!(
+        client.create_content(&root, "items/q1.xml", &presenting, None),
+        async {
+            wait_for_locks(&database, 1).await;
+            client.delete(&format!("/v1/content/{first}")).await
+        },
+        async {
+            wait_for_locks(&database, 2).await;
+            holder.commit().await.expect("the creation goes on");
+        }
+    );
+    let question = created.created_id();
+    assert_eq!(
+        (deleted.status, &deleted.json()["referenced_by"]["content"]),
+        (
+            StatusCode::CONFLICT,
+            &json!([{ "content": question, "version": 1 }])
+        )
+    );
+}
+
+/// kernel/content-repository#Stimulus deleted while an item that presents it is stored
+#[tokio::test]
+async fn an_item_is_refused_whose_stimulus_is_deleted_while_it_is_stored() {
+    let tenant = Tenant::new(&DELETING_CONTENT).await;
+    let client = &tenant.client;
+    let database = tenant.database();
+    let root = client.create_root().await;
+    let passage = ("stimuli/passage.xml", stimulus("passage", "Mars"));
+    let passage = client.create_each(&root, [passage]).await.remove(0);
+    let presenting = item("q1", "Red planet", Some("../stimuli/passage.xml"));
+
+    let holder = hold_after_insertion(&database, "content_references").await;
+    let (refused, ()) = tokio::join!(
+        client.create_content(&root, "items/q1.xml", &presenting, None),
+        async {
+            wait_for_locks(&database, 1).await;
+            let deleted = client.delete(&format!("/v1/content/{passage}")).await;
+            assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+            holder.commit().await.expect("the creation goes on");
+        }
+    );
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+        "{}",
+        refused.text()
+    );
+    assert_eq!(client.content().await, json!({ "data": [] }));
+}
+
 /// kernel/content-repository#Unreferenced item
 #[tokio::test]
 async fn an_item_nothing_references_is_deleted_with_every_version() {
@@ -216,7 +362,11 @@ async fn an_item_a_test_version_pins_is_deleted_only_once_the_test_is() {
     let referenced_by = refused(client, &format!("/v1/content/{item_id}")).await;
     assert_eq!(
         referenced_by,
-        json!({ "deliveries": [], "test_versions": [{ "test": test_id, "version": 1 }] })
+        json!({
+            "deliveries": [],
+            "test_versions": [{ "test": test_id, "version": 1 }],
+            "content": [],
+        })
     );
     assert_eq!(
         client
@@ -281,7 +431,7 @@ async fn a_delivered_test_is_not_deleted() {
     let referenced_by = refused(client, &format!("/v1/content/{test}")).await;
     assert_eq!(
         referenced_by,
-        json!({ "deliveries": [delivery], "test_versions": [] })
+        json!({ "deliveries": [delivery], "test_versions": [], "content": [] })
     );
 }
 
@@ -303,7 +453,7 @@ async fn a_test_of_a_delivery_being_removed_is_refused_without_listing_it() {
     let referenced_by = refused(client, &path).await;
     assert_eq!(
         referenced_by,
-        json!({ "deliveries": [], "test_versions": [] })
+        json!({ "deliveries": [], "test_versions": [], "content": [] })
     );
     let detail = client.delete(&path).await.json()["detail"].clone();
     assert!(
@@ -324,18 +474,17 @@ async fn a_deletion_waits_for_a_test_version_pinning_the_item_and_then_refuses()
     create_item(client, &root, "q2", None).await.created_id();
     let test_id = create_test(client, &root, "q2").await;
 
-    // A transaction that pins q1 as a test version's creation does: it takes
-    // the shared advisory lock of q1's content object, then pins its
-    // version.
+    // A transaction that pins q1 as a test version's creation does: it holds
+    // q1's content object against a deletion, then pins its version.
     let mut pinning = database.begin().await.expect("a transaction begins");
     let holder = server_process(&mut pinning).await;
     sqlx::query(
-        "SELECT pg_advisory_xact_lock_shared(hashtextextended('content object ' || content_id, 0))
-         FROM content_objects WHERE kind = 'item' AND qti_identifier = 'q1'",
+        "SELECT 1 FROM content_objects WHERE kind = 'item' AND qti_identifier = 'q1'
+         FOR KEY SHARE",
     )
     .execute(&mut *pinning)
     .await
-    .expect("q1 is locked");
+    .expect("q1 is held");
     sqlx::query(
         "INSERT INTO test_version_items (tenant_id, test_id, test_version, reference, item_id, item_version, path)
          SELECT p.tenant_id, p.test_id, p.test_version, 'I2', o.content_id, 1, 'items/q1.xml'

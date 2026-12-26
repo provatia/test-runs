@@ -6,14 +6,14 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
-use provatia_kernel::configuration::DatabaseName;
-use provatia_service_testing::output;
+use provatia_kernel::configuration::{DATABASE_URL, DATABASE_URL_PREFIX, DatabaseName};
+use provatia_service_testing::{TestDatabase, output};
 use sqlx::PgPool;
 
 use crate::support::migrations::{
     REMOVAL, declares_compatibility, released_changes, statements_not_known_safe,
 };
-use crate::support::{Installation, eu2};
+use crate::support::{Installation, eu2, kernel_binary_command};
 
 /// The kernel's migrations, by file name, with their text.
 fn migrations() -> BTreeMap<String, String> {
@@ -110,6 +110,7 @@ async fn a_database_that_lacks_one_of_the_kernels_migrations_stops_every_command
 }
 
 /// kernel/operations#Later migration not declared compatible
+/// services/operations#Migrating with an earlier release
 #[tokio::test]
 async fn a_later_migration_not_declared_compatible_stops_every_command() {
     let installation = Installation::new().await;
@@ -132,6 +133,42 @@ async fn a_later_migration_not_declared_compatible_stops_every_command() {
             "{command:?}: {refusal}"
         );
     }
+    let refusal = installation.run_refused(&["migrate"]);
+    assert!(
+        refusal.contains(&format!(
+            "database main: the database holds migration {}, which this release lacks",
+            kernel + 1
+        )),
+        "{refusal}"
+    );
+}
+
+/// services/operations#Database of another encoding
+#[tokio::test]
+async fn no_database_is_migrated_beside_one_of_another_encoding() {
+    let main = TestDatabase::create().await;
+    let eu2 = TestDatabase::create_with_encoding("SQL_ASCII").await;
+
+    let refused = output(
+        kernel_binary_command(&["migrate"])
+            .env(DATABASE_URL, main.url())
+            .env(format!("{DATABASE_URL_PREFIX}EU2"), eu2.url()),
+    )
+    .expect("the kernel runs");
+
+    let message = String::from_utf8_lossy(&refused.stderr);
+    assert_eq!(refused.status.code(), Some(2), "{message}");
+    assert!(
+        message.contains("database eu2: the database has the encoding SQL_ASCII"),
+        "{message}"
+    );
+    let tables: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'",
+    )
+    .fetch_one(&mut main.connect().await)
+    .await
+    .expect("the tables are counted");
+    assert_eq!(tables, 0);
 }
 
 /// A database whose later migrations each declare the kernel's schema

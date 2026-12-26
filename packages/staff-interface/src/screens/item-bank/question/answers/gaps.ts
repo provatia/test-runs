@@ -1,8 +1,8 @@
 /** Gaps in a text, filled from a list in each, from one bank, or by typing. */
 import {
   isBlank,
+  markedPlacesOf,
   markupOf,
-  placesOf,
   playsAfterPlace,
   wordsOf,
 } from "../words.ts";
@@ -23,7 +23,7 @@ import {
   written,
 } from "./asked.ts";
 import { bankFaults, bankMember, bankOf, isInBank, withText } from "./bank.ts";
-import { drawnName } from "./names.ts";
+import { drawnIdentifier } from "./identifiers.ts";
 import { acceptedFaults, acceptedMembers, acceptedOnce } from "./typed.ts";
 
 /** The characters for which a gap shows dashes, at most. */
@@ -48,7 +48,7 @@ function withEmpty(
   { choices, shown }: Choices,
   others: readonly (string | undefined)[] = [],
 ): Choices {
-  const more = withOption(choices, others, drawnName);
+  const more = withOption(choices, others, drawnIdentifier);
   return { choices: more, shown: withDrawn(shown, more.at(-1)?.id ?? "") };
 }
 
@@ -202,7 +202,7 @@ export function gapsFaults(
   { gaps, text }: Asked,
   place: Place,
 ): readonly Fault[] {
-  const places = placesOf(text, "gap");
+  const places = markedPlacesOf(text, "gap");
   return [
     ...(places.length === 0
       ? [{ kind: "gaps", at: place("text") } as const]
@@ -224,7 +224,7 @@ export function gapsFaults(
 export function gapsMembers(asked: Asked): object {
   const { gaps, text } = asked;
   const { filled, bank, hasDashes } = gaps;
-  const all = placesOf(text, "gap").map(
+  const all = markedPlacesOf(text, "gap").map(
     ({ id }) => [id, gapOf(gaps, id)] as const,
   );
   return {

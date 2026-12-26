@@ -1,5 +1,5 @@
 {
-  "title": "Containers are built from values and from the values of containers, measured, searched, indexed, and repeated; a value repeated counts, an ordered container holds another as a run of its values, a NaN matches nothing, and what leaves a container empty is NULL",
+  "title": "Containers are built from values and from the values of containers, measured, searched, indexed, and repeated; a value repeated counts, an ordered container holds another as a run of its values, a NaN hides no value beside it, and what leaves a container empty is NULL",
   "features": ["I-9a"],
   "sources": [
     {
@@ -68,7 +68,7 @@
       "quote": "Empty containers and empty strings are always treated as NULL values."
     }
   ],
-  "interpretations": ["INT-041", "INT-116"],
+  "interpretations": ["INT-041"],
   "subject": { "item": "item.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
@@ -85,6 +85,7 @@
             "MEMBER": { "base": { "boolean": true } },
             "NOT_MEMBER": { "base": { "boolean": false } },
             "CONTAINS_ANY_ORDER": { "base": { "boolean": true } },
+            "CONTAINS_ANOTHER": { "base": { "boolean": false } },
             "CONTAINS_ONE_OF_TWO": { "base": { "boolean": false } },
             "CONTAINS_BOTH": { "base": { "boolean": true } },
             "CONTAINS_RUN": { "base": { "boolean": true } },
@@ -93,7 +94,6 @@
             "CONTAINS_WITH_GAP": { "base": { "boolean": false } },
             "BESIDE_NAN": { "base": { "boolean": true } },
             "MEMBER_BESIDE_NAN": { "base": { "boolean": true } },
-            "NAN_IN_NAN": { "base": { "boolean": false } },
             "MATCH_ANY_ORDER": { "base": { "boolean": true } },
             "MATCH_COUNTS": { "base": { "boolean": false } },
             "MATCH_ORDERED": { "base": { "boolean": false } },

@@ -19,7 +19,8 @@ use sqlx::types::Json;
 use utoipa::ToSchema;
 
 use self::paper_points::PaperPoints;
-use crate::id::{ItemId, OrganizationId, SectionId, TestId};
+use super::placing::NamedItem;
+use crate::id::{OrganizationId, SectionId, TestId};
 
 provatia_api::named_values! {
     /// How a candidate moves through the items of an assembled test.
@@ -130,20 +131,21 @@ pub struct Assembly {
     #[schema(required = false, nullable = false)]
     pub(crate) pass_score: Option<f64>,
     /// The label, of 1 to 100 characters, by which candidates read whether
-    /// they passed, which the test declares as its outcome `PASS`; given
-    /// where the test or a section has a `pass_score`, and nowhere else.
+    /// they passed, which the test declares as its outcome `PASS`; in their
+    /// own language when absent. Given only where the test or a section has
+    /// a `pass_score`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, min_length = 1, max_length = 100)]
     pub(crate) pass_label: Option<String>,
     /// The scores that candidates read, with whether they passed 20 at most.
     /// When absent they read the test's alone, labelled in their language, or,
-    /// where it has a `pass_label`, whether they passed alone.
+    /// where it or a section has a `pass_score`, whether they passed alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) scores_shown: Option<ScoresShown>,
     /// Its test parts, in order, with at most 100 sections and 1,000 items
     /// in all, those of its question sets among them.
-    #[schema(min_items = 1, max_items = 50)]
+    #[schema(min_items = 1, max_items = 100)]
     pub parts: Vec<AssemblyPart>,
 }
 
@@ -187,16 +189,8 @@ impl Assembly {
     }
 
     /// The items it names, in the order of its sections.
-    pub fn items(&self) -> impl Iterator<Item = &AssemblyItem> {
+    pub fn items(&self) -> impl Iterator<Item = &NamedItem> {
         self.sections().flat_map(PartSection::items)
-    }
-
-    /// The question sets it names, in the order of its sections.
-    pub(crate) fn question_sets(&self) -> impl Iterator<Item = &SetInTest> {
-        self.sections().filter_map(|section| match section {
-            PartSection::Stated(_) => None,
-            PartSection::QuestionSet(set) => Some(set),
-        })
     }
 
     /// The QTI identifiers that its test parts and sections have.
@@ -332,7 +326,7 @@ impl PartSection {
 
     /// The items that the assembly states for it, none for a question set,
     /// which has its own.
-    pub(crate) fn items(&self) -> &[AssemblyItem] {
+    pub(crate) fn items(&self) -> &[NamedItem] {
         match self {
             Self::QuestionSet(_) => &[],
             Self::Stated(section) => &section.items,
@@ -345,7 +339,6 @@ impl PartSection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct SetInTest {
     /// The question set, by its identifier in the kernel.
-    #[schema(value_type = String)]
     pub(crate) question_set: SectionId,
     /// The number of its version; its latest when the test was assembled,
     /// when absent.
@@ -409,20 +402,7 @@ pub struct AssemblySection {
     pub select: Option<i32>,
     /// Its items, in order.
     #[schema(min_items = 1, max_items = 1000)]
-    pub(crate) items: Vec<AssemblyItem>,
-}
-
-/// An item of a section of an assembly.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct AssemblyItem {
-    /// The item, in the kernel.
-    #[schema(value_type = String)]
-    pub(crate) item: ItemId,
-    /// The number of its version; its latest when the test was assembled,
-    /// when absent.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false, minimum = 1)]
-    pub(crate) version: Option<u32>,
+    pub(crate) items: Vec<NamedItem>,
 }
 
 /// The assembly of a version of a test.
@@ -527,6 +507,8 @@ mod tests {
 
     use serde_json::json;
 
+    use crate::id::ItemId;
+
     /// The stored form of an assembly, which a later release reads.
     #[test]
     fn the_stored_form_of_an_assembly_is_pinned() {
@@ -570,6 +552,11 @@ mod tests {
                         { "item": item.to_string() },
                         { "item": item.to_string(), "version": 2 },
                     ],
+                }, {
+                    "question_set": SectionId::generate(),
+                    "version": 3,
+                    "qti_identifier": "TIU",
+                    "pass_score": 80.0,
                 }],
             }],
         });

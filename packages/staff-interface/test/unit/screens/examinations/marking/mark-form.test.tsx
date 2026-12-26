@@ -1,9 +1,20 @@
 import type { TakenResponse } from "@provatia/platform-client";
+import "@provatia/tokens/tokens.css";
 import { expect, onTestFinished, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
+import "../../../../../src/components/components.css";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
+import "../../../../../src/screens/examinations/examinations.css";
 import { MarkForm } from "../../../../../src/screens/examinations/marking/mark-form.tsx";
-import { buttonOf, showScreen } from "../../../../support.tsx";
+import { TakenResponseScreen } from "../../../../../src/screens/examinations/marking/taken-response.tsx";
+import "../../../../../src/staff.css";
+import {
+  answerRequests,
+  arrived,
+  buttonOf,
+  showScreen,
+} from "../../../../support.tsx";
 
 const WORDS = EXAMINATIONS.marking;
 
@@ -97,3 +108,54 @@ test("whole marks stand in rows as even as they can be", () => {
   };
   expect([5, 6, 10].map(rowsOf)).toEqual(["6", "4", "6"]);
 });
+
+/** platform/staff-interface/accessibility#Six criteria beside a long essay */
+test.each([
+  [1366, 650],
+  [1280, 720],
+])(
+  "beside a long essay in a window of %i by %i pixels, each control of the form of six criteria is in view as it takes the focus",
+  async (width, height) => {
+    await page.viewport(width, height);
+    const criteria = Array.from({ length: 6 }, (_, number) => ({
+      identifier: `CRITERION_${String(number)}`,
+      base_type: "integer",
+      minimum: 0,
+      maximum: 9,
+    }));
+    answerRequests((path) =>
+      path === "/v1/responses/rsp_1"
+        ? { ...TAKEN, outcomes: criteria }
+        : { items: [] },
+    );
+    const { host } = showScreen(
+      <main className="staff-main">
+        <TakenResponseScreen
+          examination="exm_1"
+          item="ESSAY"
+          response="rsp_1"
+        />
+      </main>,
+    );
+    await expect.poll(() => host.querySelector(".staff-rating")).not.toBeNull();
+    const essay = document.createElement("textarea");
+    essay.rows = 200;
+    host.querySelector(".staff-response")?.append(essay);
+    await arrived();
+    const form = host.querySelector(".staff-rating");
+    form?.querySelector("button")?.focus();
+    let taken = 0;
+    while (form?.contains(document.activeElement)) {
+      const { top, bottom } =
+        document.activeElement?.getBoundingClientRect() ?? new DOMRect(NaN);
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThanOrEqual(height);
+      taken += 1;
+      await userEvent.tab();
+    }
+    expect(taken).toBeGreaterThan(60);
+
+    window.scrollTo(0, 2000);
+    expect(form?.getBoundingClientRect().bottom).toBeGreaterThan(height - 100);
+  },
+);

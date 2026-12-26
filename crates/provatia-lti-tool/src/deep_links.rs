@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use sqlx::types::Uuid;
 use sqlx::{PgExecutor, PgPool};
 use time::OffsetDateTime;
 
@@ -10,9 +11,9 @@ use crate::binding::Binding;
 use crate::database::registration_transaction;
 use crate::id::{DeepLinkId, RegistrationId};
 
-/// When the deep link `id` was created, by the clock of the instance that
-/// created it, to the millisecond, as its UUIDv7 holds it; `None` for an
-/// identifier the tool never gave, which holds no time, or one after 9999.
+/// When the deep link `id` was created, to the millisecond, as its UUIDv7
+/// holds it; `None` for an identifier the tool never gave, which holds no
+/// time, or one after 9999.
 pub(crate) fn created_at(id: DeepLinkId) -> Option<OffsetDateTime> {
     let (seconds, nanoseconds) = id.uuid().get_timestamp()?.to_unix();
     let since_epoch = Duration::new(seconds, nanoseconds);
@@ -20,8 +21,7 @@ pub(crate) fn created_at(id: DeepLinkId) -> Option<OffsetDateTime> {
     OffsetDateTime::from_unix_timestamp_nanos(nanoseconds).ok()
 }
 
-/// What a deep link chose, and when, by the clock of the instance that
-/// created it: a link bound later keeps its binding.
+/// What a deep link chose, and when: a link bound later keeps its binding.
 #[derive(Debug)]
 pub struct DeepLink {
     /// The delivery and attempt limit it binds its links to.
@@ -32,7 +32,9 @@ pub struct DeepLink {
 
 /// Stores, through `executor`, which acts for the registration
 /// `registration_id`, that deep linking for its learning platform chose
-/// `binding`, returning the identifier its links name it by.
+/// `binding`, returning the identifier its links name it by. The database
+/// gives the time, and the identifier that holds it, so that the choices taken
+/// by every instance stand in one order.
 ///
 /// # Errors
 ///
@@ -42,20 +44,17 @@ pub async fn insert(
     registration_id: RegistrationId,
     binding: &Binding,
 ) -> Result<DeepLinkId, sqlx::Error> {
-    let id = DeepLinkId::generate();
-    sqlx::query(
-        "INSERT INTO deep_links
-             (deep_link_id, registration_id, delivery_id, attempt_limit, created_at)
-         VALUES ($1, $2, $3, $4, $5)",
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO deep_links (registration_id, delivery_id, attempt_limit)
+         VALUES ($1, $2, $3)
+         RETURNING deep_link_id",
     )
-    .bind(id.uuid())
     .bind(registration_id.0)
     .bind(binding.delivery.as_str())
     .bind(binding.stored_attempt_limit()?)
-    .bind(OffsetDateTime::now_utc())
-    .execute(executor)
+    .fetch_one(executor)
     .await?;
-    Ok(id)
+    Ok(DeepLinkId::from(id))
 }
 
 /// The deep link `id` of the learning platform of `registration_id`, if it

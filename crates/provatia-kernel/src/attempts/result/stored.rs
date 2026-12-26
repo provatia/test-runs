@@ -2,7 +2,7 @@
 //! the API's, with the version of the form, which a later release reads to tell
 //! an older form apart.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::binding::to_json;
 use provatia_qti::{Cardinality, Identifier, OutcomeDeclaration};
@@ -49,25 +49,24 @@ pub(super) struct Current {
 
 impl Recorded {
     /// The outcomes the revision records: the test's, and each item's by its
-    /// key.
+    /// key, opened or not.
     pub(super) fn outcomes(&self) -> Outcomes<'_> {
+        let opened = self.items.iter().map(|item| (&item.key, &item.outcomes));
         (
             &self.content.test_outcomes,
-            self.items
-                .iter()
-                .map(|item| (item.key.as_str(), &item.outcomes))
-                .collect(),
+            opened.chain(&self.content.unopened_items).collect(),
         )
     }
 
     /// Whether the revision says of the outcomes what `other` does: the
-    /// versions that gave them, whether the test's outcome processing
-    /// stopped, and of each item, the rescoring it was left out of, and the
-    /// processing that stopped.
+    /// versions that gave them, the items annulled, whether the test's outcome
+    /// processing stopped, and of each item, the rescoring it was left out
+    /// of, and the processing that stopped.
     pub(super) fn remarks_as(&self, other: &Self) -> bool {
         let remarks =
             |item: &StoredItem| (item.scored_version, item.left_out, item.stopped_processing);
         self.content.scored_test_version == other.content.scored_test_version
+            && self.content.annulled_items == other.content.annulled_items
             && self.content.outcome_processing_stopped == other.content.outcome_processing_stopped
             && self
                 .items
@@ -78,7 +77,7 @@ impl Recorded {
 }
 
 /// What the result of `attempt` records, of the items at the plan indexes
-/// `presented` marks.
+/// `presented` marks, and of the others it was given.
 pub(super) fn recorded_of(
     attempt: &AttemptSession,
     presented: &[bool],
@@ -139,6 +138,7 @@ pub(super) fn recorded_of(
             stopped_processing,
             outcomes: recorded::outcomes(item, &session),
             awaiting_scores,
+            unsettled_outcomes: recorded::unsettled_outcomes(content, &session),
             responses: recorded::responses(item, &session),
             template_values: recorded::template_values(item, &session),
             comment: session.comment().map(str::to_owned),
@@ -146,6 +146,19 @@ pub(super) fn recorded_of(
             duration: session.duration().as_secs_f64(),
         });
     }
+    let given = attempt.session.question_numbers(&attempt.record.content);
+    let unopened_items = attempt
+        .plan
+        .values()
+        .zip(presented)
+        .zip(given)
+        .filter(|((_, presented), numbers)| !**presented && numbers.is_some())
+        .map(|((planned, _), _)| {
+            let (content, session) = attempt.item(&planned.key)?;
+            let outcomes = recorded::outcomes(content.item(), &session);
+            Ok((planned.key.to_string(), outcomes))
+        })
+        .collect::<Result<_, ApiError>>()?;
     let status = if pending {
         ResultStatus::PendingExternalScoring
     } else {
@@ -161,7 +174,9 @@ pub(super) fn recorded_of(
             awaiting_scores,
             unsettled_outcomes,
             outcome_processing_stopped,
+            unopened_items,
             sections_cut_short: attempt.record.sections_cut_short.clone(),
+            annulled_items: attempt.annulled_items(),
         },
         items,
     })
@@ -187,13 +202,21 @@ pub(super) struct StoredContent {
     /// Whether the test's outcome processing stopped, absent when it ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     outcome_processing_stopped: bool,
+    /// The outcomes of each item given and never opened, by its key, absent
+    /// when every one was opened.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    unopened_items: BTreeMap<String, BTreeMap<Identifier, Value>>,
     sections_cut_short: Vec<Identifier>,
+    /// The items annulled whose points the candidate has, absent when none
+    /// is.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(super) annulled_items: BTreeSet<Uuid>,
 }
 
 /// The outcomes of a revision: the test's, and each item's by its key.
 pub(super) type Outcomes<'a> = (
     &'a BTreeMap<Identifier, Value>,
-    Vec<(&'a str, &'a BTreeMap<Identifier, Value>)>,
+    Vec<(&'a String, &'a BTreeMap<Identifier, Value>)>,
 );
 
 /// What a revision after the first changed, as stored.
@@ -287,6 +310,9 @@ pub(super) struct StoredItem {
     /// The outcomes that await an external score, absent when none does.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     awaiting_scores: Vec<Identifier>,
+    /// The outcomes that rest on a score still awaited, absent when none does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    unsettled_outcomes: Vec<Identifier>,
     responses: BTreeMap<Identifier, Value>,
     template_values: BTreeMap<Identifier, Value>,
     comment: Option<String>,
@@ -305,6 +331,7 @@ impl From<StoredItem> for ItemResult {
             stopped_processing: stored.stopped_processing,
             outcomes: stored.outcomes,
             awaiting_scores: stored.awaiting_scores,
+            unsettled_outcomes: stored.unsettled_outcomes,
             responses: stored.responses,
             template_values: stored.template_values,
             comment: stored.comment,
@@ -367,10 +394,16 @@ impl ResultRow {
             awaiting_scores: content.awaiting_scores,
             unsettled_outcomes: content.unsettled_outcomes,
             outcome_processing_stopped: content.outcome_processing_stopped,
+            unopened_items: self.items.is_some().then_some(content.unopened_items),
             items: self
                 .items
                 .map(|items| items.0.into_iter().map(ItemResult::from).collect()),
             sections_cut_short: content.sections_cut_short,
+            annulled_items: content
+                .annulled_items
+                .into_iter()
+                .map(ItemId::from)
+                .collect(),
             created_at: self.created_at,
         })
     }
@@ -400,7 +433,9 @@ mod tests {
             awaiting_scores: Vec::new(),
             unsettled_outcomes: Vec::new(),
             outcome_processing_stopped: true,
+            unopened_items: BTreeMap::from([("I2".to_owned(), score())]),
             sections_cut_short: vec![Identifier::from_static("S2")],
+            annulled_items: BTreeSet::new(),
         };
         let items = vec![StoredItem {
             key: "I1[2]".to_owned(),
@@ -414,6 +449,7 @@ mod tests {
             stopped_processing: Some(ItemProcessing::Response),
             outcomes: score(),
             awaiting_scores: vec![Identifier::from_static("STYLE")],
+            unsettled_outcomes: vec![Identifier::from_static("STYLE")],
             responses: BTreeMap::from([(
                 Identifier::from_static("RESPONSE"),
                 json!({ "base": { "identifier": "ChoiceA" } }),
@@ -431,6 +467,7 @@ mod tests {
             "scored_test_version": 5,
             "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } },
             "outcome_processing_stopped": true,
+            "unopened_items": { "I2": { "SCORE": { "base": { "float": 1.0 } } } },
             "sections_cut_short": ["S2"]
         });
         let stored_items = json!([{
@@ -442,6 +479,7 @@ mod tests {
             "stopped_processing": "response",
             "outcomes": { "SCORE": { "base": { "float": 1.0 } } },
             "awaiting_scores": ["STYLE"],
+            "unsettled_outcomes": ["STYLE"],
             "responses": { "RESPONSE": { "base": { "identifier": "ChoiceA" } } },
             "template_values": { "DISTANCE": { "base": { "integer": 228 } } },
             "comment": "Check units",

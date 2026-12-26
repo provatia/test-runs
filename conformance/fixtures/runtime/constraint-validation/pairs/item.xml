@@ -17,10 +17,10 @@
     <qti-graphic-associate-interaction response-identifier="ROUTES" min-associations="2" max-associations="3">
       <qti-prompt>Mark at least two transfer orbits, one of them from Earth.</qti-prompt>
       <img src="orbits.png" width="300" height="300" alt="The orbits of Mercury, Venus, Earth, and Mars"/>
-      <qti-associable-hotspot identifier="Mercury" shape="circle" coords="50,150,10" match-max="2"/>
-      <qti-associable-hotspot identifier="Venus" shape="circle" coords="100,150,10" match-max="2"/>
-      <qti-associable-hotspot identifier="Earth" shape="circle" coords="150,150,10" match-max="2" match-min="1"/>
-      <qti-associable-hotspot identifier="Mars" shape="circle" coords="200,150,10" match-max="2"/>
+      <qti-associable-hotspot identifier="Mercury" shape="circle" coords="50,150,10" hotspot-label="Mercury" match-max="2"/>
+      <qti-associable-hotspot identifier="Venus" shape="circle" coords="100,150,10" hotspot-label="Venus" match-max="2"/>
+      <qti-associable-hotspot identifier="Earth" shape="circle" coords="150,150,10" hotspot-label="Earth" match-max="2" match-min="1"/>
+      <qti-associable-hotspot identifier="Mars" shape="circle" coords="200,150,10" hotspot-label="Mars" match-max="2"/>
     </qti-graphic-associate-interaction>
   </qti-item-body>
 </qti-assessment-item>

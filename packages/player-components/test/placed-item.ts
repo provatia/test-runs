@@ -5,9 +5,7 @@ import type { QtiValue, ResponseId } from "@provatia/kernel-client";
 import "@provatia/tokens/tokens.css";
 import { onTestFinished } from "vitest";
 
-import { ENGLISH } from "../src/locales/english.ts";
-import type { Locale } from "../src/locales/locale.ts";
-import { LocalizedElement } from "../src/localized-element.ts";
+import { bodyOf, inEnglish } from "../gallery/support.ts";
 import {
   type ActiveSupports,
   defaultRegistry,
@@ -30,20 +28,11 @@ export interface Placement {
 }
 
 /**
- * Places `element` in the page, its components and theirs in English where
- * the test gives them no locale, and removes it once the test finishes, so
- * that what the next test finds in the page is its own.
+ * Places `element` in the page, {@link inEnglish}, and removes it once the test
+ * finishes, so that what the next test finds in the page is its own.
  */
 export function placeInPage(element: Element): void {
-  for (const placed of [element, ...element.querySelectorAll("*")]) {
-    // A component shows nothing until its host gives it a locale.
-    if (
-      placed instanceof LocalizedElement &&
-      (placed.locale as Locale | undefined) === undefined
-    ) {
-      placed.locale = ENGLISH;
-    }
-  }
+  inEnglish(element);
   document.body.append(element);
   onTestFinished(() => element.remove());
 }
@@ -69,7 +58,7 @@ export function placeItem(
  * with the item's stylesheets.
  */
 export function bodyRoot(item: HTMLElement): ShadowRoot {
-  const root = item.shadowRoot?.querySelector('[part="body"]')?.shadowRoot;
+  const root = bodyOf(item);
   if (!root) {
     throw new Error("the item renderer shows no body");
   }
@@ -107,6 +96,16 @@ export function directionOf(
     ({ textContent }) => textContent.trim().replaceAll(/\s+/g, " ") === text,
   );
   return holder && getComputedStyle(holder).direction;
+}
+
+/** On how many lines `component` shows `text`, a whole text of the interface. */
+export function linesOf(component: HTMLElement, text: string): number {
+  const range = document.createRange();
+  allThroughShadowRoots(component.shadowRoot ?? component, "*")
+    .flatMap(({ childNodes }) => [...childNodes])
+    .filter((node) => node instanceof Text && node.data.trim() === text)
+    .forEach((node) => range.selectNodeContents(node));
+  return range.getClientRects().length;
 }
 
 /**

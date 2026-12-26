@@ -274,7 +274,7 @@ pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<Form
             forms.retain(|form| !form.iter().all(|score| left_out.contains(score)));
             return (!forms.is_empty()).then_some(total);
         }
-        total.maximum = points;
+        total.maximum = Some(points);
         Some(total)
     });
     if sheet.total.is_none() {
@@ -895,6 +895,7 @@ mod tests {
     #[test]
     fn a_template_holds_no_question_no_practice_and_no_score_of_a_part_left_out() {
         let mut format = programme().format;
+        format["parts"][0]["sections"][0]["scoring"]["incorrect"] = json!(-1);
         let mut practice = format["parts"][0].clone();
         practice["identifier"] = json!("practice");
         practice["sections"][0]["identifier"] = json!("PRACTICE");
@@ -927,7 +928,7 @@ mod tests {
                 question_count: 50,
                 question_kinds: vec![QuestionKind::Choice],
                 points: 50.0,
-                wrong_costs: 0.0,
+                wrong_costs: 1.0,
                 places: Vec::new(),
             }]
         );

@@ -15,7 +15,8 @@ pub(crate) const COHORT: &str = "_COHORT";
 pub(super) const DISCRIMINATION: &str = "IRT_A";
 pub(super) const DIFFICULTY: &str = "IRT_B";
 
-/// The greatest ability an estimate gives, as the least is its opposite.
+/// The greatest ability an estimate gives, as the least is its opposite: the
+/// bounds of the platform's cohort score.
 const MAX_ABILITY: f64 = 4.0;
 
 /// A score or a section a cohort score of a format sheet is computed for.

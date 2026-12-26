@@ -1,5 +1,5 @@
 {
-  "title": "A true branch rule targeting EXIT_SECTION at the second of five items in a section moves the session to the item after the section",
+  "title": "A true branch rule targeting EXIT_SECTION at the second of five items in a section moves the session to the item after that section, within the section that holds both",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -12,6 +12,7 @@
       "quote": "EXIT_SECTION jumps over all the remaining children of the current section to the item (or section) immediately following it; EXIT_TESTPART finishes the current test-part immediately and EXIT_TEST finishes the entire assessment-test immediately."
     }
   ],
+  "interpretations": ["INT-057"],
   "scenarios": ["qti/test-processing#Exit from the section"],
   "subject": {
     "test": "test.xml"

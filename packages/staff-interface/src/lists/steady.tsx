@@ -58,6 +58,11 @@ function placeOf(element: Element): Place {
   return { top, left, bottom: top + offsetHeight, right: left + offsetWidth };
 }
 
+/** Whether `place` is seen: nothing in a popover that is closed has a size. */
+function isSeen({ top, bottom }: Place): boolean {
+  return bottom > top;
+}
+
 /** Whether `one` and `other` share any of the page. */
 function overlap(one: Place, other: Place): boolean {
   return (
@@ -84,9 +89,11 @@ export function useSteady<List extends HTMLElement>(): readonly [
   const look = useCallback(() => {
     const now = Date.now();
     const earlier = standings.current;
+    const { current: shown } = list;
     standings.current = new Map(
-      [...(list.current?.querySelectorAll(PRESSED) ?? [])]
-        .filter((element) => element.closest(OPENED) === null)
+      [...(shown?.querySelectorAll(PRESSED) ?? [])]
+        // The list may itself stand in what is opened.
+        .filter((element) => element.closest(OPENED) === shown?.closest(OPENED))
         .map((element) => {
           const place = placeOf(element);
           const offered =
@@ -101,10 +108,11 @@ export function useSteady<List extends HTMLElement>(): readonly [
           }
           // Moved, changed, or come where something else could be pressed.
           const isInPlaceOfAnother =
-            before !== undefined ||
-            [...(earlier?.values() ?? [])].some((other) =>
-              overlap(other, place),
-            );
+            isSeen(place) &&
+            ((before !== undefined && isSeen(before)) ||
+              [...(earlier?.values() ?? [])].some((other) =>
+                overlap(other, place),
+              ));
           return [
             element,
             { ...place, offered, since: isInPlaceOfAnother ? now : 0 },

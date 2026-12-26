@@ -7,6 +7,7 @@ use provatia_platform::access::Role;
 use provatia_platform::staff::passwords::{HashError, Hashing};
 use provatia_platform::staff::sessions::{self, Credentials, REFUSAL_TIME, SignInError};
 use provatia_platform::staff::totp;
+use provatia_service_testing::end_waiting_connections;
 use reqwest::header::{COOKIE, SET_COOKIE, WWW_AUTHENTICATE};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -18,7 +19,7 @@ use crate::instance::{
 use crate::support::{KERNEL, enrolled_administrator, move_codes_back};
 
 /// The status of reading one's own staff member with `session`.
-async fn me_status(instance: &Instance, session: &str) -> StatusCode {
+pub(crate) async fn me_status(instance: &Instance, session: &str) -> StatusCode {
     instance.get("/v1/me", session).await.status()
 }
 
@@ -253,6 +254,35 @@ async fn a_signed_out_session_is_refused() {
     );
 }
 
+/// platform/sign-in#Two sign-outs at once
+#[tokio::test]
+async fn two_sign_outs_of_a_session_at_once_leave_one_record() {
+    let instance = Instance::start(KERNEL).await;
+    let ani = enrolled_administrator(&instance, "ani@example.org").await;
+    let session = instance.signed_in(&ani).await;
+    let pool = &instance.database.pool;
+    let mut held = pool.begin().await.expect("a transaction");
+    sqlx::query("SELECT FROM staff_sessions FOR UPDATE")
+        .execute(&mut *held)
+        .await
+        .expect("the staff session is locked");
+
+    let sign_out = || instance.post("/v1/sign-out", &session, None);
+    let (first, second, ()) = tokio::join!(sign_out(), sign_out(), async {
+        wait_for_locks(pool, 2).await;
+        held.commit().await.expect("the lock is given back");
+    });
+
+    assert_eq!(first.status(), StatusCode::NO_CONTENT);
+    assert_eq!(second.status(), StatusCode::NO_CONTENT);
+    let recorded: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'staff.sign_out'")
+            .fetch_one(pool)
+            .await
+            .expect("the audit trail");
+    assert_eq!(recorded, 1);
+}
+
 /// platform/sign-in#Second sign-in from a browser
 #[tokio::test]
 async fn a_sign_in_ends_the_session_its_browser_held() {
@@ -293,6 +323,38 @@ async fn a_sign_in_ends_the_session_its_browser_held() {
     .await
     .expect("the audit trail");
     assert_eq!(signed_out, 1);
+}
+
+/// The code is used up by then, so that a repeat would be refused.
+#[tokio::test]
+async fn a_sign_in_is_answered_though_the_former_session_cannot_be_ended() {
+    let instance = Instance::start(KERNEL).await;
+    let ani = enrolled_administrator(&instance, "ani@example.org").await;
+    let former = instance.signed_in(&ani).await;
+    move_codes_back(&instance, "ani@example.org").await;
+    let pool = &instance.database.pool;
+    let mut held = pool.begin().await.expect("a transaction");
+    sqlx::query("SELECT FROM staff_sessions FOR UPDATE")
+        .execute(&mut *held)
+        .await
+        .expect("the staff session is locked");
+
+    let (accepted, ()) = tokio::join!(
+        instance
+            .request(Method::POST, "/v1/sign-in")
+            .header(COOKIE, format!("__Host-provatia-staff-session={former}"))
+            .json(&json!({
+                "email_address": "ani@example.org", "password": PASSWORD, "code": ani.code(0),
+            }))
+            .send_checked(),
+        end_waiting_connections(pool, 1)
+    );
+
+    assert_eq!(accepted.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        me_status(&instance, &session_of(&accepted)).await,
+        StatusCode::OK
+    );
 }
 
 /// platform/sign-in#Screen of the staff member before

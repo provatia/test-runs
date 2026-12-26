@@ -209,7 +209,16 @@ fn item_report(content: &ItemContent, session: &ItemSession, presented: &Assessm
         .into_iter()
         .map(|(outcome, kind)| json!({ "outcome": outcome.as_str(), "kind": kind.token() }))
         .collect();
-    let mut report = json!({
+    let solution = session.solution(content).map(|solution| {
+        solution
+            .iter()
+            .filter_map(|(identifier, value)| {
+                let (cardinality, _) = session.variable_type(content, identifier)?;
+                Some((identifier.to_string(), binding::to_json(value, cardinality)))
+            })
+            .collect::<Map<String, Json>>()
+    });
+    json!({
         "state": session.state().token(),
         "variables": variables,
         "order": order,
@@ -217,18 +226,8 @@ fn item_report(content: &ItemContent, session: &ItemSession, presented: &Assessm
         "awaitingExternalScore": awaiting,
         "comment": session.comment(),
         "presented": presented_report(content.item(), presented),
-    });
-    if let Some(solution) = session.solution(content) {
-        report["solution"] = solution
-            .iter()
-            .filter_map(|(identifier, value)| {
-                let (cardinality, _) = session.variable_type(content, identifier)?;
-                Some((identifier.to_string(), binding::to_json(value, cardinality)))
-            })
-            .collect::<Map<String, Json>>()
-            .into();
-    }
-    report
+        "solution": solution,
+    })
 }
 
 /// The report of the feedback `presented`, the item as presented, holds:

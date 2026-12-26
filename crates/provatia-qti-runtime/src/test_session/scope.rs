@@ -16,7 +16,7 @@ use provatia_qti::{
 use super::setup::SessionContext;
 use super::{ItemKey, Place, TestContent, TestSession, item_subset};
 use crate::expression::{
-    ItemScope, ItemSubsetExpression, Pattern, Scope, Variables, Work, holds_text,
+    ItemScope, ItemSubsetExpression, Pattern, Scope, Tables, Variables, Work, holds_text,
 };
 use crate::item_session::{BuiltIn, ItemSession, QTI_CONTEXT};
 use crate::random::Random;
@@ -36,6 +36,8 @@ pub(crate) struct TestScope<'t> {
     /// The identifiers of the test's parts and sections, when the
     /// expressions are those of outcome processing.
     pub(crate) groups: Option<&'t BTreeSet<Identifier>>,
+    /// The tables that the expressions and the rules share.
+    pub(crate) tables: &'t Tables,
 }
 
 impl<'t> TestScope<'t> {
@@ -115,6 +117,7 @@ impl Scope for TestScope<'_> {
                 item: place.item.item(),
                 declarations: place.item.declarations(),
                 spaces: &BTreeMap::new(),
+                tables: self.tables,
             }
             .variable(&variable)?;
             return Ok(identifier);
@@ -134,6 +137,10 @@ impl Scope for TestScope<'_> {
 
     fn template(&self, _identifier: &Identifier) -> bool {
         false
+    }
+
+    fn tables(&self) -> &Tables {
+        self.tables
     }
 
     fn outcome_processing(&self) -> bool {
@@ -193,9 +200,10 @@ impl RunningVariables<'_> {
                     return Some(read(session, place, variable));
                 }
                 let mut derived = self.derived.borrow_mut();
-                let session = derived
-                    .entry(position)
-                    .or_insert_with(|| self.session.derived_session(self.content, place, instance));
+                let session = derived.entry(position).or_insert_with(|| {
+                    let instance = (position, instance);
+                    self.session.derived_session(self.content, place, instance)
+                });
                 Some(read(session, place, variable))
             })
             .unwrap_or(VariableValue::Null)

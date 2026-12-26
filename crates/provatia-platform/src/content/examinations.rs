@@ -42,6 +42,9 @@ pub(crate) struct ExaminationOfQuestion {
     /// those its test holds.
     #[schema(min_items = 1, minimum = 1)]
     versions: Vec<u32>,
+    /// Whether the question is annulled there, so that everyone given it has
+    /// its points.
+    annulled: bool,
     /// How many of its entries have started an attempt.
     #[schema(minimum = 0)]
     started: i64,
@@ -132,6 +135,7 @@ pub(crate) async fn list(
                 state: examination.state,
                 opens_at: examination.opens_at,
                 versions: listed.versions,
+                annulled: listed.annulled,
                 started: examination.started,
                 released: examination.released,
             })

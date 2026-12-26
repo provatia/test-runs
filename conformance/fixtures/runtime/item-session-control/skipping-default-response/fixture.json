@@ -1,6 +1,5 @@
 {
   "title": "With allow-skipping false, an item left at the default of its response is not submitted, and one whose response differs from it is",
-  "features": ["T-7"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

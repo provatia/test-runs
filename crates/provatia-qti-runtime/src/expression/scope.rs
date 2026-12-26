@@ -1,12 +1,15 @@
 //! What the variables and attributes of an expression are resolved against
 //! when it is built.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use provatia_qti::{AssessmentItem, Identifier, OutcomeDeclaration, ResponseDeclaration};
 
 use super::area::Space;
-use crate::item_session::{BuiltIn, Declarations, QTI_CONTEXT};
+use super::mapping::{AreaMapping, Mapping};
+use crate::item_session::{BuiltIn, Declarations, LookupTable, QTI_CONTEXT};
 use crate::unsupported::ItemSupportError;
 
 /// What the variables of an expression are resolved against when it is
@@ -40,15 +43,59 @@ pub(crate) trait Scope {
         let _ = identifier;
         None
     }
+
+    /// The tables built so far of the declarations of variables.
+    fn tables(&self) -> &Tables;
+}
+
+/// The mappings and the lookup tables that the expressions and the rules of
+/// one item or one test apply, while its content is built.
+#[derive(Debug, Default)]
+pub(crate) struct Tables {
+    pub(crate) mappings: Shared<Mapping>,
+    pub(crate) area_mappings: Shared<AreaMapping>,
+    pub(crate) lookups: Shared<LookupTable>,
+}
+
+/// What is built of each declaration, once: any number of expressions may
+/// name one variable, whose table may have as many entries. A declaration is
+/// known by its address, since a test has as many names for the variable of
+/// an item as it has references to the item.
+#[derive(Debug)]
+pub(crate) struct Shared<T>(RefCell<BTreeMap<usize, Arc<T>>>);
+
+impl<T> Default for Shared<T> {
+    fn default() -> Self {
+        Self(RefCell::default())
+    }
+}
+
+impl<T> Shared<T> {
+    /// What `build` builds of `declaration`, or built of it before. The
+    /// declaration is of the content being built, which holds it in place.
+    pub(crate) fn of<D>(
+        &self,
+        declaration: &D,
+        build: impl FnOnce(&D) -> Result<T, ItemSupportError>,
+    ) -> Result<Arc<T>, ItemSupportError> {
+        let address = std::ptr::from_ref(declaration).addr();
+        if let Some(table) = self.0.borrow().get(&address) {
+            return Ok(Arc::clone(table));
+        }
+        let table = Arc::new(build(declaration)?);
+        self.0.borrow_mut().insert(address, Arc::clone(&table));
+        Ok(table)
+    }
 }
 
 /// The expressions of an item, with where each of its variables is
-/// declared, and the coordinate space of the image of each graphic
-/// interaction, by the response variable it is bound to.
+/// declared, the coordinate space of the image of each graphic interaction,
+/// by the response variable it is bound to, and the tables they share.
 pub(crate) struct ItemScope<'i> {
     pub(crate) item: &'i AssessmentItem,
     pub(crate) declarations: &'i Declarations,
     pub(crate) spaces: &'i BTreeMap<Identifier, Space>,
+    pub(crate) tables: &'i Tables,
 }
 
 impl<'i> ItemScope<'i> {
@@ -104,6 +151,10 @@ impl Scope for ItemScope<'_> {
     fn space(&self, identifier: &Identifier) -> Option<Space> {
         self.spaces.get(identifier).copied()
     }
+
+    fn tables(&self) -> &Tables {
+        self.tables
+    }
 }
 
 #[cfg(test)]
@@ -126,6 +177,7 @@ mod tests {
             item: &item,
             declarations: &Declarations::of(&item),
             spaces: &BTreeMap::new(),
+            tables: &Tables::default(),
         };
         let variable = Identifier::from_static("SCORE");
         let weighted = Model::Variable(Variable {

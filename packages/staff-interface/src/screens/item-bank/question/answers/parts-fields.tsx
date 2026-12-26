@@ -23,7 +23,7 @@ import {
 } from "./asked.ts";
 import { ROWS } from "./fields.tsx";
 import { LookOfAnswers } from "./look-fields.tsx";
-import { withKind } from "./marking.ts";
+import { withKind } from "./kind-change.ts";
 import {
   emptyAsked,
   freePart,
@@ -152,11 +152,10 @@ export function PartsOfQuestion({
                 ...parts,
                 {
                   ...emptyAsked(draft.language, words.trueAndFalse),
-                  id: freePart([
-                    ...parts.map(({ id }) => id),
-                    ...gone.current,
-                    ...(draft.spent ?? []),
-                  ]),
+                  id: freePart(
+                    [...parts.map(({ id }) => id), ...gone.current],
+                    draft.spent,
+                  ),
                 },
               ]);
             },

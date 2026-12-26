@@ -1,5 +1,5 @@
 /** The page of a question the item bank holds, and its change. */
-import type { Scope } from "@provatia/platform-client";
+import type { AnnulmentOfQuestion, Scope } from "@provatia/platform-client";
 import { ENGLISH as PLAYER } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -15,6 +15,9 @@ import {
   keptDrafts,
   notEditable,
   press,
+  refused,
+  settle,
+  shownButton,
 } from "../../../../support.tsx";
 import { chooseFile, contentPage, open, RED, stored } from "./support.tsx";
 
@@ -96,7 +99,10 @@ const pictureOf = (shown: string) => `<img src="p.png" alt="${shown}"/>`;
 const TWELVE_AND_A_HALF =
   '<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">12\\frac{1}{2}</annotation></semantics></math>';
 
-/** platform/staff-interface/questions#Picture put before another */
+/**
+ * platform/staff-interface/questions#Listening ticked by mistake
+ * platform/staff-interface/questions#Picture put before another
+ */
 test("what a picture shows is asked of the one just inserted, in the direction of its text, wherever it comes to stand", async () => {
   const { question } = stored(1);
   contentPage(1, (path) =>
@@ -116,6 +122,11 @@ test("what a picture shows is asked of the one just inserted, in the direction o
   const { host, labelled, textOf } = await open("/item-bank/itm_2/revision");
   await expect.poll(() => host.querySelector("[role=textbox]")).not.toBeNull();
   const text = textOf(ENGLISH.text);
+  const decorates = labelled(TEXT_EDITOR.decorates(1, 1));
+  await userEvent.click(decorates);
+  expect(labelled(TEXT_EDITOR.describe(1, 1)).value).toBe("");
+  await userEvent.click(decorates);
+  expect(labelled(TEXT_EDITOR.describe(1, 1)).value).toBe("Venus");
   text.focus();
   getSelection()?.collapse(text.querySelector("p")?.firstChild ?? null, 5);
   await drawn();
@@ -138,7 +149,9 @@ async function openChangeOf(question: object): Promise<HTMLElement> {
   // The fields of these kinds load once a question is of one.
   await expect
     .poll(() =>
-      host.querySelector("[id^=question-judged-], [id^=question-gap-]"),
+      host.querySelector(
+        "[id^=question-judged-], [id^=question-gap-], [id^=question-marked-]",
+      ),
     )
     .not.toBeNull();
   for (const details of host.querySelectorAll("details")) {
@@ -186,6 +199,53 @@ test("the words of a bank are chosen and put in order by what they show", async 
     .element(page.getByRole("option", { name: "The moon", exact: true }))
     .toBeInTheDocument();
   expect(buttonOf(host, COMMON.order.moveDown("The sun"))).toBeDefined();
+});
+
+/** platform/staff-interface/questions#Rows of an Arabic question */
+test("what an Arabic question says is Arabic where it names a row of the interface, and the rest of the row is not", async () => {
+  const [sun, moon] = ["\u0634\u0645\u0633", "\u0642\u0645\u0631"];
+  const inArabic = (row: Element | null | undefined) =>
+    [...(row?.querySelectorAll("[lang=ar][dir=rtl]") ?? [])].map(
+      ({ textContent }) => textContent,
+    );
+  const host = await openChangeOf({
+    kind: "gaps",
+    language: "ar",
+    text: `<p><span id="g1"></span> <span data-catalog-idref="h1">${moon}</span></p>`,
+    help: [{ id: "h1", explanation: moon }],
+    filled: "from_bank",
+    bank: [
+      { id: "A", text: sun },
+      { id: "B", text: moon },
+    ],
+    gaps: [{ id: "g1", right: "A" }],
+    points: 1,
+  });
+  const summary = (within: string) =>
+    host.querySelector(`[id^=question-${within}-] summary`);
+  await expect.poll(() => summary("help")).not.toBeNull();
+  expect(summary("gap")?.textContent).toContain(`1 \u00b7 ${sun}`);
+  expect(inArabic(summary("gap"))).toEqual([sun]);
+  expect(inArabic(summary("help"))).toEqual([moon]);
+  const order = [...host.querySelectorAll("details")].find(({ textContent }) =>
+    textContent.startsWith(ENGLISH.shownWords),
+  );
+  expect(inArabic(order)).toEqual([sun, moon, sun, moon]);
+});
+
+test("a word that an Arabic question marks names its check box in Arabic", async () => {
+  const word = "\u0642\u0645\u0631";
+  await openChangeOf({
+    kind: "words",
+    language: "ar",
+    text: `<p><span id="w1">${word}</span></p>`,
+    right: ["w1"],
+    points: 1,
+  });
+  const named = page.getByRole("checkbox", { name: `1 \u00b7 ${word}` });
+  await expect.element(named).toBeChecked();
+  const said = named.element().parentElement?.querySelector("[lang=ar]");
+  expect(said?.textContent).toBe(word);
 });
 
 /** platform/staff-interface/questions#Order chosen by the author */
@@ -331,7 +391,10 @@ test("a question whose wrong options cost nothing says so, and one more marked r
   await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_2");
 });
 
-/** platform/questions#Option replaced */
+/**
+ * platform/questions#Option replaced
+ * platform/questions#Option removed in one version, and another added in the next
+ */
 test.for<
   [string, object, (number: number) => string, string, string, string | null]
 >([
@@ -357,6 +420,18 @@ test.for<
     ENGLISH.addStatement,
     "statements",
     ENGLISH.judged(2),
+  ],
+  [
+    "a column",
+    {
+      kind: "statements",
+      columns: COLUMNS,
+      statements: [{ ...STATEMENT, right: ["B"] }],
+    },
+    ENGLISH.column,
+    ENGLISH.addColumn,
+    "columns",
+    null,
   ],
   [
     "a word of a bank",
@@ -402,6 +477,10 @@ test.for<
       return lines.at(-1) ?? 0;
     };
     await expect.poll(last).toBeGreaterThan(1);
+    // The columns stand behind their name.
+    for (const closed of host.querySelectorAll("details")) {
+      closed.open = true;
+    }
     press(buttonOf(host, ENGLISH.moreAbout(labelOf(1))));
     await drawn();
     press(buttonOf(host, ENGLISH.remove));
@@ -424,6 +503,8 @@ test.for<
     const added = lines?.find((line) => line.text === "Saturn");
     expect(added).toBeDefined();
     expect(before?.map(({ id }) => id)).not.toContain(added?.id);
+    // A version before the one that was read may have had any letter.
+    expect(added?.id).not.toMatch(/^[A-Z]$/);
     // The page of what was saved follows, and would be that of the next test.
     await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_2");
   },
@@ -485,24 +566,29 @@ function examinationOf(
     versions: [version],
     started,
     released,
+    annulled: false,
   };
 }
 
-/** The page of the question at version 3, held as `held` and `given` say. */
+/**
+ * The page of the question at version 3, held as `held` and `given` say, whose
+ * other requests are answered by `further`.
+ */
 async function openHeld(
   held: readonly unknown[],
   given: readonly unknown[],
   scopes?: readonly Scope[],
   next?: string,
+  further: (path: string, body?: string) => unknown = () => undefined,
 ) {
-  contentPage(3, (path) =>
+  contentPage(3, (path, body) =>
     path === "/v1/questions/itm_2?version=3"
       ? stored(3)
       : path === "/v1/content/itm_2/references"
         ? { data: held }
         : path === "/v1/content/itm_2/examinations"
           ? { data: given, next_cursor: next }
-          : undefined,
+          : further(path, body),
   );
   const { host } = await open("/item-bank/itm_2", scopes);
   await expect
@@ -544,7 +630,9 @@ test("the page of a question names each examination that holds it, and leads to 
   );
   await expect.poll(() => host.textContent).toContain("Planets, June");
   expect(host.textContent).toContain(used.useCorrected);
-  expect(host.textContent).toContain(used.reachesExaminations(3));
+  expect(host.textContent).toContain(
+    `${used.reachesExaminations(3)} ${used.withoutRightAnswer}`,
+  );
   expect(host.textContent).toContain(
     `${used.holds("2")}. ${used.released}. ${used.started(640)}.`,
   );
@@ -572,8 +660,174 @@ test("an author reads which examinations hold an earlier version, and that an ad
   );
   expect(host.textContent).toContain("Planets, June");
   expect(host.textContent).toContain(ITEM_BANK.used.byAdministrator);
+  expect(host.textContent).not.toContain(ITEM_BANK.used.withoutRightAnswer);
   expect(host.querySelector('a[href^="/examinations"]')).toBeNull();
+  expect(() =>
+    buttonOf(host, ITEM_BANK.used.annulOf("Planets, June")),
+  ).toThrow();
 });
+
+/**
+ * The page of the question at version 3 that the examination `given` holds,
+ * whose annulment reaches `reached`, once its button is pressed; with the
+ * requests that rescore, each answered with `answer`.
+ */
+async function askToAnnul(
+  given: ReturnType<typeof examinationOf>,
+  reached: object,
+  answer: () => Response = () => Response.json({}, { status: 202 }),
+) {
+  const sent: unknown[] = [];
+  const listed = [given];
+  const host = await openHeld(
+    [],
+    listed,
+    undefined,
+    undefined,
+    (path, body) => {
+      if (path === `/v1/examinations/${given.id}/annulments/itm_2`) {
+        return reached;
+      }
+      if (path === `/v1/examinations/${given.id}/rescoring`) {
+        sent.push(JSON.parse(body ?? ""));
+        const answered = answer();
+        if (answered.ok) {
+          listed[0] = { ...given, annulled: true };
+        }
+        return answered;
+      }
+      return undefined;
+    },
+  );
+  press(await shownButton(host, ITEM_BANK.used.annulOf(given.title)));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  settle();
+  return { host, dialog, sent };
+}
+
+/** platform/staff-interface/questions#Two right answers found in a released examination */
+test("everyone gets the points of a question once it is said how many get how many, and why is entered", async () => {
+  const { used } = ITEM_BANK;
+  const { host, dialog, sent } = await askToAnnul(
+    examinationOf("exm_1", "Planets, June", [2, 640, 640]),
+    { candidates: 640, still_writing: 0, maximum: 5 },
+  );
+  await expect
+    .element(dialog)
+    .toHaveAccessibleName("Give everyone 5 points in Planets, June?");
+  await expect
+    .element(dialog)
+    .toHaveAccessibleDescription(
+      `${used.annulment.reaches} ${used.annulment.released}`,
+    );
+  expect(document.activeElement?.textContent).toBe(COMMON.cancel);
+
+  await userEvent.fill(
+    dialog.getByRole("textbox", { name: used.annulment.reason }),
+    "B and C are both right",
+  );
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Give 5 points to 640 people" }),
+  );
+
+  await expect.poll(() => host.textContent).toContain(used.annulled);
+  expect(sent).toEqual([
+    { item: "itm_2", annulled: true, reason: "B and C are both right" },
+  ]);
+  expect(host.textContent).toContain(used.annulment.done("Planets, June"));
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(document.activeElement?.tagName).toBe("H1");
+  expect(() => buttonOf(host, used.annulOf("Planets, June"))).toThrow();
+  expect(linkTo(host, "/examinations/exm_1/results/rescoring")).toBe(
+    used.rescore,
+  );
+});
+
+/**
+ * platform/staff-interface/questions#Points given while people still write
+ * platform/staff-interface/questions#Reason left empty
+ */
+test("points given while people still write say so, and without a reason nothing is given", async () => {
+  const { annulment } = ITEM_BANK.used;
+  const { host, dialog, sent } = await askToAnnul(
+    {
+      ...examinationOf("exm_1", "Planets, June", [3, 30, 0]),
+      state: "published",
+    },
+    { candidates: 30, still_writing: 2, maximum: 5 },
+    () => refused(422, "invalid_request", ["/reason"]),
+  );
+  await expect
+    .element(dialog)
+    .toHaveAccessibleDescription(
+      `${annulment.reaches} ${annulment.stillWriting(2)} ${annulment.keepsQuestion}`,
+    );
+
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Give 5 points to 30 people" }),
+  );
+
+  await expect
+    .poll(() => dialog.element().textContent)
+    .toContain(annulment.rules["/reason"]);
+  expect(document.activeElement).toBe(
+    dialog.getByRole("textbox", { name: annulment.reason }).element(),
+  );
+  expect(sent).toHaveLength(1);
+  expect(host.textContent).not.toContain(ITEM_BANK.used.annulled);
+});
+
+/** platform/staff-interface/questions#Points given by a colleague meanwhile */
+test("points that a colleague gave first are said to be given, and the page shows it", async () => {
+  const { used } = ITEM_BANK;
+  const reached: AnnulmentOfQuestion = {
+    candidates: 640,
+    still_writing: 0,
+    maximum: 5,
+  };
+  const given = examinationOf("exm_1", "Planets, June", [2, 640, 640]);
+  const { host, dialog } = await askToAnnul(given, reached, () => {
+    Object.assign(given, { annulled: true });
+    Object.assign(reached, { refusal: "annulled" });
+    return refused(422, "invalid_request", ["/item"]);
+  });
+  await userEvent.fill(
+    dialog.getByRole("textbox", { name: used.annulment.reason }),
+    "B and C are both right",
+  );
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Give 5 points to 640 people" }),
+  );
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(used.annulment.doneBefore("Planets, June"));
+  await expect.poll(() => host.textContent).toContain(used.annulled);
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(document.activeElement?.tagName).toBe("H1");
+});
+
+/** platform/staff-interface/questions#Question that a marker scores */
+test.for([
+  ["marked", "/examinations/exm_1/results"],
+  ["no_highest_score", undefined],
+] as const)(
+  "a question whose points cannot be given for the reason %s says what to do instead",
+  async ([refusal, leadsTo]) => {
+    const { refusals } = ITEM_BANK.used.annulment;
+    const { dialog, sent } = await askToAnnul(
+      examinationOf("exm_1", "Planets, June", [2, 640, 640]),
+      { candidates: 640, still_writing: 0, refusal },
+    );
+    await expect.element(dialog).toHaveAccessibleName(refusals[refusal].title);
+    expect(dialog.element().textContent).toContain(refusals[refusal].remedy);
+    expect(dialog.element().querySelector("a")?.getAttribute("href")).toBe(
+      leadsTo,
+    );
+    expect(sent).toEqual([]);
+  },
+);
 
 test("a page of examinations that holds none says so, and leads to the next", async () => {
   const host = await openHeld([], [], undefined, "after-previews");

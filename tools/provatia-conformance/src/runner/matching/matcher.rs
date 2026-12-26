@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::super::value::{identifiers, single_number};
+use super::super::value::single_number;
 
 /// The properties that every valid random choice has, with the members the
 /// JSON Schema of runtime fixtures describes.
@@ -102,6 +102,14 @@ impl Matcher {
                 "expected distinct identifiers drawn from {candidates:?}, reported {reported:?}"
             ));
         }
+        let places = reported
+            .iter()
+            .map(|identifier| candidates.iter().position(|other| other == identifier));
+        if !places.is_sorted() {
+            return Err(format!(
+                "expected the order of {candidates:?}, reported {reported:?}"
+            ));
+        }
         if let Some(size) = self.size.filter(|size| *size != reported.len()) {
             return Err(format!(
                 "expected {size} identifiers, reported {reported:?}"
@@ -119,5 +127,13 @@ impl Matcher {
 }
 
 fn reported_identifiers(actual: &Value) -> Result<Vec<String>, String> {
-    identifiers(actual).ok_or_else(|| format!("expected a list of identifiers, reported {actual}"))
+    actual
+        .as_array()
+        .and_then(|items| {
+            items
+                .iter()
+                .map(|item| item.as_str().map(str::to_owned))
+                .collect()
+        })
+        .ok_or_else(|| format!("expected a list of identifiers, reported {actual}"))
 }

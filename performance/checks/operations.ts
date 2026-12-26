@@ -11,12 +11,12 @@ import { BUDGETS, type Operation } from "../k6/budgets.ts";
 import type { Instance } from "../k6/script-input.ts";
 import type { Check, Measurement } from "../lib/check.ts";
 import {
-  DATABASE_CPUS,
   databaseCpuSeconds,
+  MAX_DATABASE_CPUS,
   usage,
 } from "../lib/environment.ts";
 import { type Drive, drive } from "../lib/k6.ts";
-import { INSTANCES, prepareDelivery, TEST_ITEMS } from "../lib/kernel.ts";
+import { INSTANCES, prepareLoad } from "../lib/kernel.ts";
 
 /** The CPU seconds used since the environment started. */
 interface Cpu {
@@ -32,25 +32,16 @@ async function cpuSeconds(): Promise<Cpu> {
   return { kernel, database };
 }
 
-/**
- * `drive` on a delivery of its own, so that no attempt that an earlier
- * operation moved on or completed is met again, with the CPU seconds used
- * from its start to its end.
- */
+/** Drives `operation` on `instances`, and counts the CPU seconds it uses. */
 async function driveCounting(
   operation: Operation,
   seconds: number,
   instances: readonly Instance[],
 ): Promise<Drive & { readonly cpu: Cpu }> {
-  const delivery = await prepareDelivery({ items: TEST_ITEMS });
-  let before: Promise<Cpu> | undefined;
-  const driven = await drive(operation, delivery, seconds, instances, () => {
-    before = cpuSeconds();
-  });
-  if (before === undefined) {
-    throw new Error(`no ${operation} was made`);
-  }
-  const [from, to] = [await before, await cpuSeconds()];
+  const load = await prepareLoad(operation, instances);
+  const from = await cpuSeconds();
+  const driven = await drive(load, seconds);
+  const to = await cpuSeconds();
   return {
     ...driven,
     cpu: {
@@ -85,8 +76,9 @@ export const operations: Check = {
     const databaseCpus = both.cpu.database / seconds;
     measurements.push({
       of: "`kernel/performance#Doubling instances`",
-      measured: `${both.measured}; the database used ${alone?.databaseCpus.toFixed(2) ?? "?"} CPUs with one instance and ${databaseCpus.toFixed(2)} with two, of its ${String(DATABASE_CPUS)}`,
-      met: alone?.met === true && both.met && databaseCpus < DATABASE_CPUS / 2,
+      measured: `${both.measured}; the database used ${alone?.databaseCpus.toFixed(2) ?? "?"} CPUs with one instance and ${databaseCpus.toFixed(2)} with two, of its ${String(MAX_DATABASE_CPUS)}`,
+      met:
+        alone?.met === true && both.met && databaseCpus < MAX_DATABASE_CPUS / 2,
     });
     return measurements;
   },

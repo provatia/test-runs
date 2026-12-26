@@ -526,7 +526,6 @@ async fn a_test_keeps_the_version_named_and_its_template_until_deleted_and_has_n
     let of_test = |path: &str| format!("/v1/tests/{id}/{path}");
     for refused in [
         instance.get(&of_test("assembly"), &session).await,
-        instance.get(&of_test("assembly/items"), &session).await,
         instance
             .post(&of_test("versions"), &session, &assembly)
             .await,

@@ -84,7 +84,7 @@ export function TopicForm({
   const rules = { ...words.topicRules, ...strings.problems };
   const say = useToast();
   const saving = useOperation();
-  const [topic, setTopic] = useEntered(question.topic ?? "");
+  const [topic, setTopic, changed] = useEntered(question.topic ?? "");
   const save = async () => {
     const saved = await saving.send<Content>(
       "PATCH",
@@ -105,7 +105,9 @@ export function TopicForm({
       <Form operation={saving} rules={rules} onSubmit={save}>
         <TopicField
           value={topic}
-          errorMessage={errorAt(saving.refusal, rules, "/topic").errorMessage}
+          errorMessage={
+            errorAt(saving.refusal, rules, "/topic", changed).errorMessage
+          }
           onChange={setTopic}
         />
         <Button type="submit">{strings.save}</Button>

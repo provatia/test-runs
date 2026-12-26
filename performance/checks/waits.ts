@@ -2,12 +2,14 @@
  * The waiting requests of the kernel: how soon one on `kernel-1` is answered
  * after a change made through `kernel-2`, and what many cost an instance.
  */
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { readEvents } from "@provatia/kernel-testing/event-log";
 import { forEachOf } from "@provatia/platform-testing/examinations";
 
 import type { Check } from "../lib/check.ts";
-import { ADDRESSES, query } from "../lib/environment.ts";
+import { ADDRESSES, COMPOSE } from "../lib/environment.ts";
 import {
   type Delivery,
   issueCredential,
@@ -15,11 +17,9 @@ import {
   send,
   SMALL_TEST_ITEMS,
   startAttempt,
+  startAttempts,
 } from "../lib/kernel.ts";
-import { answered, holdWaiting, WAIT_SECONDS } from "../lib/waits.ts";
-
-/** How long a request waits before the change, so that it is open by then. */
-const OPEN_MILLISECONDS = 500;
+import { answered, delay, holdWaiting, WAIT_SECONDS } from "../lib/waits.ts";
 
 /** The path that waits for a change to `attempt` from its version now. */
 async function statePath(attempt: string, token: string): Promise<string> {
@@ -40,103 +40,84 @@ async function followState(
   candidate: string,
   change: "suspension" | "end",
 ): Promise<number> {
-  const { attempt, candidateSessionToken: token } = await startAttempt(
-    delivery,
-    candidate,
+  const { id, token } = await startAttempt(delivery, candidate);
+  const path = await statePath(id, token);
+  return delay(
+    async () => {
+      const { state } = await send(token, "GET", path);
+      if (state !== (change === "end" ? "completed" : "suspended")) {
+        throw new Error(
+          `the waiting request returned the state ${String(state)}`,
+        );
+      }
+    },
+    () =>
+      send(
+        change === "end" ? token : delivery.credential,
+        "POST",
+        `/v1/attempts/${id}/${change}`,
+        undefined,
+        "kernel-2",
+      ),
   );
-  const answer = send(token, "GET", await statePath(attempt, token)).then(
-    ({ state }) => ({ state, at: performance.now() }),
-  );
-  await sleep(OPEN_MILLISECONDS);
-  await send(
-    change === "end" ? token : delivery.credential,
-    "POST",
-    `/v1/attempts/${attempt}/${change}`,
-    undefined,
-    "kernel-2",
-  );
-  const changed = performance.now();
-  const { state, at } = await answer;
-  if (state !== (change === "end" ? "completed" : "suspended")) {
-    throw new Error(`the waiting request returned the state ${String(state)}`);
-  }
-  return at - changed;
 }
 
 /**
- * Completes an attempt through `kernel-2` while a client's read of the event
- * log waits on `kernel-1`, once `before` is done: the time of the
- * completion's response, and of the answer to the read, which must return it.
+ * Opens a transaction that holds the event log, as one that has recorded an
+ * event does, and returns what commits it.
  */
-async function completeWhileReading(
-  delivery: Delivery,
-  candidate: string,
-  before?: () => Promise<void>,
-): Promise<{ readonly change: number; readonly answer: Promise<number> }> {
-  const { attempt, candidateSessionToken: token } = await startAttempt(
-    delivery,
-    candidate,
+async function holdEventLog(): Promise<() => void> {
+  const psql = spawn(
+    "docker",
+    [
+      ...COMPOSE,
+      ...["exec", "-T", "postgres", "psql", "--username=provatia", "--quiet"],
+    ],
+    { stdio: ["pipe", "pipe", "inherit"], timeout: 60_000 },
   );
-  const path = await eventsPath(delivery.credential);
-  const answer = send(delivery.credential, "GET", path).then(({ data }) => {
-    const at = Date.now();
-    const [event] = data as { type: string }[];
-    if (event?.type !== "attempt.completed") {
-      throw new Error("the waiting read did not return the completion");
-    }
-    return at;
-  });
-  await sleep(OPEN_MILLISECONDS);
-  await before?.();
-  await send(
-    token,
-    "POST",
-    `/v1/attempts/${attempt}/end`,
-    undefined,
-    "kernel-2",
-  );
-  return { change: Date.now(), answer };
+  psql.stdin.write("BEGIN;\nSELECT pg_advisory_xact_lock(0, 0);\n");
+  // What psql prints first is the row of the lock, once it is held.
+  await once(psql.stdout, "data");
+  return () => {
+    psql.stdin.end("COMMIT;\n");
+  };
 }
 
-/** The milliseconds from a completion to a client's read of its event. */
+/**
+ * The milliseconds from a completion to a client's read of its event; or,
+ * `behindTransaction`, from the end of a transaction that has held the log
+ * since before the completion, and for 5 s after it.
+ */
 async function followEvents(
   delivery: Delivery,
   candidate: string,
+  behindTransaction: boolean,
 ): Promise<number> {
-  const { answer, change } = await completeWhileReading(delivery, candidate);
-  return (await answer) - change;
-}
-
-/**
- * The milliseconds from the end of a transaction that holds the log, as one
- * that has recorded an event does, to a client's read of the event of a
- * completion made 5 s before it, while the transaction was open.
- */
-async function followEventsHeld(
-  delivery: Delivery,
-  candidate: string,
-): Promise<number> {
-  let held: Promise<string[][]> | undefined;
-  const { answer } = await completeWhileReading(
-    delivery,
-    candidate,
+  const { id, token } = await startAttempt(delivery, candidate);
+  const path = await eventsPath(delivery.credential);
+  const complete = () =>
+    send(token, "POST", `/v1/attempts/${id}/end`, undefined, "kernel-2");
+  const milliseconds = await delay(
     async () => {
-      held = query(
-        `BEGIN; SELECT pg_advisory_xact_lock(0, 0); SELECT pg_sleep(6);
-         SELECT extract(epoch FROM clock_timestamp()) * 1000; COMMIT`,
-      );
-      // The transaction is open within the second it lasts beyond the 5.
-      await sleep(1000);
+      const { data } = await send(delivery.credential, "GET", path);
+      const [event] = data as { type: string }[];
+      if (event?.type !== "attempt.completed") {
+        throw new Error("the waiting read did not return the completion");
+      }
     },
+    behindTransaction
+      ? async () => {
+          const commit = await holdEventLog();
+          await complete();
+          await sleep(5000);
+          commit();
+        }
+      : complete,
   );
-  const answered = await answer;
-  // Read just before the commit, from the server's clock, which a container
-  // runtime keeps within milliseconds of the host's.
-  const ended = Number((await held)?.at(-1)?.[0]);
-  if (answered < ended) {
+  if (behindTransaction && milliseconds < 0) {
     throw new Error("the read was answered while the transaction was open");
   }
-  return answered - ended;
+  return milliseconds;
 }
 
 /** `measure` for `count` candidates, one after another. */
@@ -176,14 +157,14 @@ export const promptAnswers: Check = {
       answered(
         "`kernel/performance#Completion seen on another instance`",
         await times(events, "completed", (candidate) =>
-          followEvents(delivery, candidate),
+          followEvents(delivery, candidate, false),
         ),
         1000,
       ),
       answered(
         "`kernel/performance#Event behind an open transaction`",
         await times(held, "held", (candidate) =>
-          followEventsHeld(delivery, candidate),
+          followEvents(delivery, candidate, true),
         ),
         1000,
       ),
@@ -195,22 +176,20 @@ export const waitingRequests: Check = {
   environment: "kernel",
   async measure(short) {
     const delivery = await prepareDelivery({ items: SMALL_TEST_ITEMS });
-    const numbers = (count: number) =>
-      Array.from({ length: count }, (_, index) => String(index + 1));
+    const attempts = await startAttempts(delivery, short ? 100 : 10_000);
     const candidates = await holdWaiting(
       "`kernel/performance#Ten thousand waiting candidates`",
       "kernel-1",
-      await forEachOf(numbers(short ? 100 : 10_000), async (candidate) => {
-        const { attempt, candidateSessionToken: bearerToken } =
-          await startAttempt(delivery, candidate);
-        return { path: await statePath(attempt, bearerToken), bearerToken };
-      }),
+      await forEachOf(attempts, async ({ id, token }) => ({
+        path: await statePath(id, token),
+        bearerToken: token,
+      })),
     );
     const path = await eventsPath(delivery.credential);
     const clients = await holdWaiting(
       "`kernel/performance#A thousand clients following the event log`",
       "kernel-1",
-      await forEachOf(numbers(short ? 50 : 1000), async () => ({
+      await forEachOf(Array.from({ length: short ? 50 : 1000 }), async () => ({
         path,
         bearerToken: await issueCredential(delivery.tenant, ["events:read"]),
       })),

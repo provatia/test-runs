@@ -10,7 +10,7 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use provatia_api::member::{self, Enumeration};
-use provatia_api::{InvalidField, Members, Page, PageQuery, RequestError, json_pointer, parameter};
+use provatia_api::{InvalidField, Members, Page, PageQuery, RequestError, parameter};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{Client, ContentDescription};
 use provatia_service::log;
@@ -23,7 +23,7 @@ use utoipa::ToSchema;
 use super::awaited::{self, Awaited, Awaiting};
 use super::breaks::{self, UnfitBreaks};
 use super::changes;
-use super::context::{ContextError, ContextValues};
+use super::context::ContextValues;
 use super::held;
 use super::needs::CandidateNeeds;
 use super::part_schedule::{self, ScheduledPart};
@@ -32,12 +32,11 @@ use super::rank::{self, Rank};
 use super::retention;
 use super::room_hours::{self, RoomHours};
 use super::settings::{
-    FaultMembers, MAX_ATTEMPT_LIMIT, MAX_BREAK_MINUTES, MAX_START_CODE_MINUTES,
-    MAX_WARNING_MINUTES, MIN_ATTEMPT_LIMIT, MIN_START_CODE_MINUTES, MIN_WARNING_MINUTES, set,
+    FaultMembers, attempt_limit, break_minutes, set, start_code_minutes, warning_minutes,
 };
 use super::shared_items::{self, SharedItems};
-use super::supports::{OfferedSupports, OfferedSupportsError};
-use super::window::{Window, WindowError};
+use super::supports::OfferedSupports;
+use super::window::Window;
 use super::{
     Admission, CandidatesRead, DeviceCheck, Examination, ExaminationOrder, ExaminationQuery,
     ExaminationSettings, ExaminationState, ExaminationTitle, ResultsReleased, SolutionsShown,
@@ -57,12 +56,14 @@ use crate::content::test_assembly::paper_points::{self, PaperPoints};
 use crate::content::test_templates::made_tests;
 use crate::content::{deletion, outlines};
 use crate::database::organization_transaction;
-use crate::examinations::offered_test::{described, tested};
+use crate::examinations::offered_test::described;
 use crate::id::{ExaminationId, OrganizationId, TestId};
 use crate::marking::settings::{self, MarkingSettings, StatedSettings};
 use crate::records::AuditRecord;
 use crate::records::event_type::EventType;
+use crate::results::rescoring_changes::{EndedRescoring, load_ended};
 use crate::results::rescorings::{ReplacedItem, Rescored, load_rescored};
+use crate::results::right_answers;
 use crate::safe_exam_browser;
 use crate::score_reports;
 use crate::staff::assignments;
@@ -141,7 +142,7 @@ pub(crate) struct ExaminationView {
     part_schedule: Vec<ScheduledPart>,
     /// The rooms with hours of their own, each time in UTC: those the
     /// assignments of a staff member who is not an administrator cover;
-    /// absent when none has, and in a list.
+    /// absent when none has.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     room_hours: Vec<RoomHours>,
@@ -179,7 +180,8 @@ pub(crate) struct ExaminationView {
     #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>, required = false)]
     context_values: Map<String, Value>,
     /// The cohort scores it states, computed over its attempts once it is
-    /// closed; absent when it states none.
+    /// closed, or for each as it is completed where its result is released
+    /// then; absent when it states none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     cohort_scores: Vec<CohortScore>,
@@ -384,12 +386,12 @@ struct CreateExamination {
     candidates_may_cancel: bool,
     /// The value of each context variable its attempts start with, by the
     /// variable's identifier, in the JSON binding of QTI values, at most
-    /// 65,536 bytes in all; the kernel checks each against the test's
-    /// declarations when an attempt starts.
+    /// 65,536 bytes and 1,000 values in all, each a value its test takes.
     #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>, required = false)]
     context_values: ContextValues,
     /// The cohort scores it states, each of a test outcome of its own,
-    /// computed over its attempts once it is closed; when omitted, those
+    /// computed over its attempts once it is closed, or for each as it is
+    /// completed where its result is released then; when omitted, those
     /// that the template of its test states, and none for a test made
     /// otherwise.
     #[schema(nullable = false)]
@@ -468,7 +470,7 @@ impl Requested {
         let context_values = members.optional("context_values", context_object);
         let window = opens_at.zip(closes_at).and_then(|(opens_at, closes_at)| {
             Window::new(opens_at, closes_at, ends_at)
-                .map_err(|error| members.fault(misplaced(error), &error.to_string()))
+                .map_err(|error| members.fault(error.member(), &error.to_string()))
                 .ok()
         });
         let states_cohort_scores = cohort_scores.is_some();
@@ -505,7 +507,7 @@ impl Requested {
         let mut settings = members.finish(stated)?;
         if let Some(values) = context_values {
             settings.context_values = ContextValues::read(values)
-                .map_err(|error| RequestError::Invalid(vec![no_context(&error)]))?;
+                .map_err(|error| RequestError::Invalid(vec![error.field()]))?;
         }
         settings.browser_exam_keys =
             safe_exam_browser::browser_exam_keys(&listed_keys).map_err(RequestError::Invalid)?;
@@ -514,16 +516,6 @@ impl Requested {
             states_cohort_scores,
         })
     }
-}
-
-/// The field at fault of values of context variables `error` refuses.
-pub(crate) fn no_context(error: &ContextError) -> InvalidField {
-    let member = "context_values";
-    let field = match &error {
-        ContextError::NoBinding(variable) => json_pointer(&[member, variable]),
-        ContextError::TooLong(_) => json_pointer(&[member]),
-    };
-    InvalidField::new(field, error.to_string())
 }
 
 /// Reads a member that must be an object of values by context variable.
@@ -539,63 +531,18 @@ fn flag(members: &mut Members<ApiError>, name: &'static str) -> bool {
     members.optional(name, member::boolean).unwrap_or(false)
 }
 
-/// Reads a member that must be an attempt limit.
-pub(crate) fn attempt_limit(value: &Value) -> Result<i32, String> {
-    member::integer_within(value, MIN_ATTEMPT_LIMIT..=MAX_ATTEMPT_LIMIT)
-}
-
-/// Reads the minutes before the end of a time limit at which a candidate is
-/// warned, from 1 to 60.
-pub(crate) fn warning_minutes(value: &Value) -> Result<i32, String> {
-    member::integer_within(value, MIN_WARNING_MINUTES..=MAX_WARNING_MINUTES)
-}
-
-/// Reads the minutes that the breaks of one attempt may take together, from
-/// 0 to 1,440.
-pub(crate) fn break_minutes(value: &Value) -> Result<i32, String> {
-    member::integer_within(value, 0..=MAX_BREAK_MINUTES)
-}
-
-/// Reads the minutes after which an examination's start code changes, from
-/// 5 to 120.
-pub(crate) fn start_code_minutes(value: &Value) -> Result<i32, String> {
-    member::integer_within(value, MIN_START_CODE_MINUTES..=MAX_START_CODE_MINUTES)
-}
-
-/// Reads the supports an examination offers every candidate.
-pub(crate) fn offered_supports(value: &Value) -> Result<OfferedSupports, String> {
-    let text = value
-        .as_str()
-        .ok_or_else(|| "must be a PNP document as a string".to_owned())?;
-    OfferedSupports::read(text.to_owned()).map_err(|error| error.to_string())
-}
-
 /// The supports that the members `offered_supports` and `offered_needs` of
 /// `members` offer together.
 fn stated_supports(members: &mut Members<ApiError>) -> Option<OfferedSupports> {
-    let supports = members.optional("offered_supports", offered_supports);
+    let supports = members.optional("offered_supports", OfferedSupports::of_member);
     match access_needs::offered(members, "offered_needs") {
         None => supports,
         Some(needs) => {
             OfferedSupports::offering(supports.as_ref(), needs).unwrap_or_else(|error| {
-                members.fault("offered_needs", &too_many_needs(&error));
+                members.fault("offered_needs", &error.of_needs());
                 None
             })
         }
-    }
-}
-
-/// The fault of the member `offered_needs`, whose needs `offered_supports`
-/// does not take for `error`.
-pub(crate) fn too_many_needs(error: &OfferedSupportsError) -> String {
-    format!("make a document of offered supports that {error}")
-}
-
-/// The member that holds the time `error` finds out of order.
-pub(crate) const fn misplaced(error: WindowError) -> &'static str {
-    match error {
-        WindowError::ClosesBeforeOpening => "closes_at",
-        WindowError::EndsBeforeClosing => "ends_at",
     }
 }
 
@@ -656,34 +603,9 @@ pub(crate) async fn create(
         // They name what the test holds, which `content:read` reads
         // (`specs/platform/access` "Cohort scores stated with the content").
         authorize(state.pool(), organization, actor, Scope::ContentRead).await?;
+        cohort_settings::check(&state, organization, &request, false).await?;
     }
-    if states_scores {
-        let (test, version) = request.tested();
-        let scores = (request.cohort_scores.as_slice(), false);
-        cohort_settings::check(&state, organization, (&test, version), scores).await?;
-    }
-    let (test, version) = request.tested();
-    rank::check(
-        &state,
-        organization,
-        (&test, version),
-        request.rank.as_ref(),
-    )
-    .await?;
-    held::check_context(
-        &state,
-        organization,
-        (&test, version),
-        &request.context_values,
-    )
-    .await?;
-    part_schedule::check(
-        &state,
-        organization,
-        (&test, version),
-        &request.part_schedule,
-    )
-    .await?;
+    held::check(&state, organization, &request).await?;
     change_once(
         &state.database,
         organization,
@@ -883,7 +805,9 @@ pub(crate) async fn list(
     let page = page.page(rows, |examination| examination.id.uuid().as_u128());
     let listed: Vec<_> = page.data.iter().map(|examination| examination.id).collect();
     let awaited = awaited::count(&mut transaction, &held, &listed).await?;
-    let versions: Vec<_> = page.data.iter().map(tested).collect();
+    let versions: Vec<_> = (page.data.iter())
+        .map(|examination| examination.settings.tested())
+        .collect();
     let titles = outlines::list_titles(&mut transaction, &versions).await?;
     transaction.commit().await?;
     Ok(Json(Page {
@@ -1106,12 +1030,26 @@ pub(crate) struct ExaminationInFull {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     cohort_scoring: Option<CohortScoringView>,
-    /// Each other examination, published or closed, that can present items
-    /// of its test version, whatever its test, in order of identifier;
-    /// absent when the kernel does not describe its test version within 1
-    /// second.
+    /// Whether its right answers are being counted, for a request with
+    /// `results:read`, once it is closed and staff release its results: the
+    /// count of a release names no question until they are. `false` where it
+    /// would name none, as of fewer than 30 candidates.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
+    counting_right_answers: Option<bool>,
+    /// The last of its rescorings that ended, and how much it changed, for a
+    /// request with `results:read`; absent before one has, while the cohort
+    /// scores are computed after it, and once a program that is not the
+    /// assessment platform has the kernel rescore the delivery.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    last_rescoring: Option<EndedRescoring>,
+    /// The other examinations, published or closed, that can present items
+    /// of its test version, whatever their test: the 20 that open last, the
+    /// last first; absent when the kernel does not describe its test version
+    /// within 1 second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, max_items = 20)]
     shared_items: Option<Vec<SharedItems>>,
     /// Of a draft, the entries whose candidates are granted breaks that may
     /// not fit before `ends_at`; absent when the kernel does not describe
@@ -1136,7 +1074,7 @@ pub(crate) struct ExaminationInFull {
 /// for the description of its test version, which the instance does not
 /// keep yet, or for what its rescorings did.
 fn asks_kernel(state: &ApiState, organization: OrganizationId, examination: &Examination) -> bool {
-    let (test, version) = tested(examination);
+    let (test, version) = examination.settings.tested();
     let kept = state
         .descriptions
         .kept_of_test(organization, (&test, version));
@@ -1153,7 +1091,7 @@ async fn test_description(
     organization: OrganizationId,
     examination: &Examination,
 ) -> Option<Arc<ContentDescription>> {
-    let (test, version) = tested(examination);
+    let (test, version) = examination.settings.tested();
     let kept = state
         .descriptions
         .kept_of_test(organization, (&test, version));
@@ -1271,6 +1209,8 @@ pub(crate) async fn get(
     } else {
         None
     };
+    let counting_right_answers =
+        right_answers::load_counting(&mut transaction, &held, &found).await?;
     let paper_points = if found.state == ExaminationState::Draft {
         let (test, version) = (found.settings.test, found.settings.test_version);
         paper_points::load(&mut transaction, test, version).await?
@@ -1285,6 +1225,7 @@ pub(crate) async fn get(
     transaction.commit().await?;
     let client = client.as_ref();
     let described = test_description(&state, client, organization, &found).await;
+    let last_rescoring = load_ended((&state, client), organization, &held, &found).await?;
     let reads_content = held.contains(&Scope::ContentRead);
     let (shared_items, unfit_breaks, candidate_needs) = match &described {
         Some(described) => {
@@ -1324,6 +1265,8 @@ pub(crate) async fn get(
             score_reports_issued,
             awaited: awaited(examination),
             cohort_scoring,
+            counting_right_answers,
+            last_rescoring,
             shared_items,
             unfit_breaks,
             paper_points,

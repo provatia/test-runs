@@ -3,21 +3,18 @@ import { endTest } from "@provatia/player-testing/end-test";
 import { storedSaves } from "@provatia/player-testing/indexed-db";
 
 import { ENGLISH } from "../../src/locales/english.ts";
+import { expectPage, PAGES } from "../page.ts";
 import {
+  answerFirst,
   CANDIDATE_NAME,
   completion,
   enterCode,
   entryOf,
-  expectPage,
-  PAGES,
   publishedExamination,
   readmit,
   startAttempt,
   test,
 } from "./support.ts";
-
-/** The heading once a candidate has ended and every answer is saved. */
-const DONE = ENGLISH.end.allSaved(ENGLISH.end.ended);
 
 /** The item `page` shows in the player. */
 function itemOf(page: Page) {
@@ -30,9 +27,7 @@ test("a reload shows the item the candidate was on, with the responses saved bef
 }) => {
   const examination = await publishedExamination("nothing");
   await startAttempt(page, examination);
-  const answer = page.getByRole("radio", { name: "Two" });
-  await answer.click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await answerFirst(page);
   await page.locator('[part="next"]').click();
   await expect(page.getByText("2 of 4", { exact: true })).toBeVisible();
 
@@ -41,7 +36,7 @@ test("a reload shows the item the candidate was on, with the responses saved bef
   await expect(page.getByText("2 of 4", { exact: true })).toBeVisible();
   await page.locator('[part="previous"]').click();
   await expect(page.getByText("1 of 4", { exact: true })).toBeVisible();
-  await expect(answer).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Two" })).toBeChecked();
   expect((await entryOf(examination)).attempt_count).toBe(1);
 });
 
@@ -53,7 +48,7 @@ test("the next candidate at the same computer is asked for an access code, and s
   const examination = await publishedExamination("nothing");
   await startAttempt(page, examination);
   await endTest(page);
-  await expectPage(page, DONE);
+  await expectPage(page, ENGLISH.end.allSaved(ENGLISH.end.ended));
   await completion(examination);
   await page.close();
 
@@ -64,20 +59,6 @@ test("the next candidate at the same computer is asked for an access code, and s
   await expect(next.getByLabel(ENGLISH.entry.accessCode)).toHaveValue("");
   await expect(next.getByText(CANDIDATE_NAME)).toHaveCount(0);
   await expect(next.getByText(examination.title)).toHaveCount(0);
-});
-
-test("a tab opened beside one that takes an attempt asks for an access code", async ({
-  page,
-  context,
-}) => {
-  const examination = await publishedExamination("nothing");
-  await startAttempt(page, examination);
-
-  const beside = await context.newPage();
-  await beside.goto(PAGES);
-
-  await expectPage(beside, ENGLISH.entry.title);
-  await expect(itemOf(page)).toBeVisible();
 });
 
 /**
@@ -93,9 +74,7 @@ test("a candidate readmitted on a second computer goes on there, and the first s
 }) => {
   const examination = await publishedExamination("nothing");
   await startAttempt(page, examination);
-  const answer = page.getByRole("radio", { name: "Two" });
-  await answer.click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await answerFirst(page);
   await page.getByRole("button", { name: "Highlight", exact: true }).click();
   await expect(page.getByRole("application")).toBeFocused();
   await page.keyboard.press("ArrowRight");

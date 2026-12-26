@@ -1,5 +1,7 @@
 import type { RemainingTime } from "@provatia/kernel-client";
 
+import type { QuestionNumbers } from "../locales/locale.js";
+
 /** The seconds of a minute. */
 export const MINUTE_SECONDS = 60;
 
@@ -37,9 +39,22 @@ export function isWithinWarning(
   );
 }
 
-/** The name the candidate knows `unit` by: its title, else its identifier. */
-export function unitName(unit: RemainingTime): string {
-  return unit.title ?? unit.identifier;
+/**
+ * What the candidate knows a question by: its numbers, or its title where it
+ * stands for none.
+ */
+export type Place = QuestionNumbers | string;
+
+/**
+ * What the candidate knows `unit` by: the item on screen by its `place`, since
+ * the title of a question may tell the answer, and any other by its title, else
+ * its identifier.
+ */
+export function unitPlace(
+  { unit, title, identifier }: RemainingTime,
+  place: Place | undefined,
+): Place {
+  return (unit === "item" ? place : title) ?? identifier;
 }
 
 /** A time left that ends something: a part of the test, or all of it. */
@@ -49,8 +64,8 @@ export interface Limit {
    * the whole test.
    */
   readonly identifier: string | undefined;
-  /** The name of the part, or `undefined` for the whole test. */
-  readonly name: string | undefined;
+  /** What the candidate knows the part by, or `undefined` for the whole test. */
+  readonly place: Place | undefined;
   readonly seconds: number;
 }
 
@@ -59,11 +74,13 @@ export interface Limit {
  * test's time or with its delivery, whichever is first, so that the later of
  * the two never comes; and neither does that of a part that lasts longer than
  * what holds it. Those of the parts come first, the innermost before the
- * others, and that of the whole test last.
+ * others, and that of the whole test last. The item on screen is known by its
+ * `place`.
  */
 export function limitsShown(
   timers: readonly RemainingTime[],
   deliveryEnd: number | undefined,
+  place?: Place,
 ): Limit[] {
   const whole = Math.min(
     deliveryEnd ?? Infinity,
@@ -72,14 +89,14 @@ export function limitsShown(
   const limits: Limit[] =
     whole === Infinity
       ? []
-      : [{ identifier: undefined, name: undefined, seconds: whole }];
+      : [{ identifier: undefined, place: undefined, seconds: whole }];
   for (const timer of timers) {
     if (
       timer.unit !== "test" &&
       timer.seconds < (limits[0]?.seconds ?? Infinity)
     ) {
       const { identifier, seconds } = timer;
-      limits.unshift({ identifier, name: unitName(timer), seconds });
+      limits.unshift({ identifier, place: unitPlace(timer, place), seconds });
     }
   }
   return limits;

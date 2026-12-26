@@ -47,16 +47,29 @@ export function useScores() {
   });
   const bound = (value: number | undefined) =>
     value === undefined ? undefined : number.format(value);
+  /** How a score that may reach 1,000 is written, between the texts around. */
+  const thousands = (
+    before: string,
+    { number_type: type, maximum = Infinity }: NeededScore,
+    after = "",
+  ) =>
+    maximum < THOUSAND
+      ? ""
+      : `${before}${words.thousandsRule(type === "integer")}${after}`;
   return {
     /** A score, or nothing for a candidate without one. */
     written: (score: number | null | undefined) =>
       typeof score === "number" ? number.format(score) : "",
     /** What a field asks for. */
-    ruleOf: ({ number_type: type, minimum, maximum }: NeededScore) =>
-      results.engine.rule(type === "integer", bound(minimum), bound(maximum)),
+    ruleOf: (needed: NeededScore) => {
+      const { number_type: type, minimum, maximum } = needed;
+      return `${results.engine.rule(type === "integer", bound(minimum), bound(maximum))}${thousands(" ", needed, ".")}`;
+    },
     /** What may stand in the column of a list. */
-    listRuleOf: ({ number_type: type, minimum, maximum }: NeededScore) =>
-      words.list.scoreRule(type === "integer", bound(minimum), bound(maximum)),
+    listRuleOf: (needed: NeededScore) => {
+      const { number_type: type, minimum, maximum } = needed;
+      return `${words.list.scoreRule(type === "integer", bound(minimum), bound(maximum))}${thousands(". ", needed)}`;
+    },
     /** Its name with its range. */
     withinOf: (needed: NeededScore) =>
       words.scoreWithin(

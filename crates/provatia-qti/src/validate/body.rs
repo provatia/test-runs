@@ -1,7 +1,7 @@
-//! The checks of an item's content: each part of its body, its modal
-//! feedback, and its catalogs, by what it is and by what stands around it,
-//! and the variables that feedback, template content, choices, and printed
-//! variables name, as they do in a shared stimulus.
+//! The checks of content: each part of an item's body and of its catalogs, by
+//! what it is and by what stands around it, and in every document the
+//! variables that feedback, template content, choices, and printed variables
+//! name, and that no interaction stands where nobody answers it.
 
 use std::collections::HashMap;
 use std::{iter, mem};
@@ -43,8 +43,13 @@ pub(super) fn check(report: &mut Report<'_>, item: &AssessmentItem, variables: &
     if let Some(body) = &item.item_body {
         content.check(&body.content, None);
     }
-    content.check(&item.modal_feedbacks, None);
     content.check(&item.catalog_info, None);
+    unanswered(
+        report,
+        variables,
+        "a qti-modal-feedback",
+        &item.modal_feedbacks,
+    );
 }
 
 /// The content of an item while it is checked.
@@ -94,47 +99,25 @@ impl<'m> Content<'_, '_, 'm> {
         self.choices = choices_around;
     }
 
-    /// Reports the part `placed` where it may not stand: a gap, which "must
-    /// only appear within a 'gapMatchInteraction'" (QTI 3.0.1 information
-    /// model, section 5.55), and a hottext, which "is used within the content
-    /// of an hotTextInteraction" (section 5.65), outside; and an interaction
-    /// inside another (interpretation INT-014), or in feedback: "A feedback
-    /// element that forms part of a Non-adaptive Item must not contain an
-    /// interaction object, either directly or indirectly" (section 5.49).
+    /// Reports the part `placed` where it may not stand: a gap or a hottext
+    /// outside its interaction, and an interaction inside another
+    /// (interpretation INT-014), in a rubric block, a card (interpretation
+    /// INT-138), or the feedback of an item that is not adaptive.
     fn place(&mut self, placed: &Placed<'_, 'm>) {
-        let held = match placed.part {
-            BodyPart::Gap(gap) => Some(("qti-gap", gap.location, InteractionKind::GapMatch)),
-            BodyPart::Hottext(hottext) => {
-                Some(("qti-hottext", hottext.location, InteractionKind::Hottext))
-            }
-            _ => None,
-        };
-        if let Some((element, location, holder)) = held
-            && placed
-                .around()
-                .all(|part| part.interaction_kind() != Some(holder))
-        {
-            self.report
-                .at(&location, format!("{element} must be inside a {holder}"));
-        }
+        outside(self.report, placed.part, placed.around());
         let Some((kind, location)) = interaction_of(placed.part) else {
             return;
         };
-        let feedback = placed.around().filter_map(|part| match part {
-            BodyPart::FeedbackBlock(feedback) => Some(feedback),
+        let holder = placed.around().find_map(|part| match part {
+            BodyPart::RubricBlock(_) => Some("a qti-rubric-block"),
+            BodyPart::Card(_) => Some("a qti-card"),
+            BodyPart::FeedbackBlock(_) | BodyPart::FeedbackInline(_) if !self.is_adaptive => {
+                Some("the feedback of an item that is not adaptive")
+            }
             _ => None,
         });
-        if !self.is_adaptive
-            && let Some(outermost) = feedback.last()
-        {
-            let block = self.report.position(&outermost.location);
-            self.report.at(
-                &location,
-                format!(
-                    "{kind} is inside the qti-feedback-block at {block}; feedback of an item that \
-                     is not adaptive must not contain an interaction"
-                ),
-            );
+        if let Some(holder) = holder {
+            unanswerable(self.report, kind, &location, holder);
         }
         if let Some(outermost) = placed.around().filter_map(BodyPart::interaction).last() {
             let at = self.report.position(&outermost.location);
@@ -150,6 +133,53 @@ impl<'m> Content<'_, '_, 'm> {
     }
 }
 
+/// Reports `part` where it is a gap, which "must only appear within a
+/// 'gapMatchInteraction'" (QTI 3.0.1 information model, section 5.55), or a
+/// hottext, which "is used within the content of an hotTextInteraction"
+/// (section 5.65), and none of the parts `around` it is that interaction.
+fn outside<'m>(
+    report: &mut Report<'_>,
+    part: BodyPart<'m>,
+    mut around: impl Iterator<Item = BodyPart<'m>>,
+) {
+    let (element, location, holder) = match part {
+        BodyPart::Gap(gap) => ("qti-gap", gap.location, InteractionKind::GapMatch),
+        BodyPart::Hottext(hottext) => ("qti-hottext", hottext.location, InteractionKind::Hottext),
+        _ => return,
+    };
+    if around.all(|part| part.interaction_kind() != Some(holder)) {
+        report.at(&location, format!("{element} must be inside a {holder}"));
+    }
+}
+
+/// Reports the interaction of `kind` at `location`, which `holder` holds,
+/// where no candidate answers it, or not every one.
+fn unanswerable(report: &mut Report<'_>, kind: InteractionKind, location: &Location, holder: &str) {
+    report.at(
+        location,
+        format!("{kind} is inside {holder}, which must not contain an interaction"),
+    );
+}
+
+/// Checks `node`, content of `holder` that takes no answer, and all it
+/// holds: the variables it names, as `variables` declares them, and that it
+/// holds no interaction, gap, or hottext.
+pub(super) fn unanswered(
+    report: &mut Report<'_>,
+    variables: &impl Scope,
+    holder: &str,
+    node: &dyn Walk,
+) {
+    if let Some(part) = node.part() {
+        if let Some((kind, location)) = interaction_of(part) {
+            return unanswerable(report, kind, &location, holder);
+        }
+        outside(report, part, iter::empty());
+        references(report, variables, part);
+    }
+    node.children(&mut |child| unanswered(report, variables, holder, child));
+}
+
 /// The kind of the interaction that `part` is, as the model or a custom
 /// interaction's content kept as written holds it, and where it was read
 /// from.
@@ -163,10 +193,11 @@ fn interaction_of(part: BodyPart<'_>) -> Option<(InteractionKind, Location)> {
 }
 
 /// Checks a shared stimulus whose model could be built, whatever reading
-/// reported: its content names no variable (interpretation INT-131).
+/// reported: its content names no variable (interpretation INT-131) and
+/// holds no interaction (interpretation INT-138).
 pub(crate) fn stimulus(reporter: &mut Reporter, stimulus: &AssessmentStimulus, root: Position) {
     let mut report = Report::new(reporter, root);
-    stimulus.walk(&mut |part| references(&mut report, &NoVariables, part));
+    unanswered(&mut report, &NoVariables, "a shared stimulus", stimulus);
 }
 
 /// What the content of a shared stimulus may name: nothing, since a
@@ -211,7 +242,7 @@ fn printed_variable(report: &mut Report<'_>, scope: &impl Scope, printed: &Print
 /// template content and a choice that template content shows or hides a
 /// template variable, and a printed variable an outcome or a template
 /// variable.
-pub(super) fn references(report: &mut Report<'_>, variables: &impl Scope, part: BodyPart<'_>) {
+fn references(report: &mut Report<'_>, variables: &impl Scope, part: BodyPart<'_>) {
     let (element, identifier, location, wanted) = match part {
         BodyPart::FeedbackBlock(feedback) => (
             "qti-feedback-block",
@@ -380,12 +411,96 @@ mod tests {
         assert_eq!(
             diagnostics(AssessmentItem::read, &document),
             [
-                "8:4: qti-text-entry-interaction is inside the qti-feedback-block at 7:1; feedback of an item that is not adaptive must not contain an interaction",
-                "9:4: qti-text-entry-interaction is inside the qti-feedback-block at 8:141; feedback of an item that is not adaptive must not contain an interaction",
+                "8:4: qti-text-entry-interaction is inside the feedback of an item that is not adaptive, which must not contain an interaction",
+                "9:4: qti-text-entry-interaction is inside the feedback of an item that is not adaptive, which must not contain an interaction",
             ]
         );
         let adaptive = document.replace("time-dependent", "adaptive=\"true\" time-dependent");
         AssessmentItem::read(&adaptive).expect("an adaptive item asks in its feedback");
+    }
+
+    /// The content of an item that an item body does not show, or not to
+    /// every candidate, holds no interaction, however deep; nor does the
+    /// feedback within a line of an item that is not adaptive.
+    ///
+    /// The test of interpretation INT-138 of the conformance suite.
+    /// qti/content-model#Interaction in a rubric block
+    /// qti/content-model#Interaction in modal feedback
+    #[test]
+    fn an_interaction_stands_where_every_candidate_answers() {
+        let declarations = "<qti-response-declaration identifier=\"WORD\" cardinality=\"single\" base-type=\"string\"/><qti-outcome-declaration identifier=\"SHOWN\" cardinality=\"single\" base-type=\"identifier\"/>";
+        let entry = "\n<p><b><qti-text-entry-interaction response-identifier=\"WORD\"/></b></p>";
+        let content = format!("<qti-content-body>{entry}</qti-content-body>");
+        let catalog = format!(
+            "<qti-catalog-info><qti-catalog id=\"c\"><qti-card support=\"spoken\"><qti-html-content>{entry}</qti-html-content></qti-card></qti-catalog></qti-catalog-info>"
+        );
+        let shown = "outcome-identifier=\"SHOWN\" identifier=\"A\"";
+        let rubric = |content: &str| {
+            format!(
+                "<qti-rubric-block use=\"scoring\" view=\"scorer\">{content}</qti-rubric-block>"
+            )
+        };
+        let modal = |content: &str| {
+            format!("<qti-modal-feedback {shown} show-hide=\"show\">{content}</qti-modal-feedback>")
+        };
+        let inline = format!(
+            "<p><qti-feedback-inline {shown}><b>\n   <qti-text-entry-interaction response-identifier=\"WORD\"/></b></qti-feedback-inline></p>"
+        );
+        let cases = [
+            (rubric(&content), String::new(), "a qti-rubric-block"),
+            (
+                rubric(&format!("<qti-content-body/>{catalog}")),
+                String::new(),
+                "a qti-card",
+            ),
+            (
+                inline,
+                String::new(),
+                "the feedback of an item that is not adaptive",
+            ),
+            (String::new(), modal(&content), "a qti-modal-feedback"),
+            (
+                String::new(),
+                modal(&format!("<qti-content-body/>{catalog}")),
+                "a qti-modal-feedback",
+            ),
+            (String::new(), catalog, "a qti-card"),
+        ];
+        for (body, after, holder) in cases {
+            let line = if body.is_empty() { 8 } else { 6 };
+            let column = if body.contains("inline") { 4 } else { 7 };
+            assert_eq!(
+                diagnostics(
+                    AssessmentItem::read,
+                    &item_document(declarations, &body, &after)
+                ),
+                [format!(
+                    "{line}:{column}: qti-text-entry-interaction is inside {holder}, which must not contain an interaction"
+                )]
+            );
+        }
+    }
+
+    /// The test of interpretation INT-138 of the conformance suite.
+    /// qti/content-model#Interaction in a shared stimulus
+    #[test]
+    fn a_shared_stimulus_asks_nothing() {
+        let asks = "<div><qti-choice-interaction response-identifier=\"A\"><qti-simple-choice identifier=\"P\">p</qti-simple-choice></qti-choice-interaction></div>\n<p><qti-inline-choice-interaction response-identifier=\"B\"><qti-inline-choice identifier=\"P\">p</qti-inline-choice></qti-inline-choice-interaction></p>\n<p><qti-gap identifier=\"G\"/><qti-hottext identifier=\"H\">h</qti-hottext></p>";
+        let stimulus = format!(
+            "<qti-assessment-stimulus xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"s\" title=\"t\"><qti-stimulus-body>\n{asks}</qti-stimulus-body><qti-catalog-info><qti-catalog id=\"c\"><qti-card support=\"spoken\"><qti-html-content>\n{asks}</qti-html-content></qti-card></qti-catalog></qti-catalog-info></qti-assessment-stimulus>"
+        );
+        let expected: Vec<String> = [2, 5]
+            .into_iter()
+            .flat_map(|line| {
+                [
+                    format!("{line}:6: qti-choice-interaction is inside a shared stimulus, which must not contain an interaction"),
+                    format!("{}:4: qti-inline-choice-interaction is inside a shared stimulus, which must not contain an interaction", line + 1),
+                    format!("{}:4: qti-gap must be inside a qti-gap-match-interaction", line + 2),
+                    format!("{}:29: qti-hottext must be inside a qti-hottext-interaction", line + 2),
+                ]
+            })
+            .collect();
+        assert_eq!(diagnostics(AssessmentStimulus::read, &stimulus), expected);
     }
 
     /// qti/content-model#Gap outside a gap match interaction

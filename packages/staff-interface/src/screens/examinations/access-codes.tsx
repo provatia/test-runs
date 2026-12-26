@@ -129,7 +129,7 @@ function Codes({
   return (
     <>
       <RefusalNotice refusal={replacing.refusal} isOfRows />
-      {codes.length < 10 ? null : (
+      {codes.length < 10 && sought === "" ? null : (
         <SearchField
           label={strings.findPerson}
           sought={sought}

@@ -1,6 +1,6 @@
 {
-  "title": "Items of a test that share a stimulus each resolve their reference to the one stimulus, whose own files resolve relative to it",
-  "features": ["P-11", "I-4", "I-6"],
+  "title": "Items of a test that share a stimulus each resolve their reference to the one stimulus, whose own image resolves relative to it",
+  "features": ["P-11", "I-4"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",
@@ -33,7 +33,6 @@
         "path": "passages/neptune.xml",
         "identifier": "neptune-passage",
         "references": {
-          "styles/passage.css": "passages/styles/passage.css",
           "images/neptune.svg": "passages/images/neptune.svg"
         }
       },

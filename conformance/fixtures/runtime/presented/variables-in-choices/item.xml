@@ -12,6 +12,7 @@
   </qti-template-declaration>
   <qti-item-body>
     <qti-gap-match-interaction response-identifier="GAPS">
+      <qti-prompt>Complete the sentence.</qti-prompt>
       <qti-gap-text id="gap-text" identifier="A" match-max="1"><qti-printed-variable identifier="APPLES"/> apples</qti-gap-text>
       <qti-gap-text identifier="B" match-max="1">no apples</qti-gap-text>
       <p>A full box holds <qti-gap identifier="G"/>.</p>

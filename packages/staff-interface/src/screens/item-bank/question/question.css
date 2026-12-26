@@ -1,4 +1,8 @@
 /* The screen of a question: its lines, and what is done with it. */
+.staff-question-fields[hidden] {
+  display: none;
+}
+
 .staff-question-lines {
   display: flex;
   flex-direction: column;
@@ -183,7 +187,7 @@ li .staff-section:last-child > div > .staff-setting:last-child {
   border-block-end: 0;
 }
 
-.staff-question-film {
+.staff-question-video {
   max-width: 100%;
   max-height: calc(8 * var(--provatia-semantic-size-target));
 }

@@ -24,6 +24,7 @@ macro_rules! from_attempts_at_position {
 }
 
 mod accommodations;
+pub(crate) mod annulment;
 pub(crate) mod authentication;
 pub(crate) mod breaks;
 pub(crate) mod bulk_jobs;

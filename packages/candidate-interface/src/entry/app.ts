@@ -37,15 +37,8 @@ import { nameDocument } from "../page/title.ts";
 import { UNSEEN } from "../page/unseen.ts";
 import type { EnteredPages } from "./accepted-code/drawing.ts";
 import * as endpoints from "./api.ts";
-import {
-  askAgain,
-  enter,
-  ENTRY_TOKEN_KEY,
-  retry,
-  start,
-  wayOf,
-} from "./flow.ts";
-import { entryPage, messagePage } from "./pages.ts";
+import { enter, ENTRY_TOKEN_KEY, retry, start, wayOf } from "./flow.ts";
+import { entryPage, loading, messagePage } from "./pages.ts";
 import type { EnteredView, View } from "./views.ts";
 
 /** The pages of a candidate whose code is accepted, and their locale. */
@@ -54,21 +47,14 @@ interface Entered {
   readonly locale: Locale;
 }
 
-/** The pages {@link Entered} shows. */
-const ENTERED_PAGES: Readonly<Record<EnteredView["page"], true>> = {
-  attempt: true,
-  end: true,
-  report: true,
-  result: true,
-  review: true,
-  serviceSuspended: true,
-  start: true,
-  waiting: true,
-};
+/** The pages that the first load shows, and not {@link Entered}. */
+const FIRST_PAGES: Readonly<
+  Record<Exclude<View["page"], EnteredView["page"]>, true>
+> = { entry: true, reading: true, unanswered: true };
 
 /** Whether `view` is a page of a candidate whose code is accepted. */
 function isEntered(view: View): view is EnteredView {
-  return view.page in ENTERED_PAGES;
+  return !(view.page in FIRST_PAGES);
 }
 
 /**
@@ -217,9 +203,7 @@ class ProvatiaCandidate extends LitElement {
     schedule: whenShownAfter,
     storage: this.#storage,
     show: (view, interfaceLanguages) => {
-      if (view.page === "elsewhere") {
-        this.#entered?.pages.forget();
-      } else if (view.page === "entry") {
+      if (view.page === "entry") {
         this.#entered?.pages.forgetVolume();
       }
       void this.#show(view, this.#chosenLanguage(interfaceLanguages));
@@ -480,16 +464,6 @@ class ProvatiaCandidate extends LitElement {
       : strings[view.page === "reading" ? "entry" : view.page].title;
   }
 
-  /** A message with the control that leads back to the entry page. */
-  #mayEnterAgain(title: string, explanation: string) {
-    return html`<main>
-      ${messagePage(title, [explanation], {
-        label: this.#locale.strings.toEntry,
-        onPress: () => askAgain(this.#way),
-      })}
-    </main>`;
-  }
-
   /** The page shown. */
   #page() {
     const { strings } = this.#locale;
@@ -499,29 +473,13 @@ class ProvatiaCandidate extends LitElement {
     }
     switch (view.page) {
       case "reading":
-        return html`<main>
-          <p class="beside late" role="status">${strings.reading}</p>
-        </main>`;
+        return html`<main>${loading(strings)}</main>`;
       case "entry":
         return html`<main>
           ${entryPage(this.#locale, view, this.#openedWith, (typed) => {
             void enter(this.#way, typed);
           })}
         </main>`;
-      case "admissionOver":
-      case "refused":
-      case "waitingElsewhere":
-        return this.#mayEnterAgain(
-          strings[view.page].title,
-          strings[view.page].explanation,
-        );
-      case "closed":
-        return this.#mayEnterAgain(
-          strings.closed.title,
-          view.candidatesRead === "nothing"
-            ? strings.closed.notShown
-            : strings.closed.notReleased,
-        );
       case "unanswered":
         return html`<main>
           ${messagePage(
@@ -533,10 +491,6 @@ class ProvatiaCandidate extends LitElement {
             },
           )}
         </main>`;
-      default: {
-        const { title, explanation } = strings[view.page];
-        return html`<main>${messagePage(title, [explanation])}</main>`;
-      }
     }
   }
 

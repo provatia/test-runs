@@ -7,7 +7,7 @@ use std::iter;
 use provatia_authoring::references::{item_ref, section_ref, unused};
 use provatia_kernel_client::PlacedItem;
 use provatia_qti::content::{
-    CommonAttributes, DefinedRubricUse, FlowStatic, RubricUse, TestRubricBlock,
+    CommonAttributes, DefinedRubricUse, Direction, FlowStatic, RubricUse, TestRubricBlock,
 };
 use provatia_qti::expression::{
     BinaryOperator, Expression, ItemSubset, OutcomeBound, RoundTo, RoundingMode, TestVariables,
@@ -21,6 +21,7 @@ use provatia_qti::{
 };
 use reqwest::Url;
 
+use super::paper_points::maximum;
 use super::{
     Assembly, AssemblyPart, AssemblySection, ExplanationsShown, NavigationMode, PartSection, Rules,
     ScoreScale, ShownEach,
@@ -47,7 +48,7 @@ pub struct PlacedSet {
 }
 
 /// How many items each section of `assembly` has, and how many of them each
-/// attempt presents where it selects among them, in order; `sets` are its
+/// attempt presents where these are not all, in order; `sets` are its
 /// question sets, in order.
 ///
 /// # Panics
@@ -56,20 +57,24 @@ pub struct PlacedSet {
 pub(super) fn extents(
     assembly: &Assembly,
     sets: &[PlacedSet],
-) -> impl Iterator<Item = (usize, Option<i32>)> {
+) -> impl Iterator<Item = (usize, Option<usize>)> {
     let mut sets = sets.iter().map(|set| &set.stored.question_set);
-    assembly.sections().map(move |section| match section {
-        PartSection::Stated(section) => (section.items.len(), section.select),
-        PartSection::QuestionSet(_) => {
-            let set = sets.next().expect("each question set is placed");
-            (set.items.len(), set.select)
-        }
+    assembly.sections().map(move |section| {
+        let (items, select) = match section {
+            PartSection::Stated(section) => (section.items.len(), section.select),
+            PartSection::QuestionSet(_) => {
+                let set = sets.next().expect("each question set is placed");
+                (set.items.len(), set.select)
+            }
+        };
+        let select = select.and_then(|select| usize::try_from(select).ok());
+        (items, select.filter(|select| *select < items))
     })
 }
 
-/// The maxima that the scores of a test declare: each the sum of its items'
-/// where every one of them declares one, and none where a section selects
-/// among them; or 100 of a score out of 100.
+/// The maxima that the scores of a test declare: each the most points to reach,
+/// where these are the same for every candidate and every item declares its
+/// own; or 100 of a score out of 100.
 #[derive(Debug)]
 pub struct Maxima {
     /// The test's.
@@ -99,7 +104,7 @@ impl Maxima {
                     .iter()
                     .map(|_| {
                         let (count, select) = extents.next().expect("each section has one");
-                        sum(items.by_ref().take(count)).filter(|_| select.is_none())
+                        maximum(items.by_ref().take(count), select)
                     })
                     .collect();
                 (sum(sections.iter().copied()), sections)
@@ -195,8 +200,8 @@ impl TopicScores {
 
     /// The declaration and the rule of each score: those of the topics, each
     /// with the categories of its items in `categories`, of which the first
-    /// names its outcome, then that of the items
-    /// without a topic, whose outcome is `without`.
+    /// names its outcome, then that of the items without a topic, whose
+    /// outcome is `without`.
     fn declared<'a>(
         &'a self,
         categories: &'a [Vec<Identifier>],
@@ -236,24 +241,23 @@ impl TopicScores {
     }
 }
 
-/// The document of the test `identifier` assembled from `assembly`, whose
-/// test parts and sections have their QTI identifiers
-/// ([`Assembly::identify`]), at the top of a root that holds the assembly's
-/// items as `placed` and its question sets as `sets`, each in its order, and
-/// whose scores have the maxima `maxima`. Its item references are numbered in order, as `I1` is the first,
-/// skipping the identifiers of test parts and sections. Its outcome [`SCORE`], and the outcome named
-/// by each test part and section, is the sum of those of the items
-/// presented in it, declared for the view `candidate` where the assembly
-/// lets candidates read it, with its label as its `interpretation`
-/// (interpretation INT-102 of the conformance suite). A score out of 100 is
-/// computed of the test's sum alone. Where the assembly
-/// states least scores, its outcome [`PASS`] says whether every score with one
-/// reaches it. Where the assembly states scores
-/// by topic, given as `topics`, each item reference names its topic as its
-/// category, by which their outcomes, after all others, are summed; an item
-/// of a question set is summed by the category it has there. Each
-/// test part lets the review show solutions and feedback, unless its rules
-/// state otherwise.
+/// The document of the test `identifier` assembled from `assembly`, whose test
+/// parts and sections have their QTI identifiers ([`Assembly::identify`]), at
+/// the top of a root that holds the assembly's items as `placed` and its
+/// question sets as `sets`, each in its order, and whose scores have the
+/// maxima `maxima`. Its item references are numbered in order, as `I1` is the
+/// first, skipping the identifiers of test parts and sections. Its outcome
+/// [`SCORE`], and the outcome named by each test part and section, is the sum
+/// of those of the items presented in it, declared for the view `candidate`
+/// where the assembly lets candidates read it, with its label as its
+/// `interpretation` (interpretation INT-102 of the conformance suite). A score
+/// out of 100 is computed of the test's sum alone. Where the assembly states
+/// least scores, its outcome [`PASS`] says whether every score with one
+/// reaches it. Where the assembly states scores by topic, given as `topics`,
+/// each item reference names its topic as its category, by which their
+/// outcomes, after all others, are summed; an item of a question set is summed
+/// by the category it has there. Each test part lets the review show solutions
+/// and feedback, unless its rules state otherwise.
 ///
 /// # Panics
 ///
@@ -480,12 +484,16 @@ fn time_limits(greatest: Option<i32>, least: Option<i32>) -> Option<TimeLimits> 
     })
 }
 
-/// The block that shows the text `stated` to candidates, if it is stated.
+/// The block that shows the text `stated` to candidates, if it is stated: it
+/// runs as its first letter is written, since no language is stated with it.
 fn instructions(stated: Option<&str>) -> Vec<TestRubricBlock> {
     let block = stated.map(|markup| TestRubricBlock {
         rubric_use: Some(RubricUse::Defined(DefinedRubricUse::Instructions)),
         view: Views(vec![View::Candidate]),
-        attributes: CommonAttributes::default(),
+        attributes: CommonAttributes {
+            dir: Some(Direction::Auto),
+            ..CommonAttributes::default()
+        },
         stylesheets: Vec::new(),
         content_body: FlowStatic::read_all(markup)
             .expect("the instructions of an assembly are a text of a question"),
@@ -536,10 +544,11 @@ fn score_declaration(
 }
 
 /// The declaration of the outcome [`PASS`], which candidates read by
-/// `label`.
+/// `label`, or in their own language without one.
 fn pass_declaration(label: Option<&str>) -> OutcomeDeclaration {
     OutcomeDeclaration {
         base_type: Some(BaseType::Boolean),
+        view: Some(Views(vec![View::Candidate])),
         ..score_declaration(Identifier::from_static(PASS), None, label)
     }
 }

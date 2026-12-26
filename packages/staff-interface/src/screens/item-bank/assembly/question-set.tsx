@@ -2,11 +2,7 @@
  * The screens that make a question set, items that several tests hold
  * together, and change one, which its next version then is.
  */
-import type {
-  ItemsOfQuestionSet,
-  ListedContent,
-  QuestionSetVersion,
-} from "@provatia/platform-client";
+import type { QuestionSetVersion } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
@@ -20,6 +16,7 @@ import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useNavigate } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
+import { type Contents, useListed } from "../listed.ts";
 import { useContents } from "./contents.ts";
 import {
   asChangeOf,
@@ -32,7 +29,7 @@ import {
 } from "./draft.ts";
 import { GivenFields } from "./given.tsx";
 import { InstructionsField } from "./instructions.tsx";
-import { ItemsEditor } from "./items.tsx";
+import { ItemsEditor, useItemMoves } from "./items.tsx";
 import { NO_MEMBERS, refusedMembers, refusedPointers } from "./refused.ts";
 import { questionSetOf, sectionOfStored } from "./request.ts";
 import { saidOfSection } from "./said.ts";
@@ -41,7 +38,7 @@ import { saidOfSection } from "./said.ts";
 const NEW = "question set";
 
 /** The items of a new set, none of which is read before it is found. */
-const NO_ITEMS: readonly ListedContent[] = [];
+const NO_ITEMS: Contents = new Map();
 
 /** The pointer in a request of a test of what {@link draftOfSet} makes. */
 const SECTION = "/parts/0/sections/0";
@@ -69,7 +66,7 @@ function QuestionSetEditor({
   /** The set the author starts from, as {@link draftOfSet} gives it. */
   readonly initial: Draft;
   /** The items of it, as the item bank lists them. */
-  readonly known: readonly ListedContent[];
+  readonly known: Contents;
   readonly submitLabel: string;
 }): ReactNode {
   const { assembly, questionSet: words } = itemBankStrings.useStrings();
@@ -96,10 +93,15 @@ function QuestionSetEditor({
   const items = section?.items;
   const ids = useMemo(() => items?.map(({ item }) => item) ?? [], [items]);
   const taken = useMemo(() => new Set(ids), [ids]);
-  const { contents, add } = useContents(ids, known);
+  const { contents, isOpening, refusal: unread, add } = useContents(ids, known);
   const typed = section?.title.trim() ?? "";
   const name = typed === "" ? words.unnamed : typed;
   const sectionNames = useMemo(() => [{ name, isQuestionSet: false }], [name]);
+  const { arrivalIn, moveItem } = useItemMoves(
+    draft.sections,
+    sectionNames,
+    change,
+  );
   const pointers = useMemo(() => refusedPointers(refusal), [refusal]);
   const refused = useMemo(
     () =>
@@ -109,7 +111,7 @@ function QuestionSetEditor({
       ),
     [pointers, sent],
   );
-  if (section === undefined) {
+  if (section === undefined || isOpening) {
     return null;
   }
   const members = refused.get(section.key) ?? NO_MEMBERS;
@@ -136,6 +138,7 @@ function QuestionSetEditor({
       {changes === undefined ? null : (
         <p className="staff-lead">{assembly.revisePurpose(changes.version)}</p>
       )}
+      <RefusalNotice refusal={unread} />
       <div className="staff-section" inert={isSaving}>
         <div className="staff-form">
           <TextField
@@ -165,12 +168,10 @@ function QuestionSetEditor({
             members.includes("items") ? words.rules.items : undefined
           }
           refusal={refusal}
-          arrival={undefined}
+          arrival={arrivalIn(section.key)}
           onChange={change}
           onFound={add}
-          onItemMoved={(item, _, to) => {
-            change({ kind: "move item", item: item.key, to });
-          }}
+          onItemMoved={moveItem}
         />
         <Details
           label={assembly.itemSettings}
@@ -239,7 +240,7 @@ export function ChangedQuestionSet({ id }: { readonly id: string }): ReactNode {
   const draftKey = `revision ${id}`;
   const path = `/v1/question-sets/${id}`;
   const { value: stored, refusal } = useLoaded<QuestionSetVersion>(path);
-  const named = useLoaded<ItemsOfQuestionSet>(`${path}/items`);
+  const items = useListed(stored?.question_set.items.map(({ item }) => item));
   const initial = useMemo(
     () =>
       stored && {
@@ -254,11 +255,11 @@ export function ChangedQuestionSet({ id }: { readonly id: string }): ReactNode {
   };
   return stored === undefined ||
     initial === undefined ||
-    named.value === undefined ? (
+    items.value === undefined ? (
     <UnreadPage
       title={assembly.revise}
       parent={parent}
-      refusal={refusal ?? named.refusal}
+      refusal={refusal ?? items.refusal}
     />
   ) : (
     <Page
@@ -269,7 +270,7 @@ export function ChangedQuestionSet({ id }: { readonly id: string }): ReactNode {
         <QuestionSetEditor
           draftKey={draftKey}
           initial={initial}
-          known={named.value.items}
+          known={items.value}
           submitLabel={assembly.submitRevision(stored.version + 1)}
         />
       </Restorable>

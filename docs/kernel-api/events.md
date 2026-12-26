@@ -35,7 +35,7 @@ A position is opaque, and reveals nothing of other tenants ([Event positions](..
 | `delivery.created` | A delivery is created | The credential | `test`, `test_version`, `state` |
 | `delivery.updated` | A delivery's title, review policy, end, schedule, or keys of Safe Exam Browser change | The credential | `title`, `review_policy`, `ends_at` when the delivery has an end, and `part_schedule` when it has one |
 | `delivery.closed` | A delivery is closed, on request or at its end | The credential, or the kernel at the delivery's end | `state` |
-| `delivery.rescored` | The rescoring of a delivery ends: every completed attempt reflects its replacements, except those skipped and the items [left out](deliveries.md#rescoring-a-delivery) | The kernel | `attempts_skipped`, the number of completed attempts whose stored state could not be re-evaluated |
+| `delivery.rescored` | The rescoring of a delivery ends: every completed attempt reflects its replacements, except those skipped and the items [left out](deliveries.md#rescoring-a-delivery) | The kernel | `attempts_skipped`, the number of completed attempts whose stored state could not be re-evaluated, and `skipped`, the identifiers of the first 1,000 |
 | `delivery.deleted` | A delivery is deleted | The credential | None |
 | `delivery.removed` | The data of a deleted delivery and of its attempts is removed | The kernel | None |
 | `attempt.started` | An attempt is started | The credential | `delivery`, `state` |

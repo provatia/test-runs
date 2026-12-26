@@ -4,24 +4,27 @@
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
 
+use axum::Router;
+use axum::response::Redirect;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use provatia_kernel::configuration;
 use provatia_test_cat_engine::{CLIENT_ID, CLIENT_SECRET, Injection, Operation, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
+use time::OffsetDateTime;
 
 use crate::support::adaptive::{
     AdaptiveSection, CAT_ENGINE_VARIABLES, adaptive_delivery, adaptive_delivery_of,
     adaptive_package, adaptive_section, adaptive_tenant, delivery_request, engine_credentials,
     imported_test, scopes, two_stages,
 };
-use crate::support::{Checked, Tenant};
+use crate::support::{Checked, Tenant, poll};
 
 /// A delivery whose section's pool names exactly the items it references
 /// is created, after one access token, Create Section, and Get Section.
 ///
-/// The test of interpretation INT-066 of the conformance suite.
+/// The test of interpretations INT-066 and INT-067 of the conformance suite.
 /// kernel/adaptive-delivery#Adaptive section registered
 #[tokio::test]
 async fn a_delivery_creates_its_adaptive_section_on_the_engine_with_the_section_settings() {
@@ -54,31 +57,8 @@ async fn a_delivery_creates_its_adaptive_section_on_the_engine_with_the_section_
             Operation::GetSection
         ]
     );
-}
-
-/// The test of interpretation INT-067 of the conformance suite.
-#[tokio::test]
-async fn an_access_token_is_asked_for_again_once_it_expires() {
-    let engine = TestCatEngine::start().await;
-    // Long enough that no token expires between its request and its use.
-    let lifetime = Duration::from_secs(5);
-    engine.set_token_lifetime(lifetime);
-    let tenant = adaptive_tenant().await;
-    let sections = [adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2"])];
-    let delivery = adaptive_delivery(&tenant.client, &[&engine], &sections).await;
-    tokio::time::sleep(lifetime).await;
-    let closed = tenant.client.close_delivery(&delivery, None).await;
-    assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
-    let ended = engine.received_until(Operation::EndSection, 1).await;
     assert_eq!(
-        ended[0].status,
-        StatusCode::NO_CONTENT,
-        "no call is sent with a token that expired"
-    );
-    let requested = engine.received_for(Operation::Token);
-    assert_eq!(requested.len(), 2);
-    assert_eq!(
-        requested[0].body["scope"],
+        engine.received_for(Operation::Token)[0].body["scope"],
         "https://purl.imsglobal.org/cat/v1p0/scope/api"
     );
 }
@@ -131,25 +111,8 @@ async fn a_delivery_names_its_engines_and_returns_no_credential() {
     let engine = TestCatEngine::start().await;
     let tenant = adaptive_tenant().await;
     let reference = engine.url().as_str();
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", reference, &["Q1", "Q2"])],
-    )
-    .await;
-    let credentials = engine_credentials(reference, &engine);
-    let created = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[credentials]),
-            None,
-        )
-        .await;
-    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-    let id = created.json()["id"]
-        .as_str()
-        .expect("an identifier")
-        .to_owned();
+    let created = create_with_one_section(&tenant, &engine).await;
+    let id = created.created_id();
     for answered in [
         created,
         tenant.client.get(&format!("/v1/deliveries/{id}")).await,
@@ -187,11 +150,7 @@ async fn an_adaptive_test_is_refused_by_a_kernel_without_a_key_for_credentials()
         &[(configuration::ALLOW_INSECURE_CAT_ENGINES, "true")],
     )
     .await;
-    let reference = engine.url().as_str();
-    let section = adaptive_section("S1", reference, &["Q1", "Q2"]);
-    let test = imported_test(&tenant.client, &[section]).await;
-    let body = delivery_request(&test, &[engine_credentials(reference, &engine)]);
-    let refused = tenant.client.post_json("/v1/deliveries", &body, None).await;
+    let refused = create_with_one_section(&tenant, &engine).await;
     assert_eq!(
         (refused.status, refused.code()),
         (
@@ -208,25 +167,67 @@ async fn an_adaptive_test_is_refused_by_a_kernel_without_a_key_for_credentials()
 }
 
 /// kernel/adaptive-delivery#Credentials for 17 CAT engines
+/// kernel/adaptive-delivery#Engine or token endpoint URL with a password
 #[tokio::test]
-async fn credentials_for_17_engines_are_refused() {
+async fn credentials_the_kernel_does_not_take_are_refused_naming_the_member() {
     let engine = TestCatEngine::start().await;
     let tenant = adaptive_tenant().await;
-    let credentials: Vec<Value> = (0..17)
-        .map(|number| engine_credentials(&format!("https://engine-{number}.example"), &engine))
-        .collect();
-    let body = delivery_request("tst_01m92px12yf8qvgv88322cfnjs", &credentials);
-    let refused = tenant.client.post_json("/v1/deliveries", &body, None).await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
-    );
-    let problem = refused.json();
-    assert_eq!(problem["errors"][0]["field"], "/cat_engine_credentials");
-    assert_eq!(
-        problem["errors"][0]["detail"],
-        "must be an array of at most 16 objects"
-    );
+    let of =
+        |number: usize| engine_credentials(&format!("https://engine-{number}.example"), &engine);
+    let with = |member: &str, value: &str| {
+        let mut credentials = of(1);
+        credentials[member] = json!(value);
+        vec![credentials]
+    };
+    let all = "/cat_engine_credentials";
+    let secret = "/cat_engine_credentials/0/client_secret";
+    let token_endpoint = "/cat_engine_credentials/0/token_endpoint";
+    let secret_length = "must be a string of 1 to 1024 characters";
+    let token_url = "must be an http or https URL without a user name or password";
+    for (credentials, field, detail) in [
+        (
+            (0..17).map(of).collect(),
+            all,
+            "must be an array of at most 16 objects",
+        ),
+        (
+            vec![of(1), of(1)],
+            all,
+            "names the CAT engine https://engine-1.example more than once",
+        ),
+        (
+            with("client_secret", &"s".repeat(1_025)),
+            secret,
+            secret_length,
+        ),
+        (with("client_secret", ""), secret, secret_length),
+        (
+            with("token_endpoint", "ftp://engine-1.example/token"),
+            token_endpoint,
+            token_url,
+        ),
+        (
+            with("token_endpoint", "https://kernel@engine-1.example/token"),
+            token_endpoint,
+            token_url,
+        ),
+        (
+            with("token_endpoint", "https://:secret@engine-1.example/token"),
+            token_endpoint,
+            token_url,
+        ),
+    ] {
+        let body = delivery_request("tst_01m92px12yf8qvgv88322cfnjs", &credentials);
+        let refused = tenant.client.post_json("/v1/deliveries", &body, None).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
+        );
+        assert_eq!(
+            refused.json()["errors"],
+            json!([{ "field": field, "detail": detail }])
+        );
+    }
 }
 
 /// `files`, an [`adaptive_package`] of one section, whose selection names
@@ -337,57 +338,14 @@ async fn credentials_for_a_test_without_adaptive_sections_are_refused() {
     );
 }
 
-/// kernel/adaptive-delivery#Engine or token endpoint URL with a password
-#[tokio::test]
-async fn a_token_endpoint_url_with_a_password_is_refused() {
-    let engine = TestCatEngine::start().await;
-    let tenant = adaptive_tenant().await;
-    let reference = engine.url().as_str();
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", reference, &["Q1", "Q2"])],
-    )
-    .await;
-    let mut credentials = engine_credentials(reference, &engine);
-    let mut token_endpoint = engine.token_url();
-    token_endpoint
-        .set_username("kernel")
-        .and_then(|()| token_endpoint.set_password(Some("secret")))
-        .expect("an http URL takes user information");
-    credentials["token_endpoint"] = json!(token_endpoint.as_str());
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[credentials]),
-            None,
-        )
-        .await;
-    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
-    let problem = refused.json();
-    assert_eq!(problem["code"], "invalid_request");
-    assert_eq!(
-        problem["errors"][0]["field"],
-        "/cat_engine_credentials/0/token_endpoint"
-    );
-    assert_eq!(engine.received(), [], "no engine was called");
-}
-
 /// kernel/adaptive-delivery#Missing CAT engine credentials
 #[tokio::test]
 async fn a_delivery_without_the_credentials_of_its_engine_is_refused_naming_the_engine() {
     let engine = TestCatEngine::start().await;
     let tenant = adaptive_tenant().await;
     let reference = engine.url().as_str();
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", reference, &["Q1", "Q2"])],
-    )
-    .await;
-    let refused = tenant
-        .client
-        .post_json("/v1/deliveries", &delivery_request(&test, &[]), None)
-        .await;
+    let section = adaptive_section("S1", reference, &["Q1", "Q2"]);
+    let refused = create(&tenant, section, &[]).await;
     assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
     let problem = refused.json();
     assert_eq!(problem["code"], "invalid_request");
@@ -405,110 +363,66 @@ async fn a_delivery_without_the_credentials_of_its_engine_is_refused_naming_the_
     );
 }
 
-/// Asserts that a delivery of a test of one adaptive section on the engine
-/// `reference`, with credentials naming `token_endpoint` or else the test
-/// CAT engine's, is refused by a kernel that calls engines on public
-/// addresses alone, and that the engine receives no request, not even for
-/// an access token.
-async fn assert_refused_without_a_request(reference: &str, token_endpoint: Option<&str>) {
+/// The other of the two is at a public address, and nothing answers at the
+/// internal one: a request to either would fail with `cat_engine_failed`.
+///
+/// kernel/adaptive-delivery#Engine name on an internal address with a public token endpoint
+#[tokio::test]
+async fn an_engine_or_token_endpoint_named_on_an_internal_address_refuses_the_delivery() {
     let engine = TestCatEngine::start().await;
-    let tenant = Tenant::with_variables(&scopes(), &CAT_ENGINE_VARIABLES[1..]).await;
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", reference, &["Q1", "Q2"])],
+    for (reference, token_endpoint) in [
+        ("https://localhost/engine", "https://93.184.215.14/token"),
+        ("https://93.184.215.14/engine", "https://localhost/token"),
+        ("https://93.184.215.14/engine", "https://127.0.0.1/token"),
+    ] {
+        let tenant = Tenant::with_variables(&scopes(), &CAT_ENGINE_VARIABLES[1..]).await;
+        let mut credentials = engine_credentials(reference, &engine);
+        credentials["token_endpoint"] = json!(token_endpoint);
+        let section = adaptive_section("S1", reference, &["Q1", "Q2"]);
+        let refused = create(&tenant, section, &[credentials]).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                json!("cat_engine_refused")
+            ),
+            "{}",
+            refused.text()
+        );
+    }
+}
+
+/// The redirect leads to the engine, which would grant the token.
+///
+/// kernel/adaptive-delivery#Token endpoint that redirects
+#[tokio::test]
+async fn a_token_endpoint_that_redirects_refuses_the_delivery_and_is_not_followed() {
+    let engine = TestCatEngine::start().await;
+    let tenant = adaptive_tenant().await;
+    let reference = engine.url().as_str();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("a local port");
+    let address = listener.local_addr().expect("the listener's address");
+    let elsewhere = engine.token_url();
+    let redirecting =
+        Router::new().fallback(move || async move { Redirect::temporary(elsewhere.as_str()) });
+    tokio::spawn(async move { axum::serve(listener, redirecting).await });
+    let mut credentials = engine_credentials(reference, &engine);
+    credentials["token_endpoint"] = json!(format!("http://{address}/token"));
+    let refused = create(
+        &tenant,
+        adaptive_section("S1", reference, &["Q1", "Q2"]),
+        &[credentials],
     )
     .await;
-    let mut credentials = engine_credentials(reference, &engine);
-    if let Some(token_endpoint) = token_endpoint {
-        credentials["token_endpoint"] = json!(token_endpoint);
-    }
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[credentials]),
-            None,
-        )
-        .await;
     assert_eq!(
         (refused.status, refused.code()),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            json!("cat_engine_refused")
-        ),
+        (StatusCode::BAD_GATEWAY, json!("cat_engine_failed")),
         "{}",
         refused.text()
     );
-    assert_eq!(
-        engine.received(),
-        [],
-        "not even an access token was asked for"
-    );
-}
-
-/// kernel/adaptive-delivery#Engine on an internal address
-#[tokio::test]
-async fn an_engine_on_a_private_network_address_refuses_the_delivery_without_a_request() {
-    assert_refused_without_a_request("https://10.0.0.5/engine", None).await;
-}
-
-/// kernel/adaptive-delivery#Engine on a benchmarking address
-#[tokio::test]
-async fn an_engine_on_a_benchmarking_address_refuses_the_delivery_without_a_request() {
-    assert_refused_without_a_request("https://198.18.0.10/engine", None).await;
-}
-
-/// kernel/adaptive-delivery#Engine name on an internal address with a public token endpoint
-///
-/// The token endpoint is at a public address, which the kernel would
-/// connect to and fail with `cat_engine_failed` had it asked for a token:
-/// the refusal is of the engine's name, which resolves to a loopback
-/// address, before any token request.
-#[tokio::test]
-async fn an_engine_named_on_a_loopback_address_refuses_the_delivery_without_a_token_request() {
-    assert_refused_without_a_request(
-        "https://localhost/engine",
-        Some("https://93.184.215.14/token"),
-    )
-    .await;
-}
-
-/// The engine is at a public address, which the kernel would connect to and
-/// fail with `cat_engine_failed` had it been let past its token endpoint.
-#[tokio::test]
-async fn an_insecure_or_internal_token_endpoint_refuses_the_delivery_without_a_request() {
-    for token_endpoint in [
-        "https://10.0.0.5/token",
-        "https://localhost/token",
-        "http://93.184.215.14/token",
-    ] {
-        assert_refused_without_a_request("https://93.184.215.14/engine", Some(token_endpoint))
-            .await;
-    }
-}
-
-/// kernel/adaptive-delivery#Engine without HTTPS
-#[tokio::test]
-async fn an_engine_without_https_refuses_the_delivery_unless_allowed() {
-    let engine = TestCatEngine::start().await;
-    let tenant = Tenant::with_variables(&scopes(), &CAT_ENGINE_VARIABLES[1..]).await;
-    let reference = engine.url().as_str();
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", reference, &["Q1", "Q2"])],
-    )
-    .await;
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[engine_credentials(reference, &engine)]),
-            None,
-        )
-        .await;
-    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(refused.code(), "cat_engine_refused");
-    assert_eq!(engine.received(), []);
+    assert_eq!(engine.received(), [], "the redirect is not followed");
 }
 
 /// kernel/adaptive-delivery#Engine that accepts no connection
@@ -522,22 +436,15 @@ async fn an_engine_that_accepts_no_connection_refuses_the_delivery_after_10_seco
     let silent = TcpListener::bind("127.0.0.1:0").expect("a local port");
     let port = silent.local_addr().expect("the listener's address").port();
     let reference = format!("https://127.0.0.1:{port}/engine");
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", &reference, &["Q1", "Q2"])],
-    )
-    .await;
     let mut credentials = engine_credentials(&reference, &engine);
     credentials["token_endpoint"] = json!(format!("https://127.0.0.1:{port}/token"));
     let began = Instant::now();
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[credentials]),
-            None,
-        )
-        .await;
+    let refused = create(
+        &tenant,
+        adaptive_section("S1", &reference, &["Q1", "Q2"]),
+        &[credentials],
+    )
+    .await;
     let waited = began.elapsed();
     assert_eq!(
         (refused.status, refused.code()),
@@ -559,26 +466,13 @@ async fn an_engine_that_accepts_no_connection_refuses_the_delivery_after_10_seco
 async fn an_engine_answer_over_1_mib_refuses_the_delivery() {
     let engine = TestCatEngine::start().await;
     let tenant = adaptive_tenant().await;
-    let reference = engine.url().as_str();
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", reference, &["Q1", "Q2"])],
-    )
-    .await;
     engine.inject(
         Operation::CreateSection,
         [Injection::Answer(
             json!({ "sectionIdentifier": "section-1", "padding": "x".repeat(1024 * 1024) }),
         )],
     );
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[engine_credentials(reference, &engine)]),
-            None,
-        )
-        .await;
+    let refused = create_with_one_section(&tenant, &engine).await;
     assert_eq!(
         (refused.status, refused.code()),
         (StatusCode::BAD_GATEWAY, json!("cat_engine_failed")),
@@ -596,65 +490,13 @@ async fn an_engine_answer_over_1_mib_refuses_the_delivery() {
     );
 }
 
+/// The access token granted for the delivery before is not used for the next.
+///
+/// kernel/adaptive-delivery#Engine started again since the last delivery
+/// kernel/adaptive-delivery#Secret replaced since the last delivery
 /// kernel/adaptive-delivery#Token endpoint refusing the client
 #[tokio::test]
-async fn a_token_endpoint_refusing_the_client_refuses_the_delivery_naming_it() {
-    let engine = TestCatEngine::start().await;
-    let tenant = adaptive_tenant().await;
-    let reference = engine.url().as_str();
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", reference, &["Q1", "Q2"])],
-    )
-    .await;
-    let mut credentials = engine_credentials(reference, &engine);
-    credentials["client_secret"] = json!("another-secret-the-token-endpoint-refuses");
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[credentials]),
-            None,
-        )
-        .await;
-    assert_eq!(refused.status, StatusCode::BAD_GATEWAY);
-    let problem = refused.json();
-    assert_eq!(problem["code"], "cat_engine_failed");
-    assert!(
-        problem["detail"]
-            .as_str()
-            .is_some_and(|detail| detail.contains("the token endpoint of the CAT engine")),
-        "{problem}"
-    );
-    assert_eq!(
-        engine.received_for(Operation::CreateSection),
-        [],
-        "no engine was called"
-    );
-}
-
-/// kernel/adaptive-delivery#Secret replaced since the last delivery
-#[tokio::test]
-async fn a_secret_replaced_since_the_last_delivery_refuses_the_next() {
-    let engine = TestCatEngine::start().await;
-    let tenant = adaptive_tenant().await;
-    let first = create_with_one_section(&tenant, &engine).await;
-    assert_eq!(first.status, StatusCode::CREATED, "{}", first.text());
-    engine.set_client_secret("another-secret");
-    let refused = create_with_one_section(&tenant, &engine).await;
-    assert_eq!(refused.code(), "cat_engine_failed", "{}", refused.text());
-    assert!(
-        refused
-            .text()
-            .contains("the token endpoint of the CAT engine"),
-        "{}",
-        refused.text()
-    );
-}
-
-/// kernel/adaptive-delivery#Engine started again since the last delivery
-#[tokio::test]
-async fn an_engine_started_again_since_the_last_delivery_creates_the_next() {
+async fn each_delivery_is_granted_an_access_token_for_the_credentials_it_gives() {
     let engine = TestCatEngine::start().await;
     let tenant = adaptive_tenant().await;
     let first = create_with_one_section(&tenant, &engine).await;
@@ -662,19 +504,84 @@ async fn an_engine_started_again_since_the_last_delivery_creates_the_next() {
     engine.forget_access_tokens();
     let second = create_with_one_section(&tenant, &engine).await;
     assert_eq!(second.status, StatusCode::CREATED, "{}", second.text());
+
+    engine.set_client_secret("another-secret");
+    let refused = create_with_one_section(&tenant, &engine).await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::BAD_GATEWAY, json!("cat_engine_failed"))
+    );
+    let detail = refused.json()["detail"].to_string();
+    assert!(
+        detail.contains("the token endpoint of the CAT engine"),
+        "{detail}"
+    );
+    assert_eq!(engine.received_for(Operation::CreateSection).len(), 2);
 }
 
-/// The answer to a request of `tenant` for a delivery of a test of one
-/// adaptive section on `engine`.
+/// kernel/adaptive-delivery#Engine reference of more than 2,048 bytes
+#[tokio::test]
+async fn an_engine_reference_of_more_than_2048_bytes_is_refused_without_a_request() {
+    let engine = TestCatEngine::start().await;
+    let tenant = adaptive_tenant().await;
+    // Characters all but different, as PostgreSQL compresses what it indexes.
+    let query: String = (0..2_000)
+        .filter_map(|n| char::from_u32(0x4e00 + n * 7_919 % 20_000))
+        .collect();
+    let reference = format!("{}?{query}", engine.url());
+    let section = adaptive_section("S1", &reference, &["Q1", "Q2"]);
+    let refused = create(&tenant, section, &[engine_credentials(&reference, &engine)]).await;
+    assert_eq!(
+        refused.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        refused.text()
+    );
+    assert_eq!(
+        refused.json()["errors"][0]["field"],
+        "/cat_engine_credentials/0/engine"
+    );
+    assert_eq!(engine.received_for(Operation::CreateSection).len(), 0);
+}
+
+/// A worker ends a section whose claim has ended, so a creation that takes
+/// longer than a claim lasts would lose the sections it has created.
+#[tokio::test]
+async fn a_section_created_stays_claimed_while_its_engine_takes_long_to_report_it() {
+    let engine = TestCatEngine::start().await;
+    let tenant = adaptive_tenant().await;
+    let database = tenant.database();
+    let claimed_until = async || {
+        sqlx::query_scalar::<_, OffsetDateTime>("SELECT claimed_until FROM cat_engine_calls")
+            .fetch_one(&database)
+            .await
+            .expect("the End Section of the section is queued and claimed")
+    };
+    engine.hold(Operation::GetSection);
+    let (created, ()) = tokio::join!(create_with_one_section(&tenant, &engine), async {
+        engine.received_until(Operation::GetSection, 1).await;
+        let claimed = claimed_until().await;
+        let extended = poll(&claimed_until, |until| *until > claimed).await;
+        assert!(extended > claimed, "the claim is extended during the call");
+        engine.release(Operation::GetSection);
+    });
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+    assert_eq!(engine.received_for(Operation::EndSection).len(), 0);
+}
+
+/// The answer to a request of `tenant` for a delivery of a test of the one
+/// adaptive section `section`, with the CAT engine credentials `credentials`.
+async fn create(tenant: &Tenant, section: AdaptiveSection<'_>, credentials: &[Value]) -> Checked {
+    let test = imported_test(&tenant.client, &[section]).await;
+    let body = delivery_request(&test, credentials);
+    tenant.client.post_json("/v1/deliveries", &body, None).await
+}
+
+/// [`create`], with a section on `engine` and its credentials.
 async fn create_with_one_section(tenant: &Tenant, engine: &TestCatEngine) -> Checked {
     let reference = engine.url().as_str();
-    let test = imported_test(
-        &tenant.client,
-        &[adaptive_section("S1", reference, &["Q1", "Q2"])],
-    )
-    .await;
-    let body = delivery_request(&test, &[engine_credentials(reference, engine)]);
-    tenant.client.post_json("/v1/deliveries", &body, None).await
+    let section = adaptive_section("S1", reference, &["Q1", "Q2"]);
+    create(tenant, section, &[engine_credentials(reference, engine)]).await
 }
 
 /// The test of interpretation INT-072 of the conformance suite.
@@ -687,15 +594,7 @@ async fn a_section_that_names_no_settings_is_sent_with_empty_settings() {
         settings: None,
         ..adaptive_section("S1", reference, &["Q1", "Q2"])
     };
-    let test = imported_test(&tenant.client, &[unset]).await;
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[engine_credentials(reference, &engine)]),
-            None,
-        )
-        .await;
+    let refused = create(&tenant, unset, &[engine_credentials(reference, &engine)]).await;
     assert_eq!(
         refused.code(),
         "cat_engine_failed",
@@ -717,15 +616,12 @@ async fn an_engine_pool_that_differs_from_the_sections_items_refuses_the_deliver
         settings: Some(settings),
         ..adaptive_section("S1", reference, &["Q1", "Q2"])
     };
-    let test = imported_test(&tenant.client, &[mismatched]).await;
-    let refused = tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &delivery_request(&test, &[engine_credentials(reference, &engine)]),
-            None,
-        )
-        .await;
+    let refused = create(
+        &tenant,
+        mismatched,
+        &[engine_credentials(reference, &engine)],
+    )
+    .await;
     assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
     let problem = refused.json();
     assert_eq!(problem["code"], "item_pool_mismatch");

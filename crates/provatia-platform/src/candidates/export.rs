@@ -33,6 +33,7 @@ use crate::invigilation::entry_record::{self, EntryRecord};
 use crate::records::{self, AuditQuery, AuditRecord, RecordedAudit};
 use crate::results::endpoints::{self as results, ResultOfOneAttempt};
 use crate::results::ranks::Placed;
+use crate::results::rescoring_changes;
 use crate::score_reports::endpoints::{self as score_reports, ListedReport};
 use crate::state::ApiState;
 
@@ -70,18 +71,23 @@ struct Entered {
     awaiting_release: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     rank: Option<Placed>,
+    /// The rank before the last rescoring, where that changed it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rank_before_rescoring: Option<i32>,
     score_reports: Vec<ListedReport>,
     /// The result of each completed attempt.
     attempts: Vec<ResultOfOneAttempt>,
 }
 
-/// Whether a release is still to give the candidate of `entry` their results
-/// of `examination`. None will once it is closed, where its candidates read
-/// nothing or the entry is withdrawn.
-fn awaits_release(entry: &Entry, examination: &Examination) -> bool {
+/// Whether a release is still to give the candidate of `entry`, who made
+/// `attempts`, their results of `examination`. None will once it is closed,
+/// where its candidates read nothing, the entry is withdrawn, or its candidate
+/// made no attempt but those whose results they cancelled.
+fn awaits_release(entry: &Entry, attempts: &[AdmittedAttempt], examination: &Examination) -> bool {
     let is_closed = examination.state == ExaminationState::Closed;
     let is_never_released = entry.state == EntryState::Withdrawn
-        || examination.settings.candidates_read == CandidatesRead::Nothing;
+        || examination.settings.candidates_read == CandidatesRead::Nothing
+        || attempts.iter().all(AdmittedAttempt::cancelled);
     entry.released_at.is_none() && !(is_closed && is_never_released)
 }
 
@@ -93,11 +99,12 @@ fn awaits_release(entry: &Entry, examination: &Examination) -> bool {
     summary = "Export what is held about a candidate",
     description = "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the \
                    candidate record, the groups it is in, its audit records, and of each entry, with the title of its \
-                   examination, the entry, its record, its rank, its score reports, and the result of each completed \
-                   attempt, without the right answers. Each file the candidate uploaded stands beside it, named by \
+                   examination, the entry, its record, its rank, the one before the last rescoring where that changed \
+                   it, its score reports, and the result of each completed attempt, without the right answers. Each file the candidate uploaded stands beside it, named by \
                    its attempt and its identifier. The results of an entry are left out, and `awaiting_release` is \
-                   `true`, until they are released, or until the close where none will be: of a withdrawn entry, and \
-                   in an examination whose candidates read nothing. The export is recorded in the audit trail.",
+                   `true`, until they are released, or until the close where none will be: of a withdrawn entry, of \
+                   one with no attempt whose result was not cancelled, and in an examination whose candidates read \
+                   nothing. The export is recorded in the audit trail.",
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
         (status = 200, description = "The archive", body = Vec<u8>, content_type = "application/zip"),
@@ -135,6 +142,7 @@ pub(crate) async fn export(
     let ids: Vec<EntryId> = entries.iter().map(|entry| entry.id).collect();
     let mut admitted = entries::list_attempts_of_each(&mut transaction, &ids).await?;
     let mut reports = score_reports::list(&mut transaction, &ids).await?;
+    let ranks_before = rescoring_changes::ranks_before(&mut transaction, &ids).await?;
     let named: Vec<ExaminationId> = entries.iter().map(|entry| entry.examination).collect();
     let query = ExaminationQuery {
         examinations: Some(&named),
@@ -156,6 +164,7 @@ pub(crate) async fn export(
         };
         let given = Given {
             attempts: admitted.remove(&entry.id).unwrap_or_default(),
+            rank_before_rescoring: ranks_before.get(&entry.id).copied(),
             reports: reports.remove(&entry.id).unwrap_or_default(),
         };
         entered.push(read_entry(&state, authenticated, entry, examination, given).await?);
@@ -195,6 +204,7 @@ pub(crate) async fn export(
 /// What an entry's candidate has been given, or is still to be.
 struct Given {
     attempts: Vec<AdmittedAttempt>,
+    rank_before_rescoring: Option<i32>,
     reports: Vec<ListedReport>,
 }
 
@@ -209,7 +219,7 @@ async fn read_entry(
 ) -> Result<Entered, ApiError> {
     let held = PathIds(entry.examination, entry.id);
     let Json(record) = entry_record::get(State(state.clone()), authenticated, held).await?;
-    let awaiting_release = awaits_release(&entry, &examination);
+    let awaiting_release = awaits_release(&entry, &given.attempts, &examination);
     let mut read = Entered {
         examination: examination.id,
         title: examination.settings.title.into(),
@@ -217,6 +227,7 @@ async fn read_entry(
         record,
         awaiting_release,
         rank: None,
+        rank_before_rescoring: None,
         score_reports: Vec::new(),
         attempts: Vec::new(),
     };
@@ -224,6 +235,7 @@ async fn read_entry(
         return Ok(read);
     }
     read.score_reports = given.reports;
+    read.rank_before_rescoring = given.rank_before_rescoring;
     for attempt in given.attempts.iter().filter(|attempt| attempt.completed) {
         let id: AttemptId = attempt.id.as_str().parse().map_err(|_| {
             ApiError::internal(

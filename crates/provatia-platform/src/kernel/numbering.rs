@@ -3,30 +3,22 @@
 //! an order of its own has none.
 
 use std::collections::{BTreeMap, HashMap};
-use std::mem::size_of;
 use std::sync::Arc;
 
+use futures_util::FutureExt;
 use provatia_kernel_client::{Client, QtiIdentifier, RequestError, TestId};
 use provatia_qti::{
     AssessmentSection, AssessmentTest, Controls, NavigationMode, SectionAssembly, SectionMember,
     TestPartSection,
 };
-use quick_cache::Weighter;
-use quick_cache::sync::Cache;
 
 use super::descriptions::Descriptions;
+use super::version_cache::{Kept, VersionCache};
 use crate::id::OrganizationId;
 
-/// The bytes of numberings an instance keeps: those of some 600 tests of 100
-/// items. Chosen, not measured.
+/// The bytes of numberings an instance keeps. Chosen: that of a test of 100
+/// items was measured at 5,300.
 const MAX_BYTES: u64 = 4 * 1024 * 1024;
-
-/// The numberings [`MAX_BYTES`] is expected to hold, by which the cache
-/// sizes its table.
-const EXPECTED_NUMBERINGS: usize = 512;
-
-/// An organisation, a test of its tenant, and the number of a version.
-type Key = (OrganizationId, String, u32);
 
 /// The numbers of the items of a version of a test, by their keys, and how
 /// many questions an attempt at it has, where each has as many.
@@ -48,35 +40,30 @@ impl Numbering {
         let Ok(test) = AssessmentTest::read(document) else {
             return Self::default();
         };
-        let count = question_count(&test, questions);
-        let mut keys = Vec::new();
-        let is_fixed = test.test_parts.iter().all(|part| {
+        let parts = test.test_parts.iter().map(|part| {
+            if may_pass_over(&part.controls) {
+                return None;
+            }
             // QTI ignores the rules within a part navigated in nonlinear mode.
             let is_linear = part.navigation_mode == NavigationMode::Linear;
-            !may_pass_over(&part.controls)
-                && part.sections.iter().all(|section| match section {
-                    TestPartSection::Section(section) => add_fixed(section, is_linear, &mut keys),
-                    TestPartSection::SectionRef(_) => false,
-                })
+            Given::all(part.sections.iter().map(|section| match section {
+                TestPartSection::Section(section) => Given::of(section, is_linear, questions),
+                TestPartSection::SectionRef(_) => None,
+            }))
         });
-        if !is_fixed {
-            return Self {
-                numbers: HashMap::new(),
-                questions: count,
-            };
-        }
+        let Some(given) = Given::all(parts) else {
+            return Self::default();
+        };
         let mut next = 1;
-        let numbered = keys.into_iter().filter_map(|key| {
+        let numbered = given.items.into_iter().flatten();
+        let numbered = numbered.filter_map(|(key, questions)| {
             let number = next;
-            next += questions
-                .get(&QtiIdentifier::from(key.clone()))
-                .copied()
-                .unwrap_or(1);
-            (next > number).then_some((key, number))
+            next += questions;
+            (questions > 0).then(|| (key.to_owned(), number))
         });
         Self {
             numbers: numbered.collect(),
-            questions: count,
+            questions: Some(given.questions),
         }
     }
 
@@ -97,96 +84,96 @@ fn may_pass_over(controls: &Controls) -> bool {
     !controls.pre_conditions.is_empty() || !controls.branch_rules.is_empty()
 }
 
-/// Adds to `keys` the keys of the items of `section`, in order; `false` when
-/// an attempt may be given them in another order, or not all of them.
-/// `is_linear` is whether its test part is navigated in linear mode.
-fn add_fixed(section: &AssessmentSection, is_linear: bool, keys: &mut Vec<String>) -> bool {
-    let is_fixed = match &section.assembly {
-        SectionAssembly::Adaptive(_) => false,
-        SectionAssembly::Rules {
-            selection,
-            ordering,
-        } => {
-            let shuffles = ordering
-                .as_ref()
-                .and_then(|ordering| ordering.shuffle.as_ref())
-                .is_some_and(|shuffle| *shuffle.value());
-            selection.is_none() && !shuffles
+/// What every attempt is given of a part of a test, where each is given as
+/// many questions of it.
+struct Given<'a> {
+    questions: u32,
+    /// The key of each item, in their order, with how many questions it is;
+    /// `None` where attempts may differ in the items or in their order.
+    items: Option<Vec<(&'a str, u32)>>,
+}
+
+impl<'a> Given<'a> {
+    /// What is given of `members`, one after another.
+    fn all(members: impl Iterator<Item = Option<Self>>) -> Option<Self> {
+        let mut all = Self {
+            questions: 0,
+            items: Some(Vec::new()),
+        };
+        for member in members {
+            let member = member?;
+            all.questions += member.questions;
+            all.items = all.items.zip(member.items).map(|(mut items, more)| {
+                items.extend(more);
+                items
+            });
         }
-    };
-    is_fixed
-        && !(is_linear && may_pass_over(&section.controls))
-        && section.members.iter().all(|member| match member {
+        Some(all)
+    }
+
+    /// What is given of `section`, in a part navigated in linear mode where
+    /// `is_linear`, an item being as many questions as `questions` gives.
+    /// `None` where attempts may be given more or fewer: a rule may pass over
+    /// an item, a CAT engine chooses them, a section draws among members of
+    /// different sizes, or a section is in a document of its own.
+    fn of(
+        section: &'a AssessmentSection,
+        is_linear: bool,
+        questions: &BTreeMap<QtiIdentifier, u32>,
+    ) -> Option<Self> {
+        let may_pass_over = |controls| is_linear && may_pass_over(controls);
+        if may_pass_over(&section.controls) {
+            return None;
+        }
+        let mut members = section.members.iter().map(|member| match member {
+            SectionMember::ItemRef(item) if may_pass_over(&item.controls) => None,
             SectionMember::ItemRef(item) => {
-                keys.push(item.identifier.as_str().to_owned());
-                !(is_linear && may_pass_over(&item.controls))
-            }
-            SectionMember::Section(section) => add_fixed(section, is_linear, keys),
-            SectionMember::SectionRef(_) | SectionMember::Include(_) => false,
-        })
-}
-
-/// How many questions an attempt at `test` has, `questions` giving those of
-/// an item as in [`Numbering::of`]; `None` where attempts may differ in it: a
-/// rule may pass over an item, a CAT engine chooses them, a section draws
-/// among members of different sizes, or a section is in a document of its own.
-fn question_count(test: &AssessmentTest, questions: &BTreeMap<QtiIdentifier, u32>) -> Option<u32> {
-    test.test_parts
-        .iter()
-        .map(|part| {
-            let is_linear = part.navigation_mode == NavigationMode::Linear;
-            if may_pass_over(&part.controls) {
-                return None;
-            }
-            part.sections
-                .iter()
-                .map(|section| match section {
-                    TestPartSection::Section(section) => count_in(section, is_linear, questions),
-                    TestPartSection::SectionRef(_) => None,
+                let key = item.identifier.as_str();
+                let questions = questions.get(key).copied().unwrap_or(1);
+                Some(Self {
+                    questions,
+                    items: Some(vec![(key, questions)]),
                 })
-                .sum::<Option<u32>>()
-        })
-        .sum()
-}
-
-/// As [`question_count`], of `section` in a part that is navigated in linear
-/// mode where `is_linear`.
-fn count_in(
-    section: &AssessmentSection,
-    is_linear: bool,
-    questions: &BTreeMap<QtiIdentifier, u32>,
-) -> Option<u32> {
-    if is_linear && may_pass_over(&section.controls) {
-        return None;
-    }
-    let mut members = section.members.iter().map(|member| match member {
-        SectionMember::ItemRef(item) if is_linear && may_pass_over(&item.controls) => None,
-        SectionMember::ItemRef(item) => {
-            let key = QtiIdentifier::from(item.identifier.as_str().to_owned());
-            Some(questions.get(&key).copied().unwrap_or(1))
-        }
-        SectionMember::Section(section) => count_in(section, is_linear, questions),
-        SectionMember::SectionRef(_) | SectionMember::Include(_) => None,
-    });
-    match &section.assembly {
-        SectionAssembly::Adaptive(_) => None,
-        SectionAssembly::Rules { selection, .. } => match selection {
-            None => members.sum(),
-            Some(selection) => {
-                let first = members.next()??;
-                let drawn = u32::try_from(*selection.select.value()).ok()?;
-                members
-                    .all(|other| other == Some(first))
-                    .then(|| first.saturating_mul(drawn))
             }
-        },
+            SectionMember::Section(section) => Self::of(section, is_linear, questions),
+            SectionMember::SectionRef(_) | SectionMember::Include(_) => None,
+        });
+        match &section.assembly {
+            SectionAssembly::Adaptive(_) => None,
+            SectionAssembly::Rules {
+                selection: Some(selection),
+                ..
+            } => {
+                let drawn = u32::try_from(*selection.select.value()).ok()?;
+                let first = members.next()??.questions;
+                let is_even = members.all(|other| other.is_some_and(|it| it.questions == first));
+                is_even.then(|| Self {
+                    questions: first.saturating_mul(drawn),
+                    items: None,
+                })
+            }
+            SectionAssembly::Rules { ordering, .. } => {
+                let mut given = Self::all(members)?;
+                let shuffle = ordering.as_ref().and_then(|it| it.shuffle.as_ref());
+                if shuffle.is_some_and(|shuffle| *shuffle.value()) {
+                    given.items = None;
+                }
+                Some(given)
+            }
+        }
     }
 }
 
-/// The numberings an instance keeps, since a version never changes, the
-/// least used making way for another.
+impl Kept for Numbering {
+    fn bytes(&self) -> usize {
+        let keys = self.numbers.keys();
+        keys.map(|key| size_of::<(String, u32)>() + key.len()).sum()
+    }
+}
+
+/// The numberings an instance keeps, [`MAX_BYTES`] of them.
 #[derive(Debug)]
-pub struct Numberings(Cache<Key, Arc<Numbering>, Bytes>);
+pub struct Numberings(VersionCache<Numbering>);
 
 impl Numberings {
     /// The numbering of the version `version` of `test`, whose document is
@@ -200,7 +187,6 @@ impl Numberings {
         organization: OrganizationId,
         (test, version): (&TestId, u32),
     ) -> Result<Arc<Numbering>, RequestError> {
-        let key = (organization, test.as_str().to_owned(), version);
         let read = async {
             let (document, described) = tokio::try_join!(
                 client.read_content_version(test, version),
@@ -208,9 +194,11 @@ impl Numberings {
             )?;
             let document = document.unwrap_or_default();
             let document = String::from_utf8_lossy(&document);
-            Ok(Arc::new(Numbering::of(&document, &described.questions)))
+            Ok(Numbering::of(&document, &described.questions))
         };
-        self.0.get_or_insert_async(&key, Box::pin(read)).await
+        self.0
+            .get_or_read(organization, (test, version), read.boxed())
+            .await
     }
 
     /// The numbering of the version `version` of `test`, of the tenant of
@@ -220,30 +208,13 @@ impl Numberings {
         organization: OrganizationId,
         (test, version): (&TestId, u32),
     ) -> Option<Arc<Numbering>> {
-        self.0
-            .get(&(organization, test.as_str().to_owned(), version))
+        self.0.get(organization, (test, version))
     }
 }
 
 impl Default for Numberings {
     fn default() -> Self {
-        Self(Cache::with_weighter(EXPECTED_NUMBERINGS, MAX_BYTES, Bytes))
-    }
-}
-
-/// Weighs a numbering by the memory it and its key take.
-#[derive(Debug, Clone)]
-struct Bytes;
-
-impl Weighter<Key, Arc<Numbering>> for Bytes {
-    fn weight(&self, (_, id, _): &Key, numbering: &Arc<Numbering>) -> u64 {
-        let keys: usize = numbering
-            .numbers
-            .keys()
-            .map(|key| size_of::<(String, u32)>() + key.len())
-            .sum();
-        let bytes = size_of::<Key>() + id.len() + size_of::<Numbering>() + keys;
-        u64::try_from(bytes).expect("a numbering's size is a u64")
+        Self(VersionCache::of(MAX_BYTES))
     }
 }
 

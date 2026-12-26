@@ -51,10 +51,16 @@ pub(crate) const MAX_UPLOAD_BYTES: usize = (UPLOAD_PARTS_IN_FLIGHT + 1) * UPLOAD
 /// `tenants/`.
 const PROBE: &str = "probe";
 /// The longest a request to an S3-compatible service takes to connect, and a
-/// read or the beginning of an upload to be answered: as long as a request
-/// waits for a connection to a database. A part of an upload may take longer
-/// to send when many candidates upload at once, and has [`TOTAL_TIMEOUT`].
+/// read, a removal, or the beginning of an upload to be answered: as long as
+/// a request waits for a connection to a database.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
+/// The longest an S3-compatible service takes to store an asset or a part of
+/// one, to copy one, or to send one that the kernel holds whole: 2 minutes, in
+/// which the 16 parts of 5 MiB that an import sends at once need 5.6 Mbit/s,
+/// so that one held up by a silent service soon leaves its turn to the next.
+/// The parts of candidates' files, which thousands may send at once, have
+/// [`TOTAL_TIMEOUT`].
+const TRANSFER_TIMEOUT: Duration = Duration::from_mins(2);
 /// How a request that an S3-compatible service refuses or fails is repeated:
 /// for 5 s, so that its cause is logged before [`ANSWER_TIMEOUT`] ends it.
 const REPEATS: RetryConfig = RetryConfig {
@@ -200,7 +206,11 @@ impl Storage {
     /// the bucket answers a read as it does for an absent object.
     async fn open_bucket(bucket: &S3Bucket) -> Result<Self, object_store::Error> {
         let store = s3(bucket)?;
-        answered(store.list_with_delimiter(Some(&Path::from(PROBE)))).await?;
+        within(
+            ANSWER_TIMEOUT,
+            store.list_with_delimiter(Some(&Path::from(PROBE))),
+        )
+        .await?;
         Ok(Self {
             store: Arc::new(store),
             directory: None,
@@ -218,10 +228,9 @@ impl Storage {
         object: &AssetObject,
         bytes: Bytes,
     ) -> Result<(), object_store::Error> {
-        self.store
-            .put(&object_path(tenant, object), PutPayload::from(bytes))
-            .await
-            .map(|_| ())
+        let path = object_path(tenant, object);
+        let stored = self.store.put(&path, PutPayload::from(bytes));
+        within(TRANSFER_TIMEOUT, stored).await.map(|_| ())
     }
 
     /// Begins staging an upload of `tenant` under a key of its own, which
@@ -237,7 +246,7 @@ impl Storage {
         let path = tenant_path(tenant)
             .join("uploads")
             .join(Uuid::now_v7().to_string());
-        let upload = self.begin(&path).await?;
+        let upload = self.begin(&path, TRANSFER_TIMEOUT).await?;
         Ok((upload, Staged(path)))
     }
 
@@ -251,7 +260,8 @@ impl Storage {
         tenant: TenantId,
         object: &AssetObject,
     ) -> Result<Upload, object_store::Error> {
-        self.begin(&object_path(tenant, object)).await
+        let path = object_path(tenant, object);
+        self.begin(&path, TRANSFER_TIMEOUT).await
     }
 
     /// Begins writing the bytes of the candidate file `file` of `attempt`
@@ -266,7 +276,8 @@ impl Storage {
         attempt: AttemptId,
         file: FileId,
     ) -> Result<Upload, object_store::Error> {
-        self.begin(&file_path(tenant, attempt, file)).await
+        let path = file_path(tenant, attempt, file);
+        self.begin(&path, TOTAL_TIMEOUT).await
     }
 
     /// Stores the staged upload `staged` of `tenant` as the bytes of an
@@ -281,9 +292,8 @@ impl Storage {
         staged: &Staged,
         object: &AssetObject,
     ) -> Result<(), object_store::Error> {
-        self.store
-            .rename(&staged.0, &object_path(tenant, object))
-            .await
+        let path = object_path(tenant, object);
+        within(TRANSFER_TIMEOUT, self.store.rename(&staged.0, &path)).await
     }
 
     /// Removes the staged upload `staged`.
@@ -292,7 +302,7 @@ impl Storage {
     ///
     /// Returns the object store's error.
     pub(crate) async fn discard(&self, staged: &Staged) -> Result<(), object_store::Error> {
-        self.store.delete(&staged.0).await
+        within(ANSWER_TIMEOUT, self.store.delete(&staged.0)).await
     }
 
     /// Removes the bytes of the candidate file `file` of `attempt` of
@@ -307,7 +317,8 @@ impl Storage {
         attempt: AttemptId,
         file: FileId,
     ) -> Result<(), object_store::Error> {
-        self.store.delete(&file_path(tenant, attempt, file)).await
+        let path = file_path(tenant, attempt, file);
+        within(ANSWER_TIMEOUT, self.store.delete(&path)).await
     }
 
     /// Removes every object under `attempt` of `tenant`: the bytes of its
@@ -322,17 +333,15 @@ impl Storage {
         tenant: TenantId,
         attempt: AttemptId,
     ) -> Result<(), object_store::Error> {
-        let listed = match self
-            .store
-            .list_with_delimiter(Some(&files_path(tenant, attempt)))
-            .await
-        {
+        let path = files_path(tenant, attempt);
+        let listed = self.store.list_with_delimiter(Some(&path));
+        let listed = match within(ANSWER_TIMEOUT, listed).await {
             Ok(listed) => listed.objects,
             Err(object_store::Error::NotFound { .. }) => Vec::new(),
             Err(error) => return Err(error),
         };
         for object in listed {
-            match self.store.delete(&object.location).await {
+            match within(ANSWER_TIMEOUT, self.store.delete(&object.location)).await {
                 Ok(()) | Err(object_store::Error::NotFound { .. }) => {}
                 Err(error) => return Err(error),
             }
@@ -352,7 +361,11 @@ impl Storage {
         attempt: AttemptId,
         file: FileId,
     ) -> Result<StoredAsset, object_store::Error> {
-        let object = answered(self.store.get(&file_path(tenant, attempt, file))).await?;
+        let object = within(
+            ANSWER_TIMEOUT,
+            self.store.get(&file_path(tenant, attempt, file)),
+        )
+        .await?;
         Ok(StoredAsset {
             size: object.meta.size,
             body: Body::from_stream(object.into_stream()),
@@ -369,10 +382,9 @@ impl Storage {
         tenant: TenantId,
         object: &AssetObject,
     ) -> Result<Bytes, object_store::Error> {
-        answered(self.store.get(&object_path(tenant, object)))
-            .await?
-            .bytes()
-            .await
+        let path = object_path(tenant, object);
+        let object = within(ANSWER_TIMEOUT, self.store.get(&path)).await?;
+        within(TRANSFER_TIMEOUT, object.bytes()).await
     }
 
     /// The asset of `tenant` in `object`: its size in bytes, and its bytes
@@ -388,7 +400,7 @@ impl Storage {
         tenant: TenantId,
         object: &AssetObject,
     ) -> Result<StoredAsset, object_store::Error> {
-        let object = answered(self.store.get(&object_path(tenant, object))).await?;
+        let object = within(ANSWER_TIMEOUT, self.store.get(&object_path(tenant, object))).await?;
         Ok(StoredAsset {
             size: object.meta.size,
             body: Body::from_stream(object.into_stream()),
@@ -410,7 +422,7 @@ impl Storage {
     ) -> Result<StoredAsset, object_store::Error> {
         let options = GetOptions::new().with_range(Some(range));
         let path = object_path(tenant, object);
-        let object = answered(self.store.get_opts(&path, options)).await?;
+        let object = within(ANSWER_TIMEOUT, self.store.get_opts(&path, options)).await?;
         Ok(StoredAsset {
             size: object.range.end - object.range.start,
             body: Body::from_stream(object.into_stream()),
@@ -545,12 +557,14 @@ impl Storage {
             .map_err(io::Error::other)?
     }
 
-    /// Begins a multipart upload of the object at `path`.
-    async fn begin(&self, path: &Path) -> Result<Upload, object_store::Error> {
-        let upload = answered(self.store.put_multipart(path)).await?;
+    /// Begins a multipart upload of the object at `path`, each part of which
+    /// is stored within `limit`.
+    async fn begin(&self, path: &Path, limit: Duration) -> Result<Upload, object_store::Error> {
+        let upload = within(ANSWER_TIMEOUT, self.store.put_multipart(path)).await?;
         Ok(Upload {
             path: path.clone(),
             writer: WriteMultipart::new_with_chunk_size(upload, UPLOAD_PART_BYTES),
+            limit,
         })
     }
 }
@@ -565,6 +579,8 @@ impl fmt::Debug for Storage {
 pub(crate) struct Upload {
     path: Path,
     writer: WriteMultipart,
+    /// The longest a part takes to be stored.
+    limit: Duration,
 }
 
 impl Upload {
@@ -576,7 +592,8 @@ impl Upload {
     /// Returns the object store's error of a part sent.
     pub(crate) async fn write(&mut self, bytes: Bytes) -> Result<(), object_store::Error> {
         self.writer.put(bytes);
-        self.writer.wait_for_capacity(UPLOAD_PARTS_IN_FLIGHT).await
+        let sent = self.writer.wait_for_capacity(UPLOAD_PARTS_IN_FLIGHT);
+        within(self.limit, sent).await
     }
 
     /// Completes the upload, whose object then holds every byte written.
@@ -585,7 +602,7 @@ impl Upload {
     ///
     /// Returns the object store's error.
     pub(crate) async fn finish(self) -> Result<(), object_store::Error> {
-        self.writer.finish().await.map(|_| ())
+        within(self.limit, self.writer.finish()).await.map(|_| ())
     }
 
     /// Abandons the upload, removing the parts sent.
@@ -594,7 +611,7 @@ impl Upload {
     ///
     /// Returns the object store's error.
     pub(crate) async fn abort(self) -> Result<(), object_store::Error> {
-        self.writer.abort().await
+        within(ANSWER_TIMEOUT, self.writer.abort()).await
     }
 }
 
@@ -639,12 +656,13 @@ pub struct StorageOpenError {
     pub error: object_store::Error,
 }
 
-/// What `asked` of the object store answers, or the error that it has not
-/// begun to within [`ANSWER_TIMEOUT`].
-async fn answered<T>(
+/// What `asked` of the object store comes to within `limit`, or the error
+/// that it has not.
+async fn within<T>(
+    limit: Duration,
     asked: impl Future<Output = Result<T, object_store::Error>>,
 ) -> Result<T, object_store::Error> {
-    tokio::time::timeout(ANSWER_TIMEOUT, asked)
+    tokio::time::timeout(limit, asked)
         .await
         .unwrap_or_else(|silent| {
             Err(object_store::Error::Generic {
@@ -779,6 +797,8 @@ mod tests {
     use axum::http::StatusCode;
     use axum::http::header::RETRY_AFTER;
     use axum::response::IntoResponse;
+    use object_store::memory::InMemory;
+    use object_store::throttle::{ThrottleConfig, ThrottledStore};
     use tokio::net::TcpListener;
     use tokio::time::Instant;
 
@@ -846,5 +866,57 @@ mod tests {
         let refused = ApiError::from(error).into_response();
         assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(refused.headers()[RETRY_AFTER], "1");
+    }
+
+    /// How long `asked` of the object store takes to fail.
+    async fn failed_after<T>(
+        asked: impl Future<Output = Result<T, object_store::Error>>,
+    ) -> Duration {
+        let began = Instant::now();
+        assert!(asked.await.is_err(), "the store is silent");
+        began.elapsed()
+    }
+
+    /// kernel/operations#Import while the object store is silent
+    #[tokio::test(start_paused = true)]
+    async fn a_store_that_falls_silent_is_given_up_after_two_minutes() {
+        let (tenant, object) = (TenantId::generate(), AssetObject::new(vec![1]));
+        let bytes = Bytes::from_static(b"<svg/>");
+        let held = InMemory::new();
+        held.put(&object_path(tenant, &object), bytes.clone().into())
+            .await
+            .expect("an object");
+        let hour = Duration::from_mins(60);
+        let silence = ThrottleConfig {
+            wait_put_per_call: hour,
+            wait_delete_per_call: hour,
+            wait_get_per_byte: hour,
+            ..ThrottleConfig::default()
+        };
+        let storage = Storage {
+            store: Arc::new(ThrottledStore::new(held, silence)),
+            directory: None,
+        };
+        let begin = async || {
+            let begun = storage.begin_asset(tenant, &object).await;
+            begun.expect("an upload")
+        };
+        let limit = Duration::from_mins(2);
+
+        let stored = storage.insert(tenant, &object, bytes.clone());
+        assert_eq!(failed_after(stored).await, limit);
+        let parts = vec![0; UPLOAD_PARTS_IN_FLIGHT * UPLOAD_PART_BYTES];
+        let mut upload = begin().await;
+        assert_eq!(failed_after(upload.write(parts.into())).await, limit);
+        let mut upload = begin().await;
+        upload.write(bytes).await.expect("less than a part waits");
+        assert_eq!(failed_after(upload.finish()).await, limit);
+        let staged = Staged(object_path(tenant, &object));
+        let kept = storage.keep(tenant, &staged, &object);
+        assert_eq!(failed_after(kept).await, limit);
+        let read = storage.load_asset_bytes(tenant, &object);
+        assert_eq!(failed_after(read).await, limit);
+        let removed = storage.discard(&staged);
+        assert_eq!(failed_after(removed).await, ANSWER_TIMEOUT);
     }
 }

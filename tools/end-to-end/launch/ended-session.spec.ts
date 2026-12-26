@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { CandidateClient } from "@provatia/kernel-client";
-import { kernelUrl } from "@provatia/kernel-testing/environment";
 import { manage } from "@provatia/kernel-testing/management";
 import { planetsItems } from "@provatia/kernel-testing/planets-package";
 
-import { learningPlatformUrl, RESOURCE_LINK } from "./addresses.ts";
+import { begin, newLearner, RESOURCE_LINK } from "./learning-platform.ts";
+import { playerClient } from "./player-page.ts";
 
 /** lti/launches#Answer after the session ended */
 test("a learner who answers after the session ended reads to launch again, and the answer is sent then", async ({
@@ -14,25 +13,17 @@ test("a learner who answers after the session ended reads to launch again, and t
   if (first === undefined) {
     throw new Error("the planets test has no item");
   }
-  const launch = new URL("/launch", learningPlatformUrl());
-  launch.search = new URLSearchParams([
-    ["user", `learner-${crypto.randomUUID()}`],
-    ["link", RESOURCE_LINK],
-    ["role", "Learner"],
-    ["locale", "id"],
-  ]).toString();
-  /** A client with the candidate session token of the page's player. */
-  const client = async (): Promise<CandidateClient> =>
-    CandidateClient.connect({
-      baseUrl: kernelUrl(),
-      candidateSessionToken:
-        (await page.locator("provatia-player").getAttribute("token")) ?? "",
-    });
+  const launch = {
+    user: newLearner(),
+    link: RESOURCE_LINK,
+    role: "Learner",
+    locale: "id",
+  };
   const answer = page.locator(`[data-choice-identifier="${first.correct}"]`);
 
-  await page.goto(launch.href);
+  await begin(page, "/launch", launch);
   await expect(answer).toBeVisible();
-  const { attempt } = await client();
+  const { attempt } = await playerClient(page);
   await manage("POST", `/v1/attempts/${attempt}/candidate-session-tokens`, {
     revoke_earlier: true,
   });
@@ -43,9 +34,9 @@ test("a learner who answers after the session ended reads to launch again, and t
   await expect(page).toHaveTitle("Sesi ini sudah berakhir");
   await expect(page.locator("provatia-player")).toHaveCount(0);
 
-  await page.goto(launch.href);
+  await begin(page, "/launch", launch);
   await expect(answer).toBeVisible();
-  const relaunched = await client();
+  const relaunched = await playerClient(page);
   expect(relaunched.attempt).toBe(attempt);
   await expect
     .poll(async () => (await relaunched.item()).responses)

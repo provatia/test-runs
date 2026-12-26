@@ -10,10 +10,14 @@ use crate::fixtures::Fixture;
 
 /// The document's name in the Public sources table of the conformance
 /// README.
-const NAME: &str = "QTI 3.0.1 information model";
+pub(crate) const NAME: &str = "QTI 3.0.1 information model";
 
 /// How the interpretation record begins a citation of a section.
 const CITATION: &str = "QTI 3.0.1 information model, section ";
+
+/// The fewest characters, spaces left out, that a quotation gives in one
+/// piece: shorter ones stand in any document, and nobody could look them up.
+const SHORTEST_QUOTATION: usize = 10;
 
 /// The sections of the information model, by number.
 pub(crate) struct InformationModel(BTreeMap<String, Section>);
@@ -110,27 +114,43 @@ impl InformationModel {
         let Some(section) = self.0.get(number) else {
             return Some(format!("the information model has no section {number}"));
         };
-        if !section.title.starts_with(&unquoted(title)) {
+        let title_cited = unquoted(title);
+        if title_cited.is_empty() {
+            return Some(format!(
+                "section {number} of the information model is cited without its title"
+            ));
+        }
+        if !section.title.starts_with(&title_cited) {
             return Some(format!(
                 "section {number} of the information model has another title than {title}"
             ));
         }
-        let holds = |quote: &String| {
-            let mut left = section.text.as_str();
-            quote.split("...").all(|part| {
-                let found = left.split_once(squeezed(part).as_str());
-                left = found.map_or("", |(_, after)| after);
-                found.is_some()
-            })
-        };
         let Some(quote) = quotes.last() else {
             return Some(format!(
                 "section {number} of the information model is cited without a quotation of what it says"
             ));
         };
-        (!quotes.iter().any(holds))
-            .then(|| format!("section {number} of the information model does not say \"{quote}\""))
+        (!quotes.iter().any(|quote| says(&section.text, quote))).then(|| {
+            format!(
+                "section {number} of the information model does not say \"{quote}\", or it is too short to look up"
+            )
+        })
     }
+}
+
+/// Whether `text`, [`squeezed`], says `quote`, which may leave text out where
+/// it writes `...`, and gives [`SHORTEST_QUOTATION`] or more in one piece.
+pub(crate) fn says(text: &str, quote: &str) -> bool {
+    let parts: Vec<String> = quote.split("...").map(squeezed).collect();
+    let mut left = text;
+    parts
+        .iter()
+        .any(|part| part.chars().count() >= SHORTEST_QUOTATION)
+        && parts.iter().all(|part| {
+            let found = left.split_once(part.as_str());
+            left = found.map_or("", |(_, after)| after);
+            found.is_some()
+        })
 }
 
 /// The number and the title of `heading`, such as `7.9 Coords Class
@@ -189,7 +209,7 @@ fn citation(cited: &str) -> (&str, &str, Vec<String>, Option<&str>) {
 }
 
 /// The text of `html`, without its tags and comments.
-fn text(html: &str) -> String {
+pub(crate) fn text(html: &str) -> String {
     let mut text = String::new();
     let mut left = html;
     while let Some((before, tag)) = left.split_once('<') {
@@ -204,6 +224,7 @@ fn text(html: &str) -> String {
         ("&quot;", "\""),
         ("&apos;", "'"),
         ("&#39;", "'"),
+        ("&nbsp;", " "),
         ("&amp;", "&"),
     ]
     .into_iter()
@@ -213,10 +234,11 @@ fn text(html: &str) -> String {
 }
 
 /// `text` without its whitespace, which the markup of the page adds and
-/// leaves out, and without the marks of code a quotation adds.
-fn squeezed(text: &str) -> String {
+/// leaves out, without the marks of code a quotation adds, and without its
+/// hyphens, since the documentation of an XSD divides words at a line's end.
+pub(crate) fn squeezed(text: &str) -> String {
     text.chars()
-        .filter(|it| !it.is_whitespace() && *it != '`')
+        .filter(|it| !it.is_whitespace() && !matches!(it, '`' | '-'))
         .collect()
 }
 
@@ -267,6 +289,9 @@ mod tests {
                 problems("5.1 Coords", "An ordered list of widths."),
                 problems("5.1 Coords", "the smaller value ... An ordered list"),
                 problems("5.1 Coords", "Where it leads."),
+                problems("5.1", "An ordered list of lengths."),
+                problems("5.1 Coords", "..."),
+                problems("5.1 Coords", "e ... e"),
                 model.fixture_problems(&fixture(json!({ "sources": [
                     { "document": NAME, "section": "5.1 Coords" },
                 ]}))),
@@ -275,9 +300,12 @@ mod tests {
             [
                 "runtime/example: the information model has no section 5.2",
                 "runtime/example: section 5.1 of the information model has another title than Shape",
-                "runtime/example: section 5.1 of the information model does not say \"An ordered list of widths.\"",
-                "runtime/example: section 5.1 of the information model does not say \"the smaller value ... An ordered list\"",
-                "runtime/example: section 5.1 of the information model does not say \"Where it leads.\"",
+                "runtime/example: section 5.1 of the information model does not say \"An ordered list of widths.\", or it is too short to look up",
+                "runtime/example: section 5.1 of the information model does not say \"the smaller value ... An ordered list\", or it is too short to look up",
+                "runtime/example: section 5.1 of the information model does not say \"Where it leads.\", or it is too short to look up",
+                "runtime/example: section 5.1 of the information model is cited without its title",
+                "runtime/example: section 5.1 of the information model does not say \"...\", or it is too short to look up",
+                "runtime/example: section 5.1 of the information model does not say \"e ... e\", or it is too short to look up",
                 "runtime/example: section 5.1 of the information model is cited without a quotation of what it says",
             ]
         );
@@ -298,9 +326,9 @@ mod tests {
             model.record_problems(record),
             [
                 "line 4: section 5.1.1 of the information model has another title than aim",
-                "line 5: section 5.1 of the information model does not say \"An ordered pair\"",
+                "line 5: section 5.1 of the information model does not say \"An ordered pair\", or it is too short to look up",
                 "line 6: the information model has no section 5.3",
-                "line 7: section 5.1 of the information model does not say \"a pair\"",
+                "line 7: section 5.1 of the information model does not say \"a pair\", or it is too short to look up",
                 "line 8: section 5.1.1 of the information model is cited without a quotation of what it says",
             ]
         );

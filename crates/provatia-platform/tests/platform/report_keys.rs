@@ -7,7 +7,8 @@ use provatia_platform::id::EntryId;
 use provatia_platform::score_reports::{self, keys};
 use provatia_service::sealing::SealingKey;
 use provatia_service::sealing::SealingKeys;
-use time::{Duration, OffsetDateTime};
+use provatia_service_testing::database_now;
+use time::Duration;
 use uuid::Uuid;
 
 use crate::instance::{sealing_key, wait_for_locks};
@@ -23,7 +24,7 @@ async fn a_key_is_revoked_once_the_reports_being_issued_under_it_are_signed_agai
     let (instance, organization, _, entries) = published_entries(KERNEL, 1).await;
     let pool = &instance.database.pool;
     let sealing = sealing_key();
-    let rotated_at = OffsetDateTime::now_utc() - Duration::seconds(70);
+    let rotated_at = database_now(pool).await - Duration::seconds(70);
     let (mut transaction, _) = transaction_of_the_organization(&instance).await;
     let mut stored = Vec::new();
     for created_at in [rotated_at - Duration::HOUR, rotated_at] {
@@ -85,7 +86,7 @@ async fn two_keys_are_revoked_at_once() {
     let (instance, organization, _, _) = published_entries(KERNEL, 1).await;
     let pool = &instance.database.pool;
     let sealing = sealing_key();
-    let now = OffsetDateTime::now_utc();
+    let now = database_now(pool).await;
     let (mut transaction, _) = transaction_of_the_organization(&instance).await;
     let mut stored = Vec::new();
     for days in [3, 2, 1] {
@@ -174,7 +175,7 @@ async fn two_changes_queue_the_same_reports_at_once() {
 #[tokio::test]
 async fn the_newest_key_that_opens_signs_when_the_last_does_not() {
     let (instance, organization, _, _) = published_entries(KERNEL, 1).await;
-    let now = OffsetDateTime::now_utc();
+    let now = database_now(&instance.database.pool).await;
     let lost = SealingKeys::from(SealingKey::new([7; 32]));
     let (mut transaction, _) = transaction_of_the_organization(&instance).await;
     let mut stored = Vec::new();

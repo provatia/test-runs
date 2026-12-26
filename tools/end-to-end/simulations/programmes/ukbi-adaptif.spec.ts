@@ -123,9 +123,10 @@ test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past t
     ["report downloaded"],
   );
   await runs.run("ability at completion", async () => {
-    // The ability from the three questions Ani was shown, the first of each
-    // part she met, each of the difficulty -2 and the first answered
-    // rightly: θ -1.1203, placed on 251 to 800.
+    // The ability from the 27 questions of the three testlets Ani was given,
+    // whose difficulties go from -2 to 2, with the first alone answered, and
+    // rightly: θ -2.6169, placed on 251 to 800. The testlets that hers led
+    // past count for nothing.
     await administrator.goto(`/examinations/${id}/results`);
     await administrator.getByRole("link", { name: ANI.name }).click();
     await expect(
@@ -133,7 +134,7 @@ test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past t
         .getByRole("list", { name: EXAMINATIONS.results.otherScores })
         .getByRole("listitem")
         .filter({ hasText: "UKBI_COHORT" }),
-    ).toHaveText(/448\.63 of 800$/);
+    ).toHaveText(/345\.93 of 800$/);
   });
 
   const simulation = { programme: "ukbi-adaptif", test: "UKBI Adaptif" };

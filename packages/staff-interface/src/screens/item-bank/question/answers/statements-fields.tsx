@@ -8,12 +8,13 @@ import { questionStrings } from "../../../../locales/part-strings.ts";
 import { nameOf } from "../words.ts";
 import { MAX_OPTIONS, withOption, written } from "./asked.ts";
 import { Lines } from "./lines.tsx";
+import { namingAfter } from "./identifiers.ts";
 import type { AnswersProps } from "./props.ts";
 import { MAX_COLUMNS } from "./statements.ts";
 
 /** The statements and the columns of `draft`. */
 export function Statements({
-  draft: { language, columns, statements, spent = [] },
+  draft: { language, columns, statements, spent },
   place,
   faults,
   onChange,
@@ -72,10 +73,11 @@ export function Statements({
           onChange={(changed) => onChange({ statements: changed })}
           onAdd={() => {
             onChange({
-              statements: withOption(statements, [
-                ...columns.map(({ id }) => id),
-                ...spent,
-              ]),
+              statements: withOption(
+                statements,
+                [...columns.map(({ id }) => id), ...(spent ?? [])],
+                namingAfter(spent),
+              ),
             });
           }}
         />
@@ -99,10 +101,14 @@ export function Statements({
           onAdd={() => {
             // A column that was removed is still named by what it was right for.
             onChange({
-              columns: withOption(columns, [
-                ...statements.flatMap(({ id, right }) => [id, right]),
-                ...spent,
-              ]),
+              columns: withOption(
+                columns,
+                [
+                  ...statements.flatMap(({ id, right }) => [id, right]),
+                  ...(spent ?? []),
+                ],
+                namingAfter(spent),
+              ),
             });
           }}
         />

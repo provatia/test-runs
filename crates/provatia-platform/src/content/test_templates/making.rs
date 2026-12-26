@@ -16,15 +16,15 @@ use super::made_tests;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::Once;
 use crate::api::problem::ApiError;
-use crate::content::question_sets::{self, QuestionSetItem, StoredSet};
+use crate::content::placing::{MAX_ITEMS, NamedItem, ToPlace, score_maxima};
+use crate::content::question_sets::{self, StoredSet};
 use crate::content::questions::storing::{self, Target};
+use crate::content::storing::{Document, generated, store};
 use crate::content::test_assembly::qti_document::href;
-use crate::content::test_storing::{
-    ItemVersion, MAX_ITEMS, ToPlace, Written, generated, score_maxima, store,
-};
 use crate::content::{ContentKind, content_named};
 use crate::database::organization_transaction;
 use crate::id::{ItemId, OrganizationId, SectionId, TestId};
+use crate::kernel::descriptions::ItemVersion;
 use crate::state::ApiState;
 
 /// What a test is made of from a template.
@@ -53,7 +53,7 @@ pub(crate) struct FilledSection {
 #[serde(untagged)]
 pub(crate) enum NamedQuestion {
     /// A question.
-    Item(QuestionSetItem),
+    Item(NamedItem),
     /// A question set.
     QuestionSet(NamedSet),
 }
@@ -93,7 +93,8 @@ enum Question<'a> {
 
 /// Makes a test of `template` with the questions `stated` in the kernel, asked
 /// with `client`, once for the request `once` of `authenticated`, and records
-/// it. Returns the test; a repeat returns that of the first request.
+/// it. Returns the test and its version; a repeat returns those of the first
+/// request.
 ///
 /// # Errors
 ///
@@ -105,7 +106,7 @@ pub(super) async fn make(
     authenticated: &Authenticated,
     once: &Once,
     (template, stated): (&'static TestTemplate, TestFromTemplate),
-) -> Result<TestId, ApiError> {
+) -> Result<(TestId, u32), ApiError> {
     let organization = authenticated.organization();
     let filled = filled(template, &stated.sections)?;
     let sets = sets_named(state, organization, &stated.sections).await?;
@@ -121,22 +122,17 @@ pub(super) async fn make(
     let maxima = score_maxima(state, client, organization, &items).await?;
     unless_any(other_points(&sections, maxima))?;
     let qti_identifier = generated(&root);
-    let written = Written {
-        test: None,
-        root: &root.id,
-        qti_identifier: &qti_identifier,
-        document: fill(
-            template.document(),
-            qti_identifier.clone(),
-            stated.title,
-            placed(&sections, &root),
-        ),
-    };
+    let xml = fill(
+        template.document(),
+        qti_identifier.clone(),
+        stated.title,
+        placed(&sections, &root),
+    );
+    let document = Document::of_test(None, &root.id, &qti_identifier, xml);
     let keep = async |transaction: &mut _, (test, _)| {
         made_tests::insert(transaction, organization, test, &template.summary.id).await
     };
-    let (test, _) = store((state, client), authenticated, once, written, keep).await?;
-    Ok(test)
+    store((state, client), authenticated, once, document, keep).await
 }
 
 /// What fills a section that asks for no question: the page of instructions
@@ -166,7 +162,7 @@ async fn instructions(
     let version = Some(1);
     Ok(FilledSection {
         qti_identifier: String::new(),
-        questions: vec![NamedQuestion::Item(QuestionSetItem { item, version })],
+        questions: vec![NamedQuestion::Item(NamedItem { item, version })],
     })
 }
 
@@ -386,12 +382,12 @@ fn items_held(sections: &[Section<'_>], root: &Root) -> Vec<ItemVersion> {
         match question {
             Question::Item(..) => {
                 let placed = placed.next().into_iter();
-                items.extend(placed.map(|item| (item.item.to_string(), item.version)));
+                items.extend(placed.map(|item| (item.item.clone(), item.version)));
             }
             Question::QuestionSet(_, set) => {
                 items.extend(
                     set.items()
-                        .map(|(item, version)| (item.to_string(), version)),
+                        .map(|(item, version)| (item.to_string().into(), version)),
                 );
             }
         }

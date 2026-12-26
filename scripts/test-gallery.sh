@@ -25,8 +25,8 @@ else
 fi
 
 # Runs the tests of the project $3 of the configuration $2 on the platform $1.
-# Further arguments may leave a project without a test, and the candidate's
-# pages and the staff's screens have screenshots alone.
+# Further arguments may leave a project without a test, and the staff's
+# screens have screenshots alone.
 run_project() {
   local platform=$1 configuration=$2 project=$3 image=provatia-gallery:${1#linux/}
   shift 3
@@ -40,7 +40,8 @@ run_project() {
 
 # The screenshots are compared on linux/amd64, as on CI's runners, on any
 # host: Chromium rasterises text and edges differently on arm64. The other
-# checks read no pixels, and run without that emulation, which slows them.
+# checks compare no picture with another, and run without that emulation, which
+# slows them.
 native=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
 failed=
 for configuration in "${configurations[@]}"; do

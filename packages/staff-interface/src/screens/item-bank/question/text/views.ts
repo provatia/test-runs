@@ -11,9 +11,13 @@ import type {
 } from "prosemirror-view";
 
 import { CONTENT_STYLES } from "@provatia/player-components/content-styles";
+import { directionOf } from "@provatia/player-components/direction";
 
+import { languageName } from "../../../../language/languages.ts";
+import type { Language } from "../../../../locales/locale.ts";
 import type { TextEditorStrings } from "../../../../locales/part-strings.ts";
 import { rootOf } from "../words.ts";
+import type { Stated } from "./markup.ts";
 
 /** Where the page finds the file that a text names `source`. */
 export type AddressOf = (source: string) => string | undefined;
@@ -118,33 +122,36 @@ const SEEN = CONTENT_STYLES.flatMap((styles) =>
   styles instanceof CSSStyleSheet ? styles : (styles.styleSheet ?? []),
 );
 
+/** The name of a piece of a text, in `language`, which may be another's. */
+function drawName(name: string, language: Language): HTMLElement {
+  const label = document.createElement("small");
+  label.lang = language;
+  label.textContent = name;
+  return label;
+}
+
 /**
- * What `node` keeps, as candidates see it, named `name`. Its styles are those
+ * What `node` keeps, as candidates see it, called `name`. Its styles are those
  * of the player, which end where it does.
  */
-function drawKept(node: Node, name: string): HTMLElement {
+function drawKept(node: Node, name: HTMLElement): HTMLElement {
   const kept = document.createElement(node.isInline ? "span" : "div");
   kept.className = "staff-text-kept";
-  const label = document.createElement("small");
-  label.textContent = name;
   const seen = kept.attachShadow({ mode: "open" });
   seen.adoptedStyleSheets = SEEN;
   seen.append(
     ...drawMarkup(node.attrs["markup"] as string),
     document.createElement("slot"),
   );
-  kept.append(label);
+  kept.append(name);
   return kept;
 }
 
-/** The place of a sound or a video, called as it is below the text. */
-function drawMedia(node: Node, words: TextEditorStrings): HTMLElement {
+/** The place of a sound or a video, called `name` as it is below the text. */
+function drawMedia(name: HTMLElement): HTMLElement {
   const place = document.createElement("div");
   place.className = "staff-text-kept";
-  const markup = node.attrs["markup"] as string;
-  const label = document.createElement("small");
-  label.textContent = markup.startsWith("<video") ? words.video : words.sound;
-  place.append(label);
+  place.append(name);
   return place;
 }
 
@@ -157,15 +164,86 @@ const drawMark =
     return { dom, contentDOM: dom };
   };
 
-/** The drawings of the words that are a place, by their mark. */
-export const PLACED_WORDS: Readonly<Record<string, MarkViewConstructor>> = {
-  word: drawMark("staff-text-place"),
-  help: drawMark("staff-text-helped"),
-};
+/** The attribute of what is drawn that names its language behind it. */
+const LANGUAGE = "data-language";
 
-/** The drawings of a text editor, whose files `addressOf` finds. */
+/** Has `element` be in the language that `stated` states, if it does. */
+function drawLanguage(
+  element: HTMLElement,
+  { "xml:lang": language, dir }: Stated,
+): void {
+  if (language === undefined) {
+    element.removeAttribute("lang");
+    element.removeAttribute("dir");
+  } else {
+    element.lang = language;
+    element.dir = dir ?? directionOf(language);
+  }
+}
+
+/** Has the name of the language that `stated` states, in `shown`, follow `element`. */
+function nameLanguage(
+  element: HTMLElement,
+  { "xml:lang": language }: Stated,
+  shown: Language,
+): void {
+  if (language === undefined) {
+    element.removeAttribute(LANGUAGE);
+  } else {
+    element.setAttribute(LANGUAGE, languageName(language, shown));
+  }
+}
+
+/**
+ * The drawings of the words that a mark sets apart: those that are a place,
+ * and those in another language, whose name in `shown` follows them.
+ */
+export function wordsIn(shown: Language): Record<string, MarkViewConstructor> {
+  return {
+    language: ({ attrs }) => {
+      const stated = attrs["stated"] as Stated;
+      const dom = document.createElement("span");
+      dom.className = "staff-text-language";
+      nameLanguage(dom, stated, shown);
+      const contentDOM = document.createElement("span");
+      drawLanguage(contentDOM, stated);
+      dom.append(contentDOM);
+      return { dom, contentDOM };
+    },
+    word: drawMark("staff-text-place"),
+    help: drawMark("staff-text-helped"),
+  };
+}
+
+/** The view of a paragraph, which stays as its language is another. */
+function viewParagraph(node: Node, shown: Language): NodeView {
+  const paragraph = document.createElement("p");
+  const draw = ({ attrs }: Node) => {
+    const stated = attrs["stated"] as Stated;
+    drawLanguage(paragraph, stated);
+    nameLanguage(paragraph, stated, shown);
+  };
+  draw(node);
+  return {
+    dom: paragraph,
+    contentDOM: paragraph,
+    update: (changed) => {
+      const isSame = changed.type === node.type;
+      if (isSame) {
+        draw(changed);
+      }
+      return isSame;
+    },
+  };
+}
+
+/**
+ * The drawings of a text editor, which calls what it draws by `words`, in
+ * `language`, and whose files `addressOf` finds.
+ */
 export function viewsIn(
   words: TextEditorStrings,
+  language: Language,
   addressOf: AddressOf,
   wordsOf: (id: string) => string,
 ): Record<string, NodeViewConstructor> {
@@ -178,10 +256,16 @@ export function viewsIn(
       drawFiles(holder, addressOf);
       return { dom };
     };
-  const kept = drawing((node) => drawKept(node, words.kept));
+  const kept = drawing((node) =>
+    drawKept(node, drawName(words.kept, language)),
+  );
   return {
+    paragraph: (node) => viewParagraph(node, language),
     picture: (node) => viewPicture(node, addressOf),
-    media: drawing((node) => drawMedia(node, words)),
+    media: drawing(({ attrs }) => {
+      const isVideo = (attrs["markup"] as string).startsWith("<video");
+      return drawMedia(drawName(isVideo ? words.video : words.sound, language));
+    }),
     kept_block: kept,
     kept_words: kept,
     gap: (node) => {

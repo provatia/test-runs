@@ -23,7 +23,7 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 [
   { "title": "Mars", "awaiting_release": false, "attempts": 1 },
   { "title": "Mars, second sitting", "awaiting_release": false, "attempts": 1 },
-  { "title": "Mars, resit", "awaiting_release": true, "attempts": 0 },
+  { "title": "Mars, resit", "awaiting_release": false, "attempts": 0 },
   { "title": "Mars, examination hall", "awaiting_release": true, "attempts": 0 }
 ]
 ```
@@ -35,13 +35,13 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 | `examinations` | Each examination they were entered in: |
 | `entry` | their room, their time, the parts they chose, and their scores from elsewhere |
 | `record` | [what happened](invigilation.md#record-of-an-entry): admissions, incidents, interventions, withdrawals with their reasons, and when each answer was saved |
-| `rank`, `score_reports`, `attempts` | the rank, the reports, and [the result](results.md#the-result-of-an-attempt) of each completed attempt, with each answer, comment, score, mark, and correction, and without the right answers |
+| `rank`, `rank_before_rescoring`, `score_reports`, `attempts` | the rank, the one before the last [rescoring](results.md#rescoring-an-examination) where that changed it, the reports, and [the result](results.md#the-result-of-an-attempt) of each completed attempt, with each answer, comment, score, mark, and correction, and without the right answers |
 
 Beside it stands each file they uploaded, as `<attempt>-<file>`. Read the archive before you hand it over: the comments of markers, the incidents, and the reasons were written for staff.
 
 | Left out | Instead |
 |---|---|
-| The rank, the reports, and the attempts where `awaiting_release` is `true`, since the results are not [released](results.md#release) | Export it again after the release. Where none follows, since the entry is withdrawn or the examination lets its candidates read nothing, they are in it from the close on |
+| The rank, the reports, and the attempts where `awaiting_release` is `true`, since the results are not [released](results.md#release) | Export it again after the release. Where none follows, since the entry is withdrawn, its candidate made no attempt or cancelled the result of each, or the examination lets its candidates read nothing, they are in it from the close on |
 | An attempt still open | Export it again once it has ended |
 | The [photo](candidates.md#photos), of which `has_photo` says that one is held, for the days of `photo_retention_days` | The organisation gives the file it stored. Provatia's smaller copy of it is read from 24 hours before an examination opens until its close |
 | The PDF document of a score report, which the candidate alone downloads | Its values are in `attempts` |

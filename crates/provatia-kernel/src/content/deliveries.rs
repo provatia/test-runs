@@ -26,6 +26,9 @@ pub(crate) struct DeliveryOfItem {
     /// those the test version pins.
     #[schema(min_items = 1, minimum = 1)]
     versions: Vec<i32>,
+    /// Whether the item is annulled there, so that every candidate given it
+    /// has its points.
+    annulled: bool,
 }
 
 #[utoipa::path(
@@ -35,7 +38,7 @@ pub(crate) struct DeliveryOfItem {
     tag = "deliveries",
     summary = "List the deliveries of an item",
     description = "The deliveries whose test version pins a version of the item, the latest first, a page at a time, \
-                   each with the versions of the item that score its attempts.",
+                   each with the versions of the item that score its attempts, and whether the item is annulled there.",
     params(("item" = ItemId, Path, description = "The item"), PageQuery),
     responses(
         (status = 200, description = "A page of the item's deliveries", body = Page<DeliveryOfItem>),
@@ -63,16 +66,17 @@ pub(crate) async fn list(
         .await?
         .ok_or_else(|| not_found(id))?;
     let deliveries: Vec<DeliveryOfItem> = sqlx::query_as(
-        "SELECT d.delivery_id, coalesce(
-                    (SELECT ARRAY[version] FROM delivery_replacements
-                     WHERE delivery_id = d.delivery_id AND content_id = $1
-                     ORDER BY rescoring DESC LIMIT 1),
-                    pinned.versions) AS versions
+        "SELECT d.delivery_id, coalesce(latest.versions, pinned.versions) AS versions,
+                coalesce(latest.annulled, false) AS annulled
          FROM (
              SELECT test_id, test_version, array_agg(DISTINCT item_version ORDER BY item_version) AS versions
              FROM test_version_items WHERE item_id = $1 GROUP BY test_id, test_version
          ) pinned
          JOIN deliveries d USING (test_id, test_version)
+         LEFT JOIN LATERAL (
+             SELECT ARRAY[version] AS versions, annulled FROM delivery_replacements
+             WHERE delivery_id = d.delivery_id AND content_id = $1
+             ORDER BY rescoring DESC LIMIT 1) latest ON true
          WHERE d.removal IS NULL AND ($2::uuid IS NULL OR d.delivery_id < $2)
          ORDER BY d.delivery_id DESC LIMIT $3",
     )

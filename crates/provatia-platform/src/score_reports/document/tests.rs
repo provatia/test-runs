@@ -33,21 +33,22 @@ const PAGE: &str = "https://ujian.example.org/reports/7K3M9QX2T4HW8RNC";
 /// The address of the report keys of its organisation.
 const KEYS: &str = "https://ujian.example.org/v1/report-keys/org_0190a7e2a1b47c3d8e9f0a1b2c3d4e5f";
 
-/// What a document prints in `language`, in the time zone `Asia/Jakarta`,
-/// of a report issued a minute after its attempt completed.
-fn printed(language: ReportLanguage) -> Printed {
+/// What a document prints in `language`, in the time zone a browser names
+/// `zone`, of a report issued a minute after its attempt completed.
+fn printed_in(language: ReportLanguage, zone: &str) -> Printed {
+    let (time_zone, zone) = time_zone(&json!(zone)).expect(zone);
     let request = DocumentRequest {
         language,
-        time_zone: "Asia/Jakarta".to_owned(),
-        zone: jiff::tz::TimeZone::get("Asia/Jakarta").expect("a zone"),
+        time_zone,
+        zone,
     };
     let completed_at = held().completed_at;
     request.printed(completed_at, completed_at + time::Duration::MINUTE)
 }
 
-/// What a document prints in Indonesian.
+/// What a document prints in Indonesian, in the time zone `Asia/Jakarta`.
 fn indonesian() -> Printed {
-    printed(ReportLanguage::Indonesian)
+    printed_in(ReportLanguage::Indonesian, "Asia/Jakarta")
 }
 
 /// A report of an examination with a Japanese title, of a candidate with
@@ -70,7 +71,7 @@ fn held() -> Held {
                 maximum: Some(1500.0),
             },
             CandidateOutcome {
-                identifier: "PASSED".to_owned(),
+                identifier: "PASS".to_owned(),
                 label: None,
                 value: Some(json!({ "base": { "boolean": true } })),
                 maximum: None,
@@ -131,7 +132,7 @@ async fn a_report_in_three_scripts_is_one_tagged_a4_page_whose_text_is_read_in_o
         ("H2", None, "Skor".to_owned()),
         ("TH", unknown.clone(), "Total".to_owned()),
         ("TD", None, "1.234,5 dari 1.500".to_owned()),
-        ("TH", None, "Skor".to_owned()),
+        ("TH", None, "Lulus".to_owned()),
         ("TD", None, "Ya".to_owned()),
         (
             "P",
@@ -247,13 +248,86 @@ async fn a_report_of_the_longest_values_is_set_smaller_to_end_within_its_one_pag
     };
 
     for language in ReportLanguage::ALL {
-        let request = printed(language);
+        let request = printed_in(language, "Asia/Jakarta");
         let bottom = bottom(&laid_out(&fonts, &report, &request));
         assert!(
             (MARGIN..=PAGE_HEIGHT - MARGIN).contains(&bottom),
             "{language}: {bottom}"
         );
     }
+}
+
+/// Twenty sections titled in as many wide characters as a title may have.
+#[tokio::test]
+async fn a_report_of_twenty_long_titles_of_wide_characters_ends_within_its_one_page() {
+    let wide = |characters: usize| "日本語能力試験".chars().cycle().take(characters).collect();
+    let mut held = held();
+    held.organization_name = wide(200);
+    held.examination_title = wide(200);
+    held.name = wide(200);
+    held.outcomes = (0..MAX_OUTCOMES_READ)
+        .map(|index| CandidateOutcome {
+            identifier: format!("PART_{index}"),
+            label: Some(wide(200)),
+            value: Some(json!({ "base": { "float": 1_234_567.891 } })),
+            maximum: Some(1_234_567.0),
+        })
+        .collect();
+    let fonts = ReportFonts::read(FONTS.as_ref())
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+    let report = Report {
+        number: "7K3M9QX2T4HW8RNC",
+        held: &held,
+        page: PAGE,
+        keys: KEYS,
+        qr_code: PAGE,
+        statement_in_qr_code: true,
+    };
+
+    for language in ReportLanguage::ALL {
+        let bottom = bottom(&laid_out(
+            &fonts,
+            &report,
+            &printed_in(language, "Asia/Jakarta"),
+        ));
+        assert!(
+            (MARGIN..=PAGE_HEIGHT - MARGIN).contains(&bottom),
+            "{language}: {bottom}"
+        );
+    }
+}
+
+/// The words of a text stand in the order of its first letter's direction
+/// (UAX #9, P2 and P3), on each of its lines, as a browser sets it with
+/// `dir="auto"`.
+///
+/// platform/score-reports#Report of an examination titled in Arabic
+#[tokio::test]
+async fn the_words_of_a_text_that_begins_in_arabic_stand_from_right_to_left() {
+    let fonts = ReportFonts::read(FONTS.as_ref())
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+    let drawn = |text: &str, width: f32| -> Vec<Vec<String>> {
+        fonts
+            .wrapped(text, 10.0, width)
+            .iter()
+            .map(|line| {
+                let runs = line.runs.iter().map(|run| run.text.trim().to_owned());
+                runs.filter(|text| !text.is_empty()).collect()
+            })
+            .collect()
+    };
+
+    assert_eq!(drawn("اختبار TOEFL", 400.0), [["TOEFL", "اختبار"]]);
+    assert_eq!(drawn("TOEFL اختبار", 400.0), [["TOEFL", "اختبار"]]);
+    // The second line begins with a Latin word, and its text in Arabic.
+    let second = "TOEFL اختبار";
+    let width = fonts.wrapped(second, 10.0, 400.0)[0].width() + 0.5;
+    assert_eq!(
+        drawn(&format!("اختبار اختبار {second}"), width),
+        [vec!["اختبار اختبار"], vec!["اختبار", "TOEFL"]]
+    );
 }
 
 #[test]
@@ -281,6 +355,11 @@ fn values_are_written_with_the_separators_and_the_words_of_the_request() {
         (Some(json!({ "base": { "float": -0.0001 } })), None, "0"),
         // 0.5005 times 1000 is the float 500.49999999999994.
         (Some(json!({ "base": { "float": 0.5005 } })), None, "0,501"),
+        (
+            Some(json!({ "base": { "float": 1e17 } })),
+            None,
+            "100.000.000.000.000.000",
+        ),
         (Some(json!({ "base": { "boolean": false } })), None, "Tidak"),
         (Some(json!({ "base": { "point": [3, 4] } })), None, "3 4"),
         (
@@ -298,19 +377,32 @@ fn values_are_written_with_the_separators_and_the_words_of_the_request() {
     }
 }
 
+/// A browser names a zone of the time zone database, or, on a device set to
+/// `GMT+7`, its offset.
+///
+/// platform/score-reports#Report downloaded on a device set to an offset
 #[test]
-fn a_time_zone_is_one_the_time_zone_database_names() {
-    for zone in ["Asia/Jakarta", "America/Argentina/ComodRivadavia", "UTC"] {
+fn a_report_is_dated_in_the_time_zone_that_the_browser_names() {
+    for (zone, day) in [
+        ("Asia/Jakarta", 15),
+        ("+07:00", 15),
+        ("Asia/Calcutta", 14),
+        ("America/Argentina/ComodRivadavia", 14),
+        ("UTC", 14),
+        ("Etc/Unknown", 14),
+    ] {
         assert_eq!(
-            time_zone(&json!(zone)).map(|(name, _)| name),
-            Ok(zone.to_owned())
+            printed_in(ReportLanguage::Indonesian, zone).completed_on,
+            format!("{day} Maret 2027 ({zone})")
         );
     }
     for zone in [
         json!(""),
         json!("Mars/Olympus_Mons"),
         json!("Asia/Jakarta (WIB)"),
-        json!("+07:00"),
+        // A POSIX time zone, whose name is the holder's own word.
+        json!("<LULUS>-7"),
+        json!("+07:00 LULUS"),
         json!("Asia/".repeat(20)),
         json!(7),
     ] {

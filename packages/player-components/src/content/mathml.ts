@@ -1,6 +1,6 @@
 export { loadFormulaFont } from "@provatia/tokens/formula-font";
 
-import { MATHML_NAMESPACE } from "./content-document.js";
+import { drawn } from "./drawn-mathml.js";
 import { heldFor } from "./response-values.js";
 
 /**
@@ -25,8 +25,9 @@ const GLOBAL_ATTRIBUTES = new Set([
 
 /**
  * The attributes MathML Core gives each element beyond the global ones,
- * by element name, from its sections 2.1.1 and 3. The `href` of `a`,
- * section 3.6, is not copied, since a link opens a browsing context.
+ * by element name, from its sections 2.1.1 and 3, and the `linebreak` of
+ * MathML 3, by which `drawn` parts lines. The `href` of `a`, section 3.6, is not
+ * copied, since a link opens a browsing context.
  */
 const ELEMENT_ATTRIBUTES: Readonly<Record<string, ReadonlySet<string>>> = {
   annotation: new Set(["encoding"]),
@@ -50,42 +51,11 @@ const ELEMENT_ATTRIBUTES: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   mover: new Set(["accent"]),
   mpadded: new Set(["depth", "height", "lspace", "voffset", "width"]),
-  mspace: new Set(["depth", "height", "width"]),
+  mspace: new Set(["depth", "height", "linebreak", "width"]),
   mtd: new Set(["columnspan", "rowspan"]),
   munder: new Set(["accentunder"]),
   munderover: new Set(["accent", "accentunder"]),
 };
-
-/** An operator `text` of an expression, such as a fence. */
-function operator(text: string, role: "fence" | "separator"): Element {
-  const element = document.createElementNS(MATHML_NAMESPACE, "mo");
-  element.setAttribute(role, "true");
-  element.textContent = text;
-  return element;
-}
-
-/**
- * The content of `rendered`, the rendering of the `mfenced` `source`, between
- * its fences and with its separators: the expanded form that MathML 3, section
- * 3.3.8, gives the element, which MathML Core leaves out and browsers no longer
- * draw (https://www.w3.org/TR/MathML3/chapter3.html#presm.mfenced).
- */
-function fenced(source: Element, rendered: Element): Node[] {
-  const separators = Array.from(
-    (source.getAttribute("separators") ?? ",").replaceAll(/\s/g, ""),
-  );
-  const parts = [...rendered.children].flatMap((part, index) => {
-    const separator = separators[index - 1] ?? separators.at(-1);
-    return index === 0 || separator === undefined
-      ? [part]
-      : [operator(separator, "separator"), part];
-  });
-  return [
-    operator(source.getAttribute("open") ?? "(", "fence"),
-    ...parts,
-    operator(source.getAttribute("close") ?? ")", "fence"),
-  ];
-}
 
 /**
  * A MathML element of the page for the MathML element `source` of content,
@@ -96,15 +66,7 @@ export function mathElement(
   source: Element,
   content: DocumentFragment,
 ): Element {
-  const isFenced = source.localName === "mfenced";
-  const element = document.createElementNS(
-    MATHML_NAMESPACE,
-    isFenced ? "mrow" : source.localName,
-  );
-  element.append(content);
-  if (isFenced) {
-    element.replaceChildren(...fenced(source, element));
-  }
+  const element = drawn(source, content);
   const allowed = heldFor(ELEMENT_ATTRIBUTES, source.localName);
   for (const attribute of source.attributes) {
     if (attribute.name === "xml:lang") {

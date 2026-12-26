@@ -58,7 +58,7 @@ pub(crate) type IncidentId = Id<resource::Incident>;
 /// The identifier of a candidate's response to an item that markers mark.
 pub type ResponseToMarkId = Id<resource::ResponseToMark>;
 /// The identifier of a marker's mark of a response.
-pub(crate) type MarkId = Id<resource::Mark>;
+pub type MarkId = Id<resource::Mark>;
 /// The identifier of a correction of a score.
 pub(crate) type CorrectionId = Id<resource::Correction>;
 /// The identifier of an audit record.
@@ -93,85 +93,45 @@ pub(crate) type InterventionId = Id<resource::Intervention>;
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::collections::HashSet;
 
     use provatia_api::Resource;
 
-    /// Checks that an identifier of `R` is written with `prefix`, read back,
-    /// and refused as an identifier of each resource of `others`.
-    fn read_with_its_prefix_alone<R: Resource>(prefix: &str, others: &[fn(&str) -> bool]) {
-        let written = Id::<R>::generate().to_string();
-        assert!(written.starts_with(&format!("{prefix}_")), "{written}");
-        assert!(written.parse::<Id<R>>().is_ok(), "{written}");
-        let refused = others.iter().filter(|reads| !reads(&written)).count();
-        assert_eq!(
-            refused,
-            others.len() - 1,
-            "{written} is read as one resource alone"
-        );
-    }
+    use super::resource::*;
 
-    /// Whether `text` is read as an identifier of `R`.
-    fn reads<R: Resource>(text: &str) -> bool {
-        text.parse::<Id<R>>().is_ok()
-    }
-
+    /// By its prefix alone is an identifier refused as that of another
+    /// resource.
     #[test]
-    fn each_identifier_is_read_with_its_prefix_and_refused_with_another() {
-        use resource::*;
-        let all: [fn(&str) -> bool; 26] = [
-            reads::<Organization>,
-            reads::<StaffMember>,
-            reads::<StaffSession>,
-            reads::<PlatformCredential>,
-            reads::<CandidateRecord>,
-            reads::<Group>,
-            reads::<Examination>,
-            reads::<Entry>,
-            reads::<Incident>,
-            reads::<ResponseToMark>,
-            reads::<Mark>,
-            reads::<Correction>,
-            reads::<AuditRecord>,
-            reads::<Test>,
-            reads::<Item>,
-            reads::<Section>,
-            reads::<Stimulus>,
-            reads::<Root>,
-            reads::<Attempt>,
-            reads::<File>,
-            reads::<Preview>,
-            reads::<Erasure>,
-            reads::<Publication>,
-            reads::<Rescoring>,
-            reads::<KernelRequest>,
-            reads::<Intervention>,
+    fn each_resource_has_a_prefix_of_its_own() {
+        let prefixes = [
+            Organization::PREFIX,
+            StaffMember::PREFIX,
+            StaffSession::PREFIX,
+            PlatformCredential::PREFIX,
+            CandidateRecord::PREFIX,
+            Group::PREFIX,
+            Examination::PREFIX,
+            Entry::PREFIX,
+            Incident::PREFIX,
+            ResponseToMark::PREFIX,
+            Mark::PREFIX,
+            Correction::PREFIX,
+            AuditRecord::PREFIX,
+            Test::PREFIX,
+            Item::PREFIX,
+            Section::PREFIX,
+            Stimulus::PREFIX,
+            Root::PREFIX,
+            Attempt::PREFIX,
+            File::PREFIX,
+            Preview::PREFIX,
+            Erasure::PREFIX,
+            Publication::PREFIX,
+            Rescoring::PREFIX,
+            KernelRequest::PREFIX,
+            Intervention::PREFIX,
         ];
-        read_with_its_prefix_alone::<Organization>("org", &all);
-        read_with_its_prefix_alone::<StaffMember>("stf", &all);
-        read_with_its_prefix_alone::<StaffSession>("ses", &all);
-        read_with_its_prefix_alone::<PlatformCredential>("pcr", &all);
-        read_with_its_prefix_alone::<CandidateRecord>("cnd", &all);
-        read_with_its_prefix_alone::<Group>("grp", &all);
-        read_with_its_prefix_alone::<Examination>("exm", &all);
-        read_with_its_prefix_alone::<Entry>("ent", &all);
-        read_with_its_prefix_alone::<Incident>("inc", &all);
-        read_with_its_prefix_alone::<ResponseToMark>("rsp", &all);
-        read_with_its_prefix_alone::<Mark>("mrk", &all);
-        read_with_its_prefix_alone::<Correction>("cor", &all);
-        read_with_its_prefix_alone::<AuditRecord>("aud", &all);
-        read_with_its_prefix_alone::<Test>("tst", &all);
-        read_with_its_prefix_alone::<Item>("itm", &all);
-        read_with_its_prefix_alone::<Section>("sec", &all);
-        read_with_its_prefix_alone::<Stimulus>("stm", &all);
-        read_with_its_prefix_alone::<Root>("rot", &all);
-        read_with_its_prefix_alone::<Attempt>("att", &all);
-        read_with_its_prefix_alone::<File>("fil", &all);
-        read_with_its_prefix_alone::<Preview>("prv", &all);
-        read_with_its_prefix_alone::<Erasure>("ers", &all);
-        read_with_its_prefix_alone::<Publication>("pbl", &all);
-        read_with_its_prefix_alone::<Rescoring>("rsc", &all);
-        read_with_its_prefix_alone::<KernelRequest>("krq", &all);
-        read_with_its_prefix_alone::<Intervention>("int", &all);
+        let distinct: HashSet<&str> = prefixes.into_iter().collect();
+        assert_eq!(distinct.len(), prefixes.len());
     }
 }

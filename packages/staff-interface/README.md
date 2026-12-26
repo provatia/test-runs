@@ -25,7 +25,7 @@ Its build is the bundle of `index.html`. What the package exports are its Englis
 | `src/navigation/` | The four areas and the scope that shows each, `areas.ts`; the paths of the screens, each with the names of its parameters, `paths.ts`; moving between them, `routing.tsx`; what stays with an entry of the browser's history, so that a list is as it was left on the way back, `kept.ts`; a screen under its heading, which takes the focus when the screen is moved to, `page.tsx`; and the parts of the interface that load when they are first shown, with the strings they alone show, `parts.tsx` |
 | `src/screens/shell.tsx` | The frame of every screen of a staff session: the areas, one's own name, what is said of an operation, and the time zone |
 | `src/screens/sign-in.tsx`, `src/screens/sign-in-link.tsx`, `src/screens/account.tsx` | The sign-in; the screen of an invitation or a reset; and one's own account |
-| `src/screens/examinations/` | The examinations, `stage.ts` telling where each stands; creating one by completing a sentence; the screen of one, its candidates and the screen of each, `needs.ts` what the test needs of them, access codes and slips, settings (`settings/`, `settings.ts` in it as they are entered and sent), cohort scores, and report |
+| `src/screens/examinations/` | The examinations, `stage.ts` telling where each stands; creating one by completing a sentence; the screen of one, its candidates and the screen of each, `needs.tsx` what the test needs of them, access codes and slips, settings (`settings/`, `settings.ts` in it as they are entered and sent), cohort scores, and report |
 | `src/screens/examinations/invigilation/` | The invigilation screen, `queue.ts` the order of those who need the invigilator and `observation.ts` the observation read while it is shown; the screen of one entry, and its move |
 | `src/screens/examinations/marking/` | The examinations to mark, the questions of one, and a taken response with its mark, `mark.ts` the marks that buttons and keys give |
 | `src/screens/examinations/results/` | The results of an examination, their release, the result of an attempt, the correction of a score, and the rescoring with a corrected item or test |
@@ -41,7 +41,7 @@ Its build is the bundle of `index.html`. What the package exports are its Englis
 | `src/item/` | An item as a candidate had it, with an answer to it, and a recording, which the examinations and the item bank show |
 | `src/language/` | The languages by their names, and how numbers and names are written in the one shown |
 | `src/time/` | How a time is written in the language shown, `shown.ts`, in the time zone of the browser; the instant of a time that is entered, `wall-clock.ts`; and the units of time |
-| `src/toast.tsx`, `src/keys.ts`, `src/heading.ts` | What an operation did, with the way to take it back where the API has one; the keys that do what a button does, with the choice that turns them off; and the focus on the heading, once the control that had it is gone |
+| `src/toast.tsx`, `src/keys.ts`, `src/heading.ts`, `src/in-place.ts` | What an operation did, with the way to take it back where the API has one; the keys that do what a button does, with the choice that turns them off; the focus on the heading, once the control that had it is gone; and the height of what stays in place as a page scrolls |
 | `src/staff.css` | The layout that the screens share, on the tokens of [`@provatia/tokens`](../tokens/README.md); what one area alone has stands with its screens, in `examinations.css` and `item-bank.css` |
 
 ## How it works
@@ -158,8 +158,9 @@ The criteria of WCAG 2.2 level A and AA, by what checks them:
 | 1.4.11 | The tests of `@provatia/tokens`, on the colours the components put side by side |
 | 2.1.1, 2.1.2, 2.4.3 | The tests of `test/screens/` that finish a task with the keyboard alone, and `test/unit/screens/focus.test.tsx`, where the focus goes once its control is gone |
 | 2.1.4 | `test/unit/keys.test.tsx`, which turns the keys off |
-| 2.4.11 | `test/unit/navigation/page.test.tsx`, which keeps each control above the bar of the areas |
+| 2.4.11 | `shell.test.tsx`, `refusal.test.tsx`, `filling.test.tsx`, and `mark-form.test.tsx`, which keep each control clear of the areas of a phone, of what a list refuses, of the sum of a new test, and in view in the form of a mark |
 | 2.5.7 | `picture-places.test.tsx`, which adds a place to a picture by a button and moves it by its position |
+| 3.1.2 | `language.test.tsx`, which gives words and paragraphs of a question a language of their own |
 | 3.3.1, 3.3.3 | `sign-in.spec.ts` and `sign-in-link.spec.ts`, which read what is said beside each field |
 | 3.3.4 | `confirmation.spec.ts` |
 | 4.1.3 | `copy-field`, `ordered-list`, and `pagination.test.tsx`, which read what the status says |

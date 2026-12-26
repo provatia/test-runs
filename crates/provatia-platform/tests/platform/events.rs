@@ -11,7 +11,7 @@ use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance, SendChecked};
+use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
 use crate::support::{KERNEL, description, signed_in};
 
 /// The roles of a staff member who creates candidate records and reads
@@ -111,6 +111,42 @@ async fn an_event_is_read_only_once_no_transaction_of_an_earlier_one_is_open() {
     open.commit().await.expect("the transaction commits");
     let read = events(&instance, &session, "").await;
     assert_eq!(resources(&read), [json!("cnd_first"), records[0].clone()]);
+}
+
+/// platform/events#Following from a stored position
+#[tokio::test]
+async fn a_read_under_way_while_an_earlier_event_is_committed_passes_over_none() {
+    let (instance, session) = signed_in(&ROLES).await;
+    let pool = &instance.database.pool;
+    let mut earlier = pool.begin().await.expect("a transaction");
+    sqlx::query(
+        "INSERT INTO events (organization_id, type, actor, resource, state)
+         SELECT organization_id, 'candidate.created', 'operator', 'cnd_first', '{}' FROM organizations",
+    )
+    .execute(&mut *earlier)
+    .await
+    .expect("an event of a transaction still open");
+    let records = create_records(&instance, &session, &["1"]).await;
+
+    // The read waits for the roles of its staff member, once begun.
+    let mut roles = pool.begin().await.expect("a transaction");
+    sqlx::query("LOCK TABLE staff_members IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *roles)
+        .await
+        .expect("the staff members are locked");
+    let (answer, ()) = tokio::join!(read(&instance, &session, ""), async {
+        wait_for_locks(pool, 1).await;
+        earlier.commit().await.expect("the earlier event commits");
+        roles.commit().await.expect("the lock is given back");
+    });
+    let page: Value = answer.json_with(StatusCode::OK);
+
+    let mut followed = resources(page["data"].as_array().expect("the events"));
+    let position = page["position"].as_str().expect("a position");
+    followed.extend(resources(
+        &events(&instance, &session, &format!("?after={position}")).await,
+    ));
+    assert_eq!(followed, [json!("cnd_first"), records[0].clone()]);
 }
 
 /// platform/events#Backup restored on another server

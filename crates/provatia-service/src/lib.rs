@@ -27,9 +27,9 @@ pub use configuration::{
     ConfigurationError, ConfigurationFailure, Configured, DatabaseUrl, Variables,
     is_web_url_without_user_information,
 };
+pub(crate) use database::DATABASE_CONNECT_TIMEOUT;
 pub use database::{
-    DATABASE_CONNECT_TIMEOUT, connect_options, is_database_unavailable, open_pool, pool_attributes,
-    pool_options, within,
+    connect_options, is_database_unavailable, open_pool, pool_attributes, pool_options, within,
 };
 pub use process::{Process, ProcessStartError, Service, app};
 pub use serve::{ListenError, SHUTDOWN, Shutdown, TERMINATION_PERIOD};

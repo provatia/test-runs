@@ -1,0 +1,30 @@
+{
+  "title": "A candidate with text appearance in their PNP document chooses other colours for the text and its background, and the question is shown in them",
+  "features": ["A-42a"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-42a Text-appearance, text and background color",
+      "quote": "For candidates with text-appearance in their PNP, the delivery system allows the user to at least change the text color and the color of the text background."
+    }
+  ],
+  "scenarios": ["player/accessibility#Size and colours chosen"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "viewportWidth": 1280,
+  "actions": [
+    {
+      "type": "recolor"
+    }
+  ],
+  "expect": {
+    "shown": [
+      {
+        "text": "Saturn has the widest rings of any planet.",
+        "recolored": true
+      }
+    ]
+  }
+}

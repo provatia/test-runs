@@ -223,7 +223,14 @@ async fn an_item_whose_parts_hold_more_than_16_mib_is_refused() {
 async fn a_package_whose_item_s_parts_hold_more_than_16_mib_is_refused() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
     let client = &tenant.client;
-    let refused = client.import(&package_with_a_fragment_of_17_mb()).await;
+    let mut files = package_with_parts();
+    let template = files
+        .iter_mut()
+        .find(|(path, _)| path == "rptemplates/half-credit.xml")
+        .expect("the package holds the template");
+    let comment = format!("<!--{}-->", "a".repeat(17_000_000));
+    template.1.extend(comment.into_bytes());
+    let refused = client.import(&files).await;
     assert_eq!(
         (refused.status, refused.code()),
         (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),

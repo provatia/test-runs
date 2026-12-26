@@ -213,14 +213,14 @@ async fn a_score_changed_after_the_release_is_a_revision_that_says_who_why_and_w
     assert_eq!(
         result["revisions"],
         json!([
-            { "number": 1, "kind": "completion", "given": [], "changed": [] },
+            { "number": 1, "kind": "completion", "given": [], "annulled": [], "changed": [] },
             { "number": 2, "kind": "outcome_given", "given_by": me,
               "given": [{ "identifier": "SKD", "label": "SKD score", "after": float(350.0) }],
-              "changed": read },
+              "annulled": [], "changed": read },
             { "number": 3, "kind": "outcome_given", "given_by": me, "reason": reason,
               "given": [{ "identifier": "SKD", "label": "SKD score",
                           "before": float(350.0), "after": float(450.0) }],
-              "changed": read },
+              "annulled": [], "changed": read },
         ])
     );
     assert_eq!(finals, [None, Some(28.455), Some(28.455), Some(35.727)]);

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use axum::Extension;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use provatia_service::telemetry::RequestContext;
 use quick_cache::sync::Cache;
@@ -149,7 +149,7 @@ pub(crate) async fn serve(
     State(cache): State<Arc<ContentCache>>,
     State(storage): State<Storage>,
     Extension(context): Extension<Arc<RequestContext>>,
-    headers: HeaderMap,
+    (method, headers): (Method, HeaderMap),
     path: Result<Path<AssetPath>, PathRejection>,
 ) -> Result<Response, ApiError> {
     let Path(AssetPath { grant, root, path }) = path?;
@@ -168,6 +168,10 @@ pub(crate) async fn serve(
         key => key?,
     };
     let grant = grant.verify(&key).ok_or_else(missing)?;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "`docs/installing.md#clocks` says how far it may be off"
+    )]
     let now = OffsetDateTime::now_utc();
     if !grant.is_valid_at(now) {
         return Err(ApiError::new(
@@ -191,7 +195,7 @@ pub(crate) async fn serve(
         format!("public, max-age={}, immutable", grant.seconds_valid_at(now)),
     );
     let accept_ranges = (header::ACCEPT_RANGES, "bytes".to_owned());
-    match range::requested(&headers, size) {
+    match range::requested(&method, &headers, size) {
         Requested::Whole => {
             let asset = storage.load(tenant, &object).await?;
             Ok((

@@ -1,0 +1,40 @@
+{
+  "title": "21 right answers of Language Knowledge・Reading give 59 and 8 of Listening 20: 79 in all fails, though each section passes, with one right answer too few for B in Vocabulary and for A in Grammar and Reading",
+  "session": { "at": "2026-12-06T09:00:00+09:00", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-12-06T09:05:10+09:00",
+      "answers": { "VOCABULARY": "ABCDABC.............." }
+    },
+    { "at": "2026-12-06T09:05:15+09:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-06T09:09:55+09:00",
+      "answers": { "GRAMMAR": "ABCDABCDABC......", "READING": "ABC.." }
+    },
+    { "at": "2026-12-06T09:10:00+09:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-06T09:14:55+09:00",
+      "answers": { "LISTENING": "ABCDABCD................" }
+    },
+    {
+      "at": "2026-12-06T09:15:00+09:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "KNOWLEDGE": { "base": { "float": 21 } },
+            "KNOWLEDGE_SCALED": { "base": { "float": 59 } },
+            "LISTENING": { "base": { "float": 8 } },
+            "LISTENING_SCALED": { "base": { "float": 20 } },
+            "SCORE": { "base": { "float": 79 } },
+            "PASS": { "base": { "boolean": false } },
+            "VOCABULARY_LEVEL": { "base": { "string": "C" } },
+            "GRAMMAR_LEVEL": { "base": { "string": "B" } },
+            "READING_LEVEL": { "base": { "string": "B" } }
+          }
+        }
+      }
+    }
+  ]
+}

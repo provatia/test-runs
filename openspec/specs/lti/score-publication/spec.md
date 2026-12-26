@@ -182,6 +182,10 @@ A failure that every score of a learning platform shares SHALL hold them all for
 - **WHEN** 20 scores wait for a learning platform at whose address nothing accepts a connection
 - **THEN** the tool tries one of them, and one again 1, 2, 4, and 8 minutes after each failure, and logs each failure once
 
+#### Scenario: Access token refused
+- **WHEN** the learning platform's token endpoint answers 401 to the tool's request for an access token
+- **THEN** the score stays waiting and is retried on the schedule, and the tool logs a warning naming the learning platform
+
 ### Requirement: Retrying a score
 The tool SHALL retry a score whose publication failed for any cause other than those for which "Discarding a waiting score" deletes it, such as an unreachable kernel or learning platform, a timeout, or a 5xx status. It SHALL wait 1 minute before the first retry, so that a brief outage delays a score by about a minute, and twice the previous wait before each next, up to 1 hour. It SHALL hold a score back alone, unless "Learning platform held as a whole" applies.
 
@@ -189,16 +193,20 @@ The tool SHALL retry a score whose publication failed for any cause other than t
 - **WHEN** the learning platform's score service answers 503 to a score four times and then accepts it
 - **THEN** the tool sends the score again 1, 2, 4, and 8 minutes after each failure, and the learning platform records it
 
+#### Scenario: Score service that takes no access token
+- **WHEN** the learning platform's score service answers 403 to a score sent with a token just granted, as while an administrator has the tool switched off
+- **THEN** the score stays waiting and is retried on the schedule, and the tool logs a warning naming the learning platform
+
 #### Scenario: Kernel temporarily unavailable
 - **WHEN** the kernel answers 503 when the tool reads a finalised result, and answers normally a minute later
 - **THEN** the score stays waiting, and the learning platform receives it after the retry
 
 #### Scenario: API credential revoked
 - **WHEN** the kernel answers 401 when the tool reads a finalised result, because the tenant's API credential the tool uses was revoked
-- **THEN** the score stays waiting and is retried on the schedule, and the tool logs an error naming the learning platform
+- **THEN** the score stays waiting and is retried on the schedule, and the tool logs a warning naming the learning platform
 
 ### Requirement: Discarding a waiting score
-The tool SHALL delete a waiting score only: once it is published or a later score replaces it, as "Score order" states; once the score service answers it with a 4xx status other than 401, 403, 408, and 429, or the kernel answers 404 for its result or attempt, logging a `warning`; 7 days after its first failure, logging an `error` that it was not published; and with its attempt, as "Erasure of a candidate's attempts" in `specs/lti/personal-data` states.
+The tool SHALL delete a waiting score only: once it is published or a later score replaces it, as "Score order" states; once the score service answers it with a 4xx status other than 401, 403, 408, and 429, or the kernel answers 404 for its result or attempt, logging a `warning`; 7 days after its first failure, logging a `warning` that it was not published; and with its attempt, as "Erasure of a candidate's attempts" in `specs/lti/personal-data` states.
 
 #### Scenario: Score refused by the learning platform
 - **WHEN** the learning platform's score service answers 400 to a score
@@ -210,26 +218,7 @@ The tool SHALL delete a waiting score only: once it is published or a later scor
 
 #### Scenario: Learning platform down for a week
 - **WHEN** the learning platform's score service fails every request for 7 days after a score's first failure
-- **THEN** the tool deletes the score and logs an error stating that it was not published
-
-### Requirement: Publication failures are logged
-Of the failures "Retrying a score" retries, the tool SHALL log as an `error` naming the learning platform those that only an operator or the learning platform's administrator can correct: an answer with a 4xx status from the token endpoint or from the kernel, an answer 401 or 403 from the score service, a redirect from either endpoint of the learning platform, and a client assertion the tool could not sign. It SHALL log any other as a `warning`.
-
-#### Scenario: Access token refused
-- **WHEN** the learning platform's token endpoint answers 401 to the tool's request for an access token
-- **THEN** the score stays waiting and is retried on the schedule, and the tool logs an error naming the learning platform
-
-#### Scenario: Score service that takes no access token
-- **WHEN** the learning platform's score service answers 403 to a score sent with a token just granted, as while an administrator has the tool switched off
-- **THEN** the score stays waiting and is retried on the schedule, and the tool logs an error naming the learning platform
-
-#### Scenario: Token endpoint unavailable
-- **WHEN** the learning platform's token endpoint answers 503 to the tool's request for an access token
-- **THEN** the score stays waiting, and the tool logs a warning
-
-#### Scenario: Score service unavailable
-- **WHEN** the learning platform's score service answers 503 to a score
-- **THEN** the score stays waiting, and the tool logs a warning
+- **THEN** the tool deletes the score and logs a warning stating that it was not published
 
 ### Requirement: Scores of a suspended tenant
 While the kernel refuses the requests of a learning platform's tenant as suspended (`specs/kernel/access` "Tenant suspension"), the tool SHALL keep every waiting score, and SHALL publish it within 5 minutes of the reinstatement, unless an earlier failure still holds it back. The suspension SHALL count as no failure of a score, and those before it SHALL count no more, so that the 7 days of "Discarding a waiting score" begin anew. While it waits, the tool SHALL log the suspension once, as `info`.

@@ -4,11 +4,10 @@
 use provatia_platform::access::Role;
 use provatia_platform::id::{ExaminationId, TestId};
 use provatia_platform::score_reports::keys;
-use provatia_service_testing::http_client;
+use provatia_service_testing::{database_now, http_client};
 use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, sealing_key, wait_for_locks};
@@ -461,6 +460,10 @@ async fn a_creation_is_refused_naming_each_member_outside_its_bounds() {
             &["/rank/outcomes"],
         ),
         (
+            json!({ "rank": { "outcomes": ["SCORE", "two words"], "shown_to_candidates": false } }),
+            &["/rank/outcomes/1"],
+        ),
+        (
             json!({ "safe_exam_browser": true, "browser_exam_keys": ["d".repeat(63)] }),
             &["/browser_exam_keys/0"],
         ),
@@ -729,7 +732,7 @@ async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_it
         json!({ "test_version": 2 }),
         json!({ "test": TEST }),
         json!({ "attempt_limit": 2, "title": "Planets, resit" }),
-        json!({ "marking": { "markers": 2, "tolerance": 0, "resolution": "lower" } }),
+        json!({ "marking": { "markers": 2, "tolerance": 0, "resolution": "mean" } }),
         json!({ "admitted_by": "automatic" }),
         json!({ "device_check": "sound" }),
         json!({ "break_minutes": 10 }),
@@ -757,6 +760,19 @@ async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_it
     assert_eq!(changed["title"], "Planets, resit");
     assert_eq!(changed["candidates_read"], "nothing");
     assert_eq!(changes_recorded(&instance).await, (1, 1));
+}
+
+/// The end it has already, sent with another change, waits for no kernel.
+#[tokio::test]
+async fn a_published_examination_given_the_end_it_has_asks_the_kernel_for_nothing() {
+    let (instance, session, examination) = published().await;
+    let held = read(&instance, &session, &examination).await["ends_at"].clone();
+    let change = json!({ "title": "Algebra, resit", "ends_at": held });
+
+    let changed = patch(&instance, &session, &examination, &change).await;
+
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    assert_eq!(changed.json::<Value>()["title"], "Algebra, resit");
 }
 
 /// platform/score-board#Board turned on after the close
@@ -1231,7 +1247,7 @@ async fn a_closed_examination_says_how_many_score_reports_its_deletion_erases() 
         .staff_session(organization, "rina@example.org", &[Role::Invigilator])
         .await;
     let (mut transaction, _) = transaction_of_the_organization(&instance).await;
-    let now = OffsetDateTime::now_utc();
+    let now = database_now(&instance.database.pool).await;
     let key = keys::insert(&mut transaction, &sealing_key(), organization, now)
         .await
         .expect("a report key");

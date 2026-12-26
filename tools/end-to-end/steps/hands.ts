@@ -1,13 +1,13 @@
 /**
- * The two ways a candidate of a reference simulation operates the candidate
- * pages without a mouse: the keyboard alone, and touch. Each hand presses
- * and types as such a candidate does, and checks each screen it meets for
- * the first time as such a candidate needs it.
+ * The two ways a person operates a page without a mouse: the keyboard alone,
+ * and touch. Each hand presses and types as such a person does, and checks
+ * each screen it meets for the first time as such a person needs it.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 import { layoutFailures } from "@provatia/browser-testing/layout";
 import type { AcceptedIncomplete } from "@provatia/browser-testing/wcag";
 import { wcagFailures } from "@provatia/platform-testing/screen-check";
+import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
 
 /** A hand that operates the candidate pages. */
 export interface Hand {
@@ -243,29 +243,11 @@ const ACCEPTED: readonly AcceptedIncomplete[] = [
   },
 ];
 
-/**
- * Expects no rule of WCAG 2.2 level AA that axe-core tests to fail, in a
- * window that is taller than the page by its own height: in a lower one the
- * bar at the foot, or the list of questions opened over it, lies over what
- * scrolls clear of it. Axe-core counts a target there as too small, and
- * cannot tell the contrast of a single character.
- */
+/** Expects no rule of WCAG 2.2 level AA that axe-core tests to fail. */
 async function expectWcag(page: Page): Promise<void> {
-  const viewport = page.viewportSize();
-  if (viewport === null) {
-    throw new Error("The window of the walk has no size");
-  }
-  const pageHeight = await page.evaluate(
-    () => document.documentElement.scrollHeight,
-  );
-  await page.setViewportSize({
-    ...viewport,
-    height: pageHeight + viewport.height,
-  });
   expect(await wcagFailures(page, ACCEPTED), "WCAG 2.2 AA failures").toEqual(
     {},
   );
-  await page.setViewportSize(viewport);
 }
 
 /**
@@ -458,10 +440,15 @@ export async function keyboard(page: Page): Promise<Hand> {
 export async function touch(page: Page): Promise<Hand> {
   await page.addInitScript(giveScreen);
   const checked = new Set<string>();
+  // Two taps at one place within this time are one double tap, whose second
+  // the pages ignore.
+  let isDoubleTapUntil = 0;
   return {
     by: "touch",
     async press(control) {
+      await page.waitForTimeout(Math.max(0, isDoubleTapUntil - Date.now()));
       await control.tap();
+      isDoubleTapUntil = Date.now() + DOUBLE_CLICK_MILLISECONDS + 1;
     },
     async type(field, text) {
       await field.tap();

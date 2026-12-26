@@ -42,7 +42,7 @@ struct ResponseCounts {
     /// adjudication of another.
     #[schema(minimum = 0)]
     awaiting_others: i64,
-    /// Those whose scores are final.
+    /// Those whose marks give their scores.
     #[schema(minimum = 0)]
     settled: i64,
 }
@@ -55,7 +55,7 @@ impl ResponseCounts {
             ResponseState::AwaitingFirst => &mut self.awaiting_first_mark,
             ResponseState::AwaitingSecond => &mut self.awaiting_second_mark,
             ResponseState::AwaitingAdjudication => &mut self.awaiting_adjudication,
-            ResponseState::Settled => &mut self.settled,
+            ResponseState::Settling | ResponseState::Settled => &mut self.settled,
         };
         *count += counted.count;
     }

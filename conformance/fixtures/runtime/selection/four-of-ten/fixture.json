@@ -1,5 +1,5 @@
 {
-  "title": "A section that selects four of its ten item references, one of them required, presents exactly four, the required one among them",
+  "title": "A section that selects four of its ten item references, one of them required, presents exactly four, the required one among them, in the order in which the section holds them",
   "features": ["S-3", "S-7"],
   "sources": [
     {
@@ -15,6 +15,11 @@
       "document": "QTI 3.0.1 information model",
       "section": "5.6.2 \"required\" Characteristic Description",
       "quote": "If a child element is required it must appear (at least once) in the selection."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.98 Ordering Class Description",
+      "quote": "The ordering class specifies the rule used to arrange the child elements of a section following selection. If no ordering rule is given, assume that the elements are to be ordered in the order in which they are defined."
     }
   ],
   "scenarios": ["qti/test-processing#Four of ten selected"],

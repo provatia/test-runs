@@ -62,8 +62,8 @@ const FILLED: [&str; 19] = [
     "INSERT INTO delivery_ends (tenant_id, delivery_id, due_at)
      SELECT tenant_id, delivery_id, 'infinity' FROM deliveries WHERE tenant_id = $1",
     "INSERT INTO delivery_replacements
-         (tenant_id, delivery_id, rescoring, content_id, version, with_test)
-     SELECT tenant_id, delivery_id, 1, test_id, test_version, false FROM deliveries
+         (tenant_id, delivery_id, rescoring, content_id, version, annulled, with_test)
+     SELECT tenant_id, delivery_id, 1, test_id, test_version, false, false FROM deliveries
      WHERE tenant_id = $1",
     "INSERT INTO event_reads (tenant_id, credential_id, sequence)
      SELECT tenant_id, credential_id, 0 FROM api_credentials WHERE tenant_id = $1",

@@ -3,13 +3,13 @@
  * long something is kept, given, changed, or taken away.
  */
 import type { Organization } from "@provatia/platform-client";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { useChanging, useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { errorAt } from "../../api/refusal.tsx";
 import { type Act, Button, TextField } from "../../components/index.ts";
-import { Form } from "../../forms/form.tsx";
+import { Form, useEntered } from "../../forms/form.tsx";
 import { onceSent } from "../../forms/once-sent.ts";
 import { headingAfter } from "../../heading.ts";
 import { enteredNumber } from "../../language/entered-number.ts";
@@ -55,7 +55,9 @@ export function RetentionScreen({
   const loaded = useLoaded<Organization>("/v1/organization");
   const saving = useOperation();
   const { value: organization, read, onChanged } = useChanging(loaded);
-  const [days, setDays] = useState<string>();
+  const [days, setDays, changed] = useEntered(
+    String(organization?.[member] ?? ""),
+  );
   const parent = { to: "/settings", title: strings.areas.settings };
   if (organization === undefined) {
     return (
@@ -81,7 +83,7 @@ export function RetentionScreen({
       return;
     }
     onChanged(saved.value, saved.tag);
-    setDays(onceSent<string | undefined>(days, undefined));
+    setDays(onceSent(days, String(saved.value[member] ?? "")));
     if (saved.value[member] === null) {
       // The control that took it away goes with it.
       focusAfter({ preventScroll: true });
@@ -96,7 +98,7 @@ export function RetentionScreen({
         <Form
           operation={saving}
           rules={rules}
-          onSubmit={() => change(enteredNumber(days ?? String(held ?? "")))}
+          onSubmit={() => change(enteredNumber(days))}
         >
           <TextField
             label={words.retention}
@@ -105,9 +107,9 @@ export function RetentionScreen({
             inputMode="numeric"
             autoComplete="off"
             isRequired
-            value={days ?? (held === null ? "" : String(held))}
+            value={days}
             onChange={setDays}
-            {...errorAt(saving.refusal, rules, pointer)}
+            {...errorAt(saving.refusal, rules, pointer, changed)}
           />
           <Button variant="primary" type="submit">
             {held === null ? words.turnOn : strings.save}

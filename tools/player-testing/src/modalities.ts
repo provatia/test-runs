@@ -43,24 +43,30 @@ export const MAX_TAB_PRESSES = 200;
 
 /**
  * The modalities a fixture with `actions` on the item `markup` runs in:
- * the pointer, touch, and the keyboard, and tapping when an action is on
- * an interaction that drags.
+ * the pointer, touch, the keyboard, which reaches a hotspot but no point
+ * of it, unless an action presses one, and tapping when an action is on an
+ * interaction that drags.
  */
 export function modalitiesOf(
   markup: string,
   actions: readonly Action[],
 ): Modality[] {
   const item = new DOMParser().parseFromString(markup, "application/xml");
-  const drags = actions.some(
+  const nameOf = (action: Action) =>
+    "interaction" in action
+      ? item.querySelector(`[response-identifier="${action.interaction}"]`)
+          ?.localName
+      : undefined;
+  const drags = actions.some((action) => DRAGGING.has(nameOf(action) ?? ""));
+  const pressesHotspot = actions.some(
     (action) =>
-      "interaction" in action &&
-      [...item.getElementsByTagName("*")].some(
-        (element) =>
-          element.getAttribute("response-identifier") === action.interaction &&
-          DRAGGING.has(element.localName),
-      ),
+      action.type === "point" && nameOf(action) === "qti-hotspot-interaction",
   );
-  return MODALITIES.filter((modality) => drags || modality !== "tapping");
+  return MODALITIES.filter(
+    (modality) =>
+      (modality !== "tapping" || drags) &&
+      (modality !== "keyboard" || !pressesHotspot),
+  );
 }
 
 /** Whether the touch screen of the page is emulated. */

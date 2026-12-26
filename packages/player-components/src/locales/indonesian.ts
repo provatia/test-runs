@@ -65,6 +65,7 @@ export const INDONESIAN: Locale = {
       onlineUnsaved: "Jaringan sudah kembali.",
       minutesLeft: (minutes) =>
         `Tinggal ${String(minutes)} menit. Saat waktu habis, Anda tidak perlu menekan apa pun: semua jawaban yang sudah tersimpan tetap ada.`,
+      question: (place) => `soal ${numbers(place)}`,
       minutesLeftFor: (minutes, units) =>
         `Tinggal ${String(minutes)} menit untuk ${units}.`,
       ended: (units) =>
@@ -88,12 +89,16 @@ export const INDONESIAN: Locale = {
         `Bagian berikutnya baru bisa dibuka ${String(count)} ${TIME_UNITS[unit]} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
       moveAfterMinimumTime: (count, unit) =>
         `Anda baru bisa lanjut ${String(count)} ${TIME_UNITS[unit]} lagi.`,
+      endAllowed: "Sekarang tes sudah bisa diakhiri.",
+      partAllowed: "Sekarang bagian berikutnya sudah bisa dibuka.",
+      moveAllowed: "Sekarang Anda sudah bisa lanjut.",
       unsent: (place) =>
         `Jawaban terakhir Anda untuk ${question(place)} tidak bisa dikirim. Jawab sekali lagi sebelum melanjutkan.`,
       suspended:
         "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai.",
     },
     item: {
+      stimuli: "Bacaan",
       timeCounts:
         "Waktu yang Anda pakai untuk soal ini ikut menentukan skornya.",
       unloaded:

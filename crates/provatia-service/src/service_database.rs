@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use sqlx::migrate::Migrator;
 
 use crate::key_replacement::Replaced;
-use crate::schema::{self, SchemaError};
+use crate::schema::{self, MigrationError, SchemaError};
 use crate::sealing::{SealingKey, SealingKeys};
 use crate::secret_key::{self, SecretKeyError, SecretKeyVariables};
 use crate::{log, open_pool, refused_if};
@@ -36,14 +36,13 @@ impl ServiceDatabase {
     ///
     /// # Errors
     ///
-    /// Returns why the database cannot be reached, or a migration failed.
+    /// Returns why the database cannot be reached, or is refused, or a
+    /// migration failed.
     pub async fn migrate(&self, url: &str) -> Result<(), Box<dyn Error>> {
         let pool = connect(url).await?;
-        self.migrator
-            .run(&pool)
+        schema::migrate(&pool, &self.migrator)
             .await
-            .map_err(|error| format!("migration failed: {}", log::chain(&error)))?;
-        Ok(())
+            .map_err(|error| refused_if(MigrationError::is_refusal, error))
     }
 
     /// A pool of connections to the database at `url`, which holds every

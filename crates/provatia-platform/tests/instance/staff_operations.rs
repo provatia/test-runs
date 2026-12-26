@@ -23,11 +23,6 @@ pub(crate) struct StaffOperation {
 
 /// Each staff operation of `description`, the API's, in the order of the
 /// paths and the methods.
-///
-/// # Panics
-///
-/// Panics if `description` is no description of an API.
-#[must_use]
 pub(crate) fn staff_operations(description: &Value) -> Vec<StaffOperation> {
     let mut operations = Vec::new();
     for (template, item) in description["paths"]
@@ -72,11 +67,6 @@ pub(crate) fn filled(template: &str, mut value: impl FnMut(&str) -> String) -> S
 
 /// An identifier of the type of the path parameter `name` that names no
 /// resource.
-///
-/// # Panics
-///
-/// Panics if the API has no such parameter.
-#[must_use]
 pub(crate) fn identifier_of_none(name: &str) -> String {
     match name {
         "record" => CandidateRecordId::generate().to_string(),
@@ -110,7 +100,6 @@ pub(crate) fn identifier_of_none(name: &str) -> String {
 /// checks the scope, and which names `record` where it names a candidate
 /// record. `None` for an operation that takes none, or a package, which is
 /// checked after the scope.
-#[must_use]
 pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Value> {
     let window = json!({
         "opens_at": "2027-01-11T08:00:00Z",

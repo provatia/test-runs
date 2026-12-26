@@ -4,7 +4,7 @@
  * list, what happened in the order of time, and the signatures, each saying
  * whether the report still holds what was signed.
  */
-import type { Examination, Report } from "@provatia/platform-client";
+import type { ExaminationInFull, Report } from "@provatia/platform-client";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { ActorName, useActorNames } from "../../api/actor-names.tsx";
@@ -23,10 +23,11 @@ import {
   shownMinutes,
   shownTime,
 } from "../../time/shown.ts";
+import { localTimeZone } from "../../time/time-zone.ts";
 import { MINUTE_SECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
 import { movedText } from "./invigilation/entry-record.tsx";
-import { reportOf } from "./rooms/rooms.ts";
+import { hoursOf, reportOf } from "./rooms/rooms.ts";
 
 /** When the break `happening` ended, and what ended it. */
 function BreakEnd({
@@ -79,14 +80,13 @@ export function ReportScreen({
     addEventListener("beforeprint", open);
     return () => removeEventListener("beforeprint", open);
   }, []);
-  const examination = useLoaded<Examination>(path);
+  const examination = useLoaded<ExaminationInFull>(path);
   const state = examination.value?.state;
   // The report of the whole is there once it is closed; that of a room is
   // refused until the room is over.
+  const reportPath = `${path}${reportOf(room)}`;
   const report = useLoaded<Report>(
-    room !== undefined || state === "closed"
-      ? `${path}${reportOf(room)}`
-      : undefined,
+    room !== undefined || state === "closed" ? reportPath : undefined,
   );
   const signing = useOperation();
   const say = useToast();
@@ -131,6 +131,10 @@ export function ReportScreen({
     .flatMap(({ completed_at: end }) => (end === null ? [] : [end]))
     .toSorted()
     .toReversed();
+  // Where nobody finished, its day is that on which they could have begun.
+  const day =
+    last ??
+    (examination.value && hoursOf(examination.value, room ?? null).opens_at);
   const names = new Map(
     attendance.map((attended) => [
       attended.entry,
@@ -142,19 +146,37 @@ export function ReportScreen({
   const everyone = attendance.toSorted((one, other) =>
     compare(names.get(one.entry) ?? "", names.get(other.entry) ?? ""),
   );
-  const missing = everyone.filter(
+  // Who was withdrawn before they began neither took it nor missed it.
+  const expected = everyone.filter(
+    ({ state, attempts }) => state !== "withdrawn" || attempts.length > 0,
+  );
+  const missing = expected.filter(
     (attended) => attended.state === "absent" || attended.state === "refused",
   );
+  const whoMissed = words.missing(missing.length, expected.length);
+  /** Signs the report as it is shown; one changed since is shown instead. */
+  const sign = async () => {
+    const signed = await signing.send("POST", `${path}/report/signatures`, {
+      changes: report,
+      ...(room === undefined ? {} : { body: { room } }),
+    });
+    if (signed !== undefined) {
+      say(words.isSigned);
+      report.reload();
+    }
+  };
   return (
     <Page
       title={words.title}
       heading={words.heading(room ?? title)}
       parent={{ to: `/examinations/${id}`, title }}
       lead={
-        last === undefined ? undefined : (
+        day === undefined ? undefined : (
           <p>
-            {shownDate(last, language)}.{" "}
-            {words.finishedAt(shownClock(last, language))}
+            {`${shownDate(day, language)}, ${localTimeZone()}. `}
+            {last === undefined
+              ? null
+              : words.finishedAt(shownClock(last, language))}
           </p>
         )
       }
@@ -165,10 +187,10 @@ export function ReportScreen({
       }
     >
       <section className="staff-section">
-        <h2>{words.missing(missing.length, attendance.length)}</h2>
+        <h2>{whoMissed}</h2>
         {missing.length === 0 ? null : (
           <Rows
-            label={words.missing(missing.length, attendance.length)}
+            label={whoMissed}
             rows={missing}
             rowKey={(attended) => attended.entry}
           >
@@ -256,7 +278,7 @@ export function ReportScreen({
                     (happening.seconds === undefined
                       ? ""
                       : shownMinutes(
-                          Math.round(happening.seconds / MINUTE_SECONDS),
+                          happening.seconds / MINUTE_SECONDS,
                           language,
                         )),
                 )}
@@ -287,25 +309,13 @@ export function ReportScreen({
             ))}
           </ul>
         )}
-        <RefusalNotice refusal={signing.refusal} isAlone />
+        <RefusalNotice
+          refusal={signing.refusal}
+          rules={{ precondition_failed: words.notSigned }}
+          isAlone
+        />
         {maySign ? (
-          <Button
-            variant="primary"
-            onPress={() =>
-              signing
-                .send(
-                  "POST",
-                  `${path}/report/signatures`,
-                  room === undefined ? {} : { body: { room } },
-                )
-                .then((signed) => {
-                  if (signed !== undefined) {
-                    say(words.isSigned);
-                  }
-                  report.reload();
-                })
-            }
-          >
+          <Button variant="primary" onPress={sign}>
             {words.sign}
           </Button>
         ) : null}

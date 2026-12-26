@@ -1,8 +1,8 @@
 /**
  * The questions of a result: each it was given as a row under the number the
- * candidate saw, with the answer, the right one, and the points, so that they
- * add up, one never opened too. A row opens to the question as the candidate
- * saw it, and to what traces a score that is in doubt.
+ * candidate saw, one never opened too, with the answer, the right one, and
+ * the points before the test weighs them. A row opens to the question as the
+ * candidate saw it, and to what traces a score that is in doubt.
  */
 import { numberOf } from "@provatia/kernel-client";
 import type {
@@ -43,10 +43,18 @@ function shownDuration(seconds: number, language: string): string {
   ].join(" ");
 }
 
-/** What `item` earned: 0 where it was never opened, as the test counts it. */
-function pointsOf({ outcomes, opened }: ItemOfResult): number | undefined {
+/**
+ * What `item` earned: all of its points where it is annulled, and 0 where it
+ * was never opened, as the test counts them.
+ */
+function pointsOf({
+  outcomes,
+  opened,
+  annulled,
+  maximum,
+}: ItemOfResult): number | undefined {
   const { SCORE: score } = outcomes;
-  return opened ? score && numberOf(score) : 0;
+  return annulled ? maximum : opened ? score && numberOf(score) : 0;
 }
 
 /** The answer given to `item` and the right one, as a person writes them. */
@@ -85,15 +93,19 @@ function said(
     item;
   const shown = new Intl.NumberFormat(language);
   const { given, right } = answersOf(item, language);
-  const answer = opened
-    ? correct === undefined
-      ? undefined
-      : words.answered(correct, given, right)
-    : words.neverOpened;
+  const answer = item.annulled
+    ? words.annulled
+    : opened
+      ? correct === undefined
+        ? undefined
+        : words.answered(correct, given, right)
+      : words.neverOpened;
   const points = pointsOf(item);
   const earned =
     marks !== undefined && marks.state !== "settled"
-      ? words.statuses.awaiting_marking
+      ? marks.state === "settling"
+        ? words.settling
+        : words.statuses.awaiting_marking
       : opened && outcomes["SCORE"] === undefined && maximum !== undefined
         ? words.awaited
         : points === undefined || number === undefined
@@ -303,7 +315,8 @@ export function Questions({
   const words = examinationsStrings.useStrings().results;
   const { items } = result;
   const judged = items.filter(({ correct }) => correct !== undefined);
-  const unopened = items.filter(({ opened }) => !opened);
+  // Those whose points the candidate lacks for it.
+  const unopened = items.filter(({ opened, annulled }) => !opened && !annulled);
   const worth = unopened.reduce((sum, { maximum = 0 }) => sum + maximum, 0);
   return (
     <section className="staff-section">

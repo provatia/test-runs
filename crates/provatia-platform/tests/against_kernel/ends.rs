@@ -62,7 +62,7 @@ async fn recorded(published: &Published) -> (i64, i64, i64) {
 /// asked for long enough ago, which no test may wait for.
 async fn settle(published: &Published) {
     let pool = &published.instance.database.pool;
-    sqlx::query("UPDATE kernel_requests SET asked_at = asked_at - interval '5 minutes'")
+    sqlx::query("UPDATE kernel_requests SET due_at = due_at - interval '5 minutes'")
         .execute(pool)
         .await
         .expect("the requests made earlier");
@@ -346,9 +346,8 @@ async fn a_change_of_the_end_refused_when_asked_for_again_is_undone() {
         .await;
         sqlx::query(
             "UPDATE examinations
-             SET closes_at = $1 + interval '6 hours', end_changes = end_changes + 1",
+             SET closes_at = now() + interval '6 hours', end_changes = end_changes + 1",
         )
-        .bind(OffsetDateTime::now_utc())
         .execute(&mut *other_instance)
         .await
         .expect("the other change recorded");

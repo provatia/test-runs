@@ -168,6 +168,12 @@ pub(crate) const OPERATIONS: &[Operation] = &[
         false,
     ),
     operation(
+        "get_annulment",
+        Kind::Management("deliveries:read"),
+        Body::Empty,
+        false,
+    ),
+    operation(
         "rescore_delivery",
         Kind::Management("deliveries:write"),
         Body::Json,

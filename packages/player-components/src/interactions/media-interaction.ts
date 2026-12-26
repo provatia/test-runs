@@ -3,7 +3,7 @@ import { SELECT } from "@provatia/tokens/parts/select";
 import { ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, nothing } from "lit";
 
-import { playMedia } from "../content/play-media.js";
+import { onUnloaded, playMedia } from "../content/play-media.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { MediaPlayedEvent } from "../events.js";
 import { booleanAttribute } from "./boolean-attribute.js";
@@ -91,7 +91,6 @@ class ProvatiaMediaInteraction extends InteractionElement {
       }
       [role="alert"] {
         margin-block: var(--provatia-semantic-space-gap-small) 0;
-        color: var(--provatia-semantic-color-status-error);
       }
       .description {
         margin-block: var(--provatia-semantic-space-gap-small) 0;
@@ -220,21 +219,11 @@ class ProvatiaMediaInteraction extends InteractionElement {
       }
       this.requestUpdate();
     });
-    // Media that names its files by `source` fails with the last of them,
-    // whose event does not bubble.
-    media.addEventListener(
-      "error",
-      ({ target }) => {
-        const sources = media.querySelectorAll("source");
-        if (
-          !media.paused &&
-          (target === media || target === sources[sources.length - 1])
-        ) {
-          this.#tellUnloaded(media);
-        }
-      },
-      { capture: true },
-    );
+    onUnloaded(media, () => {
+      if (!media.paused) {
+        this.#tellUnloaded(media);
+      }
+    });
     media.addEventListener("pause", () => this.requestUpdate());
     // Media loaded anew stops without a `pause` event.
     media.addEventListener("emptied", () => this.requestUpdate());

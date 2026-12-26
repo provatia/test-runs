@@ -8,18 +8,15 @@ use provatia_api::secret_digest;
 use provatia_platform::access::Role;
 use provatia_platform::staff::totp::TotpSecret;
 use provatia_service_testing::http_client;
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, ORIGIN, SET_COOKIE};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, ORIGIN};
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance, PUBLIC_URL, SendChecked, Served, code_now, disclosed};
+use crate::instance::{
+    Answer, DEVICE_COOKIE, Instance, PUBLIC_URL, SESSION_COOKIE, SendChecked, Served, code_now,
+    cookie_of, disclosed, session_of,
+};
 use crate::support::{KERNEL, move_codes_back, published_entries};
-
-/// The name of the staff session cookie.
-const SESSION_COOKIE: &str = "__Host-provatia-staff-session";
-
-/// The name of the device cookie.
-const DEVICE_COOKIE: &str = "__Host-provatia-device";
 
 /// The email address of the staff member whose life the test follows.
 const ANI: &str = "ani@example.org";
@@ -192,7 +189,7 @@ impl Life<'_> {
             )
             .await;
         assert_eq!(signed_in.status(), StatusCode::NO_CONTENT);
-        let session = cookie_of(&signed_in, SESSION_COOKIE);
+        let session = session_of(&signed_in);
         self.disclosed("a staff session", &session);
         self.disclosed("a device cookie", &cookie_of(&signed_in, DEVICE_COOKIE));
         session
@@ -385,20 +382,6 @@ fn holds(text: &str, secret: &Secret) -> bool {
             .flatten()
             .all(|beside| !beside.is_ascii_alphanumeric() && beside != '.')
     })
-}
-
-/// The value of the cookie `name` an answer sets.
-fn cookie_of(answer: &Answer, name: &str) -> String {
-    let prefix = format!("{name}=");
-    answer
-        .headers()
-        .get_all(SET_COOKIE)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .find_map(|value| value.strip_prefix(&prefix))
-        .and_then(|rest| rest.split(';').next())
-        .expect("the cookie")
-        .to_owned()
 }
 
 /// The secret of a link, its fragment.

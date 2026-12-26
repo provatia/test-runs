@@ -185,10 +185,10 @@ test("the cards that follow a column group or a video come in the order of the e
   }
 });
 
-test("the cards of a hotspot and of an inline choice are presented in their interaction, each in a group named by its choice", async () => {
+test("the cards of a hotspot and of an inline choice are presented in their interaction, each in a group named by its choice and in its language", async () => {
   const item = placeItem(
     itemMarkup(
-      '<qti-hotspot-interaction response-identifier="HOTSPOT" max-choices="1"><img src="/orbits.svg" alt="Three planets" width="400" height="200"/><qti-hotspot-choice data-catalog-idref="earth" identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Earth"/></qti-hotspot-interaction><p>Mars has <qti-inline-choice-interaction response-identifier="INLINE_CHOICE"><qti-inline-choice data-catalog-idref="moons" identifier="X">two moons</qti-inline-choice></qti-inline-choice-interaction>.</p>',
+      '<qti-hotspot-interaction response-identifier="HOTSPOT" max-choices="1"><img src="/orbits.svg" alt="Three planets" width="400" height="200"/><qti-hotspot-choice data-catalog-idref="earth" identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Earth"/></qti-hotspot-interaction><p>Mars has <qti-inline-choice-interaction response-identifier="INLINE_CHOICE"><qti-inline-choice data-catalog-idref="moons" identifier="X" xml:lang="ar">قمران</qti-inline-choice></qti-inline-choice-interaction>.</p>',
       '<qti-response-declaration identifier="HOTSPOT" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="INLINE_CHOICE" cardinality="single" base-type="identifier"/>',
     ),
   );
@@ -222,6 +222,7 @@ test("the cards of a hotspot and of an inline choice are presented in their inte
           group?.role,
           group?.ariaLabel,
           presented.textContent.trim(),
+          presented.firstElementChild?.matches(":lang(ar):dir(rtl)"),
         ];
       },
     ),
@@ -232,13 +233,15 @@ test("the cards of a hotspot and of an inline choice are presented in their inte
       "group",
       "Earth",
       "Earth is the third planet.",
+      false,
     ],
     [
       "provatia-inline-choice-interaction",
       "cards",
       "group",
-      "two moons",
+      "قمران",
       "Count Phobos and Deimos.",
+      true,
     ],
   ]);
 });
@@ -276,6 +279,7 @@ test("a card runs in the direction of its own language in a question written in 
     ["ar", "rtl", 'xml:lang="en"', "Which planet is red?", "ltr"],
     ["ar", "rtl", 'xml:lang="en_US"', "Which planet is red?", "ltr"],
     ["ar", "rtl", "", "DNA هو جزيء.", "rtl"],
+    ["ar", "rtl", 'xml:lang=""', "DNA هو جزيء.", "rtl"],
   ] as const) {
     const item = placeItem(
       itemMarkup(
@@ -471,16 +475,16 @@ test("the test feedback chooses a card's entry by the PNP document it is given l
 test("a glossary entry's control is named by its term, in the content's language, and a note is named in the locale's language and holds the card in the content's", async () => {
   const item = placeItem(
     itemMarkup(
-      '<p>The orbit is <span data-catalog-idref="accurate">accurate</span>, <span data-catalog-idref="red">red</span>.</p>',
+      '<p>Write <span data-catalog-idref="book">كتاب (book)</span> in <span data-catalog-idref="red">red</span>.</p>',
     ).replace('title="Item"', 'title="Item" xml:lang="en"'),
   );
   item.catalogCards = [
     {
       document: { kind: "item" },
-      catalog: "accurate",
+      catalog: "book",
       card: card(
         "glossary-on-screen",
-        "<qti-html-content>Correct in every detail.</qti-html-content>",
+        "<qti-html-content>Pages bound together.</qti-html-content>",
       ),
     },
     {
@@ -497,10 +501,12 @@ test("a glossary entry's control is named by its term, in the content's language
   await item.updateComplete;
   const control = controlOf(item, '[data-support="glossary-on-screen"]');
   expect([control?.textContent, control?.getAttribute("lang")]).toEqual([
-    "Definisi accurate",
+    "Definisi كتاب (book)",
     "id",
   ]);
-  expect(control?.querySelector("bdi")?.lang).toBe("en");
+  expect(control?.querySelector("bdi")?.matches(":lang(en):dir(ltr)")).toBe(
+    true,
+  );
   const note = bodyRoot(item).querySelector('[role="note"]');
   expect([note?.ariaLabel, note?.getAttribute("lang")]).toEqual([
     "Panduan bahasa",

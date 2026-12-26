@@ -109,7 +109,6 @@ function noticesOf(
           vendor_extensions: [],
           unmatched_keys: [],
           companion_materials: [],
-          misfit_rules: [],
           ...described,
         }
       : path.startsWith("/v1/questions/")

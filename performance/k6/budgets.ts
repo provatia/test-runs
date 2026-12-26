@@ -26,11 +26,8 @@ export const ENTRY = { rate: 75, latencyMilliseconds: 50 };
  * "Admitting an examination room": the time to the last candidate's start
  * page, and to the answer of each start that follows.
  */
-export const ADMISSION_SECONDS = 15;
-export const START_SECONDS = 5;
+export const MAX_ADMISSION_SECONDS = 15;
+export const MAX_START_SECONDS = 5;
 
 /** "A room that finishes together": the time to the last completed attempt. */
-export const END_SECONDS = 60;
-
-/** "Cohort scores of a large examination": the time to the last one written. */
-export const COHORT_SCORES_SECONDS = 60;
+export const MAX_END_SECONDS = 60;

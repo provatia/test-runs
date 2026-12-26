@@ -40,7 +40,7 @@ When the kernel refuses a package, the assessment platform SHALL import nothing 
 - **THEN** the assessment platform refuses with 422, names each of the three rules with its file, line, and column, says that `qti-integer-to-float` makes a float of the integer, and the item bank is unchanged
 
 ### Requirement: Listing content
-The assessment platform SHALL list to a request with `content:read` the content objects of the item bank with their kind, QTI identifier, title, and versions, filterable by kind, by title, and by up to 100 identifiers, and SHALL return one of them, so shown, by its identifier.
+The assessment platform SHALL list to a request with `content:read` the content objects of the item bank with their kind, QTI identifier, title, and versions, filterable by kind, by title, and by up to 100 identifiers, and SHALL return one of them by its identifier.
 
 #### Scenario: Tests only
 - **WHEN** an author lists content with the kind `test` in an item bank holding 2 tests and 30 items
@@ -209,11 +209,7 @@ An exported package SHALL state for each item, in QTI's own metadata, the kinds 
 - **THEN** its resource states the interaction type `extendedTextInteraction`, the scoring mode `human`, and that it is not composite
 
 ### Requirement: Deleting content
-The assessment platform SHALL delete a content object with all its versions at a request with `content:write`, and SHALL refuse, naming what references it, while a test version, an examination that is not deleted, or a delivery references one of its versions. It SHALL refuse to give an examination a test whose deletion it has asked the kernel for and not settled, naming `/test`.
-
-#### Scenario: Item of a published examination
-- **WHEN** an author deletes an item that the test of a published examination references
-- **THEN** the assessment platform refuses with 409 and names the examination
+The assessment platform SHALL delete a content object with all its versions at a request with `content:write`, and SHALL refuse while a test version, an examination that is not deleted, or a delivery references one of its versions. It SHALL refuse to give an examination a test whose deletion it has asked the kernel for and not settled, naming `/test`.
 
 #### Scenario: Unreferenced item
 - **WHEN** an author deletes an item that no test references
@@ -221,7 +217,29 @@ The assessment platform SHALL delete a content object with all its versions at a
 
 #### Scenario: Draft given a test as it is deleted
 - **WHEN** an invigilator gives a draft the test "Planets" while an author deletes that test
-- **THEN** either the deletion is refused with 409, naming the draft, or the change is refused with 422, naming `/test`, and no examination offers a test the item bank no longer holds
+- **THEN** either the deletion is refused with 409, stating one examination, or the change is refused with 422, naming `/test`, and no examination offers a test the item bank no longer holds
+
+### Requirement: What keeps content from being deleted
+A refused deletion SHALL state, of a test, how many examinations offer it, or else the deliveries that another client of the tenant created of it, and of other content the test versions that reference it, each with the title of its test.
+
+#### Scenario: Item of a published examination
+- **WHEN** an author deletes an item that the test "Planets" of a published examination references
+- **THEN** the assessment platform refuses with 409, and names version 1 of "Planets"
+
+#### Scenario: Test that examinations offer
+- **WHEN** an author deletes a test that a published examination and a draft offer
+- **THEN** the assessment platform refuses with 409, and states 2 examinations and the title of neither
+
+### Requirement: Content deleted while it is previewed
+A preview SHALL keep nothing from being deleted. A deletion that only previews hold up SHALL be refused with nothing named, SHALL end them, and SHALL be carried out when it is asked for again, once the kernel has removed what they held.
+
+#### Scenario: Question deleted while it is previewed
+- **WHEN** an author deletes a question that a colleague previews, and asks for it again each second
+- **THEN** the first request is refused with 409 and nothing named, the preview ends, and a request within 15 seconds deletes the question
+
+#### Scenario: Previewed question of a test
+- **WHEN** an author deletes a question that the test "Planets" holds, while a colleague previews it
+- **THEN** the refusal names "Planets" alone, and the preview goes on
 
 ### Requirement: Structure of a test
 The assessment platform SHALL return with a test version the structure that `specs/qti/content-inspection` "Structure of a test" describes, and the staff interface SHALL show it with each time limit in minutes and seconds, so that a staff member compares an imported test with the format of a testing programme before an examination offers it.
@@ -255,6 +273,13 @@ A request with `content:write` SHALL create, from a version of a test that was i
 #### Scenario: Two authors at once
 - **WHEN** two authors read version 1, and one exchanges a question and then the other another
 - **THEN** the second request is refused with 409 and the code `test_changed`, and version 2 holds the first exchange alone
+
+### Requirement: Answer to a version of a test
+The answer to a request that creates a test or a version of one, by an assembly, a revision (`specs/platform/test-assembly`), a template (`specs/platform/test-templates`), or an exchange ("Exchanged questions"), SHALL give the test as of the version the request created, with its number, whatever versions the test was given since.
+
+#### Scenario: Colleague's version before the repeat
+- **WHEN** the answer to an author's revision of a test at version 1 is lost, a colleague revises the test, and the author's request is repeated with its idempotency key
+- **THEN** the answer gives version 2 with the title the author gave it, and not the colleague's version 3
 
 ### Requirement: Places of an exchange
 An exchange SHALL be refused with 422, naming what it names wrongly, where it names a place twice, one of a question set, one that "Questions of a test" does not show, or a question the item bank lacks.
@@ -305,7 +330,7 @@ A request with `content:write` SHALL store a question set, a title with 1 to 200
 - **THEN** the assessment platform refuses with 422, naming `/select`
 
 ### Requirement: Points of a question set
-A question set SHALL be read and listed with the points its items give together, where it presents all of them and each declares its maximum, and without points otherwise.
+A question set SHALL be read and listed with the most points to reach in it, where each of its items declares its maximum and the most is the same for every candidate, and without points otherwise.
 
 #### Scenario: Set filled over several days
 - **WHEN** an author stores a set of 12 items of 5 points each, and a colleague adds 18 more of 5 points the next day

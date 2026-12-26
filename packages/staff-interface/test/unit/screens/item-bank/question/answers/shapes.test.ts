@@ -43,6 +43,15 @@ test("a place stays within its picture wherever it is moved, and however it is s
   }
 });
 
+test("a circle has the width or the height that was entered as its diameter", () => {
+  const [, circle] = SHAPES;
+  for (const size of [{ width: 40 }, { height: 40 }]) {
+    expect(circle && sizedTo(circle, size, PICTURE)).toMatchObject({
+      radius: 20,
+    });
+  }
+});
+
 test("an outline that is moved keeps its form", () => {
   const [, , outline] = SHAPES;
   expect(outline && movedTo(outline, { left: 0, top: 200 }, PICTURE)).toEqual({

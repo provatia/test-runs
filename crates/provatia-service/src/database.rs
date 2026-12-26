@@ -16,7 +16,7 @@ use crate::transactions::LONGEST_SILENCE;
 
 /// The timeout of opening a connection, or of taking one from a pool: past
 /// it the request fails, and may be repeated.
-pub const DATABASE_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const DATABASE_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// The statement timeout. A request's statements touch the rows of that
 /// request, so one running longer is a fault to report, not to wait for; a
 /// migration that needs longer sets `statement_timeout` itself.
@@ -86,7 +86,7 @@ pub fn is_database_unavailable(error: &sqlx::Error) -> bool {
     }
 }
 
-/// The options of a pool that waits at most [`DATABASE_CONNECT_TIMEOUT`] for a
+/// The options of a pool that waits at most `DATABASE_CONNECT_TIMEOUT` for a
 /// connection, of which `IDLE_ANSWER` for one it kept, so that time is left
 /// to open another in the place of one whose server is gone.
 #[must_use]
@@ -116,17 +116,27 @@ pub async fn open_pool(url: &str, size: u32) -> Result<PgPool, sqlx::Error> {
 
 /// The pool of `limits` and `options`, one connection opened.
 async fn open(limits: PgPoolOptions, options: PgConnectOptions) -> Result<PgPool, sqlx::Error> {
-    let pool = limits.connect_lazy_with(options.clone());
+    let pool = limits.connect_lazy_with(options);
     match pool.acquire().await {
-        // A pool asks a server that refuses it, as one that is starting or
-        // has no connection left, again until its timeout, and then says only
-        // that this has passed: the refusal is asked for once more.
-        Err(sqlx::Error::PoolTimedOut) => {
-            within(DATABASE_CONNECT_TIMEOUT, options.connect()).await?;
-        }
+        Err(sqlx::Error::PoolTimedOut) => connect_beside(&pool).await?,
         acquired => drop(acquired?),
     }
     Ok(pool)
+}
+
+/// Opens and closes a connection beside `pool`, which timed out, to learn
+/// whether the server refuses it, and why. A pool asks a server that is down,
+/// is starting, or has no connection left again until its timeout, and then
+/// says only that this has passed.
+///
+/// # Errors
+///
+/// Returns why the server gives no connection.
+pub(crate) async fn connect_beside(pool: &PgPool) -> Result<(), sqlx::Error> {
+    within(DATABASE_CONNECT_TIMEOUT, async {
+        pool.connect_options().connect().await?.close().await
+    })
+    .await
 }
 
 /// Registers the gauge of the share of each of `pools` in use, the

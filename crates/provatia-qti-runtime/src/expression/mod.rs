@@ -27,10 +27,11 @@ pub(crate) use item_subset::{Count, ItemSubsetExpression};
 pub(crate) use number::Number;
 pub(crate) use parameter::Parameter;
 pub(crate) use pattern::{Pattern, Patterns};
-pub(crate) use scope::{ItemScope, Scope};
+pub(crate) use scope::{ItemScope, Scope, Tables};
 pub(crate) use work::Work;
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use area::Area;
 use arithmetic::{Aggregate, Arithmetic, Conversion, Divisors};
@@ -64,10 +65,10 @@ pub(crate) enum Expression {
     /// `qti-default`: the default value of a variable.
     Default(Identifier),
     /// `qti-map-response`: a response mapped through its variable's mapping.
-    MapResponse(Identifier, Mapping),
+    MapResponse(Identifier, Arc<Mapping>),
     /// `qti-map-response-point`: a response's points mapped through its
     /// variable's area mapping.
-    MapResponsePoint(Identifier, AreaMapping),
+    MapResponsePoint(Identifier, Arc<AreaMapping>),
     /// `qti-math-constant`, as a float.
     MathConstant(f64),
     /// `qti-null`.
@@ -144,61 +145,77 @@ impl Expression {
         ) || self.operands().iter().any(Self::draws)
     }
 
-    /// Whether it reads the value of one of `variables`; one that only an
-    /// attribute names is left out.
+    /// Whether it reads the value of one of `variables`, itself, through an
+    /// attribute, or through an operand.
     pub(crate) fn reads(&self, variables: &BTreeSet<&Identifier>) -> bool {
-        matches!(self, Expression::Variable(identifier) if variables.contains(identifier))
-            || self.operands().iter().any(|it| it.reads(variables))
+        let (read, operands) = self.inputs();
+        read.iter().any(|identifier| variables.contains(identifier))
+            || operands.iter().any(|operand| operand.reads(variables))
     }
 
     /// The expressions whose values it is computed from.
     fn operands(&self) -> &[Expression] {
+        self.inputs().1
+    }
+
+    /// What its value is computed from: the variables of the session whose
+    /// values it reads itself or through an attribute, and its operands.
+    fn inputs(&self) -> (Vec<&Identifier>, &[Expression]) {
         match self {
             Expression::BaseValue(_)
-            | Expression::Variable(_)
-            | Expression::WeightedVariable(..)
             | Expression::Items(_)
             | Expression::Correct(_)
             | Expression::Default(_)
-            | Expression::MapResponse(..)
-            | Expression::MapResponsePoint(..)
             | Expression::MathConstant(_)
-            | Expression::Null
-            | Expression::RandomInteger(_)
-            | Expression::RandomFloat(_) => &[],
+            | Expression::Null => (vec![], &[]),
+            Expression::Variable(identifier)
+            | Expression::WeightedVariable(identifier, _)
+            | Expression::MapResponse(identifier, _)
+            | Expression::MapResponsePoint(identifier, _) => (vec![identifier], &[]),
+            Expression::RandomInteger(random) => (random.variables(), &[]),
+            Expression::RandomFloat(random) => (random.variables(), &[]),
             Expression::IsNull(operand)
             | Expression::Not(operand)
             | Expression::Conversion(_, operand)
-            | Expression::RoundTo(_, _, operand)
             | Expression::Statistic(_, operand)
             | Expression::Inside(_, operand)
             | Expression::Random(operand)
-            | Expression::PatternMatch(_, operand)
+            | Expression::PatternMatch(PatternSource::Compiled(_), operand)
             | Expression::Container(
-                ContainerOperation::Size(operand)
-                | ContainerOperation::Index(_, operand)
-                | ContainerOperation::FieldValue(_, operand),
-            ) => std::slice::from_ref(operand),
+                ContainerOperation::Size(operand) | ContainerOperation::FieldValue(_, operand),
+            ) => (vec![], std::slice::from_ref(operand)),
+            Expression::PatternMatch(PatternSource::Variable(identifier), operand) => {
+                (vec![identifier], std::slice::from_ref(operand))
+            }
+            Expression::RoundTo(_, number, operand)
+            | Expression::Container(ContainerOperation::Index(number, operand)) => (
+                parameter::variables([number]),
+                std::slice::from_ref(operand),
+            ),
             Expression::Match(operands)
             | Expression::Comparison(_, operands)
-            | Expression::Equal(_, operands)
-            | Expression::EqualRounded(_, _, operands)
             | Expression::Arithmetic(_, operands)
             | Expression::StringMatch(_, operands)
             | Expression::Container(
                 ContainerOperation::Contains(operands)
                 | ContainerOperation::Member(operands)
                 | ContainerOperation::Delete(operands),
-            ) => operands.as_slice(),
+            ) => (vec![], operands.as_slice()),
+            Expression::Equal(tolerance, operands) => (tolerance.variables(), operands.as_slice()),
+            Expression::EqualRounded(_, figures, operands) => {
+                (parameter::variables([figures]), operands.as_slice())
+            }
             Expression::Connective(_, operands)
-            | Expression::AnyN { operands, .. }
             | Expression::Aggregate(_, operands)
             | Expression::Divisors(_, operands)
             | Expression::Math(_, operands)
-            | Expression::Container(
-                ContainerOperation::Collection(_, operands)
-                | ContainerOperation::Repeat(_, operands),
-            ) => operands,
+            | Expression::Container(ContainerOperation::Collection(_, operands)) => {
+                (vec![], operands)
+            }
+            Expression::AnyN { min, max, operands } => (parameter::variables([min, max]), operands),
+            Expression::Container(ContainerOperation::Repeat(count, operands)) => {
+                (parameter::variables([count]), operands)
+            }
         }
     }
 
@@ -487,6 +504,7 @@ mod tests {
             item: &item,
             declarations: &crate::item_session::Declarations::of(&item),
             spaces: &BTreeMap::new(),
+            tables: &Tables::default(),
         };
         Expression::of(expression, &scope, &Patterns::new())
             .map(|expression| expression.evaluate(&Planets::new(1)))
@@ -703,6 +721,7 @@ mod tests {
                 item: &item,
                 declarations: &crate::item_session::Declarations::of(&item),
                 spaces: &spaces,
+                tables: &Tables::default(),
             };
             Expression::of(&set.expression, &scope, &Patterns::new()).map(|built| match built {
                 Expression::Inside(area, _) => area,

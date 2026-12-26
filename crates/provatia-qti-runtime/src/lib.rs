@@ -13,8 +13,9 @@ mod unsupported;
 pub use expression::PatternError;
 pub use image::{IMAGE_HEADER_BYTES, ImageFile, ImageSize, ItemImages};
 pub use item_session::{
-    BrokenConstraint, Context, Feedback, InvalidResponse, ItemContent, ItemInput, ItemInputError,
-    ItemSession, ItemSetup, ItemState, RefusedResponse, StoppedProcessing, Violation, image_files,
+    AnnulmentError, BrokenConstraint, Context, Feedback, InvalidResponse, ItemContent, ItemInput,
+    ItemInputError, ItemSession, ItemSetup, ItemState, RefusedResponse, StoppedProcessing,
+    Violation, image_files,
 };
 pub use saved::RestoreError;
 pub use test_session::{

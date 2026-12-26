@@ -1,17 +1,21 @@
 import { MATHML_NAMESPACE } from "../content/content-document.js";
+import { onUnloaded, playMedia } from "../content/play-media.js";
+import type { InteractionComponent } from "../interactions/renderer.js";
+import { textAlternativeOf } from "../interactions/text-alternative.js";
 import { languageOf } from "./languages.js";
 import { speak } from "./speech.js";
+import { spokenIn } from "./spoken-formula.js";
 import { type SpokenSettings, spokenSettings } from "./spoken-settings.js";
 
 /**
- * A part of content read aloud: a block's text, in the language of the
- * block, a BCP 47 language tag where the content gives one, which speech
- * synthesis speaks; or the recording of a `spoken` card, played as
- * authored.
+ * A part of content read aloud: a block's text, or as much of it as is in one
+ * language, a BCP 47 language tag where the content gives one, which speech
+ * synthesis speaks; or the recording of a `spoken` card, played as authored in
+ * place of the text of `shown`, which refers to it.
  */
 type ReadSegment =
   | { readonly text: string; readonly language: string | undefined }
-  | { readonly recording: HTMLAudioElement };
+  | { readonly recording: HTMLAudioElement; readonly shown: Element };
 
 /**
  * The elements whose content is never read: none holds text to read, but for
@@ -52,11 +56,11 @@ function childrenShown(element: Element): Iterable<Node> {
 
 /**
  * The `spoken` card presented at `shown`, an element that refers to a catalog,
- * while the card shows and holds a recording or a text, and not a file the
- * player cannot play: the card follows `shown`, or is among its last children
- * where `shown` holds its cards.
+ * while the card shows and holds none of `unplayable`, a selector of the files
+ * the player cannot play: the card follows `shown`, or is among its last
+ * children where `shown` holds its cards.
  */
-function spokenCard(shown: Element): Element | undefined {
+function spokenCard(shown: Element, unplayable: string): Element | undefined {
   const cards: Element[] = [];
   for (
     let next = shown.nextElementSibling;
@@ -72,7 +76,7 @@ function spokenCard(shown: Element): Element | undefined {
     (card) =>
       card.getAttribute("data-provatia-card") === "spoken" &&
       isShown(card) &&
-      card.querySelector("[data-download]") === null,
+      card.querySelector(unplayable) === null,
   );
 }
 
@@ -146,57 +150,67 @@ function alternativeOf(element: Element): string | undefined {
   return given === null || given.trim() === "" ? undefined : given;
 }
 
-/**
- * The options that `element`, the component of an inline choice, offers, which
- * it shows in a list of its own root, after the first, which is none.
- */
-function optionsOf(element: Element): string {
-  return element instanceof HTMLElement && element.shadowRoot !== null
-    ? [...element.shadowRoot.querySelectorAll("option")]
-        .slice(1)
-        .map((option) => option.text)
-        .join(", ")
-    : "";
+/** The options of `element`, an inline choice, as said in `language`. */
+function optionsOf(
+  element: InteractionComponent,
+  language: string | undefined,
+): string {
+  return [...element.interaction.children]
+    .filter(({ localName }) => localName === "qti-inline-choice")
+    .map((option) => textAlternativeOf(option, spokenIn(language)))
+    .join(", ");
 }
 
 /**
  * The parts of the content of `roots` that read-aloud reads at the settings
- * of `spoken`, in reading order: the text of each block, in its language, with
- * what {@link alternativeOf} gives in place of a part of it, the recording or
- * the text of the `spoken` card of an element that refers to a catalog in place
- * of the element's text, and none of what {@link isPassedOver} passes over. Of
- * a component, such as an interaction's, the content it shows from its own
+ * of `spoken`, in reading order: the text of each block, apart where its
+ * language changes, with what {@link alternativeOf} gives in place of a part of
+ * it, the recording or the text of the `spoken` card of an element that refers
+ * to a catalog in place of the element's text, unless the card holds a file of
+ * `unplayable`, and none of what {@link isPassedOver} passes over. Of a
+ * component, such as an interaction's, the content it shows from its own
  * children is read, and the options of its list.
  */
 function readSegments(
   roots: readonly ParentNode[],
   spoken: SpokenSettings,
+  unplayable = "[data-download]",
 ): ReadSegment[] {
   const segments: ReadSegment[] = [];
   let text = "";
-  const flush = (language: string | undefined) => {
-    const block = text.replaceAll(/\s+/g, " ").trim();
-    if (block !== "") {
-      segments.push({ text: block, language });
+  let textLanguage: string | undefined;
+  const flush = () => {
+    const part = text.replaceAll(/\s+/g, " ").trim();
+    if (part !== "") {
+      segments.push({ text: part, language: textLanguage });
     }
     text = "";
   };
-  const read = (node: Node, language: string | undefined) => {
+  const add = (more: string, language: string | undefined) => {
+    // A full stop after a word of another language goes with that word.
+    if (language !== textLanguage && /[\p{L}\p{N}]/u.test(more)) {
+      flush();
+      textLanguage = language;
+    }
+    text += more;
+  };
+  const read = (node: Node, around: string | undefined) => {
     if (node instanceof Text) {
-      text += node.data;
+      add(node.data, around);
       return;
     }
     if (!(node instanceof Element) || isPassedOver(node, spoken)) {
       return;
     }
+    const language = node.hasAttribute("lang") ? languageOf(node) : around;
     const card = node.hasAttribute("data-catalog-idref")
-      ? spokenCard(node)
+      ? spokenCard(node, unplayable)
       : undefined;
     if (card !== undefined) {
       const recording = card.querySelector("audio");
       if (recording !== null) {
-        flush(language);
-        segments.push({ recording });
+        flush();
+        segments.push({ recording, shown: node });
       }
       for (const child of card.childNodes) {
         read(child, language);
@@ -205,62 +219,75 @@ function readSegments(
     }
     const alternative = alternativeOf(node);
     if (alternative !== undefined) {
-      text += ` ${alternative} `;
+      add(` ${alternative} `, language);
+      return;
+    }
+    if (node.localName === "math") {
+      add(` ${spokenIn(language).formula(node)} `, language);
+      return;
+    }
+    if (node.localName === "sup" || node.localName === "sub") {
+      const start = text.length;
+      for (const child of node.childNodes) {
+        read(child, language);
+      }
+      const script = text.slice(start);
+      text = text.slice(0, start);
+      add(spokenIn(language).script(node.localName, script, text), language);
       return;
     }
     // An empty one, as of messages still to come, breaks no line.
     const isOwnBlock = node.hasChildNodes() && isBlock(node);
     if (isOwnBlock) {
-      flush(language);
+      flush();
     }
-    const own = isOwnBlock ? languageOf(node) : language;
     for (const child of childrenShown(node)) {
-      read(child, own);
+      read(child, language);
     }
-    text += optionsOf(node);
+    if (node.localName === "provatia-inline-choice-interaction") {
+      add(optionsOf(node as InteractionComponent, language), language);
+    }
     if (isOwnBlock) {
-      flush(own);
+      flush();
     }
   };
   for (const root of roots) {
     const language = languageOf(root);
-    for (const child of root.childNodes) {
-      read(child, language);
+    for (const node of root instanceof Element ? [root] : root.childNodes) {
+      read(node, language);
     }
-    flush(language);
+    flush();
   }
   return segments;
 }
 
 /**
- * Plays `recording` from its start; resolves once it ends, fails to play,
- * or `signal` aborts it, which pauses it.
+ * Plays `recording` from its start; resolves once it ends or `signal` aborts
+ * it, which pauses it, and with `false` where it does not load or the browser
+ * does not play it.
  */
-function play(recording: HTMLAudioElement, signal: AbortSignal): Promise<void> {
+function play(
+  recording: HTMLAudioElement,
+  signal: AbortSignal,
+): Promise<boolean> {
   return new Promise((resolve) => {
-    const done = () => resolve();
-    recording.addEventListener("ended", done, { once: true });
-    recording.addEventListener("error", done, { once: true });
-    signal.addEventListener(
-      "abort",
-      () => {
-        recording.pause();
-        resolve();
-      },
-      { once: true },
-    );
+    recording.addEventListener("ended", () => resolve(true), { signal });
+    onUnloaded(recording, () => resolve(false), signal);
+    signal.addEventListener("abort", () => {
+      recording.pause();
+      resolve(true);
+    });
     recording.currentTime = 0;
-    // A recording the browser does not play is passed over, as the
-    // reading goes on to the next part.
-    recording.play().catch(done);
+    playMedia(recording).catch(() => resolve(false));
   });
 }
 
 /**
  * Reads the content of `roots` aloud in order, speaking each text with the
  * browser's speech synthesis at the settings of `element`, the `spoken` of a
- * PNP document, and playing each recording; resolves once all are read or
- * `signal` aborts the reading.
+ * PNP document, and playing each recording, or speaking the text it stands for
+ * where it does not play; resolves once all are read or `signal` aborts the
+ * reading, as its caller does at the end too.
  */
 export async function readAloud(
   roots: readonly ParentNode[],
@@ -268,12 +295,19 @@ export async function readAloud(
   signal: AbortSignal,
 ): Promise<void> {
   const spoken = spokenSettings(element);
-  for (const segment of readSegments(roots, spoken)) {
-    if (signal.aborted) {
-      return;
+  const read = async (segments: readonly ReadSegment[]): Promise<void> => {
+    for (const segment of segments) {
+      if (signal.aborted) {
+        return;
+      }
+      if ("text" in segment) {
+        await speak(segment.text, segment.language, spoken, signal);
+      } else if (!(await play(segment.recording, signal))) {
+        await read(
+          readSegments([segment.shown], spoken, "[data-download], audio"),
+        );
+      }
     }
-    await ("text" in segment
-      ? speak(segment.text, segment.language, spoken, signal)
-      : play(segment.recording, signal));
-  }
+  };
+  await read(readSegments(roots, spoken));
 }

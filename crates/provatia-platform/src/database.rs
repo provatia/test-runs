@@ -11,7 +11,8 @@
 use provatia_service::ServiceDatabase;
 use provatia_service::notifications::Outbox;
 use provatia_service::transactions::Transaction;
-use sqlx::{AssertSqlSafe, PgConnection, PgPool};
+use sqlx::{AssertSqlSafe, PgConnection, PgExecutor, PgPool};
+use time::OffsetDateTime;
 
 use crate::configuration::SECRET_KEYS;
 use crate::id::OrganizationId;
@@ -62,6 +63,16 @@ impl Database {
     pub async fn notifications_sent(&self) {
         self.outbox.flushed().await;
     }
+}
+
+/// The assessment platform's time, which is PostgreSQL's clock, so that all
+/// instances share it, for what no statement compares or writes by itself.
+pub(crate) async fn read_time(
+    executor: impl PgExecutor<'_>,
+) -> Result<OffsetDateTime, sqlx::Error> {
+    sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(executor)
+        .await
 }
 
 /// Opens a transaction that acts for `organization`, as [`act_for`] makes

@@ -8,9 +8,12 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::results::supply;
 use crate::support::documents::{
-    ITEM_TYPE, TEST_TYPE, item_package, item_ref, package, processed_item_of, test, timed_planets,
+    ESSAY, ITEM_TYPE, TEST_TYPE, essays, item_package, item_ref, package, processed_item_of, test,
+    timed_planets,
 };
+use crate::support::operations::EVERY_SCOPE;
 use crate::support::{CANDIDATE, CandidateAttempt, Tenant, choice, lock_table, time_left};
 
 /// The scopes of the tenant that starts attempts.
@@ -497,6 +500,28 @@ async fn a_preview_attempt_scores_as_any_other_and_marks_its_result_and_events()
     assert_eq!(
         results[0], results[1],
         "the preview's result holds the outcomes of the same responses in an ordinary attempt"
+    );
+}
+
+#[tokio::test]
+async fn the_events_of_the_scores_given_to_a_preview_are_marked() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let (_, delivery) = tenant.client.deliver(&essays(ESSAY, 1)).await;
+    let body = json!({ "candidate": CANDIDATE, "preview": true });
+    let attempt = started(tenant, delivery, &body).await;
+    attempt.write_essays(&[1]).await;
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    let client = &attempt.tenant.client;
+    for points in [2.0, 3.0] {
+        let given = json!({ "base": { "float": points } });
+        let supplied = supply(client, &attempt, "SCORE", given).await;
+        assert_eq!(supplied.status, StatusCode::OK, "{}", supplied.text());
+    }
+    let types = "result.finalized,result.revised";
+    let events = client.events(types, |events| events.len() == 2).await;
+    assert!(
+        events.iter().all(|event| event["preview"] == json!(true)),
+        "{events:?}"
     );
 }
 

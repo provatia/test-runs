@@ -21,13 +21,11 @@ import { giveNeeded, type Needed } from "../steps/staff.ts";
 import {
   endPart,
   publishExamination,
+  question,
   through,
-  TIME_ZONE,
 } from "../steps/simulation.ts";
 
 const test = voiceOverTest;
-
-test.use({ timezoneId: TIME_ZONE });
 
 /** The player's English words. */
 const WORDS = ENGLISH.strings;
@@ -98,7 +96,7 @@ async function toListening(page: Page): Promise<void> {
     .locator('[part="end-test-part"], [part="end-test"]')
     .first()
     .click();
-  await expect(page.getByText(/^Soal nomor 21:/)).toBeVisible();
+  await expect(question(page, 21)).toBeVisible();
 }
 
 /** Presses `key` with VoiceOver running and expects it to say `text`. */
@@ -202,9 +200,7 @@ test("VoiceOver says that the time of a question of EPS-TOPIK Listening is up as
   await voiceOver.navigateToWebContent();
   await toListening(page);
   await page.locator('[part="item"]').focus();
-  await expect(page.getByText(/^Soal nomor 22:/)).toBeVisible({
-    timeout: 40_000,
-  });
+  await expect(question(page, 22)).toBeVisible({ timeout: 40_000 });
   await expectSpoken(WORDS.notices.ended("Soal nomor 21"));
 });
 

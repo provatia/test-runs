@@ -6,8 +6,10 @@ import { css } from "lit";
 
 import { childrenNamed, qtiElement } from "../content/content-document.js";
 import { adoptable } from "../content/content-styles.js";
+import { directionOf } from "../content/direction.js";
 import { RenderingFailedEvent } from "../events.js";
 import { loadedUrl, prepareMedia } from "../content/html-subset.js";
+import { booleanAttribute } from "../interactions/boolean-attribute.js";
 import type { Locale, SupportStrings } from "../locales/locale.js";
 import { shippedWords } from "../locales/selection.js";
 import { SUPPORT_WORDS } from "../locales/supports-words.js";
@@ -166,11 +168,7 @@ function chosenContent(
       return declared === undefined
         ? !isAskedInLanguage
         : language !== undefined && isLanguage(declared, language);
-    }) ??
-    candidates.find((entry) => {
-      const marked = entry.getAttribute("default")?.trim();
-      return marked === "true" || marked === "1";
-    })
+    }) ?? candidates.find((entry) => booleanAttribute(entry, "default"))
   );
 }
 
@@ -320,32 +318,6 @@ function filesOf(
   return control;
 }
 
-/** The scripts written from right to left that a living language uses. */
-const RIGHT_TO_LEFT = new Set([
-  "Adlm",
-  "Arab",
-  "Aran",
-  "Hebr",
-  "Mand",
-  "Nkoo",
-  "Rohg",
-  "Syrc",
-  "Thaa",
-]);
-
-/**
- * The direction in which `language`, a BCP 47 language tag, is written; that of
- * the text itself for a tag the browser cannot read, such as an empty one.
- */
-function directionOf(language: string): "ltr" | "rtl" | "auto" {
-  try {
-    const { script = "" } = new Intl.Locale(language).maximize();
-    return RIGHT_TO_LEFT.has(script) ? "rtl" : "ltr";
-  } catch {
-    return "auto";
-  }
-}
-
 /**
  * The content of `resources`, a card or a card entry, as shown at
  * `shown`: its `qti-html-content` rendered by the registry, and its files,
@@ -366,7 +338,7 @@ function contentOf(
     declaredLanguage(resources) ??
     declaredLanguage(card);
   container.lang = language ?? languageOf(shown) ?? "";
-  container.dir = language === undefined ? shown.dir : directionOf(language);
+  container.dir = language ? directionOf(language) : shown.dir;
   if (html !== undefined) {
     container.append(context.render(html.childNodes, context.base));
   }
@@ -449,10 +421,13 @@ function presentCard(
     button.type = "button";
     button.className = "provatia-button";
     // The term keeps the language of the content, within a label in the
-    // locale's (WCAG 2.2 success criterion 3.1.2).
+    // locale's (WCAG 2.2 success criterion 3.1.2), and the direction of it.
     const term = document.createElement("bdi");
     term.textContent = shown.textContent.replaceAll(/\s+/g, " ").trim();
     term.lang = languageOf(shown) ?? "";
+    if (term.lang) {
+      term.dir = directionOf(term.lang);
+    }
     button.append(...context.locale.strings.cards.glossary(term));
     button.lang = context.locale.language;
     button.dir = "auto";

@@ -41,7 +41,6 @@
   <qti-outcome-declaration identifier="ACOS_OF_MINUS_2" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="ASEC_OF_HALF" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="ACSC_OF_HALF" cardinality="single" base-type="boolean"/>
-  <qti-outcome-declaration identifier="LOG_OF_0" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="LN_OF_MINUS_1" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="CSC_OF_0" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="COT_OF_0" cardinality="single" base-type="boolean"/>
@@ -120,7 +119,7 @@
       <qti-math-operator name="acsc"><qti-base-value base-type="float">2</qti-base-value></qti-math-operator>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="ACOT">
-      <qti-math-operator name="acot"><qti-base-value base-type="float">1</qti-base-value></qti-math-operator>
+      <qti-math-operator name="acot"><qti-base-value base-type="float">2</qti-base-value></qti-math-operator>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="ACOT_NEGATIVE">
       <qti-math-operator name="acot"><qti-base-value base-type="float">-1</qti-base-value></qti-math-operator>
@@ -190,9 +189,6 @@
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="ACSC_OF_HALF">
       <qti-is-null><qti-math-operator name="acsc"><qti-base-value base-type="float">0.5</qti-base-value></qti-math-operator></qti-is-null>
-    </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="LOG_OF_0">
-      <qti-is-null><qti-math-operator name="log"><qti-base-value base-type="integer">0</qti-base-value></qti-math-operator></qti-is-null>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="LN_OF_MINUS_1">
       <qti-is-null><qti-math-operator name="ln"><qti-base-value base-type="integer">-1</qti-base-value></qti-math-operator></qti-is-null>

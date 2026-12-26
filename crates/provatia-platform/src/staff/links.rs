@@ -13,8 +13,7 @@
 use std::time::Duration;
 
 use provatia_api::{new_secret, secret_digest, secret_owner};
-use provatia_service::sealing::OpenError;
-use provatia_service::sealing::SealingKeys;
+use provatia_service::sealing::{OpenError, SealingKeys};
 use reqwest::Url;
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -105,21 +104,21 @@ pub(super) async fn take_back(
     transaction: &mut PgConnection,
     staff_members: &[StaffMemberId],
 ) -> Result<Vec<StaffMemberId>, sqlx::Error> {
-    // Waits for an enrolment under way, which locks its link, and leaves no
-    // link to another, so that whoever is not enrolled now stays so. Who is
-    // enrolled has no link.
-    sqlx::query("DELETE FROM sign_in_links WHERE staff_member_id = ANY($1)")
-        .bind(staff_members)
-        .execute(&mut *transaction)
-        .await?;
-    sqlx::query_scalar(
+    // Waits for an enrolment under way, which locks its staff member, and
+    // leaves no link to another, so that whoever is not enrolled now stays so.
+    let taken_back: Vec<StaffMemberId> = sqlx::query_scalar(
         "UPDATE staff_members SET password_hash = NULL
          WHERE staff_member_id = ANY($1) AND totp_secret IS NULL
          RETURNING staff_member_id",
     )
     .bind(staff_members)
-    .fetch_all(transaction)
-    .await
+    .fetch_all(&mut *transaction)
+    .await?;
+    sqlx::query("DELETE FROM sign_in_links WHERE staff_member_id = ANY($1)")
+        .bind(&taken_back)
+        .execute(transaction)
+        .await?;
+    Ok(taken_back)
 }
 
 /// Issues a reset link for `staff_member` of the organisation
@@ -176,8 +175,9 @@ pub(crate) fn organization_of(secret: &str) -> Option<OrganizationId> {
 }
 
 /// The staff member the sign-in link of `secret` was issued for, while it
-/// can be used, in the organisation `transaction` acts for. The link's row
-/// stays locked until the transaction ends.
+/// can be used, in the organisation `transaction` acts for. They and then
+/// the link stay locked until the transaction ends, in the order in which an
+/// administrator's change of them takes the link back.
 ///
 /// # Errors
 ///
@@ -188,9 +188,10 @@ pub(crate) async fn usable(
     secret: &str,
 ) -> Result<StaffMemberId, LinkError> {
     let staff_member = sqlx::query_scalar(
-        "SELECT staff_member_id FROM sign_in_links
+        "SELECT staff_member_id
+         FROM staff_members JOIN sign_in_links USING (organization_id, staff_member_id)
          WHERE secret_digest = $1 AND expires_at > now()
-         FOR UPDATE",
+         FOR NO KEY UPDATE OF staff_members FOR UPDATE OF sign_in_links",
     )
     .bind(secret_digest(secret))
     .fetch_optional(transaction)

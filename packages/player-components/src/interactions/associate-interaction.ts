@@ -105,6 +105,7 @@ class ProvatiaAssociateInteraction extends InteractionElement {
             html`<button
               class="provatia-pick"
               data-choice-identifier=${choice.identifier}
+              aria-label=${this.nameOf?.(choice.element) ?? nothing}
               aria-pressed=${String(this.#pairing.picked === choice)}
               aria-disabled=${
                 this.readOnly || associations.refusalOf(choice) !== undefined

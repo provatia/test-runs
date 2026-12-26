@@ -105,6 +105,39 @@ test("a second session of a test is named as such, and more questions than are n
     ]);
 });
 
+/** platform/staff-interface/examinations#Questions that many examinations can show */
+test.each([
+  [19, false],
+  [20, true],
+])(
+  "a draft that shares questions with %i examinations says that they open last: %s",
+  async (count, isSaid) => {
+    answerRequests(() => ({
+      ...AFTERNOON,
+      shared_items: Array.from({ length: count }, (_, week) => ({
+        examination: `exm_week_${String(week)}`,
+        title: `Week ${String(week)}`,
+        same_test: true,
+        items: 2,
+      })),
+    }));
+    const { host } = showScreen(
+      <ExaminationScreen
+        id="exm_2"
+        me={{
+          assignments: [],
+          roles: ["invigilator"],
+          scopes: ["examinations:write"],
+        }}
+      />,
+    );
+    await expect
+      .poll(() => host.textContent)
+      .toContain(WORDS.sameTestAs(`Week ${String(count - 1)}`));
+    expect(host.textContent.includes(WORDS.sharedLatest(20))).toBe(isSaid);
+  },
+);
+
 test("a draft whose shared questions could not be checked says so", async () => {
   answerRequests(() => ({ ...AFTERNOON, shared_items: undefined }));
   const { host } = showScreen(

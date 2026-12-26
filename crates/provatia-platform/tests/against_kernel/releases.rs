@@ -10,9 +10,11 @@ use serde_json::{Value, json};
 
 use crate::finding_content::page_by_page;
 use crate::instance::SendChecked;
-use crate::release_at_completion::read_results;
+use crate::release_at_completion::{answer, read_results};
+use crate::rescoring::rescore_with;
 use crate::support::{
-    Published, essay_package, open_window, three_essays, three_final, write_essay_and_end,
+    Published, end, essay_package, open_window, taken_attempt, three_essays, three_final,
+    work_done, write_essay_and_end,
 };
 
 /// The entries `published` was released for, as the database holds them.
@@ -199,10 +201,101 @@ async fn a_release_is_counted_before_it_is_made() {
             "released": released,
             "results": 3,
             "not_rescored": 0,
+            "least_right": [],
         })
     };
     assert_eq!(before, counts(&released["released"], 1, 0));
     assert_eq!(after, counts(&json!([]), 1, 2));
+}
+
+/// Writes `new` in the place of `old` in each of `files` whose path begins
+/// with `path`.
+fn replace_in(files: &mut [(String, Vec<u8>)], path: &str, (old, new): (&str, &str)) {
+    for (_, bytes) in files.iter_mut().filter(|(name, _)| name.starts_with(path)) {
+        let text = String::from_utf8(bytes.clone()).expect("the file is UTF-8");
+        assert!(text.contains(old), "the file holds {old}");
+        *bytes = text.replace(old, new).into_bytes();
+    }
+}
+
+/// Of 30 candidates, 20 answer the first question right, and one the second,
+/// whose key names Jupiter; 29 open the third. The key is then corrected to
+/// what the others chose.
+///
+/// platform/results-release#Key that names the wrong option
+/// platform/results-release#Counted again after a rescoring
+#[tokio::test]
+async fn a_wrong_key_is_named_before_the_release_until_a_rescoring_corrects_it() {
+    let mut files = provatia_service_testing::content::files();
+    // Its questions declare no greatest score, by which an answer is right.
+    let greatest = (
+        r#"base-type="float"/>"#,
+        r#"base-type="float" normal-maximum="1"/>"#,
+    );
+    replace_in(&mut files, "items/", greatest);
+    let published = Published::of_package(&files, 30).await;
+    let taken = published
+        .codes
+        .iter()
+        .enumerate()
+        .map(|(place, (entry, _))| {
+            let published = &published;
+            async move {
+                let entry_token = published.enter(*entry).await;
+                assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
+                let (token, attempt) = taken_attempt(published, &entry_token).await;
+                let first = if place < 20 { "ChoiceB" } else { "ChoiceA" };
+                answer(&token, &attempt, "I1", first).await;
+                let second = if place == 0 { "ChoiceC" } else { "ChoiceA" };
+                answer(&token, &attempt, "I2", second).await;
+                if place > 0 {
+                    answer(&token, &attempt, "I3", "ChoiceA").await;
+                }
+                end(&token, &attempt).await;
+            }
+        });
+    futures_util::future::join_all(taken).await;
+    published.completed(30).await;
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let least_right = async || {
+        work_done(&published.instance, "right_answers").await;
+        let path = format!("/v1/examinations/{}/release", published.examination);
+        published.instance.read(&path, &administrator).await["least_right"].clone()
+    };
+    let largest = |least_right: &Value, right: (&str, u32), wrong: (&str, u32)| {
+        json!({
+            "number": 2,
+            "opened": 30,
+            "right": right.1,
+            "question": {
+                "item": least_right["question"]["item"],
+                "title": "Largest planet",
+                "key": { "text": right.0, "chosen": right.1 },
+                "most_chosen_wrong": { "text": wrong.0, "chosen": wrong.1 },
+            },
+        })
+    };
+
+    let counted = least_right().await;
+    assert_eq!(
+        counted[0],
+        largest(&counted[0], ("Jupiter", 1), ("Venus", 29))
+    );
+    assert_eq!(counted[1]["right"], 20);
+    assert_eq!(counted[2], Value::Null);
+
+    let key = ("ChoiceC</qti-value>", "ChoiceA</qti-value>");
+    replace_in(&mut files, "items/item-2.xml", key);
+    rescore_with(&published, &administrator, &files, "largest-planet").await;
+    let counted = least_right().await;
+    assert_eq!(counted[0]["right"], 20);
+    assert_eq!(
+        counted[1],
+        largest(&counted[1], ("Venus", 29), ("Jupiter", 1))
+    );
 }
 
 /// platform/results#Result found by name or reference

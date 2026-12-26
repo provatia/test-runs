@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::iter::Peekable;
 
-use provatia_qti::xml::{self, Attribute, Element, Node, Writer, WrittenAttributes, XSI};
+use provatia_qti::xml::{self, Attribute, Element, Writer, WrittenAttributes, XSI};
 use provatia_qti::{
     CappedList, Diagnostic, DocumentError, Identifier, MAX_DIAGNOSTICS_REPORTED, excerpt,
 };
@@ -283,18 +283,7 @@ fn based(
 /// Reports any text but whitespace in `element`, whose content is elements
 /// only.
 fn report_text(element: &Element, problems: &mut CappedList<Diagnostic>) {
-    for node in &element.content {
-        if let Node::Text { text, position } = node
-            && !text
-                .chars()
-                .all(|character| matches!(character, ' ' | '\t' | '\n' | '\r'))
-        {
-            problems.push(Diagnostic::new(
-                *position,
-                format!("{} holds elements only, not text", element.qualified),
-            ));
-        }
-    }
+    element.stray_text().for_each(|text| problems.push(text));
 }
 
 /// The next of `children`, those of `parent`, if it is the element `local`
@@ -308,10 +297,7 @@ fn required_child<'e>(
 ) -> Option<&'e Element> {
     let child = children.next_if(|child| child.name.is(Some(MANIFEST_NAMESPACE), local));
     if child.is_none() {
-        problems.push(Diagnostic::new(
-            parent.position,
-            format!("{} lacks its {local}", parent.qualified),
-        ));
+        problems.push(parent.missing_child(local));
     }
     child
 }
@@ -327,7 +313,7 @@ fn no_other_child<'e>(
     report_text(parent, problems);
     let mut none = true;
     for child in children {
-        problems.push(not_allowed(child, parent));
+        problems.push(child.not_allowed_in(parent));
         none = false;
     }
     none
@@ -348,28 +334,11 @@ fn no_other_attribute(
             .iter()
             .any(|&(namespace, local)| attribute.name.is(namespace, local))
         {
-            problems.push(Diagnostic::new(
-                attribute.position,
-                format!(
-                    "{} does not allow the attribute {}",
-                    element.qualified, attribute.qualified
-                ),
-            ));
+            problems.push(element.undeclared(attribute));
             none = false;
         }
     }
     none
-}
-
-/// The diagnostic of `child`, which `parent` does not admit where it is.
-fn not_allowed(child: &Element, parent: &Element) -> Diagnostic {
-    Diagnostic::new(
-        child.position,
-        format!(
-            "{} is not allowed here in {}",
-            child.qualified, parent.qualified
-        ),
-    )
 }
 
 /// The text `element` holds, or `None`, reported, when it holds an element
@@ -379,23 +348,11 @@ fn text(element: &Element, problems: &mut CappedList<Diagnostic>) -> Option<Stri
     if !no_other_attribute(element, &[], problems) {
         return None;
     }
-    let mut text = String::new();
-    for node in &element.content {
-        match node {
-            Node::Text { text: part, .. } => text.push_str(part),
-            Node::Element(child) => {
-                problems.push(Diagnostic::new(
-                    child.position,
-                    format!(
-                        "{} allows text only, not {}",
-                        element.qualified, child.qualified
-                    ),
-                ));
-                return None;
-            }
-        }
+    if let Some(stray) = element.stray_elements().next() {
+        problems.push(stray);
+        return None;
     }
-    Some(text)
+    Some(element.text())
 }
 
 /// The value `element` holds, which `parse` reads from its text, and which
@@ -589,7 +546,7 @@ mod tests {
             diagnostics(&format!(
                 r#"<manifest xmlns="{MANIFEST_NAMESPACE}" identifier="m"><organizations/><resources/></manifest>"#
             )),
-            ["1:1: manifest lacks its metadata"]
+            ["1:1: manifest lacks the required element metadata"]
         );
     }
 
@@ -611,6 +568,7 @@ mod tests {
         for (namespace, types, version) in [
             (imscp, "webcontent imsqti_item_xmlv2p1", "2.1"),
             (imscp, "imsqti_questestinterop_xmlv1p2", "1.2"),
+            (imscp, "imsqti_xmlv1p1", "1.1"),
             (
                 cartridge,
                 "imsdt_xmlv1p1 imsqti_xmlv1p2/imscc_xmlv1p1/assessment",
@@ -654,7 +612,7 @@ mod tests {
                 "6:30: attribute type of resource is \"item\"; expected a resource type of the content package schema",
                 "7:13: href ../a.xml of file does not resolve to a path in the package",
                 "8:7: dependency lacks the required attribute identifierref",
-                "10:5: resource lacks its file",
+                "10:5: resource lacks the required element file",
                 "10:15: resource identifier i is the identifier of the manifest or an earlier resource or variant",
                 "10:48: href https://example.org/a.png of resource does not resolve to a path in the package",
             ]
@@ -719,7 +677,7 @@ mod tests {
             )),
             [
                 "1:186: organization is not allowed here in organizations",
-                "3:5: resource lacks its file",
+                "3:5: resource lacks the required element file",
                 "3:15: resource identifier m is the identifier of the manifest or an earlier resource or variant",
                 "3:79: file is not allowed here in resource",
                 "5:3: resources is not allowed here in manifest",
@@ -757,7 +715,7 @@ mod tests {
 <resource identifier="b" type="webcontent"><file href="b.png"/></resource></resources></manifest>"#
             )),
             [
-                "2:44: resource holds elements only, not text",
+                "2:44: resource does not allow text content",
                 "3:31: metadata is not allowed here in file",
                 "4:31: file is not allowed here in dependency",
                 "5:88: schema is not allowed here in cpx:metadata",

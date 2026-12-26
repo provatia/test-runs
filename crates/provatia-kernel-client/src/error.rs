@@ -7,7 +7,7 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Deserializer};
 use thiserror::Error;
 
-use crate::identifiers::{DeliveryId, EventPosition, TestId};
+use crate::identifiers::{DeliveryId, EventPosition, ResourceId, TestId};
 
 /// Defines [`ProblemCode`] with the code of each variant.
 macro_rules! problem_codes {
@@ -69,9 +69,9 @@ problem_codes! {
     /// The version to store follows one that is no longer the latest of its
     /// content object.
     StaleVersion = "stale_version",
-    /// A delivery or a test version references a version of the content to
-    /// delete, which `referenced_by` lists, or a delivery whose removal is in
-    /// progress does.
+    /// A delivery, a test version, or the latest version of other content
+    /// references the content to delete, which `referenced_by` lists, or a
+    /// delivery whose removal is in progress does.
     ContentInUse = "content_in_use",
     /// The delivery is closed, so it starts no new attempt, and its end and
     /// its keys of Safe Exam Browser do not change.
@@ -180,6 +180,8 @@ pub struct ReferencedBy {
     pub deliveries: Vec<DeliveryId>,
     /// The test versions that pin a version of the content.
     pub test_versions: Vec<PinningTestVersion>,
+    /// The other content whose latest version refers to the content.
+    pub content: Vec<ReferringVersion>,
 }
 
 /// A test version that pins a version of content.
@@ -187,6 +189,15 @@ pub struct ReferencedBy {
 pub struct PinningTestVersion {
     /// The test.
     pub test: TestId,
+    /// The number of its version.
+    pub version: u32,
+}
+
+/// The latest version of a content object that refers to other content.
+#[derive(Debug, Deserialize)]
+pub struct ReferringVersion {
+    /// The content object.
+    pub content: ResourceId,
     /// The number of its version.
     pub version: u32,
 }
@@ -238,6 +249,22 @@ impl RequestError {
     pub fn is_refusal(&self) -> bool {
         self.problem()
             .is_some_and(|problem| problem.status.is_client_error())
+    }
+
+    /// Whether the failure is of this request alone, so that another may
+    /// succeed: the kernel refused it, failed on it with the status 500, or
+    /// answered what cannot be read. No other succeeds where nothing answers,
+    /// or where the kernel, or a proxy before it, answers that it cannot be
+    /// served now, with the status 502, 503, or 504.
+    #[must_use]
+    pub fn is_of_one_request(&self) -> bool {
+        match self {
+            Self::Problem(Problem { status, .. }) | Self::UnexpectedResponse { status, .. } => {
+                status.is_client_error() || *status == StatusCode::INTERNAL_SERVER_ERROR
+            }
+            Self::OversizedBody { .. } | Self::MalformedBody { .. } => true,
+            Self::Transport(_) => false,
+        }
     }
 
     /// Whether the kernel refused the request whatever it asked, since the

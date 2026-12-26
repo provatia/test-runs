@@ -14,6 +14,7 @@ import {
   answerRequests,
   buttonOf,
   press,
+  refused,
   settle,
   shownButton,
   showScreen,
@@ -73,7 +74,7 @@ function candidateShown(
   }: {
     readonly says?: Partial<ExaminationInFull>;
     readonly scopes?: readonly Scope[];
-    readonly answer?: (path: string) => unknown;
+    readonly answer?: (path: string, body?: string) => unknown;
   } = {},
 ) {
   const entry: Entry = { ...ANI, ...held };
@@ -83,7 +84,7 @@ function candidateShown(
       sent.push([path.replace(ENTRIES, ""), JSON.parse(body)]);
     }
     return (
-      answer?.(path) ??
+      answer?.(path, body) ??
       (path.startsWith("/v1/tests/")
         ? {
             timed_units: [
@@ -193,6 +194,62 @@ test.for(["4000", "-1", "abc", ""])(
     expect(sent).toEqual([]);
   },
 );
+
+/** platform/staff-interface/actions#Candidate of an examination closed meanwhile */
+test("the room entered for a candidate stays, and why it was not saved, once a colleague has closed the examination", async () => {
+  let readings = 0;
+  const { host, sent } = candidateShown(
+    {},
+    {
+      answer: (path, body) => {
+        if (body !== undefined) {
+          return refused(409, "examination_closed");
+        }
+        if (path !== `${ENTRIES}/Ani`) {
+          return undefined;
+        }
+        readings += 1;
+        return Response.json(
+          { ...ANI, room: readings === 1 ? null : "Lab 1" },
+          { headers: { ETag: `"${String(readings)}"` } },
+        );
+      },
+    },
+  );
+  const save = await shownButton(host, ENGLISH.save);
+  const room = page.getByLabelText(WORDS.room);
+  await room.fill("Lab 2");
+  press(save);
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(ENGLISH.problems.examination_closed);
+  expect(readings).toBeGreaterThan(1);
+  await expect.element(room).toHaveValue("Lab 2");
+  expect(sent).toEqual([["/Ani", { room: "Lab 2" }]]);
+});
+
+test("a score that may reach a thousand is refused with 3 decimals, and its field says how to write one", async () => {
+  const { host, sent } = candidateShown(
+    { outcomes: { SKD: 350 } },
+    {
+      says: {
+        candidate_needs: {
+          scores: [{ identifier: "SKD", number_type: "float" }],
+          parts: [],
+        },
+      },
+    },
+  );
+  const save = await shownButton(host, ENGLISH.save);
+  const score = page.getByLabelText("SKD");
+  await score.fill("27,855");
+  press(save);
+  await expect.element(score).toHaveAttribute("aria-invalid", "true");
+  expect(host.querySelector(".provatia-field-error")?.textContent).toContain(
+    WORDS.thousandsRule(false),
+  );
+  expect(sent).toEqual([]);
+});
 
 /** platform/staff-interface/examinations#Test that needs nothing of its candidates */
 test("a test that needs nothing of its candidates is asked nothing beside the room and the time of their own", async () => {
@@ -375,4 +432,50 @@ test("a candidate removed from a draft by mistake comes back with their own room
     .poll(() => window.location.pathname)
     .toBe("/examinations/exm_1/candidates/again");
   expect(() => buttonOf(host, WORDS.leave)).toThrow();
+});
+
+/** platform/staff-interface/actions#Candidate taken off a draft by mistake */
+test.for([
+  ["parts and time", "/again"],
+  ["score", "/again/outcomes/SKD"],
+] as const)(
+  "a candidate who comes back to a draft, but whose %s are refused, is said to lack something",
+  async ([, refusing]) => {
+    const { host } = candidateShown(
+      { additional_seconds: { test: 1800 }, outcomes: { SKD: 412 } },
+      {
+        answer: (path, body) =>
+          path === ENTRIES
+            ? { added: [{ ...ANI, id: "again" }] }
+            : path === `${ENTRIES}${refusing}` && body !== undefined
+              ? refused(422, "invalid_request")
+              : undefined,
+      },
+    );
+    press(await shownButton(host, WORDS.leave));
+    const back = await shownButton(host, WORDS.reinstate);
+    settle();
+    press(back);
+    await expect
+      .poll(() => window.location.pathname)
+      .toBe("/examinations/exm_1/candidates/again");
+    await expect
+      .poll(() => host.textContent)
+      .toContain(WORDS.enteredWithoutAll("Ani"));
+  },
+);
+
+test("a candidate taken off a draft whom a colleague has entered since is said to be entered, in the list", async () => {
+  const { host } = candidateShown(
+    {},
+    { answer: (path) => (path === ENTRIES ? { added: [] } : undefined) },
+  );
+  press(await shownButton(host, WORDS.leave));
+  const back = await shownButton(host, WORDS.reinstate);
+  settle();
+  press(back);
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe("/examinations/exm_1/candidates");
+  await expect.poll(() => host.textContent).toContain(WORDS.entered(0));
 });

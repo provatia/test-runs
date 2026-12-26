@@ -154,6 +154,9 @@ impl Programme {
             for file in [FORMAT, JOURNEY] {
                 let path = format!("{name}/{file}");
                 let sheet = parse(&root.join(&path))?;
+                if let Some(problem) = repeated_reason(&sheet, "", &mut BTreeMap::new()) {
+                    return Err(format!("{PROGRAMMES}/{path}: {problem}").into());
+                }
                 sheets.insert(path, sheet);
             }
         }
@@ -280,6 +283,33 @@ pub(crate) fn problems(programmes: &[Programme], demands: &Demands) -> Vec<Strin
     problems
 }
 
+/// The first `placeholder` of `value`, at the JSON Pointer `at`, whose reason
+/// is one of those `given` before it, each with its place.
+fn repeated_reason<'a>(
+    value: &'a Value,
+    at: &str,
+    given: &mut BTreeMap<&'a str, String>,
+) -> Option<String> {
+    let mut below = |name: &str, value: &'a Value| {
+        let at = at.to_owned() + &member(name);
+        let Some(reason) = value.as_str().filter(|_| name == "placeholder") else {
+            return repeated_reason(value, &at, given);
+        };
+        let first = given.insert(reason, at.clone())?;
+        Some(format!(
+            r##"{at}: repeats {first}, for which `{{ "$ref": "#{first}" }}` stands"##
+        ))
+    };
+    match value {
+        Value::Object(members) => members.iter().find_map(|(name, value)| below(name, value)),
+        Value::Array(elements) => {
+            let mut elements = elements.iter().enumerate();
+            elements.find_map(|(index, value)| below(&index.to_string(), value))
+        }
+        _ => None,
+    }
+}
+
 /// The value at the JSON Pointer `pointer` of the sheet `path`, one of
 /// `sheets` by their paths in `programmes/`. Each reference in it gives way to
 /// the value it names. `through` holds the places of the references that led
@@ -361,7 +391,7 @@ pub(crate) fn parse(path: &Path) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_material::{citation, demand, demands, programme};
+    use crate::test_material::{changed, citation, demand, demands, programme};
 
     #[test]
     fn the_programmes_are_those_named_or_every_one() {
@@ -406,6 +436,30 @@ mod tests {
             resolved(sheets, "second/format.json").expect("the sheet"),
             json!({ "parts": [{ "scale": { "maximum": 9 } }, 40] })
         );
+    }
+
+    #[test]
+    fn a_placeholder_whose_reason_the_sheet_gives_before_is_refused() {
+        // programmes/coverage#Reason that holds for two values
+        let root = tempfile::tempdir().expect("a directory");
+        let directory = root.path().join("first");
+        fs::create_dir(&directory).expect("the directory is made");
+        let of = |total: Value| {
+            let changes = json!({ "/edition": { "edition": "2026", "placeholder": "ETS keeps it." }, "/total": total });
+            let format = changed(changes).to_string();
+            fs::write(directory.join(FORMAT), format).expect("the sheet is written");
+            fs::write(directory.join(JOURNEY), programme().journey.to_string())
+                .expect("the sheet is written");
+            Programme::discover(root.path()).map(|_| ())
+        };
+        let again = json!({ "rule": "sum", "maximum": 100, "placeholder": "ETS keeps it." });
+        let refused = of(again).expect_err("it is refused").to_string();
+        assert_eq!(
+            refused,
+            r##"programmes/first/format.json: /total/placeholder: repeats /edition/placeholder, for which `{ "$ref": "#/edition/placeholder" }` stands"##
+        );
+        let referred = json!({ "rule": "sum", "maximum": 100, "placeholder": { "$ref": "#/edition/placeholder" } });
+        of(referred).expect("a reference to the reason");
     }
 
     #[test]

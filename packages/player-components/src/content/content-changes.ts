@@ -76,9 +76,12 @@ function withRenewal(
   import("./asset-renewal.js").then(task, () => undefined);
 }
 
-/** Asks again for each image of `root` that failed to load. */
-export function loadImagesAgain(root: ParentNode): void {
-  withRenewal((renewal) => renewal.loadImagesAgain(root));
+/**
+ * Asks again for each image, audio, video, and text track of `root` that
+ * failed to load.
+ */
+export function loadFilesAgain(root: ParentNode): void {
+  withRenewal((renewal) => renewal.loadFilesAgain(root));
 }
 
 /**

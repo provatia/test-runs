@@ -28,7 +28,7 @@ crates() {
   # --all-targets leaves out the tests that need a running kernel.
   try cargo clippy --locked --package provatia-kernel-client --package provatia-lti-tool \
     --package provatia-platform --test against_kernel
-  try cargo doc --workspace --no-deps --locked
+  try cargo doc --workspace --no-deps --document-private-items --locked
 }
 
 code() {

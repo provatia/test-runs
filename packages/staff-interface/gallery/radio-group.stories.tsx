@@ -3,11 +3,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { RadioGroup } from "../src/components/radio-group.tsx";
 import { FocusFrame, RightToLeftFrame } from "./support.tsx";
 
-/** The choices of the stories: how an examination settles two marks. */
+/** The choices of the stories: what candidates try before they start. */
 const OPTIONS = [
-  { value: "higher", label: "The higher of the two" },
-  { value: "lower", label: "The lower of the two" },
-  { value: "mean", label: "The mean of the two" },
+  { value: "none", label: "None" },
+  { value: "sound", label: "Sound" },
+  { value: "sound_and_microphone", label: "Sound and microphone" },
 ];
 
 /**
@@ -20,10 +20,10 @@ const META: Meta<typeof RadioGroup> = {
   title: "Controls/Radio group",
   component: RadioGroup,
   args: {
-    label: "Score of two marks that differ",
+    label: "Device check before Start",
     options: OPTIONS,
     value: undefined,
-    description: "When they differ by no more than the tolerance.",
+    description: "What candidates try on the computer they sit at.",
   },
 };
 
@@ -44,7 +44,7 @@ export const Focused: Story = {
 };
 
 /** A choice chosen. */
-export const Selected: Story = { args: { value: "mean" } };
+export const Selected: Story = { args: { value: "sound" } };
 
 /** A group each of whose choices says what it means. */
 export const Described: Story = {
@@ -68,16 +68,16 @@ export const Described: Story = {
 };
 
 /** A group that takes no choice until it is possible. */
-export const Disabled: Story = { args: { value: "mean", isDisabled: true } };
+export const Disabled: Story = { args: { value: "sound", isDisabled: true } };
 
 /** A group whose choice is refused, with the reason. */
 export const Invalid: Story = {
-  args: { errorMessage: "Choose how two marks that differ are resolved." },
+  args: { errorMessage: "Choose what candidates try." },
 };
 
 /** A group in a page laid out from right to left. */
 export const RightToLeft: Story = {
-  args: { value: "mean" },
+  args: { value: "sound" },
   render: (args) => (
     <RightToLeftFrame>
       <RadioGroup {...args} />

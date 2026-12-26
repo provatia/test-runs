@@ -151,7 +151,7 @@ function ItemCorrection({
     <>
       <ItemShown answered={answered} files={`/v1/attempts/${attempt}/files`} />
       <section className="staff-section">
-        {marked.length === 1 ? (
+        {marked.join() === "SCORE" ? (
           <p className="staff-said">
             {shownScore(answered.outcomes, language, areaStrings)}
           </p>

@@ -7,15 +7,19 @@ Defines what a complete implementation of QTI 3.0.1 does, as public fixtures any
 ## Requirements
 
 ### Requirement: Built from public sources
-Every fixture SHALL be derived from publicly available 1EdTech documents and SHALL cite the document and section it derives from. A citation of the QTI 3.0.1 information model, in a fixture or in the interpretation record, SHALL name a section by the number and title it has there, and SHALL quote what that section says, with `...` where the quotation leaves text out.
+Every fixture SHALL be derived from publicly available 1EdTech documents and SHALL cite the document and section it derives from. A citation of the QTI 3.0.1 information model, in a fixture or in the interpretation record, SHALL name a section by the number and title it has there, and SHALL quote what that section says. What a fixture quotes of another document SHALL stand in it. A quotation has `...` where it leaves text out.
 
 #### Scenario: Fixture without a citation
 - **WHEN** a fixture names no public document and section
 - **THEN** the suite's check fails and names the fixture
 
 #### Scenario: Citation that the information model does not bear out
-- **WHEN** a fixture or the interpretation record cites a section the information model does not have, one under another title, or words the section does not say
+- **WHEN** a fixture or the interpretation record cites a section the information model does not have, one under another title or none, or words the section does not say
 - **THEN** the suite's check fails, naming the fixture or the line of the record, and the section
+
+#### Scenario: Quotation that its document does not hold
+- **WHEN** a fixture quotes the QTI 3 Conformance Certification Guide with a word that the guide does not say, or with one word alone, which nobody could look up
+- **THEN** the suite's check fails, naming the fixture, the document, and the quotation
 
 ### Requirement: Implementation-neutral fixtures
 A fixture SHALL consist only of data and SHALL depend on no Provatia code. A runtime fixture holds QTI documents; a script of inputs with their timestamps, seed, and context; and the expected variables, state, and visible feedback after each step. A rendering fixture holds QTI documents, the actions a candidate performs, and the responses to be recorded.
@@ -23,6 +27,17 @@ A fixture SHALL consist only of data and SHALL depend on no Provatia code. A run
 #### Scenario: Another implementation runs the suite
 - **WHEN** an implementer writes an adapter that feeds the inputs of the fixture for a single-selection choice item (`Q-2`) to their implementation and reports its state in the documented format, and declines the fixture of a templated item
 - **THEN** the suite's runner, unmodified, reports the choice fixture as passed or failed and the templated one as pending
+
+### Requirement: Documents that a reader can tell apart
+Two fixtures of the suite SHALL give no two items, tests, or stimuli that differ one identifier, so that an implementation can hold the whole suite at once; a package is read by itself. In a runtime fixture, each interaction that may hold a prompt SHALL have one, and each hotspot a label.
+
+#### Scenario: Two items of one identifier
+- **WHEN** an item of one fixture has the identifier of an item of another fixture, and holds other content
+- **THEN** the suite's check fails, naming both fixtures and the identifier
+
+#### Scenario: Hotspot without a label
+- **WHEN** a hotspot of a runtime fixture's item has no `hotspot-label`
+- **THEN** the suite's check fails, naming the fixture and the hotspot
 
 ### Requirement: Random choices in fixtures
 Where an outcome depends on a random choice, a runtime fixture SHALL state the property every valid choice has (a permutation, one in another order than the content declares, a subset of a given size, a value in a range), and SHALL let later steps refer to the choice the implementation reports.
@@ -40,14 +55,18 @@ Where an outcome depends on a random choice, a runtime fixture SHALL state the p
 - **THEN** the fixture fails
 
 ### Requirement: Rendering fixtures
-For every construct that reaches the candidate, the suite SHALL provide a fixture stating the actions a candidate performs and the response to be recorded.
+For every construct that reaches the candidate, the suite SHALL provide a fixture stating the actions a candidate performs and the response to be recorded. A text that a fixture expects not to be shown or read aloud SHALL stand in its documents, since the fixture would otherwise pass whatever a player does.
 
 #### Scenario: Match interaction
 - **WHEN** a driver performs the associations a match rendering fixture prescribes
 - **THEN** the response recorded equals the response the fixture expects
 
+#### Scenario: Hidden text that no document holds
+- **WHEN** a rendering fixture expects the text "A mon" to be hidden, and its item says "A moon"
+- **THEN** the suite's check fails, naming the fixture and the text
+
 ### Requirement: Every element and attribute covered
-Each element and attribute the QTI 3.0.1 XSD admits in a document SHALL stand in a document of a fixture, or the suite SHALL record why no fixture shows it: it has no behaviour of its own, a vendor gives its behaviour, or it is a hint that the player leaves out. The suite's check SHALL fail for any other, for a record that no element or attribute needs, and for a document that no fixture names, and name it.
+Each element and attribute the QTI 3.0.1 XSD admits in a document SHALL stand in a document of a fixture, or the suite SHALL record why no fixture shows it: it has no behaviour of its own, a vendor gives its behaviour, or it is a hint that the player leaves out. The suite's check SHALL fail for any other, for a record that nothing needs, and for a document that no fixture names, and name it.
 
 #### Scenario: Element without a fixture
 - **WHEN** no document of a fixture holds an element of the XSD, and the suite records no reason for it
@@ -62,7 +81,7 @@ Each element and attribute the QTI 3.0.1 XSD admits in a document SHALL stand in
 - **THEN** the suite's check fails and names the item, which no implementation reads
 
 ### Requirement: Certification guide features
-A fixture SHALL list the features of the QTI 3 Conformance Certification Guide whose behaviour it shows, by the guide's identifiers. The suite's check SHALL fail for a listed feature that a document can use and none of the fixture's does, for a feature that one of them uses and the level of the listed ones does not require, and for one that the guide requires at a level or for Elevated Accessibility and no fixture lists.
+A fixture SHALL list the features of the QTI 3 Conformance Certification Guide whose behaviour it shows, by the guide's identifiers. The suite's check SHALL fail for a listed feature that a document can use and none of the fixture's does, for a feature that one of them uses and the level of the listed ones does not require, and for one that no fixture lists, unless the guide leaves it elective and the suite records why.
 
 #### Scenario: Feature that no document uses
 - **WHEN** a fixture lists `T-2`, time limits of the test, and the only time limits of its documents are those of a test part
@@ -75,6 +94,10 @@ A fixture SHALL list the features of the QTI 3 Conformance Certification Guide w
 #### Scenario: Required feature without a fixture
 - **WHEN** no fixture lists `A-11`, which the guide requires for Elevated Accessibility
 - **THEN** the suite's check fails and names `A-11`
+
+#### Scenario: Elective feature without a fixture
+- **WHEN** no fixture lists `A-25`, which the guide leaves elective, and the suite records no reason for it
+- **THEN** the suite's check fails and names `A-25`
 
 #### Scenario: Break shown by a player
 - **WHEN** the rendering fixtures run against a player in which a candidate whose PNP document gives `breaks` as true finds no control to pause

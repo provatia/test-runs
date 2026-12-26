@@ -10,7 +10,7 @@ import { type FieldsProps, SettingsGroup } from "./group.tsx";
 import type { Settings } from "./settings.ts";
 
 /** The scores two marks may give, in the order offered. */
-const RESOLUTIONS: readonly Resolution[] = ["higher", "lower", "mean"];
+const RESOLUTIONS: readonly Resolution[] = ["higher", "mean"];
 
 /** The title, which is `usual` when the field is left empty. */
 export function TitleField({
@@ -82,17 +82,32 @@ export function OfferFields({
 }
 
 /**
- * Says that the examination loses its cohort scores, `count` of them, with
- * the test chosen in place of its own, and announces it as the test is
- * chosen.
+ * Says what an examination of the settings `before` loses with `test` in place
+ * of its own, and announces it as the test is chosen.
  */
-export function LostCohortScores({
-  count,
+export function LostWithTest({
+  before,
+  test,
 }: {
-  readonly count: number;
+  readonly before: Settings;
+  readonly test: string;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
-  return <p role="status">{count === 0 ? null : words.cohortLost(count)}</p>;
+  const { cohortScores, contextValues } = before;
+  return (
+    <p role="status">
+      {test === before.test
+        ? null
+        : [
+            ...(cohortScores.length === 0
+              ? []
+              : [words.cohortLost(cohortScores.length)]),
+            ...(Object.keys(contextValues).length === 0
+              ? []
+              : [words.contextLost]),
+          ].join(" ")}
+    </p>
+  );
 }
 
 /** How the responses that a person marks are marked. */

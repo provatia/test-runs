@@ -44,28 +44,46 @@ const NOBODY: Actors = { reader: undefined, members: [], credentials: [] };
 /** Who was listed last: the screens of a staff session share it. */
 let listed = NOBODY;
 
-/** The listing for `reader`, under way or done, until a name is given. */
-let listing:
-  { readonly reader: string; readonly done: Promise<void> } | undefined;
+/** A listing to `reader`, under way or done. */
+interface Listing {
+  readonly reader: string;
+  readonly done: Promise<void>;
+}
 
-async function list(reader: string): Promise<void> {
+/** The listing begun last, unless a name was given since. */
+let listing: Listing | undefined;
+
+/** Those who act, or nothing where their listing to `reader` is refused. */
+async function list(reader: string): Promise<Actors | undefined> {
   const [members, credentials] = await Promise.all([
     readEvery<StaffMember>("/v1/staff-members"),
     readEvery<PlatformCredential>("/v1/platform-credentials"),
   ]);
-  if (members.ok && credentials.ok) {
-    listed = { reader, members: members.value, credentials: credentials.value };
-  } else {
-    // The next screen asks again; an actor is shown by its identifier until
-    // then.
-    listing = undefined;
-  }
+  return members.ok && credentials.ok
+    ? { reader, members: members.value, credentials: credentials.value }
+    : undefined;
 }
 
 /** Has them listed to `reader`, unless they are. */
 function listOnce(reader: string): Promise<void> {
   if (listing?.reader !== reader) {
-    listing = { reader, done: list(reader) };
+    const begun: Listing = {
+      reader,
+      done: list(reader).then((actors) => {
+        if (listing !== undefined && listing !== begun) {
+          // Another was begun since, as for who signed in next.
+          return;
+        }
+        if (actors === undefined) {
+          // The next screen asks again; an actor is shown by its identifier
+          // until then.
+          listing = undefined;
+        } else {
+          listed = actors;
+        }
+      }),
+    };
+    listing = begun;
   }
   return listing.done;
 }

@@ -1,8 +1,10 @@
 import { testAccessibility } from "@provatia/browser-testing/gallery-tests";
 
+import { ACCEPTED_INCOMPLETE } from "../wcag.ts";
 import { GALLERY, showStory } from "./stories.ts";
 
 testAccessibility(GALLERY, showStory, [
+  ...ACCEPTED_INCOMPLETE,
   {
     rule: "bypass",
     holds:
