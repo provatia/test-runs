@@ -8,6 +8,7 @@ use super::{ElementType, NamedElement};
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::simple_types::{ExtensionAttribute, FromText};
+use crate::xml::{Element, Name, QTI};
 
 /// A field that holds one attribute: a value where the element requires the
 /// attribute, and an `Option` where it does not.
@@ -99,8 +100,15 @@ pub(crate) trait Child: Sized {
     /// The names it may have, such as `td or th`.
     const NAMES: &'static str;
 
-    /// Reads the next child, if it has one of the names.
-    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>>;
+    /// Reads `child`, a child of `parent`, if it is one.
+    fn read_child(reporter: &mut Reporter, child: &Element, parent: &Element)
+    -> Option<Read<Self>>;
+
+    /// Whether an element named `name`, which is none, stands for one where
+    /// the parent lacks it, and is reported in its stead.
+    fn is_stand_in(_name: &Name) -> bool {
+        false
+    }
 
     /// What is said of an element without the child that it requires.
     fn absence() -> String {
@@ -111,10 +119,11 @@ pub(crate) trait Child: Sized {
 impl<T: NamedElement> Child for T {
     const NAMES: &'static str = T::NAME;
 
-    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
-        children
-            .optional(T::NAME)
-            .map(|child| T::read(reporter, child))
+    fn read_child(reporter: &mut Reporter, child: &Element, _: &Element) -> Option<Read<Self>> {
+        child
+            .name
+            .is(Some(QTI), T::NAME)
+            .then(|| T::read(reporter, child))
     }
 
     fn absence() -> String {
@@ -125,34 +134,43 @@ impl<T: NamedElement> Child for T {
 /// A field that holds children: a [`Child`] that must be there, an `Option`
 /// of one that need not, or a `Vec` of as many as there are.
 pub(crate) trait ChildField: Sized {
-    /// Reads the next children, as far as they are the field's.
+    /// Reads the children that are the field's.
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self>;
 }
 
 impl<T: Child> ChildField for T {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        T::read_next(reporter, children)
-            .unwrap_or_else(|| children.reject_parent(reporter, &T::absence()))
+        let read = ChildField::read_from(reporter, children)?;
+        required(reporter, children, read)
     }
+}
+
+/// `read`, the child of a field that the content model requires: its absence
+/// is reported or, in its stead, the first child left that stands for it.
+pub(crate) fn required<T: Child>(
+    reporter: &mut Reporter,
+    children: &mut Children<'_>,
+    read: Option<T>,
+) -> Read<T> {
+    if let Some(read) = read {
+        return Ok(read);
+    }
+    children.reject_first(reporter, T::is_stand_in)?;
+    children.reject_parent(reporter, &T::absence())
 }
 
 impl<T: Child> ChildField for Option<T> {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        T::read_next(reporter, children).transpose()
+        let parent = children.parent();
+        let mut read = children.take(|child| T::read_child(reporter, child, parent));
+        read.next().transpose()
     }
 }
 
 impl<T: Child> ChildField for Vec<T> {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let Some(first) = T::read_next(reporter, children) else {
-            return Ok(Vec::new());
-        };
-        // As long as it can be from the first, since a list that grows holds
-        // its members twice while it does, and a hostile document has many.
-        let mut read = Vec::with_capacity(1 + children.left());
-        read.push(first);
-        read.extend(std::iter::from_fn(|| T::read_next(reporter, children)));
-        read::all(read)
+        let parent = children.parent();
+        read::all(children.take(|child| T::read_child(reporter, child, parent)))
     }
 }
 
@@ -161,7 +179,10 @@ pub(crate) fn at_least_one<T: Child>(
     reporter: &mut Reporter,
     children: &mut Children<'_>,
 ) -> Read<Vec<T>> {
-    let read = ChildField::read_from(reporter, children)?;
+    let read: Vec<T> = ChildField::read_from(reporter, children)?;
+    if read.is_empty() {
+        children.reject_first(reporter, T::is_stand_in)?;
+    }
     children.non_empty(reporter, read, T::NAMES)
 }
 

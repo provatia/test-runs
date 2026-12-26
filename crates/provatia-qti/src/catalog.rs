@@ -237,10 +237,11 @@ content::walk_variants!(CardContent { Resources, Entries });
 
 impl ChildField for CardContent {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let entries: Vec<CardEntry> = ChildField::read_from(reporter, children)?;
-        if entries.is_empty() {
+        let either = [CardEntry::NAME, HtmlContent::NAME, FileHref::NAME];
+        if children.first_of(&either) != Some(CardEntry::NAME) {
             return ChildField::read_from(reporter, children).map(CardContent::Resources);
         }
+        let entries: Vec<CardEntry> = ChildField::read_from(reporter, children)?;
         let defaults = entries
             .iter()
             .filter(|entry| entry.default.as_ref().is_some_and(|flag| *flag.value()));

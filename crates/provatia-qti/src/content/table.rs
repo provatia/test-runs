@@ -65,17 +65,17 @@ pub struct Table {
     /// Its common attributes.
     pub attributes: CommonAttributes,
     /// Its `caption`.
-    pub caption: Option<FlowElement>,
+    pub caption: Option<Box<FlowElement>>,
     /// Its `col` elements.
     pub cols: Vec<Col>,
     /// Its `colgroup` elements.
     pub colgroups: Vec<ColGroup>,
     /// Its `thead`.
-    pub head: Option<TableSection>,
+    pub head: Option<Box<TableSection>>,
     /// Its body: `tbody` elements or rows.
     pub body: TableBody,
     /// Its `tfoot`.
-    pub foot: Option<TableSection>,
+    pub foot: Option<Box<TableSection>>,
 }
 
 element!(part Table [summary, ..attributes] {
@@ -150,16 +150,10 @@ pub enum TableBody {
 
 impl ChildField for TableBody {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let sections: Vec<TableSection> = NamedChildren::read_named(reporter, children, "tbody")?;
-        if !sections.is_empty() {
-            return Ok(TableBody::Sections(sections));
+        if children.first_of(&["tbody", "tr"]) == Some("tr") {
+            return NamedChildren::read_named(reporter, children, "tr").map(TableBody::Rows);
         }
-        let rows: Vec<TableRow> = NamedChildren::read_named(reporter, children, "tr")?;
-        Ok(if rows.is_empty() {
-            TableBody::Sections(sections)
-        } else {
-            TableBody::Rows(rows)
-        })
+        NamedChildren::read_named(reporter, children, "tbody").map(TableBody::Sections)
     }
 }
 

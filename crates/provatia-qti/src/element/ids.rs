@@ -69,7 +69,9 @@ impl ElementIds {
     }
 
     /// Passes to `report` the diagnostic of each ID that repeats an earlier
-    /// one, and of each reference that names no ID of the document.
+    /// one, and of each reference that names no ID of the document. Two
+    /// response variables of one ID, and a reference to a response variable,
+    /// are left to the checks of the item, which know its variables.
     pub(crate) fn check(&self, mut report: impl FnMut(Diagnostic)) {
         let mut first: HashMap<&str, &Occurrence> = HashMap::new();
         for id in &self.ids {
@@ -78,6 +80,7 @@ impl ElementIds {
                 None => {
                     first.insert(value, id);
                 }
+                Some(earlier) if id.names_variable() && earlier.names_variable() => {}
                 Some(earlier) => report(Diagnostic::new(
                     id.position,
                     format!(
@@ -92,7 +95,8 @@ impl ElementIds {
                 )),
             }
         }
-        for reference in &self.references {
+        let references = self.references.iter();
+        for reference in references.filter(|reference| !reference.names_variable()) {
             for name in simple_types::tokens(&reference.value) {
                 if !first.contains_key(name) {
                     report(Diagnostic::new(
@@ -142,6 +146,14 @@ struct Occurrence {
     /// The qualified name of the attribute.
     attribute: String,
     position: Position,
+}
+
+impl Occurrence {
+    /// Whether it is the identifier of a response variable.
+    fn names_variable(&self) -> bool {
+        let attribute = self.attribute.as_str();
+        ["identifier", "response-identifier", "string-identifier"].contains(&attribute)
+    }
 }
 
 #[cfg(test)]

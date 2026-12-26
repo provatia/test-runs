@@ -25,7 +25,7 @@ use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ChildField, ElementType, at_least_one};
 use crate::simple_types::Lexical;
 use crate::variable_value::Single;
-use crate::xml::Element;
+use crate::xml::{Element, Name};
 
 /// The operators whose result is a boolean, which the QTI 3.0.1 XSD leaves
 /// out of the operands of `qti-sum` (`NumericLogic1toManyDType`).
@@ -248,21 +248,22 @@ macro_rules! expressions {
         impl Child for Expression {
             const NAMES: &'static str = "operand";
 
-            fn read_next(
+            fn read_child(
                 reporter: &mut Reporter,
-                children: &mut Children<'_>,
+                child: &Element,
+                _: &Element,
             ) -> Option<Read<Self>> {
-                let name = children.next_local()?;
-                let element = children.next_element()?;
-                let read = match name {
+                match read::qti_local(&child.name)? {
                     $($name => Some(
-                        ElementType::read(reporter, element).map(Expression::$variant),
+                        ElementType::read(reporter, child).map(Expression::$variant),
                     ),)+
-                    _ => read_untyped(reporter, element, name),
-                };
-                Some(read.unwrap_or_else(|| {
-                    read::not_allowed(reporter, element, children.parent())
-                }))
+                    name => read_untyped(reporter, child, name),
+                }
+            }
+
+            /// Any element of QTI.
+            fn is_stand_in(name: &Name) -> bool {
+                read::qti_local(name).is_some()
             }
 
             fn absence() -> String {
@@ -389,7 +390,7 @@ fn operands<T>(
     attributes.finish(reporter);
     let mut children = Children::new(reporter, attributes.element());
     let operands = read(reporter, &mut children);
-    children.finish(reporter);
+    children.finish(reporter)?;
     operands
 }
 
@@ -425,10 +426,12 @@ fn exactly<const N: usize>(
     reporter: &mut Reporter,
     children: &mut Children<'_>,
 ) -> Read<[Expression; N]> {
-    let operands = std::iter::from_fn(|| Expression::read_next(reporter, children));
-    let operands = read::all(operands.take(N).collect())?;
+    let parent = children.parent();
+    let operands = children.take(|child| Expression::read_child(reporter, child, parent));
+    let operands = read::all(operands.take(N))?;
     let count = operands.len();
     operands.try_into().or_else(|_| {
+        children.reject_first(reporter, Expression::is_stand_in)?;
         let needed = if N == 1 {
             "1 operand".to_owned()
         } else {
@@ -445,15 +448,19 @@ struct Numeric(Expression);
 impl Child for Numeric {
     const NAMES: &'static str = Expression::NAMES;
 
-    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
-        if children
-            .next_local()
-            .is_some_and(|name| BOOLEAN_EXPRESSIONS.contains(&name))
-        {
-            let element = children.next_element()?;
-            return Some(read::not_allowed(reporter, element, children.parent()));
+    fn read_child(
+        reporter: &mut Reporter,
+        child: &Element,
+        parent: &Element,
+    ) -> Option<Read<Self>> {
+        if BOOLEAN_EXPRESSIONS.contains(&read::qti_local(&child.name)?) {
+            return None;
         }
-        Expression::read_next(reporter, children).map(|operand| operand.map(Numeric))
+        Expression::read_child(reporter, child, parent).map(|operand| operand.map(Numeric))
+    }
+
+    fn is_stand_in(name: &Name) -> bool {
+        Expression::is_stand_in(name)
     }
 }
 
