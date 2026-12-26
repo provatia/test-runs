@@ -1,14 +1,16 @@
 //! An instance without what it depends on: it does not start until each of
-//! its databases and its object store has answered it, and candidates go on
-//! once the object store is lost.
+//! its databases has answered it, and its object store has shown that it is
+//! the installation's, and candidates go on once the object store is lost.
 
 use provatia_kernel::configuration::{self, DatabaseName};
 use provatia_service_testing::{FreezingProxy, http_client, output};
 use reqwest::{StatusCode, Url};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::support::{
-    Backend, CANDIDATE, CandidateAttempt, Installation, SCOPES, TenantClient, test_s3_endpoint,
+    BACKENDS, Backend, CANDIDATE, CandidateAttempt, Installation, SCOPES, Tenant, TenantClient,
+    lock_table_against_changes, poll, test_s3_endpoint,
 };
 
 /// kernel/operations#Bucket missing
@@ -41,6 +43,107 @@ async fn an_instance_ends_with_the_reason_unless_its_bucket_and_database_exist()
         assert_eq!(ended.status.code(), Some(1), "{said}");
         assert!(said.contains(&reason), "{reason}: {said}");
     }
+}
+
+/// A directory under which nothing is mounted is empty, and answers.
+///
+/// kernel/operations#Directory not mounted
+#[tokio::test]
+async fn an_instance_ends_where_the_object_store_is_not_that_of_the_first() {
+    for backend in BACKENDS {
+        let installation = Installation::on_backend(backend).await;
+        drop(installation.serve().await);
+        let empty = Installation::on_backend(backend).await;
+
+        let mut serve = installation.command(&["serve"]);
+        serve.envs(empty.object_store_variables());
+        let ended = output(&mut serve).expect("the kernel ends");
+
+        let said = String::from_utf8_lossy(&ended.stderr);
+        assert_eq!(ended.status.code(), Some(1), "{said}");
+        let named = installation.objects_under("installations/").await;
+        let [named] = named.as_slice() else {
+            panic!("the first stored one object: {named:?}")
+        };
+        let (_, url) = &empty.object_store_variables()[0];
+        let (_, address) = url.split_once("://").expect("a URL");
+        assert!(
+            said.contains(&format!("{address}: it lacks {named}, ")),
+            "{said}"
+        );
+        assert_eq!(empty.objects_under("").await, Vec::<String>::new());
+    }
+}
+
+/// Each stores an object of its own before the identifier of any is recorded.
+///
+/// kernel/operations#First instances of an installation
+#[tokio::test]
+async fn first_instances_that_start_at_once_agree_on_the_installations_identifier() {
+    for backend in BACKENDS {
+        let installation = Installation::on_backend(backend).await;
+        let main = installation.pool(&DatabaseName::main());
+        let held = lock_table_against_changes(&main, "installation").await;
+        let named = async || installation.objects_under("installations/").await.len();
+        let recording = async {
+            let stored = poll(named, |named| *named == 3).await;
+            held.rollback()
+                .await
+                .expect("an identifier can be recorded");
+            stored
+        };
+
+        let (_first, _second, _third, stored) = tokio::join!(
+            installation.serve(),
+            installation.serve(),
+            installation.serve(),
+            recording
+        );
+
+        assert_eq!((stored, named().await), (3, 1), "{backend:?}");
+        drop(installation.serve().await);
+    }
+}
+
+/// kernel/operations#Directory no longer mounted
+#[tokio::test]
+async fn an_instance_neither_misses_nor_stores_an_object_while_its_directory_is_not_mounted() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let store = async |path: &str| {
+        let image = format!("<svg id=\"{path}\"/>");
+        client
+            .upload(&root, path, "image/svg+xml", image.as_bytes(), None)
+            .await
+    };
+    assert_eq!(store("mars.svg").await.status, StatusCode::CREATED);
+    let unmounted = tenant.installation().unmount_object_store();
+
+    let refused = [
+        client.root_file(&root, "mars.svg").await,
+        store("venus.svg").await,
+        client
+            .import(&provatia_service_testing::content::files())
+            .await,
+    ];
+
+    let made = unmounted.mount();
+    for answer in refused {
+        assert_eq!(
+            (answer.status, answer.code()),
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                json!("temporarily_unavailable")
+            ),
+            "{}",
+            answer.text()
+        );
+    }
+    assert_eq!(made, 0, "nothing is stored on the disk beneath");
+    let served = client.root_file(&root, "mars.svg").await;
+    assert_eq!(served.status, StatusCode::OK);
+    assert_eq!(store("venus.svg").await.status, StatusCode::CREATED);
 }
 
 /// kernel/operations#Object store lost during an attempt
