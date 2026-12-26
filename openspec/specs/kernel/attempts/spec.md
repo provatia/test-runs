@@ -217,11 +217,19 @@ The kernel SHALL record, with the kernel time at which it occurred, every entry 
 - **THEN** the attempt's trail holds the engine failure followed by the received stage, each with its time
 
 ### Requirement: Erasing a candidate
-The kernel SHALL erase, on request, every attempt of a candidate identifier within the tenant, open or completed, with its responses, candidate files, activity trail, PNP document, and results. The attempts SHALL cease to be retrievable when the request is accepted. The removal of their data SHALL complete in the background.
+The kernel SHALL erase, on request, every attempt of a candidate identifier within the tenant, open or completed, with its responses, candidate files, activity trail, PNP document, and results. The attempts SHALL cease to be retrievable when the request is accepted, and from then on the kernel SHALL begin no call to a CAT engine for them but those that end their sessions. The removal of their data SHALL complete in the background.
 
 #### Scenario: Erasure request
 - **WHEN** a client erases a candidate identifier that has attempts in three deliveries
 - **THEN** none of those attempts, their files, or their results is retrievable afterwards, and other candidates' data is unchanged
+
+#### Scenario: Answers that wait for a CAT engine
+- **WHEN** a CAT engine refuses a candidate's answers for an expired access token, and a client erases the candidate while the kernel waits for another to send them again
+- **THEN** the engine receives none of the answers again, and is told that the session has ended
+
+#### Scenario: Request waiting at an erasure
+- **WHEN** a candidate's request waits for the attempt's state, and a client erases the candidate
+- **THEN** the request returns at once, refused as not found
 
 ### Requirement: Completion of an erasure
 The kernel SHALL answer an erasure request with the identifier of the erasure, and SHALL record a `candidate.removed` event naming it when the removal of its data completes. Once it completes, no row and no stored object SHALL hold the candidate identifier, a value derived from it or from the PNP document of one of its attempts, or the candidate's files, so the idempotency keys of the erasure and of the requests that started its attempts are forgotten.

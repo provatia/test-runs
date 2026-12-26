@@ -21,6 +21,25 @@ For a test with adaptive sections, the kernel SHALL require, when the delivery i
 - **WHEN** a client retrieves a delivery that was created with CAT engine credentials
 - **THEN** the delivery names its engines and contains no credential
 
+### Requirement: CAT engine credentials given anew
+The kernel SHALL let a client give the CAT engine credentials of a delivery, open or closed, anew for all its CAT engines at once, as when an engine's owner replaces a secret. It SHALL store them only once the token endpoint of each has granted an access token for them, and SHALL then repeat at once the calls that failed with the earlier ones, so that an attempt that waits goes on.
+
+#### Scenario: Secret replaced during an attempt
+- **WHEN** a delivery is closed while a candidate is at the first stage of its adaptive section, the token endpoint of the engine then accepts another secret alone, the candidate submits the stage and waits, and a client gives the delivery the credentials with the new secret
+- **THEN** the candidate receives the next stage
+
+#### Scenario: Credentials anew that grant no access token
+- **WHEN** a client gives a delivery credentials anew whose secret the token endpoint of the engine refuses
+- **THEN** the kernel refuses with `cat_engine_failed`, naming the token endpoint of the engine, and keeps the earlier credentials
+
+#### Scenario: Credentials anew for one engine of two
+- **WHEN** a client gives a delivery on two CAT engines credentials anew for one of them
+- **THEN** the kernel refuses with 422, naming the engine that lacks them, and asks no token endpoint
+
+#### Scenario: Credentials anew from two clients at once
+- **WHEN** two clients read a delivery, and each gives it credentials anew with the `If-Match` of the `ETag` read, the second before the token endpoint has answered the first
+- **THEN** the kernel stores the credentials of one, and refuses the other with 412 and `precondition_failed`
+
 ### Requirement: CAT engine credentials at rest
 The kernel SHALL store CAT engine credentials only encrypted, under the key of `PROVATIA_CAT_CREDENTIAL_KEY`, 32 bytes written in base64, and SHALL refuse with the code `content_not_deliverable` a delivery of a test with adaptive sections while it has no key.
 
@@ -248,11 +267,15 @@ The kernel SHALL call the CAT engine's End Section endpoint once for each adapti
 - **THEN** the kernel calls End Section for that section once
 
 ### Requirement: Failed ending calls
-When an End Session or End Section call fails, the kernel SHALL send it again with the waits of "Engine failures" until the call succeeds or the retry period of "Engine that does not recover" has passed since its first failure, and SHALL then send it no more and log an `error` naming the engine reference and the call. A failed ending call SHALL change no attempt, result, or delivery.
+When an End Session or End Section call fails, the kernel SHALL send it again with the waits of "Engine failures" until it succeeds or the retry period of "Engine that does not recover" has passed, and SHALL then log an `error` naming the call, the engine, what failed, the delivery, and the engine's identifiers of the section and any session it was to end. A call whose credentials do not open under the kernel's key fails so too. A failed ending call SHALL change no attempt, result, or delivery.
 
 #### Scenario: Engine that refuses End Section
 - **WHEN** a delivery with an adaptive section is closed, its last open attempt completes, and the engine answers every End Section call for the section with an error for 15 minutes
-- **THEN** the kernel sends End Section again 1, 2, 4, 8, 16, and 30 seconds after the successive failures and every 30 seconds after that, sends none once 10 minutes have passed since the first failure, and logs an `error` naming the engine reference and End Section
+- **THEN** the kernel sends End Section again 1, 2, 4, 8, 16, and 30 seconds after the successive failures and every 30 seconds after that, sends none once 10 minutes have passed since the first failure, and logs an `error` naming the engine reference, End Section, the delivery, the engine's identifier of the section, and the status of the last answer
+
+#### Scenario: Ending call sealed under a lost key
+- **WHEN** an operator who has lost the key records another, and a client closes a delivery with an adaptive section, whose credentials it does not give anew
+- **THEN** the kernel gives End Section up once 10 minutes have passed since its first failure, and logs an `error` naming the engine reference and End Section
 
 #### Scenario: End Session failing once
 - **WHEN** a client terminates an attempt inside an adaptive section and the engine answers the first End Session call with an error and the second with success
