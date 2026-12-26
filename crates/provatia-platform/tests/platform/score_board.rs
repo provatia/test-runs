@@ -1,7 +1,7 @@
 //! The score board of an examination read from a stand-in kernel: what its
 //! readers cost the database and the kernel, whatever they ask for, what they
-//! are answered while the kernel fails, and how soon a board that is turned
-//! off is gone.
+//! are answered while the kernel fails, which entries have no row, and how soon
+//! a board that is turned off is gone.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -10,6 +10,8 @@ use std::time::Duration;
 use axum::extract::RawQuery;
 use axum::response::IntoResponse;
 use axum::routing::{MethodRouter, get};
+use provatia_platform::access::Role;
+use provatia_platform::id::{EntryId, OrganizationId};
 use provatia_service_testing::LocalServer;
 use reqwest::{Method, StatusCode};
 use serde_json::Value;
@@ -22,7 +24,10 @@ use crate::support::{published_on, rank_by_scores};
 struct Board {
     _kernel: LocalServer,
     instance: Instance,
+    organization: OrganizationId,
     examination: String,
+    /// Its entries, from the last number to 1.
+    entries: Vec<EntryId>,
 }
 
 impl Board {
@@ -32,13 +37,15 @@ impl Board {
         let kernel = LocalServer::start(std::future::ready(kernel_with_results(results))).await;
         let database = PlatformDatabase::create_logged().await;
         let instance = Instance::on_with_test_clock(database, kernel.url().as_str()).await;
-        let (instance, _, examination, entries) = published_on(instance, entries).await;
+        let (instance, organization, examination, entries) = published_on(instance, entries).await;
         let scores = vec![4.0; entries.len()];
         rank_by_scores(&instance.database.pool, &entries, &scores).await;
         let board = Self {
             _kernel: kernel,
             instance,
+            organization,
             examination: examination.to_string(),
+            entries: entries.into_iter().map(|(entry, _)| entry).collect(),
         };
         board
             .change("UPDATE entries SET released_at = now(), released_by = 'assessment_platform'")
@@ -66,6 +73,22 @@ impl Board {
         let answer = answer.send_checked().await;
         (answer.status(), answer.json())
     }
+
+    /// The numbers its first page lists, read anew.
+    async fn numbers_now(&self) -> Vec<i64> {
+        self.instance.advance(Duration::from_secs(5)).await;
+        let (status, page) = self.page(1).await;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        numbers(&page)
+    }
+}
+
+/// The number of each row of `page`, in order.
+fn numbers(page: &Value) -> Vec<i64> {
+    let rows = page["rows"].as_array().expect("rows");
+    rows.iter()
+        .filter_map(|row| row["number"].as_i64())
+        .collect()
 }
 
 /// Anyone may ask for any page, also one far past the last: the database
@@ -100,19 +123,13 @@ async fn the_pages_of_a_board_are_drawn_from_one_reading_of_its_entries() {
     for (asked_for, (status, page)) in asked_for.iter().zip(&pages) {
         assert_eq!(*status, StatusCode::OK, "{page}");
         assert_eq!(page["pages"], 3);
-        let numbers: Vec<i64> = page["rows"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|row| row["number"].as_i64())
-            .collect();
         let expected: Vec<i64> = match asked_for {
             1 => (1..=100).collect(),
             2 => (101..=200).collect(),
             3 => (201..=250).collect(),
             _ => Vec::new(),
         };
-        assert_eq!(numbers, expected, "page {asked_for}");
+        assert_eq!(numbers(page), expected, "page {asked_for}");
     }
     let readings = statements
         .iter()
@@ -166,4 +183,36 @@ async fn a_board_turned_off_is_gone_once_its_reading_is_five_seconds_old() {
 
     let (status, answer) = board.page(1).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{answer}");
+}
+
+/// The candidate of the third entry, reinstated before its release, waits for
+/// another attempt, so that the queue does not release it meanwhile.
+///
+/// platform/score-board#Entry withdrawn after its release
+/// platform/score-board#Entry not released yet
+#[tokio::test]
+async fn a_board_has_no_row_of_an_entry_that_is_withdrawn_or_not_released() {
+    let results = async |query: RawQuery| final_results(query, |_| 4.0);
+    let board = Board::of(3, get(results)).await;
+    assert_eq!(board.numbers_now().await, [1, 2, 3]);
+    let session = board
+        .instance
+        .staff_session(board.organization, "rina@example.org", &[Role::Invigilator])
+        .await;
+
+    let withdrawal = format!(
+        "/v1/examinations/{}/entries/{}/withdrawal",
+        board.examination, board.entries[1]
+    );
+    let withdrawn = board.instance.post(&withdrawal, &session, None).await;
+
+    assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
+    assert_eq!(board.numbers_now().await, [1, 3], "2 is withdrawn");
+    board
+        .change(
+            "UPDATE entries SET state = 'waiting', released_at = NULL, released_by = NULL
+             WHERE number = 3",
+        )
+        .await;
+    assert_eq!(board.numbers_now().await, [1], "3 is not released");
 }

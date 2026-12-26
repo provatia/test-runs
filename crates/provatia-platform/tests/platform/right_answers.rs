@@ -591,6 +591,7 @@ async fn an_option_that_no_candidate_knew_by_one_label_is_named_by_its_text() {
 /// is asked beside the question with the wrong key, which only 29 opened.
 ///
 /// platform/results-release#Questions of a personality test
+/// platform/results-release#Trial question that counts for nothing
 /// platform/results-release#Text of ten gaps
 /// platform/results-release#Essay not marked yet
 /// platform/results-release#Essay marked by criteria
@@ -612,6 +613,10 @@ async fn questions_that_say_nothing_of_a_key_are_left_out() {
     stopped.is_unsettled = true;
     let mut without_a_greatest = asked(choice("A", "", ""), |_| (None, 0.0));
     without_a_greatest.maximum = None;
+    let mut trial = asked(choice("A", LETTERS, ""), |place| {
+        (Some(if place < 10 { "A" } else { "B" }), 0.0)
+    });
+    trial.maximum = Some(0.0);
     let mut of_three = asked(choice("A", "", ""), |_| (None, 0.0));
     of_three.stands_for = 3;
     let mut opened_by_29 = asked(choice("B", LETTERS, ""), |_| chose("C", "B"));
@@ -623,6 +628,7 @@ async fn questions_that_say_nothing_of_a_key_are_left_out() {
         marked_by_criteria,
         stopped,
         without_a_greatest,
+        trial,
         of_three,
         opened_by_29,
         answered,
@@ -631,8 +637,8 @@ async fn questions_that_say_nothing_of_a_key_are_left_out() {
     sat.close().await;
     assert!(sat.count().await);
     let least = sat.read(&sat.session(Role::Administrator).await).await;
-    // The first question after the one that stands for three is the ninth.
-    assert_eq!(counts(&least), [(Some(10), 40, 40)]);
+    // The first question after the one that stands for three is the tenth.
+    assert_eq!(counts(&least), [(Some(11), 40, 40)]);
     assert_eq!(
         least[0]["question"]["key"],
         json!({ "label": "A", "chosen": 40 })
