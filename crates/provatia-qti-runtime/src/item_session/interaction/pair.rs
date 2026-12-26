@@ -9,7 +9,7 @@ use provatia_qti::content::{
     AssociableAttributes, AssociateInteraction, ChoiceAttributes, GapChoice, GapMatchInteraction,
     GraphicAssociateInteraction, GraphicGapMatchInteraction, MatchInteraction, SimpleMatchSet,
 };
-use provatia_qti::{Identifier, Identifiers, Pair, Single, VariableValue};
+use provatia_qti::{Identifier, Identifiers, MatchKey, Pair, Single, VariableValue};
 
 use super::{Bound, Interaction, InvalidResponse, Limit};
 
@@ -43,7 +43,7 @@ impl Association {
             tally.add(
                 pair,
                 [(Side::Source, source), (Side::Target, target)],
-                (!self.repeats).then(|| (pair.first.clone(), pair.second.clone())),
+                single.match_key().filter(|_| !self.repeats),
             )?;
         }
         tally.finish()
@@ -94,15 +94,10 @@ impl Pairing {
             if pair.first == pair.second {
                 return Err(InvalidResponse::UnknownAssociation(pair.clone()));
             }
-            let key = if pair.first < pair.second {
-                (pair.first.clone(), pair.second.clone())
-            } else {
-                (pair.second.clone(), pair.first.clone())
-            };
             tally.add(
                 pair,
                 [(Side::Source, first), (Side::Source, second)],
-                Some(key),
+                single.match_key(),
             )?;
         }
         tally.finish()
@@ -279,7 +274,7 @@ enum Side {
 struct Tally<'v> {
     max: Limit,
     uses: BTreeMap<(Side, &'v Identifier), usize>,
-    pairs: BTreeSet<(Identifier, Identifier)>,
+    pairs: BTreeSet<MatchKey<'v>>,
     count: usize,
 }
 
@@ -302,7 +297,7 @@ impl<'v> Tally<'v> {
         &mut self,
         pair: &'v Pair,
         ends: [(Side, &Associable); 2],
-        key: Option<(Identifier, Identifier)>,
+        key: Option<MatchKey<'v>>,
     ) -> Result<(), InvalidResponse> {
         let [(_, first), (_, second)] = ends;
         if !first.allows(&pair.second) || !second.allows(&pair.first) {

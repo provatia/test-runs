@@ -99,7 +99,7 @@ fn a_saved_session_has_the_form_of_version_1() {
         test: json!({
             "version": 1,
             "state": {
-                "state": "interacting",
+                "phase": "interacting",
                 "testPart": "P1",
                 "position": 1,
                 "planLength": 2,
@@ -108,7 +108,6 @@ fn a_saved_session_has_the_form_of_version_1() {
                 "clock": 1_767_603_612_000_i64,
                 "testDurationMilliseconds": 12_000,
                 "durationMilliseconds": { "P1": 12_000, "S1": 12_000 },
-                "suspended": false,
                 "testGrantedMilliseconds": 0,
                 "processed": true,
                 "given": [[0, 2]],
@@ -135,7 +134,7 @@ fn a_saved_session_has_the_form_of_version_1() {
     session
         .end_test(&content, at(15_000))
         .expect("the test ends");
-    assert_eq!(session.save_test()["state"]["state"], "closed");
+    assert_eq!(session.save_test()["state"]["phase"], "closed");
 }
 
 /// A database keeps a session as text, which another process reads.
@@ -298,7 +297,7 @@ fn a_session_after_one_choice_saves_in_as_many_bytes_as_were_measured() {
         .as_ref()
         .expect("the item answered has a session");
     let length = |part: &Json| part.to_string().len();
-    assert_eq!((length(&saved.test), length(item)), (343, 437));
+    assert_eq!((length(&saved.test), length(item)), (325, 437));
     assert_eq!(
         TestSession::restore(&content, &saved, Restored::All).expect("the session restores"),
         session
@@ -351,6 +350,19 @@ fn an_item_session_never_needed_is_derived_from_its_seed_as_created() {
         Some(&parts.items[&1].instance)
     );
     assert_eq!(created.save_instance(2), None);
+}
+
+/// A caller stores the instance of an item once, before the values that its
+/// template defaults have as the candidate comes to it are known.
+#[test]
+fn a_template_default_evaluated_as_its_item_is_entered_leaves_the_instance_as_it_is() {
+    let content = support::test("test-structure/template-default-linear");
+    let mut session = TestSession::new(&content, at(0), 1);
+    let created = session.save_instance(1);
+    session
+        .navigate(&content, at(1_000), Move::Next)
+        .expect("the session presents I2");
+    assert_eq!(session.save_instance(1), created);
 }
 
 /// qti/test-processing#Input needing an item not restored
@@ -432,11 +444,6 @@ fn a_session_restored_with_only_its_items_needs_the_item_at_its_position_while_t
  {
     let content = individual();
     let mut session = TestSession::new(&content, at(0), 3);
-    assert!(
-        TestSession::restore_items(&content, &held(&session.save(), &[1])).is_ok(),
-        "a session not begun runs no timer"
-    );
-    session.begin(&content, at(0)).expect("the test begins");
     let without_current = held(&session.save(), &[1]);
     assert!(matches!(
         TestSession::restore_items(&content, &without_current)
@@ -550,40 +557,6 @@ fn a_session_of_a_test_that_selects_its_items_restores_some_with_its_plan() {
     assert!(matches!(
         restore_failure(&content, &held(&saved, &[0, 1, 3])),
         RestoreError::PlanGap(2)
-    ));
-}
-
-#[test]
-fn a_suspended_session_restores_suspended() {
-    let content = individual();
-    let mut session = TestSession::new(&content, at(0), 3);
-    session
-        .begin(&content, at(0))
-        .expect("the first item begins");
-    session
-        .suspend(&content, at(5_000))
-        .expect("the session suspends");
-    let saved = stored_session(&session.save());
-    let restored =
-        TestSession::restore(&content, &saved, Restored::All).expect("the session restores");
-    assert_eq!(restored, session);
-    assert_eq!(restored.state(), TestState::Suspended);
-    let mut test = saved.test.clone();
-    test["state"]["state"] = json!("suspended");
-    let marked = SavedTestSession {
-        test,
-        ..saved.clone()
-    };
-    assert!(matches!(
-        TestSession::restore(&content, &marked, Restored::All),
-        Err(error) if matches!(error, RestoreError::Malformed(_))
-    ));
-    let mut test = saved.test.clone();
-    test["state"]["state"] = json!("closed");
-    let suspended_and_ended = SavedTestSession { test, ..saved };
-    assert!(matches!(
-        restore_failure(&content, &suspended_and_ended),
-        RestoreError::Lifecycle
     ));
 }
 

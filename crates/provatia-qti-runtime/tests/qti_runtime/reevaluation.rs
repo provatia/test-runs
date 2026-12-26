@@ -749,12 +749,18 @@ fn re_evaluation_keeps_the_outcome_of_an_engine_only_when_the_version_declares_i
     let delivered = content.item(&q1.reference).expect("the test has Q1");
     let authored = delivered.item().to_xml();
     assert!(authored.contains(declared), "{authored}");
-    for (now, kept) in [
-        (declared, Some(engine)),
-        (r#"base-type="float""#, None),
+    for (now, kept, awaits) in [
+        (declared, Some(&engine), false),
+        (
+            r#"base-type="float" external-scored="externalMachine" normal-maximum="2""#,
+            Some(&engine),
+            true,
+        ),
+        (r#"base-type="float""#, None, false),
         (
             r#"base-type="integer" external-scored="externalMachine""#,
             None,
+            true,
         ),
     ] {
         let version = support::item_from(&authored.replace(declared, now));
@@ -765,6 +771,8 @@ fn re_evaluation_keeps_the_outcome_of_an_engine_only_when_the_version_declares_i
         item.reevaluate(delivered, delivered, &version)
             .expect("the version declares the same responses");
         let engine_outcomes: Vec<_> = item.engine_outcomes().map(|(_, value)| value).collect();
-        assert_eq!(engine_outcomes, Vec::from_iter(&kept), "{now}");
+        assert_eq!(engine_outcomes, Vec::from_iter(kept), "{now}");
+        let awaiting = item.awaiting_external_scores(&version);
+        assert_eq!(!awaiting.is_empty(), awaits, "{now}");
     }
 }

@@ -85,7 +85,7 @@ impl Timers {
         if session.state() == TestState::Closed {
             return Self(Vec::new());
         }
-        let taking = matches!(session.state(), TestState::Initial | TestState::Interacting);
+        let taking = session.state() == TestState::Interacting;
         // While a stage is awaited, the only maximum time that elapses is
         // that of a scheduled part.
         let part_running = taking

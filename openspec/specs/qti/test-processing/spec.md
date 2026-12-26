@@ -198,7 +198,7 @@ The library SHALL evaluate the pre-conditions of a test part once, as the sessio
 - **THEN** the session awaits the opening of the third, and presents none of its items before
 
 ### Requirement: Branch rules
-In a linear test part, the library SHALL evaluate the branch rules of an item reference or section after it has been presented: those of a section when the session goes on past it, also where its last items are skipped or its maximum time ends it. It SHALL evaluate the branch rules of a test part when the part ends, whatever its navigation mode. When a rule is true, the library SHALL jump forward to its target, honouring the reserved targets `EXIT_SECTION`, `EXIT_TESTPART`, and `EXIT_TEST`.
+In a linear test part, the library SHALL evaluate the branch rules of an item reference or section after it has been presented: those of a section when the session goes on past it, also where its last items are skipped, its maximum time ends it, or `EXIT_SECTION` leaves it. It SHALL evaluate those of a test part when the part ends, in either navigation mode. When a rule is true, it SHALL jump forward to its target, honouring the reserved targets `EXIT_SECTION`, `EXIT_TESTPART`, and `EXIT_TEST`.
 
 #### Scenario: Branch to a later item
 - **WHEN** an item's branch rule is true and targets an item three positions later
@@ -207,6 +207,10 @@ In a linear test part, the library SHALL evaluate the branch rules of an item re
 #### Scenario: Branch rule of a section whose last item is skipped
 - **WHEN** the pre-condition of a section's last item is false, and the section carries a true branch rule that targets the section after the next
 - **THEN** the session moves from the section's last presented item to the target, and the section between is not presented
+
+#### Scenario: Branch rule of a section that its item exits
+- **WHEN** a section carries a true branch rule that targets the section after the next, and the first of its two items one that targets `EXIT_SECTION`
+- **THEN** the session moves from the first item to the target of the section's rule, and neither the second item nor the section between is presented
 
 #### Scenario: Branch rule on a nonlinear test part
 - **WHEN** the first of three test parts is navigated in nonlinear mode, carries a true branch rule targeting the third, and the candidate ends it
@@ -282,11 +286,15 @@ The library SHALL take from the outcome variables a CAT engine returns those the
 - **THEN** the session presents the stage and holds `THETA` with the value 0.4, as does the session saved and restored
 
 ### Requirement: Outcomes of items a CAT engine may set
-The library SHALL merge the outcome variables a CAT engine returns for an item that this stage or an earlier one of its section names into the item's: those the item declares `externalMachine` and those it does not declare. It SHALL ignore any other, and any of another item. Response processing, a re-evaluation, and the session saved and restored SHALL keep the values.
+The library SHALL merge the outcome variables a CAT engine returns for an item that this stage or an earlier one of its section names into the item's: those the item declares `externalMachine` and those it does not declare. It SHALL ignore any other, and any of another item. Response processing, the item's template defaults, a re-evaluation, and the session saved and restored SHALL keep the values.
 
 #### Scenario: Outcome of an item
 - **WHEN** a stage reports `DIFFICULTY`, declared `externalMachine`, `EXPOSURE`, which the item does not declare, and `SCORE`, which response processing sets, for an item answered in the stage before
 - **THEN** the item holds the stage's `DIFFICULTY` and `EXPOSURE`, and `SCORE` keeps its value
+
+#### Scenario: Outcome of an item with a template default
+- **WHEN** a stage of two items reports `EXPOSURE` with the value 0.2 for the second, whose template default reads its `EXPOSURE`, and the candidate moves on to it
+- **THEN** the item's template variable starts at 0.2, and its `EXPOSURE` is 0.2 still
 
 #### Scenario: Outcome of an item not presented
 - **WHEN** a stage reports an outcome variable of an item of the pool that no stage has named
@@ -298,6 +306,32 @@ The library SHALL ignore an outcome variable a CAT engine returns when another C
 #### Scenario: Outcome of another engine
 - **WHEN** the engine of an adaptive section has set `THETA`, and the engine of a later section, at another `href`, reports it too
 - **THEN** `THETA` keeps the value of the first engine
+
+### Requirement: Outcomes a CAT engine gives no score
+Where a CAT engine reports an outcome that the test or an item declares without a value, with a float that is not finite, or with a value outside its range (`specs/qti/item-processing` "Range of an externally scored outcome"), the library SHALL take the stage. The outcome SHALL hold what the engine reported, which the rules read, and SHALL await a score until the engine reports one or a scorer gives it.
+
+#### Scenario: Estimate beyond the scale
+- **WHEN** a test declares `THETA` `externalMachine` from -4 to 4, its CAT engine reports 0.4 with the first stage, 99 with the second, and `INF` with the end of the section, and of the two sections that follow one is for a `THETA` below 1 and one for the others
+- **THEN** the session presents the second stage, with `THETA` at 99, and then the section for the others
+
+#### Scenario: Estimate that is no finite number
+- **WHEN** a CAT engine reports `THETA`, declared `externalMachine` without a range, as 0.4 and then as `INF` or without a value, and the test ends
+- **THEN** `THETA` awaits a score
+
+### Requirement: Processing of a CAT engine's outcomes
+Once it has merged the outcome variables that a CAT engine returns with a stage, the library SHALL run outcome processing, before it goes on past the section or evaluates a template default: "Subsequent processing in the delivery engine, such as response processing, outcome processing, ... template default processing, ... precondition and branch rule evaluation, ... may refer to the outcome variables reported by the CAT engine" (CAT 1.0 implementation guide, section 4.3.2).
+
+#### Scenario: Level of the last stage
+- **WHEN** outcome processing sets `LEVEL` to `high` when `THETA` is at least 0 and to `low` otherwise, each of the two sections after an adaptive one has a pre-condition that asks for one of them, and the stage that ends the adaptive section reports a `THETA` of 1.5, after one of -1 with the stage before
+- **THEN** `LEVEL` is `high`, and the session goes on to the section for it
+
+#### Scenario: Template default of an item of a stage
+- **WHEN** outcome processing sets `SCALED` to `THETA` and 10, and the first item of a stage that reports a `THETA` of 1.5 has a template default that reads `SCALED`
+- **THEN** the item's template variable starts at 11.5
+
+#### Scenario: Stage without outcome variables
+- **WHEN** the first stage arrives without an outcome variable, for a test whose rules would set an outcome that has a default
+- **THEN** the outcome holds its default until the candidate submits an item
 
 ### Requirement: Branch rules into an adaptive section
 The library SHALL ignore a branch rule that targets an item of an adaptive section: "Branch rules which target items in an adaptive section are also not permitted, and such branch rules should also be ignored" (CAT 1.0 implementation guide, section 2.3).
@@ -497,11 +531,11 @@ While the candidate is at an attempt at an item that has not ended, or ended wit
 - **THEN** outcome processing counts 2 correct items, and 1 once the wrong answer is submitted
 
 ### Requirement: Responses before the first submission
-While the candidate is at an attempt at an item that has not ended, or that ended without counting, the library SHALL give the expressions of the test NULL for the item's responses before the first submission, so that no test feedback tells of an answer the candidate has not submitted.
+While the candidate is at an attempt at an item that has not ended, or that ended without counting, the library SHALL give the expressions of the test NULL for the item's responses before the first submission, and SHALL count the item as presented and neither as responded nor as correct or incorrect, so that no test feedback tells of an answer the candidate has not submitted.
 
 #### Scenario: Correct answer not submitted
-- **WHEN** a candidate answers one item of a nonlinear test part correctly without submitting it and submits another, and outcome processing counts the correct items
-- **THEN** the count leaves the first out until it is submitted or the test ends
+- **WHEN** a candidate answers one item of a nonlinear test part correctly without submitting it and submits another, and outcome processing counts the items presented, responded, correct, and incorrect
+- **THEN** only the first count includes the first item until it is submitted or the test ends
 
 ### Requirement: Variables of an item selected with replacement
 An expression that names a variable of an item reference selected more than once, such as `I1.SCORE`, SHALL take it from the last instance presented where the test part submits its items together, and SHALL be NULL otherwise; `I1.2.SCORE` names that of the second instance.
@@ -609,7 +643,7 @@ The library SHALL accept, into an ended test session, values for externally scor
 - **THEN** the test outcomes are recomputed and the list of presented items is unchanged
 
 ### Requirement: Annulled item
-Each instance of an annulled item that the candidate was given, opened or not, SHALL have the `normal-maximum` of each numeric outcome that its response processing sets, whatever was answered, and the default of any other, and SHALL count as right. One that a pre-condition or a branch rule passed over SHALL be scored as if the item were not annulled. An item with an externally scored outcome, or whose response processing sets a number without a `normal-maximum`, or none, SHALL NOT be annulled.
+Each instance of an annulled item that the candidate was given, opened or not, SHALL have the `normal-maximum` of its `SCORE`, whatever was answered, and the default of any other outcome, and SHALL count as right. One that a pre-condition or a branch rule passed over SHALL be scored as if the item were not annulled. An item with an externally scored outcome, whose response processing sets no `SCORE` with a `normal-maximum`, or sets another number too, such as a penalty, SHALL NOT be annulled.
 
 #### Scenario: Item annulled for each candidate it was given to
 - **WHEN** an item worth 5 points is annulled in a test that sums its items' scores and counts those right, and one candidate answered it right, one wrong, one left it empty, and one ended the test before it
@@ -623,13 +657,17 @@ Each instance of an annulled item that the candidate was given, opened or not, S
 - **WHEN** a pre-condition passed over the item that is annulled
 - **THEN** the candidate has no point of it, and it does not count as right for them
 
+#### Scenario: Annulled item behind a gate
+- **WHEN** a branch rule of the last item of a test part ends the test for whoever has no point, the item of the next part is annulled, and of two candidates without a point one goes on from that last item and the other ends the test there
+- **THEN** neither has a point of the annulled item
+
 #### Scenario: Annulled item whose processing stopped
 - **WHEN** an item worth 5 points is annulled for a candidate who answered it after its template processing stopped (`specs/qti/item-processing` "Stopped processing is said"), and a version whose template processing stops too then takes the place of the annulment
 - **THEN** the annulment gives the candidate 5 points and names no processing that stopped, and the version names template processing again
 
 #### Scenario: Item that names no greatest score
-- **WHEN** an item whose response processing sets a `SCORE` without a `normal-maximum`, one whose `SCORE` a person gives, and one that sets no number are to be annulled
-- **THEN** each is refused, the first two naming `SCORE`
+- **WHEN** an item whose response processing sets a `SCORE` without a `normal-maximum`, one whose `SCORE` a person gives, one that sets no number, and one that sets a `PENALTY` beside its `SCORE`, both with a `normal-maximum`, are to be annulled
+- **THEN** each is refused, the first two naming `SCORE`, and the last `PENALTY`
 
 ### Requirement: Outcomes of a re-evaluated item
 Outcome processing SHALL read of a re-evaluated item what the version it was re-evaluated against declares: its correct responses, default values, and normal bounds. The library SHALL reject a version that lacks an outcome variable of the item delivered, or a template variable to which the test gives a default (INT-082), or declares one with another cardinality or base type, and one that the test cannot run with, as where a rule of the test reads a template variable the version does not declare.
@@ -852,8 +890,8 @@ A test outcome declared `human` or `externalMachine` SHALL hold, through each ou
 - **THEN** `THETA` awaits no external score
 
 #### Scenario: Before the external score
-- **WHEN** a test declares `PU_STD` `externalMachine` with no default, of base type `float`, and outcome processing runs before any score is supplied
-- **THEN** `PU_STD` is 0, the default QTI gives a numeric outcome
+- **WHEN** a test declares `ESSAY` `human` with the default 2, and an outcome rule sets it to 10 before any score is supplied
+- **THEN** `ESSAY` is still 2, and the rules after that one read 2
 
 #### Scenario: Rule that sets an externally scored outcome
 - **WHEN** an outcome rule sets `PU_STD` to 10 after an external score of 541.29 was supplied
