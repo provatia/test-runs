@@ -373,8 +373,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum ExternalScored(
         "who scores an outcome externally",
-        "Who, other than response processing, gives an outcome its value, as its declaration's \
-         `external-scored` states: `human` or `external_machine`."
+        "Who, other than response processing, gives an outcome its value, as its declaration's `external-scored` states."
     ) {
         /// A person, such as a marker.
         Human = "human",
@@ -492,8 +491,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum SubmissionMode(
         "a submission mode",
-        "When the responses of a test part are processed: `individual`, those of each item when it is \
-         submitted, or `simultaneous`, those of every item when the part ends."
+        "When the responses of a test part are processed."
     ) {
         /// Those of each item, when the item is submitted.
         Individual = "individual",

@@ -9,7 +9,8 @@ How to change Provatia, and the standard every change meets. [README](README.md)
 | What the product does | The specs under `openspec/`, with the scenarios its tests name |
 | Why it is built so | The decisions in the `design.md` of each change under `openspec/changes/archive/` |
 | How a change is made, and how good it is | This document |
-| How to operate or use a part | Its guide in `docs/`, or its README |
+| What an operation of an API takes, answers, and refuses, and what each value means | The OpenAPI description of its service, generated from the code, in `docs/kernel-api/` and `docs/platform-api/` |
+| How to operate or use a part | Its guide in `docs/`, or its README. That of an API tells what no single operation shows |
 
 Two of them that disagree are a defect. A fact is written in one of them, and the others link to it.
 

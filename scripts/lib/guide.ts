@@ -204,13 +204,13 @@ export function differenceOf(step: Step, printed: string): Finding[] {
 /**
  * The pages of the guide in `directory`, in the order of their paths, which
  * puts its README first; the one that takes out what the others made comes
- * after them, and the one that signs out last.
+ * last.
  */
 function pagesOf(directory: string): RepositoryFile[] {
-  const last = ["data-export.md", "staff.md"];
-  const place = ({ path }: RepositoryFile) => last.indexOf(basename(path));
+  const last = ({ path }: RepositoryFile) =>
+    Number(basename(path) === "data-export.md");
   return repositoryFiles(new RegExp(`^${directory}/.*\\.md$`)).sort(
-    (a, b) => place(a) - place(b),
+    (a, b) => last(a) - last(b),
   );
 }
 

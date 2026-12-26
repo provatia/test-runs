@@ -96,14 +96,11 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// A part of a test's scoring that has a name.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum CorrectedScoring(
-        "a part of a test's scoring",
-        "A part of a test's scoring: the lookup table of an outcome; what an outcome counts as passed from, by its \
-         mastery value or by a rule that sets an outcome of base type `boolean`; or the weight of an item."
-    ) {
+    enum CorrectedScoring("a part of a test's scoring", "A part of a test's scoring.") {
         /// The lookup table of an outcome.
         ConversionTable = "conversion_table",
-        /// What an outcome counts as passed from.
+        /// What an outcome counts as passed from, by its mastery value or by a
+        /// rule that sets an outcome of base type `boolean`.
         PassMark = "pass_mark",
         /// The weight of an item.
         Weight = "weight",
@@ -113,36 +110,30 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// What a later version differs in.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum ContentDifferenceKind(
-        "a kind of difference",
-        "What a later version differs in. Of a test: the questions, the arrangement, the time limit, or the text of a \
-         part or section. Of an item: its responses, the scores a person gives, or a passage its test does not hold. Of \
-         either: an outcome that is missing or declared otherwise. `points` is an item worth other points than the test \
-         counts, which goes with a version of the test that holds it. `content` is a version the kernel does not \
-         deliver, or not in this test."
-    ) {
-        /// The items a test part or section names.
+    enum ContentDifferenceKind("a kind of difference", "What a later version differs in.") {
+        /// Of a test: the items a part or section names.
         Questions = "questions",
-        /// The parts and sections, their order, or how a candidate goes
-        /// through them.
+        /// Of a test: the parts and sections, their order, or how a candidate
+        /// goes through them.
         Arrangement = "arrangement",
-        /// A time limit.
+        /// Of a test: a time limit.
         TimeLimit = "time_limit",
-        /// A text, or how one is presented.
+        /// Of a test: a text of a part or section, or how one is presented.
         Text = "text",
-        /// An outcome the version does not declare.
+        /// Of a test or an item: an outcome the version does not declare.
         OutcomeMissing = "outcome_missing",
-        /// An outcome the version declares otherwise.
+        /// Of a test or an item: an outcome the version declares otherwise.
         OutcomeKind = "outcome_kind",
-        /// The responses of an item.
+        /// Of an item: its responses.
         Responses = "responses",
-        /// The scores of an item that a person gives.
+        /// Of an item: the scores a person gives.
         Marks = "marks",
-        /// A passage the test does not hold.
+        /// Of an item: a passage its test does not hold.
         Passage = "passage",
-        /// The most points an item gives, which its test counts.
+        /// Of an item: the most points it gives, which its test counts. It goes
+        /// with a version of the test that holds it.
         Points = "points",
-        /// A version the kernel does not deliver.
+        /// A version the kernel does not deliver, or not in this test.
         Content = "content",
     }
 }

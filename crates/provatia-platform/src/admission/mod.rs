@@ -238,10 +238,9 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum ResultChoice(
         "a state of a result's choice",
-        "Where the choice to keep or cancel the result of the entry's last completed attempt \
-         stands: open until its candidate chooses or the examination closes, which keeps it."
+        "Where the choice to keep or cancel the result of the entry's last completed attempt stands."
     ) {
-        /// The candidate may keep or cancel it.
+        /// The candidate may keep or cancel it until the examination closes.
         Open = "open",
         /// It is kept, by the candidate or by the close.
         Kept = "kept",
@@ -302,7 +301,8 @@ pub(crate) struct Followed {
     /// entry without one waits for its candidate to start it.
     pub(crate) attempt_open: bool,
     /// How the entry's last attempt ended, once the state is `completed`,
-    /// where it is known.
+    /// where it is known. An examination may be `closed` before that: a
+    /// page that waits for it asks on while `attempt_open` is true.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) attempt_end: Option<AttemptEnd>,
