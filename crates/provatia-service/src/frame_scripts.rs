@@ -50,9 +50,9 @@ fn parse(read: std::io::Result<Vec<u8>>) -> Result<FrameScriptHashes, FrameScrip
 /// The kernel's asset route, below the kernel's base URL `kernel`, as a
 /// source expression of a content security policy, whose path has `;` and
 /// `,` percent-encoded (Content Security Policy Level 3, section 2.3.1):
-/// every delivery's asset prefix lies below it, while a page outlives the
-/// grant in any one of them. A page that shows the player's elements
-/// allows the frame of a portable custom interaction to load from it.
+/// every asset URL lies below it, while a page outlives the grant in any one
+/// of them. A page that shows the player's elements allows the frame of a
+/// portable custom interaction to load from it.
 ///
 /// # Panics
 ///
