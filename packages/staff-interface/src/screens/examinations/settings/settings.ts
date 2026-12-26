@@ -27,6 +27,7 @@ import {
   enteredDecimal,
   enteredNumber,
 } from "../../../language/entered-number.ts";
+import { haveHours } from "../rooms/rooms.ts";
 
 /** When one test part opens and closes, as it is entered. */
 export interface EnteredPart {
@@ -126,7 +127,7 @@ export interface Settings {
 }
 
 /** The Browser Exam Keys of `entered`, one a line, blank lines left out. */
-function keysOf(entered: string): string[] {
+export function keysOf(entered: string): string[] {
   return entered
     .split("\n")
     .map((line) => line.trim())
@@ -472,6 +473,29 @@ function markingMembers({
 }
 
 /**
+ * Whether no attempt at `test` has a time of its own, as `settings` are: the
+ * test does not limit it, and its parts follow no clock.
+ */
+export function isUntimed(
+  { schedule }: Settings,
+  test: Test | undefined,
+): boolean {
+  return (
+    test !== undefined &&
+    test.maximum_seconds === undefined &&
+    schedule.length === 0
+  );
+}
+
+/**
+ * Whether nothing ends an attempt at `test` but its candidate: it has no time
+ * of its own, and everyone stops at no one time.
+ */
+export function isEndless(settings: Settings, test: Test | undefined): boolean {
+  return settings.endsAt === "" && isUntimed(settings, test);
+}
+
+/**
  * What `settings` state, in the members of the API. What is missing is
  * `undefined`, which a request leaves out for the API to ask for.
  */
@@ -523,6 +547,9 @@ export function creationOf(settings: Settings): Members {
     {},
     {
       ...membersOf(settings),
+      // A browser computes them from the configuration of the examination that
+      // this creates, and not of the one it is like.
+      browser_exam_keys: undefined,
       offered_supports: supportsDocument ?? undefined,
       // Who does not read the content states none, not even that it is none.
       cohort_scores: cohortScores.length === 0 ? undefined : cohortScores,
@@ -538,21 +565,21 @@ function roomsMoved(
   { opensAt, closesAt }: Settings,
   examination: Examination,
 ): Members {
-  const hours = examination.room_hours ?? [];
   const moved = Date.parse(opensAt) - Date.parse(examination.opens_at);
   const isWhole =
     moved === Date.parse(closesAt) - Date.parse(examination.closes_at);
-  if (hours.length === 0 || moved === 0 || !isWhole) {
+  if (!haveHours(examination) || moved === 0 || !isWhole) {
     return {};
   }
   const after = (instant: string) =>
     new Date(Date.parse(instant) + moved).toISOString();
   return {
-    room_hours: hours.map(({ room, opens_at: opens, closes_at: closes }) => ({
-      room,
-      opens_at: after(opens),
-      closes_at: after(closes),
-    })),
+    rooms: examination.rooms.map(
+      ({ name, opens_at: opens, closes_at: closes }) =>
+        opens === undefined || closes === undefined
+          ? { name }
+          : { name, opens_at: after(opens), closes_at: after(closes) },
+    ),
   };
 }
 

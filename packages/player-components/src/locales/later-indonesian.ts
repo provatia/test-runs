@@ -22,8 +22,10 @@ export const INDONESIAN_LATER: LaterStrings = {
     finalEarly:
       "Jika diakhiri sekarang, soal-soal itu tetap tidak terjawab, dan jawaban Anda tidak bisa diubah lagi.",
     finalPart: "Setelah itu, Anda tidak bisa kembali ke soal-soal ini.",
-    waits:
-      "Tes bisa diakhiri setelah semua soal dijawab. Sampai saat itu, tes berakhir sendiri ketika waktu habis.",
+    waits: "Tes bisa diakhiri setelah semua soal dijawab.",
+    waitsTimed: "Sampai saat itu, tes berakhir sendiri ketika waktu habis.",
+    waitsUntimed:
+      "Bila Anda tidak tahu jawabannya, berikan yang menurut Anda paling tepat.",
     goOn: "Lanjut tanpa menjawab",
     back: "Kembali ke soal",
     backToLast: "Kembali ke soal",

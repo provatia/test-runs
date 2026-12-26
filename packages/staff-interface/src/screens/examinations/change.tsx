@@ -159,7 +159,7 @@ function ChangeForm({
   const { offered, isDrawn } = useOffered(settings, chosen);
   const body = changeOf(settings, held);
   const rules = {
-    ...settingsRules(settings, areaStrings, held.room_hours),
+    ...settingsRules(settings, areaStrings, held.rooms),
     ...needRules(saving.refusal, OFFERED_NEEDS, needs),
     ...Object.fromEntries(
       changed
@@ -233,7 +233,9 @@ function ChangeForm({
             }}
           />
         ) : null}
-        {state === "closed" ? null : <WindowFields {...fields} />}
+        {state === "closed" ? null : (
+          <WindowFields {...fields} test={offered.test} />
+        )}
         <SettingsFields
           {...fields}
           examination={examination}

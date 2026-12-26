@@ -174,7 +174,8 @@ async function send<Value>(
   if (!response.ok) {
     throw new Error(`${method} ${path} was refused: ${await response.text()}`);
   }
-  return (response.status === 204 ? undefined : await response.json()) as Value;
+  const isJson = response.headers.get("content-type")?.endsWith("json");
+  return (isJson === true ? await response.json() : undefined) as Value;
 }
 
 /** The headers that name the staff session the setup signed in. */
@@ -185,7 +186,7 @@ function staffSession(): Readonly<Record<string, string>> {
 /**
  * The JSON answer to the staff session's `method` on `path`, with the JSON
  * `body` if given, a merge patch for a `PATCH` made on the resource as a
- * `GET` reads it first, or nothing for an answer without a body; throws
+ * `GET` reads it first, or nothing for an answer that is no JSON; throws
  * when it is refused.
  */
 export function asStaff<Value>(

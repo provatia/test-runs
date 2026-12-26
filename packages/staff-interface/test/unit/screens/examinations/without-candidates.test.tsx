@@ -100,37 +100,35 @@ test("a draft says before its publication who has no score yet and how many part
     .toContain(`/v1/examinations/${DRAFT.id}/publication`);
 });
 
-/** platform/staff-interface/examinations#Practice test published while it is open */
-test("an open examination whose candidates enter alone leads to its codes until one of them has entered", async () => {
-  const open = {
-    ...DRAFT,
-    state: "published",
-    opens_at: "2026-01-11T08:00:00Z",
-    closes_at: "2099-01-11T10:00:00Z",
-    entries: 30,
-  } as const;
-  const { host, filled } = pageOf(open);
-  await expect
-    .poll(filled)
-    .toEqual([
-      [
-        WORDS.shareCodes,
-        expect.stringContaining(`/examinations/${DRAFT.id}/access-codes`),
-      ],
-    ]);
-  expect(host.textContent).toContain(WORDS.codesUnused(30));
+/**
+ * platform/staff-interface/examinations#Practice test published while it is open
+ * platform/staff-interface/examinations#Examination published for now
+ */
+test.for([
+  ["automatic", "results", WORDS.results, WORDS.enterAlone],
+  ["invigilator", "invigilation", WORDS.openInvigilation, WORDS.nobodyWaits],
+] as const)(
+  "an open examination whose candidates are admitted by %s leads to its codes until one of them has entered, and then to its %s",
+  async ([admittedBy, path, button, said]) => {
+    const open = {
+      ...DRAFT,
+      state: "published",
+      opens_at: "2026-01-11T08:00:00Z",
+      closes_at: "2099-01-11T10:00:00Z",
+      admitted_by: admittedBy,
+      entries: 30,
+    } as const;
+    const of = (place: string) =>
+      expect.stringContaining(`/examinations/${DRAFT.id}/${place}`) as unknown;
+    const { host, filled } = pageOf(open);
+    await expect.poll(filled).toEqual([[WORDS.shareCodes, of("access-codes")]]);
+    expect(host.textContent).toContain(WORDS.codesUnused(30));
 
-  const entered = pageOf({ ...open, codes_used: true });
-  await expect
-    .poll(entered.filled)
-    .toEqual([
-      [
-        WORDS.results,
-        expect.stringContaining(`/examinations/${DRAFT.id}/results`),
-      ],
-    ]);
-  expect(entered.host.textContent).toContain(WORDS.enterAlone);
-});
+    const entered = pageOf({ ...open, codes_used: true });
+    await expect.poll(entered.filled).toEqual([[button, of(path)]]);
+    expect(entered.host.textContent).toContain(said);
+  },
+);
 
 /** platform/staff-interface/examinations#Open examination without a candidate */
 test.for([

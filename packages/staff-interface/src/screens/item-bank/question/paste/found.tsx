@@ -332,18 +332,14 @@ function PointsField({
 }): ReactNode {
   const { rules } = questionStrings.useStrings();
   return (
-    <div className="staff-question-worth">
-      <TextField
-        label={label}
-        inputMode="decimal"
-        autoComplete="off"
-        value={value}
-        onChange={onChange}
-        {...(isChecked && !isPoints(value)
-          ? { errorMessage: rules.points }
-          : {})}
-      />
-    </div>
+    <TextField
+      label={label}
+      inputMode="decimal"
+      autoComplete="off"
+      value={value}
+      onChange={onChange}
+      {...(isChecked && !isPoints(value) ? { errorMessage: rules.points } : {})}
+    />
   );
 }
 

@@ -15,7 +15,7 @@ import { Everyone } from "../../../../../src/screens/examinations/invigilation/e
 import { useObservedRoom } from "../../../../../src/screens/examinations/invigilation/observation.ts";
 import { Invigilation } from "../../../../../src/screens/examinations/invigilation/screen.tsx";
 import { WrittenDown } from "../../../../../src/screens/examinations/invigilation/written-down.tsx";
-import { shownEnd } from "../../../../../src/time/shown.ts";
+import { shownAt, shownEnd } from "../../../../../src/time/shown.ts";
 import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -28,7 +28,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
-import { choose } from "../support.ts";
+import { choose, EMPTY_ROOM, roomWith } from "../support.ts";
 
 /** Shows or hides the page, as the browser does as its tab is left. */
 function turn(visibilityState: "visible" | "hidden"): void {
@@ -43,19 +43,7 @@ function staff(scopes: readonly Scope[]) {
 
 /** The counts of a room of `waiting` who wait and `writing` who write. */
 function counted(waiting: number, writing = 0, onBreak = 0): ObservationCounts {
-  return {
-    waiting,
-    suspended: 0,
-    on_break: onBreak,
-    writing,
-    not_started: 0,
-    absent: 0,
-    refused: 0,
-    completed: 0,
-    withdrawn: 0,
-    examination_suspended: false,
-    timed_units: [],
-  };
+  return { ...EMPTY_ROOM, waiting, writing, on_break: onBreak };
 }
 
 /** What the API answers to `path` of a room in which `waiting` wait. */
@@ -351,10 +339,11 @@ test("one who writes on as everyone is paused is named, and not by an identifier
 
 /**
  * platform/staff-interface/invigilation#Screen of a room with hours of its own
+ * platform/staff-interface/invigilation#Only one room to see
  * platform/staff-interface/invigilation#Assignment forgotten
  * platform/staff-interface/examinations#Room over before the others
  */
-test("whoever watches over one room reads its hours, and then where its report is, and whoever has none that nobody is theirs", async () => {
+test("whoever watches over one room reads its name and hours, and then where its report is, and whoever has none that nobody is theirs", async () => {
   const words = EXAMINATIONS.invigilation;
   const at = (hour: number, minute = 0) =>
     new Date(2027, 0, 16, hour, minute).toISOString();
@@ -364,12 +353,18 @@ test("whoever watches over one room reads its hours, and then where its report i
     vi.useRealTimers();
   });
   for (const [hour, room, counts, heading, link] of [
-    [13, "Bandung 2", { ...counted(0), absent: 20 }, words.allIsWell, null],
+    [
+      13,
+      "Bandung 2",
+      { ...counted(0), absent: 20, still_to_come: 20 },
+      words.stillToCome(20),
+      null,
+    ],
     [
       16,
       "Bandung 2",
       finished,
-      words.allFinished,
+      words.allHereFinished,
       "/examinations/exm_1/report?room=Bandung+2",
     ],
     [13, null, counted(0), words.nobodyYours, null],
@@ -393,11 +388,16 @@ test("whoever watches over one room reads its hours, and then where its report i
                       { name: "Lab 2", entries: 20 },
                       { name: "Lab 3", entries: 20 },
                     ]
-                  : [{ name: room, entries: 20 }],
-              room_hours:
-                room === null
-                  ? []
-                  : [{ room, opens_at: at(13), closes_at: at(13, 30) }],
+                  : [
+                      {
+                        name: room,
+                        opens_at: at(13),
+                        closes_at: at(13, 30),
+                        entries: 20,
+                      },
+                      // Named beforehand, and nobody is in it to watch over.
+                      { name: "Bandung 3", entries: 0 },
+                    ],
             },
     );
     const { host, show } = showScreen(
@@ -418,12 +418,112 @@ test("whoever watches over one room reads its hours, and then where its report i
     expect(host.textContent.includes("13:00 – 13:30")).toBe(
       room !== null && link === null,
     );
+    expect(host.querySelector("select") === null).toBe(room !== null);
+    if (room !== null) {
+      expect(host.querySelector(".staff-lead")?.textContent).toContain(room);
+    }
     expect(host.textContent.includes(words.askForRoom)).toBe(room === null);
     expect(
       host.querySelector("a[href*=report]")?.getAttribute("href") ?? null,
     ).toBe(link);
     show(null);
   }
+});
+
+/**
+ * platform/staff-interface/invigilation#Room that fills
+ * platform/staff-interface/invigilation#Room whose hours are later
+ */
+test.each([
+  ["whoever is not here yet", { absent: 2, still_to_come: 1 }, "stillToCome"],
+  ["whoever has not started", { absent: 1, not_started: 1 }, "notStarted"],
+  [
+    "whoever is not here yet before whoever has not started",
+    { absent: 1, still_to_come: 1, not_started: 3 },
+    "stillToCome",
+  ],
+  ["nobody whose room opens later", { absent: 40 }, undefined],
+] as const)(
+  "where nobody needs the invigilator, the heading names %s",
+  async (_, standing, named) => {
+    const words = EXAMINATIONS.invigilation;
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1"
+        ? { id: "exm_1", title: "Mars", state: "published", rooms: [] }
+        : path.includes("/observation/counts")
+          ? { ...counted(0, 28), ...standing }
+          : { data: [] },
+    );
+    const { host } = showScreen(
+      <Invigilation
+        id="exm_1"
+        me={staff(["invigilation:read"])}
+        arePhotosHeld={false}
+      />,
+    );
+    await expect
+      .poll(() => host.querySelector("h1")?.textContent)
+      .toBe(named === undefined ? words.allIsWell : words[named](1));
+    // Highlighted is only what needs the invigilator.
+    expect(host.querySelector("h1 mark")).toBeNull();
+  },
+);
+
+/**
+ * platform/staff-interface/invigilation#Room that is done first
+ * platform/staff-interface/invigilation#Everyone after the first of two attempts
+ */
+test("that an examination can be closed is said of the whole alone, once nobody may take it again", async () => {
+  onTestFinished(() => sessionStorage.clear());
+  const words = EXAMINATIONS.invigilation;
+  const closes = new Date(Date.now() + 3_600_000).toISOString();
+  let whole = { ...counted(0, 1), completed: 1, absent: 1 };
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? {
+          id: "exm_1",
+          title: "Mars",
+          state: "published",
+          closes_at: closes,
+          entries: 3,
+          rooms: [roomWith("Lab 1", 1), roomWith("Lab 2", 2)],
+        }
+      : path.includes("/observation/counts")
+        ? path.includes("Lab+1")
+          ? { ...counted(0), completed: 1 }
+          : whole
+        : { data: [] },
+  );
+  const { host } = showScreen(
+    <Invigilation
+      id="exm_1"
+      me={{ ...staff(["invigilation:read"]), roles: ["administrator"] }}
+      arePhotosHeld={false}
+    />,
+  );
+  const said = () => [
+    host.querySelector("h1")?.textContent,
+    host.querySelector(".staff-lead [role=status]")?.textContent,
+  ];
+  await expect.poll(said).toEqual([words.allIsWell, ""]);
+
+  choose(host, words.room, "Lab 1");
+  await expect.poll(said).toEqual([words.allHereFinished, ""]);
+
+  whole = { ...counted(0), completed: 3, may_start_again: 2 };
+  choose(host, words.room, "");
+  await expect
+    .poll(said)
+    .toEqual([
+      words.allFinished,
+      words.mayStartAgain(2, shownEnd(closes, "en")),
+    ]);
+
+  choose(host, words.room, "Lab 1");
+  await expect.poll(said).toEqual([words.allHereFinished, ""]);
+  whole = { ...whole, may_start_again: 0 };
+  choose(host, words.room, "");
+  await expect.poll(said).toEqual([words.allFinished, words.mayClose]);
 });
 
 /** platform/staff-interface/loading#Connection lost while a screen follows */
@@ -762,7 +862,7 @@ test("a candidate's page says when everyone stops beside what pauses them and gi
             },
   );
   const words = EXAMINATIONS.invigilation;
-  const said = words.commonEnd(shownEnd(endsAt, "en"));
+  const said = words.commonEnd(shownAt(endsAt, "en"));
   for (const [room, offered] of [
     ["Lab 2", null],
     [null, "/examinations/exm_1/settings"],
@@ -809,10 +909,7 @@ test("the room asks for its counts, those who wait, and a page, as many requests
 /** platform/staff-interface/invigilation#Room kept while a candidate is looked at */
 test("the room chosen is still chosen after a look at a candidate, and at another room of the examination no more held", async () => {
   onTestFinished(() => sessionStorage.clear());
-  let rooms = [
-    { name: "Lab 2", entries: 20 },
-    { name: "Lab 3", entries: 20 },
-  ];
+  let rooms = [roomWith("Lab 2", 20), roomWith("Lab 3", 20)];
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
       ? { id: "exm_1", title: "Planets", state: "published", rooms }
@@ -838,7 +935,7 @@ test("the room chosen is still chosen after a look at a candidate, and at anothe
   await expect.poll(chosen).toBe("Lab 2");
 
   show(null);
-  rooms = [{ name: "Lab 3", entries: 20 }];
+  rooms = [roomWith("Lab 3", 20), roomWith("Lab 4", 20)];
   show(invigilation);
   await expect.poll(chosen).toBe("");
 });

@@ -66,6 +66,7 @@ for (const { browserLocale, strings: interfaceStrings } of LANGUAGES) {
       await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
       const account = signsInTo(page, interfaceStrings);
       await expect(page.getByText(account)).toBeVisible();
+      await expect(page.getByText("Google Authenticator")).toBeVisible();
       const key = await keyOf(page);
       await checkScreen(page, interfaceStrings, [key, account]);
 
@@ -102,6 +103,7 @@ test("on a phone, the app of the same phone comes first, then the key to copy, a
   const opens = page.getByRole("link", { name: words.openApp });
   await expect(opens).toHaveAttribute("href", /^otpauth:\/\/totp\//);
   await expect(page.getByAltText(words.qrCode)).toBeHidden();
+  await expect(page.getByText("Google Authenticator")).toBeVisible();
   await checkScreen(page, ALL_ENGLISH, [signsInTo(page, ALL_ENGLISH)]);
   await page.getByRole("button", { name: words.copyKey }).tap();
   await expect(toastOf(page)).toContainText(words.keyCopied);

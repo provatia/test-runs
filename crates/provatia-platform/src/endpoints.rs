@@ -311,7 +311,7 @@ fn examination_endpoints() -> OpenApiRouter<ApiState> {
             examinations::entries::endpoints::update
         ))
         .routes(routes!(examinations::entries::given_scores::give))
-        .routes(routes!(examinations::room_change::change_room))
+        .routes(routes!(examinations::room_change::change_rooms))
         .routes(routes!(examinations::withdrawals::withdraw))
         .routes(routes!(examinations::withdrawals::reinstate))
         .routes(routes!(examinations::moves::move_entry))

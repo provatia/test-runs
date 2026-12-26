@@ -49,10 +49,18 @@ test("what the kernel did not tell in time is left out, and a start on another d
   ]);
 });
 
-/** platform/candidate-interface#Everyone stops at one time */
-test("a candidate who starts late reads when everyone stops", () => {
-  expect(aboutTime({ ...ENTRY, ends_at: at(12, 30) }, "en")).toEqual([
+/**
+ * platform/candidate-interface#Everyone stops at one time
+ * platform/candidate-interface#Test without a time limit
+ */
+test("a candidate who starts late reads when everyone stops, and of a time of their own only where there is one", () => {
+  const entry = { ...ENTRY, ends_at: at(12, 30) };
+  expect(aboutTime({ ...entry, maximum_seconds: 3_600 }, "en")).toEqual([
     WORDS.fromStart,
+    WORDS.everyoneStops("12:30"),
+  ]);
+  expect(aboutTime(entry, "en")).toEqual([
+    WORDS.begins,
     WORDS.everyoneStops("12:30"),
   ]);
 });
@@ -88,7 +96,7 @@ test("where there are several attempts, the page says which one this is and whic
   ]);
   expect(aboutTime(entry, "en")).toContain(WORDS.ranked.last);
   expect(aboutTime({ ...entry, attempt_limit: 1 }, "en")).toEqual([
-    WORDS.fromStart,
+    WORDS.begins,
   ]);
 });
 

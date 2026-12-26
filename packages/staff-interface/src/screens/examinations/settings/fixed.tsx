@@ -17,7 +17,12 @@ import {
 import { Link } from "../../../navigation/routing.tsx";
 import { shownTime, shownWindow } from "../../../time/shown.ts";
 import { NoSolutions } from "./results.tsx";
-import { NEW_SETTINGS, type Settings, settingsOf } from "./settings.ts";
+import {
+  isEndless,
+  NEW_SETTINGS,
+  type Settings,
+  settingsOf,
+} from "./settings.ts";
 
 /** What is said of a setting, or that nothing is. */
 type Said = string | false;
@@ -29,8 +34,9 @@ function line(label: string, value: string): string {
 
 /**
  * What `settings` hold that a publication fixes, but for the test and the score
- * board: what is as usual only where `isWhole`, and when candidates see the
- * solutions unless `test` shows none.
+ * board: what is as usual only where `isWhole`, when candidates see the
+ * solutions unless `test` shows none, and whether a time ends it before every
+ * question is answered.
  */
 function fixedByPublication(
   settings: Settings,
@@ -71,7 +77,11 @@ function fixedByPublication(
     ),
     (isWhole || deviceCheck !== "none") &&
       line(words.deviceCheck, words.deviceChecks[deviceCheck]),
-    either(settings.endWaits, words.endWaitsFixed, words.endFreeFixed),
+    either(
+      settings.endWaits,
+      words.endWaitsFixed(isEndless(settings, test)),
+      words.endFreeFixed,
+    ),
     settings.finalWhenChosen && words.finalWhenChosenFixed,
     (isWhole || settings.warningMinutes !== NEW_SETTINGS.warningMinutes) &&
       words.warningMinutesFixed(Number(settings.warningMinutes)),

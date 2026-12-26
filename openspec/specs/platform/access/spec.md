@@ -63,7 +63,7 @@ Each of these scopes SHALL authorise these operations:
 - **THEN** the assessment platform refuses with 403 and names `content:write`
 
 ### Requirement: Write scope of entries
-`entries:write` SHALL authorise creating, changing, moving, withdrawing, and deleting entries, and disclosing and replacing access codes, so that whoever enters candidates from another system can change no examination.
+`entries:write` SHALL authorise creating, changing, moving, withdrawing, and deleting entries, and disclosing and replacing access codes, so that whoever enters candidates from another system can change no examination. A move of an entry whose attempt is open, which ends the attempt, SHALL need `invigilation:write` besides.
 
 #### Scenario: Access codes with a read scope
 - **WHEN** a platform credential with only `examinations:read` reads the access codes of an examination
@@ -72,6 +72,10 @@ Each of these scopes SHALL authorise these operations:
 #### Scenario: Credential of a shop
 - **WHEN** a platform credential with `candidates:read`, `candidates:write`, `examinations:read`, and `entries:write` enters a buyer in a published examination, reads their link, withdraws them, and then closes the examination
 - **THEN** the first three are accepted, and the fourth is refused with 403 and names `examinations:write`
+
+#### Scenario: Move that ends an attempt
+- **WHEN** a platform credential with `entries:write`, and then one with `invigilation:write` too, moves an entry whose attempt is open to another examination
+- **THEN** the first is refused with 403, names `invigilation:write`, and leaves the attempt open, and the second is accepted
 
 ### Requirement: Write scopes of the conduct of an examination
 Each of these scopes SHALL authorise these operations:
@@ -166,7 +170,7 @@ Listing and reading the tests of the item bank, with their outlines, SHALL requi
 - **THEN** the test is returned with its title, its version, and its outline, as the list of tests shows it to an invigilator
 
 ### Requirement: Tests named without their content
-A request with `examinations:write` and without `content:read` SHALL list the tests of the item bank, newest first, by identifier, title, and version, each with the identifier, label, base type, cardinality, and maximum of each test-level outcome, the QTI identifiers and titles of its parts and sections, its time limits, what it needs of each candidate, which device check fits it, and whether it shows solutions. It SHALL receive no item, no document, and nothing else of a test's description.
+A request with `examinations:write` and without `content:read` SHALL list the tests, newest first, by identifier, title, and version, each with the identifier, label, base type, cardinality, and maximum of each test-level outcome, the QTI identifiers and titles of its parts and sections, its time limits and the longest an attempt runs, what it needs of each candidate, which device check fits it, and whether it shows solutions. It SHALL receive no item, and nothing else of a test's description.
 
 #### Scenario: Invigilator choosing a test
 - **WHEN** a staff member holding only the invigilator role lists the tests available for an examination
@@ -175,6 +179,10 @@ A request with `examinations:write` and without `content:read` SHALL list the te
 #### Scenario: Invigilator choosing the outcomes to rank by
 - **WHEN** a staff member holding only the invigilator role lists the tests, one of which declares the test outcomes `SCORE`, `TWK`, `TIU`, and `TKP` in one test part of three sections
 - **THEN** that test is returned with the four outcomes, the labels the test gives them, their base types and maxima, and the identifiers and titles of the part and the three sections, and with no item
+
+#### Scenario: Invigilator reading how long tests last
+- **WHEN** a staff member holding only the invigilator role lists a test of two parts of 30 and 45 minutes, and one in which its sections alone have a time limit
+- **THEN** the first is returned with 4,500 seconds as the longest an attempt runs, and the second with no such time
 
 ### Requirement: What a test needs of each candidate
 A test SHALL need of each candidate each score that comes from elsewhere, by the identifier, label, type, and range the test declares, and which of its chosen parts they take, each by its identifier, title, and the context variable that names it. A score from elsewhere is a test outcome `externalMachine`, a single number, of a test without adaptive sections, that no cohort score targets. A chosen part is one whose one condition asks whether a context variable holds its identifier.

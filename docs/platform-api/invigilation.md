@@ -6,18 +6,16 @@ The examination of this page enters Ani Wulandari, who is admitted and starts he
 
 ```sh
 hall=$(held "Mars, examination hall" "$record" "$budi")
-hall_code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/access-codes" \
-  | jq --raw-output '.data[] | select(.reference == "2027-0041") | .access_code')
+hall_token=$(enter "$hall" 2027-0041)
 hall_entry=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/entries" \
   | jq --raw-output '.data[] | select(.reference == "2027-0041") | .id')
-hall_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$hall_code\"}" | jq --raw-output '.entry_token')
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/entries/$hall_entry/admission" >/dev/null
 api --request POST "$PROVATIA_PLATFORM_URL/v1/entry/attempts" --header "Authorization: Bearer $hall_token" >/dev/null
 ```
 
 ## Observing an examination
 
-`GET /v1/examinations/{examination}/observation`, with `invigilation:read`, lists every entry with its state, a page at a time, and one that waits for admission with the time it began to as `waiting_began_at`, and, to a request with `admission:write`, with whether its candidate record holds a [photo](candidates.md#photos) as `has_photo`. An entry with an open attempt has it as the kernel held it at most 2 seconds before: its state, the items presented and responded to, the seconds left in each active timed unit, named by the unit's QTI identifier, and `seconds_left` before the attempt ends, in the first of them or until the examination's `ends_at`. None is more than the time until `ends_at`, whatever was granted, and an attempt that neither limits has no `seconds_left`. No member holds the test's content or a unit's title, and the candidate's name and reference are given to a request that also has `candidates:read`. A `room` limits it to that [room](examinations.md#rooms)'s entries, and each entry is given with its `room`; a `standing` to those that stand so, and `starts_with` to those whose candidate's name or reference starts with the text, compared without regard to case:
+`GET /v1/examinations/{examination}/observation`, with `invigilation:read`, lists every entry with its state, a page at a time, and one that waits for admission with the time it began to as `waiting_began_at`, and, to a request with `admission:write`, with whether its candidate record holds a photo as `has_photo`. An entry with an open attempt has it as the kernel held it at most 2 seconds before: its state, the items presented and responded to, the seconds left in each active timed unit, named by the unit's QTI identifier, and `seconds_left` before the attempt ends, in the first of them or until the examination's `ends_at`. None is more than the time until `ends_at`, whatever was granted, and an attempt that neither limits has no `seconds_left`. No member holds the test's content or a unit's title, and the candidate's name and reference are given to a request that also has `candidates:read`. A `room` limits it to that [room](examinations.md#rooms)'s entries, and each entry is given with its `room`; a `standing` to those that stand so, and `starts_with` to those whose candidate's name or reference starts with the text, compared without regard to case:
 
 | `standing` | The entries |
 |---|---|
@@ -54,7 +52,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/observation" | jq '.data[0]'
 
 The observations asked for within 2 seconds share one reading of the kernel's list of open attempts, unless an attempt was admitted or intervened in meanwhile through the same instance, which the next observation shows. An attempt completed or erased since has no `attempt`, and its entry is `completed` once the assessment platform has followed the kernel. An observation is refused with 503 and `kernel_unavailable` when the kernel does not answer; a page without an open attempt is answered from the platform's database.
 
-`GET /v1/examinations/{examination}/observation/counts` counts the entries that stand each way, limited to a `room` when given, with the most `seconds_left` of an attempt in progress, as `longest_remaining_seconds`, and the QTI identifiers of the timed units active in the open attempts, from the same reading of the kernel. A screen of the room reads the counts, those who need the invigilator, and the page it shows, and nothing of the other entries:
+`GET /v1/examinations/{examination}/observation/counts` counts the entries that stand each way, limited to a `room` when given, with the most `seconds_left` of an attempt in progress, as `longest_remaining_seconds`, and the QTI identifiers of the timed units active in the open attempts, from the same reading of the kernel. Of the `absent`, those are `still_to_come` whose access code is accepted now, by the [hours of their room](examinations.md#rooms), and of the `completed`, those `may_start_again` who have an attempt left and whose code is accepted now. A screen of the room reads the counts, those who need the invigilator, and the page it shows, and nothing of the other entries:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/observation/counts" | jq '{waiting, suspended, writing, timed_units}'
@@ -75,7 +73,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/entries/$hall_entry/observat
 ["admitted", "in_progress", "examination-mars"]
 ```
 
-An attempt suspended because a request of its candidate came from outside [Safe Exam Browser](admission.md#safe-exam-browser) gives `suspension_reason` as `safe_exam_browser_required` while it is suspended, which the invigilation screen says. One whose candidate is on a break gives `break` there, and the break as `break`, with when it started and, where the examination states [`break_minutes`](examinations.md), the seconds left of the attempt's breaks, after which the attempt goes on by itself:
+An attempt suspended because a request of its candidate came from outside [Safe Exam Browser](conventions.md#safe-exam-browser) gives `suspension_reason` as `safe_exam_browser_required` while it is suspended, which the invigilation screen says. One whose candidate is on a break gives `break` there, and the break as `break`, with when it started and, where the examination states [`break_minutes`](examinations.md), the seconds left of the attempt's breaks, after which the attempt goes on by itself:
 
 ```json
 { "state": "suspended", "suspension_reason": "break", "break": { "started_at": "2027-01-11T09:40:00Z", "seconds_left": 360 } }
@@ -123,7 +121,7 @@ A grant repeated without an [idempotency key](conventions.md#idempotency) adds i
 
 ## Intervening in every attempt
 
-`POST /v1/examinations/{examination}/suspension` suspends every attempt in progress, as at a fire alarm, `POST /v1/examinations/{examination}/resumption` resumes every suspended one, one suspended before the examination was included, but none whose candidate is on a break, whose time would run while they are away, and `POST /v1/examinations/{examination}/time` grants time to every open attempt. A body that names a `room`, such as `{"room": "Lab 2"}`, acts on the attempts of that room alone, and a staff member [bound to rooms](staff.md#assignments) acts on those of their rooms alone. Each acts on the attempts as they stand when it is carried out, one opened since a screen last counted them included. Only a suspension of every room holds each [start](admission.md#starting-the-attempt), until the resumption of every room, also where each attempt was resumed by itself before, and the counts of the observation say so as `examination_suspended`; an attempt whose start the kernel is making meanwhile is suspended with the others, before its candidate reaches a question. The answer holds the number of attempts changed and each entry whose attempt could not be, with the code and the detail of the problem an intervention in it alone would have been answered with; an attempt that stands so already, as one suspended before, is in neither:
+`POST /v1/examinations/{examination}/suspension` suspends every attempt in progress, as at a fire alarm, `POST /v1/examinations/{examination}/resumption` resumes every suspended one, one suspended before the examination was included, but none whose candidate is on a break, whose time would run while they are away, and `POST /v1/examinations/{examination}/time` grants time to every open attempt. A body that names a `room`, such as `{"room": "Lab 2"}`, acts on the attempts of that room alone, and a staff member bound to rooms acts on those of their rooms alone. Each acts on the attempts as they stand when it is carried out, one opened since a screen last counted them included. Only a suspension of every room holds each start, until the resumption of every room, also where each attempt was resumed by itself before, and the counts of the observation say so as `examination_suspended`; an attempt whose start the kernel is making meanwhile is suspended with the others, before its candidate reaches a question. The answer holds the number of attempts changed and each entry whose attempt could not be, with the code and the detail of the problem an intervention in it alone would have been answered with; an attempt that stands so already, as one suspended before, is in neither:
 
 ```sh
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/suspension"
@@ -179,7 +177,7 @@ No request changes or deletes an incident: another corrects it, and both are lis
 
 ## Terminating an attempt
 
-`POST /v1/examinations/{examination}/entries/{entry}/termination` completes the open attempt with the responses saved so far, as of a candidate removed from the room. The entry becomes `completed` as after any [completion](admission.md#completion), once the platform has followed the kernel's event of it, so the answer, the entry, still has `attempt_open`:
+`POST /v1/examinations/{examination}/entries/{entry}/termination` completes the open attempt with the responses saved so far, as of a candidate removed from the room. The entry becomes `completed` as after any completion, once the platform has [followed](../platform.md#following-the-kernel) the kernel's event of it, so the answer, the entry, still has `attempt_open`:
 
 ```sh
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$hall/entries/$hall_entry/termination" | jq '.attempt_open'
@@ -200,8 +198,8 @@ From the close, `GET /v1/examinations/{examination}/report`, with `invigilation:
 | Member | Holds |
 |---|---|
 | `attendance` | Each entry, in the order of its number, with its `room`, its `state`, the `started_at` and `completed_at` of each of its attempts, and the examination it was `moved_to`; its candidate's `name` and `reference` only to a request that also has `candidates:read`, as a proctoring service's has not |
-| `happenings` | The releases of its [start code](admission.md#start-codes), the refusals, `entry.refused`, of an invigilator and of the end of admission, the suspensions, resumptions, grants of time, terminations, incidents, moves, [withdrawals](examinations.md#withdrawal), reinstatements, and [breaks](../kernel-api/candidate.md#taking-a-break), in the order of time, each with its `actor`; a break, `break.taken`, stands at the time it started, with its `ended_at` and who `ended_by` names: the `candidate`, the `kernel` at the limit or at an end of the attempt, or who resumed, suspended, or terminated the attempt; the completion of an attempt by a move is the move's |
-| `signatures` | Each signature, with the `name` its staff member had as they signed, which stays when theirs is changed or [removed](staff.md#removing-a-name), `signed_at`, and `current`, whether the report still holds what was signed |
+| `happenings` | The releases of its start code, the refusals, `entry.refused`, of an invigilator and of the end of admission, the suspensions, resumptions, grants of time, terminations, incidents, moves, [withdrawals](examinations.md#withdrawal), reinstatements, and [breaks](../kernel-api/candidate.md#taking-a-break), in the order of time, each with its `actor`; a break, `break.taken`, stands at the time it started, with its `ended_at` and who `ended_by` names: the `candidate`, the `kernel` at the limit or at an end of the attempt, or who resumed, suspended, or terminated the attempt; the completion of an attempt by a move is the move's |
+| `signatures` | Each signature, with the `name` its staff member had as they signed, which stays when theirs is changed or removed, `signed_at`, and `current`, whether the report still holds what was signed |
 
 `POST /v1/examinations/{examination}/report/signatures`, with `invigilation:write`, signs the report as the staff member of the staff session read it, which its `ETag` names in `If-Match` as for a [change](conventions.md#changes), and returns it: one that has changed since is refused with 412 and `precondition_failed`. The signature records the SHA-256 digest of the report, the names and references of its candidates included, without its signatures and the `to_entry` of its moves. A staff member signs again only once the report has changed since their last signature, which stays: a signature of an unchanged report records nothing. A platform credential is refused with 403 and `staff_member_required`, and no operation removes a signature. An incident recorded, an entry withdrawn, or a candidate renamed after the close changes the report, so each signature made before reads as `current` false.
 
@@ -224,7 +222,7 @@ The report of the examination holds the signatures of its rooms too, each with i
 | `type` | What happened | `actor` |
 |---|---|---|
 | `entry.waiting` | An access code made the entry wait | `candidate` |
-| `entry.admitted`, `entry.refused` | An admission, a readmission, or a refusal | Who admitted or refused, `candidate` under [automatic admission](admission.md#automatic-admission), or `assessment_platform` at the end of admission |
+| `entry.admitted`, `entry.refused` | An admission, a readmission, or a refusal | Who admitted or refused, `candidate` in an examination that admits automatically, or `assessment_platform` at the end of admission |
 | `entry.withdrawn`, `entry.reinstated` | A [withdrawal](examinations.md#withdrawal) or a reinstatement, with the reason, where one was given, in `stated_reason` | Who asked for it |
 | `incident.recorded` | An incident, at the time it occurred, with the incident in `incident` | Its recorder |
 | `entry.moved` | A [move](examinations.md#moving-an-entry) to another examination, or to this one, with the move in `moved`, whose `to_entry` is `null` once the entry it added was deleted; it stands for the completion of the open attempt | Who moved it |

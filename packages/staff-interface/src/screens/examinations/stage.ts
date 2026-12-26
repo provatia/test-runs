@@ -8,7 +8,7 @@ import type { ListedExamination } from "@provatia/platform-client";
 
 import type { Language } from "../../locales/locale.ts";
 import type { ExaminationsStrings } from "../../locales/part-strings.ts";
-import { shownEnd } from "../../time/shown.ts";
+import { shownEnd, shownWindow } from "../../time/shown.ts";
 
 /** How long where one stands is shown before it is read again. */
 export const FOLLOWED_AFTER_MILLISECONDS = 10_000;
@@ -77,16 +77,22 @@ export function needsNobody({
 }
 
 /**
- * Whether what `examination` awaits, while it is open, is that its codes are
- * shared: its candidates enter by them alone, and none has.
+ * From when to when candidates start `examination`, or did: a close before the
+ * time stated ended it.
  */
-export function awaitsCodes(
-  examination: Pick<
-    ListedExamination,
-    "admitted_by" | "codes_used" | "entries_waiting"
-  >,
-): boolean {
-  return needsNobody(examination) && !examination.codes_used;
+export function shownOpenTimes(
+  {
+    opens_at: opens,
+    closes_at: closes,
+    closed_at: closed = closes,
+  }: Pick<ListedExamination, "opens_at" | "closes_at" | "closed_at">,
+  { examinations: words }: ExaminationsStrings,
+  language: Language,
+): string {
+  const end = Date.parse(closed) < Date.parse(closes) ? closed : closes;
+  return Date.parse(end) <= Date.parse(opens)
+    ? words.neverOpened
+    : shownWindow(opens, end, language);
 }
 
 /** Until `closes`, or no longer, candidates start one that is running. */

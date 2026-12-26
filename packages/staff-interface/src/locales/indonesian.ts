@@ -63,8 +63,9 @@ export const INDONESIAN: Strings = {
       `${organization}, di ${address}. Peran Anda: ${roles.join(", ")}`,
     verificationHeading: "Tambahkan aplikasi autentikator",
     verificationInstructions:
-      "Pindai ini dengan aplikasi autentikator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
-    eachSignIn: "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu.",
+      "Pindai ini dengan aplikasi autentikator di ponsel, misalnya Google Authenticator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
+    eachSignIn:
+      "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu. Bila belum punya, pasang dulu, misalnya Google Authenticator.",
     openApp: "Buka aplikasinya",
     copyKey: "Salin kuncinya",
     keyCopied: "Kuncinya sudah disalin.",
@@ -131,6 +132,8 @@ export const INDONESIAN: Strings = {
     report_not_printable:
       "Ada huruf di laporan ini yang tidak bisa dicetak. Tulis nama atau judulnya dengan huruf Latin, lalu laporan baru terbit.",
     reports_off: "Ujian ini tidak menerbitkan laporan skor.",
+    too_few_entries:
+      "Belum ada yang mendapat ruang, karena yang masih perlu dibagi sudah tidak sebanyak itu. Angkanya untuk mereka yang tersisa.",
     room_not_finished:
       "Masih ada peserta di ruang ini yang bisa mulai atau belum selesai. Berita acaranya ada setelah semuanya selesai.",
     examination_not_published:
@@ -342,6 +345,14 @@ export const INDONESIAN: Strings = {
       `Bagian ${section} mengundi ${shown(select)} dari ${shown(items)} soal, dan poinnya tidak sama.`,
     evened: "Dengan skor dari 100, nilai penuh semua orang sama.",
     even: "Hitung skor dari 100",
+  },
+  scores: {
+    total: "Total",
+    passed: "Lulus",
+    ofSections: (name, first, last) =>
+      first === last
+        ? `${name} (bagian ${String(first)})`
+        : `${name} (bagian ${String(first)} sampai ${String(last)})`,
   },
   order: {
     moveUp: (name) => `Naikkan ${name}`,

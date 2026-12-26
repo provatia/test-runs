@@ -19,3 +19,15 @@
 .staff-room-hours > * {
   flex: 1 1 calc(var(--provatia-semantic-size-column) * 3 / 4);
 }
+
+/* What a division comes to, and its button. */
+.staff-division-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--provatia-semantic-space-gap-small)
+    var(--provatia-semantic-space-gap-medium);
+  padding-block: var(--provatia-semantic-space-gap-small);
+  background: var(--provatia-semantic-color-surface-default);
+}

@@ -17,6 +17,8 @@ const ENGLISH = {
   attemptOf: (number: number, limit: number) =>
     `${String(number)} of ${String(limit)}`,
   fromStart: "Your time begins when you press Start.",
+  /** Said instead where no time is known to run. */
+  begins: "The test begins when you press Start.",
   /** Said instead where the test's parts have times of their own. */
   byTheClock:
     "Each part opens and closes by the clock, whenever you press Start.",
@@ -48,6 +50,7 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     attempt: "Kesempatan",
     attemptOf: (number, limit) => `${String(number)} dari ${String(limit)}`,
     fromStart: "Waktu Anda berjalan saat Anda menekan Mulai ujian.",
+    begins: "Tes dimulai saat Anda menekan Mulai ujian.",
     byTheClock:
       "Setiap bagian dibuka dan ditutup menurut jam, kapan pun Anda menekan Mulai ujian.",
     everyoneStops: (time) => `Semua berhenti pada ${time}, kapan pun mulainya.`,

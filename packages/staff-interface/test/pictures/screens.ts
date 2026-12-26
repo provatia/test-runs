@@ -6,6 +6,7 @@
 import { expect, type Page } from "@playwright/test";
 import type {
   ContentDescription,
+  ExaminationInFull,
   ImportedPackage,
   ObservationCounts,
   ResultOfOneAttempt,
@@ -66,7 +67,11 @@ export interface Shown {
   readonly then?: Step;
 }
 
-/** The states of a screen, by the names of their screenshots. */
+/**
+ * The states of a screen, by the names of their screenshots. The first is
+ * taken on a phone too, so it is one that shows what a phone lays out
+ * otherwise.
+ */
 type States = Readonly<Record<string, Shown>>;
 
 const press =
@@ -490,14 +495,15 @@ export function screens(
         answers: {
           [`GET /v1/examinations/${DRAFT.id}`]: {
             ...DRAFT,
-            rooms: OPEN.rooms,
-            room_hours: [
-              {
-                room: "Lab 3",
-                opens_at: "2027-01-12T03:00:00Z",
-                closes_at: "2027-01-12T03:30:00Z",
-              },
-            ],
+            rooms: OPEN.rooms.map((room) =>
+              room.opens_at === undefined
+                ? room
+                : {
+                    ...room,
+                    opens_at: "2027-01-12T03:00:00Z",
+                    closes_at: "2027-01-12T03:30:00Z",
+                  },
+            ),
           },
         },
       },
@@ -517,8 +523,24 @@ export function screens(
     "/examinations/:examination/rooms/:room": {
       room: { at: `${AT.open}/rooms/Lab%203` },
     },
-    "/examinations/:examination/new-room": {
-      "new room": { at: `${AT.open}/new-room` },
+    "/examinations/:examination/room-division": {
+      "candidates divided among rooms": {
+        at: `${AT.draft}/room-division`,
+        answers: {
+          [`GET /v1/examinations/${DRAFT.id}`]: {
+            ...DRAFT,
+            entries: 60,
+            rooms: ["Lab 1", "Lab 2", "Lab 3"].map((name) => ({
+              name,
+              entries: 0,
+              without_attempt: 0,
+            })),
+            without_room: { entries: 60, without_attempt: 60 },
+          } satisfies ExaminationInFull,
+        },
+        // Lab 2 has 15 seats.
+        then: fill(strings.rooms.shareOf("Lab 2"), "15"),
+      },
     },
     "/examinations/:examination/access-codes": {
       "access codes": { at: `${AT.open}/access-codes` },
@@ -536,7 +558,9 @@ export function screens(
             on_break: 0,
             not_started: 0,
             completed: 0,
+            may_start_again: 0,
             absent: 0,
+            still_to_come: 0,
             refused: 0,
             withdrawn: 0,
             examination_suspended: false,
@@ -1251,6 +1275,7 @@ export function screens(
       },
     },
     "/item-bank/:content/revision": {
+      "assembly, of a test": { at: `${AT.test}/revision` },
       "questions, exchanged": {
         at: `${AT.test}/revision`,
         answers: IMPORTED,
@@ -1359,7 +1384,6 @@ export function screens(
       },
       "passage, changed": { at: `${AT.passage}/revision` },
       "question set, changed": { at: `${AT.questionSet}/revision` },
-      "assembly, of a test": { at: `${AT.test}/revision` },
       "assembly, its settings": {
         at: `${AT.test}/revision`,
         answers: {

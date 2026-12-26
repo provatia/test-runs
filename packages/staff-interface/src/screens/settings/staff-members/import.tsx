@@ -28,7 +28,7 @@ import { ActionLink } from "../../../navigation/routing.tsx";
 import type { ListColumn } from "../../../spreadsheets/lists.ts";
 import { readSeparatedValues } from "../../../spreadsheets/separated-values.ts";
 import { writeWorkbook } from "../../../spreadsheets/workbook.ts";
-import { shownMoment } from "../../../time/shown.ts";
+import { shownEnd } from "../../../time/shown.ts";
 
 /** The invitation links that an import gave. */
 interface Links {
@@ -55,7 +55,7 @@ function Imported({ links }: { readonly links: Links }): ReactNode {
       ) : (
         <>
           <Notice>
-            {words.links(links.count, shownMoment(links.expiresAt, language))}
+            {words.links(links.count, shownEnd(links.expiresAt, language))}
           </Notice>
           <p>{words.handOut}</p>
         </>

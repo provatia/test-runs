@@ -75,9 +75,10 @@ export const ENGLISH = {
       `${organization}, at ${address}. Your ${roles.length === 1 ? "role" : "roles"}: ${roles.join(", ")}`,
     verificationHeading: "Add your authenticator app",
     verificationInstructions:
-      "Scan this with an authenticator app, or type the key into it. Then enter the 6 digits it shows.",
+      "Scan this with an authenticator app on your phone, such as Google Authenticator, or type the key into it. Then enter the 6 digits it shows.",
     /** On a device that cannot scan its own screen. */
-    eachSignIn: "Each time you sign in, you type 6 digits from that app.",
+    eachSignIn:
+      "Each time you sign in, you type 6 digits from that app. If you have none, install one first, such as Google Authenticator.",
     openApp: "Open the app",
     copyKey: "Copy the key",
     keyCopied: "The key is copied.",
@@ -150,6 +151,8 @@ export const ENGLISH = {
     report_not_printable:
       "Some letters of this report cannot be printed. Write the name or the title in Latin letters, and another report is issued.",
     reports_off: "This examination issues no score reports.",
+    too_few_entries:
+      "Nobody was given a room, since fewer are left to divide than that. The numbers are for those who are.",
     room_not_finished:
       "A candidate in this room may still start, or has not finished. The report is there once everyone has.",
     examination_not_published:
@@ -369,6 +372,16 @@ export const ENGLISH = {
       `Section ${section} gives each candidate ${shown(select)} of ${counted(items, "question")}, and their points differ.`,
     evened: "With a score out of 100, everybody's full score is the same.",
     even: "Score out of 100",
+  },
+  /** What the scores of a test are called that it gives no label. */
+  scores: {
+    total: "Total",
+    passed: "Passed",
+    /** One whose name another has, with the sections it is the score of. */
+    ofSections: (name: string, first: number, last: number) =>
+      first === last
+        ? `${name} (section ${String(first)})`
+        : `${name} (sections ${String(first)} to ${String(last)})`,
   },
   order: {
     moveUp: (name: string) => `Move ${name} up`,

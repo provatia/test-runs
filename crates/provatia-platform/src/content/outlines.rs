@@ -23,8 +23,8 @@ use sqlx::types::Json;
 use utoipa::ToSchema;
 
 use crate::content::outcome_labels::label_of;
-use crate::examinations::DeviceCheck;
 use crate::examinations::needs::CandidateNeeds;
+use crate::examinations::{DeviceCheck, breaks};
 use crate::id::OrganizationId;
 use crate::kernel::REQUESTS_AT_ONCE;
 
@@ -41,6 +41,11 @@ pub(crate) struct Outline {
     /// The units of it that have a time limit, to which an entry can add time
     /// of its own: the test itself, then its parts and sections in order.
     pub(crate) timed_units: Vec<TimedUnit>,
+    /// The longest an attempt at it runs without additional time, in seconds;
+    /// absent where nothing limits it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    pub(crate) maximum_seconds: Option<u64>,
     /// What it needs of each candidate beside their answers, without the
     /// scores that a cohort score of its template sets.
     pub(crate) candidate_needs: CandidateNeeds,
@@ -153,6 +158,8 @@ impl Outline {
             outcomes,
             parts,
             timed_units: timed_units(described),
+            maximum_seconds: breaks::maximum_time(described, &BTreeMap::new(), None)
+                .map(|time| time.as_secs()),
             candidate_needs: CandidateNeeds::of(described, &[]),
             device_check: fitting_device_check(described),
             shows_solutions: described.shows_solutions(),
@@ -416,11 +423,58 @@ mod tests {
                 { "identifier": "TKP", "title": "Tes Karakteristik Pribadi", "maximum_seconds": 2_550.0 },
             ])
         );
+        assert_eq!(written["maximum_seconds"], json!(6_000));
         assert_eq!(written["shows_solutions"], json!(true));
         assert_eq!(
             serde_json::from_value::<Outline>(written).expect("the stored form reads"),
             outline
         );
+    }
+
+    /// platform/access#Invigilator reading how long tests last
+    #[test]
+    fn an_outline_says_the_longest_an_attempt_runs_where_the_test_or_each_part_has_a_time_limit() {
+        let minutes = |minutes: f64| json!({ "maximum_seconds": minutes * 60.0 });
+        for (test, parts, section, longest) in [
+            (
+                minutes(90.0),
+                [json!({}), json!({})],
+                json!({}),
+                Some(5_400),
+            ),
+            (
+                json!({}),
+                [minutes(30.0), minutes(45.0)],
+                json!({}),
+                Some(4_500),
+            ),
+            (json!({}), [minutes(30.0), json!({})], json!({}), None),
+            (json!({}), [json!({}), json!({})], minutes(10.0), None),
+        ] {
+            let parts: Vec<serde_json::Value> = ["P1", "P2"]
+                .into_iter()
+                .zip(parts)
+                .map(|(identifier, limits)| {
+                    json!({
+                        "identifier": identifier, "navigation_mode": "nonlinear",
+                        "submission_mode": "individual", "time_limits": limits,
+                        "sections": [{
+                            "depth": 0, "identifier": format!("{identifier}-S"), "title": "Moons",
+                            "time_limits": section, "item_references": [],
+                        }],
+                    })
+                })
+                .collect();
+            let described = json!({
+                "title": "Planets", "qti_identifier": "planets", "root": "rot_1",
+                "path": "test.xml", "outcomes": [], "interactions": [],
+                "structure": { "time_limits": test, "shows_solutions": true, "parts": parts },
+                "context_variables": [], "adaptive_sections": [], "features": [],
+                "items": [], "vendor_extensions": [], "plays_sound": false,
+            });
+            let outline = Outline::of(&serde_json::from_value(described).expect("a description"));
+            assert_eq!(outline.maximum_seconds, longest);
+        }
     }
 
     /// platform/admission#Checks that fit four tests

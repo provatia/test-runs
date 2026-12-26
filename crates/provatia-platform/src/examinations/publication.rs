@@ -21,7 +21,9 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::endpoints::{ExaminationView, current, found, refuse_closed, unknown};
+use super::endpoints::{
+    ExaminationView, current, current_in, found, refuse_closed, unknown, viewed,
+};
 use super::entries::{self, EntryQuery, EntrySettings};
 use super::part_schedule::ScheduledPart;
 use super::{
@@ -289,6 +291,32 @@ async fn quit_password(
         .map(Some)
 }
 
+/// The configuration of `draft`, whose test `described` describes, where it
+/// is taken in Safe Exam Browser and so has a quit `password`. Refuses to
+/// publish it with another than the one its Browser Exam Keys were computed
+/// from, with which every browser would compute others
+/// (`specs/platform/safe-exam-browser` "Configuration of the keys").
+fn configuration_of_keys(
+    state: &ApiState,
+    draft: &Examination,
+    described: &ContentDescription,
+    password: Option<&str>,
+) -> Result<Option<Configuration>, ApiError> {
+    let Some(password) = password else {
+        return Ok(None);
+    };
+    let configuration = safe_exam_browser::configuration_of(state, draft, described, password);
+    if draft.keys_config_key.as_ref() == Some(&configuration.config_key()) {
+        return Ok(Some(configuration));
+    }
+    Err(RequestError::Invalid(vec![InvalidField::new(
+        "/browser_exam_keys",
+        "were not computed from the configuration the examination has: download it again, and \
+         list the keys that the browsers compute from it",
+    )])
+    .into())
+}
+
 /// The refusal of a publication of `examination` whose delivery is not the
 /// one the draft now asks for.
 fn changed_meanwhile(examination: ExaminationId) -> ApiError {
@@ -319,7 +347,7 @@ fn changed_meanwhile(examination: ExaminationId) -> ApiError {
         (status = 200, description = "The examination, published", body = ExaminationView),
         (status = 403, description = ROOMS_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; its `closes_at` has passed: `admission_closed`; or it was changed while the kernel was asked for its delivery: `examination_changed`"),
-        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, an item of it declares an outcome that no mark can score, named as `/test`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
+        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, or lists those of another configuration than its own, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, an item of it declares an outcome that no mark can score, named as `/test`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
         (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`"),
         KernelProblems,
     ),
@@ -361,7 +389,7 @@ pub(crate) async fn publish(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let draft = found(&mut transaction, examination).await?;
     if draft.state == ExaminationState::Published {
-        return Ok(Json(draft.into()));
+        return Ok(Json(viewed(&mut transaction, draft).await?));
     }
     refuse_unpublishable(&draft)?;
     let settings = entries::list_settings(&mut transaction, examination).await?;
@@ -370,9 +398,7 @@ pub(crate) async fn publish(
     transaction.commit().await?;
     let of = (organization, &draft);
     let described = refuse_unfit(&state, &client, of, &settings).await?;
-    let configuration = password
-        .as_deref()
-        .map(|password| safe_exam_browser::configuration_of(&state, &draft, &described, password));
+    let configuration = configuration_of_keys(&state, &draft, &described, password.as_deref())?;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let test = draft.settings.test;
     let publication = insert(&mut transaction, organization, examination, test).await?;
@@ -394,13 +420,13 @@ pub(crate) async fn publish(
                 .await?
                 .ok_or_else(|| unknown(examination))?;
             if examination.state == ExaminationState::Published {
-                return Ok(Changed::unchanged(Json(examination.into())));
+                let published = viewed(transaction, examination).await?;
+                return Ok(Changed::unchanged(Json(published)));
             }
             refuse_unpublishable(&examination)?;
             let password = quit_password(transaction, &state, organization, &examination).await?;
-            let configuration = password.as_deref().map(|password| {
-                safe_exam_browser::configuration_of(&state, &examination, &described, password)
-            });
+            let configuration =
+                configuration_of_keys(&state, &examination, &described, password.as_deref())?;
             let parts = examination.delivery_parts(configuration.as_ref());
             let request = examination.delivery_request(&parts, &credentials);
             if delivery_key(&state.secret_keys, examination.id, &request) != key_asked {
@@ -426,9 +452,10 @@ pub(crate) async fn publish(
             delete(transaction, publication).await?;
             let record = AuditRecord::new("examination.publish", &published.id);
             let event = published.event(EventType::ExaminationPublished);
-            Ok(Changed::new(Json(published.into()), record, vec![event]))
+            let published = viewed(transaction, published).await?;
+            Ok(Changed::new(Json(published), record, vec![event]))
         },
-        async |transaction| Ok(Json(found(transaction, examination).await?.into())),
+        async |transaction| Ok(Json(current_in(transaction, examination).await?)),
     )
     .await
 }
@@ -633,7 +660,10 @@ mod tests {
             scored_test_version: None,
             suspended: false,
             config_key: None,
+            downloaded_config_key: None,
+            keys_config_key: None,
             created_at: OPENS_AT,
+            closed_at: None,
             read_at: OPENS_AT,
         }
     }

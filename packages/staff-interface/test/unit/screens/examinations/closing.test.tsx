@@ -1,0 +1,193 @@
+import type {
+  ExaminationInFull,
+  ObservationCounts,
+} from "@provatia/platform-client";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { page } from "vitest/browser";
+
+import { ENGLISH } from "../../../../src/locales/english.ts";
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
+import {
+  answerRequests,
+  press,
+  refused,
+  shownButton,
+  showScreen,
+} from "../../../support.tsx";
+import { DRAFT, EMPTY_ROOM, roomWith } from "./support.ts";
+
+const WORDS = EXAMINATIONS.examinations;
+
+/** The counts of an examination that nobody has open. */
+const NOBODY: ObservationCounts = {
+  ...EMPTY_ROOM,
+  absent: 5,
+  still_to_come: 4,
+  completed: 7,
+  may_start_again: 2,
+  withdrawn: 1,
+};
+
+/** Asks to close an examination whose counts `answer` gives. */
+async function askToClose(answer: () => unknown): Promise<HTMLElement> {
+  answerRequests((path) =>
+    path.endsWith("/observation/counts")
+      ? answer()
+      : { ...DRAFT, state: "published", entries: 55 },
+  );
+  const { host } = showScreen(
+    <ExaminationScreen
+      id="exm_1"
+      me={{
+        assignments: [],
+        roles: ["administrator"],
+        scopes: ["examinations:write", "invigilation:read"],
+      }}
+    />,
+  );
+  press(await shownButton(host, ENGLISH.more));
+  press(await shownButton(host, WORDS.close));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  return dialog.element() as HTMLElement;
+}
+
+/** platform/staff-interface/actions#Closing while candidates write */
+test("the close says for how many it ends the examination, as they are while it is asked about", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let counts = { ...EMPTY_ROOM, writing: 38, on_break: 1, suspended: 1 };
+  const dialog = await askToClose(() => counts);
+  const said = () => dialog.querySelector("[role=status]")?.textContent;
+  await expect.poll(said).toBe(WORDS.closeEnds(40));
+  expect(dialog.textContent).toContain(WORDS.closeConsequences);
+
+  counts = NOBODY;
+  await vi.advanceTimersByTimeAsync(5_000);
+  await expect
+    .poll(said)
+    .toBe(`${WORDS.closeEnds(0)} ${WORDS.closeKeepsOut(6)}`);
+});
+
+test("the close says whom it ends the examination for while they are not counted", async () => {
+  const dialog = await askToClose(() =>
+    refused(503, "temporarily_unavailable"),
+  );
+  await shownButton(dialog, WORDS.close);
+  expect(dialog.querySelector("[role=status]")?.textContent).toBe(
+    WORDS.closeEnds(undefined),
+  );
+});
+
+/**
+ * The page of an examination whose last start has passed, of which `held` and
+ * `counts` hold, for an administrator, or one `assigned` to a room of it.
+ */
+function afterTheLastStart(
+  held: Partial<ExaminationInFull>,
+  counts: Partial<ObservationCounts>,
+  assigned?: string,
+) {
+  const asked = answerRequests((path) =>
+    path.endsWith("/observation/counts")
+      ? { ...EMPTY_ROOM, ...counts }
+      : {
+          ...DRAFT,
+          state: "published",
+          opens_at: "2026-01-11T08:00:00Z",
+          closes_at: "2026-01-11T10:00:00Z",
+          entries: 12,
+          codes_used: true,
+          ...held,
+        },
+  );
+  const { host } = showScreen(
+    <ExaminationScreen
+      id="exm_1"
+      me={{
+        assignments:
+          assigned === undefined
+            ? []
+            : [{ examination: "exm_1", room: assigned }],
+        roles: [assigned === undefined ? "administrator" : "invigilator"],
+        scopes: ["examinations:write", "invigilation:read", "results:read"],
+      }}
+    />,
+  );
+  /** The filled buttons and links, each with where it leads. */
+  const filled = () =>
+    [...host.querySelectorAll<HTMLElement>('[data-variant="primary"]')].map(
+      (each) => [each.textContent, each.getAttribute("href")],
+    );
+  return { host, asked, filled };
+}
+
+/** platform/staff-interface/examinations#Practice test without a time limit */
+test("once nobody can start it, an examination that no time ends says who keeps it open, and is closed from there", async () => {
+  const { host, asked, filled } = afterTheLastStart({}, { writing: 2 });
+  await expect.poll(filled).toEqual([[WORDS.close, null]]);
+  expect(host.textContent).toContain(WORDS.startsNobody);
+  expect(host.textContent).toContain(WORDS.stillTaking(2, true));
+  expect(host.textContent).not.toContain(WORDS.enterAlone);
+
+  press(await shownButton(host, WORDS.close));
+  const dialog = page.getByRole("alertdialog");
+  await expect
+    .poll(() => dialog.element().textContent)
+    .toContain(WORDS.closeEnds(2));
+  await dialog.getByRole("button", { name: WORDS.close }).click();
+  await expect.poll(asked).toContain("/v1/examinations/exm_1/close");
+});
+
+/** platform/staff-interface/examinations#Last candidates of a timed test */
+test.for([
+  ["a time of their own", {}, { writing: 2, longest_remaining_seconds: 1_200 }],
+  ["one end for everyone", { ends_at: "2099-01-11T11:00:00Z" }, { writing: 2 }],
+  ["a time that is paused", {}, { suspended: 1 }],
+] as const)(
+  "once nobody can start it, an examination whose candidates have %s leads to its invigilation",
+  async ([, held, counts]) => {
+    const { host, filled } = afterTheLastStart(held, counts);
+    await expect
+      .poll(filled)
+      .toEqual([
+        [
+          WORDS.openInvigilation,
+          expect.stringContaining("/examinations/exm_1/invigilation"),
+        ],
+      ]);
+    const count = "writing" in counts ? 2 : 1;
+    expect(host.textContent).toContain(WORDS.stillTaking(count, false));
+  },
+);
+
+test("whoever may not close an examination that no time ends is led to its invigilation", async () => {
+  const { host, filled } = afterTheLastStart(
+    { rooms: [roomWith("Lab 1", 12)] },
+    { writing: 1 },
+    "Lab 1",
+  );
+  await expect
+    .poll(() => filled().map(([text]) => text))
+    .toEqual([WORDS.openInvigilation]);
+  expect(host.textContent).toContain(WORDS.stillTaking(1, true));
+});
+
+/** platform/staff-interface/examinations#End for everyone on the page */
+test("the page of an examination says when everyone stops, until its close", async () => {
+  const end = { ends_at: "2099-01-11T11:00:00Z" };
+  const { host } = afterTheLastStart(
+    { ...end, closes_at: "2099-01-11T10:00:00Z" },
+    {},
+  );
+  const said = /Everyone stops .+, finished or not\./;
+  await expect.poll(() => host.textContent).toMatch(said);
+  expect(host.textContent).toContain("Open until");
+
+  const closed = afterTheLastStart({ ...end, state: "closed" }, {});
+  await expect.poll(() => closed.host.textContent).toContain(WORDS.stages.done);
+  expect(closed.host.textContent).not.toMatch(said);
+});

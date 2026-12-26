@@ -1,0 +1,131 @@
+/**
+ * The close of an examination, which says to how many it does what, and who
+ * keeps one open that nobody can start any more.
+ */
+import type {
+  ExaminationInFull,
+  ObservationCounts,
+} from "@provatia/platform-client";
+import type { ReactNode } from "react";
+
+import { useLoaded } from "../../api/loading.ts";
+import type { Operation } from "../../api/operation.ts";
+import type { ButtonVariant } from "../../components/index.ts";
+import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
+import { ActionLink } from "../../navigation/routing.tsx";
+import { OBSERVED_AFTER_MILLISECONDS } from "./invigilation/observation.ts";
+
+/** How many candidates of the examination `id` stand each way, followed. */
+function useCounts(id: string): ObservationCounts | undefined {
+  return useLoaded<ObservationCounts>(
+    `/v1/examinations/${id}/observation/counts`,
+    { isAside: true, followedAfter: OBSERVED_AFTER_MILLISECONDS },
+  ).value;
+}
+
+/** How many of `counts` have the test open, on a break and paused as well. */
+function openIn(counts: ObservationCounts): number {
+  return counts.writing + counts.on_break + counts.suspended;
+}
+
+/**
+ * What the close of the examination `id` does, to how many at this moment:
+ * whoever has the test open, and whoever may still start it.
+ */
+function CloseConsequences({ id }: { readonly id: string }): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const counts = useCounts(id);
+  const starting =
+    counts === undefined
+      ? 0
+      : counts.still_to_come +
+        counts.waiting +
+        counts.not_started +
+        counts.may_start_again;
+  return (
+    <>
+      <p role="status">
+        {words.closeEnds(counts && openIn(counts))}
+        {starting === 0 ? null : ` ${words.closeKeepsOut(starting)}`}
+      </p>
+      <p>{words.closeConsequences}</p>
+    </>
+  );
+}
+
+/** How an examination is closed. */
+export interface Closing {
+  /** The request, whose refusal the page shows. */
+  readonly closing: Operation;
+  readonly onClosed: () => void;
+}
+
+/** The button that closes `examination`, once what that does is confirmed. */
+export function CloseButton({
+  examination: { id, title },
+  variant,
+  closing,
+  onClosed,
+}: Closing & {
+  readonly examination: ExaminationInFull;
+  readonly variant: ButtonVariant;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const close = async () => {
+    const closed = await closing.send("POST", `/v1/examinations/${id}/close`);
+    if (closed !== undefined) {
+      onClosed();
+    }
+  };
+  return (
+    <ConfirmedButton
+      label={words.close}
+      variant={variant}
+      confirmation={{
+        title: words.closeTitle(title),
+        consequences: <CloseConsequences id={id} />,
+      }}
+      onConfirm={close}
+    />
+  );
+}
+
+/**
+ * How many still take `examination`, which nobody can start any more, and what
+ * is to be done: its close where no time ends it for those who write, and its
+ * invigilation otherwise.
+ */
+export function StillTaking({
+  examination,
+  mayClose,
+  ...closing
+}: Closing & {
+  readonly examination: ExaminationInFull;
+  readonly mayClose: boolean;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const { id, ends_at: end } = examination;
+  const counts = useCounts(id);
+  if (counts === undefined || openIn(counts) === 0) {
+    return null;
+  }
+  const isEndless =
+    end === undefined &&
+    counts.writing > 0 &&
+    counts.longest_remaining_seconds === undefined;
+  return (
+    <>
+      <p role="status" className="staff-said">
+        {words.stillTaking(openIn(counts), isEndless)}
+      </p>
+      {isEndless && mayClose ? (
+        <CloseButton examination={examination} variant="primary" {...closing} />
+      ) : (
+        <ActionLink to={`/examinations/${id}/invigilation`} variant="primary">
+          {words.openInvigilation}
+        </ActionLink>
+      )}
+    </>
+  );
+}

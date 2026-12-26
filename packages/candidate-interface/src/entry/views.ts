@@ -27,7 +27,11 @@ export type EntryRefusal =
         | "withdrawn"
         | "noAttemptLeft"
         | "terminated"
-        | "unavailable";
+        | "unavailable"
+        /** Safe Exam Browser is open with another configuration. */
+        | "otherConfiguration"
+        /** The examination lists no key of this version of the browser. */
+        | "otherVersion";
     }
   /** The entry token, not a code: 12 hours have passed since its issue. */
   | { readonly reason: "expired" }

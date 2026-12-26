@@ -325,15 +325,23 @@ An entry SHALL hold the room of 1 to 100 characters that a request with `entries
 - **WHEN** a request gives an entry a room of 101 characters
 - **THEN** the assessment platform refuses with 422, naming `room`
 
-### Requirement: Another room for everyone of one
-Until the close, a request with `entries:write` SHALL give every entry of a room another, but one that has an attempt or whose start is under way, and SHALL be answered with how many it gave it to and how many stay. An access code SHALL stay good, and the hours of the other room SHALL be the entry's.
+### Requirement: Rooms given to many at once
+Until the close, a request with `entries:write` SHALL give entries of one room, or entries without one, other rooms: to each room it names as many as it says, in the order in which they were entered, but none that is withdrawn, has an attempt, or whose start is under way. It SHALL be answered with how many it gave a room and how many stay. An access code SHALL stay good. Where fewer than it names can be given one, it SHALL be refused with 409 and the code `too_few_entries`, giving none.
 
 #### Scenario: Session cancelled
-- **WHEN** an administrator gives everyone of "Bandung 2", 2 of whose 176 entries have an attempt, the room "Bandung 1"
+- **WHEN** an administrator gives 174 entries of "Bandung 2", 2 of whose 176 have an attempt, the room "Bandung 1"
 - **THEN** the answer is that 174 changed and 2 stay, and the access code of one of the 174 is accepted in the hours of "Bandung 1"
 
+#### Scenario: Sixty candidates in three rooms
+- **WHEN** an administrator gives 25 of 60 entries without a room "Lab 1", 25 "Lab 2", and 5 "Lab 3"
+- **THEN** the first 25 entered are in "Lab 1", the next 25 in "Lab 2", and the next 5 in "Lab 3", and the answer is that 55 changed and 5 stay
+
+#### Scenario: Two who divide the same candidates
+- **WHEN** two administrators each give the same 60 entries without a room, 20 to each of three rooms, at the same moment
+- **THEN** one is answered that 60 changed, the other is refused with 409 and the code `too_few_entries`, and each room has 20
+
 #### Scenario: Closed as the rooms change
-- **WHEN** an invigilator gives everyone of a room another while the examination is being closed
+- **WHEN** an invigilator gives the entries of a room another while the examination is being closed
 - **THEN** the assessment platform refuses with 409 and the code `examination_closed`, and each entry has the room it had
 
 ### Requirement: Deleting an entry of a draft
@@ -460,7 +468,7 @@ A request that enters candidate records MAY name another examination: each entry
 - **THEN** the assessment platform refuses with 403 and the code `not_assigned`, and enters nobody
 
 ### Requirement: Moving an entry whose attempt is open
-A move of an entry whose attempt is open SHALL complete that attempt with the responses saved so far, and the entry's record and the report of its examination (`specs/platform/invigilation`) SHALL hold the move and no termination, so that a candidate taken ill goes to the make-up examination without the measure for misconduct ("Terminating an attempt").
+A move of an entry whose attempt is open (`specs/platform/access` "Write scope of entries") SHALL complete that attempt with the responses saved so far, and the entry's record and the report of its examination (`specs/platform/invigilation`) SHALL hold the move and no termination, so that a candidate taken ill goes to the make-up examination without the measure for misconduct ("Terminating an attempt").
 
 #### Scenario: Candidate taken ill
 - **WHEN** a candidate is taken ill at 09:20, 30 minutes into a 90-minute examination, and the invigilator moves their entry, whose attempt is in progress, to the make-up examination with the reason "Taken ill, 09:20"

@@ -12,9 +12,6 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?action=examination.publish" | jq 
 
 ```json
 { "action": "examination.publish", "resource": "exm_01mabnsjkre4ws4yawmnfhkjm9" }
-{ "action": "examination.publish", "resource": "exm_01mabnskqjer6tvmajsafta3js" }
-{ "action": "examination.publish", "resource": "exm_01mabnsmfjekebdx9nqervagae" }
-{ "action": "examination.publish", "resource": "exm_01mabnsmtzeybsw650ak1v7459" }
 ```
 
 A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out), and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, so a client that follows the trail reads those minutes again.
@@ -52,7 +49,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Organisation, by a command | `organization.create`, `organization.rename`, `organization.replace_credential`, `organization.rotate_report_key`, `organization.revoke_report_key` | |
 | Staff member, by an administrator or a command | `staff.create`, `staff.update`, `staff.change_email_address`, `staff.reset`, `staff.deactivate`, `staff.activate`, `staff.remove_name` | |
 | Staff member, by themselves | `staff.sign_in`, `staff.sign_out`, `staff.set_password`, `staff.change_password`, `staff.start_enrollment`, `staff.enroll`, `staff.set_locale`, `staff.confirm`, and `staff.end_session`, whose resource is the staff session, for each one ended from another | |
-| Sign-in, change of one's own password, or [confirmation](staff.md#confirming-who-one-is), with a wrong password or code; the first refused in each period of refused [sign-ins](staff.md#sign-in) | `staff.sign_in_failed`; `staff.sign_in_refused` | |
+| Sign-in, change of one's own password, or confirmation of who one is, with a wrong password or code; the first refused in each period of refused sign-ins | `staff.sign_in_failed`; `staff.sign_in_refused` | |
 | Request without its scope, which is the resource | `access.refused` | |
 | Platform credential | `platform_credential.issue`, `platform_credential.revoke` | |
 | Package imported | `content.import` | `content.versioned` for each content object |
@@ -71,7 +68,7 @@ Every change to an organisation's data writes its audit record and its events in
 | What is held about a candidate exported | `candidate.export` | |
 | Candidate record erased, by a request or with the last examination a retention deletes | `candidate.erase`; `candidate.expire` | `candidate.erased`, once the kernel has removed the data |
 | Group | `group.create`, `group.update`, `group.delete`, `group.add_members`, `group.remove_members` | |
-| Examination | `examination.create`, with `staff.update` of its creator where that [assigns](staff.md#assignments) them to it; `examination.update`, `examination.delete` | `examination.created`, `examination.changed`, `examination.deleted` |
+| Examination | `examination.create`, with `staff.update` of its creator where that assigns them to it; `examination.update`, `examination.delete` | `examination.created`, `examination.changed`, `examination.deleted` |
 | Closed examination deleted once its retention has passed | `examination.expire` | `examination.deleted` |
 | Examination published | `examination.publish` | `examination.published`, with the delivery |
 | Examination closed | `examination.close`, when a request asked for it | `examination.closed`, and `entry.refused` or `entry.completed` for each entry that waits, or is admitted with no open attempt |
@@ -83,7 +80,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Quit password of Safe Exam Browser disclosed | `examination.disclose_quit_password` | |
 | Photo of an entry's candidate returned | `entry.view_photo` | |
 | Candidates entered | `entry.add` | `entry.added` for each |
-| Access code accepted | | `entry.waiting`, or `entry.admitted` where the examination [admits automatically](admission.md#automatic-admission) |
+| Access code accepted | | `entry.waiting`, or `entry.admitted` where the examination admits automatically |
 | Waiting entry admitted, refused | `entry.admit`, `entry.refuse` | `entry.admitted`, with the open attempt it goes on with, if any; `entry.refused` |
 | Attempt started by the candidate | | `attempt.started`, with the attempt, once however often the start is repeated |
 | Entry of a draft deleted | `entry.delete` | `entry.deleted` |

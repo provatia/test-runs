@@ -84,7 +84,7 @@ An accepted access code, and an entry token, SHALL read of the entry its state, 
 - **THEN** the answer names "Northfield Examinations Board" as the organisation of the entry
 
 ### Requirement: Hours of a room
-An examination MAY state, until its close, an `opens_at` and a `closes_at` for rooms, each room once and within its own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds of it or of being given the room, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.
+A room of an examination MAY state an `opens_at` and a `closes_at`, both or neither, within the examination's own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds of it or of being given the room, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.
 
 #### Scenario: Room that opens later
 - **WHEN** candidates of the rooms "Lab 2", whose hours are 13:00 to 13:30, and "Lab 3", which has none of its own, enter their access codes at 08:05, in an examination from 08:00 to 17:00
@@ -108,7 +108,11 @@ An examination MAY state, until its close, an `opens_at` and a `closes_at` for r
 
 #### Scenario: Hours outside the examination's
 - **WHEN** a request gives a room hours until 17:30 in an examination whose `closes_at` is 17:00, or changes that `closes_at` to 13:00 where a room has hours until 13:30
-- **THEN** the assessment platform refuses with 422, naming `/room_hours/0/closes_at`
+- **THEN** the assessment platform refuses with 422, naming `/rooms/0/closes_at`
+
+#### Scenario: One time of a room without the other
+- **WHEN** a request gives a room an `opens_at` and no `closes_at`
+- **THEN** the assessment platform refuses with 422, naming `/rooms/0/closes_at`
 
 #### Scenario: Second room after an attempt
 - **WHEN** an entry that made the 1 attempt its examination allows in "Lab 2" is given the room "Lab 3", whose hours are later, and its access code is entered within them

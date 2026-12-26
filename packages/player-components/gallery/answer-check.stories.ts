@@ -44,6 +44,8 @@ function render(story: Arguments): HTMLElement {
   check.questions = story.questions;
   check.position = "I4" as ItemKey;
   check.endWaits = story.endWaits;
+  // As most tests are, whose end this page then names.
+  check.timed = true;
   check.questionsFollow = story.questionsFollow;
   check.busy = story.busy;
   check.dir = story.direction;

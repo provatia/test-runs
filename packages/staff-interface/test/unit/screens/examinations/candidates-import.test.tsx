@@ -31,6 +31,7 @@ import {
   DRAFT,
   INVIGILATOR_OF_LAB_2,
   refusal,
+  roomWith,
 } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
@@ -347,9 +348,7 @@ test("a list that changes released scores is sent with the one reason it asks fo
 test("a list says which rooms it brings to an examination that has others, and is entered with them", async () => {
   const list = "Number,Name,Room\nP001,Ani,Lab 2\nP002,Budi,Lab2\n";
   const answer = () => ({ ...NOTHING, entered: 2 });
-  const { host, sent } = showCandidates([], answer, [
-    { name: "Lab 2", entries: 0 },
-  ]);
+  const { host, sent } = showCandidates([], answer, [roomWith("Lab 2", 0)]);
   await shownButton(host, LISTS.downloadEmpty);
   giveList(host, list, "SKB.csv");
   const enter = await shownButton(host, WORDS.list.enter(2));
@@ -374,7 +373,7 @@ test("a list that names no room enters each in that of the invigilator, and leav
   const { host, sent } = showCandidates(
     [entryOf("P001", "Ani", { room: "Lab 2" })],
     () => ({ ...NOTHING, entered: 1, unchanged: 1, withdrawn: 1 }),
-    [{ name: "Lab 2", entries: 1 }],
+    [roomWith("Lab 2", 1)],
     NEEDS,
     INVIGILATOR_OF_LAB_2,
   );

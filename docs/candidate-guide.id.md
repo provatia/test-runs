@@ -49,7 +49,7 @@ Memuat ulang halaman tidak mengubah tempat Anda. Tab atau browser baru meminta k
 3. Bila halaman meminta **Token**, ketik token yang diumumkan pengawas di ruangan.
 4. Bila diminta, lakukan [uji perangkat](#uji-perangkat).
 5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti.
-6. Tekan **Mulai ujian**. Waktu Anda berjalan sejak itu, kecuali halamannya menulis bahwa setiap bagian menurut jam.
+6. Tekan **Mulai ujian**. Waktu yang tertulis di halamannya berjalan sejak itu, kecuali tertulis bahwa setiap bagian menurut jam.
 
 Bila ujiannya menerima Anda hanya dengan kode, Anda langsung ke langkah 3, dan beri tahu pemberi kode bila ada masalah.
 
@@ -101,7 +101,7 @@ Bila komputer Anda rusak, pindah ke komputer lain dan masukkan kode Anda di sana
 2. Tekan **Akhiri ujian**. Setelah diakhiri, jawaban tidak bisa diubah lagi.
 3. "Selesai. Semua jawaban Anda tersimpan." Halamannya menampilkan hasil Anda, atau menulis kapan dan bagaimana Anda mengetahuinya, dan apakah masih ada kesempatan. Setelah itu tutup halamannya.
 
-Bila Anda tidak bisa kembali, **Akhiri ujian** muncul setelah soal terakhir. Bila ujiannya menunggu semua soal dijawab, ujian belum bisa diakhiri sebelum semuanya dijawab, dan berakhir sendiri saat waktu habis.
+Bila Anda tidak bisa kembali, **Akhiri ujian** muncul setelah soal terakhir. Bila ujiannya menunggu semua soal dijawab, ujian belum bisa diakhiri sebelum semuanya dijawab. Ujian berakhir sendiri saat waktu habis. Bila tidak ada batas waktu dan Anda tidak tahu jawabannya, berikan yang menurut Anda paling tepat.
 
 Saat waktu habis, Anda tidak perlu menekan apa pun: "Waktu Anda habis." Semua jawaban yang tersimpan sebelumnya tetap ada. Di Safe Exam Browser, tekan **Keluar dari Safe Exam Browser** di akhir.
 
@@ -151,6 +151,8 @@ Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 | "Anda sudah mengerjakan ujian ini, dan jawaban Anda tersimpan." | Tidak perlu apa-apa: Anda sudah selesai. Kode yang sama menampilkan hasil Anda setelah dirilis |
 | "Ujian Anda dihentikan, dan jawaban Anda tersimpan. Anda tidak punya kesempatan lagi." | Tanyakan alasannya kepada pemberi kode. Bila keliru, Anda diberi ujian lain, dengan kode baru |
 | "Ujian ini dikerjakan di Safe Exam Browser." | Tekan **Buka Safe Exam Browser**, lalu masukkan kode Anda di sana |
+| "Safe Exam Browser ini tidak dibuka untuk ujian ini. Beri tahu pengawas." | Beri tahu pengawas. Pengawas membukanya untuk ujian Anda |
+| "Ujian ini tidak menerima versi Safe Exam Browser ini. Beri tahu pengawas." | Beri tahu pengawas. Anda diberi komputer lain, atau diberi tahu kapan menekan **Coba lagi** |
 | "Sudah lebih dari 12 jam sejak kode Anda dimasukkan di sini. Masukkan lagi untuk melanjutkan." | Masukkan kodenya lagi. Ujian yang Anda tinggalkan berlanjut dari tempat terakhir, dan waktunya terus berjalan |
 | **Anda tidak diterima masuk** | Tanya pemberi kode. **Masukkan kode lagi** mencoba sekali lagi |
 | **Anda tidak lagi menunggu di sini** | Kode Anda sudah diganti, atau dimasukkan di tempat lain. Bila Anda punya kode baru, tekan **Masukkan kode lagi**. Bila bukan Anda yang memasukkannya, beri tahu pemberi kode |

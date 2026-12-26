@@ -99,6 +99,19 @@ h5 {
   gap: var(--provatia-semantic-space-gap-medium);
 }
 
+/* A field of a number is as wide as what is typed, and never a mere box. */
+.provatia-field
+  > .provatia-field-control:is([inputmode="numeric"], [inputmode="decimal"]) {
+  align-self: start;
+  min-inline-size: calc(2 * var(--provatia-semantic-size-target));
+  field-sizing: content;
+}
+
+/* What is asked in more than one paragraph. */
+.provatia-dialog > div > p + p {
+  margin-block-start: var(--provatia-semantic-space-gap-small);
+}
+
 /* Announced and not shown, as a label whose place says what it is of. */
 .provatia-visually-hidden {
   position: absolute;
@@ -231,6 +244,15 @@ h5 {
   justify-content: flex-end;
   margin-inline-start: auto;
   gap: var(--provatia-semantic-space-gap-small);
+}
+
+/* A field there stays where it is once it is refused, above the reason. */
+.provatia-row-actions > .provatia-field {
+  text-align: end;
+}
+
+.provatia-row-actions > .provatia-field > .provatia-field-control {
+  align-self: end;
 }
 
 /* The text of the last button of each line stands at the end of the row. */

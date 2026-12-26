@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import {
   shownOpening,
+  shownOpenTimes,
   stageOf,
 } from "../../../../src/screens/examinations/stage.ts";
 
@@ -44,6 +45,29 @@ test("an open examination whose closing time has passed is not said to be open u
     EXAMINATIONS.examinations.startsNobody,
   );
   expect(shownOpening(TO_COME, EXAMINATIONS, "en")).toMatch(/^Open until /);
+});
+
+/**
+ * platform/staff-interface/examinations#Closed before its time
+ * platform/staff-interface/examinations#Published by mistake
+ */
+test("a closed examination was open until its close, where that came before the time stated, or never", () => {
+  const at = (hour: number, minute = 0) =>
+    new Date(2020, 0, 8, hour, minute).toISOString();
+  const closedAt = (closed?: string) =>
+    shownOpenTimes(
+      {
+        opens_at: at(8),
+        closes_at: at(12),
+        ...(closed === undefined ? {} : { closed_at: closed }),
+      },
+      EXAMINATIONS,
+      "en",
+    );
+  expect(closedAt(at(10, 12))).toMatch(/, 08:00 – 10:12$/);
+  expect(closedAt(at(12, 1))).toMatch(/, 08:00 – 12:00$/);
+  expect(closedAt()).toMatch(/, 08:00 – 12:00$/);
+  expect(closedAt(at(7, 59))).toBe(EXAMINATIONS.examinations.neverOpened);
 });
 
 // platform/staff-interface/examinations#Cohort scores refused

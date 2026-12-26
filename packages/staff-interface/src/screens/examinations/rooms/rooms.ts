@@ -1,8 +1,14 @@
 /**
- * The rooms of an examination, as staff arrange them: those its candidates
- * sit in, those with hours of their own, and those staff are assigned to.
+ * The rooms of an examination, as staff arrange them: those it names, and
+ * every other in which one of its candidates sits.
  */
-import type { ExaminationInFull, StaffMember } from "@provatia/platform-client";
+import type {
+  ExaminationInFull,
+  ExaminationRoom,
+  RoomEntries,
+  StaffMember,
+  UpdateRoom,
+} from "@provatia/platform-client";
 
 import { byName } from "../../../language/by-name.ts";
 import type { Language } from "../../../locales/locale.ts";
@@ -23,14 +29,54 @@ export interface Room extends Hours {
   readonly staff: readonly StaffMember[];
 }
 
+/** The rooms of an examination of `rooms` in which a candidate sits. */
+export function filled({
+  rooms,
+}: Pick<ExaminationInFull, "rooms">): readonly ExaminationRoom[] {
+  return rooms.filter(({ entries }) => entries > 0);
+}
+
+/** How many candidates of `examination` sit in `room`, or in none. */
+export function entriesIn(
+  examination: Pick<ExaminationInFull, "rooms" | "without_room">,
+  room?: string,
+): RoomEntries {
+  return (
+    (room === undefined
+      ? examination.without_room
+      : examination.rooms.find(({ name }) => name === room)) ?? {
+      entries: 0,
+      without_attempt: 0,
+    }
+  );
+}
+
 /** The hours of `room` in `examination`, or of candidates in none. */
 export function hoursOf(
-  examination: Hours & Pick<ExaminationInFull, "room_hours">,
+  examination: Hours & Pick<ExaminationInFull, "rooms">,
   room: string | null,
 ): Hours {
-  return (
-    examination.room_hours?.find((hours) => hours.room === room) ?? examination
-  );
+  const { opens_at, closes_at } =
+    examination.rooms.find(({ name }) => name === room) ?? {};
+  return opens_at === undefined || closes_at === undefined
+    ? examination
+    : { opens_at, closes_at };
+}
+
+/** Whether a room of `examination` has hours of its own. */
+export function haveHours({
+  rooms,
+}: Pick<ExaminationInFull, "rooms">): boolean {
+  return rooms.some(({ opens_at: opens }) => opens !== undefined);
+}
+
+/** `room` as a change of its examination gives it. */
+export function given({
+  name,
+  opens_at: opens,
+  closes_at: closes,
+}: ExaminationRoom): UpdateRoom {
+  return { name, opens_at: opens ?? null, closes_at: closes ?? null };
 }
 
 /** `hours`, without their day where it is that of `examination`. */
@@ -50,6 +96,16 @@ export function reportOf(room?: string): string {
   return room === undefined
     ? "/report"
     : `/report?${new URLSearchParams({ room }).toString()}`;
+}
+
+/**
+ * The path below an examination of the division of its candidates without a
+ * room, or of those of `room`, among the others.
+ */
+export function divisionOf(room?: string): string {
+  return room === undefined
+    ? "/room-division"
+    : `/room-division?${new URLSearchParams({ from: room }).toString()}`;
 }
 
 /** Whether `member` may be assigned to a room to watch over it. */
@@ -92,29 +148,17 @@ export function roomsOf(
   members: readonly StaffMember[],
   language: Language,
 ): readonly Room[] {
-  const { id, rooms, room_hours: hours = [] } = examination;
   const watching = members.filter(watches);
-  const assigned = watching
-    .flatMap(({ assignments }) => assignments)
-    .flatMap((each) =>
-      each.examination === id && each.room !== null ? [each.room] : [],
-    );
-  const names = new Set([
-    ...rooms.map(({ name }) => name),
-    ...hours.map(({ room }) => room),
-    ...assigned,
-  ]);
-  return byName([...names], (name) => name, language)
-    .map((name) => {
-      const { opens_at, closes_at } = hoursOf(examination, name);
-      return {
-        name,
-        opens_at,
-        closes_at,
-        candidates: rooms.find((room) => room.name === name)?.entries ?? 0,
-        staff: watching.filter((member) => isAssigned(member, id, name)),
-      };
-    })
+  return byName(examination.rooms, ({ name }) => name, language)
+    .map(({ name, entries, opens_at, closes_at }) => ({
+      name,
+      opens_at: opens_at ?? examination.opens_at,
+      closes_at: closes_at ?? examination.closes_at,
+      candidates: entries,
+      staff: watching.filter((member) =>
+        isAssigned(member, examination.id, name),
+      ),
+    }))
     .toSorted(
       (one, other) => Date.parse(one.opens_at) - Date.parse(other.opens_at),
     );
@@ -128,11 +172,60 @@ export function roomChoices(
   examination: ExaminationInFull,
   language: Language,
 ): readonly { readonly name: string; readonly label: string }[] {
-  const haveHours = (examination.room_hours ?? []).length > 0;
+  const areTimed = haveHours(examination);
   return roomsOf(examination, [], language).map((room) => ({
     name: room.name,
-    label: haveHours
+    label: areTimed
       ? `${room.name}: ${shownHours(room, examination, language)}`
       : room.name,
   }));
+}
+
+/** Whether a candidate may still start in a room of these hours. */
+export function isStarting({
+  closes_at: closes,
+}: Pick<Hours, "closes_at">): boolean {
+  return Date.parse(closes) > Date.now();
+}
+
+/**
+ * Whether the candidates of `examination` who are in `from`, or in no room,
+ * may be divided among other rooms: one of them has not begun, and may still
+ * start in another.
+ */
+export function isDivisible(
+  examination: ExaminationInFull,
+  from?: string,
+): boolean {
+  return (
+    examination.state !== "closed" &&
+    entriesIn(examination, from).without_attempt > 0 &&
+    examination.rooms.some(
+      ({ name }) => name !== from && isStarting(hoursOf(examination, name)),
+    )
+  );
+}
+
+/**
+ * How many of `count` candidates each of `rooms` is given: as many as are
+ * `typed` for it, and of the rest an even share, of which the first rooms have
+ * one more where it does not come out even.
+ */
+export function sharesOf(
+  count: number,
+  rooms: readonly Room[],
+  typed: ReadonlyMap<string, number>,
+): readonly number[] {
+  const sharing = rooms.filter(({ name }) => !typed.has(name));
+  const rest = rooms.reduce(
+    (left, { name }) => Math.max(0, left - (typed.get(name) ?? 0)),
+    count,
+  );
+  return rooms.map(
+    (room) =>
+      typed.get(room.name) ??
+      Math.floor(
+        (rest + sharing.length - 1 - sharing.indexOf(room)) / sharing.length,
+      ),
+  );
 }

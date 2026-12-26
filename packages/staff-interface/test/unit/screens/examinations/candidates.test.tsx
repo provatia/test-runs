@@ -21,7 +21,13 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { COORDINATOR, DRAFT, INVIGILATOR_OF_LAB_2 } from "./support.ts";
+import {
+  COORDINATOR,
+  DRAFT,
+  INVIGILATOR_OF_LAB_2,
+  roomWith,
+  titledTest,
+} from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -287,7 +293,7 @@ test.for([
         : body !== undefined
           ? { id: "exm_1", title: "Mars", state: "draft" }
           : path === `/v1/tests/${chosen}`
-            ? { id: chosen, title: "Mars", version: 1, parts: [] }
+            ? titledTest(chosen, "Mars")
             : { data: path.startsWith("/v1/groups") ? [YEAR_12] : [] },
     );
     window.history.replaceState(null, "", `/examinations/new?test=${chosen}`);
@@ -314,11 +320,7 @@ test.for([
 test("the test chosen for a new examination says what it needs of each candidate", async () => {
   answerRequests((path) =>
     path === "/v1/tests/tst_3"
-      ? {
-          id: "tst_3",
-          title: "SKB",
-          version: 1,
-          parts: [],
+      ? titledTest("tst_3", "SKB", {
           candidate_needs: {
             scores: [
               {
@@ -333,7 +335,7 @@ test("the test chosen for a new examination says what it needs of each candidate
               { identifier: "PSI", title: "Psikotes", variable: "CHOSEN" },
             ],
           },
-        }
+        })
       : { data: [] },
   );
   window.history.replaceState(null, "", "/examinations/new?test=tst_3");
@@ -366,7 +368,7 @@ test("a group and one candidate are entered in the first room of an examination,
           ? { data: [], added: [] }
           : sent.length === 0
             ? undefined
-            : { ...DRAFT, rooms: [{ name: "Lab 2", entries: 20 }] };
+            : { ...DRAFT, rooms: [roomWith("Lab 2", 20)] };
   });
   press(await shownButton(host, WORDS.addGroup));
   await page.getByLabelText(WORDS.room).fill("Lab 2");
@@ -446,7 +448,7 @@ test("adding a candidate who was found gives the focus to the heading, since the
 
 /** platform/staff-interface/examinations#Room of one's own not chosen */
 test("a candidate is entered in the room of the invigilator who finds and adds them, whether anybody sits there yet or not", async () => {
-  for (const rooms of [[], [{ name: "Lab 2", entries: 20 }]]) {
+  for (const rooms of [[], [roomWith("Lab 2", 20)]]) {
     const sent: unknown[] = [];
     const { host } = draftOf(
       (path, body) => {
@@ -485,7 +487,7 @@ test("a group is entered in a room of the examination that is chosen, and in non
           ? { data: [], added: [] }
           : undefined;
     },
-    { rooms: [{ name: "Lab 2", entries: 20 }] },
+    { rooms: [roomWith("Lab 2", 20)] },
   );
   press(await shownButton(host, WORDS.addGroup));
   const room = page.getByRole("combobox", { name: WORDS.room });
