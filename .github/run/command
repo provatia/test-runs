@@ -1,0 +1,33 @@
+failed=0
+try() { echo "=== $*"; "$@" || { failed=1; echo "=== failed: $*"; }; }
+cargo run --quiet --locked --package provatia-platform -- openapi > docs/platform-api/openapi.json || exit 1
+cp docs/platform-api/openapi.json "$KEPT/"
+try git diff --exit-code --stat docs/platform-api/openapi.json
+pnpm --filter @provatia/platform-client build || exit 1
+try pnpm check-types
+try pnpm exec prettier --check .
+export NODE_OPTIONS=--max-old-space-size=6144
+try pnpm exec eslint packages scripts tools
+try pnpm --filter @provatia/staff-interface test
+sudo apt-get install --yes --no-install-recommends pulseaudio > /dev/null && pulseaudio --start --exit-idle-time=-1
+try pnpm --filter @provatia/player-components test
+try pnpm --filter @provatia/candidate-interface test
+try pnpm check-specs
+try pnpm check-scenario-coverage
+try pnpm check-documents
+try pnpm check-doc-examples
+try pnpm check-api-conventions
+try pnpm check-component-styles
+try pnpm check-unused
+try pnpm check-gallery
+try pnpm check-bundle-size
+try pnpm --filter @provatia/staff-interface build-gallery
+try scripts/test-gallery.sh packages/staff-interface --update-snapshots
+try pnpm --filter @provatia/player-components build-gallery
+try scripts/test-gallery.sh packages/player-components --grep "answer-check|Answer check"
+try scripts/test-gallery.sh packages/candidate-interface --update-snapshots
+git status --porcelain --untracked-files=all packages/staff-interface/test packages/candidate-interface/test | sed 's/^...//' | grep 'png$' > "$KEPT/changed.txt"
+tar -cf "$KEPT/pictures.tar" -T "$KEPT/changed.txt"
+echo "=== pictures that changed: $(wc -l < "$KEPT/changed.txt")"
+cat "$KEPT/changed.txt"
+exit $failed
