@@ -300,6 +300,7 @@ mod tests {
         assert_eq!(contrast_and_text().added_to(Some(&own)), own);
     }
 
+    /// platform/attempt-settings#Breaks among the supports offered
     #[test]
     fn a_document_that_activates_prohibits_or_adds_time_is_refused_naming_the_support() {
         for (content, named) in [

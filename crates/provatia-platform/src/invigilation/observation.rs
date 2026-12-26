@@ -23,7 +23,7 @@ use crate::api::change::authorized;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED, KernelProblems};
 use crate::api::{filter_text, kernel};
-use crate::candidates::CandidateRecord;
+use crate::candidates::{CandidateRecord, photos};
 use crate::database::organization_transaction;
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::endpoints::{no_entry, readable_records};
@@ -178,6 +178,11 @@ pub(crate) struct ObservedEntry {
     )]
     #[schema(required = false, nullable = false)]
     waiting_began_at: Option<OffsetDateTime>,
+    /// Whether its candidate's record holds a photo, while it waits, for a
+    /// request with `admission:write`, which reads the photo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    has_photo: Option<bool>,
     /// Its open attempt, when it has one, also while the entry waits for
     /// another browser.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -189,7 +194,7 @@ impl ObservedEntry {
     fn new(
         entry: &Entry,
         record: Option<&CandidateRecord>,
-        waiting_began_at: Option<OffsetDateTime>,
+        waiting: Option<&Waiting>,
         attempt: Option<ObservedAttempt>,
     ) -> Self {
         Self {
@@ -200,7 +205,8 @@ impl ObservedEntry {
             entry_number: entry.number,
             room: entry.room.clone(),
             state: entry.state,
-            waiting_began_at,
+            waiting_began_at: waiting.map(|waiting| waiting.since),
+            has_photo: waiting.and_then(|waiting| waiting.has_photo),
             attempt,
         }
     }
@@ -257,17 +263,41 @@ pub(crate) struct RoomFilter {
     pub(super) room: Option<String>,
 }
 
-/// Since when each of `entries` that waits for admission does, by entry.
-async fn waiting_since(
+/// What an entry that waits for admission says of its wait.
+struct Waiting {
+    /// When it began.
+    since: OffsetDateTime,
+    /// Whether the candidate's record holds a photo, for a request that may
+    /// read it.
+    has_photo: Option<bool>,
+}
+
+/// The wait of each of `entries` that waits for admission, by entry, as a
+/// request of the scopes `held` reads it.
+async fn list_waiting(
     transaction: &mut PgConnection,
+    held: &[Scope],
     entries: &[Entry],
-) -> Result<HashMap<EntryId, OffsetDateTime>, sqlx::Error> {
-    let waiting: Vec<_> = entries
+) -> Result<HashMap<EntryId, Waiting>, sqlx::Error> {
+    let (waiting, records): (Vec<_>, Vec<_>) = entries
         .iter()
         .filter(|entry| entry.state == EntryState::Waiting)
-        .map(|entry| entry.id)
-        .collect();
-    records::list_waiting_since(transaction, &waiting).await
+        .map(|entry| (entry.id, entry.candidate_record))
+        .unzip();
+    if waiting.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let since = records::list_waiting_since(transaction, &waiting).await?;
+    let photos = photos::list_readable(transaction, held, &records).await?;
+    Ok(waiting
+        .into_iter()
+        .zip(records)
+        .filter_map(|(entry, record)| {
+            let since = *since.get(&entry)?;
+            let has_photo = photos.as_ref().map(|photos| photos.contains(&record));
+            Some((entry, Waiting { since, has_photo }))
+        })
+        .collect())
 }
 
 #[utoipa::path(
@@ -280,7 +310,8 @@ async fn waiting_since(
                    waits while it does, and, for an open attempt, where it stands, how many items were presented \
                    and responded to, and the time left in each active timed unit, named by its QTI identifier, and \
                    before the attempt ends. It holds no content of the test, and each \
-                   candidate's name and reference only when the request also has `candidates:read`. The attempts \
+                   candidate's name and reference only when the request also has `candidates:read`, and, only when it \
+                   also has `admission:write`, whether the record of who waits holds a photo. The attempts \
                    are those the kernel held open at most 2 seconds before, so one completed since has no attempt. \
                    It is limited to the entries of a room, to those that stand so, and to those whose candidate's \
                    name or reference starts with a text, when given; in an examination with rooms, an invigilator or \
@@ -340,7 +371,7 @@ pub(crate) async fn observe(
     .await?;
     let page = page.page(rows, |entry| entry.id.uuid().as_u128());
     let records = readable_records(&mut transaction, &held, &page.data).await?;
-    let since = waiting_since(&mut transaction, &page.data).await?;
+    let waiting = list_waiting(&mut transaction, &held, &page.data).await?;
     // Read only for a page that has an open attempt, so that a draft or a
     // closed examination is observed without the kernel.
     let reading = match &held_in.delivery {
@@ -373,7 +404,7 @@ pub(crate) async fn observe(
         ObservedEntry::new(
             &entry,
             record,
-            since.get(&entry.id).copied(),
+            waiting.get(&entry.id),
             attempt.map(|attempt| ObservedAttempt::new(attempt.clone(), until_end)),
         )
     };
@@ -432,7 +463,8 @@ pub(crate) struct ObservationCounts {
     /// Those admitted with no open attempt.
     #[schema(minimum = 0)]
     not_started: i64,
-    /// Those whose candidate has not entered their access code.
+    /// Those whose candidate has not entered their access code, or made no
+    /// attempt before their admission ended.
     #[schema(minimum = 0)]
     absent: i64,
     /// Those whose candidate was refused, and has made no attempt.
@@ -648,7 +680,7 @@ pub(crate) async fn observe_entry(
     let held_in = found(&mut transaction, examination).await?;
     let until_end = seconds_until_end(&held_in);
     let records = readable_records(&mut transaction, &held, slice::from_ref(&entry)).await?;
-    let since = waiting_since(&mut transaction, slice::from_ref(&entry)).await?;
+    let waiting = list_waiting(&mut transaction, &held, slice::from_ref(&entry)).await?;
     let client = if entry.open_attempt {
         Some(kernel::client_in(&state, &mut transaction, organization).await?)
     } else {
@@ -664,7 +696,7 @@ pub(crate) async fn observe_entry(
     Ok(Json(ObservedEntry::new(
         &entry,
         record,
-        since.get(&entry.id).copied(),
+        waiting.get(&entry.id),
         attempt.map(|attempt| ObservedAttempt::new(attempt, until_end)),
     )))
 }

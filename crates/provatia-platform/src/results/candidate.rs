@@ -15,13 +15,14 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ranks::{self, DecidingAttempt, Placed};
-use super::{Results, ScoringVersions, Standing, Values, read_described};
+use super::{Results, ScoringVersions, Standing, Values, read_described, with_result};
 use crate::admission;
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::candidate::AttemptAccess;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::content::outcome_labels::{label_of, shortened};
 use crate::content::test_assembly::qti_document::PASS;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry};
 use crate::examinations::{self, Examination, ExaminationState, SolutionsShown};
@@ -155,7 +156,7 @@ pub(crate) async fn results(
     transaction.commit().await?;
     let reader = (&state, &client);
     let (results, versions) =
-        read_described(reader, organization, &examination, admitted.iter()).await?;
+        read_described(reader, organization, &examination, &with_result(&admitted)).await?;
     let mut rank = rank.and_then(|computed| computed.beside(read_rank, &results));
     if let Some(rank) = rank.as_mut().filter(|_| !closed) {
         rank.cut = None;
@@ -181,11 +182,12 @@ pub(crate) async fn results(
     }
     Ok(Json(CandidateResults {
         reviewable: examination.settings.candidates_read.responses(),
-        solutions_readable: match examination.settings.solutions_shown {
-            None => false,
-            Some(SolutionsShown::AtClose) => closed,
-            Some(SolutionsShown::AtCompletion) => true,
-        },
+        solutions_readable: versions.show_solutions()
+            && match examination.settings.solutions_shown {
+                None => false,
+                Some(SolutionsShown::AtClose) => closed,
+                Some(SolutionsShown::AtCompletion) => true,
+            },
         attempts_left: attempts_left.max(0),
         rank_to_come: is_ranked && rank.is_none(),
         rank,
@@ -318,8 +320,8 @@ pub(crate) struct CandidateResult {
     #[schema(required = false)]
     marker_comments: Vec<MarkerComment>,
     /// The number of its score report, which
-    /// `GET /v1/entry/reports/{report_number}` downloads, in an examination whose
-    /// results are issued as reports, once one is issued.
+    /// `POST /v1/entry/reports/{report_number}/document` downloads, in an
+    /// examination whose results are issued as reports, once one is issued.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     report_number: Option<String>,
@@ -400,8 +402,8 @@ pub(crate) fn outcomes_for_candidates(
         .map(|outcome| {
             let says_passed =
                 outcome.identifier.as_str() == PASS && outcome.base_type == Some(BaseType::Boolean);
-            let identifier = (!says_passed).then(|| outcome.identifier.to_string());
-            let label = outcome.interpretation.clone().or(identifier);
+            let identifier = (!says_passed).then(|| shortened(outcome.identifier.as_str()));
+            let label = label_of(outcome).or(identifier);
             (outcome.identifier.clone(), label)
         })
         .collect();
@@ -444,7 +446,7 @@ pub(crate) fn outcomes_read(
 /// [`read_described`] gave it with the versions that scored it, is not
 /// cancelled, and, where the examination issues score reports, the number of
 /// its issued one in `reported`, by attempt.
-pub(crate) fn candidate_results(
+pub(super) fn candidate_results(
     examination: &Examination,
     (versions, mut results): (&ScoringVersions, Results),
     (admitted, reported): (Vec<AdmittedAttempt>, Option<&BTreeMap<AttemptId, String>>),

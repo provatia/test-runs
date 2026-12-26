@@ -10,13 +10,14 @@
 //! the request that started the attempt then finds it recorded. From a close
 //! on, neither records it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::pin::pin;
 
 use futures_util::{StreamExt, stream};
 use provatia_kernel_client::{
     Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventActor, EventType,
-    ProblemCode, QtiIdentifier, RequestError, ResultStatus, ReviewPolicy, ScoredItem,
+    ProblemCode, QtiIdentifier, RequestError, ResultStatus, ReviewPolicy, RevisionReason,
+    ScoredItem,
 };
 use time::OffsetDateTime;
 
@@ -30,6 +31,7 @@ use crate::invigilation::breaks::{self, Break};
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
+use crate::marking::{self, Rescorable};
 use crate::records::{self, Actor};
 use crate::results::rescorings::{self, Rescored};
 use crate::results::{ranks, releases, rescoring_changes};
@@ -74,8 +76,8 @@ pub(super) struct Completion {
     pub(super) attempt: AttemptId,
     /// Who completed it, where the event still said so.
     pub(super) actor: Option<EventActor>,
-    /// When the kernel completed it.
-    pub(super) occurred_at: OffsetDateTime,
+    /// When it completed, as the kernel says.
+    pub(super) completed_at: Option<OffsetDateTime>,
     /// Whether its entry is released with it, in an examination whose
     /// results are released as each attempt is completed and whose
     /// candidates may not cancel a result, which they keep first.
@@ -99,6 +101,9 @@ pub(super) struct Revision {
     pub(super) attempt: AttemptId,
     /// What is kept of its result, unless the kernel holds it no more.
     pub(super) read: Option<ReadOutcomes>,
+    /// The keys of the items of its result of which a rescoring may have
+    /// changed which marks count.
+    pub(super) rescored: Vec<String>,
 }
 
 /// The end of a rescoring.
@@ -118,7 +123,7 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
         Self {
             revision: result.revision,
             is_final: result.status == ResultStatus::Final,
-            numeric: ranks::numeric(&result.test_outcomes),
+            numeric: ranks::numeric_outcomes(&result.test_outcomes),
             awaiting: names(&result.awaiting_scores),
             processing_stopped: result.outcome_processing_stopped
                 || (result.items.iter()).any(|item| item.stopped_processing.is_some()),
@@ -179,6 +184,8 @@ struct Named {
     completed: BTreeSet<AttemptId>,
     /// The attempts that were started with a grant of breaks.
     granting_breaks: BTreeSet<AttemptId>,
+    /// The responses to mark of each attempt that a rescoring may change.
+    rescorable: HashMap<AttemptId, Vec<Rescorable>>,
     /// The examination of each delivery that has one.
     examinations: BTreeMap<DeliveryId, Delivered>,
 }
@@ -285,6 +292,7 @@ async fn load_named(tenant: &Tenant, events: &[Event]) -> Result<Named, sqlx::Er
         .collect();
     let entries = entries::list_by_attempt(&mut transaction, &attempts).await?;
     let granting_breaks = entries::list_granting_breaks(&mut transaction, &attempts).await?;
+    let rescorable = marking::list_rescorable(&mut transaction, &attempts).await?;
     // The examination of a result's event, which names no delivery.
     let unnamed: Vec<ExaminationId> = entries
         .values()
@@ -299,6 +307,7 @@ async fn load_named(tenant: &Tenant, events: &[Event]) -> Result<Named, sqlx::Er
         entries,
         examinations,
         granting_breaks,
+        rescorable,
         completed: events.iter().filter_map(completed_attempt).collect(),
     })
 }
@@ -375,7 +384,7 @@ async fn completion(
         entry,
         attempt,
         actor: event.actor,
-        occurred_at: event.occurred_at,
+        completed_at: event.state.completed_at,
         releases: releasing.is_some(),
         opened: None,
         awaiting: Vec::new(),
@@ -482,7 +491,7 @@ async fn rescoring(
         .unwrap_or(delivered.test_version);
     let of = (&delivered.test, scored_by);
     let described = descriptions.of_test(client, organization, of).await?;
-    let scores = rescoring_changes::compared(&described);
+    let scores = rescoring_changes::score_identifiers(&described);
     Ok(Effect::Rescoring(Rescoring {
         delivery,
         rescored,
@@ -509,24 +518,36 @@ async fn revision(
         return Ok(Effect::None);
     };
     // A completion of the page reads the result as of this event or later.
-    let read = if named.completed.contains(&attempt) {
+    let result = if named.completed.contains(&attempt) {
         None
     } else {
         match if_held(asking.client.get_result_scores(&attempt).await)? {
-            Some(mut result) => {
-                // What a rescoring changed is compared with its abilities.
-                if revised_abilities(asking, named, (&entry, &attempt), &result).await? {
-                    result = asking.client.get_result_scores(&attempt).await?;
-                }
-                Some(ReadOutcomes::from(&result))
+            // What a rescoring changed is compared with its abilities.
+            Some(result)
+                if revised_abilities(asking, named, (&entry, &attempt), &result).await? =>
+            {
+                Some(asking.client.get_result_scores(&attempt).await?)
             }
-            None => None,
+            result => result,
         }
     };
+    let read = result.as_ref().map(ReadOutcomes::from);
+    // The kernel held what settled a response before it was asked.
+    let responses = named.rescorable.get(&attempt);
+    let is_rescoring =
+        (result.as_ref()).is_some_and(|result| result.reason == RevisionReason::Rescored);
+    let rescored = (result.into_iter().flat_map(|result| result.items))
+        .filter(|item| {
+            let mut responses = responses.into_iter().flatten();
+            responses.any(|response| response.is_rescored_in(item, is_rescoring))
+        })
+        .map(|item| item.key)
+        .collect();
     let revision = Revision {
         entry,
         attempt,
         read,
+        rescored,
     };
     Ok(
         if event.event_type == EventType::ResultFinalized.to_string() {

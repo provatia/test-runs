@@ -17,7 +17,8 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::marks::endpoints::{described_item, markable, not_reserved, numbers};
+use super::marks::Mark;
+use super::outcome_values::{described_item, least, markable, numbers};
 use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, marks};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -41,7 +42,8 @@ struct OutcomeToMark {
     identifier: String,
     /// The type of its value: `float` or `integer`.
     base_type: String,
-    /// The least value, when the item declares one.
+    /// The least value: the one the item declares, or 0 where it declares a
+    /// greatest alone.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     minimum: Option<f64>,
@@ -76,7 +78,9 @@ pub(crate) struct TakenResponse {
     stimuli: Vec<ShownStimulus>,
     /// The candidate's responses, by response identifier, each in the JSON
     /// binding of QTI values; a file is named by its `id`, and not by the
-    /// name the candidate gave it, which may be their own.
+    /// name the candidate gave it, which may be their own. `extension` holds
+    /// that name's extension in lower case, when it has one of at most 10
+    /// ASCII letters and digits.
     #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>)]
     responses: Map<String, Value>,
     /// The outcomes to mark.
@@ -85,7 +89,13 @@ pub(crate) struct TakenResponse {
     /// their markers.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    marks: Option<Vec<MarkToAdjudicate>>,
+    marks: Option<Vec<ShownMark>>,
+    /// The last mark that the marker gave the response and that counts no
+    /// more, if there is one: a rescoring has given an outcome a range that
+    /// does not hold the score, which may have been another marker's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    refused_mark: Option<ShownMark>,
     /// Whether the candidate may read the comment of the marker's mark with
     /// their result, as the examination's `marker_comments_shown` stated when
     /// the marker took the response.
@@ -97,9 +107,9 @@ pub(crate) struct TakenResponse {
     reservation_ends_at: Option<OffsetDateTime>,
 }
 
-/// One of the two marks of a response awaiting adjudication.
+/// A mark as a marker is shown it beside its response, without who gave it.
 #[derive(Debug, Serialize, ToSchema)]
-struct MarkToAdjudicate {
+struct ShownMark {
     /// The value of each outcome, by its identifier.
     #[schema(value_type = BTreeMap<String, f64>)]
     values: Map<String, Value>,
@@ -107,6 +117,15 @@ struct MarkToAdjudicate {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     comment: Option<String>,
+}
+
+impl From<Mark> for ShownMark {
+    fn from(mark: Mark) -> Self {
+        Self {
+            values: numbers(&mark.values),
+            comment: mark.comment,
+        }
+    }
 }
 
 /// The outcomes of `held` to mark, as `described` declares them.
@@ -131,19 +150,24 @@ fn outcomes_to_mark(
                     "float"
                 }
                 .to_owned(),
-                minimum: outcome.minimum,
+                minimum: least(outcome),
                 maximum: outcome.maximum,
             })
         })
         .collect()
 }
 
-/// `response`, in the JSON binding of QTI values, without the name of each
-/// file it holds, which the candidate chose.
+/// `response`, in the JSON binding of QTI values, with the extension of each
+/// file it holds in place of its name, which the candidate chose.
 fn without_file_names(mut response: Value) -> Value {
     fn unname(file: Option<&mut Value>) {
-        if let Some(file) = file.and_then(Value::as_object_mut) {
-            file.remove("name");
+        let Some(file) = file.and_then(Value::as_object_mut) else {
+            return;
+        };
+        let name = file.remove("name");
+        let name = name.as_ref().and_then(Value::as_str);
+        if let Some(extension) = name.and_then(kernel::extension) {
+            file.insert("extension".to_owned(), json!(extension));
         }
     }
     unname(response.pointer_mut("/base/file"));
@@ -158,27 +182,25 @@ fn without_file_names(mut response: Value) -> Value {
     response
 }
 
-/// The two marks of `held`, of the organisation `transaction` acts for, when
-/// `marker` has taken it for adjudication. A marker who took it for a mark,
-/// and whose request is repeated once its marks await adjudication, is shown
-/// none.
-async fn marks_to_adjudicate(
+/// The marks of `held`, of the organisation `transaction` acts for, that
+/// `marker` is shown: the two to decide between, when they have taken it for
+/// adjudication, and the last of their own that counts no more. A marker who
+/// took it for a mark, and whose request is repeated once its marks await
+/// adjudication, is shown none to decide between.
+async fn shown_marks(
     transaction: &mut PgConnection,
     held: &HeldResponse,
     marker: StaffActor,
-) -> Result<Option<Vec<MarkToAdjudicate>>, sqlx::Error> {
-    if held.state != ResponseState::AwaitingAdjudication || !held.is_reserved_to(marker) {
-        return Ok(None);
-    }
-    let marks = marks::list_counted(transaction, held.id).await?;
-    Ok(Some(
-        marks
-            .into_iter()
-            .map(|mark| MarkToAdjudicate {
-                values: numbers(&mark.values),
-                comment: mark.comment,
-            })
-            .collect(),
+) -> Result<(Option<Vec<ShownMark>>, Option<ShownMark>), sqlx::Error> {
+    let marks = marks::list(transaction, &[held.id]).await?;
+    let (counted, refused): (Vec<_>, Vec<_>) =
+        marks.into_iter().partition(|mark| mark.refusal.is_none());
+    let adjudicates =
+        held.state == ResponseState::AwaitingAdjudication && held.is_reserved_to(marker);
+    let own = refused.into_iter().rfind(|mark| mark.marked_by == marker);
+    Ok((
+        adjudicates.then(|| counted.into_iter().map(ShownMark::from).collect()),
+        own.map(ShownMark::from),
     ))
 }
 
@@ -195,7 +217,7 @@ async fn shown(
     let examination = examinations::load(&mut transaction, held.examination)
         .await?
         .ok_or_else(|| not_reserved(held.id))?;
-    let marks = marks_to_adjudicate(&mut transaction, held, marker).await?;
+    let (marks, refused_mark) = shown_marks(&mut transaction, held, marker).await?;
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let item = client
@@ -223,6 +245,7 @@ async fn shown(
             .collect(),
         outcomes: outcomes_to_mark(held, &described)?,
         marks,
+        refused_mark,
         comment_shown: held.comment_shown,
         reservation_ends_at: held
             .reservation
@@ -456,7 +479,7 @@ pub(crate) async fn get_file(
         .responses
         .values()
         .flat_map(QtiValue::files)
-        .any(|held| held == named)
+        .any(|held| held.id == named)
     {
         return Err(ApiError::not_found(format!(
             "no file of the response {response} is {file}"
@@ -505,4 +528,33 @@ pub(crate) async fn return_taken(
         },
     )
     .await
+}
+
+/// The refusal of a marker's request on a response not reserved to them.
+pub(crate) fn not_reserved(response: ResponseToMarkId) -> ApiError {
+    ApiError::new(
+        Code::ResponseNotReserved,
+        format!("the response {response} is not reserved to the marker"),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// platform/marking#File that no browser knows
+    #[test]
+    fn a_file_is_shown_by_the_extension_of_its_name_alone() {
+        const MIME: &str = "application/octet-stream";
+        let named = json!({ "id": "fil_1", "mime": MIME, "name": "Budi Santoso.IPYNB" });
+        let shown = json!({ "id": "fil_1", "mime": MIME, "extension": "ipynb" });
+        let values = |file: &Value| {
+            [
+                json!({ "base": { "file": file } }),
+                json!({ "list": { "file": [file] } }),
+                json!({ "record": [{ "name": "scan", "base": { "file": file } }] }),
+            ]
+        };
+        assert_eq!(values(&named).map(without_file_names), values(&shown));
+    }
 }
