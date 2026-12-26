@@ -1,0 +1,1 @@
+export BUILD=51958731205; places/several.sh moodle places/moodle/run.sh clear places/clear.sh canvas "CANVAS=51982522530 places/canvas/run.sh" # with the packages of pnpm and Playwright
