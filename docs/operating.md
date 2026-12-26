@@ -381,12 +381,12 @@ A secret sealed under a lost key opens under no other. The service goes on witho
 | | A staff member's two-step verification secret | The staff member cannot sign in | The operator, with `staff reset` for one administrator of each organisation, who resets the others |
 | | An entry's access code | The code admits no one, and cannot be shown | An invigilator, who [replaces](platform-api/examinations.md#access-codes) it |
 | | An organisation's report key | No report of the organisation is issued; those issued still verify, since the key set holds public parts alone | The operator, with `organization rotate-report-key` |
-| | A candidate's photo | The record is shown without it | A staff member, who [stores](platform-api/candidates.md#photos) it again |
+| | The candidates' photos | Their records say that they hold none: the command deletes the photos | A staff member, who [stores](platform-api/candidates.md#photos) them again, up to 500 at once |
 | | The secret of a start code | The code reads as not released, and no candidate starts with one | A coordinator, whose next [release](platform-api/admission.md#start-codes) draws another |
 | | The quit password of a draft taken in Safe Exam Browser | None is needed yet | The next read of it, or of the draft's [configuration](platform-api/examinations.md#safe-exam-browser), draws another, so staff open the configuration on the reference computer again, and list the keys it computes |
 | | The quit password of a published examination | It cannot be read, and the browser is left by the quit link alone | Nothing, since the published configuration holds its SHA-256: an invigilator [moves](platform-api/examinations.md#moving-an-entry) the entries to another examination |
 
-Run while the recorded key is at hand, `replace-lost-key` leaves the same secrets unreadable: a key that is not lost is [replaced](#replacing-a-key).
+Run while the recorded key is at hand, `replace-lost-key` leaves the same secrets unreadable, and deletes the same photos and signing keys: a key that is not lost is [replaced](#replacing-a-key).
 
 ### The credentials of a CAT engine
 

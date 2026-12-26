@@ -101,7 +101,7 @@ staff --request PUT "$PROVATIA_PLATFORM_URL/v1/candidate-records/$citra_id/photo
 { "has_photo": true }
 ```
 
-No list, export, result, event, audit record, or log holds a photo. It is returned for an entry of its record alone, to those who admit the entry: `GET /v1/examinations/{examination}/entries/{entry}/photo`, with `admission:write`, answers with the JPEG from 24 hours before the examination's `opens_at`, so that slips are printed the day before, until its close, and refuses the request at another time with 409 and `photo_not_shown`. Each photo returned is recorded as `entry.view_photo`, naming the entry:
+No list, export of results, event, audit record, or log holds a photo. It is returned in the [copy of what is held about its candidate](data-export.md#one-candidate), and for an entry of its record to those who admit the entry: `GET /v1/examinations/{examination}/entries/{entry}/photo`, with `admission:write`, answers with the JPEG from 24 hours before the examination's `opens_at`, so that slips are printed the day before, until its close, and refuses the request at another time with 409 and `photo_not_shown`. Each photo returned is recorded as `entry.view_photo`, naming the entry:
 
 ```sh
 photo_check=$(held "Mars, photo check" "$citra_id")
@@ -132,14 +132,18 @@ staff "$PROVATIA_PLATFORM_URL/v1/candidate-records" | jq '[.data[] | .reference]
 ["2027-0041", "2027-0042", "2027-0043"]
 ```
 
-The list is limited to the members of a `group`, and to the records whose name or reference starts with `starts_with`, compared without regard to case:
+The list is limited to the members of a `group`; to the records whose name or reference starts with `starts_with`, compared without regard to case; to the one whose whole reference is `reference`, compared with its case; and, with `lacks_photo=true`, to those that hold no photo and have an entry, not withdrawn, in an examination that is not closed, as whoever collects the photos of a class asks. A draft past its `closes_at` counts as closed, and `lacks_photo` needs `examinations:read` too:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?starts_with=2027-004" | jq '[.data[] | .reference]'
+staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?reference=2027-0043" | jq '[.data[] | .name]'
+staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?lacks_photo=true" | jq '[.data[] | .reference]'
 ```
 
 ```json
 ["2027-0041", "2027-0042", "2027-0043"]
+["Citra Lestari"]
+["2027-0041", "2027-0042"]
 ```
 
 ## Groups

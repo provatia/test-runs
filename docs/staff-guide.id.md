@@ -40,7 +40,7 @@ Anggota staf hanya melihat bagian yang diberikan perannya: **Ujian**, **Soal**, 
 | Mengizinkan sistem lain, menghapus ujian lama secara otomatis, menyimpan foto, membaca jejak audit | Administrator | [Pengaturan lain](#pengaturan-lain) |
 | Menulis soal, mengimpor paket, mencobanya, membuat tes | Penyusun soal, administrator | [Soal](#soal) |
 | Merahasiakan soal sampai hari ujian | Penyusun soal, administrator | [Merahasiakan soal sampai hari ujian](#merahasiakan-soal-sampai-hari-ujian) |
-| Mendaftarkan peserta dan kebutuhan khususnya | Pengawas, koordinator, administrator | [Peserta](#peserta) |
+| Mendaftarkan peserta, dengan kebutuhan khusus dan fotonya | Pengawas, koordinator, administrator | [Peserta](#peserta) |
 | Membuat ujian, memasukkan pesertanya, menerbitkannya | Pengawas, koordinator, administrator | [Menyiapkan ujian](#menyiapkan-ujian) |
 | Menyelenggarakan ujian di beberapa tempat atau sesi | Pengawas, koordinator, administrator | [Menyelenggarakannya di banyak tempat](#menyelenggarakannya-di-banyak-tempat) |
 | Membagikan kode akses | Pengawas, koordinator, administrator | [Kode akses](#kode-akses) |
@@ -49,6 +49,7 @@ Anggota staf hanya melihat bagian yang diberikan perannya: **Ujian**, **Soal**, 
 | Menutup ujian, dan menandatangani berita acaranya | Pengawas, koordinator, administrator | [Penutupan dan berita acara](#penutupan-dan-berita-acara) |
 | Memasukkan yang tidak hadir ke ujian susulan | Pengawas, koordinator, administrator | [Masukkan yang tidak hadir ke ujian lain](#memasukkan-yang-tidak-hadir-ke-ujian-lain) |
 | Menilai jawaban | Penilai | [Penilaian](#penilaian) |
+| Memilih penilai sebuah ujian | Administrator | [Memilih penilai sebuah ujian](#memilih-penilai-sebuah-ujian) |
 | Membaca, mengunduh, dan merilis hasil, dan mengeluarkan peserta darinya | Hasil, administrator | [Hasil](#hasil) |
 | Mengoreksi skor, menghitung ulang | Administrator | [Hasil](#hasil) |
 
@@ -167,7 +168,7 @@ Hanya administrator, di **Pengaturan**.
 |---|---|
 | **Kredensial platform**: sistem lain, misalnya layanan pengawasan, bekerja di sini | Tekan **Terbitkan kredensial**. Isi **Nama**, centang **Yang boleh dilakukan**, dan isi **Sampai kapan**, atau kosongkan. Tekan **Terbitkan**, lalu **Salin rahasia**, dan masukkan di sistem itu: rahasianya tidak ditampilkan lagi. Untuk menghentikannya, buka kredensialnya dan tekan **Cabut** |
 | **Ujian yang sudah ditutup**, yang disimpan sampai Anda menghapusnya, atau selama jumlah hari yang Anda pilih | [Menghapus ujian lama secara otomatis](#menghapus-ujian-lama-secara-otomatis) |
-| **Foto peserta**, yang dicocokkan dengan orang yang datang oleh yang menerima peserta | Isi **Lama setiap foto disimpan, dalam hari**, dari 1 sampai 1.095, lalu tekan **Simpan foto**. Harinya dihitung sejak ujian terakhir peserta itu ditutup, atau sejak fotonya disimpan bila itu lebih akhir, misalnya untuk peserta yang belum dimasukkan ke ujian mana pun; ujian yang tidak pernah Anda terbitkan dianggap ditutup pada waktu tutupnya. **Berhenti menyimpan foto** langsung menghapus semua foto |
+| **Foto peserta**, yang dicocokkan dengan orang yang datang oleh yang menerima peserta | Isi **Lama setiap foto disimpan, dalam hari**, dari 1 sampai 1.095, lalu tekan **Simpan foto**. Harinya dihitung sejak ujian terakhir peserta itu ditutup, atau sejak fotonya disimpan bila itu lebih akhir, misalnya untuk peserta yang belum dimasukkan ke ujian mana pun; ujian yang tidak pernah Anda terbitkan dianggap ditutup pada waktu tutupnya. **Pilih foto peserta** lalu membawa Anda ke tempat [foto-fotonya disimpan](#peserta). **Berhenti menyimpan foto** langsung menghapus semua foto |
 | **Jejak audit**: siapa melakukan apa, dan kapan | Terbuka pada catatan hari ini. **Tampilkan sebagian saja** membatasinya menurut **Siapa**, **Yang dilakukan**, **Dari**, dan **Sampai**. Dari halaman anggota staf, ujian, atau peserta, **Lainnya** › **Siapa yang mengubah ini** menampilkan catatan hal itu saja. Auditor dari luar tidak memerlukan akun: sebuah program dengan kredensial platform yang hanya boleh **Membaca jejak audit** [menuliskannya ke berkas](platform-api/audit.md) |
 
 ### Menghapus ujian lama secara otomatis
@@ -406,8 +407,9 @@ Pengawas, koordinator, dan administrator. Peserta didaftarkan satu kali, lalu bi
 | Memperbaiki nama atau nomor | Buka halaman pesertanya. Di **Nama dan nomor**, ubah, lalu tekan **Simpan**. Laporan skor yang memuat yang lama ditarik, lalu diterbitkan lagi |
 | Memberi kebutuhan khusus, misalnya waktu tambahan atau teks lebih besar | Buka halaman pesertanya. Di **Kebutuhan khusus**, buka **Ubah kebutuhan khusus**, pilih yang dibutuhkan, lalu tekan **Simpan kebutuhan khusus**. Halaman itu lalu menyebutnya dalam satu baris, misalnya "Waktu tambah setengah, teks lebih besar". Bila salah peserta, tekan **Batalkan**. Setiap ujian yang dimulainya sejak itu mengikutinya |
 | Mengambil kebutuhan khusus dari sistem lain | Di **Kebutuhan khusus**, buka **Dokumen PNP**, lalu tambahkan berkas XML dari sistem itu, paling besar 64 KiB. Isinya menggantikan kebutuhan yang ada, dan halaman itu menyebut isi yang tidak ada di formulir. Isi itu tetap ada saat kebutuhannya Anda ubah |
-| Menyimpan foto, bila foto disimpan, atau menghapusnya | Buka halaman pesertanya. Di **Foto**, tekan **Pilih foto**, lalu **Simpan foto**, atau **Hapus foto** |
-| Memberi seseorang salinan data tentang dirinya, sebagai administrator | Buka halaman pesertanya, lalu tekan **Lainnya** › **Unduh semua tentang orang ini**. Berkas ZIP itu memuat nama, kebutuhan, apa yang terjadi di setiap ujian, serta jawaban, nilai, hasil, dan berkas yang diunggahnya. Hasil suatu ujian ikut termuat setelah dirilis. Baca isinya sebelum diserahkan: komentar penilai dan alasan yang ditulis staf ada di dalamnya |
+| Menyimpan foto satu kelas, bila foto disimpan | Beri nama setiap berkas dengan nomor pesertanya, misalnya `2027-0042.jpg`. **Peserta** › **Foto** › **Pilih foto** menerima paling banyak 500 sekaligus. Halaman itu menampilkan setiap wajah di atas sebuah nama, dan menyebut setiap berkas yang tidak ikut disimpan, dengan alasannya. Cocokkan, lalu tekan **Simpan … foto**. Di halaman pertama, **Belum punya foto** lalu menyebut peserta yang ujiannya belum ditutup dan belum punya foto |
+| Menyimpan satu foto, atau menghapusnya | Buka halaman pesertanya. Di **Foto**, tekan **Pilih foto**, lalu **Simpan foto**, atau **Hapus foto** |
+| Memberi seseorang salinan data tentang dirinya, sebagai administrator | Buka halaman pesertanya, lalu tekan **Lainnya** › **Unduh semua tentang orang ini**. Berkas ZIP itu memuat nama, foto, kebutuhan, apa yang terjadi di setiap ujian, serta jawaban, nilai, hasil, dan berkas yang diunggahnya. Hasil suatu ujian ikut termuat setelah dirilis. Baca isinya sebelum diserahkan: komentar penilai dan alasan yang ditulis staf ada di dalamnya |
 | Menghapus peserta, sebagai administrator | Buka halaman pesertanya, tekan **Hapus semua tentang orang ini**, lalu pastikan. Jawaban, nilai, dan hasilnya ikut terhapus |
 
 ## Menyiapkan ujian
@@ -459,6 +461,7 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | | **Setiap peserta boleh menyalakan** | Dukungan dari [kebutuhan khusus](#peserta), dengan sebutan yang sama: **Teks lebih besar**, **Kontras tinggi**, **Pembacaan nyaring**, dan sisanya di **Dukungan lainnya** |
 | | **Setiap bagian dibuka dan ditutup pada waktunya sendiri** | Waktu untuk tiap bagian tes |
 | **Penilaian** | **Siapa yang menilai tiap jawaban** | **Satu penilai** atau **Dua penilai**, dengan **Selisih terbesar kedua nilai** dan **Skor dari kedua nilai**. Bila selisihnya lebih besar, perlu orang ketiga dengan peran Penilai, yang memutuskan |
+| | **Pilih penilainya** | Semua penilai menilainya, sampai administrator [memilih beberapa di antaranya](#memilih-penilai-sebuah-ujian) |
 | **Hasil** | **Peserta melihat hasilnya** | **Setelah Anda merilisnya, sesudah ujian ditutup**, atau **Begitu mereka selesai**. Pengawas hanya bisa memilih yang kedua untuk latihan: **Kodenya sendiri, saat dimasukkan**, dan dengan pembahasan hanya bila ia juga penyusun soal |
 | | **Peserta boleh membatalkan hasilnya** | Peserta mempertahankan atau membatalkannya begitu selesai, sampai ujian ditutup |
 | | **Yang dilihat peserta setelah dirilis** | **tidak ada**, **skornya saja**, **skor dan jawabannya**, atau **skor, jawaban, dan pembahasannya**. Tes impor bisa saja tidak mengizinkan kunci jawabannya ditampilkan: layar lalu menyebutkannya |
@@ -490,7 +493,7 @@ Bila tesnya tidak bisa ditampilkan kepada peserta, layar menyebut sebabnya. Bila
 
 ### Membuat ujian lain seperti ini
 
-Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin. [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-banyak-tempat) di ujian pertama, sebelum ujian itu ditutup.
+Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin, begitu pula pilihan [penilainya](#memilih-penilai-sebuah-ujian). [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-banyak-tempat) di ujian pertama, sebelum ujian itu ditutup.
 
 ### Menjual tes satu per satu
 
@@ -627,11 +630,24 @@ Penilai, selama ada jawaban yang menunggu. Penilai tidak melihat nama peserta.
 | Bila | Lakukan |
 |---|---|
 | Anda tahu jawaban ini milik siapa, misalnya dari tulisan tangannya | Tekan **Serahkan ke penilai lain** |
+| Nilai yang Anda beri keliru | Tekan **Ubah** di samping "Terakhir Anda memberi 3.", dan jawabannya tampil lagi. Tekan nilai yang benar, lalu **Ubah … menjadi …**, atau kembali dengan **Tetap …**. Dari situ, jawaban sebelumnya dibuka dengan cara yang sama |
 | Dua nilai terlalu jauh | Soalnya menampilkan **Putuskan**. Nilai Anda yang menentukan |
 | Tertulis "… menunggu penilai lain." | Anda sudah menilainya. Nilai kedua, atau keputusan di antara dua nilai, diberikan orang lain |
 | Tombol papan ketik mengganggu | Tekan **Matikan cara ini** |
 
-Jawaban tetap pada Anda sampai waktu yang tertulis, "Untuk Anda sampai …". Nilai yang sudah dicatat tidak bisa ditarik; administrator [mengoreksi skornya](#mengoreksi-skor).
+Jawaban tetap pada Anda sampai waktu yang tertulis, "Untuk Anda sampai …". Nilai bisa Anda ubah sampai hasil dirilis, kecuali administrator sudah [mengoreksi skornya](#mengoreksi-skor) atau penilai ketiga sudah mulai memutuskan di antara dua nilai. Bila peserta membaca hasilnya begitu selesai, atau boleh membatalkannya, nilai yang sudah dicatat tidak bisa Anda ubah lagi, dan layar menyebutkannya sebelum itu. Administrator tetap bisa mengoreksi skornya.
+
+### Memilih penilai sebuah ujian
+
+Hanya administrator. Semua yang berperan **Penilai** menilai setiap ujian, sampai Anda memilih siapa yang menilai suatu ujian, misalnya guru mata pelajarannya.
+
+1. Di [pengaturan](#pengaturan-ujian) ujiannya, atau di **Penilaian** pada halamannya, tekan **Pilih penilainya**. Ini bisa sebelum ujian, bisa juga selagi jawabannya dinilai.
+2. Centang yang menilainya. Program yang menilai ada di bawah stafnya, sebagai "… (program)".
+3. Tekan **Simpan**. Sejak itu hanya yang dicentang yang mendapat jawabannya, dan administrator, yang menilai setiap ujian.
+
+Yang tidak lagi dicentang tidak mendapat jawaban lagi, dan nilai yang sudah diberikannya tetap berlaku. Bila semua centang dihapus, semua penilai menilainya lagi.
+
+Yang dicentang lalu dinonaktifkan, atau tidak lagi berperan Penilai, tetap ada di sana dengan tulisan "Tidak bisa menilai lagi." Bila semua yang dicentang begitu, jawabannya menunggu administrator, dan halamannya menyebutkannya: centang orang lain.
 
 ## Hasil
 
@@ -662,7 +678,7 @@ Halaman-halaman pertama mencantumkan siapa yang belum punya laporan, beserta ala
 Tekan nama seorang peserta. Halamannya menjawab peserta yang bertanya tentang skornya, dari atas ke bawah:
 
 1. **Yang dibaca peserta**: skor-skornya, masing-masing dengan nilai penuhnya, dan peringkatnya, bila peserta melihatnya. Skor yang masih ditunggu tertulis begitu.
-2. **Bagaimana hasil ini terjadi**, yang terbaru di atas: siapa yang merilisnya, setiap nilai, koreksi, dan skor dari luar tes, dengan siapa yang mengisi atau mengubahnya, alasannya, dan perubahan skornya, lalu kapan peserta selesai, dan dengan versi tes yang mana. Skor yang Anda isi sebelum ujian tercantum di dekat selesainya, saat skornya masuk ke hasil.
+2. **Bagaimana hasil ini terjadi**, yang terbaru di atas: siapa yang merilisnya, setiap nilai, koreksi, dan skor dari luar tes, dengan siapa yang mengisi atau mengubahnya, alasannya, dan perubahan skornya, lalu kapan peserta selesai, dan dengan versi tes yang mana. Skor yang Anda isi sebelum ujian tercantum di dekat selesainya, saat skornya masuk ke hasil. Nilai yang diubah penilainya tertulis tidak dihitung.
 3. **Soal**: masing-masing dengan jawaban peserta, jawaban yang benar, dan poinnya. Soal yang tidak pernah dibuka juga ada di sana, sehingga poinnya pas dijumlahkan. Bila tes memberi bobot pada soalnya, seperti IELTS Writing yang menghitung Task 2 dua kali, yang tampil di sini adalah poin sebelum bobot itu. Tekan sebuah soal untuk melihatnya seperti yang dilihat peserta.
 
 Bila ujian itu menerbitkan laporan skor, **Unduh laporan skor** di samping namanya menyimpan laporan yang dipegang peserta, untuk dicetak.

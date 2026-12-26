@@ -10,9 +10,7 @@ use image::{ImageFormat, ImageReader, RgbImage};
 use provatia_platform::access::Role;
 use provatia_platform::candidates::photos;
 use provatia_platform::database::organization_transaction;
-use provatia_platform::id::{CandidateRecordId, ExaminationId, OrganizationId};
-use provatia_service::sealing::SealingKey;
-use provatia_service::sealing::SealingKeys;
+use provatia_platform::id::{ExaminationId, OrganizationId};
 use provatia_service_testing::database_now;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, RequestBuilder, StatusCode};
@@ -822,6 +820,54 @@ async fn unpublish(office: &Office, closes_at: OffsetDateTime) {
     .expect("the draft");
 }
 
+/// platform/candidates#Photos that are still missing
+#[tokio::test]
+async fn a_photo_is_missing_while_its_candidate_may_still_enter_an_examination() {
+    let office = Office::open().await;
+    let instance = &office.instance;
+    let listed = async |lacks_photo: bool| {
+        let path = format!("/v1/candidate-records?lacks_photo={lacks_photo}");
+        let answer = instance.read(&path, &office.invigilator).await;
+        answer["data"].as_array().map(Vec::len)
+    };
+    let entry = format!(
+        "/v1/examinations/{}/entries/{}",
+        office.examination, office.entry
+    );
+    let act = async |act: &str| {
+        let path = format!("{entry}/{act}");
+        let done = instance.post(&path, &office.administrator, None).await;
+        assert_eq!(done.status(), StatusCode::OK, "{act}: {}", done.text());
+    };
+    let pool = &instance.database.pool;
+    let now = database_now(pool).await;
+
+    assert_eq!(listed(true).await, Some(1), "an open examination");
+    act("withdrawal").await;
+    assert_eq!(listed(true).await, Some(0), "a withdrawn entry");
+    assert_eq!(listed(false).await, Some(1), "the others");
+    act("reinstatement").await;
+    office.store_photo(telephone_photo(64, 48, 1)).await;
+    assert_eq!(listed(true).await, Some(0), "a photo held");
+
+    sqlx::query("DELETE FROM candidate_photos")
+        .execute(pool)
+        .await
+        .expect("no photo");
+    unpublish(&office, now + time::Duration::days(365)).await;
+    assert_eq!(listed(true).await, Some(1), "a draft to come");
+    unpublish(&office, now - time::Duration::days(1)).await;
+    assert_eq!(listed(true).await, Some(0), "a draft never published");
+    sqlx::query(
+        "UPDATE examinations SET state = 'closed', closed_at = now(), delivery_id = 'dlv_1',
+             closes_at = now() + interval '1 hour'",
+    )
+    .execute(pool)
+    .await
+    .expect("the close");
+    assert_eq!(listed(true).await, Some(0), "an examination closed early");
+}
+
 /// platform/candidates#Draft never published
 #[tokio::test]
 async fn a_draft_never_published_holds_a_photo_no_longer_than_its_closing_time_and_the_retention() {
@@ -910,38 +956,6 @@ async fn no_row_holds_a_photo_that_can_be_read() {
     let middle = &photo[photo.len() / 2..photo.len() / 2 + 32];
     assert!(!sealed.windows(3).any(|bytes| bytes == [0xFF, 0xD8, 0xFF]));
     assert!(!sealed.windows(middle.len()).any(|bytes| bytes == middle));
-}
-
-/// platform/operations#Installation that goes on under another key
-#[tokio::test]
-async fn a_photo_sealed_under_a_lost_key_is_shown_again_once_stored_again() {
-    let office = Office::open().await;
-    let instance = &office.instance;
-    office.store_photo(telephone_photo(64, 48, 1)).await;
-    let other = SealingKeys::from(SealingKey::new([7; 32]));
-    let record: CandidateRecordId = office.record.parse().expect("a candidate record");
-    let mut transaction = organization_transaction(&instance.database.pool, office.organization)
-        .await
-        .expect("a transaction");
-
-    let lost = photos::load(&mut transaction, &other, office.organization, record)
-        .await
-        .expect("the photo read");
-    assert_eq!(lost, None);
-    photos::upsert(
-        &mut transaction,
-        &other,
-        office.organization,
-        record,
-        b"photo",
-        30,
-    )
-    .await
-    .expect("the photo stored again");
-    let again = photos::load(&mut transaction, &other, office.organization, record)
-        .await
-        .expect("the photo read");
-    assert_eq!(again.as_deref(), Some(b"photo".as_slice()));
 }
 
 /// The photos `organization` holds.

@@ -426,6 +426,24 @@ pub(crate) async fn essays_written_through(
     members["marking"] = marking.clone();
     let instance = Unserved::new(kernel_url).await;
     let published = Published::on(instance, (files, entries), &members).await;
+    write_essays(&published).await;
+    published
+}
+
+/// As [`essays_written`], of an examination whose creation, by an
+/// administrator, gives it `members`, its window among them.
+pub(crate) async fn essays_written_under(
+    members: &Value,
+    content: (&[(String, Vec<u8>)], usize),
+) -> Published {
+    let published = Published::by_administrator(content, members).await;
+    write_essays(&published).await;
+    published
+}
+
+/// Has each candidate of `published` write the essay and end the attempt, and
+/// waits until each response to mark exists.
+async fn write_essays(published: &Published) {
     let mut entry_tokens = Vec::new();
     for (entry, _) in &published.codes {
         entry_tokens.push(published.enter(*entry).await);
@@ -434,14 +452,13 @@ pub(crate) async fn essays_written_through(
         assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
     }
     for entry_token in &entry_tokens {
-        write_essay_and_end(&published, entry_token).await;
+        write_essay_and_end(published, entry_token).await;
     }
-    let created = i64::try_from(entries).expect("a count");
+    let created = i64::try_from(published.codes.len()).expect("a count");
     within(Duration::from_secs(30), || async {
         published.responses().await == created
     })
     .await;
-    published
 }
 
 /// An examination of the essay package with 4 entries, of which 3 wrote

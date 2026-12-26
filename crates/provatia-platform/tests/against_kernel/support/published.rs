@@ -422,6 +422,30 @@ impl Published {
             .await
     }
 
+    /// The answer to `marker` changing their mark for `response` to `values`,
+    /// made on it as they read it now.
+    pub(crate) async fn change_mark(&self, marker: &str, response: &str, values: &Value) -> Answer {
+        let path = format!("/v1/responses/{response}");
+        let tag = self.instance.tag_of(&path, marker).await;
+        self.change_mark_tagged(marker, response, tag.as_deref(), values)
+            .await
+    }
+
+    /// As [`Self::change_mark`], made on the mark that `tag` names.
+    pub(crate) async fn change_mark_tagged(
+        &self,
+        marker: &str,
+        response: &str,
+        tag: Option<&str>,
+        values: &Value,
+    ) -> Answer {
+        let path = format!("/v1/responses/{response}/own-mark");
+        let body = json!({ "values": values });
+        self.instance
+            .replace((Method::PUT, &path), marker, tag, &body)
+            .await
+    }
+
     /// The responses to mark the follower has created.
     pub(crate) async fn responses(&self) -> i64 {
         sqlx::query_scalar("SELECT count(*) FROM responses")
