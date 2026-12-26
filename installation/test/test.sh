@@ -45,28 +45,54 @@ export PROVATIA_INSTALLATION_DIRECTORY=$proxied
 kernel=http://127.0.0.1:$PROVATIA_KERNEL_PORT
 tool=http://127.0.0.1:$PROVATIA_LTI_PORT/
 platform=http://127.0.0.1:$PROVATIA_PLATFORM_PORT/
+readonly kernel tool platform
 
-# A certificate of the proxy's names, in files that links lead to, as in the
+# An authority of the institution's own, which this machine trusts beside the
+# public ones, as whatever reads this variable does.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj "/CN=Example School" \
+  -addext keyUsage=critical,keyCertSign -keyout "$work/authority-key.pem" -out "$work/authority.pem" 2>/dev/null
+machine_authorities=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
+export SSL_CERT_FILE=$work/authorities.pem
+cat "$machine_authorities" "$work/authority.pem" >"$SSL_CERT_FILE"
+# Has it issue a certificate, <name>.pem, and its key, <name>-key.pem, for the
+# days given and the subject alternative names, if any.
+issue() {
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=*.$domain" \
+    ${3:+-addext "subjectAltName=$3"} -keyout "$work/$1-key.pem" 2>/dev/null |
+    openssl x509 -req -CA "$work/authority.pem" -CAkey "$work/authority-key.pem" -copy_extensions copy \
+      -days "$2" -out "$work/$1.pem" 2>/dev/null
+}
+# Certificates that an operator brings, in files that links lead to, as in the
 # directory of certbot.
-certificate=$work/certificate.pem
-mkdir "$work/live" "$work/backups"
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj "/CN=$domain" \
-  -addext "subjectAltName=DNS:kernel.$domain,DNS:lti.$domain,DNS:exams.$domain" \
-  -keyout "$work/key.pem" -out "$certificate" 2>/dev/null
-ln -s ../certificate.pem "$work/live/fullchain.pem"
-ln -s ../key.pem "$work/live/privkey.pem"
+issue live 1 "DNS:kernel.$domain,DNS:lti.$domain,DNS:exams.$domain"
+issue expired 0 "DNS:kernel.$domain,DNS:lti.$domain,DNS:exams.$domain"
+issue nameless 1
+for one in live expired nameless; do
+  mkdir "$work/$one"
+  ln -s "../$one.pem" "$work/$one/fullchain.pem"
+  ln -s "../$one-key.pem" "$work/$one/privkey.pem"
+done
+mkdir "$work/backups"
 # curl, the script's too, finds the names of the domain at the proxy.
 export CURL_HOME=$work
-{
-  echo "cacert = \"$certificate\""
-  printf "connect-to = \"%s.$domain:443:127.0.0.1:$PROVATIA_HTTPS_PORT\"\n" kernel lti exams
-} >"$work/.curlrc"
+printf "connect-to = \"%s.$domain:443:127.0.0.1:$PROVATIA_HTTPS_PORT\"\n" kernel lti exams >"$work/.curlrc"
 
+# A machine that serves has none of these, and each fails here.
+#
+# services/operations#Host without the tools that build
+mkdir "$work/absent"
+for program in pnpm npm node cargo; do
+  ln -s "$(type -P false)" "$work/absent/$program"
+done
 operate() {
-  "$root/installation/installation.sh" "$@"
+  PATH=$work/absent:$PATH "$root/installation/installation.sh" "$@"
 }
 installation() {
   operate compose "$@"
+}
+authority() {
+  PEBBLE_DIRECTORY=$work/pebble docker compose --project-name "$COMPOSE_PROJECT_NAME-authority" \
+    --file installation/test/compose.authority.yaml "$@"
 }
 cleanup() {
   local status=$? named
@@ -84,6 +110,7 @@ cleanup() {
     docker rm --force --volumes "${standbys[@]}" >/dev/null 2>&1 || true
   fi
   installation down --volumes --remove-orphans >/dev/null 2>&1 || true
+  authority down >/dev/null 2>&1 || true
   mapfile -t named < <(docker image ls --quiet --filter "reference=$COMPOSE_PROJECT_NAME-*")
   docker image rm --force "${named[@]}" "${images[@]}" >/dev/null 2>&1 || true
   rm -rf "$work"
@@ -115,6 +142,16 @@ refuses() {
     fail "the script answers $1 with status $status, and not that \"$reason\": $(<"$work/refusal")"
   fi
   [ "$(state)" = "$before" ] || fail "the script changed something, and refused $1"
+}
+# Fails unless a command of the script fails with status 1, for the reason of
+# the first argument.
+fails() {
+  local reason=$1 status=0
+  shift
+  bounded "$BLOCK_TIMEOUT_SECONDS" operate "$@" </dev/null >"$work/failure" 2>&1 || status=$?
+  if ((status != 1)) || ! grep --quiet --fixed-strings "$reason" "$work/failure"; then
+    fail "the script ends $1 with status $status, and not since \"$reason\": $(<"$work/failure")"
+  fi
 }
 state() {
   cat "$PROVATIA_INSTALLATION_DIRECTORY/installation.env" 2>/dev/null || true
@@ -152,7 +189,7 @@ wait_behind_proxy() {
 start_candidates() {
   rm -f "$work/candidates"
   PROVATIA_CREDENTIAL=$credential node installation/test/answering-candidates.ts "$PROVATIA_HTTPS_PORT" \
-    "$domain" "$certificate" "$delivery" "$@" </dev/null >"$work/candidates" &
+    "$domain" "$SSL_CERT_FILE" "$delivery" "$@" </dev/null >"$work/candidates" &
   candidates_pid=$!
   wait_for 60 test -s "$work/candidates"
 }
@@ -188,28 +225,88 @@ follow() (
   eval "$commands"
 )
 
-# One command installs what the proxy publishes, without the LTI tool, and
-# refuses where it cannot, has, or is at it.
+# Starts the authority that certbot asks, by a file of certbot's own settings,
+# as docs/installing.md says of another than Let's Encrypt. The institution
+# runs it too: what issues, and what the certificate of its own address is
+# of, this machine alone trusts.
+start_authority() {
+  local port management_port address
+  port=$(free_port)
+  management_port=$(free_port)
+  address=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+  mkdir "$work/pebble"
+  issue pebble/server 1 "IP:127.0.0.1,IP:$address"
+  jq --null-input --arg port "$port" --arg management "$management_port" --argjson http "$PROVATIA_HTTP_PORT" '{ pebble: {
+    listenAddress: "0.0.0.0:\($port)", managementListenAddress: "127.0.0.1:\($management)", httpPort: $http,
+    certificate: "/pebble/server.pem", privateKey: "/pebble/server-key.pem" } }' >"$work/pebble/configuration.json"
+  bounded "$COMMAND_TIMEOUT_SECONDS" authority up --detach </dev/null
+  root_of_authority >>"$SSL_CERT_FILE"
+  echo "server = https://$address:$port/dir" >"$work/cli.ini"
+}
+
+# Prints the root of what the authority issues, another each time it starts.
+root_of_authority() {
+  local at
+  at=$(jq --raw-output .pebble.managementListenAddress "$work/pebble/configuration.json")
+  wait_for 30 probe --fail "https://$at/roots/0"
+  api "https://$at/roots/0"
+}
+
+# Puts the settings of certbot where an operator does, and nothing else.
+name_authority() {
+  rm -rf "$proxied/certificates"
+  mkdir -p "$proxied/certificates"
+  cp "$work/cli.ini" "$proxied/certificates/"
+}
+
+# Fails unless the script fails to install, for the reason of the first
+# argument, and leaves no settings, no container, and no image.
+fails_to_install() {
+  fails "$1" install "${@:2}"
+  [ -z "$(state)$(docker image ls --quiet --filter "reference=$COMPOSE_PROJECT_NAME-*")" ] ||
+    fail "something is left of an installation that failed"
+}
+
+# One command installs what the proxy publishes, without the LTI tool, with a
+# certificate that it obtains, and refuses where it cannot, has, or is at it.
+# One that an operator brings is copied.
 #
 # services/operations#New host
 # services/operations#Given twice
 # services/operations#Given again while it builds
-# services/operations#Certificate of another name
+# services/operations#Certificate that cannot serve
+# services/operations#Name that leads elsewhere
 # services/operations#Installation without it
 install_services() {
   local tools installing
+  start_authority
   refuses "does not cover kernel.example.org" install example.org "$work/live" </dev/null
-  [ -z "$(docker image ls --quiet --filter "reference=$COMPOSE_PROJECT_NAME-*")" ] ||
-    fail "an image was built for a certificate of another name"
+  refuses "has expired" install "$domain" "$work/expired" </dev/null
+  refuses "has no subject alternative name" install "$domain" "$work/nameless" </dev/null
+  SSL_CERT_FILE=$machine_authorities refuses "This machine does not trust the certificate" \
+    install "$domain" "$work/live" </dev/null
 
-  (trap '' INT; bounded 3600 operate install "$domain" "$work/live") </dev/null &
+  name_authority
+  fails_to_install "lookup kernel.elsewhere.test" elsewhere.test
+  grep --quiet "lookup exams.elsewhere.test" "$work/failure" || fail "one of two names that lead elsewhere is not named"
+  mkdir "$work/unbuilt"
+  # shellcheck disable=SC2016 # The shell of the script printed expands them.
+  printf '#!/bin/sh\n[ "$2" != build ] || exit 1\nexec "%s" "$@"\n' "$(command -v docker)" >"$work/unbuilt/docker"
+  chmod +x "$work/unbuilt/docker"
+  PATH=$work/unbuilt:$PATH fails_to_install "The images were not built" "$domain" "$work/live"
+  cmp "$proxied/certificates/fullchain.pem" "$work/live.pem"
+  cmp "$proxied/certificates/privkey.pem" "$work/live-key.pem"
+
+  (trap '' INT; bounded 3600 operate install "$domain") </dev/null >"$work/installed" &
   installing=$!
-  wait_for 60 test -s "$proxied/installation.env"
-  refuses "Another command is at work on this installation" install "$domain" "$work/live" </dev/null
-  wait "$installing" || fail "the services were not installed"
+  wait_for 120 grep --quiet "Building the images" "$work/installed"
+  refuses "Another command is at work on this installation" install "$domain" </dev/null
+  wait "$installing" || fail "the services were not installed: $(<"$work/installed")"
+  cat "$work/installed"
   through_proxy exams /health/ready --fail --output /dev/null
-  [ -n "$(find "$proxied/installation.env" -perm 600 -user "$(id -un)")" ] || fail "others than who installs can read the secrets"
-  refuses "There is an installation already" install "$domain" "$work/live" </dev/null
+  [ "$(stat -c '%a %U' "$proxied" "$proxied/installation.env" | sort --unique)" = "$(printf '%s\n' "600 $(id -un)" "700 $(id -un)")" ] ||
+    fail "others than who installs can read the secrets"
+  refuses "There is an installation already" install "$domain" </dev/null
 
   tools=$(installation ps --all --format '{{.Service}}' </dev/null
     installation exec --no-TTY postgres psql --username=postgres --tuples-only --no-align \
@@ -231,23 +328,91 @@ deliver_test() {
   delivery=$(deliver_package content/planets "https://kernel.$domain" "$credential" "$work" test.xml)
 }
 
-# While candidates answer, one command adds the LTI tool, and goes on where it
-# was cut off before its end.
+# While candidates answer, one command adds the LTI tool, with its name in the
+# certificate, and goes on where it was cut off before its end.
 #
 # services/operations#Added while candidates answer
 add_lti_tool() {
   start_candidates
   bounded 3600 operate add-lti-tool </dev/null
-  sed -i /^COMPOSE_PROFILES=/d "$proxied/installation.env"
+  sed -i '$d' "$proxied/installation.env"
   bounded 3600 operate add-lti-tool </dev/null
   through_proxy lti /configuration --fail --output /dev/null
   stop_candidates "adding the LTI tool interrupted an attempt"
   refuses "has the LTI tool already" add-lti-tool </dev/null
 }
 
+# Each image names what it is built from, for a lawyer and for a scanner.
+#
+# services/operations#What an image is built from
+read_notices() {
+  local service held=$work/notices part
+  mkdir "$held"
+  for service in kernel lti-tool platform; do
+    installation cp "$service:/usr/share/doc/provatia-$service" "$held" </dev/null
+    jq --raw-output '.components[] | "\(.name) v\(.version)"' "$held/provatia-$service/provatia-$service.cdx.json" \
+      >"$held/named"
+    for part in axum musl ca-certificates-bundle; do
+      grep "^$part v[0-9]" "$held/named" >"$held/part" || fail "the bill of the $service's image does not name $part"
+      grep --quiet --line-regexp --file="$held/part" <(sed 's/ (.*//' "$held/provatia-$service/third-party-notices.txt") ||
+        fail "the image of the $service has no notice of $part"
+    done
+  done
+}
+
+# The proxy serves another certificate while candidates answer, and nobody
+# gives a command: one that an operator put in the place of the last, once the key
+# beside it is its own, one that was due, which the installation renews by itself,
+# after its machine has started again too, and one issued to a copied directory.
+#
+# services/operations#Certificate that is due
+# services/operations#Certificate of a copied installation
+# services/operations#Certificate replaced by hand
+renew_certificate() {
+  local obtained brought renewed
+  start_candidates
+  obtained=$(served_certificate)
+  cp --remove-destination "$work/live.pem" "$proxied/certificates/fullchain.pem"
+  wait_for 90 proxy_says "key values mismatch"
+  [ "$(served_certificate)" = "$obtained" ] || fail "the proxy serves a certificate whose key is not there"
+  cp --remove-destination "$work/live-key.pem" "$proxied/certificates/privkey.pem"
+  wait_for 90 serves_another_than "$obtained"
+  brought=$(served_certificate)
+  [ "$brought" = "$(openssl x509 -in "$work/live.pem" -noout -fingerprint)" ] ||
+    fail "the proxy serves another certificate than the one that the operator put there"
+  fails "ends within 10 days" check
+
+  # A setting of certbot, by which it is due at any time.
+  sed -i '1i renew_before_expiry = 99 days' "$proxied/certificates/renewal/provatia.conf"
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation restart certificate </dev/null
+  wait_for 120 serves_another_than "$brought"
+  [ "$(served_certificate)" != "$obtained" ] || fail "the certificate that was due is served again"
+
+  # As the directory is on a machine to which scp copied it.
+  renewed=$(served_certificate)
+  cp -RL "$proxied/certificates" "$work/followed"
+  rm -rf "$proxied/certificates"/*
+  cp -R "$work/followed/." "$proxied/certificates/"
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation restart certificate </dev/null
+  wait_for 120 serves_another_than "$renewed"
+  wait_behind_proxy kernel lti exams
+  stop_candidates "the renewal of the certificate interrupted an attempt"
+}
+served_certificate() {
+  openssl s_client -connect "127.0.0.1:$PROVATIA_HTTPS_PORT" -servername "exams.$domain" </dev/null 2>/dev/null |
+    openssl x509 -noout -fingerprint
+}
+serves_another_than() {
+  local served
+  served=$(served_certificate) && [ "$served" != "$1" ]
+}
+proxy_says() {
+  grep --quiet --fixed-strings "$1" < <(installation logs --no-color proxy </dev/null 2>&1)
+}
+
 # The same installation goes on, on the host's network.
 share_network() {
-  mkdir "$shared"
+  mkdir -p "$shared"
   cp "$proxied/installation.env" "$shared/"
   cat >>"$shared/installation.env" <<END
 COMPOSE_FILE=$root/installation/compose.yaml:$root/installation/test/compose.host-network.yaml
@@ -297,17 +462,17 @@ launch_learner() {
   done
 }
 
-# One command creates an organisation, whose administrator opens the
-# invitation link that it prints, at the platform's address, signs in to the
-# staff interface, and publishes an examination. It refuses the name of an
-# organisation, one that another operator made while it asked too, and leaves
-# nothing of one whose administrator is refused.
+# One command creates an organisation, for which the assessment platform asks
+# the kernel at its public address, whose certificate no public authority
+# issued. It refuses the name of an organisation, one that another operator
+# made while it asked too, and leaves nothing of one whose administrator is
+# refused.
 #
-# services/operations#Assessment platform run from its image
+# services/operations#First organisation under an authority of the institution's own
 # services/operations#Name of an existing organisation
 # services/operations#Address in use
-sign_administrator_in() {
-  local invitation held
+create_organisation() {
+  local held
   held=$(ask_database provatia "SELECT count(*) FROM tenant_directory")
   refuses "There is an organisation of this name already" new-customer < <(
     echo "example school"
@@ -315,16 +480,24 @@ sign_administrator_in() {
       bounded "$BLOCK_TIMEOUT_SECONDS" operate new-customer | tail -n 1 >"$work/invitation"
     printf '%s\n' "Rina Halim" rina@example.org
   )
-  invitation=$(<"$work/invitation")
   refuses "another staff member has the email address" new-customer \
     < <(printf '%s\n' "Second School" "Rina Halim" Rina@example.org)
   [ "$(ask_database provatia "SELECT count(*) FROM tenant_directory")" = "$((held + 1))" ] &&
     [ "$(ask_database provatia_platform "SELECT name FROM organization_directory")" = "Example School" ] ||
     fail "something is left of an organisation whose administrator was refused"
+}
 
+# Its administrator opens the invitation link that the command printed, signs
+# in to the staff interface, and publishes an examination.
+#
+# services/operations#Assessment platform run from its image
+sign_administrator_in() {
+  local invitation
+  invitation=$(<"$work/invitation")
   wait_for 60 probe --fail "${platform}health/ready"
   PROVATIA_PLATFORM_PUBLIC_URL=$platform bounded "$ADMINISTRATOR_TIMEOUT_SECONDS" \
-    node installation/test/administrator.ts "$invitation" rina@example.org "$CANDIDATES" </dev/null >"$work/administrator"
+    node installation/test/administrator.ts "${invitation/#"https://exams.$domain/"/$platform}" rina@example.org \
+    "$CANDIDATES" </dev/null >"$work/administrator"
   [ "$(head -n 1 "$work/administrator")" = "Rina Halim" ] ||
     fail "the administrator signed in as no staff member of theirs: $(head -n 1 "$work/administrator")"
   tail -n +2 "$work/administrator" >"$work/access-codes"
@@ -365,8 +538,10 @@ kill_tree() {
 }
 
 # While candidates start their examination, one command backs the
-# installation up. Another restores it once everything it held is deleted,
-# and not before, and each candidate goes on. Until the operator has
+# installation up. Another restores it once everything it held is deleted, its
+# certificate too, and not before, and each candidate goes on. With a copy of
+# the certificate, it asks no authority for another, and it finds the
+# services, though no name leads to this machine. Until the operator has
 # confirmed, no service is there but PostgreSQL, no closed examination is
 # due, the events go on beyond those that anybody may have read, and no
 # other command changes the installation. The backup is as from before the LTI
@@ -374,12 +549,14 @@ kill_tree() {
 #
 # services/operations#Backup while candidates start
 # services/operations#Restoration on a new host
+# services/operations#Certificate issued that the host does not trust
+# services/operations#Restoration for practice
 # services/operations#Backup from before the LTI tool
 # services/operations#Installation in use
 # services/operations#Docker that does not say what it holds
 # services/operations#Backup of the night during a restoration
 restore_backup() {
-  local backup held restoring
+  local backup held issuer restoring
   ask_database provatia_platform "UPDATE organizations SET examination_retention_days = 30,
     examination_retention_set_at = now() - interval '1 year',
     examination_retention_set_by = (SELECT staff_member_id FROM staff_members LIMIT 1)" >/dev/null
@@ -410,19 +587,23 @@ restore_backup() {
   [ "$(volumes)" = "$held" ] || fail "the installation was deleted, since Docker did not say that it is there"
 
   bounded "$COMMAND_TIMEOUT_SECONDS" installation down --volumes </dev/null
+  PROVATIA_INSTALLATION_DIRECTORY=$proxied
+  bounded "$COMMAND_TIMEOUT_SECONDS" authority stop </dev/null
+  PATH=$work/unbuilt:$PATH fails "The images were not built" restore "$backup"
+  bounded "$COMMAND_TIMEOUT_SECONDS" authority start </dev/null
+  issuer=$(root_of_authority)
+  name_authority
+  fails "This machine does not trust the certificate" restore "$backup"
+  echo "$issuer" >>"$SSL_CERT_FILE"
   mkfifo "$work/confirmation"
-  mkdir "$work/reading"
-  # What the operator types is the script's: a build that reads finds nothing.
-  # shellcheck disable=SC2016 # The shell of the script printed expands them.
-  printf '#!/bin/sh\ncat >/dev/null\nexec "%s" "$@"\n' "$(command -v pnpm)" >"$work/reading/pnpm"
-  chmod +x "$work/reading/pnpm"
-  (trap '' INT; PATH=$work/reading:$PATH bounded 3600 operate restore "$backup") \
+  mkdir "$work/elsewhere"
+  (trap '' INT; CURL_HOME=$work/elsewhere bounded 3600 operate restore "$backup") \
     <"$work/confirmation" >"$work/restoration" &
   restoring=$!
   exec 7>"$work/confirmation"
   wait_for 600 grep --quiet "Whatever was ended since is back" "$work/restoration"
   # sed puts another file in the place of the settings, as an editor does.
-  sed -i 's/^PROVATIA_DOMAIN=/&/' "$shared/installation.env"
+  sed -i 's/^PROVATIA_DOMAIN=/&/' "$proxied/installation.env"
   refuses "Another command is at work on this installation" backup "$work/backups" </dev/null
   [ "$(installation ps --format '{{.Service}}' </dev/null)" = postgres ] ||
     fail "a service started before the operator confirmed: $(installation ps </dev/null)"
@@ -435,6 +616,8 @@ restore_backup() {
   exec 7>&-
   wait "$restoring" || fail "the backup was not restored: $(<"$work/restoration")"
   cat "$work/restoration"
+  share_network
+  wait_for 60 probe --fail "${platform}health/ready"
   bounded "$COMMAND_TIMEOUT_SECONDS" node installation/test/examination-candidates.ts "$platform" finish \
     <"$work/access-codes"
   wait_for 60 probe --fail "${tool}health/ready"
@@ -505,7 +688,7 @@ publish_services() {
 # platform/operations#Staff of one school
 exceed_bounds() {
   local answered
-  bounded "$COMMAND_TIMEOUT_SECONDS" node installation/test/proxy-bounds.ts "$PROVATIA_HTTPS_PORT" "$domain" "$certificate" </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" node installation/test/proxy-bounds.ts "$PROVATIA_HTTPS_PORT" "$domain" "$SSL_CERT_FILE" </dev/null
   # The address that has just sent more sign-ins than its bound has few left.
   # The proxy's own is another, and has all of its 60.
   answered=$(bounded "$COMMAND_TIMEOUT_SECONDS" installation exec --no-TTY proxy curl --silent --show-error \
@@ -555,15 +738,11 @@ images_running() {
 # Fails unless an upgrade fails for the reason given, and leaves the images of
 # the services named after it running, ready, and named as before.
 fails_to_upgrade() {
-  local reason=$1 status=0 earlier
+  local reason=$1 earlier
   shift
   earlier=$(images_running "$@")
   rm -rf "$work/backups"/*
-  bounded "$BLOCK_TIMEOUT_SECONDS" operate upgrade </dev/null >"$work/upgrade" 2>&1 || status=$?
-  cat "$work/upgrade"
-  if ((status != 1)) || ! grep --quiet --fixed-strings "$reason" "$work/upgrade"; then
-    fail "the upgrade ended with status $status, and did not say that \"$reason\""
-  fi
+  fails "$reason" upgrade
   [ "$(images_running "$@")" = "$earlier" ] || fail "the upgrade that failed left another release"
   runs_newest "$@"
   wait_behind_proxy kernel lti exams
@@ -586,8 +765,6 @@ fails_to_upgrade() {
 # services/operations#Termination while it starts
 upgrade_during_examination() {
   local service earlier_platform held pid serving stopped log
-  mkdir "$work/bin"
-  ln -s "$(type -P true)" "$work/bin/pnpm"
   {
     echo "services:"
     for service in kernel lti-tool platform; do
@@ -596,7 +773,6 @@ upgrade_during_examination() {
   } >"$work/images.yaml"
   # shellcheck disable=SC2016 # The settings are read by a shell.
   echo 'COMPOSE_FILE=$COMPOSE_FILE:'"$work/images.yaml" >>"$proxied/installation.env"
-  local PATH=$work/bin:$PATH
 
   refuses "An upgrade writes a backup beside the last one" upgrade </dev/null
   rm -rf "$work/backups"/*
@@ -672,6 +848,53 @@ has_dump_of_platform() {
 # again from its copy.
 platform_database() {
   ask_database postgres "SELECT oid FROM pg_database WHERE datname = 'provatia_platform'"
+}
+
+# One command finds nothing wrong with the installation, and then each of the
+# faults that it is given. The programs that tell of the machine, and of a log
+# longer than this test, are stand-ins.
+#
+# services/operations#Installation that is well
+# services/operations#Installation with faults
+find_faults() {
+  local fault found nobody=00000000-0000-0000-0000-000000000000
+  mkdir "$work/well" "$work/unwell"
+  stand_in "$work/well/timedatectl" yes
+  stand_in "$work/well/df" " 90% /srv"
+  found=$(PATH=$work/well:$PATH bounded "$BLOCK_TIMEOUT_SECONDS" operate check </dev/null 2>&1) && [ -z "$found" ] ||
+    fail "the script finds a fault in an installation that is well: $found"
+
+  stand_in "$work/unwell/timedatectl" no
+  stand_in "$work/unwell/systemctl" failed
+  stand_in "$work/unwell/df" " 91% /srv"
+  # shellcheck disable=SC2016 # The shell of the script printed expands them.
+  printf '#!/bin/sh\n[ "$2" != logs ] || exec echo %s\nexec "%s" "$@"\n' \
+    "'{\"level\":\"warning\",\"message\":\"following the kernel failed\"}'" "$(command -v docker)" >"$work/unwell/docker"
+  chmod +x "$work/unwell/docker"
+  touch --date='27 hours ago' "$work/backups"/*
+  # Of nobody's attempt, and claimed, so that no service takes them up.
+  ask_database provatia "SET session_replication_role = replica; INSERT INTO attempt_deadlines
+    VALUES ('$nobody', '$nobody', now() - interval '4 minutes', now() + interval '1 hour')" >/dev/null
+  ask_database provatia_lti "SET session_replication_role = replica; INSERT INTO pending_scores
+    (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, claimed_until)
+    VALUES (0, '', '', '', '$nobody', now() - interval '2 hours', now() + interval '1 hour')" >/dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation stop platform </dev/null
+  PATH=$work/unwell:$PATH fails "exams.$domain does not answer" check
+  for fault in "no backup from the last 26 hours" "The nightly backup" "/srv is full to 91%" "No time server" \
+    "not applied: 1" "for their learning platform: 1" "for 12 minutes: following the kernel failed"; do
+    grep --quiet --fixed-strings "$fault" "$work/failure" ||
+      fail "the script does not find that \"$fault\": $(<"$work/failure")"
+  done
+  ask_database provatia "DELETE FROM attempt_deadlines WHERE attempt_id = '$nobody'" >/dev/null
+  ask_database provatia_lti "DELETE FROM pending_scores WHERE attempt_id = '$nobody'" >/dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation start platform </dev/null
+  wait_behind_proxy exams
+}
+# Makes a program of the first argument that prints the second, whatever it is
+# asked.
+stand_in() {
+  printf '#!/bin/sh\necho "%s"\n' "$2" >"$1"
+  chmod +x "$1"
 }
 
 # While PostgreSQL does not answer, the proxy passes on the kernel's refusal.
@@ -780,6 +1003,9 @@ stop_services() {
 install_services
 deliver_test
 add_lti_tool
+read_notices
+renew_certificate
+create_organisation
 share_network
 launch_learner
 sign_administrator_in
@@ -789,6 +1015,7 @@ stop_during_import
 publish_services
 exceed_bounds
 upgrade_during_examination
+find_faults
 pause_database
 lose_database_servers
 stop_services
