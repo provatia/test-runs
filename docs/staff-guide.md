@@ -307,7 +307,7 @@ A package imported again with a changed question gives that question a new versi
 A test that was imported or made from a template keeps its parts, times, and scoring, and takes other questions in the places it has.
 
 1. Open the test, and press **Exchange questions**.
-2. Press **Exchange** beside a question, find another, and press **Use**. It must give the same points. A question that was corrected since offers **Use version …** there.
+2. Press **Exchange** beside a question, find another, and press **Use**. It must give the same points, also for a wrong answer. A question that was corrected since offers **Use version …** there.
 3. **Put back** returns the question that stood there.
 4. Press **Save version …**. Examinations already made keep the version they have.
 
@@ -326,7 +326,7 @@ A template has the parts, times, and scoring of a well-known test, and none of i
 1. In **Questions**, press **New test**, then **From a template**. Find one by its group, or enter a word such as "physics", and open it. **Estimated scores** names the scores that are not computed as in the original test.
 2. Enter the **Title of the test**.
 3. Press **Choose** beside a section. A **Page of instructions, already in place** needs nothing from you. Add **Questions** one by one, or **Add all … shown**, add a whole set from **Question sets**, or press **Paste questions**, which puts them in this section once they are saved.
-4. The line above says how many points the section has of those it asks for, and what is missing. Where a section has **Free places**, each takes one question of the points it names. Press **Done**.
+4. The line above says how many points the section has of those it asks for, and what is missing. Where a section has **Free places**, each takes one question of the points it names. A question also has to score as the section does: where the section says "a wrong answer costs 1 point" or "each option gives 1 to 5 points", so must its questions. One that does not says what it must give, in place of **Add**: open it in **Questions**, change its points, and come back. Press **Done**.
 5. Press **Create the test**. If something is missing, the page leads you to it.
 6. The test is ready for [an examination](#preparing-an-examination), which has the cohort scores of the template without your entering them. Its questions can still be [exchanged](#exchange-questions).
 

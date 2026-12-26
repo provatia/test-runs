@@ -1085,7 +1085,7 @@ export function screens(
     "/item-bank/questions/paste": {
       "questions to paste, none": { at: "/item-bank/questions/paste" },
       "questions to paste, read": {
-        at: "/item-bank/questions/paste?points=4&wrong_costs=1",
+        at: "/item-bank/questions/paste?points=4&least=-1&most=4",
         answers: PICTURE_STORED,
         then: each(
           paste(

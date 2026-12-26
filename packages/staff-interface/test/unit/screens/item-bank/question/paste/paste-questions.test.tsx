@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH as COMMON } from "../../../../../../src/locales/english.ts";
 import { INDONESIAN as COMMON_IN_INDONESIAN } from "../../../../../../src/locales/indonesian.ts";
+import { ENGLISH as ITEM_BANK } from "../../../../../../src/locales/item-bank/english.ts";
 import { LocaleContext } from "../../../../../../src/locales/localization.tsx";
 import {
   itemBankStrings,
@@ -35,6 +36,7 @@ await itemBankStrings.load("id");
 await newTestStrings.load("id");
 
 const { paste: words } = ENGLISH;
+const { answers } = ITEM_BANK;
 
 /** The page, until a link of it was followed. */
 function UntilLeft() {
@@ -362,8 +364,9 @@ test("a question that stands twice is said to be saved once", async () => {
 });
 
 /** platform/staff-interface/questions#Answer that names two letters */
-test("a question whose answer names two letters shows both chosen, and is saved with several answers at no cost", async () => {
-  window.history.replaceState(null, "", "?points=4&wrong_costs=1");
+/** platform/staff-interface/questions#Several right options in a section with a cost */
+test("a question whose answer names two letters shows both chosen, says what its section asks for, and is saved with several answers at no cost", async () => {
+  window.history.replaceState(null, "", "?points=4&least=-1&most=4");
   onTestFinished(() => {
     window.history.replaceState(null, "", window.location.pathname);
   });
@@ -372,7 +375,12 @@ test("a question whose answer names two letters shows both chosen, and is saved 
   paste(field, "Which hold iron?\nA. Mars\nB. Gold\nC. Rust\nAnswer: C, A");
   await expect
     .poll(() => rowsOf(host))
-    .toEqual([[words.numbered(1), words.areRight("A and C", 2)]]);
+    .toEqual([
+      [
+        words.numbered(1),
+        `${words.areRight("A and C", 2)} \u00b7 ${words.scoresOtherwise(answers.mustGive(-1, 4))}`,
+      ],
+    ]);
   const choices = page.elementLocator(host).getByRole("checkbox");
   await expect
     .poll(() =>
@@ -956,6 +964,32 @@ test("one question keeps the points entered for it, and none is saved while the 
   ]);
 });
 
+/** platform/staff-interface/questions#Section whose options give points of their own */
+/** platform/staff-interface/questions#One right option where each gives points */
+test("the page opened from a section whose options give points of their own says from how many to how many, and how, and names a question that has one right option", async () => {
+  bank();
+  expect(open().host.textContent).not.toContain(words.ownPoints(1, 5));
+  window.history.replaceState(null, "", "?points=5&least=1&most=5");
+  onTestFinished(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+  const { host, field } = open();
+  expect(host.textContent).toContain(
+    `${words.ownPoints(1, 5)} ${words.exampleOfPoints}`,
+  );
+  const options = "A. Venus\nB. Mars\nAnswer:";
+  paste(
+    field,
+    `1. Which is red?\n${options} B\n2. Which is near?\n${options} A1 B5`,
+  );
+  await expect
+    .poll(() => rowsOf(host).map(([, said]) => said))
+    .toEqual([
+      `${words.areRight("B", 1)} \u00b7 ${words.scoresOtherwise(answers.mustGive(1, 5))}`,
+      words.optionPoints("A 1, B 5"),
+    ]);
+});
+
 /** platform/staff-interface/questions#Section in which a wrong answer costs a point */
 test("the page opened with points and a cost of a wrong answer shows both, and keeps its text apart", async () => {
   const { stored } = bank();
@@ -964,7 +998,7 @@ test("the page opened with points and a cost of a wrong answer shows both, and k
   paste(ofPlain, THREE);
   await expect.poll(() => plain.textContent).toContain(words.found(3));
 
-  window.history.replaceState(null, "", "?points=4&wrong_costs=1");
+  window.history.replaceState(null, "", "?points=4&least=-1&most=4");
   onTestFinished(() => {
     window.history.replaceState(null, "", window.location.pathname);
   });
@@ -989,7 +1023,7 @@ test("the page opened with points and a cost of a wrong answer shows both, and k
 /** platform/staff-interface/questions#Essays with a model answer */
 test("an essay is shown with what its markers read, and saved without a right option or a cost of a wrong answer", async () => {
   const { stored } = bank();
-  window.history.replaceState(null, "", "?points=4&wrong_costs=1");
+  window.history.replaceState(null, "", "?points=4&least=-1&most=4");
   onTestFinished(() => {
     window.history.replaceState(null, "", window.location.pathname);
   });
@@ -1006,7 +1040,10 @@ test("an essay is shown with what its markers read, and saved without a right op
   await expect
     .poll(() => rowsOf(host))
     .toEqual([
-      [words.numbered(1), essay + words.withGuide + words.withExplanation],
+      [
+        words.numbered(1),
+        `${essay}${words.withGuide}${words.withExplanation} \u00b7 ${words.scoresOtherwise(answers.mustGive(-1, 4))}`,
+      ],
       [words.numbered(2), words.areRight("B", 1)],
     ]);
   const first = page.elementLocator(rowOf(host, words.numbered(1)));
@@ -1099,7 +1136,7 @@ const ofFive = (answer: string) =>
 /** platform/staff-interface/questions#Five options from five points to one */
 test("a question whose options each give points is saved with those, the most of them for its right option", async () => {
   const { stored } = bank();
-  window.history.replaceState(null, "", "?points=4&wrong_costs=1");
+  window.history.replaceState(null, "", "?points=4&least=-1&most=4");
   onTestFinished(() => {
     window.history.replaceState(null, "", window.location.pathname);
   });
@@ -1107,7 +1144,12 @@ test("a question whose options each give points is saved with those, the most of
   paste(field, ofFive("Jawaban: A5 B4 C3 D2 E1"));
   await expect
     .poll(() => rowsOf(host))
-    .toEqual([[words.numbered(1), "Points: A 5, B 4, C 3, D 2, E 1"]]);
+    .toEqual([
+      [
+        words.numbered(1),
+        `Points: A 5, B 4, C 3, D 2, E 1 \u00b7 ${words.scoresOtherwise(answers.mustGive(-1, 4))}`,
+      ],
+    ]);
   expect(host.querySelector("section input")).toBeNull();
   press(buttonOf(host, words.save(1)));
   await expect.poll(() => host.textContent).toContain(words.done(1));

@@ -12,12 +12,13 @@ use serde_json::{Value, json};
 use crate::assembled_tests::assembled;
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::pass_marks::scored_package;
-use crate::questions::recorded;
+use crate::questions::{created, recorded};
+use crate::support::questions_of_each_kind::question;
 use crate::support::{
     PreviewAttempt, Published, Unserved, adaptive_package, import_package, kernel, open_window,
     signed_in, taken_attempt, with_test_parts,
 };
-use crate::tests_from_templates::{filled, made};
+use crate::tests_from_templates::{filled, made, multiply};
 
 /// The files of a package of five items: the first three in the places `I1`,
 /// `I2`, and `I3` of its test, and two in none. `Question 2`, in `I3`,
@@ -256,14 +257,27 @@ async fn of_two_exchanges_in_one_version_the_later_is_refused_and_changes_nothin
 }
 
 /// platform/item-bank#Two points for one
+/// platform/item-bank#Wrong answer that begins to cost
+/// platform/item-bank#New question that does not show what an answer gives
 /// platform/item-bank#Imported question without a maximum
 #[tokio::test]
 async fn an_exchanged_question_gives_the_points_of_the_one_before_where_these_are_known() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
-    let test = imported(&instance, &session, &package("")).await;
+    let mut files = package("");
+    multiply(&mut files, "items/q3.xml");
+    let test = imported(&instance, &session, &files).await;
+    let unshown = item(&instance, &session, "Question 3").await;
     let two_points = item(&instance, &session, "Question 4").await;
     let without = item(&instance, &session, "Question 2").await;
+    let options = ["A", "B"].map(|id| json!({ "id": id, "text": id }));
+    let costing = json!({ "options": options, "right": "A", "wrong_costs": 1 });
+    let costing = created(&instance, &session, &question("one_answer", &costing)).await;
 
+    let begins = json!([{ "place": "I1", "item": costing["id"] }]);
+    let refused = exchange(&instance, &session, (&test, 1), &begins, "costs").await;
+    assert_eq!(refusal(&refused).2, [json!("/questions/0/item")]);
+    let told = "gives -1 to 1 points for one answer, and the question in its place gives 0 to 1";
+    assert!(refused.text().contains(told), "{}", refused.text());
     let other_points = json!([
         { "place": "I3", "item": two_points },
         { "place": "I2", "item": two_points },
@@ -281,14 +295,18 @@ async fn an_exchanged_question_gives_the_points_of_the_one_before_where_these_ar
     );
     assert_eq!(titles(&instance, &session, &test).await.0, 1);
 
-    let third = json!([{ "place": "I3", "item": two_points }]);
+    let third = json!([
+        { "place": "I3", "item": two_points },
+        { "place": "I2", "item": unshown },
+    ]);
     for repeated in [false, true] {
         let exchanged = exchange(&instance, &session, (&test, 1), &third, "third").await;
         let status = exchanged.status();
         assert_eq!(status, StatusCode::CREATED, "{}", exchanged.text());
         let exchanged: Value = exchanged.json();
         assert_eq!(exchanged["version"], 2, "{repeated}");
-        assert_eq!(exchanged["unchecked_places"], json!(["I3"]), "{repeated}");
+        let unchecked = json!(["I3", "I2"]);
+        assert_eq!(exchanged["unchecked_places"], unchecked, "{repeated}");
     }
 }
 

@@ -11,7 +11,7 @@ import type { Lack } from "./filled.ts";
 /**
  * What tells one section from another: how many questions of which kinds it
  * has, the seconds there are for them and for each, and what a wrong answer
- * costs.
+ * costs or each option gives.
  */
 export function useFacts(): (
   section: TemplateSection,
@@ -23,6 +23,7 @@ export function useFacts(): (
   return useCallback(
     (section, time) => {
       const { question_count: count, question_kinds: kinds, places } = section;
+      const { least, most } = section.answer_points;
       const each = places?.[0]?.time_limit_seconds;
       return [
         words.count(count),
@@ -31,7 +32,8 @@ export function useFacts(): (
         each === undefined
           ? ""
           : words.timeOfEach(shownDuration(each, language)),
-        section.wrong_costs === 0 ? "" : words.costs(section.wrong_costs),
+        least < 0 ? words.costs(-least) : "",
+        least > 0 ? words.eachGives(least, most) : "",
       ]
         .filter(Boolean)
         .join(" \u00b7 ");

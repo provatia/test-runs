@@ -39,7 +39,7 @@ pub use self::attempts::{
     TrailKind,
 };
 pub use self::content::{
-    AdaptiveSectionDescription, BaseType, Cardinality, CompanionMaterialDescription,
+    AdaptiveSectionDescription, AnswerScores, BaseType, Cardinality, CompanionMaterialDescription,
     CompanionMaterialKind, ContentDescription, ContentKind, ContentObject, ContentQuery,
     ContentSummary, ContextVariableDescription, DeliveryOfItem, DescribedItem, ExportContent,
     ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, NavigationMode,

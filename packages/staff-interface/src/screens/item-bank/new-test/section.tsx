@@ -41,6 +41,7 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
+import { areAlike, useMustGive } from "../answer-points.ts";
 import { ItemPicker, type Taking } from "../picking/item-picker.tsx";
 import { SetPicker } from "../picking/set-picker.tsx";
 import { useFacts, useKindNote, useLackWords } from "./facts.ts";
@@ -53,6 +54,8 @@ import {
   EMPTY,
   fill,
   type Filled,
+  hasUnknown,
+  isScoredAs,
   isSet,
   lackOf,
   placesTaken,
@@ -100,9 +103,10 @@ function ChosenList({
 }): ReactNode {
   const { order } = useStrings();
   const namesOf = useKindNames();
-  const { assembly } = itemBankStrings.useStrings();
+  const { assembly, answers } = itemBankStrings.useStrings();
   const { section: words, template } = newTestStrings.useStrings();
   const kindNote = useKindNote(section);
+  const mustGive = useMustGive();
   return (
     <OrderedList<Chosen>
       label={assembly.itemsOf(section.title)}
@@ -135,10 +139,16 @@ function ChosenList({
                       ? template.count(each.questions)
                       : namesOf(each.kinds ?? []),
                     words.points(each.points),
+                    hasUnknown([each]) ? answers.areUnknown : undefined,
                     kindNote(each.kinds),
                   )
                 )}
               </div>
+              {isScoredAs(section, each) ? null : (
+                <Highlight>
+                  {words.scoresOtherwise(mustGive([section.answer_points]))}
+                </Highlight>
+              )}
             </div>
             <Button
               label={assembly.removeItem(each.title)}
@@ -191,8 +201,9 @@ function SectionOfTemplate({
   readonly template: TestTemplate;
   readonly section: TemplateSection;
 }): ReactNode {
-  const { assembly } = itemBankStrings.useStrings();
+  const { assembly, answers: ofAnswers } = itemBankStrings.useStrings();
   const { section: words, template: ofTemplate } = newTestStrings.useStrings();
+  const mustGive = useMustGive();
   const lackWords = useLackWords();
   const kindNote = useKindNote(section);
   const say = useToast();
@@ -201,7 +212,7 @@ function SectionOfTemplate({
   const [isOfSets, setIsOfSets] = useState(false);
   const chosen = chosenFor(filled, section);
   const lack = lackOf(section, chosen);
-  const { places } = section;
+  const { places, answer_points: ofAnswer } = section;
   const pointsOfPlace = places?.[0]?.points;
   // A set may have grown past the places since it was chosen.
   const free = places && Math.max(0, places.length - placesTaken(chosen));
@@ -250,7 +261,12 @@ function SectionOfTemplate({
   );
   const taken = new Set(usedIn.keys());
   const takingOf = useCallback(
-    ({ id, points, question_kinds: kinds }: ListedContent): Taking => {
+    ({
+      id,
+      points,
+      answer_points: answers = [],
+      question_kinds: kinds,
+    }: ListedContent): Taking => {
       const user = usedIn.get(id);
       const given = points === undefined ? undefined : words.points(points);
       const not = (why: string): Taking => ({
@@ -266,20 +282,34 @@ function SectionOfTemplate({
       if (pointsOfPlace !== undefined && points !== pointsOfPlace) {
         return not(words.otherPoints(pointsOfPlace));
       }
-      return user === section
+      const unknown = answers.length === 0 ? ofAnswers.areUnknown : undefined;
+      if (user === section) {
+        return {
+          press: "remove",
+          said: joined(given, words.isChosen, unknown, kindNote(kinds)),
+        };
+      }
+      return areAlike(answers, [ofAnswer])
         ? {
-            press: "remove",
-            said: joined(given, words.isChosen, kindNote(kinds)),
-          }
-        : {
             press: free === 0 ? "none" : "add",
-            said: joined(given, kindNote(kinds)),
-          };
+            said: joined(given, unknown, kindNote(kinds)),
+          }
+        : not(mustGive([ofAnswer]));
     },
-    [usedIn, section, words, pointsOfPlace, free, kindNote],
+    [
+      usedIn,
+      section,
+      words,
+      ofAnswers,
+      pointsOfPlace,
+      ofAnswer,
+      free,
+      kindNote,
+      mustGive,
+    ],
   );
   const barOf = (
-    { title }: ListedContent,
+    { title, answer_points: answers = [] }: ListedContent,
     { points, question_set: { items, select } }: QuestionSetVersion,
   ) => {
     if (select !== undefined && select < items.length) {
@@ -294,6 +324,9 @@ function SectionOfTemplate({
     ) {
       return words.setOfOtherPoints(title, pointsOfPlace);
     }
+    if (!areAlike(answers, [ofAnswer])) {
+      return words.setScoredOtherwise(title, mustGive([ofAnswer]));
+    }
     return free !== undefined && items.length > free
       ? words.tooLongSet(title, items.length, free)
       : undefined;
@@ -304,9 +337,8 @@ function SectionOfTemplate({
     template: template.id,
     section: section.qti_identifier,
     points: String(pointsOfPlace ?? section.points / section.question_count),
-    ...(section.wrong_costs > 0 && {
-      wrong_costs: String(section.wrong_costs),
-    }),
+    least: String(ofAnswer.least),
+    most: String(ofAnswer.most),
   });
   const last = chosen.at(-1);
   return (

@@ -153,13 +153,43 @@ pub struct TemplateSection {
     /// The points its questions give together, each multiplied by the weight
     /// of its place.
     pub points: f64,
-    /// The points a wrong answer takes away.
-    pub wrong_costs: f64,
+    /// What one answer gives.
+    pub answer_points: AnswerPoints,
     /// Its places, in order, where each question has a weight or a time of
     /// its own; the section is then filled by as many questions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub places: Vec<TemplatePlace>,
+}
+
+/// What one answer to a question gives, such as an option chosen or a gap
+/// filled, from the worst to the best.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct AnswerPoints {
+    /// What the worst answer gives: less than 0 where it takes points away,
+    /// and more than 0 where every answer gives some.
+    pub least: f64,
+    /// What the best answer gives.
+    pub most: f64,
+}
+
+impl AnswerPoints {
+    /// Whether questions score alike whose answers give `these` and `others`,
+    /// each range of a question once: their worst answers give the same, and,
+    /// where that is not 0, their best ones too. Where it is 0, the points of
+    /// the questions say the rest.
+    #[must_use]
+    pub fn are_alike(these: &[Self], others: &[Self]) -> bool {
+        let is_alike = |one: &Self, other: &Self| {
+            one.least.total_cmp(&other.least).is_eq()
+                && (one.least.total_cmp(&0.0).is_eq() || one.most.total_cmp(&other.most).is_eq())
+        };
+        let are_among = |some: &[Self], all: &[Self]| {
+            some.iter()
+                .all(|one| all.iter().any(|other| is_alike(one, other)))
+        };
+        are_among(these, others) && are_among(others, these)
+    }
 }
 
 /// The place of one question in a section of a template.

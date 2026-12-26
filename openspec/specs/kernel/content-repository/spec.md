@@ -257,6 +257,13 @@ The list of content SHALL give each item the maximum that its latest version dec
 - **WHEN** a client lists an item whose `SCORE` declares no maximum
 - **THEN** the item is listed without one
 
+### Requirement: Scores of an answer to an item
+The list of content SHALL give each item what one answer to its latest version gives (`specs/qti/content-inspection` "Scores of one answer"), and the description of a version of an item SHALL give what one answer to that version gives.
+
+#### Scenario: Cost that a second version adds
+- **WHEN** the second version of an item differs from the first only in that a wrong answer takes 1 point away, and a client lists content
+- **THEN** the item is listed with what an answer to the second version gives, from -1, and the description of its first version gives it from 0
+
 ### Requirement: Who scores a listed test
 The list of content SHALL give each test who, other than processing, scores an outcome of its latest version or of an item it pins: a person, a machine, both, or nobody.
 

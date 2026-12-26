@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use provatia_api::{InvalidField, RequestError};
 use provatia_authoring::templates::{
-    INSTRUCTIONS, PlacedQuestion, TemplateSection, TestTemplate, fill,
+    AnswerPoints, INSTRUCTIONS, PlacedQuestion, TemplateSection, TestTemplate, fill,
 };
 use provatia_kernel_client::{Client, Root};
 use provatia_qti::decimal;
@@ -16,7 +16,7 @@ use super::made_tests;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::Once;
 use crate::api::problem::ApiError;
-use crate::content::placing::{MAX_ITEMS, NamedItem, ToPlace, score_maxima};
+use crate::content::placing::{GivenPoints, MAX_ITEMS, NamedItem, ToPlace, in_words, item_points};
 use crate::content::question_sets::{self, StoredSet};
 use crate::content::questions::storing::{self, Target};
 use crate::content::storing::{Document, generated, store};
@@ -119,8 +119,8 @@ pub(super) async fn make(
     let key = once.kernel_key(organization, "assemble root");
     let root = to_place(&sections).place(client, &key).await?;
     let items = items_held(&sections, &root);
-    let maxima = score_maxima(state, client, organization, &items).await?;
-    unless_any(other_points(&sections, maxima))?;
+    let given = item_points(state, client, organization, &items).await?;
+    unless_any(other_points(&sections, given))?;
     let qti_identifier = generated(&root);
     let xml = fill(
         template.document(),
@@ -395,12 +395,12 @@ fn items_held(sections: &[Section<'_>], root: &Root) -> Vec<ItemVersion> {
     items
 }
 
-/// What refuses `sections` for their points, whose items, in order, declare
-/// `maxima`: each question that declares none or gives others than its place
-/// asks for, and each section whose questions give others together than it
-/// asks for.
-fn other_points(sections: &[Section<'_>], maxima: Vec<Option<f64>>) -> Vec<InvalidField> {
-    let mut maxima = maxima.into_iter();
+/// What refuses `sections` for their points, whose items, in order, give
+/// `items`: each question that declares no maximum, gives other points than
+/// its place asks for, or gives others for one answer than its section, and
+/// each section whose questions give others together than it asks for.
+fn other_points(sections: &[Section<'_>], items: Vec<GivenPoints>) -> Vec<InvalidField> {
+    let mut given_points = items.into_iter();
     let mut refused = Vec::new();
     for Section {
         asked,
@@ -416,8 +416,8 @@ fn other_points(sections: &[Section<'_>], maxima: Vec<Option<f64>>) -> Vec<Inval
                 Question::Item(..) => 1,
                 Question::QuestionSet(_, set) => set.item_versions.len(),
             };
-            for (item, maximum) in maxima.by_ref().take(items).enumerate() {
-                let detail = match (maximum, question, asked.places.get(place)) {
+            for (item, given) in given_points.by_ref().take(items).enumerate() {
+                let detail = match (given.most, question, asked.places.get(place)) {
                     (None, ..) if asked.question_count == 0 => continue,
                     (None, Question::Item(..), _) => format!(
                         "must declare the maximum of its score, by which {section} counts its points"
@@ -434,8 +434,22 @@ fn other_points(sections: &[Section<'_>], maxima: Vec<Option<f64>>) -> Vec<Inval
                         )
                     }
                     (Some(maximum), ..) => {
-                        points.push(maximum);
-                        continue;
+                        let asks = [asked.answer_points];
+                        if given.answer_points.is_empty()
+                            || AnswerPoints::are_alike(&given.answer_points, &asks)
+                        {
+                            points.push(maximum);
+                            continue;
+                        }
+                        let of_item = match question {
+                            Question::Item(..) => "gives".to_owned(),
+                            Question::QuestionSet(..) => format!("its /items/{item} gives"),
+                        };
+                        format!(
+                            "must give {} for one answer, as {section} asks, and {of_item} {}",
+                            in_words(&asks),
+                            in_words(&given.answer_points)
+                        )
                     }
                 };
                 refused.push(InvalidField::new(pointer.clone(), detail));

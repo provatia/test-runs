@@ -16,7 +16,7 @@ use crate::api::idempotency::Once;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::content::endpoints::MAX_IDS;
-use crate::content::placing::{MAX_ITEMS, ToPlace, score_maxima};
+use crate::content::placing::{MAX_ITEMS, ToPlace, item_points};
 use crate::content::question_sets::{self, StoredSet};
 use crate::content::storing::{Document, earlier, generated, store};
 use crate::database::organization_transaction;
@@ -60,7 +60,8 @@ pub(crate) async fn assemble(
     let root = to_place(&assembly).place(client, &key).await?;
     let sets = placed_sets(state, organization, &assembly, &root).await?;
     let items = items_held(&assembly, &root, &sets)?;
-    let item_maxima = score_maxima(state, client, organization, &items).await?;
+    let item_points = item_points(state, client, organization, &items).await?;
+    let item_maxima: Vec<_> = item_points.iter().map(|item| item.most).collect();
     let topics = topic_scores(client, (&assembly, &sets), &items, &item_maxima).await?;
     let maxima = Maxima::of(&assembly, &sets, &item_maxima);
     let points = PaperPoints::of(&assembly, &sets, &item_maxima);

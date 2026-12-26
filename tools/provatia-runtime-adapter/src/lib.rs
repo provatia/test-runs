@@ -1,6 +1,8 @@
 //! The interpreter of the runtime fixtures of the conformance suite: it opens
-//! the session of a fixture and applies the inputs of its steps.
+//! the session of a fixture and applies the inputs of its steps. It also runs
+//! the items that tests write, one answer at a time.
 
+mod answers;
 mod content;
 mod input;
 mod session;
@@ -9,6 +11,7 @@ mod value;
 use serde::de::DeserializeOwned;
 use serde_json::Value as Json;
 
+pub use answers::{assert_scores_are_read_as_run, score_by};
 pub use content::item_content;
 pub use input::apply;
 pub use session::{OpenSession, open, parse_timestamp};

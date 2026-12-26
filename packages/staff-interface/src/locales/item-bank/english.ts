@@ -300,6 +300,15 @@ export const ENGLISH = {
         "A question of this set does not say how many points it gives at most, or the set is not here any more, or the test has it already. Remove it, take another version, or choose Points in the settings of the test.",
     },
   },
+  answers: {
+    mustGive: (least: number, most: number) =>
+      least > 0
+        ? `each option must give points of its own here, from ${shown(least)} to ${shown(most)}`
+        : least < 0
+          ? `a right answer must give ${counted(most, "point")} here, and a wrong one take ${shown(-least)} away`
+          : "a wrong answer must give nothing here, and take nothing away",
+    areUnknown: "it is not known what a wrong answer gives",
+  },
   exchange: {
     offer: "Exchange questions",
     refusals: {
@@ -318,7 +327,7 @@ export const ENGLISH = {
     laterVersion: (later: number, held: number) =>
       `Version ${String(later)} in place of version ${String(held)}`,
     notCompared:
-      "The question before does not say how many points it gives, so they were not compared.",
+      "One of the two questions does not say all of how it scores, so they were not compared. Check that they score alike.",
     putBack: "Put back",
     putBackTitle: (title: string) => `Put back ${title}`,
     isPutBack: (title: string) => `${title} is back in its place.`,
@@ -333,6 +342,8 @@ export const ENGLISH = {
     mustGive: (points: number) => `must give ${counted(points, "point")} here`,
     otherPoints: (title: string, points: number | undefined, before: number) =>
       `${title} ${points === undefined ? "does not say how many points it gives" : `gives ${counted(points, "point")}`}, and the question it replaces gives ${counted(before, "point")}. They must be the same.`,
+    scoresOtherwise: (title: string, must: string) =>
+      `${title} scores another way than the question it replaces: ${must}.`,
     takesPlace: (title: string, before: string) =>
       `${title} takes the place of ${before}.`,
     count: (count: number) =>

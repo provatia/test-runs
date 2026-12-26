@@ -20,6 +20,7 @@ utoipa.workspace = true
 axum.workspace = true
 proptest.workspace = true
 provatia-qti-runtime.workspace = true
+provatia-runtime-adapter.workspace = true
 provatia-service-testing.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
