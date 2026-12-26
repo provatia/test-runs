@@ -159,6 +159,44 @@ for (const { id, selected, unselected } of SELECTIONS) {
   }
 }
 
+/** player/accessibility#Selection in forced colours */
+for (const id of ["table", "table-of-several"]) {
+  test(`the ${id} of a match interaction shows in forced colours which marks are chosen`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({
+      forcedColors: "active",
+      reducedMotion: "reduce",
+    });
+    await showStory(page, `interactions-match-interaction--${id}`, "light");
+    const markOfFirst = (isChosen: boolean) =>
+      markOf(
+        page
+          .locator(`[aria-checked="${String(isChosen)}"] > .provatia-mark`)
+          .first(),
+      );
+    expect(await markOfFirst(true)).not.toBe(await markOfFirst(false));
+  });
+}
+
+/** player/accessibility#Chosen cell in forced colours */
+test("a press at the corner of a cell undoes the match that it holds in forced colours too", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await showStory(
+    page,
+    "interactions-match-interaction--table-of-several",
+    "light",
+  );
+  const control = page.locator('[data-pair="M R1"]');
+  await expect(control).toHaveAttribute("aria-checked", "true");
+  await page
+    .locator(".cell", { has: control })
+    .click({ position: { x: 2, y: 2 } });
+  await expect(control).toHaveAttribute("aria-checked", "false");
+});
+
 /** player/design-system#Picture in forced colours */
 test("a picture of the content stands on white in the system's forced colours, and a line drawn on one is dark", async ({
   page,

@@ -1,4 +1,5 @@
-import { activates, arrowed } from "./activation.js";
+import { activates } from "./activation.js";
+import { arrowed } from "./arrow-keys.js";
 import { ChoiceSelection } from "./choice-selection.js";
 
 /** An element that shows a choice, whose identifier its data names. */

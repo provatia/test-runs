@@ -12,6 +12,9 @@ export const INDONESIAN_LATER: LaterStrings = {
     },
     complete: "Semua soal sudah dijawab",
     early: "Masih ada soal berikutnya",
+    mayFollow: "Mungkin masih ada soal berikutnya",
+    earlier: (next: string) =>
+      `Untuk melihatnya, buka soal sebelumnya, lalu pilih “${next}” di sana.`,
     last: "Ini soal terakhir",
     lastUnanswered: "Soal ini belum Anda jawab",
     openQuestion: "Buka",

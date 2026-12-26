@@ -33,7 +33,8 @@ interface OpenQuestion extends ItemQuestions {
  *
  * Where the end waits for every answer and a question listed is not answered,
  * it offers no control that ends, and says that the end comes once each is
- * answered, or with the time.
+ * answered, or with the time. So it does while a stage of an adaptive section may
+ * still come, to which it leads on instead.
  * Where another part follows, the end of the part and that of the test each
  * have the page to themselves, with a control that leads to the other: what
  * ends more than the candidate asked for is never one press away.
@@ -65,6 +66,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
     answered: { attribute: false },
     questions: { attribute: false },
     endWaits: { type: Boolean },
+    questionsFollow: { type: Boolean },
     unanswered: { type: Boolean },
     flagged: { attribute: false },
     position: { attribute: false },
@@ -149,6 +151,12 @@ export class ProvatiaAnswerCheck extends LaterElement {
    */
   declare endWaits: boolean;
 
+  /**
+   * Whether questions may follow in the test part that the moves do not hold,
+   * as while an adaptive section may present another stage.
+   */
+  declare questionsFollow: boolean;
+
   /** Whether the item that was on screen can be answered, and is not. */
   declare unanswered: boolean;
 
@@ -174,6 +182,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
     this.answered = [];
     this.questions = undefined;
     this.endWaits = false;
+    this.questionsFollow = false;
     this.unanswered = false;
     this.flagged = [];
     this.position = undefined;
@@ -298,6 +307,18 @@ export class ProvatiaAnswerCheck extends LaterElement {
           (question) => question.isFlagged || awaited.includes(question),
         )
       : listed;
+    // A stage still to come is asked for by a move to the next item: from here,
+    // or from an item before this one. An end that waits for every answer waits
+    // for those of the stage too.
+    const mayFollow =
+      this.asked === "end" &&
+      this.questionsFollow &&
+      !isLinear &&
+      !isEarly &&
+      !waits;
+    const isHeld = mayFollow && this.endWaits;
+    const way =
+      mayFollow && !moves.next ? `${check.earlier(navigation.next)} ` : "";
     const action = (
       part: string,
       text: string,
@@ -327,27 +348,40 @@ export class ProvatiaAnswerCheck extends LaterElement {
           ]
         : waits
           ? [check.waits, nothing]
-          : endsPart
+          : isHeld
             ? [
-                check.finalPart,
-                action(
-                  "end-test-part",
-                  navigation.endTestPart,
-                  () => this.#ask(new NavigateEvent({ move: "end_test_part" })),
-                  "primary",
-                ),
+                check.waits,
+                moves.next
+                  ? action(
+                      "go-on",
+                      navigation.next,
+                      () => this.#ask(new NavigateEvent({ move: "next" })),
+                      "primary",
+                    )
+                  : nothing,
               ]
-            : [
-                isEarly ? check.finalEarly : check.final,
-                // Also while the kernel holds the end back for a minimum
-                // time, which only its refusal states.
-                action(
-                  "end-test",
-                  navigation.endTest,
-                  () => this.#ask(new EndTestEvent()),
-                  "primary",
-                ),
-              ];
+            : endsPart
+              ? [
+                  check.finalPart,
+                  action(
+                    "end-test-part",
+                    navigation.endTestPart,
+                    () =>
+                      this.#ask(new NavigateEvent({ move: "end_test_part" })),
+                    "primary",
+                  ),
+                ]
+              : [
+                  isEarly || mayFollow ? check.finalEarly : check.final,
+                  // Also while the kernel holds the end back for a minimum
+                  // time, which only its refusal states.
+                  action(
+                    "end-test",
+                    navigation.endTest,
+                    () => this.#ask(new EndTestEvent()),
+                    "primary",
+                  ),
+                ];
     const other =
       this.asked === "move" || !moves.end_test_part || waits
         ? nothing
@@ -358,7 +392,9 @@ export class ProvatiaAnswerCheck extends LaterElement {
             : nothing;
     return html`<div part="check" lang=${language}>
       <h2 tabindex="-1">
-        <bdi>${this.#heading(check, moves, open, isEarly)}</bdi>
+        <bdi
+          >${mayFollow ? check.mayFollow : this.#heading(check, moves, open, isEarly)}</bdi
+        >
       </h2>
       ${
         open.length === 0
@@ -397,7 +433,7 @@ export class ProvatiaAnswerCheck extends LaterElement {
             </ul>`
       }
       <p>
-        <bdi>${text}</bdi>
+        <bdi>${way}${text}</bdi>
       </p>
       <div class="actions">
         ${leading}

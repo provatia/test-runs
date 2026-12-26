@@ -1,3 +1,4 @@
+import { FRAME } from "@provatia/tokens/parts/frame";
 import {
   css,
   html,
@@ -13,7 +14,7 @@ import { mostOf } from "./choice-selection.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import type { ImageSize, Point } from "./graphic.js";
 import { CURSOR_STYLES, KeyboardCursor } from "./keyboard-cursor.js";
-import { textAlternativeOf } from "./text-alternative.js";
+import { textNameOf } from "./text-alternative.js";
 
 /** Whether `one` and `other` are one point. */
 function isSame(one: Point, other: Point): boolean {
@@ -39,6 +40,7 @@ export abstract class PointInteraction extends GraphicInteraction {
 
   static override styles = [
     ...GraphicInteraction.styles,
+    FRAME,
     CURSOR_STYLES,
     css`
       .surface {
@@ -160,7 +162,7 @@ export abstract class PointInteraction extends GraphicInteraction {
               height=${size.height}
               tabindex="0"
               role="application"
-              aria-label=${this.image === undefined ? "" : textAlternativeOf(this.image)}
+              aria-label=${this.image === undefined ? "" : textNameOf(this.image, this)}
               aria-describedby=${this.hasPrompt ? "prompt keys" : "keys"}
               @pointerdown=${this.#cursor.press}
               @click=${(event: MouseEvent) => {
@@ -173,6 +175,7 @@ export abstract class PointInteraction extends GraphicInteraction {
               @focus=${this.#cursor.focus}
               @blur=${this.#cursor.blur}
             ></rect>${this.#cursor.template(size)}`,
+      true,
     )}
     ${this.#cursor.keysTemplate(strings.keys)} ${this.tray()}
     ${
